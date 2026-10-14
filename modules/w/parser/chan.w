@@ -21,7 +21,7 @@ fn (p &Parser) chan_mark_used() {
 fn (p &Parser) chan_type() types.TypeId {
 	p.next() // consume `chan`
 	p.chan_mark_used()
-	poly_args := []types.TypeId{cap: 1, @allocator: p.allocator}
+	poly_args := []types.TypeId{cap: 1, @allocator: p.types_reg.allocator}
 	poly_args << p.type()
 	return p.types_reg.add(types.TypeRec{
 		kind: .deferred
@@ -83,7 +83,7 @@ fn (p &Parser) chan_call(left ast.ExprId, method string, args []ast.ExprId, suff
 
 // chan_args returns `args` as a parser allocated array.
 fn (p &Parser) chan_args(args ...ast.ExprId) []ast.ExprId {
-	out := []ast.ExprId{cap: args.len, @allocator: p.allocator}
+	out := []ast.ExprId{cap: args.len, @allocator: p.code_ast.allocator}
 	for _, a in args {
 		out << a
 	}
@@ -222,7 +222,7 @@ pub fn chan_init_expr(p &Parser) ast.ExprId {
 	} else {
 		cap
 	}, start_pos)
-	poly_args := []types.TypeId{cap: 1, @allocator: p.allocator}
+	poly_args := []types.TypeId{cap: 1, @allocator: p.code_ast.allocator}
 	poly_args << elem_tid
 	return p.code_ast.make_expr(ast.Expr{
 		kind: .call
@@ -273,7 +273,7 @@ pub fn arrow_prefix_expr(p &Parser) ast.ExprId {
 	} else {
 		w.c_chan_popval_method
 	}
-	return p.chan_call(ch, method, []ast.ExprId{@allocator: p.allocator}, suffix, start_pos)
+	return p.chan_call(ch, method, []ast.ExprId{@allocator: p.code_ast.allocator}, suffix, start_pos)
 }
 
 // arrow_infix_expr (Infix/LED) parses `<channel> <- <expr>` (push) with optional `or { ... }`, `!` or `?`.
@@ -333,7 +333,7 @@ pub fn select_expr(p &Parser) ast.ExprId {
 			pos: start_pos
 		)
 	}
-	branches := []ast.SelectBranch{@allocator: p.allocator}
+	branches := []ast.SelectBranch{@allocator: p.code_ast.allocator}
 	has_else := false
 	has_timeout := false
 	for !p.check(.rcbr) && !p.done() {
@@ -438,14 +438,14 @@ pub fn select_expr(p &Parser) ast.ExprId {
 // ```
 // The value is `__select_N_idx != -2`.
 fn (p &Parser) desugar_select(pos w.Pos, branches []ast.SelectBranch) ast.ExprId {
-	prefix := p.code_ast.own('${w.c_select_tmp_prefix}${p.state.selects}_'@(p.allocator))
+	prefix := '${w.c_select_tmp_prefix}${p.state.selects}_'@(p.code_ast.allocator)
 	p.state.selects++
 	scope_id := p.facts.cur_scope_id()
 	no_suffix := ChanOrSuffix{}
-	prelude := []ast.StmtId{@allocator: p.allocator}
-	chans := []ast.ExprId{@allocator: p.allocator}
-	dirs := []ast.ExprId{@allocator: p.allocator}
-	objs := []ast.ExprId{@allocator: p.allocator}
+	prelude := []ast.StmtId{@allocator: p.code_ast.allocator}
+	chans := []ast.ExprId{@allocator: p.code_ast.allocator}
+	dirs := []ast.ExprId{@allocator: p.code_ast.allocator}
+	objs := []ast.ExprId{@allocator: p.code_ast.allocator}
 	obj_idents := []string{cap: branches.len, @allocator: p.allocator}
 	timeout := ast.c_nothing
 	has_else := false
@@ -461,14 +461,14 @@ fn (p &Parser) desugar_select(pos w.Pos, branches []ast.SelectBranch) ast.ExprId
 			continue
 		}
 		ce := p.code_ast.expr(branch.expr).data.chan_
-		ch_tmp := p.code_ast.own('${prefix}ch_${chans.len}'@(p.allocator))
-		obj_tmp := p.code_ast.own('${prefix}obj_${chans.len}'@(p.allocator))
+		ch_tmp := '${prefix}ch_${chans.len}'@(p.code_ast.allocator)
+		obj_tmp := '${prefix}obj_${chans.len}'@(p.code_ast.allocator)
 		is_push := branch.kind == ast.SelectBranchKind.push
 		prelude << p.chan_decl(ch_tmp, if is_push { ce.left } else { ce.right }, scope_id, branch.pos)
 		obj_value := if is_push {
 			p.chan_call(p.chan_ident(ch_tmp, branch.pos), w.c_chan_elem_method, p.chan_args(ce.right), no_suffix, branch.pos)
 		} else {
-			p.chan_call(p.chan_ident(ch_tmp, branch.pos), w.c_chan_zero_elem_method, []ast.ExprId{@allocator: p.allocator}, no_suffix, branch.pos)
+			p.chan_call(p.chan_ident(ch_tmp, branch.pos), w.c_chan_zero_elem_method, []ast.ExprId{@allocator: p.code_ast.allocator}, no_suffix, branch.pos)
 		}
 		prelude << p.chan_decl(obj_tmp, obj_value, scope_id, branch.pos)
 		chans << p.chan_member(p.chan_ident(ch_tmp, branch.pos), w.c_chan_channel_field, branch.pos)
@@ -489,10 +489,10 @@ fn (p &Parser) desugar_select(pos w.Pos, branches []ast.SelectBranch) ast.ExprId
 	}
 	chan_tid := p.types_reg.add_deferred(w.c_sync_scope_id, w.c_sync_channel_ident, 1)
 	dir_tid := p.types_reg.add_deferred(w.c_sync_scope_id, w.c_sync_direction_ident, 0)
-	chs_tmp := p.code_ast.own('${prefix}chs'@(p.allocator))
-	dirs_tmp := p.code_ast.own('${prefix}dirs'@(p.allocator))
-	objs_tmp := p.code_ast.own('${prefix}objs'@(p.allocator))
-	idx_tmp := p.code_ast.own('${prefix}idx'@(p.allocator))
+	chs_tmp := '${prefix}chs'@(p.code_ast.allocator)
+	dirs_tmp := '${prefix}dirs'@(p.code_ast.allocator)
+	objs_tmp := '${prefix}objs'@(p.code_ast.allocator)
+	idx_tmp := '${prefix}idx'@(p.code_ast.allocator)
 	prelude << p.chan_decl(chs_tmp, p.chan_array(chans, chan_tid, pos), scope_id, pos)
 	prelude << p.chan_decl(dirs_tmp, p.chan_array(dirs, dir_tid, pos), scope_id, pos)
 	prelude << p.chan_decl(objs_tmp, p.chan_array(objs, p.types_reg.with_refs(p.types_reg.tid_void(), 1), pos), scope_id, pos)
@@ -517,18 +517,18 @@ fn (p &Parser) desugar_select(pos w.Pos, branches []ast.SelectBranch) ast.ExprId
 	})
 	prelude << p.chan_decl(idx_tmp, select_call, scope_id, pos)
 	for _, tmp in [3]string{objs_tmp, dirs_tmp, chs_tmp} {
-		prelude << p.chan_expr_stmt(p.chan_call(p.chan_ident(tmp, pos), w.c_array_free_method, []ast.ExprId{@allocator: p.allocator}, no_suffix, pos), pos)
+		prelude << p.chan_expr_stmt(p.chan_call(p.chan_ident(tmp, pos), w.c_array_free_method, []ast.ExprId{@allocator: p.code_ast.allocator}, no_suffix, pos), pos)
 	}
 	// `if __select_N_idx == <i> { ... } else if ...`
-	conds := []ast.ExprId{cap: branches.len, @allocator: p.allocator}
-	bodies := []ast.StmtId{cap: branches.len, @allocator: p.allocator}
+	conds := []ast.ExprId{cap: branches.len, @allocator: p.code_ast.allocator}
+	bodies := []ast.StmtId{cap: branches.len, @allocator: p.code_ast.allocator}
 	event_idx := 0
 	for i, branch in branches {
 		value := if branch.kind == ast.SelectBranchKind.else || branch.kind == ast.SelectBranchKind.timeout {
 			'-1'
 		} else {
 			event_idx++
-			p.code_ast.own('${event_idx - 1}'@(p.allocator))
+			'${event_idx - 1}'@(p.code_ast.allocator)
 		}
 		conds << p.code_ast.make_expr(ast.Expr{
 			kind: .infix
@@ -544,7 +544,7 @@ fn (p &Parser) desugar_select(pos w.Pos, branches []ast.SelectBranch) ast.ExprId
 		bodies << p.chan_branch_body(branch, obj_idents[i])
 	}
 	if branches.len > 0 {
-		elseif := []ast.ElseIf{cap: branches.len, @allocator: p.allocator}
+		elseif := []ast.ElseIf{cap: branches.len, @allocator: p.code_ast.allocator}
 		for i in 1..branches.len {
 			elseif << ast.ElseIf{
 				pos:  branches[i].pos
@@ -603,7 +603,7 @@ fn (p &Parser) chan_array(exprs []ast.ExprId, elem_tid types.TypeId, pos w.Pos) 
 			array_ini: ast.ArrayInitData{
 				tid:    p.types_reg.tid_unknown()
 				exprs:  exprs
-				len_id: p.chan_int(p.code_ast.own('${exprs.len}'@(p.allocator)), pos)
+				len_id: p.chan_int('${exprs.len}'@(p.code_ast.allocator), pos)
 			}
 		}
 	})
@@ -648,7 +648,7 @@ fn (p &Parser) chan_branch_body(branch ast.SelectBranch, obj_tmp string) ast.Stm
 			}
 		}), branch.pos)
 	}
-	body := []ast.StmtId{cap: b.data.block.body.len + 1, @allocator: p.allocator}
+	body := []ast.StmtId{cap: b.data.block.body.len + 1, @allocator: p.code_ast.allocator}
 	body << assign
 	for _, sid in b.data.block.body {
 		body << sid
@@ -684,7 +684,7 @@ fn (p &Parser) select_for_stmt(pos w.Pos, prelude []ast.StmtId, value ast.ExprId
 			}
 		}
 	})
-	brk_body := []ast.StmtId{cap: 1, @allocator: p.allocator}
+	brk_body := []ast.StmtId{cap: 1, @allocator: p.code_ast.allocator}
 	brk_body << brk
 	exit_if := p.chan_expr_stmt(p.code_ast.make_expr(ast.Expr{
 		kind: .if_expr
@@ -706,7 +706,7 @@ fn (p &Parser) select_for_stmt(pos w.Pos, prelude []ast.StmtId, value ast.ExprId
 			}
 		}
 	}), pos)
-	body := []ast.StmtId{cap: prelude.len + 1, @allocator: p.allocator}
+	body := []ast.StmtId{cap: prelude.len + 1, @allocator: p.code_ast.allocator}
 	for _, sid in prelude {
 		body << sid
 	}

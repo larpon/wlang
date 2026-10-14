@@ -16,7 +16,7 @@ struct SpawnTarget {
 }
 
 fn (mut g Gen) gen_spawn(e ast.CallExpr) string {
-	thread_type := e.thread_type or { return '0 /* spawn without a resolved thread type */' }
+	thread_type := e.thread_type.get() or { return '0 /* spawn without a resolved thread type */' }
 
 	thread_c := g.c_type(thread_type)
 	is_void := thread_type.with_refs(0).ident() == w.c_async_void_thread_ident
@@ -137,7 +137,7 @@ fn (mut g Gen) spawn_target(e ast.CallExpr) ?SpawnTarget {
 			c_name:      g.unique_fn_c_name(key)
 			fn_key:      key
 			param_types: param_types
-			ret_type:    if rt := fe.return_type { g.c_type(rt) } else { c_ty_void }
+			ret_type:    if rt := fe.return_type.get() { g.c_type(rt) } else { c_ty_void }
 		}
 	}
 	ft := g.resolve_type(g.infer(e.callee)).unwrap_alias()
@@ -156,7 +156,7 @@ fn (mut g Gen) spawn_target(e ast.CallExpr) ?SpawnTarget {
 	return SpawnTarget{
 		fn_type:     fn_type
 		param_types: param_types
-		ret_type:    if rt := fn_type.return_type { g.c_type(rt) } else { c_ty_void }
+		ret_type:    if rt := fn_type.return_type.get() { g.c_type(rt) } else { c_ty_void }
 	}
 }
 
@@ -188,7 +188,7 @@ fn (mut g Gen) gen_discarded_spawn(mut b strings.Builder, e ast.CallExpr) {
 	s := g.gen_spawn(e)
 	g.flush_pending(mut b)
 	tmp := g.new_tmp()
-	thread_type := e.thread_type or {
+	thread_type := e.thread_type.get() or {
 		g.line(mut b, '${s};')
 		return
 	}

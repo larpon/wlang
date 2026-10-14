@@ -54,6 +54,6 @@ fn (mut c Cat) collect_user_op_methods_in(decl_ast &ast.AST, body []ast.StmtId) 
 			continue
 		}
 		type_ident := fe.params[0].type.ident(ptr: false)
-		c.add_user_op(type_ident, decl.ident)
+		c.mi_add_user_op(type_ident, decl.ident)
 	}
 }

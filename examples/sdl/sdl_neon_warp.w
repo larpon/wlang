@@ -1659,9 +1659,9 @@ fn main() {
 	sdl.set_render_draw_blend_mode(ren, sdl.blendmode_add)
 	sdl.hide_cursor()
 
-	frame_arena := mem.make_arena(64 * 1024)
+	frame_arena := mem.make_arena(cap: 64 * 1024)
 	context.temp_allocator = frame_arena.allocator()
-	audio_arena := mem.make_arena(u64(audio_buf_bytes) + 1024)
+	audio_arena := mem.make_arena(cap: u64(audio_buf_bytes) + 1024)
 	audio_buf := audio_arena.allocator().alloc(u64(audio_buf_bytes))
 	audio_stream := audio_open()
 	mix_buf := []f32{len: audio_buf_samples}

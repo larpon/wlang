@@ -15,7 +15,7 @@ fn (c &Cat) is_chan_type(tid types.TypeId) bool {
 		return true
 	}
 	ident := c.types_reg.bare_ident(tid)
-	inst := c.poly_instances[ident] or { return false }
+	inst := c.decls.poly_instances[ident] or { return false }
 	return inst.template_ident == w.c_sync_chan_ident && inst.scope_id == w.c_sync_scope_id
 }
 
@@ -56,7 +56,7 @@ fn (c &Cat) rewrite_chan_member_at(code_ast &ast.Ast, id ast.ExprId, e ast.Expr)
 		data: ast.ExprData{
 			call: ast.CallData{
 				left:     callee
-				exprs:    []ast.ExprId{@allocator: c.allocator}
+				exprs:    []ast.ExprId{@allocator: code_ast.allocator}
 				scope_id: e.data.ident.scope_id
 			}
 		}

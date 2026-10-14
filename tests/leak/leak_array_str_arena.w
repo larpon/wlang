@@ -6,7 +6,7 @@ struct Point {
 }
 
 fn main() {
-	arena := mem.make_arena(1024 * 1024)
+	arena := mem.make_arena(cap: 1024 * 1024)
 	al := arena.allocator()
 	acc := 0
 	push_context {

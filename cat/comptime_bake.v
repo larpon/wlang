@@ -32,7 +32,7 @@ fn (mut c Cat) comptime_bake_poly(mut run_ast ast.AST) ! {
 			state.type_caches[fqi] = pt.baked.clone()
 		}
 	}
-	for mangled, _ in c.poly_instances {
+	for mangled, _ in c.decls.poly_instances {
 		state.known_instances[mangled] = true
 	}
 	for alias in c.facts.modules.keys() {
@@ -58,15 +58,15 @@ fn (mut c Cat) comptime_bake_rollback(mut state ComptimeBakeState) {
 	for fqi, _ in state.fn_caches {
 		mut tmpl := c.decls.poly_templates[fqi] or { continue }
 		tmpl.baked = state.fn_caches[fqi].move()
-		c.decls.poly_templates[fqi] = tmpl
+		c.mi_set_poly_template(fqi, tmpl)
 	}
 	for fqi, _ in state.type_caches {
 		mut pt := c.decls.poly_types[fqi] or { continue }
 		pt.baked = state.type_caches[fqi].move()
-		c.decls.poly_types[fqi] = pt
+		c.mi_set_poly_type(fqi, pt)
 	}
 	mut dropped := []string{}
-	for mangled, inst in c.poly_instances {
+	for mangled, inst in c.decls.poly_instances {
 		if mangled in state.known_instances {
 			continue
 		}
@@ -77,7 +77,7 @@ fn (mut c Cat) comptime_bake_rollback(mut state ComptimeBakeState) {
 		}
 	}
 	for mangled in dropped {
-		c.poly_instances.delete(mangled)
+		c.mi_delete_poly_instance(mangled)
 	}
 	for alias, len_before in state.module_body_lengths {
 		mod_ast := c.facts.modules[alias] or { continue }

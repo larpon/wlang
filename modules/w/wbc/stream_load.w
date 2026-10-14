@@ -59,12 +59,12 @@ pub fn load_stream(s &iostream.IOStream, memory &vm.Memory, al mem.Allocator) !L
 			payload :WByteCode: s.read_exact(ln)!
 			payload.read_rt_types(ctx)!
 		} else if tag == c_tag_fns_ {
-			verifier := &StreamVerifier{
+			verifier := StreamVerifier{
 				inner: s
 			}
-			count := stream_read_varint_verified(verifier)!
+			count := stream_read_varint_verified(&verifier)!
 			for _ in 0..count {
-				blob_len := int(stream_read_varint_verified(verifier)!)
+				blob_len := int(stream_read_varint_verified(&verifier)!)
 				blob := verifier.read_exact(blob_len)!
 				f := blob.decode_fn(ctx, fns)!
 				fns << f

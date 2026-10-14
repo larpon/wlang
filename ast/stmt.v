@@ -320,7 +320,7 @@ pub mut:
 	scope_id  string @[required]
 	value     ExprId // w.c_nothing if `$foreign`.
 	hints     w.Hints = w.Hints.zero()
-	foreign   ?Foreign
+	foreign   OptForeign
 	type_hint types.Type = types.c_type_unknown // `x :<type>: ...` annotation, if any
 	is_pub    bool // `true` if declared `pub`
 }

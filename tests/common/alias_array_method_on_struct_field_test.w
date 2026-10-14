@@ -9,7 +9,7 @@ struct BufAndBuilder {
 }
 
 fn test_alias_array_method_on_struct_field() {
-	arena := mem.make_arena(65536)
+	arena := mem.make_arena(cap: 65536)
 	al := arena.allocator()
 	h := BufAndBuilder{
 		buf:    []u8{cap: 8, @allocator: al}

@@ -99,7 +99,7 @@ fn (c &Cat) comptime_generate_enum_cast_fns(code_ast &ast.Ast) []ast.StmtId {
 	for _, id in ids {
 		stmt := code_ast.stmt(id)
 		if stmt.kind == .decl {
-			c.comptime_only_fns[stmt.data.decl.ident] = true
+			c.comptime_only_fns[c.facts.intern_copy(stmt.data.decl.ident)] = true
 		}
 	}
 	return ids
@@ -159,7 +159,7 @@ fn (c &Cat) generate_enum_cast_fns(code_ast &ast.Ast) []ast.StmtId {
 		label:      '<W auto generated enum cast functions>'
 		copy_facts: true
 	)
-	new_body := []ast.StmtId{cap: ids.len + code_ast.body.len, @allocator: c.allocator}
+	new_body := []ast.StmtId{cap: ids.len + code_ast.body.len, @allocator: code_ast.allocator}
 	for _, id in ids {
 		new_body << id
 	}

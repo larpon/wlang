@@ -198,11 +198,11 @@ fn (mut g Gen) infer(id ast.ExprId) types.Type {
 fn (mut g Gen) call_return_type(e ast.CallExpr) ?types.Type {
 	if e.is_spawn {
 		// `spawn f()` is a `thread` and not what `f` returns
-		return g.resolve_type(e.thread_type?)
+		return g.resolve_type(e.thread_type.get()?)
 	}
 	ct := g.infer(e.callee).unwrap_alias()
 	if ct is types.FnType {
-		if rt := ct.return_type {
+		if rt := ct.return_type.get() {
 			return g.resolve_type(rt)
 		}
 		return none
@@ -237,12 +237,12 @@ fn (mut g Gen) call_return_type(e ast.CallExpr) ?types.Type {
 		return none
 	}
 	fe := g.find_fn(key) or { return none }
-	return fe.return_type
+	return fe.return_type.get()
 }
 
 fn (g &Gen) effective_param_type(fe ast.FnExpr, i int) types.Type {
 	p := fe.params[i]
-	if fe.foreign != none || p.is_variadic {
+	if fe.foreign.present || p.is_variadic {
 		return p.type
 	}
 	return g.promote_ref_param_type(p.type)
@@ -315,7 +315,7 @@ fn (mut g Gen) emit_global_decl(s ast.DeclStmt) {
 
 	g.cur_scope = s.scope_id
 
-	if foreign := s.foreign {
+	if foreign := s.foreign.get() {
 		sym := if foreign.symbol != '' { foreign.symbol } else { s.ident }
 		mut ct := if s.type_hint.is_unknown() { c_ty_i32 } else { g.c_type(s.type_hint) }
 		if g.foreign_vars[s.ident].symbol == '' {
@@ -379,13 +379,13 @@ fn (mut g Gen) emit_global_decl(s ast.DeclStmt) {
 fn (mut g Gen) emit_fn(fe ast.FnExpr) {
 	key := fe.scope_id()
 	cname := g.unique_fn_c_name(key)
-	if foreign := fe.foreign {
+	if foreign := fe.foreign.get() {
 		if g.foreign_lib_is_user(foreign.lib, fe.scope_id)
 			&& !g.foreign_lib_has_include(foreign.lib) {
 			sym := if foreign.symbol != '' { foreign.symbol } else { fe.ident }
 			if !g.emitted['F:${sym}'] {
 				g.emitted['F:${sym}'] = true
-				ret := if rt := fe.return_type { g.c_type(rt) } else { c_ty_void }
+				ret := if rt := fe.return_type.get() { g.c_type(rt) } else { c_ty_void }
 				mut ps := []string{}
 				for p in fe.params {
 					ps << g.c_type(p.type)
@@ -402,7 +402,7 @@ fn (mut g Gen) emit_fn(fe ast.FnExpr) {
 	g.emitted[cname] = true
 	g.local_types = map[string]types.Type{}
 	g.ref_params = map[string]bool{}
-	ret := if rt := fe.return_type {
+	ret := if rt := fe.return_type.get() {
 		if is_opt_res(rt) { g.result_type_name(rt.unwrap_option_result()) } else { g.c_type(rt) }
 	} else {
 		c_ty_void
@@ -420,7 +420,7 @@ fn (mut g Gen) emit_fn(fe ast.FnExpr) {
 	}
 	pstr := params.join(', ')
 	mut sig := '${ret} ${cname}(${pstr})'
-	if rt := fe.return_type {
+	if rt := fe.return_type.get() {
 		rtr := g.resolve_type(rt).unwrap_alias()
 		if !rtr.is_ref() && rtr is types.FnType {
 			sig = g.fnptr_type(rtr, '${cname}(${pstr})')
@@ -437,7 +437,7 @@ fn (mut g Gen) emit_fn(fe ast.FnExpr) {
 
 	saved_ret := g.cur_ret
 	saved_scope := g.cur_scope
-	g.cur_ret = fe.return_type
+	g.cur_ret = fe.return_type.get()
 	g.cur_scope = key
 	g.indent = 1
 	saved_scopes := g.declared_scopes
@@ -488,7 +488,7 @@ fn (mut g Gen) emit_fn(fe ast.FnExpr) {
 // c_callback returns the fn `key` as a `ptr_type` C callback.
 fn (mut g Gen) c_callback(key string, ptr_type string) string {
 	fe := g.find_fn(key) or { panic('(${@FILE_LINE}) unknown fn "${key}"') }
-	if fe.foreign != none {
+	if fe.foreign.present {
 		return '(${ptr_type})(${g.unique_fn_c_name(key)})'
 	}
 	name := g.unique_fn_c_name(key)
@@ -496,7 +496,7 @@ fn (mut g Gen) c_callback(key string, ptr_type string) string {
 	saved_ctx := '${c_callback_prefix}ctx_${name}'
 	if !g.emitted[tramp] {
 		g.emitted[tramp] = true
-		ret := if rt := fe.return_type { g.c_type(rt) } else { c_ty_void }
+		ret := if rt := fe.return_type.get() { g.c_type(rt) } else { c_ty_void }
 		mut params := []string{}
 		mut args := ['&${c_ctx_own_var}']
 		for i, _ in fe.params {
@@ -659,7 +659,7 @@ fn (g &Gen) is_bare_collection_struct(t types.Type) bool {
 }
 
 fn (mut g Gen) gen_decl_stmt(mut b strings.Builder, s ast.DeclStmt) {
-	if s.foreign != none {
+	if s.foreign.present {
 		return
 	}
 
@@ -782,7 +782,7 @@ fn (mut g Gen) is_call_to_no_return(id ast.ExprId) bool {
 	ce := e as ast.CallExpr
 	ct := g.infer(ce.callee).unwrap_alias()
 	if ct is types.FnType {
-		if _ := ct.return_type {
+		if _ := ct.return_type.get() {
 			return false
 		}
 		return true
@@ -791,7 +791,7 @@ fn (mut g Gen) is_call_to_no_return(id ast.ExprId) bool {
 	if callee is ast.IdentExpr {
 		key := g.resolve_fn_key(callee.value, callee.scope_id) or { return false }
 		fe := g.find_fn(key) or { return false }
-		if _ := fe.return_type {
+		if _ := fe.return_type.get() {
 			return false
 		}
 		return true

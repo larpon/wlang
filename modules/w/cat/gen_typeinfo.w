@@ -474,7 +474,7 @@ fn (c &Cat) typeinfo_from_poly_instance(code_ast &ast.Ast, tid types.TypeId, vis
 	if decl.kind != .struct_decl {
 		return error('type introspection of "${rec.data.named.ident}" is only supported for a struct or union'@error)
 	}
-	fields := []ast.StructField{cap: decl.data.struct_decl.struct_fields.len, @allocator: c.allocator}
+	fields := []ast.StructField{cap: decl.data.struct_decl.struct_fields.len, @allocator: code_ast.allocator}
 	for _, field in decl.data.struct_decl.struct_fields {
 		fields << ast.StructField{
 			pos:        field.pos
@@ -532,7 +532,7 @@ fn (c &Cat) typeinfo_from_type(code_ast &ast.Ast, tid types.TypeId, visited []st
 		ti := c.typeinfo_from_decl_ident(code_ast, rec.data.st.scope_id, rec.data.st.ident, visited)!
 		// TODO: `chan T` is like V's `typeof(<chan>).name` (`chan <T>`), not `sync.Chan.<T>` struct...
 		if c.is_chan_type(tid) {
-			if inst := c.poly_instances[rec.data.st.ident] {
+			if inst := c.decls.poly_instances[rec.data.st.ident] {
 				if inst.args.len == 1 {
 					elem := c.typeinfo_from_type(code_ast, inst.args[0], visited, false) or { TInfo{} }
 					elem_name := if elem.name != '' { elem.name } else { ts.ident(inst.args[0]) }
@@ -704,7 +704,7 @@ fn (c &Cat) typeinfo_lit(code_ast &ast.Ast, kind ast.BasicLitKind, value string,
 // NOTE: `fields`/`variants`/`elem`/`key`/`value` is empty since they are compile time only
 // (currently only via `$for`) until runtime TypeInfo tables or other is implemented...
 fn (c &Cat) typeinfo_init_expr(code_ast &ast.Ast, ti TInfo, pos w.Pos) ast.ExprId {
-	fields := []ast.KeyValue{@allocator: c.allocator}
+	fields := []ast.KeyValue{@allocator: code_ast.allocator}
 	fields << c.typeinfo_kv(code_ast, 'kind', c.typeinfo_kind_expr(code_ast, ti.kind, pos), pos)
 	fields << c.typeinfo_kv(code_ast, 'name', c.typeinfo_lit(code_ast, .string, ti.name, pos), pos)
 	fields << c.typeinfo_kv(code_ast, 'size', c.typeinfo_lit(code_ast, .integer, c.facts.intern('${ti.size}'@(c.allocator)), pos), pos)
@@ -734,7 +734,7 @@ fn (c &Cat) typeinfo_init_expr(code_ast &ast.Ast, ti TInfo, pos w.Pos) ast.ExprI
 // An empty `sub` build the "unknown" default (kind `.void`, name '').
 fn (c &Cat) typeinfo_sub_info_expr(code_ast &ast.Ast, sub []TInfo, pos w.Pos) ast.ExprId {
 	s := if sub.len > 0 { sub[0] } else { c.tinfo_new(w.c_typeinfo_kind_void, '', 0, 0) }
-	fields := []ast.KeyValue{@allocator: c.allocator}
+	fields := []ast.KeyValue{@allocator: code_ast.allocator}
 	fields << c.typeinfo_kv(code_ast, 'kind', c.typeinfo_kind_expr(code_ast, s.kind, pos), pos)
 	fields << c.typeinfo_kv(code_ast, 'name', c.typeinfo_lit(code_ast, .string, s.name, pos), pos)
 	fields << c.typeinfo_kv(code_ast, 'size', c.typeinfo_lit(code_ast, .integer, c.facts.intern('${s.size}'@(c.allocator)), pos), pos)
@@ -762,7 +762,7 @@ fn (c &Cat) make_typeinfo_empty_array_expr(code_ast &ast.Ast, elem_ident string,
 		data: ast.ExprData{
 			array_ini: ast.ArrayInitData{
 				tid:   elem_tid // NOTE: `ArrayInitData.tid` is the element type
-				exprs: []ast.ExprId{@allocator: c.allocator}
+				exprs: []ast.ExprId{@allocator: code_ast.allocator}
 			}
 		}
 	})
@@ -770,7 +770,7 @@ fn (c &Cat) make_typeinfo_empty_array_expr(code_ast &ast.Ast, elem_ident string,
 
 fn (c &Cat) make_string_array_expr(code_ast &ast.Ast, values []string, pos w.Pos) ast.ExprId {
 	c.facts.stats.desugar.array_init_expr++
-	exprs := []ast.ExprId{cap: values.len, @allocator: c.allocator}
+	exprs := []ast.ExprId{cap: values.len, @allocator: code_ast.allocator}
 	for _, v in values {
 		exprs << c.typeinfo_lit(code_ast, .string, v, pos)
 	}
@@ -969,7 +969,7 @@ fn (c &Cat) comptime_for_subst_expr(code_ast &ast.Ast, v SubstValue, pos w.Pos) 
 		return c.typeinfo_kind_expr(code_ast, v.value, pos)
 	}
 	if v.is_array {
-		exprs := []ast.ExprId{cap: v.array.len, @allocator: c.allocator}
+		exprs := []ast.ExprId{cap: v.array.len, @allocator: code_ast.allocator}
 		for _, str in v.array {
 			exprs << c.typeinfo_lit(code_ast, .string, str, pos)
 		}
@@ -1277,7 +1277,7 @@ fn (c &Cat) comptime_for_unroll(code_ast &ast.Ast, stmt ast.Stmt, ti TInfo) ![]a
 	} else {
 		return error('`\$for` can only iterate `.fields`, `.variants` or `.methods`, got `.${member.data.ident.value}`'@error)
 	}
-	body_ids := []ast.StmtId{cap: items.len, @allocator: c.allocator}
+	body_ids := []ast.StmtId{cap: items.len, @allocator: code_ast.allocator}
 	for i, item in items {
 		copy_id := code_ast.copy_stmt(fs.data.for_.stmt_body)
 		c.comptime_for_rescope(code_ast, copy_id, i)
@@ -1332,7 +1332,7 @@ fn (c &Cat) comptime_for_add_view(code_ast &ast.Ast, copy_id ast.StmtId, v Subst
 	}
 	data_ident := c.facts.intern('${v.view}_data'@(c.allocator))
 	data_tid := c.types_reg.add_fixed_array(c.types_reg.tid_string(), v.array.len, 0)
-	lits := []ast.ExprId{cap: v.array.len, @allocator: c.allocator}
+	lits := []ast.ExprId{cap: v.array.len, @allocator: code_ast.allocator}
 	for _, str in v.array {
 		lits << ast_literal(code_ast, .string, str, pos)
 	}

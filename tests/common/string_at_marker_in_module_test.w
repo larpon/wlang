@@ -2,7 +2,7 @@ $import mem
 $import './test_modules/strmarkermod' as strmarkermod
 
 fn test_string_at_marker_in_module() {
-	arena := mem.make_arena(u64(4096))
+	arena := mem.make_arena(cap: u64(4096))
 	al := arena.allocator()
 
 	s := strmarkermod.msg(7, al)

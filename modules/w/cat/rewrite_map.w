@@ -45,7 +45,7 @@ fn (c &Cat) rewrite_map_exprs(code_ast &ast.Ast) {
 }
 
 fn (c &Cat) rewrite_map_stmts(code_ast &ast.Ast, body []ast.StmtId) []ast.StmtId {
-	new_body := []ast.StmtId{cap: body.len, @allocator: c.allocator}
+	new_body := []ast.StmtId{cap: body.len, @allocator: code_ast.allocator}
 	outer_read_temps := c.rewrite_state.map_read_temps
 	c.rewrite_state.map_read_temps = #[string]string{@allocator: c.allocator}
 	defer {
@@ -242,7 +242,7 @@ fn (c &Cat) rewrite_map_expr_stmt(code_ast &ast.Ast, new_body []ast.StmtId, stmt
 }
 
 fn (c &Cat) extract_map_reads(code_ast &ast.Ast, expr_id ast.ExprId, scope_id string) []ast.StmtId {
-	stmts := []ast.StmtId{@allocator: c.allocator}
+	stmts := []ast.StmtId{@allocator: code_ast.allocator}
 	if expr_id == ast.c_nothing {
 		return stmts
 	}
@@ -323,7 +323,7 @@ fn (c &Cat) extract_map_reads(code_ast &ast.Ast, expr_id ast.ExprId, scope_id st
 				return stmts
 			}
 		}
-		expr_ids := []ast.ExprId{@allocator: c.allocator}
+		expr_ids := []ast.ExprId{@allocator: code_ast.allocator}
 		expr_ids << expr_id
 		leaf_id := expr.data.infix.left
 		for {
@@ -535,7 +535,7 @@ fn (c &Cat) rewrite_map_block(code_ast &ast.Ast, block_id ast.StmtId) {
 // rewrite_for_cond_map_stmts rewrites map syntax in `while`/`for` loop conditions.
 fn (c &Cat) rewrite_for_cond_map_stmts(code_ast &ast.Ast, for_id ast.StmtId, stmt ast.Stmt) []ast.StmtId {
 	pos := stmt.pos
-	out := []ast.StmtId{cap: 1, @allocator: c.allocator}
+	out := []ast.StmtId{cap: 1, @allocator: code_ast.allocator}
 	body_stmt := code_ast.stmt(stmt.data.for_.stmt_body)
 	if body_stmt.kind != .block {
 		out << for_id
@@ -545,7 +545,7 @@ fn (c &Cat) rewrite_for_cond_map_stmts(code_ast &ast.Ast, for_id ast.StmtId, stm
 
 	guard := c.extract_map_reads(code_ast, stmt.data.for_.cond, scope_id)
 	neg := ast_not(code_ast, stmt.data.for_.cond, pos)
-	brk_body := []ast.StmtId{cap: 1, @allocator: c.allocator}
+	brk_body := []ast.StmtId{cap: 1, @allocator: code_ast.allocator}
 	brk_body << code_ast.make_stmt(ast.Stmt{
 		kind: .break_stmt
 		pos:  pos
@@ -578,7 +578,7 @@ fn (c &Cat) rewrite_for_cond_map_stmts(code_ast &ast.Ast, for_id ast.StmtId, stm
 	})
 	guard << ast_expr_stmt(code_ast, if_expr, pos)
 
-	new_body := []ast.StmtId{cap: guard.len + body_stmt.data.block.body.len, @allocator: c.allocator}
+	new_body := []ast.StmtId{cap: guard.len + body_stmt.data.block.body.len, @allocator: code_ast.allocator}
 	append_stmts(new_body, guard)
 	append_stmts(new_body, body_stmt.data.block.body)
 	code_ast.set_stmt(stmt.data.for_.stmt_body, ast.Stmt{
@@ -637,10 +637,10 @@ fn (c &Cat) make_logical_operand_stmts(code_ast &ast.Ast, expr_id ast.ExprId, ex
 	pos := expr.pos
 	tmp := c.facts.intern('__mlog_${c.temp_id(code_ast)}'@(c.allocator))
 	bool_tid := c.types_reg.add_primitive(.bool)
-	stmts := []ast.StmtId{cap: 2, @allocator: c.allocator}
+	stmts := []ast.StmtId{cap: 2, @allocator: code_ast.allocator}
 	stmts << ast_decl_typed(code_ast, tmp, expr.data.infix.left, bool_tid, scope_id, pos)
 	c.upsert_var(scope_id, tmp, bool_tid) or { c.error_type(code_ast, err.msg(), pos: pos) }
-	body := right_stmts.clone(c.allocator)
+	body := right_stmts.clone(code_ast.allocator)
 	right_stmts.free()
 	body << ast_expr_stmt(code_ast, ast_assign(code_ast, ast_ident(code_ast, tmp, scope_id, pos), expr.data.infix.right, pos), pos)
 	block := code_ast.make_stmt(ast.Stmt{
@@ -827,7 +827,7 @@ fn (c &Cat) make_map_init_stmts(code_ast &ast.Ast, map_ident string, scope_id st
 	}
 	key_c := c.infer.map_concrete(key_type, scope_id)
 	val_c := c.infer.map_concrete(value_type, scope_id)
-	stmts := []ast.StmtId{cap: 1 + expr.data.map_ini.kvs.len * 3, @allocator: c.allocator}
+	stmts := []ast.StmtId{cap: 1 + expr.data.map_ini.kvs.len * 3, @allocator: code_ast.allocator}
 	if !c.check_map_kv_types(code_ast, key_c, val_c, pos) {
 		return stmts
 	}
@@ -836,10 +836,10 @@ fn (c &Cat) make_map_init_stmts(code_ast &ast.Ast, map_ident string, scope_id st
 	vb := c.map_field_bytes(val_c)
 	kk := c.map_key_kind(key_store)
 
-	new_args := []ast.ExprId{cap: 4, @allocator: c.allocator}
+	new_args := []ast.ExprId{cap: 4, @allocator: code_ast.allocator}
 	new_args << c.make_type_size_expr(code_ast, key_store, kb, pos)
 	new_args << c.make_type_size_expr(code_ast, val_c, vb, pos)
-	new_args << ast_literal(code_ast, .integer, code_ast.own('${kk}'@(c.allocator)), pos)
+	new_args << ast_literal(code_ast, .integer, '${kk}'@(code_ast.allocator), pos)
 	new_fn := if expr.data.map_ini.alloc_id != ast.c_nothing {
 		new_args << expr.data.map_ini.alloc_id
 		w.c_builtin_map_new_alloc_fn
@@ -877,7 +877,7 @@ fn (c &Cat) make_map_set_stmts(code_ast &ast.Ast, idx ast.Expr, value_expr ast.E
 
 // make_map_set_pair generates `__k := key; __v := value; __map_mset(&__k, &__v)`.
 fn (c &Cat) make_map_set_pair(code_ast &ast.Ast, map_ident string, key_expr ast.ExprId, value_expr ast.ExprId, key_type types.TypeId, value_type types.TypeId, scope_id string, pos w.Pos) []ast.StmtId {
-	stmts := []ast.StmtId{cap: 3, @allocator: c.allocator}
+	stmts := []ast.StmtId{cap: 3, @allocator: code_ast.allocator}
 
 	move_stmts(stmts, c.extract_map_reads(code_ast, key_expr, scope_id))
 	key_store := c.map_key_store(code_ast, key_expr, key_type, scope_id, pos)
@@ -893,7 +893,7 @@ fn (c &Cat) make_map_set_pair(code_ast &ast.Ast, map_ident string, key_expr ast.
 	addr_m := ast_addr_of(code_ast, ast_ident(code_ast, map_ident, scope_id, pos), pos)
 	addr_k := ast_addr_of(code_ast, ast_ident(code_ast, k_ident, scope_id, pos), pos)
 	addr_v := ast_addr_of(code_ast, ast_ident(code_ast, v_ident, scope_id, pos), pos)
-	set_args := []ast.ExprId{cap: 3, @allocator: c.allocator}
+	set_args := []ast.ExprId{cap: 3, @allocator: code_ast.allocator}
 	set_args << addr_m
 	set_args << addr_k
 	set_args << addr_v
@@ -905,7 +905,7 @@ fn (c &Cat) make_map_set_pair(code_ast &ast.Ast, map_ident string, key_expr ast.
 // store_modified_copies_of_map_reads returns the statements storing the modified copies of all map reads of
 // `m[k1]...[kn] = v`.
 fn (c &Cat) store_modified_copies_of_map_reads(code_ast &ast.Ast, inner ast.Expr, pos w.Pos) []ast.StmtId {
-	stmts := []ast.StmtId{@allocator: c.allocator}
+	stmts := []ast.StmtId{@allocator: code_ast.allocator}
 	val_ident := inner.data.ident.value
 	val_scope_id := inner.data.ident.scope_id
 	for {
@@ -950,7 +950,7 @@ fn map_member_root(code_ast &ast.Ast, expr_id ast.ExprId) ?ast.Expr {
 
 // store_modified_copy_of_map_base returns `x.f = ident` if `ident` is a copy of the map `x.f` (`__mbase`).
 fn (c &Cat) store_modified_copy_of_map_base(code_ast &ast.Ast, ident string, scope_id string, pos w.Pos) []ast.StmtId {
-	stmts := []ast.StmtId{@allocator: c.allocator}
+	stmts := []ast.StmtId{@allocator: code_ast.allocator}
 	base_key := '${scope_id}.${ident}'@(c.allocator)
 	defer {
 		c.allocator.free(base_key.str)
@@ -973,7 +973,7 @@ fn (c &Cat) store_modified_copy_of_map_elem(code_ast &ast.Ast, t MapElemTemp, va
 	addr_m := ast_addr_of(code_ast, ast_ident(code_ast, t.map_ident, t.scope_id, pos), pos)
 	addr_k := ast_addr_of(code_ast, ast_ident(code_ast, t.key_ident, t.scope_id, pos), pos)
 	addr_v := ast_addr_of(code_ast, ast_ident(code_ast, val_ident, t.scope_id, pos), pos)
-	args := []ast.ExprId{cap: 3, @allocator: c.allocator}
+	args := []ast.ExprId{cap: 3, @allocator: code_ast.allocator}
 	args << addr_m
 	args << addr_k
 	args << addr_v
@@ -994,7 +994,7 @@ fn (c &Cat) make_map_get_stmts(code_ast &ast.Ast, x_ident string, idx ast.Expr, 
 	mrec := c.types_reg.get(mtype)
 	key_c := c.infer.map_concrete(mrec.data.mp.key_type, scope_id)
 	val_c := c.infer.map_concrete(mrec.data.mp.value_type, scope_id)
-	stmts := []ast.StmtId{cap: 4, @allocator: c.allocator}
+	stmts := []ast.StmtId{cap: 4, @allocator: code_ast.allocator}
 	if !c.check_map_kv_types(code_ast, key_c, val_c, pos) {
 		return stmts
 	}
@@ -1007,7 +1007,7 @@ fn (c &Cat) make_map_get_stmts(code_ast &ast.Ast, x_ident string, idx ast.Expr, 
 	z_ident := c.facts.intern('__mget_z_${c.temp_id(code_ast)}'@(c.allocator))
 	zexpr := c.make_type_default_expr(code_ast, val_c, scope_id)
 	if c.has_init_without_allocator(code_ast, zexpr) {
-		alloc_args := []ast.ExprId{cap: 1, @allocator: c.allocator}
+		alloc_args := []ast.ExprId{cap: 1, @allocator: code_ast.allocator}
 		alloc_args << ast_addr_of(code_ast, ast_ident(code_ast, map_ident, scope_id, pos), pos)
 		alloc_call := ast_fn_call(code_ast, w.c_builtin_map_allocator_fn, alloc_args, scope_id, pos)
 		c.rewrite_init_allocators_in_expr(code_ast, zexpr, alloc_call)
@@ -1018,7 +1018,7 @@ fn (c &Cat) make_map_get_stmts(code_ast &ast.Ast, x_ident string, idx ast.Expr, 
 	c.upsert_var(scope_id, z_ident, val_c) or { c.error_type(code_ast, err.msg(), pos: pos) }
 
 	r_ident := c.facts.intern('__mget_r_${c.temp_id(code_ast)}'@(c.allocator))
-	get_args := []ast.ExprId{cap: 3, @allocator: c.allocator}
+	get_args := []ast.ExprId{cap: 3, @allocator: code_ast.allocator}
 	get_args << ast_addr_of(code_ast, ast_ident(code_ast, map_ident, scope_id, pos), pos)
 	get_args << ast_addr_of(code_ast, ast_ident(code_ast, k_ident, scope_id, pos), pos)
 	get_args << ast_addr_of(code_ast, ast_ident(code_ast, z_ident, scope_id, pos), pos)
@@ -1032,11 +1032,11 @@ fn (c &Cat) make_map_get_stmts(code_ast &ast.Ast, x_ident string, idx ast.Expr, 
 	if idx.data.index.or_block != ast.c_nothing {
 		// `m[k] or { ... }` -> `x := if __map_exists(&m, &__k) { <get> } else { ... }`
 		c.facts.stats.desugar.index_or_expr--
-		exists_args := []ast.ExprId{cap: 2, @allocator: c.allocator}
+		exists_args := []ast.ExprId{cap: 2, @allocator: code_ast.allocator}
 		exists_args << ast_addr_of(code_ast, ast_ident(code_ast, map_ident, scope_id, pos), pos)
 		exists_args << ast_addr_of(code_ast, ast_ident(code_ast, k_ident, scope_id, pos), pos)
 		exists_call := ast_fn_call(code_ast, w.c_builtin_map_exists_fn, exists_args, scope_id, pos)
-		body_stmts := []ast.StmtId{cap: 1, @allocator: c.allocator}
+		body_stmts := []ast.StmtId{cap: 1, @allocator: code_ast.allocator}
 		body_stmts << ast_expr_stmt(code_ast, deref, pos)
 		body := code_ast.make_stmt(ast.Stmt{
 			kind: .block
@@ -1085,7 +1085,7 @@ fn (c &Cat) void_ref_tid() types.TypeId {
 
 // make_map_delete_stmts desugars `m.delete(k)` into `__k := k; __map_delete(&m, &__k)`.
 fn (c &Cat) make_map_delete_stmts(code_ast &ast.Ast, call ast.Expr, callee ast.Expr, mtype types.TypeId) []ast.StmtId {
-	stmts := []ast.StmtId{cap: 4, @allocator: c.allocator}
+	stmts := []ast.StmtId{cap: 4, @allocator: code_ast.allocator}
 	if code_ast.expr(callee.data.ident.left).kind == .member {
 		move_stmts(stmts, c.extract_map_reads(code_ast, callee.data.ident.left, code_ast.scope_id))
 	}
@@ -1111,7 +1111,7 @@ fn (c &Cat) make_map_delete_stmts(code_ast &ast.Ast, call ast.Expr, callee ast.E
 	stmts << ast_decl_typed(code_ast, k_ident, key_store.expr, key_store.tid, scope_id, pos)
 	c.upsert_var(scope_id, k_ident, key_store.tid) or { c.error_type(code_ast, err.msg(), pos: pos) }
 
-	del_args := []ast.ExprId{cap: 2, @allocator: c.allocator}
+	del_args := []ast.ExprId{cap: 2, @allocator: code_ast.allocator}
 	del_args << ast_addr_of(code_ast, callee.data.ident.left, pos)
 	del_args << ast_addr_of(code_ast, ast_ident(code_ast, k_ident, scope_id, pos), pos)
 	del_call := ast_fn_call(code_ast, w.c_builtin_map_delete_fn, del_args, scope_id, pos)
@@ -1123,14 +1123,14 @@ fn (c &Cat) make_map_delete_stmts(code_ast &ast.Ast, call ast.Expr, callee ast.E
 
 // make_map_free_stmts desugars `m.free()` into `__map_free(&m)`.
 fn (c &Cat) make_map_free_stmts(code_ast &ast.Ast, callee ast.Expr, pos w.Pos) []ast.StmtId {
-	stmts := []ast.StmtId{cap: 1, @allocator: c.allocator}
+	stmts := []ast.StmtId{cap: 1, @allocator: code_ast.allocator}
 	target := code_ast.expr(callee.data.ident.left)
 	if target.kind != .ident && target.kind != .member {
 		return stmts
 	}
 	scope_id := target.data.ident.scope_id
 	addr_m := ast_addr_of(code_ast, callee.data.ident.left, pos)
-	args := []ast.ExprId{cap: 1, @allocator: c.allocator}
+	args := []ast.ExprId{cap: 1, @allocator: code_ast.allocator}
 	args << addr_m
 	call := ast_fn_call(code_ast, w.c_builtin_map_free_fn, args, scope_id, pos)
 	stmts << ast_expr_stmt(code_ast, call, pos)
@@ -1139,7 +1139,7 @@ fn (c &Cat) make_map_free_stmts(code_ast &ast.Ast, callee ast.Expr, pos w.Pos) [
 
 // make_map_exists_expr desugars a `k in m` / `k !in m` infix (at `expr_id`)
 fn (c &Cat) make_map_exists_expr(code_ast &ast.Ast, expr_id ast.ExprId, infix ast.Expr, mtype types.TypeId) []ast.StmtId {
-	stmts := []ast.StmtId{@allocator: c.allocator}
+	stmts := []ast.StmtId{@allocator: code_ast.allocator}
 	map_target := code_ast.expr(infix.data.infix.right)
 	if map_target.kind != .ident {
 		return stmts
@@ -1156,7 +1156,7 @@ fn (c &Cat) make_map_exists_expr(code_ast &ast.Ast, expr_id ast.ExprId, infix as
 	stmts << ast_decl_typed(code_ast, k_ident, key_store.expr, key_store.tid, map_scope, pos)
 	c.upsert_var(map_scope, k_ident, key_store.tid) or { c.error_type(code_ast, err.msg(), pos: pos) }
 
-	args := []ast.ExprId{cap: 2, @allocator: c.allocator}
+	args := []ast.ExprId{cap: 2, @allocator: code_ast.allocator}
 	args << ast_addr_of(code_ast, ast_ident(code_ast, map_ident, map_scope, pos), pos)
 	args << ast_addr_of(code_ast, ast_ident(code_ast, k_ident, map_scope, pos), pos)
 	call := ast_fn_call(code_ast, w.c_builtin_map_exists_fn, args, map_scope, pos)
@@ -1195,7 +1195,7 @@ fn (c &Cat) for_in_map_type(code_ast &ast.Ast, stmt ast.Stmt) ?types.TypeId {
 fn (c &Cat) make_for_in_map_stmts(code_ast &ast.Ast, stmt ast.Stmt, mtype types.TypeId) []ast.StmtId {
 	pos := stmt.pos
 	scope_id := code_ast.scope_id
-	stmts := []ast.StmtId{cap: 3, @allocator: c.allocator}
+	stmts := []ast.StmtId{cap: 3, @allocator: code_ast.allocator}
 
 	if stmt.data.for_.key_ident == '' {
 		c.error_type(code_ast, '(${@code.file}:${@code.line}) map iteration requires both a key and a value variable: `for k, v in m {}`. Use `_` for unused ones'@error,
@@ -1223,7 +1223,7 @@ fn (c &Cat) make_for_in_map_stmts(code_ast &ast.Ast, stmt ast.Stmt, mtype types.
 
 	// __for_mlen_N := __map_kv_len(&__for_map_N)
 	mlen_tmp := c.facts.intern('${c_tmp_for_mlen_prefix}${c.temp_id(code_ast)}'@(c.allocator))
-	len_args := []ast.ExprId{cap: 1, @allocator: c.allocator}
+	len_args := []ast.ExprId{cap: 1, @allocator: code_ast.allocator}
 	len_args << ast_addr_of(code_ast, ast_ident(code_ast, map_tmp, scope_id, pos), pos)
 	len_call := ast_fn_call(code_ast, w.c_builtin_map_kv_len_fn, len_args, scope_id, pos)
 	stmts << ast_decl_typed(code_ast, mlen_tmp, len_call, c.types_reg.add_primitive(.int), scope_id, pos)
@@ -1233,7 +1233,7 @@ fn (c &Cat) make_for_in_map_stmts(code_ast &ast.Ast, stmt ast.Stmt, mtype types.
 
 	idx_ident := c.facts.intern('${c_tmp_for_midx_prefix}${c.temp_id(code_ast)}'@(c.allocator))
 	body_stmt := code_ast.stmt(stmt.data.for_.stmt_body)
-	original_body := []ast.StmtId{@allocator: c.allocator}
+	original_body := []ast.StmtId{@allocator: code_ast.allocator}
 	body_scope_id := scope_id
 	body_scoped := false
 	if body_stmt.kind == .block {
@@ -1244,14 +1244,14 @@ fn (c &Cat) make_for_in_map_stmts(code_ast &ast.Ast, stmt ast.Stmt, mtype types.
 		original_body << stmt.data.for_.stmt_body
 	}
 
-	new_body_stmts := []ast.StmtId{cap: original_body.len + 5, @allocator: c.allocator}
+	new_body_stmts := []ast.StmtId{cap: original_body.len + 5, @allocator: code_ast.allocator}
 
 	// if !__map_kv_has_index(&__for_map_N, __for_midx_N) { continue }
-	has_args := []ast.ExprId{cap: 2, @allocator: c.allocator}
+	has_args := []ast.ExprId{cap: 2, @allocator: code_ast.allocator}
 	has_args << ast_addr_of(code_ast, ast_ident(code_ast, map_tmp, body_scope_id, pos), pos)
 	has_args << ast_ident(code_ast, idx_ident, body_scope_id, pos)
 	has_call := ast_fn_call(code_ast, w.c_builtin_map_kv_has_index_fn, has_args, body_scope_id, pos)
-	cont_body := []ast.StmtId{cap: 1, @allocator: c.allocator}
+	cont_body := []ast.StmtId{cap: 1, @allocator: code_ast.allocator}
 	cont_body << code_ast.make_stmt(ast.Stmt{
 		kind: .continue_stmt
 		pos:  pos
@@ -1342,9 +1342,9 @@ fn (c &Cat) check_for_in_map_idents(code_ast &ast.Ast, stmt ast.Stmt, pos w.Pos)
 
 // make_map_kv_bind_stmts generates `__p := <kv_fn>(&<map_tmp>, <idx>); <ident> := *(&T(__p))`.
 fn (c &Cat) make_map_kv_bind_stmts(code_ast &ast.Ast, ident string, kv_fn string, tmp_prefix string, map_tmp string, idx_ident string, bind_type types.TypeId, storage_type types.TypeId, scope_id string, pos w.Pos) []ast.StmtId {
-	stmts := []ast.StmtId{cap: 2, @allocator: c.allocator}
+	stmts := []ast.StmtId{cap: 2, @allocator: code_ast.allocator}
 	ptr_tmp := c.facts.intern('${tmp_prefix}${c.temp_id(code_ast)}'@(c.allocator))
-	args := []ast.ExprId{cap: 2, @allocator: c.allocator}
+	args := []ast.ExprId{cap: 2, @allocator: code_ast.allocator}
 	args << ast_addr_of(code_ast, ast_ident(code_ast, map_tmp, scope_id, pos), pos)
 	args << ast_ident(code_ast, idx_ident, scope_id, pos)
 	call := ast_fn_call(code_ast, kv_fn, args, scope_id, pos)
@@ -1359,7 +1359,7 @@ fn (c &Cat) make_map_kv_bind_stmts(code_ast &ast.Ast, ident string, kv_fn string
 		// enum map keys use their integer value
 		if rec.kind == .enum_type {
 			i64_arg := ast_cast(code_ast, c.types_reg.add_primitive(.i64), read, pos)
-			cast_args := []ast.ExprId{cap: 1, @allocator: c.allocator}
+			cast_args := []ast.ExprId{cap: 1, @allocator: code_ast.allocator}
 			cast_args << i64_arg
 			read = ast_fn_call(code_ast, enum_cast_fn_ident(rec.data.en.ident, c.allocator), cast_args, scope_id, pos)
 		}
@@ -1370,7 +1370,7 @@ fn (c &Cat) make_map_kv_bind_stmts(code_ast &ast.Ast, ident string, kv_fn string
 
 // make_map_unwrap_if_stmts desugars `if v := m[k] { <body> } [else { ... }]` into an `__map_exists` condition.
 fn (c &Cat) make_map_unwrap_if_stmts(code_ast &ast.Ast, if_expr_id ast.ExprId, if_expr ast.Expr, idx ast.Expr, mtype types.TypeId) []ast.StmtId {
-	stmts := []ast.StmtId{cap: 2, @allocator: c.allocator}
+	stmts := []ast.StmtId{cap: 2, @allocator: code_ast.allocator}
 	body_stmt := code_ast.stmt(if_expr.data.if_.body)
 	target := code_ast.expr(idx.data.index.left)
 	if body_stmt.kind != .block || target.kind != .ident {
@@ -1397,7 +1397,7 @@ fn (c &Cat) make_map_unwrap_if_stmts(code_ast &ast.Ast, if_expr_id ast.ExprId, i
 	c.upsert_var(scope_id, k_ident, key_store.tid) or { c.error_type(code_ast, err.msg(), pos: pos) }
 
 	// `v := *&V(__map_get(&m, &__mif_k, &__mif_z))` (at top of body)
-	body_stmts := []ast.StmtId{cap: body_stmt.data.block.body.len + 3, @allocator: c.allocator}
+	body_stmts := []ast.StmtId{cap: body_stmt.data.block.body.len + 3, @allocator: code_ast.allocator}
 	z_ident := c.facts.intern('__mif_z_${c.temp_id(code_ast)}'@(c.allocator))
 	zexpr := c.make_type_default_expr(code_ast, val_c, body_scope)
 	c.extract_array_inits_from_expr(code_ast, body_stmts, zexpr, body_scope, bytecode.sizeof_value())
@@ -1405,7 +1405,7 @@ fn (c &Cat) make_map_unwrap_if_stmts(code_ast &ast.Ast, if_expr_id ast.ExprId, i
 	c.upsert_var(body_scope, z_ident, val_c) or { c.error_type(code_ast, err.msg(), pos: pos) }
 
 	r_ident := c.facts.intern('__mif_r_${c.temp_id(code_ast)}'@(c.allocator))
-	get_args := []ast.ExprId{cap: 3, @allocator: c.allocator}
+	get_args := []ast.ExprId{cap: 3, @allocator: code_ast.allocator}
 	get_args << ast_addr_of(code_ast, ast_ident(code_ast, map_ident, body_scope, pos), pos)
 	get_args << ast_addr_of(code_ast, ast_ident(code_ast, k_ident, body_scope, pos), pos)
 	get_args << ast_addr_of(code_ast, ast_ident(code_ast, z_ident, body_scope, pos), pos)
@@ -1431,7 +1431,7 @@ fn (c &Cat) make_map_unwrap_if_stmts(code_ast &ast.Ast, if_expr_id ast.ExprId, i
 		}
 	})
 
-	exists_args := []ast.ExprId{cap: 2, @allocator: c.allocator}
+	exists_args := []ast.ExprId{cap: 2, @allocator: code_ast.allocator}
 	exists_args << ast_addr_of(code_ast, ast_ident(code_ast, map_ident, scope_id, pos), pos)
 	exists_args << ast_addr_of(code_ast, ast_ident(code_ast, k_ident, scope_id, pos), pos)
 	exists_call := ast_fn_call(code_ast, w.c_builtin_map_exists_fn, exists_args, scope_id, pos)
@@ -1481,7 +1481,7 @@ fn (c &Cat) c_concrete_type(tid types.TypeId) types.TypeId {
 	resolved := c.c_builtin_struct_for(c.facts.resolve_type(tid, gscope, ptr: false, alias: true, nested: true))
 	rec := c.types_reg.get(resolved)
 	if rec.kind == .struct_type || rec.kind == .union_type {
-		fields := []types.TypeField{cap: rec.data.st.fields.len, @allocator: c.allocator}
+		fields := []types.TypeField{cap: rec.data.st.fields.len, @allocator: c.types_reg.allocator}
 		changed := false
 		field_scope := if rec.data.st.scope_id != '' {
 			rec.data.st.scope_id

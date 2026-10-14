@@ -39,6 +39,11 @@ pub fn (mut s Solver) merge(src Solver) ! {
 	}
 }
 
+// graph returns a copy of the dependency graph.
+pub fn (s &Solver) graph() map[string][]string {
+	return s.graph.clone()
+}
+
 pub fn (mut s Solver) reset() {
 	s.graph.clear()
 	s.resolved.clear()

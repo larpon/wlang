@@ -57,6 +57,28 @@ pub fn (f &Facts) intern(s string) string {
 	return s
 }
 
+pub fn (f &Facts) intern_copy(s string) string {
+	if f.owner != nil {
+		return f.owner.intern_copy(s)
+	}
+	if s.len == 0 {
+		return s
+	}
+	pos := f.scope_id_pos[s]
+	if pos > 0 {
+		return f.scope_ids[pos - 1]
+	}
+	return f.intern(s.clone(f.allocator))
+}
+
+fn (f &Facts) own_object(obj ObjectRec) ObjectRec {
+	out := obj
+	out.ident = f.intern_copy(obj.ident)
+	out.foreign.symbol = f.intern_copy(obj.foreign.symbol)
+	out.foreign.lib = f.intern_copy(obj.foreign.lib)
+	return out
+}
+
 // scope_enter enters a child scope named `segment`.
 pub fn (f &Facts) scope_enter(segment string) {
 	f.key << segment
@@ -71,9 +93,9 @@ pub fn (f &Facts) default_key() {
 	f.key_dirty = true
 }
 
-// set_key makes `scope_id` the current scope path (the host's `reset_for_pass(key: ...)`).
-// NOTE: port: the segments are views into `scope_id`, it must outlive the key
-pub fn (f &Facts) set_key(scope_id string) {
+// set_key makes `scope_id` the current scope path (host's `reset_for_pass(key: ...)`).
+pub fn (f &Facts) set_key(path string) {
+	scope_id := f.intern(path.clone(f.allocator))
 	f.key.clear()
 	start := 0
 	for i := 0; i <= int(scope_id.len); i++ {
@@ -105,11 +127,12 @@ pub fn (f &Facts) scope_leave() {
 }
 
 // scope_index returns the pool index of `scope_id`, creating the scope if needed.
-pub fn (f &Facts) scope_index(scope_id string) int {
-	pos := f.scope_pos[scope_id]
+pub fn (f &Facts) scope_index(path string) int {
+	pos := f.scope_pos[path]
 	if pos > 0 {
 		return pos - 1
 	}
+	scope_id := f.intern_copy(path)
 
 	last_dot := last_dot_index(scope_id)
 	parent := if last_dot >= 0 { f.scope_index(w.str_view(scope_id, 0, last_dot)) } else { -1 }
@@ -131,8 +154,9 @@ pub fn (f &Facts) insert(scope_id string, obj ObjectRec) bool {
 	if obj_pos[obj.ident] > 0 {
 		return false
 	}
-	f.scopes[si].objects << obj
-	obj_pos[obj.ident] = f.scopes[si].objects.len
+	owned := f.own_object(obj)
+	f.scopes[si].objects << owned
+	obj_pos[owned.ident] = f.scopes[si].objects.len
 	// NOTE: a map write may grow the map, the scope keeps the updated header
 	f.scopes[si].obj_pos = obj_pos
 	return true
@@ -146,7 +170,7 @@ pub fn (f &Facts) update(scope_id string, obj ObjectRec) bool {
 	if pos == 0 {
 		return false
 	}
-	f.scopes[si].objects[pos - 1] = obj
+	f.scopes[si].objects[pos - 1] = f.own_object(obj)
 	return true
 }
 

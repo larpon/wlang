@@ -17,7 +17,7 @@ pub fn to(p &void) $T {
 }
 
 fn test_comptime_to_poly() {
-	arena := mem.make_arena(1024)
+	arena := mem.make_arena(cap: 1024)
 	defer {
 		arena.free()
 	}

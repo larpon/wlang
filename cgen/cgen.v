@@ -194,7 +194,7 @@ fn (mut g Gen) run() CResult {
 			stmt := ai.stmt(sid)
 			if stmt is ast.DeclStmt {
 				val := ai.expr(stmt.value)
-				if val !is ast.FnExpr && stmt.foreign == none {
+				if val !is ast.FnExpr && !stmt.foreign.present {
 					g.add_global_c_name('${stmt.scope_id}.${stmt.ident}')
 				}
 				if val is ast.FnExpr {

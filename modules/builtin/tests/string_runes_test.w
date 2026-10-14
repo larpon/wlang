@@ -1,7 +1,7 @@
 $import mem
 
 fn test_runes_round_trip() {
-	arena := mem.make_arena(64 * 1024)
+	arena := mem.make_arena(cap: 64 * 1024)
 	a :: arena.allocator()
 	for s in ['', 'abc', 'æøå', 'ひらがな 🐈'] {
 		runes := s.runes(a)
@@ -12,7 +12,7 @@ fn test_runes_round_trip() {
 }
 
 fn test_runes_counts_code_points() {
-	arena := mem.make_arena(64 * 1024)
+	arena := mem.make_arena(cap: 64 * 1024)
 	a :: arena.allocator()
 	assert 'abc'.runes(a).len == 3
 	assert 'æøå'.runes(a).len == 3
@@ -24,7 +24,7 @@ fn test_runes_counts_code_points() {
 }
 
 fn test_runes_truncated_sequence() {
-	arena := mem.make_arena(64 * 1024)
+	arena := mem.make_arena(cap: 64 * 1024)
 	a :: arena.allocator()
 	// `€` is `e2 82 ac`, cut after two bytes
 	s := string{str: 'a€'.str, len: 3}
@@ -38,7 +38,7 @@ fn test_runes_truncated_sequence() {
 }
 
 fn test_str_skips_invalid_code_points() {
-	arena := mem.make_arena(64 * 1024)
+	arena := mem.make_arena(cap: 64 * 1024)
 	a :: arena.allocator()
 	runes := [`a`, rune(0xd800), `b`, rune(0x110000), `c`]
 	assert runes.str(a) == 'abc'
@@ -46,7 +46,7 @@ fn test_str_skips_invalid_code_points() {
 }
 
 fn test_range() {
-	arena := mem.make_arena(64 * 1024)
+	arena := mem.make_arena(cap: 64 * 1024)
 	a :: arena.allocator()
 	runes := 'ひらがな'.runes(a)
 	assert runes.range(1, 3, a).str(a) == 'らが'

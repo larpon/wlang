@@ -27,7 +27,7 @@ fn get_ints(al mem.Allocator) []int {
 }
 
 fn test_call_result_member_access() {
-	arena := mem.make_arena(65536)
+	arena := mem.make_arena(cap: 65536)
 	al :: arena.allocator()
 
 	assert get_pt().doubled() == 6

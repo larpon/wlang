@@ -37,7 +37,7 @@ struct Config {
 
 // make_config maps the command line arguments in `args` to `Config`.
 fn make_config(args []string) Config {
-	scratch := mem.make_arena(config_arena_bytes)
+	scratch := mem.make_arena(cap: config_arena_bytes)
 	defer {
 		scratch.free()
 	}

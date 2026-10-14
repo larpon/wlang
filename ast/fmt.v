@@ -332,7 +332,7 @@ fn (f &Fmt) stmt_end_line(a &AST, id StmtId) int {
 	mut end := stmt.pos.index + stmt.pos.len
 	if stmt is DeclStmt {
 		value := a.expr(stmt.value)
-		if value is FnExpr && value.foreign == none {
+		if value is FnExpr && !value.foreign.present {
 			end = f.block_end(a, value.body, end)
 		}
 	} else if stmt is ForStmt {
@@ -893,7 +893,7 @@ fn is_block_decl(a &AST, stmt Stmt) bool {
 		}
 		DeclStmt {
 			value := a.expr(stmt.value)
-			value is FnExpr && value.foreign == none
+			value is FnExpr && !value.foreign.present
 		}
 		else {
 			false
@@ -957,7 +957,7 @@ pub fn (mut f Fmt) walk(a &AST, id StmtId) string {
 					assign := if is_const { '::' } else { ':=' }
 					'${stmt.ident} ${assign}'
 				}
-				expr := if foreign := stmt.foreign {
+				expr := if foreign := stmt.foreign.get() {
 					mut parts := ['\$foreign', foreign.lib]
 					if foreign.is_getter {
 						parts << 'fn'
@@ -1717,7 +1717,7 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 			pb.write_string(')')
 			params := pb.str()
 
-			type_str := if return_type := e.return_type {
+			type_str := if return_type := e.return_type.get() {
 				' ${f.type(a, return_type)}'
 			} else {
 				''
@@ -1737,7 +1737,7 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 			attr := if aparts.len > 0 { '@[${aparts.join('; ')}]\n${f.indents()}' } else { '' }
 			pub_str := if e.is_pub { w.c_pub_decl_prefix } else { '' }
 
-			if foreign := e.foreign {
+			if foreign := e.foreign.get() {
 				sym_str := if foreign.symbol != '' { " '${foreign.symbol}'" } else { '' }
 				'${attr}${pub_str}fn${receiver}${captures}${ident}${params}${type_str} \$foreign ${foreign.lib}${sym_str}'
 			} else {
@@ -2019,7 +2019,7 @@ pub fn (mut f Fmt) type(a &AST, type types.Type) string {
 				parts << if param.ident != '' { '${param.ident} ${pt}' } else { pt }
 			}
 			mut rt := ''
-			if return_type := type.return_type {
+			if return_type := type.return_type.get() {
 				rt = f.type(a, return_type)
 			}
 			refs + 'fn (${parts.join(', ')}) ${rt}'.trim_space()

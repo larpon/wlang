@@ -75,7 +75,7 @@ fn w_fn_signature(ft types.FnType) string {
 		}
 	}
 	sb.write_string(')')
-	if rt := ft.return_type {
+	if rt := ft.return_type.get() {
 		if !rt.is_void() {
 			sb.write_string(' ${rt.ident(ptr: false)}')
 		}

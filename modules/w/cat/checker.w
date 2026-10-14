@@ -1443,7 +1443,7 @@ fn (c &Cat) check_declared_int_expr(code_ast &ast.Ast, st ast.Stmt) {
 			data: ast.ExprData{
 				lit: ast.BasicLitData{
 					lit_kind: .integer
-					value:    code_ast.own(if unsigned { '${magnitude}'@(c.allocator) } else { '${const_value}'@(c.allocator) })
+					value:    if unsigned { '${magnitude}'@(code_ast.allocator) } else { '${const_value}'@(code_ast.allocator) }
 				}
 			}
 		})
@@ -2275,7 +2275,7 @@ fn (c &Cat) source_type_ident(tid types.TypeId) string {
 	refs := '&'.repeat(c.types_reg.refs(tid), context.temp_allocator)
 	base := c.types_reg.with_refs(tid, 0)
 	base_ident := c.types_reg.ident(base)
-	inst := c.poly_instances[c.types_reg.bare_ident(base)] or { return '${refs}${base_ident}'@temp }
+	inst := c.decls.poly_instances[c.types_reg.bare_ident(base)] or { return '${refs}${base_ident}'@temp }
 	parts := []string{cap: inst.args.len, @allocator: context.temp_allocator}
 	for _, arg in inst.args {
 		parts << c.source_type_ident(arg)

@@ -482,7 +482,7 @@ pub fn (mut p Parser) decl_stmt() ast.StmtId {
 		scope_id:  scope_id
 		value:     value
 		hints:     decl_data.hints
-		foreign:   foreign
+		foreign:   ast.opt_foreign(foreign)
 		type_hint: type_hint
 		is_pub:    is_pub
 	}
@@ -1374,7 +1374,7 @@ pub fn (mut p Parser) fn_decl() ast.StmtId {
 
 	mut fn_e := fn_expr_resolved as ast.FnExpr
 
-	if is_pub && fn_e.foreign != none {
+	if is_pub && fn_e.foreign.present {
 		return p.error_stmt('(${@FILE_LINE}) `\$foreign` functions can not be `pub`. Wrap them in a W function',
 			pos: start_pos
 		)

@@ -18,7 +18,7 @@ fn parse_prog(src string, al mem.Allocator) &ast.Ast {
 }
 
 fn main() {
-	arena := mem.make_arena(16777216)
+	arena := mem.make_arena(cap: 16777216)
 	al := arena.allocator()
 
 	a1 := parse_prog('x := 1\npi :: 3.14\nn :u8: 255\nq :int= 7', al)

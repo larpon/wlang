@@ -486,7 +486,7 @@ pub fn (t Type) has_deferred(config HasDeferredConfig) bool {
 			t.fields.any(it.type.has_deferred(config))
 		}
 		FnType {
-			rt_has := if rt := t.return_type { rt.has_deferred(config) } else { false }
+			rt_has := if rt := t.return_type.get() { rt.has_deferred(config) } else { false }
 			rt_has || t.params.any(it.type.has_deferred(config))
 		}
 		OptionType {
@@ -562,7 +562,7 @@ fn (t Type) first_unresolved(config HasDeferredConfig) ?Type {
 					return unresolved
 				}
 			}
-			if return_type := t.return_type {
+			if return_type := t.return_type.get() {
 				return return_type.first_unresolved(config)
 			}
 			return none
@@ -757,12 +757,64 @@ pub:
 	is_getter bool   // `true` if declared as `$foreign <lib> fn '<getter>'` // TODO: a keeper? Nice for certain C interop (like errno) :/
 }
 
+// OptType is a `?Type` field.
+pub struct OptType {
+pub:
+	present bool
+	value   Type = c_type_void
+}
+
+// opt_type returns `t` as an `OptType`.
+pub fn opt_type(t ?Type) OptType {
+	if value := t {
+		return OptType{
+			present: true
+			value:   value
+		}
+	}
+	return OptType{}
+}
+
+// get returns the type, or `none`.
+pub fn (o OptType) get() ?Type {
+	if o.present {
+		return o.value
+	}
+	return none
+}
+
+// Instead of `?Foreign` field
+pub struct OptForeign {
+pub:
+	present bool
+	value   Foreign
+}
+
+// opt_foreign returns ("converts") `f` to `OptForeign`.
+pub fn opt_foreign(f ?Foreign) OptForeign {
+	if value := f {
+		return OptForeign{
+			present: true
+			value:   value
+		}
+	}
+	return OptForeign{}
+}
+
+// get returns `Foreign`, or `none`.
+pub fn (o OptForeign) get() ?Foreign {
+	if o.present {
+		return o.value
+	}
+	return none
+}
+
 pub struct FnType {
 pub:
 	params []Parameter
 	// captures    []string
-	return_type ?Type
-	foreign     ?Foreign
+	return_type OptType
+	foreign     OptForeign
 pub mut:
 	refs u8
 }
@@ -1002,7 +1054,7 @@ pub fn (t Type) has_poly_param() bool {
 			t.target_type.has_poly_param()
 		}
 		FnType {
-			rt_has := if rt := t.return_type { rt.has_poly_param() } else { false }
+			rt_has := if rt := t.return_type.get() { rt.has_poly_param() } else { false }
 			rt_has || t.params.any(it.type.has_poly_param())
 		}
 		else {
@@ -1029,7 +1081,7 @@ pub fn (t Type) has_poly_arg_ref() bool {
 			t.target_type.has_poly_arg_ref()
 		}
 		FnType {
-			rt_has := if rt := t.return_type { rt.has_poly_arg_ref() } else { false }
+			rt_has := if rt := t.return_type.get() { rt.has_poly_arg_ref() } else { false }
 			rt_has || t.params.any(it.type.has_poly_arg_ref())
 		}
 		else {
@@ -1130,7 +1182,7 @@ pub fn (ft FnType) ident() string {
 		}
 	}
 	mut return_type_ident := ''
-	if rt := ft.return_type {
+	if rt := ft.return_type.get() {
 		if !rt.is_void() {
 			return_type_ident = rt.ident()
 		}
@@ -1143,7 +1195,7 @@ pub fn (ft FnType) ident() string {
 pub fn (ft FnType) debug() string {
 	mut ident := ft.ident()
 	mut foreign_type_str := ''
-	if foreign := ft.foreign {
+	if foreign := ft.foreign.get() {
 		ffi_lib := foreign.type as FFILib
 		sym_suffix := if foreign.symbol != '' { ' "${foreign.symbol}"' } else { '' }
 		foreign_type_str = ' (FFI ${ffi_lib.type} -> ${ffi_lib.lib}${sym_suffix})'
@@ -1162,11 +1214,11 @@ pub fn (a FnType) is_compatible_with(b FnType) bool {
 			return false
 		}
 	}
-	if a.return_type == none && b.return_type == none {
+	if !a.return_type.present && !b.return_type.present {
 		return true
 	}
-	if ar := a.return_type {
-		if br := b.return_type {
+	if ar := a.return_type.get() {
+		if br := b.return_type.get() {
 			return ar.can_be_assigned_to(br)
 		}
 	}
@@ -1289,5 +1341,5 @@ pub:
 	hints w.Hints
 pub mut:
 	type    Type
-	foreign ?Foreign // set when the var is bound to an FFI extern symbol via `$foreign <lib> '<sym>'`
+	foreign OptForeign // set when the var is bound to an FFI extern symbol via `$foreign <lib> '<sym>'`
 }

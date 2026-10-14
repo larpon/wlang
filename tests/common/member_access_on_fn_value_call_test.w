@@ -34,7 +34,7 @@ fn make_pt(n int) Pt {
 }
 
 fn test_member_access_on_fn_value_call() {
-	arena := mem.make_arena(65536)
+	arena := mem.make_arena(cap: 65536)
 	al :: arena.allocator()
 
 	f := make_arr

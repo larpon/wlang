@@ -12,8 +12,8 @@ fn in_range(p usize, base usize, cap u64) bool {
 }
 
 fn main() {
-	strings := mem.make_arena(4096)
-	objects := mem.make_arena(4096)
+	strings := mem.make_arena(cap: 4096)
+	objects := mem.make_arena(cap: 4096)
 	defer {
 		strings.free()
 		objects.free()

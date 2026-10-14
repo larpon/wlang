@@ -283,7 +283,7 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 			var_ident := expr.value
 			mut mfacts := c.facts()
 			if var, _ := mfacts.find_var_or_error(var_ident, ScopeKey.from_id(expr.scope_id)) {
-				if foreign := var.foreign {
+				if foreign := var.foreign.get() {
 					c.emit_ffi_var(.read_ffi_var, bc.FFISymbol.make_var(var_ident, var.type,
 						foreign))
 					return
@@ -299,7 +299,7 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 								if value_expr.is_method {
 									continue
 								}
-								if value_expr.foreign == none {
+								if !value_expr.foreign.present {
 									// The ident refers to a top level fn decl in the AST - compile it...
 									c.compile_top_level_fn(c.ast, stmt.value)
 									return
@@ -791,7 +791,7 @@ pub fn (mut c Compiler) expr(id ast.ExprId) {
 									if mod_stmt.ident == ident {
 										mod_value := module_ast.expr(mod_stmt.value)
 										if mod_value is ast.FnExpr && !mod_value.is_method
-											&& mod_value.foreign == none {
+											&& !mod_value.foreign.present {
 											if c.try_emit_method_global(mod_value.scope_id(),
 												expr.pos)
 											{
@@ -1128,7 +1128,7 @@ fn (mut c Compiler) callee_fn_value_type(callee ast.Expr, scope_id string) ?type
 fn (mut c Compiler) emit_call_result_member(fn_type types.FnType, fn_ident string, expr ast.MemberExpr, ident string) {
 	key := ScopeKey.from_id(expr.scope_id)
 	mut mfacts := c.facts()
-	ret_type := fn_type.return_type or {
+	ret_type := fn_type.return_type.get() or {
 		c.error('can not access `${ident}` since `${fn_ident}` does not return a value',
 			pos: expr.pos
 		)
@@ -1243,7 +1243,7 @@ fn (mut c Compiler) compile_module_fn_ref(ident string) bool {
 			stmt := module_ast.stmt(stmt_id)
 			if stmt is ast.DeclStmt && stmt.ident == ident {
 				value_expr := module_ast.expr(stmt.value)
-				if value_expr is ast.FnExpr && !value_expr.is_method && value_expr.foreign == none {
+				if value_expr is ast.FnExpr && !value_expr.is_method && !value_expr.foreign.present {
 					c.compile_top_level_fn(&module_ast, stmt.value)
 					return true
 				}
@@ -1400,7 +1400,7 @@ fn (c &Compiler) root() &Compiler {
 pub fn (mut c Compiler) fn_expr(expr ast.FnExpr) {
 	top_level := c.is_top_level_fn
 	c.is_top_level_fn = false
-	if foreign := expr.foreign {
+	if foreign := expr.foreign.get() {
 		foreign_lib := foreign.lib
 		_, _ := c.facts().find_var_or_error(foreign_lib, ScopeKey.from_id(expr.scope_id)) or {
 			c.error('(${@FILE_LINE}) type of "${foreign_lib}" (should be `\$foreign ${foreign_lib}`) should have a known var type at this point: ${err.msg()}',
@@ -1423,7 +1423,7 @@ pub fn (mut c Compiler) fn_expr(expr ast.FnExpr) {
 	nc.enclosing = if top_level { c.root() } else { unsafe { &c } }
 	nc.ast = c.ast
 	nc.init(.function)
-	nc.cur_return_type = expr.return_type
+	nc.cur_return_type = expr.return_type.get()
 	nc.addr_taken = c.addr_taken.clone()
 	if c.facts().code.has_context {
 		// Every frame gets room for its own `context` copy, so a callee writing to it never leaks back to its caller.
@@ -1500,7 +1500,7 @@ pub fn (mut c Compiler) fn_expr(expr ast.FnExpr) {
 	}
 	nc.shutdown()
 
-	return_tid := if rt := expr.return_type {
+	return_tid := if rt := expr.return_type.get() {
 		nc.rt_type_id(rt, expr.scope_id())
 	} else {
 		bc.c_rt_none
@@ -1556,7 +1556,7 @@ pub fn (mut c Compiler) call_expr(expr ast.CallExpr) {
 								}
 								// mod.func(...)
 								fn_expr_val := stmt_value
-								if fn_expr_val.foreign != none {
+								if fn_expr_val.foreign.present {
 									module_scope_key := ScopeKey.from_id(module_ast.scope_id)
 									ident_type, _ := c.facts().find_type_or_error(fn_expr_val.ident,
 										module_scope_key) or {
@@ -1568,7 +1568,7 @@ pub fn (mut c Compiler) call_expr(expr ast.CallExpr) {
 									}
 									if ident_type is types.FnType {
 										fn_type := ident_type as types.FnType
-										if _ := fn_type.foreign {
+										if _ := fn_type.foreign.get() {
 											resolved_fn := c.facts().resolve_type(types.Type(fn_type),
 												ScopeKey.from_id(expr.scope_id),
 												ptr:    false
@@ -1618,7 +1618,7 @@ pub fn (mut c Compiler) call_expr(expr ast.CallExpr) {
 			return
 		}
 		fn_type := unwrapped_type as types.FnType
-		if _ := fn_type.foreign {
+		if _ := fn_type.foreign.get() {
 			resolved_fn := c.facts().resolve_type(types.Type(fn_type), ScopeKey.from_id(expr.scope_id),
 				ptr:    false
 				alias:  true
@@ -1655,7 +1655,7 @@ fn (mut c Compiler) compile_callee(expr ast.CallExpr) {
 // spawn_expr compiles `spawn <call expr>`.
 fn (mut c Compiler) spawn_expr(expr ast.CallExpr, arg_count int) {
 	// NOTE: W's VM support the `spwan`/`thread` syntax but executes synchronously
-	thread_type := expr.thread_type or {
+	thread_type := expr.thread_type.get() or {
 		c.error('(${@FILE_LINE}) `spawn` has no resolved `thread` type. This is a compiler bug',
 			pos: expr.pos
 		)
@@ -1926,7 +1926,7 @@ fn (mut c Compiler) c_callback_sig(expr ast.CastExpr) ?string {
 	}
 	fn_type := ft as types.FnType
 	mut sig := []u8{cap: fn_type.params.len + 1}
-	sig << if rt := fn_type.return_type {
+	sig << if rt := fn_type.return_type.get() {
 		c.c_callback_sig_byte(rt, ident) or { return none }
 	} else {
 		u8(w.Type.void)

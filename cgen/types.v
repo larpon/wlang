@@ -370,7 +370,7 @@ fn (mut g Gen) fnptr_type(ft types.FnType, name string) string {
 		params << g.c_type(pt)
 	}
 	declarator := '(*${name})(${params.join(', ')})'
-	rt := ft.return_type or { return '${c_ty_void} ${declarator}' }
+	rt := ft.return_type.get() or { return '${c_ty_void} ${declarator}' }
 	returned := g.resolve_type(rt).unwrap_alias()
 	if returned is types.FnType {
 		return g.fnptr_type(returned, declarator)
@@ -615,7 +615,7 @@ fn (mut g Gen) ensure_type_emitted(t_in types.Type) {
 			g.emit_alias_by_ident(base.ident)
 		}
 		types.FnType {
-			if rt := base.return_type {
+			if rt := base.return_type.get() {
 				g.ensure_type_emitted(rt)
 				// `w_res_*` typedef of fn pointer option/result return
 				resolved_rt := g.resolve_type(rt).unwrap_alias()

@@ -220,7 +220,7 @@ fn offset_expr(e Expr, expr_off u32, stmt_off u32) Expr {
 			Expr(CallExpr{
 				...e
 				poly_args:   e.poly_args.offset(expr_off)
-				thread_type: types.offset_opt(e.thread_type, expr_off)
+				thread_type: types.opt_type(types.offset_opt(e.thread_type.get(), expr_off))
 				callee:      e.callee.offset(expr_off)
 				args:        e.args.map(it.offset(expr_off))
 				or_block:    e.or_block.offset(stmt_off)
@@ -258,7 +258,7 @@ fn offset_expr(e Expr, expr_off u32, stmt_off u32) Expr {
 			Expr(FnExpr{
 				...e
 				params:      params
-				return_type: types.offset_opt(e.return_type, expr_off)
+				return_type: types.opt_type(types.offset_opt(e.return_type.get(), expr_off))
 				body:        e.body.offset(stmt_off)
 				modify_body: e.modify_body.offset(stmt_off)
 			})

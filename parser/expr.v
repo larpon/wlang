@@ -1366,11 +1366,11 @@ pub fn fn_expr(mut p Parser) ast.ExprId {
 			captures:     captures
 			params:       parameters
 			body:         foreign_body
-			return_type:  return_type
-			foreign:      ast.Foreign{
+			return_type:  types.opt_type(return_type)
+			foreign:      ast.opt_foreign(ast.Foreign{
 				lib:    foreign_lib
 				symbol: foreign_symbol
-			}
+			})
 		})
 	}
 
@@ -1398,7 +1398,7 @@ pub fn fn_expr(mut p Parser) ast.ExprId {
 		captures:     captures
 		params:       parameters
 		body:         body
-		return_type:  return_type
+		return_type:  types.opt_type(return_type)
 		modify_body:  modify_body
 		poly_params:  poly_params
 	})

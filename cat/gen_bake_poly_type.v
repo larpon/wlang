@@ -54,7 +54,7 @@ fn (mut c Cat) extract_poly_type(mut code_ast ast.AST, stmt_id ast.StmtId, ident
 		copied.fields = fields
 		t_ast.set_stmt(decl_id, copied)
 	}
-	c.add_poly_type(fqi, PolyType{
+	c.mi_add_poly_type(fqi, PolyType{
 		ident:       ident
 		scope_id:    scope_id
 		origin_id:   code_ast.scope_id
@@ -199,11 +199,11 @@ fn (mut c Cat) bake_rewrite_expr_types(mut code_ast ast.AST, id ast.ExprId) !boo
 					}
 				}
 			}
-			if rt := e.return_type {
+			if rt := e.return_type.get() {
 				if rt.has_poly_arg_ref() {
 					baked, deferred := c.bake_type_or_defer(mut code_ast, rt, e.pos, key)!
 					if !deferred {
-						e.return_type = baked
+						e.return_type = types.opt_type(baked)
 						any_changed = true
 					}
 				}
@@ -345,10 +345,10 @@ fn (mut c Cat) bake_type_or_defer(mut code_ast ast.AST, t types.Type, pos w.Pos,
 				}
 			}
 			mut return_type := t.return_type
-			if rt := t.return_type {
+			if rt := t.return_type.get() {
 				baked_rt, rt_deferred := c.bake_type_or_defer(mut code_ast, rt, pos, key)!
 				deferred = deferred || rt_deferred
-				return_type = baked_rt
+				return_type = types.opt_type(baked_rt)
 			}
 			return types.Type(types.FnType{
 				...t
@@ -492,12 +492,12 @@ fn (mut c Cat) bake_poly_type(mut code_ast ast.AST, fqi string, raw_args []types
 	// Cache BEFORE baking fields :)
 	mut mut_agg := agg
 	mut_agg.baked[mangled] = mangled
-	c.decls.poly_types[fqi] = mut_agg
-	c.poly_instances[mangled] = PolyInstance{
+	c.mi_set_poly_type(fqi, mut_agg)
+	c.mi_set_poly_instance(mangled, PolyInstance{
 		template_ident: agg.ident
 		scope_id:       agg.scope_id
 		args:           resolved_args
-	}
+	})
 	if agg.origin_id == code_ast.scope_id {
 		c.bake_instantiate_poly_type(mut code_ast, mut_agg, mangled, bindings, value_bindings,
 			key, pos)!
@@ -511,8 +511,8 @@ fn (mut c Cat) bake_poly_type(mut code_ast ast.AST, fqi string, raw_args []types
 				return error('unknown polymorphic type "${fqi}"')
 			}
 			undo_agg.baked.delete(mangled)
-			c.decls.poly_types[fqi] = undo_agg
-			c.poly_instances.delete(mangled)
+			c.mi_set_poly_type(fqi, undo_agg)
+			c.mi_delete_poly_instance(mangled)
 			c.bake_module_pending = true
 			return ''
 		}
@@ -597,7 +597,7 @@ fn (mut c Cat) bake_instantiate_poly_type(mut code_ast ast.AST, agg PolyType, ma
 	}
 	code_ast.body.insert(insert_at, new_id)
 	if agg.is_pub {
-		c.pub_decls['${agg.scope_id}.${mangled}'] = true
+		c.mi_set_pub_decl('${agg.scope_id}.${mangled}', true)
 	}
 	c.resolve_types_in(mut code_ast, [new_id], ScopeKey.from_id(agg.scope_id))!
 }

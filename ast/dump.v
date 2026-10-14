@@ -61,7 +61,7 @@ fn (a &AST) dump_stmt(id StmtId, depth int, label string) {
 			eprintln('${ind}${label}DeclStmt{')
 			eprintln('${ind}    op: \'${op}\'')
 			eprintln('${ind}    ident: \'${stmt.ident}\'')
-			if foreign := stmt.foreign {
+			if foreign := stmt.foreign.get() {
 				eprintln('${ind}    foreign: \$foreign ${foreign.lib} \'${foreign.symbol}\'')
 			} else {
 				a.dump_expr(stmt.value, depth + 1, 'value: ')
@@ -378,13 +378,13 @@ fn (a &AST) dump_expr(id ExprId, depth int, label string) {
 				}
 				eprintln('${ind}    ]')
 			}
-			if rt := expr.return_type {
+			if rt := expr.return_type.get() {
 				eprintln('${ind}    return_type: \'${rt.ident()}\'')
 			}
 			if expr.captures.len > 0 {
 				eprintln('${ind}    captures: [${expr.captures.map("'${it}'").join(', ')}]')
 			}
-			if foreign := expr.foreign {
+			if foreign := expr.foreign.get() {
 				eprintln('${ind}    foreign_lib: \'${foreign.lib}\'')
 				if foreign.symbol != '' {
 					eprintln('${ind}    foreign_symbol: \'${foreign.symbol}\'')

@@ -159,7 +159,7 @@ pub fn (c &Infer) infer_type_of_expr(code_ast &ast.Ast, scope_id string, expr as
 					named: types.NamedData{
 						scope_id:  expr.data.struct_ini.origin_scope_id
 						ident:     expr.data.struct_ini.value
-						poly_args: expr.data.struct_ini.poly_args
+						poly_args: expr.data.struct_ini.poly_args.clone(c.ts.allocator)
 					}
 				}
 			})
@@ -374,7 +374,7 @@ fn (c &Infer) infer_addr_of(code_ast &ast.Ast, scope_id string, right_id ast.Exp
 					named: types.NamedData{
 						scope_id:  init_scope
 						ident:     right.data.struct_ini.value
-						poly_args: right.data.struct_ini.poly_args
+						poly_args: right.data.struct_ini.poly_args.clone(c.ts.allocator)
 					}
 				}
 			})
@@ -443,7 +443,7 @@ pub fn (c &Infer) resolve_enum_member_access(code_ast &ast.Ast, expr ast.Expr, s
 		return ResolvedEnumAccess{
 			enum_tid:         unwrapped
 			defined_scope_id: type_scope
-			label:            c.ts.intern('${inner_left.data.ident.value}.${left.data.ident.value}'@(c.ts.allocator))
+			label:            c.ts.intern('${inner_left.data.ident.value}.${left.data.ident.value}'@(c.ts.base_allocator))
 		}
 	}
 	return none
@@ -465,7 +465,7 @@ fn (c &Infer) infer_member(code_ast &ast.Ast, scope_id string, expr ast.Expr) !t
 		bare := if dot < 0 {
 			lbl
 		} else {
-			c.ts.intern(lbl.substr(dot + 1, int(lbl.len), c.ts.allocator))
+			c.ts.intern(lbl.substr(dot + 1, int(lbl.len), c.ts.base_allocator))
 		}
 		return c.ts.add_tref(access.defined_scope_id, bare, 0)
 	}

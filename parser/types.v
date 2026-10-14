@@ -83,7 +83,7 @@ pub fn (mut p Parser) fn_type() !types.FnType {
 
 	return types.FnType{
 		params:      parameters
-		return_type: return_type
+		return_type: types.opt_type(return_type)
 	}
 }
 

@@ -19,7 +19,7 @@ fn main() {
 	println(c)
 	context.@allocator.free(c.str)
 
-	arena := mem.make_arena(1024)
+	arena := mem.make_arena(cap: 1024)
 	al := arena.allocator()
 	o := 'fd is ${x.fd}'@(al)
 	println(o)

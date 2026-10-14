@@ -32,7 +32,7 @@ fn (c &Cat) inject_test_import(code_ast &ast.Ast) {
 // NOTE: `value_tid <= 0` means `async.VoidThread`, anything else *unbaked* `async.Thread.<T>`
 fn (c &Cat) thread_type_of(value_tid types.TypeId) types.TypeId {
 	if value_tid > 0 {
-		poly_args := []types.TypeId{cap: 1, @allocator: c.allocator}
+		poly_args := []types.TypeId{cap: 1, @allocator: c.types_reg.allocator}
 		poly_args << value_tid
 		return c.types_reg.add(types.TypeRec{
 			kind: .deferred

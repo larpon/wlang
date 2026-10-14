@@ -10,7 +10,7 @@ fn in_range(p usize, base usize, cap u64) bool {
 }
 
 fn test_struct_heap_alloc_uses_context_allocator() {
-	arena := mem.make_arena(4096)
+	arena := mem.make_arena(cap: 4096)
 	defer {
 		arena.free()
 	}

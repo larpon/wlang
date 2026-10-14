@@ -6,7 +6,7 @@ struct Pair {
 }
 
 fn test_cmp_eq_does_not_allocate() {
-	arena := mem.make_arena(4096)
+	arena := mem.make_arena(cap: 4096)
 	defer {
 		arena.free()
 	}

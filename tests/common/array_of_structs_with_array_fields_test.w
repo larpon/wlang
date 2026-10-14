@@ -32,7 +32,7 @@ fn (r &Reg) get(id int) Rec {
 }
 
 fn test_array_of_structs_with_array_fields() {
-	arena := mem.make_arena(65536)
+	arena := mem.make_arena(cap: 65536)
 	al := arena.allocator()
 	r := new_reg(al)
 	g := r.get(0)

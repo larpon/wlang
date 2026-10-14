@@ -1,5 +1,6 @@
 // Copyright(C) 2025-2026 Lars Pontoppidan. All rights reserved.
 // Use of this source code is governed by an MIT license file distributed with this software package
+$import mem
 $import w
 $import w.ast
 $import w.token
@@ -19,7 +20,7 @@ pub fn (p &Parser) fn_type() !types.TypeId {
 	p.expect(.lpar) or {
 		return error('(${@code.file}:${@code.line}) failed parsing function type: ${err.msg()}'@error)
 	}
-	parameters := []types.ParamRec{@allocator: p.allocator}
+	parameters := []types.ParamRec{@allocator: p.types_reg.allocator}
 	for p.cur().kind != .rpar {
 		// Detect `<ident> <type>`. <ident> is allowed for users to communicate intend. For example:
 		// `alias Fn = fn (user_data &void, ptr &void)` which would otherwise be: `alias Fn = fn (&void, &void)`
@@ -86,7 +87,7 @@ fn (p &Parser) thread_type() types.TypeId {
 	next := p.cur()
 	has_value_type := next.pos.line == thread_tok.pos.line && (next.kind in c_value_type_start_kinds || p.at_poly_param())
 	if has_value_type {
-		poly_args := []types.TypeId{cap: 1, @allocator: p.allocator}
+		poly_args := []types.TypeId{cap: 1, @allocator: p.types_reg.allocator}
 		poly_args << p.type()
 		return p.types_reg.add(types.TypeRec{
 			kind: .deferred
@@ -112,19 +113,19 @@ pub fn (p &Parser) at_poly_param() bool {
 	return int(lex.len) == 1 && lex.at(0) >= `A` && lex.at(0) <= `Z`
 }
 
-// parse_opt_poly_args parses an (optional) `.<T, ...>` polymorphic type argument list
-pub fn (p &Parser) parse_opt_poly_args() []types.TypeId {
+// parse_opt_poly_args parses an (optional) `.<T, ...>` polymorphic type argument list, allocated via `al`.
+pub fn (p &Parser) parse_opt_poly_args(al mem.Allocator) []types.TypeId {
 	if !(p.cur().kind == .dot && p.peek(1).kind == .lt) {
-		return []types.TypeId{@allocator: p.allocator}
+		return []types.TypeId{@allocator: al}
 	}
 	p.next() // consume `.`
-	return p.parse_poly_arg_list()
+	return p.parse_poly_arg_list(al)
 }
 
-// parse_poly_arg_list parses `< arg, ... >` polymorphic type arguments (from opening `<` in `.<`)
-pub fn (p &Parser) parse_poly_arg_list() []types.TypeId {
+// parse_poly_arg_list parses `< arg, ... >` polymorphic type arguments (from opening `<` in `.<`), allocated via `al`.
+pub fn (p &Parser) parse_poly_arg_list(al mem.Allocator) []types.TypeId {
 	p.next() // consume `<`
-	args := []types.TypeId{cap: 2, @allocator: p.allocator}
+	args := []types.TypeId{cap: 2, @allocator: al}
 	for !p.done() {
 		cur := p.cur()
 		// compile time value arg (`List.<4, int>`, `List.<size, int>`)
@@ -258,7 +259,7 @@ pub fn (p &Parser) type() types.TypeId {
 					named: types.NamedData{
 						scope_id:  p.facts.cur_scope_id()
 						ident:     type_ident.lexeme
-						poly_args: p.parse_opt_poly_args()
+						poly_args: p.parse_opt_poly_args(p.types_reg.allocator)
 					}
 				}
 			})
@@ -281,7 +282,7 @@ pub fn (p &Parser) type() types.TypeId {
 					named: types.NamedData{
 						scope_id:          p.facts.intern('${w.c_global_ident}.${mod_alias}'@(p.allocator))
 						ident:             ident
-						poly_args:         p.parse_opt_poly_args()
+						poly_args:         p.parse_opt_poly_args(p.types_reg.allocator)
 						has_module_prefix: true
 					}
 				}

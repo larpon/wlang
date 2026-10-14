@@ -50,7 +50,7 @@ fn main() {
 	// 2. Arenas can be nice for many nested structures.
 	// Everything automatically built by W inside and outside allocates via the outer container,
 	// so freeing the arena frees it all at once.
-	arena := mem.make_arena(64 * 1024)
+	arena := mem.make_arena(cap: 64 * 1024)
 	al := arena.allocator()
 
 	scores := #[string]#[string]int{@allocator: al}
@@ -79,7 +79,7 @@ fn main() {
 
 	// 3. literals implicitly get `context.@allocator`, unless you specify otherwise.
 	// Use `push_context` to move every container of a block into an arena.
-	arena2 := mem.make_arena(64 * 1024)
+	arena2 := mem.make_arena(cap: 64 * 1024)
 	push_context {
 		context.@allocator = arena2.allocator()
 		lists := [][]string{}

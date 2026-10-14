@@ -18,7 +18,7 @@ fn parse_prog(src string, al mem.Allocator) &ast.Ast {
 }
 
 fn main() {
-	arena := mem.make_arena(16777216)
+	arena := mem.make_arena(cap: 16777216)
 	al := arena.allocator()
 
 	a1 := parse_prog('@[params]\nstruct Opts {\n\twidth  int = 800\n\theight int\n\ttitle  string\n}\n\nunion Number {\n\ti int\n\tf f32\n}', al)

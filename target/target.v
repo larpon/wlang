@@ -6,9 +6,6 @@ import w
 import w.types
 
 // DataLayout describes the ABI (native sizes/alignment/offsets) of a compilation target.
-//
-// It is the single source of truth for how W values are laid out *in memory*
-// (e.g array element buffers, struct fields, etc. basically anything reached through a raw pointer).
 // NOTE: it does NOT describe the bytecode VM's `Value` representation
 pub struct DataLayout {
 pub:

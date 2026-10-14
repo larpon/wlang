@@ -1,7 +1,7 @@
 $import mem
 
 fn main() {
-	arena := mem.make_arena(64 * 1024)
+	arena := mem.make_arena(cap: 64 * 1024)
 	al := arena.allocator()
 	args := arguments(al)
 	n := args.len

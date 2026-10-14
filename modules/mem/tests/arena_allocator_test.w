@@ -1,7 +1,7 @@
 $import mem
 
 fn test_arena_allocator() {
-	arena := mem.make_arena(1024)
+	arena := mem.make_arena(cap: 1024)
 	a :: arena.allocator()
 
 	raw1 :: a.alloc(4)

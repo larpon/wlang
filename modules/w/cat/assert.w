@@ -44,13 +44,20 @@ fn (c &Cat) rewrite_assert(code_ast &ast.Ast, stmt_id ast.StmtId, config Rewrite
 	a := stmt.data.es
 	pos := stmt.pos
 	scope_id := a.scope_id
-	body := []ast.StmtId{@allocator: al}
-	values := []ast.ExprId{@allocator: al}
+	body := []ast.StmtId{@allocator: code_ast.allocator}
+	values := []ast.ExprId{@allocator: code_ast.allocator}
 	cond := code_ast.expr(a.expr)
 	op := cond.data.infix.operator.kind
 	operand_tids := []types.TypeId{@allocator: al}
+	defer {
+		values.free()
+		operand_tids.free()
+	}
 	if cond.kind == .infix && (op == .eq || op == .ne || op == .lt || op == .gt || op == .le || op == .ge) {
 		operands := [cond.data.infix.left, cond.data.infix.right]
+		defer {
+			operands.free()
+		}
 		for _, operand in operands {
 			if assert_is_context_typed(code_ast, operand) {
 				operand_tids << types.c_tid_nothing
@@ -72,7 +79,11 @@ fn (c &Cat) rewrite_assert(code_ast &ast.Ast, stmt_id ast.StmtId, config Rewrite
 	}
 	if cond.kind == .infix && operand_tids.len == 2 {
 		operands := [cond.data.infix.left, cond.data.infix.right]
-		new_operands := []ast.ExprId{cap: 2, @allocator: al}
+		new_operands := []ast.ExprId{cap: 2, @allocator: code_ast.allocator}
+		defer {
+			operands.free()
+			new_operands.free()
+		}
 		for i, operand in operands {
 			if operand_tids[i] == types.c_tid_nothing {
 				new_operands << operand
@@ -82,7 +93,7 @@ fn (c &Cat) rewrite_assert(code_ast &ast.Ast, stmt_id ast.StmtId, config Rewrite
 				}
 
 				// TODO: memory management: `Fmt.expr` can return a static string (`nil`)
-				values << ast_literal(code_ast, .string, code_ast.own(f.expr(code_ast, operand).clone(al)), pos)
+				values << ast_literal(code_ast, .string, f.expr(code_ast, operand).clone(code_ast.allocator), pos)
 				continue
 			}
 			tmp := c.facts.intern('${c_tmp_assert_prefix}${c.temp_id(code_ast)}'@(al))
@@ -100,12 +111,12 @@ fn (c &Cat) rewrite_assert(code_ast &ast.Ast, stmt_id ast.StmtId, config Rewrite
 				// pointers compares by address
 				value = ast_cast(code_ast, c.types_reg.with_refs(c.types_reg.tid_void(), 1), value, pos)
 			}
-			strs := []string{cap: 2, @allocator: al}
+			strs := []string{cap: 2, @allocator: code_ast.allocator}
 			strs << ''
 			strs << ''
-			exprs := []ast.ExprId{cap: 1, @allocator: al}
+			exprs := []ast.ExprId{cap: 1, @allocator: code_ast.allocator}
 			exprs << value
-			fmts := []string{cap: 1, @allocator: al}
+			fmts := []string{cap: 1, @allocator: code_ast.allocator}
 			fmts << ''
 			c.facts.stats.desugar.string_inter_expr++
 			values << code_ast.make_expr(ast.Expr{
@@ -129,28 +140,32 @@ fn (c &Cat) rewrite_assert(code_ast &ast.Ast, stmt_id ast.StmtId, config Rewrite
 		values << ast_literal(code_ast, .string, '', pos)
 	}
 	msg := if a.message != ast.c_nothing { a.message } else { ast_literal(code_ast, .string, '', pos) }
-	args := []ast.ExprId{cap: 6, @allocator: al}
+	args := []ast.ExprId{cap: 6, @allocator: code_ast.allocator}
 	callee := ast.c_nothing
 	if a.report == .exit {
 		input := c.facts.get_input(pos.input_id) or { w.Input{} }
-		file := if input.type == .file {
-			input.source.all_after_last('/', al).all_after_last('\\', al)
-		} else {
-			'<memory>'
+		file := '<memory>'
+		if input.type == .file {
+			unix_base := input.source.all_after_last('/', al)
+			file = unix_base.all_after_last('\\', al)
+			al.free(unix_base.str)
 		}
 		callee = ast_ident(code_ast, w.c_assert_failed_fn, scope_id, pos)
-		args << ast_literal(code_ast, .string, code_ast.own('${file}:${pos.line}'@(al)), pos)
+		args << ast_literal(code_ast, .string, '${file}:${pos.line}'@(code_ast.allocator), pos)
+		if input.type == .file {
+			al.free(file.str)
+		}
 	} else {
 		report_fn := if a.report == .test_exit { 'assert_fail_exit' } else { 'assert_fail' }
 		callee = ast_member(code_ast, ast_ident(code_ast, parser.c_test_module, scope_id, pos), report_fn, scope_id, pos)
-		args << ast_literal(code_ast, .integer, code_ast.own('${pos.line}'@(al)), pos)
+		args << ast_literal(code_ast, .integer, '${pos.line}'@(code_ast.allocator), pos)
 	}
 	args << ast_literal(code_ast, .string, a.fn_name, pos)
 	args << ast_literal(code_ast, .string, a.src, pos)
 	args << values[0]
 	args << values[1]
 	args << msg
-	report := []ast.StmtId{cap: 2, @allocator: al}
+	report := []ast.StmtId{cap: 2, @allocator: code_ast.allocator}
 	report << ast_expr_stmt(code_ast, ast_call(code_ast, callee, args, scope_id, pos), pos)
 	if a.report == .test_return {
 		report << code_ast.make_stmt(ast.Stmt{

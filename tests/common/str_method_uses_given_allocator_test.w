@@ -6,7 +6,7 @@ struct Cfg {
 }
 
 fn test_str_method_uses_given_allocator() {
-	arena := mem.make_arena(4096)
+	arena := mem.make_arena(cap: 4096)
 	defer {
 		arena.free()
 	}

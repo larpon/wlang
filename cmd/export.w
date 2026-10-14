@@ -303,7 +303,7 @@ fn prepare_embeds(embeds []Embed, work_dir string, verbose bool, al mem.Allocato
 }
 
 fn main() {
-	arena := mem.make_arena(1610612736)
+	arena := mem.make_arena(cap: 1610612736)
 	al := arena.allocator()
 
 	mapped := flag.to_struct.<Options>(arguments(al), skip: 1, allocator: al) or {

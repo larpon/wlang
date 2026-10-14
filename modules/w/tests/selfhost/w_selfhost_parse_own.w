@@ -48,7 +48,7 @@ fn parse_path(name string, path string, al mem.Allocator) int {
 }
 
 fn main() {
-	arena := mem.make_arena(268435456)
+	arena := mem.make_arena(cap: 268435456)
 	al := arena.allocator()
 	total := 0
 	total = total + parse_file('w', al)

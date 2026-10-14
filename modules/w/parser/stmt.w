@@ -17,7 +17,7 @@ pub fn (p &Parser) stmt() ast.StmtId {
 	if keep || p.state.prelude.len == mark {
 		return stmt_id
 	}
-	body := p.state.prelude.slice_clone(mark, p.state.prelude.len, p.allocator)
+	body := p.state.prelude.slice_clone(mark, p.state.prelude.len, p.code_ast.allocator)
 	for p.state.prelude.len > mark {
 		p.state.prelude.delete(p.state.prelude.len - 1)
 	}
@@ -331,7 +331,7 @@ pub fn (p &Parser) block_stmt(config BlockStmtConfig) ast.StmtId {
 			}
 		})
 	}
-	body := []ast.StmtId{cap: 8, @allocator: p.allocator}
+	body := []ast.StmtId{cap: 8, @allocator: p.code_ast.allocator}
 	for !p.done() {
 		body << p.stmt()
 		end_pos := p.cur().pos
@@ -442,7 +442,7 @@ pub fn (p &Parser) decl_stmt() ast.StmtId {
 		}
 		// `'<sym>'` is optional, defaults to the W ident.
 		// NOTE: cloned, a token lexeme is a source buffer slice and `dlsym` reads a C string
-		foreign_symbol = p.code_ast.own(ident.lexeme.clone(p.allocator))
+		foreign_symbol = ident.lexeme.clone(p.code_ast.allocator)
 		if p.cur().kind == .string {
 			sym_tok := p.cur()
 			p.expect(.string) or {
@@ -450,7 +450,7 @@ pub fn (p &Parser) decl_stmt() ast.StmtId {
 					pos: sym_tok.pos
 				)
 			}
-			foreign_symbol = p.code_ast.own(parse_string_expr_value(sym_tok.lexeme, p.allocator))
+			foreign_symbol = parse_string_expr_value(sym_tok.lexeme, p.code_ast.allocator)
 			if foreign_symbol == '' {
 				return p.error_stmt('(${@code.file}:${@code.line}) `\$foreign` symbol must not be empty'@error,
 					pos: sym_tok.pos
@@ -561,7 +561,7 @@ pub fn (p &Parser) if_expr(is_expr bool) ast.ExprId {
 
 	body_stmt := p.block_stmt()
 
-	elseif := []ast.ElseIf{@allocator: p.allocator}
+	elseif := []ast.ElseIf{@allocator: p.code_ast.allocator}
 	for !p.done() && p.cur().kind == .key_else && p.peek(1).kind == .key_if {
 		elseif_pos := p.cur().pos
 		p.expect(.key_else) or {
@@ -635,7 +635,7 @@ pub fn (p &Parser) match_expr(is_expr bool) ast.ExprId {
 	case_expr_body := p.block_stmt()
 
 	// Parse remaining cases as else-if branches
-	elseif := []ast.ElseIf{@allocator: p.allocator}
+	elseif := []ast.ElseIf{@allocator: p.code_ast.allocator}
 	for !p.done() && p.cur().kind != .rcbr && p.cur().kind != .key_else {
 		elseif_pos := p.cur().pos
 		elseif_cond := p.match_case_cond(match_expr_id)
@@ -721,7 +721,7 @@ pub fn (p &Parser) comptime_if_expr(is_expr bool) ast.ExprId {
 	condition := p.expr(.lowest)
 	body_stmt := p.block_stmt()
 
-	elseif := []ast.ElseIf{@allocator: p.allocator}
+	elseif := []ast.ElseIf{@allocator: p.code_ast.allocator}
 	else_stmt := ast.c_nothing
 	for !p.done() && p.at_combined_ident(.dollar, w.c_keyword_else_ident) {
 		elseif_pos := p.cur().pos
@@ -1205,7 +1205,7 @@ fn (p &Parser) union_or_struct_decl_stmt(is_union bool) ast.StmtId {
 		})
 	}
 
-	fields := []ast.StructField{@allocator: p.allocator}
+	fields := []ast.StructField{@allocator: p.code_ast.allocator}
 	for !p.done() {
 		field := p.struct_field_decl() or {
 			return p.error_stmt('(${@code.file}:${@code.line}) could not parse struct field declaration ${err.msg()}'@error,
@@ -1326,7 +1326,7 @@ pub fn (p &Parser) struct_field_decl() !ast.StructField {
 
 	return ast.StructField{
 		pos:        start_pos
-		ident:      if is_at { p.code_ast.own('@${cur.lexeme}'@(p.allocator)) } else { cur.lexeme }
+		ident:      if is_at { '@${cur.lexeme}'@(p.code_ast.allocator) } else { cur.lexeme }
 		tid:        tid
 		default_id: default_value
 		attributes: field_attrs
@@ -1335,7 +1335,7 @@ pub fn (p &Parser) struct_field_decl() !ast.StructField {
 
 // enum_decl_stmt parses `enum Name [as <type>] { field [= expr] ... }`
 pub fn (p &Parser) parse_poly_param_decls() []ast.PolyParamDecl {
-	params := []ast.PolyParamDecl{@allocator: p.allocator}
+	params := []ast.PolyParamDecl{@allocator: p.code_ast.allocator}
 	if !(p.cur().kind == .dot && p.peek(1).kind == .lt) {
 		return params
 	}
@@ -1413,7 +1413,7 @@ pub fn (p &Parser) enum_decl_stmt() ast.StmtId {
 	}
 	scope_id := p.facts.cur_scope_id()
 
-	fields := []ast.EnumFieldDecl{@allocator: p.allocator}
+	fields := []ast.EnumFieldDecl{@allocator: p.code_ast.allocator}
 
 	rcbr := p.cur().pos
 	for !p.done() {
@@ -1725,11 +1725,11 @@ fn (p &Parser) c_block_stmt(start_pos w.Pos) ast.StmtId {
 	// the lexer ate the closing `}` into the raw body string, so re-balance the depth
 	p.state.depth--
 	if p.mode == .fmt {
-		lines := []string{@allocator: p.allocator}
-		for _, raw in body_tok.lexeme.split('\n', p.allocator) {
-			line := raw.trim_space(p.allocator)
+		lines := []string{@allocator: p.code_ast.allocator}
+		for _, raw in body_tok.lexeme.split('\n', p.code_ast.allocator) {
+			line := raw.trim_space(p.code_ast.allocator)
 			if line != '' {
-				lines << p.code_ast.own(line)
+				lines << line
 			}
 		}
 		return p.code_ast.make_stmt(ast.Stmt{
@@ -1828,7 +1828,7 @@ fn (p &Parser) import_stmt(start_pos w.Pos) ast.StmtId {
 	alias_name := ''
 	if source_tok.kind == .string {
 		p.next()
-		path = p.code_ast.own(parse_string_expr_value(source_tok.lexeme, p.allocator))
+		path = parse_string_expr_value(source_tok.lexeme, p.code_ast.allocator)
 		is_file_path = true
 	} else {
 		path = p.module_path() or { return p.error_stmt(err.msg(), pos: source_tok.pos) }
@@ -1877,23 +1877,13 @@ fn (p &Parser) import_stmt(start_pos w.Pos) ast.StmtId {
 fn (p &Parser) module_path() !string {
 	ident_tok := p.cur()
 	p.expect(.ident) or { return error('expected module identifier: ${err.msg()}'@error) }
-	// NOTE: a single segment is a view into the tree owned source, a joined path is tree owned
 	path := ident_tok.lexeme
-	joined := false
 	for p.match(.dot) {
 		segment_tok := p.cur()
 		p.expect(.ident) or {
 			return error('`\$import x.y` supports only `.` separated identifiers'@error)
 		}
-		grown := '${path}.${segment_tok.lexeme}'@(p.allocator) // TODO: this is inefficient string concat?
-		if joined {
-			p.allocator.free(path.str)
-		}
-		path = grown
-		joined = true
-	}
-	if joined {
-		return p.code_ast.own(path)
+		path = '${path}.${segment_tok.lexeme}'@(p.code_ast.allocator) // TODO: this is inefficient string concat?
 	}
 	return path
 }

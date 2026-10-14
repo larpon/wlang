@@ -21,7 +21,7 @@ fn infer_kind(src string, al mem.Allocator) types.TypeRec {
 }
 
 fn main() {
-	arena := mem.make_arena(1048576)
+	arena := mem.make_arena(cap: 1048576)
 	al := arena.allocator()
 
 	r1 := infer_kind('1 + 2', al)

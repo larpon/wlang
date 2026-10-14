@@ -48,7 +48,7 @@ fn test_fn_type_expr_pointer_return() {
 							type:  types.primitive(.usize)
 						},
 					]
-					return_type: types.c_type_void.ref()
+					return_type: types.opt_type(types.c_type_void.ref())
 				}
 			},
 		]
@@ -70,7 +70,7 @@ fn test_fn_type_alias() {
 				type:  types.Type(types.primitive(.int)).ref()
 			},
 		]
-		return_type: types.primitive(.f32)
+		return_type: types.opt_type(types.primitive(.f32))
 	}
 
 	expected_alias := types.Alias{
@@ -122,7 +122,7 @@ fn test_fn_type_alias_signatures() {
 		ident:       'FnIntRInt'
 		target_type: types.FnType{
 			params:      [mk_param(types.primitive(.int))]
-			return_type: types.primitive(.int)
+			return_type: types.opt_type(types.primitive(.int))
 		}
 	}
 
@@ -130,7 +130,7 @@ fn test_fn_type_alias_signatures() {
 		ident:       'FnIntIntRInt'
 		target_type: types.FnType{
 			params:      [mk_param(types.primitive(.int)), mk_param(types.primitive(.int))]
-			return_type: types.primitive(.int)
+			return_type: types.opt_type(types.primitive(.int))
 		}
 	}
 
@@ -138,7 +138,7 @@ fn test_fn_type_alias_signatures() {
 		ident:       'FnIntF64RBool'
 		target_type: types.FnType{
 			params:      [mk_param(types.primitive(.int)), mk_param(types.primitive(.f64))]
-			return_type: types.primitive(.bool)
+			return_type: types.opt_type(types.primitive(.bool))
 		}
 	}
 
@@ -146,7 +146,7 @@ fn test_fn_type_alias_signatures() {
 		ident:       'FnRInt'
 		target_type: types.FnType{
 			params:      []
-			return_type: types.primitive(.int)
+			return_type: types.opt_type(types.primitive(.int))
 		}
 	}
 
@@ -154,7 +154,7 @@ fn test_fn_type_alias_signatures() {
 		ident:       'FnVoid'
 		target_type: types.FnType{
 			params:      []
-			return_type: types.c_type_void
+			return_type: types.opt_type(types.c_type_void)
 		}
 	}
 
@@ -162,7 +162,7 @@ fn test_fn_type_alias_signatures() {
 		ident:       'FnStrRStr'
 		target_type: types.FnType{
 			params:      [mk_param(types.c_type_string)]
-			return_type: types.c_type_string
+			return_type: types.opt_type(types.c_type_string)
 		}
 	}
 
@@ -170,7 +170,7 @@ fn test_fn_type_alias_signatures() {
 		ident:       'FnBoolRuneVoid'
 		target_type: types.FnType{
 			params:      [mk_param(types.primitive(.bool)), mk_param(types.c_type_rune)]
-			return_type: types.c_type_void
+			return_type: types.opt_type(types.c_type_void)
 		}
 	}
 
@@ -178,7 +178,7 @@ fn test_fn_type_alias_signatures() {
 		ident:       'FnPtrIntRF32'
 		target_type: types.FnType{
 			params:      [mk_param(types.Type(types.primitive(.int)).ref())]
-			return_type: types.primitive(.f32)
+			return_type: types.opt_type(types.primitive(.f32))
 		}
 	}
 
@@ -189,7 +189,7 @@ fn test_fn_type_alias_signatures() {
 				mk_param(types.Type(types.primitive(.int)).ref()),
 				mk_param(types.Type(types.primitive(.f64)).ref()),
 			]
-			return_type: types.c_type_void.ref()
+			return_type: types.opt_type(types.c_type_void.ref())
 		}
 	}
 
@@ -197,7 +197,7 @@ fn test_fn_type_alias_signatures() {
 		ident:       'FnIntRPtrInt'
 		target_type: types.FnType{
 			params:      [mk_param(types.primitive(.int))]
-			return_type: types.Type(types.primitive(.int)).ref()
+			return_type: types.opt_type(types.Type(types.primitive(.int)).ref())
 		}
 	}
 
@@ -259,7 +259,7 @@ fn test_method_types() {
 				type:  types.primitive(.f64)
 			},
 		]
-		return_type: tref_st1f
+		return_type: types.opt_type(tref_st1f)
 	}
 
 	code_and_expected := {

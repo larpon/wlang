@@ -2,7 +2,7 @@ $import mem
 $import w.facts
 
 fn main() {
-	arena := mem.make_arena(262144)
+	arena := mem.make_arena(cap: 262144)
 	al := arena.allocator()
 	f := facts.new_facts(nil, al)
 

@@ -1163,7 +1163,7 @@ fn main() {
 	prev_p := false
 	prev_r := false
 
-	frame_arena := mem.make_arena(64 * 1024)
+	frame_arena := mem.make_arena(cap: 64 * 1024)
 	context.temp_allocator = frame_arena.allocator()
 
 	defer {

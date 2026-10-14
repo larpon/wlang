@@ -101,7 +101,7 @@ fn (c &Cat) array_exists_elem_kind(elem_c types.TypeId) ?int {
 // make_array_exists_expr desugars a `x in a` / `x !in a` on a dynamic array into:
 // `__array_exists(&a, &__k, kind)` (negated for `!in`).
 fn (c &Cat) make_array_exists_expr(code_ast &ast.Ast, expr_id ast.ExprId, infix ast.Expr, atype types.TypeId) []ast.StmtId {
-	stmts := []ast.StmtId{@allocator: c.allocator}
+	stmts := []ast.StmtId{@allocator: code_ast.allocator}
 	array_target := code_ast.expr(infix.data.infix.right)
 	if array_target.kind != .ident {
 		return stmts
@@ -118,10 +118,10 @@ fn (c &Cat) make_array_exists_expr(code_ast &ast.Ast, expr_id ast.ExprId, infix 
 	stmts << ast_decl(code_ast, k_ident, key_store.expr, array_scope, pos)
 	c.upsert_var(array_scope, k_ident, key_store.tid) or { c.error_type(code_ast, err.msg(), pos: pos) }
 
-	args := []ast.ExprId{cap: 3, @allocator: c.allocator}
+	args := []ast.ExprId{cap: 3, @allocator: code_ast.allocator}
 	args << ast_addr_of(code_ast, ast_ident(code_ast, array_ident, array_scope, pos), pos)
 	args << ast_addr_of(code_ast, ast_ident(code_ast, k_ident, array_scope, pos), pos)
-	args << ast_literal(code_ast, .integer, code_ast.own('${elem_kind}'@(c.allocator)), pos)
+	args << ast_literal(code_ast, .integer, '${elem_kind}'@(code_ast.allocator), pos)
 	call := ast_fn_call(code_ast, w.c_builtin_array_exists_fn, args, array_scope, pos)
 	final := if infix.data.infix.operator.kind == .not_in {
 		ast_not(code_ast, call, pos)
@@ -139,7 +139,7 @@ fn (c &Cat) in_array_elems(code_ast &ast.Ast, right_id ast.ExprId) ?[]ast.ExprId
 	if right.kind == .array_init {
 		// `[e0, e1, ...]` / `[N]T{e0, e1, ...}`
 		if right.data.array_ini.exprs.len > 0 {
-			return right.data.array_ini.exprs.clone(c.allocator)
+			return right.data.array_ini.exprs.clone(code_ast.allocator)
 		}
 		// empty literal `[]T{}` (no elements, no `len`) is always `false`
 		if !right.data.array_ini.is_fixed && right.data.array_ini.len_id == ast.c_nothing {
@@ -165,7 +165,7 @@ fn (c &Cat) in_fixed_array_elems(code_ast &ast.Ast, right_id ast.ExprId, scope_i
 	if rec.data.fa.len < 0 {
 		return none
 	}
-	elems := []ast.ExprId{cap: rec.data.fa.len, @allocator: c.allocator}
+	elems := []ast.ExprId{cap: rec.data.fa.len, @allocator: code_ast.allocator}
 	for k := 0; k < rec.data.fa.len; k++ {
 		idx := ast_literal(code_ast, .integer, c.facts.intern('${k}'@(c.allocator)), pos)
 		elems << ast_index(code_ast, right_id, idx, pos)

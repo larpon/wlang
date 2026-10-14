@@ -79,16 +79,12 @@ pub struct ModuleAst {
 	register_only bool // register decls/sigs but compile no bytecode (the C backend's builtin merge)
 }
 
-// free_module_asts frees the `ast.Ast` of every module, skipping the buffers already in `freed`
-// (see `ast.Ast.free_shared`).
-pub fn (f &Facts) free_module_asts(freed #[u64]bool) {
+// free_module_asts frees the `ast.Ast` of every module.
+pub fn (f &Facts) free_module_asts() {
 	for _, m in f.modules {
 		if m.code_ast != nil {
-			m.code_ast.free_shared(freed)
+			m.code_ast.free()
 		}
-	}
-	for _, a in f.comptime_asts {
-		a.free_shared(freed)
 	}
 }
 
@@ -111,7 +107,6 @@ pub fn (f &Facts) is_module_ident(ident string) bool {
 pub struct Facts {
 	inputs           []w.Input
 	modules          #[string]ModuleAst // key = alias (`builtin` for the builtin module), in import order
-	comptime_asts    []&ast.Ast // the throwaway `ast.Ast` of every compile time compile (see `free_module_asts`)
 	scopes           []Scope
 	// NOTE: port: the host keys its scopes by `map[string]&Scope`, the port indexes the pool
 	scope_pos        #[string]int // scope name -> position in `scopes` + 1
@@ -124,6 +119,7 @@ pub struct Facts {
 	code             Code
 	stats            Stats // active stats for the *current* parsed/finalized AST
 	ast_stats        #[string]Stats
+	module_scopes    #[string][]string // key: module key -> names of the scopes its import made (its scope table)
 	c_flags          []CFlag
 	foreign_layouts  #[string]target.CLayout // Layout declared by `@[foreign: <lib>; size: <bytes>]`, key: `<scope_id>.<ident>`
 	access_table     #[string]&AccessTable // key = the AST's scope_id
@@ -146,17 +142,23 @@ pub struct Facts {
 
 // new_facts returns a heap allocated `Facts` with the `global` scope and the builtin types pre-registered.
 pub fn new_facts(types_reg &types.Types, allocator mem.Allocator) &Facts {
+	return make_facts(types_reg, allocator, nil)
+}
+
+// make_facts returns a heap allocated `Facts` interning into `owner`'s pool (its own if `nil`).
+fn make_facts(types_reg &types.Types, allocator mem.Allocator, owner &Facts) &Facts {
 	f := &Facts{
+		owner:            owner
 		types_reg:        types_reg
 		inputs:           []w.Input{cap: 4, @allocator: allocator}
 		modules:          #[string]ModuleAst{@allocator: allocator}
-		comptime_asts:    []&ast.Ast{@allocator: allocator}
 		scopes:           []Scope{cap: 32, @allocator: allocator}
 		scope_pos:        #[string]int{@allocator: allocator}
 		scope_ids:        []string{cap: 32, @allocator: allocator}
 		scope_id_pos:     #[string]int{@allocator: allocator}
 		key:              []string{cap: 8, @allocator: allocator}
 		ast_stats:        #[string]Stats{@allocator: allocator}
+		module_scopes:    #[string][]string{@allocator: allocator}
 		c_flags:          []CFlag{@allocator: allocator}
 		foreign_layouts:  #[string]target.CLayout{@allocator: allocator}
 		access_table:     #[string]&AccessTable{@allocator: allocator}
@@ -204,16 +206,8 @@ c_builtin_scope_sub :: 'global.builtin.' // `w.c_builtin_scope` + `.`
 // new_module_facts returns the `Facts` of a module being imported (the host's `Facts.new()` in
 // `comptime_import_module`), interning into the root `Facts` of `owner`.
 pub fn new_module_facts(owner &Facts) &Facts {
-	f := new_facts(owner.types_reg, owner.allocator)
-	// the paths `new_facts` interned move to the root pool
-	for _, sid in f.scope_ids {
-		f.allocator.free(sid.str)
-	}
-	f.scope_ids.clear()
-	f.scope_id_pos.clear()
-	f.owner = owner.root()
+	f := make_facts(owner.types_reg, owner.allocator, owner.root())
 	f.env = owner.env
-	f.key_id = f.intern(w.c_main_fn_scope.clone(f.allocator))
 	return f
 }
 
@@ -252,25 +246,161 @@ pub struct MergeConfig {
 	add_stats bool = true
 }
 
-// merge_modules merges `src` module + stats over `f`, except `module_key`.
-pub fn (f &Facts) merge_modules(src &Facts, module_key string) {
-	for mk, m in src.modules {
-		if mk != module_key && m.code_ast.body.len > 0 {
-			f.modules[mk] = m
-		}
-	}
-	for mk, st in src.ast_stats {
-		if mk != module_key {
-			f.ast_stats[mk] = st
-		}
-	}
+pub struct ModuleFacts {
+	scopes          []Scope
+	transferred     #[string]bool
+	solver          dag.Solver
+	modules         #[string]ModuleAst
+	ast_stats       #[string]Stats
+	stats           Stats
+	code            Code
+	c_flags         []CFlag
+	foreign_layouts #[string]target.CLayout
+	inputs          []w.Input
+	module_scopes   #[string][]string
 }
 
-// merge merges the module `Facts` `src` into `f`, `src` is left to `free`.
+pub fn (f &Facts) module_facts(parent &Facts, module_key string) ModuleFacts {
+	al := f.allocator
+	d := ModuleFacts{
+		scopes:          []Scope{cap: f.scopes.len, @allocator: al}
+		transferred:     #[string]bool{@allocator: al}
+		solver:          f.solver
+		modules:         #[string]ModuleAst{@allocator: al}
+		ast_stats:       #[string]Stats{@allocator: al}
+		stats:           f.stats
+		code:            f.code
+		c_flags:         f.c_flags
+		foreign_layouts: #[string]target.CLayout{@allocator: al}
+		inputs:          []w.Input{@allocator: al}
+		module_scopes:   #[string][]string{@allocator: al}
+	}
+	f.solver = dag.make(al)
+	f.c_flags = []CFlag{@allocator: al}
+	for i, sc in f.scopes {
+		if sc.name.starts_with(c_builtin_scope_sub) {
+			continue
+		}
+		d.scopes << sc
+		if sc.name in f.transferred {
+			d.transferred[sc.name] = true
+		}
+		f.scopes[i].objects = []ObjectRec{}
+		f.scopes[i].obj_pos = #[string]int{}
+	}
+	for mk, m in f.modules {
+		if mk == module_key {
+			continue
+		}
+		if mk in parent.modules {
+			// an empty AST does not replace module (could be all templates)
+			if m.code_ast.body.len == 0 || parent.modules[mk].code_ast == m.code_ast {
+				continue
+			}
+		}
+		d.modules[mk] = m
+	}
+	for mk, st in f.ast_stats {
+		if mk != module_key {
+			d.ast_stats[mk] = st
+		}
+	}
+	for k, layout in f.foreign_layouts {
+		d.foreign_layouts[k] = layout
+	}
+	for i := parent.inputs.len; i < f.inputs.len; i++ {
+		d.inputs << f.inputs[i]
+	}
+	for mk, names in f.module_scopes {
+		if !(mk in parent.module_scopes) {
+			d.module_scopes[mk] = names.clone(al)
+		}
+	}
+	return d
+}
+
+pub fn (f &Facts) apply_module_import(d ModuleFacts, module_key string) {
+	nested := #[string]bool{@allocator: f.allocator}
+	for mk, names in d.module_scopes {
+		if mk in f.module_scopes {
+			f.module_scopes[mk].free()
+		}
+		f.module_scopes[mk] = names
+		for _, name in names {
+			nested[name] = true
+		}
+	}
+	d.module_scopes.free()
+	own := []string{cap: d.scopes.len, @allocator: f.allocator}
+	for _, sc in d.scopes {
+		// NOTE: port: scopes `transfer_scopes` copied in come back with the import, they belong to other modules
+		if !(sc.name in nested) && !(sc.name in d.transferred) {
+			own << sc.name
+		}
+	}
+	nested.free()
+	if module_key in f.module_scopes {
+		f.module_scopes[module_key].free()
+	}
+	f.module_scopes[module_key] = own
+	for i, sc in d.scopes {
+		// global.builtin top-level objects to global
+		if sc.name == w.c_builtin_scope {
+			f.merge_scope_objects(w.c_global_ident, sc)
+		} else if f.scope_pos[sc.name] > 0 && !(sc.name in d.transferred) {
+			f.merge_scope_objects(sc.name, sc)
+		} else {
+			// a new or transferred scope moves over
+			si := f.scope_index(sc.name)
+			f.scopes[si].objects.free()
+			f.scopes[si].obj_pos.free()
+			f.scopes[si].objects = sc.objects
+			f.scopes[si].obj_pos = sc.obj_pos
+			continue
+		}
+		d.scopes[i].objects.free()
+		d.scopes[i].obj_pos.free()
+	}
+	d.scopes.free()
+	d.transferred.free()
+	f.solver.merge(d.solver)
+	d.solver.free()
+	for mk, m in d.modules {
+		f.modules[mk] = m
+	}
+	d.modules.free()
+	f.code.merge(d.code)
+	for mk, st in d.ast_stats {
+		f.ast_stats[mk] = st
+	}
+	d.ast_stats.free()
+	if !(module_key in f.ast_stats) {
+		f.ast_stats[module_key] = d.stats
+	}
+	for _, cf in d.c_flags {
+		if f.has_c_flag(cf) {
+			f.allocator.free(cf.text.str)
+		} else {
+			f.c_flags << cf
+		}
+	}
+	d.c_flags.free()
+	for k, layout in d.foreign_layouts {
+		if !(k in f.foreign_layouts) {
+			f.foreign_layouts[k] = layout
+		}
+	}
+	d.foreign_layouts.free()
+	for _, input in d.inputs {
+		f.inputs << input
+	}
+	d.inputs.free()
+}
+
+// merge merges module `Facts` `src` into `f`, `src` is left to `free`.
 pub fn (f &Facts) merge(src &Facts, config MergeConfig) {
 	for i, s in src.scopes {
-		// Redirect global.builtin top-level objects into global so builtin symbols
-		// (sleep, alloc, exit, ...) are found by the normal scope-chain walk.
+		// global.builtin top-level objects to global
 		if s.name == w.c_builtin_scope {
 			f.merge_scope_objects(w.c_global_ident, s)
 			continue
@@ -330,10 +460,6 @@ pub fn (f &Facts) merge(src &Facts, config MergeConfig) {
 			f.foreign_layouts[k] = layout
 		}
 	}
-	for _, a in src.comptime_asts {
-		f.comptime_asts << a
-	}
-	src.comptime_asts.clear()
 }
 
 // merge_scope_objects adds the objects of `src` missing in the scope `scope_id` (the host's `Scope.merge`, first wins).
@@ -369,7 +495,6 @@ pub fn (f &Facts) free() {
 	f.scope_id_pos.free()
 	f.key.free()
 	f.modules.free()
-	f.comptime_asts.free()
 	for _, cf in f.c_flags {
 		// the parser hands the recorded text over (see `Parser.c_block`)
 		f.allocator.free(cf.text.str)
@@ -377,6 +502,10 @@ pub fn (f &Facts) free() {
 	f.c_flags.free()
 	f.inputs.free()
 	f.ast_stats.free()
+	for _, names in f.module_scopes {
+		names.free()
+	}
+	f.module_scopes.free()
 	f.foreign_layouts.free()
 	f.access_table.free_tables()
 	f.solver.free()
@@ -425,13 +554,13 @@ pub fn (f &Facts) record_c_flag(kind CFlagKind, lib string, text string, pos w.P
 	}
 	f.c_flags << CFlag{
 		kind: kind
-		lib:  lib
+		lib:  f.intern_copy(lib)
 		text: resolved
 	}
 }
 
 pub fn (f &Facts) update_usage(parent_scope_id string, ident_scope_id string, call_usage Usage) {
-	f.access_table.add_synthetic(w.c_main_fn_scope_id, Access{
+	f.add_synthetic(w.c_main_fn_scope_id, Access{
 		kind:            .fn_call
 		parent_scope_id: parent_scope_id
 		target_scope_id: ident_scope_id
@@ -923,7 +1052,7 @@ fn (f &Facts) resolve_nested_uncached(t types.TypeId, key string, scope_id strin
 	match rec.kind {
 		.struct_type, .union_type {
 			f.root().nested_resolving[key.clone(f.allocator)] = t
-			fields := []types.TypeField{cap: rec.data.st.fields.len, @allocator: ts.allocator}
+			fields := []types.TypeField{cap: rec.data.st.fields.len, @allocator: f.types_reg.allocator}
 			changed := false
 			for _, fld in rec.data.st.fields {
 				ft := f.resolve_field_type(fld.tid, scope_id, ptr, follow_alias, sub)
@@ -955,7 +1084,7 @@ fn (f &Facts) resolve_nested_uncached(t types.TypeId, key string, scope_id strin
 			})
 		}
 		.fn_type {
-			params := []types.ParamRec{cap: rec.data.fnt.params.len, @allocator: ts.allocator}
+			params := []types.ParamRec{cap: rec.data.fnt.params.len, @allocator: f.types_reg.allocator}
 			changed := false
 			for _, p in rec.data.fnt.params {
 				pt := f.resolve_type_at(p.tid, scope_id, ptr, follow_alias, true, sub)

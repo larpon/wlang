@@ -484,7 +484,7 @@ fn (mut f FFI) struct_ffi_desc(struct_type types.Struct) !FFIStructTypeDesc {
 }
 
 fn (mut f FFI) rtype_for(ffi_fn bc.FFISymbol, mut ctx FFICallCtx) !&ffi.Type {
-	fn_rt_type := ffi_fn.fn_type().return_type or { return ffi.type_void_ref }
+	fn_rt_type := ffi_fn.fn_type().return_type.get() or { return ffi.type_void_ref }
 	if fn_rt_type.is_ref() {
 		return ffi.type_pointer_ref
 	}
@@ -498,7 +498,7 @@ fn (mut f FFI) rtype_for(ffi_fn bc.FFISymbol, mut ctx FFICallCtx) !&ffi.Type {
 
 fn invoke(ffi_fn bc.FFISymbol, cif &ffi.Cif, ff_sym voidptr, ff_values_ptr voidptr, mut ctx FFICallCtx) !bc.Value {
 	mut memory := unsafe { ctx.memory }
-	fn_rt_type := ffi_fn.fn_type().return_type or {
+	fn_rt_type := ffi_fn.fn_type().return_type.get() or {
 		ffi.call(cif, ff_sym, unsafe { nil }, ff_values_ptr)
 		return bc.c_nil_value
 	}

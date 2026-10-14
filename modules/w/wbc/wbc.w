@@ -1418,7 +1418,7 @@ fn decode_type_body(r &Reader, ctx &LoadCtx, raw u8, refs u8) !types.TypeId {
 			scope_id := idnt_at(ctx, int(r.read_varint()!))!
 			is_foreign := r.read_u8()! != 0
 			nfields := int(r.read_varint()!)
-			fields := []types.TypeField{cap: nfields, @allocator: ctx.allocator}
+			fields := []types.TypeField{cap: nfields, @allocator: ctx.ts.allocator}
 			for _ in 0..nfields {
 				fidx := int(r.read_varint()!)
 				field_ident := idnt_at(ctx, fidx)!
@@ -1447,7 +1447,7 @@ fn decode_type_body(r &Reader, ctx &LoadCtx, raw u8, refs u8) !types.TypeId {
 			scope_id := idnt_at(ctx, int(r.read_varint()!))!
 			is_foreign := r.read_u8()! != 0
 			nfields := int(r.read_varint()!)
-			fields := []types.TypeField{cap: nfields, @allocator: ctx.allocator}
+			fields := []types.TypeField{cap: nfields, @allocator: ctx.ts.allocator}
 			for _ in 0..nfields {
 				fidx := int(r.read_varint()!)
 				field_ident := idnt_at(ctx, fidx)!
@@ -1477,7 +1477,7 @@ fn decode_type_body(r &Reader, ctx &LoadCtx, raw u8, refs u8) !types.TypeId {
 			as_type := int(r.read_varint()!)
 			as_prim := prim_from_int(as_type)!
 			nfields := int(r.read_varint()!)
-			fields := []types.EnumField{cap: nfields, @allocator: ctx.allocator}
+			fields := []types.EnumField{cap: nfields, @allocator: ctx.ts.allocator}
 			for _ in 0..nfields {
 				fidx := int(r.read_varint()!)
 				field_ident := idnt_at(ctx, fidx)!
@@ -1517,7 +1517,7 @@ fn decode_type_body(r &Reader, ctx &LoadCtx, raw u8, refs u8) !types.TypeId {
 		}
 		.fn {
 			nparams := int(r.read_varint()!)
-			params := []types.ParamRec{cap: nparams, @allocator: ctx.allocator}
+			params := []types.ParamRec{cap: nparams, @allocator: ctx.ts.allocator}
 			for _ in 0..nparams {
 				pidx := int(r.read_varint()!)
 				param_ident := idnt_at(ctx, pidx)!

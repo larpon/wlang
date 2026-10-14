@@ -2,7 +2,7 @@ $import os
 $import mem
 
 fn test_read_write_with_arena() {
-	arena := mem.make_arena(1 << 20)
+	arena := mem.make_arena(cap: 1 << 20)
 	a :: arena.allocator()
 
 	root :: @code.root

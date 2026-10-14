@@ -78,7 +78,7 @@ fn (mut c Cat) comptime_reachable_body(code_ast &ast.AST, run_call_expr_id ast.E
 		// Without this baked `Mapped_Opts` gets a `w_Opts` field that C cgen never declare (`tests/common/comptime_modify_baked_poly_type_arg.w`).
 
 		mut inst_refs := ReachRefs{}
-		for _, inst in c.poly_instances {
+		for _, inst in c.decls.poly_instances {
 			for arg in inst.args {
 				comptime_reach_type(code_ast, arg, mut inst_refs)
 			}
@@ -235,7 +235,7 @@ fn comptime_reach_stmt(code_ast &ast.AST, sid ast.StmtId, mut refs ReachRefs) {
 		}
 		ast.DeclStmt {
 			comptime_reach_type(code_ast, stmt.type_hint, mut refs)
-			if foreign := stmt.foreign {
+			if foreign := stmt.foreign.get() {
 				refs.idents[foreign.lib] = true
 			}
 			comptime_reach_expr(code_ast, stmt.value, mut refs)
@@ -352,7 +352,7 @@ fn comptime_reach_expr(code_ast &ast.AST, eid ast.ExprId, mut refs ReachRefs) {
 			for arg in expr.poly_args {
 				comptime_reach_type(code_ast, arg, mut refs)
 			}
-			if tt := expr.thread_type {
+			if tt := expr.thread_type.get() {
 				comptime_reach_type(code_ast, tt, mut refs)
 			}
 		}
@@ -374,10 +374,10 @@ fn comptime_reach_expr(code_ast &ast.AST, eid ast.ExprId, mut refs ReachRefs) {
 				refs.locals[param.ident] = true
 				comptime_reach_type(code_ast, param.type, mut refs)
 			}
-			if rt := expr.return_type {
+			if rt := expr.return_type.get() {
 				comptime_reach_type(code_ast, rt, mut refs)
 			}
-			if foreign := expr.foreign {
+			if foreign := expr.foreign.get() {
 				refs.idents[foreign.lib] = true
 			}
 			comptime_reach_stmt(code_ast, expr.modify_body, mut refs)
@@ -440,7 +440,7 @@ fn comptime_reach_type(code_ast &ast.AST, t types.Type, mut refs ReachRefs) {
 			for param in t.params {
 				comptime_reach_type(code_ast, param.type, mut refs)
 			}
-			if rt := t.return_type {
+			if rt := t.return_type.get() {
 				comptime_reach_type(code_ast, rt, mut refs)
 			}
 		}

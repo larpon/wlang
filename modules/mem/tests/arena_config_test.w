@@ -16,14 +16,14 @@ fn counting_proc(user_data &void, mode mem.AllocatorMode, size u64, ptr &void) &
 }
 
 fn test_arena_config() {
-	d := mem.make_arena(1024)
+	d := mem.make_arena(cap: 1024)
 	assert d.label == 'w-arena'
 	assert d.user_data == nil
 	d.free()
 
 	token := 123
 	counting := mem.make_allocator(on_alloc: counting_proc)
-	a := mem.make_arena(4096, allocator: counting, label: 'scratch', user_data: &token)
+	a := mem.make_arena(cap: 4096, allocator: counting, label: 'scratch', user_data: &token)
 	assert alloc_calls == 1
 	assert a.label == 'scratch'
 	assert usize(a.user_data) == usize(&token)

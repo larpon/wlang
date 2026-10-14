@@ -1,7 +1,7 @@
 $import mem
 
 fn main() {
-	arena := mem.make_arena(64)
+	arena := mem.make_arena(cap: 64)
 	a := arena.allocator()
 	p := a.alloc(32)
 	assert p != nil

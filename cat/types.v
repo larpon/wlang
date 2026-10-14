@@ -942,7 +942,7 @@ fn (mut c Cat) check_alias_method_shadow(mut code_ast ast.AST, stmt ast.DeclStmt
 		wrapped_scope := c.facts.find_scope(ScopeKey.from_id(wrapped_scope_id)) or { return false }
 		if _ := wrapped_scope.find(stmt.ident) {
 			if has_shadow_attr {
-				c.add_shadow_method('${type_scope.name}.${receiver_ident}.${stmt.ident}')
+				c.mi_add_shadow_method('${type_scope.name}.${receiver_ident}.${stmt.ident}')
 				return false
 			}
 			code_ast.errors << w.make_error(.cat, 'method `${stmt.ident}` on alias `${receiver_ident}` shadows method `${wrapped_ident}.${stmt.ident}`. Shadowing is not allowed',
@@ -1015,7 +1015,7 @@ fn (mut c Cat) check_op_method(mut code_ast ast.AST, stmt ast.DeclStmt, fn_expr 
 			return false
 		}
 	} else {
-		c.add_op_method_decl(op_key, stmt.pos)
+		c.mi_add_op_method_decl(op_key, stmt.pos)
 	}
 	receiver_type := fn_expr.params[0].type
 	mut sig_ok := fn_expr.params.len == 2 && receiver_type.refs() == 1
@@ -1027,7 +1027,7 @@ fn (mut c Cat) check_op_method(mut code_ast ast.AST, stmt ast.DeclStmt, fn_expr 
 	}
 	if sig_ok {
 		sig_ok = false
-		if rt := fn_expr.return_type {
+		if rt := fn_expr.return_type.get() {
 			if rt is types.Primitive {
 				sig_ok = rt.refs == 0 && rt.type == .bool
 			}
@@ -1125,7 +1125,7 @@ fn (mut c Cat) register_fn_expr(mut code_ast ast.AST, stmt ast.DeclStmt, fn_expr
 		ast_params[i].type = c.deferred_to_ref(c.resolve_type(p.type, scope_key), scope_key)
 	}
 	fn_params := ast_params.type()
-	resolved_return := if rt := fn_expr.return_type {
+	resolved_return := if rt := fn_expr.return_type.get() {
 		?types.Type(c.resolve_type(rt, scope_key))
 	} else {
 		?types.Type(none)
@@ -1185,11 +1185,11 @@ fn (mut c Cat) register_fn_expr(mut code_ast ast.AST, stmt ast.DeclStmt, fn_expr
 	// Patch AST so c.infer_type / comptime_checker see resolved types directly.
 	mut patched_fn := fn_expr
 	patched_fn.params = ast_params
-	patched_fn.return_type = resolved_return
+	patched_fn.return_type = types.opt_type(resolved_return)
 	code_ast.set_expr(stmt.value, patched_fn)
 
 	mut fn_foreign := ?types.Foreign(none)
-	if foreign := fn_expr.foreign {
+	if foreign := fn_expr.foreign.get() {
 		lib_var, _ := c.facts.find_var_or_error(foreign.lib, scope_key) or {
 			return error('(${@FILE_LINE}) `\$foreign ${foreign.lib}` for "${stmt.ident}": library not declared via `\$system_library` / `\$library`: ${err.msg()}')
 		}
@@ -1205,8 +1205,8 @@ fn (mut c Cat) register_fn_expr(mut code_ast ast.AST, stmt ast.DeclStmt, fn_expr
 
 	fn_type := types.FnType{
 		params:      fn_params
-		return_type: resolved_return
-		foreign:     fn_foreign
+		return_type: types.opt_type(resolved_return)
+		foreign:     types.opt_foreign(fn_foreign)
 	}
 
 	mut target_scope := c.facts.scope(target_scope_key)
@@ -1336,7 +1336,7 @@ fn (mut c Cat) check_fn_value_redeclaration(mut code_ast ast.AST, stmt ast.DeclS
 // register_decl_var inserts a `Var` for a non-function `DeclStmt` based on inferring the AST.
 // Any solvable `Deferred`s are/should be resolved during registering.
 fn (mut c Cat) register_decl_var(mut code_ast ast.AST, stmt ast.DeclStmt) ! {
-	if stmt.value == ast.c_nothing && stmt.foreign == none {
+	if stmt.value == ast.c_nothing && !stmt.foreign.present {
 		panic('(${@FILE_LINE}) unexpected: `register_decl_var` argument state')
 	}
 	scope_key := ScopeKey.from_id(stmt.scope_id)
@@ -1463,7 +1463,7 @@ fn (c &Cat) make_var_from_type_hint(stmt ast.DeclStmt) !types.Var {
 		type:  c.resolve_type(stmt.type_hint, scope_key)
 		hints: stmt.hints
 	}
-	if foreign := stmt.foreign {
+	if foreign := stmt.foreign.get() {
 		lib_var, _ := c.facts.find_var_or_error(foreign.lib, scope_key) or {
 			return error('(${@FILE_LINE}) `\$foreign ${foreign.lib}` for "${stmt.ident}": library not declared via `\$system_library` / `\$library`: ${err.msg()}')
 		}
@@ -1478,11 +1478,11 @@ fn (c &Cat) make_var_from_type_hint(stmt ast.DeclStmt) !types.Var {
 				return error('(${@FILE_LINE}) `\$foreign ${foreign.lib} fn \'${foreign.symbol}\'` for "${stmt.ident}": getter vars must be a primitive type (int, u32, f64, ...), got "${var.type.ident()}"')
 			}
 		}
-		var.foreign = types.Foreign{
+		var.foreign = types.opt_foreign(types.Foreign{
 			type:      lib_var.type
 			symbol:    foreign.symbol
 			is_getter: foreign.is_getter
-		}
+		})
 	}
 	return var
 }
@@ -2215,7 +2215,7 @@ fn (c &Cat) const_root(code_ast &ast.AST, id ast.ExprId) ?string {
 		ast.IdentExpr {
 			var_opt, _ := c.facts.find_var(e.value, ScopeKey.from_id(e.scope_id))
 			v := var_opt or { return none }
-			if v.hints.has(.const) && v.foreign == none {
+			if v.hints.has(.const) && !v.foreign.present {
 				return e.value
 			}
 		}
@@ -2228,7 +2228,8 @@ fn (c &Cat) const_root(code_ast &ast.AST, id ast.ExprId) ?string {
 				if module_ast := c.facts.module_ast_of(left.value, ScopeKey.from_id(e.scope_id)) {
 					var_opt, scope := c.facts.find_var(e.ident, ScopeKey.from_id(module_ast.scope_id))
 					v := var_opt or { return none }
-					if scope.name == module_ast.scope_id && v.hints.has(.const) && v.foreign == none {
+					if scope.name == module_ast.scope_id && v.hints.has(.const)
+						&& !v.foreign.present {
 						return '${left.value}.${e.ident}'
 					}
 					return none
@@ -2504,7 +2505,7 @@ fn (mut c Cat) check_unresolved_types(mut code_ast ast.AST) {
 				)
 			}
 		}
-		if return_type := fn_expr.return_type {
+		if return_type := fn_expr.return_type.get() {
 			if d := c.unresolved_named_type(return_type, fn_key) {
 				c.error_type(mut code_ast, 'unknown return type `${d.ident}`', pos: fn_expr.pos)
 			}

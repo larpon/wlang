@@ -30,7 +30,7 @@ pub struct PolyInstance {
 	args           []types.TypeId // type argument TypeIds (e.g. `[int]`)
 }
 
-fn (c &Cat) extract_poly_type(code_ast &ast.Ast, stmt_id ast.StmtId, ident string, scope_id string, is_pub bool, is_union bool, is_enum bool, poly_params []ast.PolyParamDecl, body_index int, pos w.Pos) {
+fn (c &Cat) extract_poly_type(code_ast &ast.Ast, stmt_id ast.StmtId, ident string, scope_id string, is_pub bool, is_union bool, is_enum bool, body_index int, pos w.Pos) {
 	fqi := c.facts.intern('${scope_id}.${ident}'@(c.allocator))
 	if fqi in c.decls.poly_types {
 		c.cat_error(code_ast, 'polymorphic type "${ident}" is declared more than once'@error, pos)
@@ -42,7 +42,7 @@ fn (c &Cat) extract_poly_type(code_ast &ast.Ast, stmt_id ast.StmtId, ident strin
 	orig_stmt := code_ast.stmt(stmt_id)
 	if orig_stmt.kind == .struct_decl {
 		copied := t_ast.stmt(decl_id)
-		fields := copied.data.struct_decl.struct_fields.clone(c.allocator)
+		fields := copied.data.struct_decl.struct_fields.clone(t_ast.allocator)
 		for j := 0; j < fields.len; j++ {
 			f := fields[j]
 			f.tid = c.remap_len_exprs(orig_stmt.data.struct_decl.struct_fields[j].tid, code_ast, t_ast)
@@ -51,6 +51,9 @@ fn (c &Cat) extract_poly_type(code_ast &ast.Ast, stmt_id ast.StmtId, ident strin
 		copied.data.struct_decl.struct_fields = fields
 		t_ast.set_stmt(decl_id, copied)
 	}
+	// the views are into `t_ast`, the template's own tree (the declaration in `code_ast` is deleted below)
+	decl := t_ast.stmt(decl_id)
+	own_poly_params := if is_enum { decl.data.enum_decl.poly_params } else { decl.data.struct_decl.poly_params }
 	poly_type := &PolyType{
 		ident:       ident
 		scope_id:    scope_id
@@ -59,12 +62,13 @@ fn (c &Cat) extract_poly_type(code_ast &ast.Ast, stmt_id ast.StmtId, ident strin
 		is_pub:      is_pub
 		is_union:    is_union
 		is_enum:     is_enum
-		poly_params: poly_params
+		poly_params: own_poly_params
 		src:         t_ast
 		decl_id:     decl_id
 		baked:       #[string]string{@allocator: c.allocator}
+		@allocator:  c.allocator
 	}
-	c.add_poly_type(fqi, poly_type)
+	c.mi_add_poly_type(fqi, poly_type)
 	c.comptime_delete_stmt(code_ast, stmt_id)
 }
 
@@ -593,11 +597,11 @@ fn (c &Cat) bake_poly_type(code_ast &ast.Ast, fqi string, raw_args []types.TypeI
 	}
 	// Cache BEFORE baking fields :)
 	agg.baked[mangled] = mangled
-	c.poly_instances[mangled] = PolyInstance{
+	c.mi_set_poly_instance(mangled, PolyInstance{
 		template_ident: agg.ident
 		scope_id:       agg.scope_id
 		args:           resolved_args
-	}
+	})
 	c.bake_instantiate_poly_type(code_ast, agg, mangled, binds, pos) or {
 		binds.free()
 		return err
@@ -671,8 +675,8 @@ fn (c &Cat) bake_instantiate_poly_type_in(code_ast &ast.Ast, agg &PolyType, mang
 	st := code_ast.stmt(new_id)
 	if st.kind == .struct_decl {
 		st.data.struct_decl.ident = mangled
-		st.data.struct_decl.poly_params = []ast.PolyParamDecl{@allocator: c.allocator}
-		new_fields := []ast.StructField{cap: st.data.struct_decl.struct_fields.len, @allocator: c.allocator}
+		st.data.struct_decl.poly_params = []ast.PolyParamDecl{@allocator: code_ast.allocator}
+		new_fields := []ast.StructField{cap: st.data.struct_decl.struct_fields.len, @allocator: code_ast.allocator}
 		for _, f in st.data.struct_decl.struct_fields {
 			valued := c.bake_subst_value_type(f.tid, binds, agg.src)
 			substituted := c.subst_poly_tid(code_ast, valued, binds)
@@ -691,7 +695,7 @@ fn (c &Cat) bake_instantiate_poly_type_in(code_ast &ast.Ast, agg &PolyType, mang
 		c.bake_register_struct_type_object(agg.scope_id, mangled, agg.is_union, new_fields)
 	} else if st.kind == .enum_decl {
 		st.data.enum_decl.ident = mangled
-		st.data.enum_decl.poly_params = []ast.PolyParamDecl{@allocator: c.allocator}
+		st.data.enum_decl.poly_params = []ast.PolyParamDecl{@allocator: code_ast.allocator}
 		code_ast.set_stmt(new_id, st)
 		c.bake_register_enum_type_object(code_ast, agg.scope_id, mangled, st.data.enum_decl.as_prim, st.data.enum_decl.enum_fields)
 	} else {
@@ -699,13 +703,13 @@ fn (c &Cat) bake_instantiate_poly_type_in(code_ast &ast.Ast, agg &PolyType, mang
 	}
 	c.bake_insert_decl(code_ast, new_id, agg.origin_id, agg.body_index)
 	if agg.is_pub {
-		c.pub_decls[c.facts.intern('${agg.scope_id}.${mangled}'@(c.allocator))] = true
+		c.mi_set_pub_decl(c.facts.intern('${agg.scope_id}.${mangled}'@(c.allocator)), true)
 	}
 }
 
 // bake_register_struct_type_object mirrors the parser's `register_struct_type_object`.
 fn (c &Cat) bake_register_struct_type_object(scope_id string, ident string, is_union bool, fields []ast.StructField) {
-	tfields := []types.TypeField{cap: fields.len, @allocator: c.allocator}
+	tfields := []types.TypeField{cap: fields.len, @allocator: c.types_reg.allocator}
 	for _, f in fields {
 		tfields << types.TypeField{
 			ident:        f.ident
@@ -729,7 +733,7 @@ fn (c &Cat) bake_register_struct_type_object(scope_id string, ident string, is_u
 
 // bake_register_enum_type_object mirrors the parser's `register_enum_type_object`.
 fn (c &Cat) bake_register_enum_type_object(code_ast &ast.Ast, scope_id string, ident string, as_prim types.Prim, fields []ast.EnumFieldDecl) {
-	efields := []types.EnumField{cap: fields.len, @allocator: c.allocator}
+	efields := []types.EnumField{cap: fields.len, @allocator: c.types_reg.allocator}
 	next := i64(0)
 	for _, f in fields {
 		// NOTE: only literal `= <int>` values fold here; the compiler re-derives the rest

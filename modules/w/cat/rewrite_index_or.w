@@ -74,7 +74,7 @@ fn (c &Cat) index_or_len_expr(code_ast &ast.Ast, idx ast.Expr, scope_id string) 
 		if rec.data.fa.len < 0 {
 			return none
 		}
-		return ast_literal(code_ast, .integer, code_ast.own('${rec.data.fa.len}'@(c.allocator)), idx.pos)
+		return ast_literal(code_ast, .integer, '${rec.data.fa.len}'@(code_ast.allocator), idx.pos)
 	}
 	if rec.kind == .array || rec.kind == .string_type {
 		return ast_member(code_ast, idx.data.index.left, w.c_array_len_field, scope_id, idx.pos)
@@ -127,7 +127,7 @@ fn (c &Cat) rewrite_index_or_expr(code_ast &ast.Ast, id ast.ExprId, idx ast.Expr
 		})
 	}
 	get := ast_index(code_ast, idx.data.index.left, index_id, pos)
-	body_stmts := []ast.StmtId{cap: 1, @allocator: c.allocator}
+	body_stmts := []ast.StmtId{cap: 1, @allocator: code_ast.allocator}
 	body_stmts << ast_expr_stmt(code_ast, get, pos)
 	body := code_ast.make_stmt(ast.Stmt{
 		kind: .block

@@ -1,7 +1,7 @@
 $import mem
 
 fn main() {
-	arena := mem.make_arena(1024 * 1024) // 1 MiB block
+	arena := mem.make_arena(cap: 1024 * 1024) // 1 MiB block
 	al := arena.allocator()
 	a := 'foo'
 	b := 'bar'

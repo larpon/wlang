@@ -55,10 +55,10 @@ pub fn (mut c Cat) resolve_fixed_array_sizes(mut code_ast ast.AST, config FixedA
 			}
 			mut new_return := expr.return_type
 			mut rt_changed := false
-			if rt := expr.return_type {
+			if rt := expr.return_type.get() {
 				rr := c.resolve_fixed_array_sizes_in_type(code_ast, rt, key)
 				if rr.ident() != rt.ident() {
-					new_return = ?types.Type(rr)
+					new_return = types.opt_type(rr)
 					rt_changed = true
 				}
 			}

@@ -160,7 +160,8 @@ pub fn (c &Compiler) decl_stmt(stmt ast.Stmt) {
 	}
 	symbol := c.give_storage(declared, decl_tid, by_value: true)
 	if c.ast.kind == .module && symbol.scope == .global && value_expr.kind != .fn_expr {
-		c.symbols['${c.ast.scope_id}.${stmt.data.decl.ident}'] = symbol
+		mfacts := c.facts()
+		c.symbols[mfacts.intern('${c.ast.scope_id}.${stmt.data.decl.ident}'@(mfacts.allocator))] = symbol
 	}
 
 	num_defs := c.num_defs

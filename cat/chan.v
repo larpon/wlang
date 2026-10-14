@@ -15,7 +15,7 @@ fn (c &Cat) is_chan_type(t types.Type) bool {
 	if t is types.Deferred {
 		return t.scope_id == w.c_sync_scope_id && t.ident == w.c_sync_chan_ident
 	}
-	inst := c.poly_instances[t.ident()] or { return false }
+	inst := c.decls.poly_instances[t.ident()] or { return false }
 	return inst.template_ident == w.c_sync_chan_ident && inst.scope_id == w.c_sync_scope_id
 }
 

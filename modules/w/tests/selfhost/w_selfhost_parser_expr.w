@@ -19,7 +19,7 @@ fn parse_expr(src string, code_ast &ast.Ast, al mem.Allocator) ast.ExprId {
 }
 
 fn main() {
-	arena := mem.make_arena(16777216)
+	arena := mem.make_arena(cap: 16777216)
 	al := arena.allocator()
 
 	// precedence

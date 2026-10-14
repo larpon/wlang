@@ -1,7 +1,7 @@
 $import mem
 
 fn test_arena_resize_keeps_contents() {
-	ar := mem.make_arena(u64(4096))
+	ar := mem.make_arena(cap: u64(4096))
 	a :: ar.allocator()
 	p := &u8(a.alloc(u64(4)))
 	p[0] = u8(42)

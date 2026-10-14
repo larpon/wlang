@@ -48,7 +48,7 @@ fn main() {
 		return
 	}
 
-	arena := mem.make_arena(frame_arena_bytes)
+	arena := mem.make_arena(cap: frame_arena_bytes)
 	app := make_app(cfg, tune: tune, arena: &arena)
 	if app.start() {
 		if cfg.mode == mode_server {

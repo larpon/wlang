@@ -36,7 +36,7 @@ fn main() {
 	am0 := am[0]
 	println(am0[5])
 
-	ar := mem.make_arena(u64(1048576))
+	ar := mem.make_arena(cap: u64(1048576))
 	aem := #[int]int{@allocator: ar.allocator()}
 	j := 0
 	for j < 20 {

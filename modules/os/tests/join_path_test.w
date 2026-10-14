@@ -9,7 +9,7 @@ fn eq(got string, want string) {
 }
 
 fn test_join_path() {
-	arena := mem.make_arena(64 * 1024)
+	arena := mem.make_arena(cap: 64 * 1024)
 	a :: arena.allocator()
 	eq(os.join_path('', '', '', a), '')
 	eq(os.join_path('', '', a), '')
@@ -55,7 +55,7 @@ fn test_join_path() {
 }
 
 fn test_join_path_single() {
-	arena := mem.make_arena(64 * 1024)
+	arena := mem.make_arena(cap: 64 * 1024)
 	a :: arena.allocator()
 	eq(os.join_path_single('', '', a), '')
 	eq(os.join_path_single('', './b', a), 'b')

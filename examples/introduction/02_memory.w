@@ -61,7 +61,7 @@ fn main() {
 	// Arena hands out memory from one big block, and releases all of it at once, so the individual
 	// allocations need no `free` at all, in fact the `Allocator.free()` method on Arena is a NO-OP.
 	// `.free()` exists on the Arena so it is compatible with "normal" allocate + free memory patterns
-	arena := mem.make_arena(4096)
+	arena := mem.make_arena(cap: 4096)
 	defer {
 		arena.free() // free the arena at the end of the scope
 	}

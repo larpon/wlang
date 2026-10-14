@@ -123,14 +123,14 @@ pub fn compile(config Config) !CompileRetRes {
 	)
 
 	input_id := f.register_input(config.input)
-	input_u8 := config.input.to(.buffer_u8, al)!
+	input_u8 := config.input.to(.buffer_u8, code_ast.allocator)!
 
 	$if @d.dump_source {
 		eprintln('${wtrace.indent('>')} code compile source code:')
 		config.input.dump(al)
 	}
 
-	src_buf := code_ast.own_buf(input_u8.buffer_u8)
+	src_buf := input_u8.buffer_u8
 
 	keep_ignored := config.input.type == .file && parser.is_test_file(config.input.source)
 	l := lexer.make(input_id: input_id, buffer: src_buf, wtrace: wtrace, keep_ignored: keep_ignored, allocator: al)
@@ -233,7 +233,7 @@ pub fn transpile_c(config Config) !cgen.CResult {
 	host_defines.delete(w.c_target_os_define)
 	host_defines.delete(w.c_target_arch_define)
 
-	host_arena := mem.make_arena(c_host_pass_arena_cap)
+	host_arena := mem.make_arena(cap: c_host_pass_arena_cap)
 	transpile_c_pass(Config{
 		...config
 		defines:   host_defines
@@ -275,9 +275,9 @@ fn transpile_c_pass(config Config, exec_results &cat.ComptimeExecResults) !cgen.
 	)
 
 	input_id := f.register_input(config.input)
-	input_u8 := config.input.to(.buffer_u8, al)!
+	input_u8 := config.input.to(.buffer_u8, code_ast.allocator)!
 
-	src_buf := code_ast.own_buf(input_u8.buffer_u8)
+	src_buf := input_u8.buffer_u8
 
 	keep_ignored := config.input.type == .file && parser.is_test_file(config.input.source)
 	l := lexer.make(input_id: input_id, buffer: src_buf, wtrace: wtrace, keep_ignored: keep_ignored, allocator: al)
@@ -318,12 +318,10 @@ fn transpile_c_pass(config Config, exec_results &cat.ComptimeExecResults) !cgen.
 	acat.free()
 
 	res := cgen.transpile(code_ast, f, allocator: al)
-	freed := #[u64]bool{@allocator: al}
-	code_ast.free_shared(freed)
-	f.free_module_asts(freed)
+	code_ast.free()
+	f.free_module_asts()
 	f.free()
-	ts.free_shared(freed)
-	freed.free()
+	ts.free()
 	return res
 }
 
@@ -420,12 +418,10 @@ pub fn (c &CompileRetRes) free() {
 	c.closure.fun.param_copies.free()
 	c.memory.shutdown()
 	c.memory.allocator.free(c.memory)
-	freed := #[u64]bool{@allocator: c.code_ast.allocator}
-	c.code_ast.free_shared(freed)
-	c.facts.free_module_asts(freed)
+	c.code_ast.free()
+	c.facts.free_module_asts()
 	c.facts.free()
-	c.types_reg.free_shared(freed)
-	freed.free()
+	c.types_reg.free()
 }
 
 pub struct InterpretRetRes {

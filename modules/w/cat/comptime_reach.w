@@ -57,7 +57,7 @@ fn (c &Cat) comptime_reachable_body(code_ast &ast.Ast, run_call_expr_id ast.Expr
 	index := c.comptime_reach_index_body(code_ast)
 	kept := #[int]bool{@allocator: c.allocator}
 	rq := ReachQueue{
-		queue:          []ast.StmtId{cap: 32, @allocator: c.allocator}
+		queue:          []ast.StmtId{cap: 32, @allocator: code_ast.allocator}
 		queued_idents:  #[string]bool{@allocator: c.allocator}
 		queued_methods: #[string]bool{@allocator: c.allocator}
 		visited_poly:   #[string]bool{@allocator: c.allocator}
@@ -105,7 +105,7 @@ fn (c &Cat) comptime_reachable_body(code_ast &ast.Ast, run_call_expr_id ast.Expr
 	// `comptime_bake_poly` bakes pending poly instances *into* the throwaway program.
 	// The baked/produced decls are needed even when nothing use them.
 	inst_refs := c.make_reach_refs()
-	for _, inst in c.poly_instances {
+	for _, inst in c.decls.poly_instances {
 		for _, arg in inst.args {
 			c.comptime_reach_type(code_ast, arg, &inst_refs)
 		}
@@ -150,7 +150,7 @@ fn (c &Cat) comptime_reachable_body(code_ast &ast.Ast, run_call_expr_id ast.Expr
 		return error('compile time `\$run` function "${fn_ident}" depend on constant "${const_ident}" it produces'@error)
 	}
 
-	out := []ast.StmtId{cap: kept.len, @allocator: c.allocator}
+	out := []ast.StmtId{cap: kept.len, @allocator: code_ast.allocator}
 	for _, sid in code_ast.body {
 		if sid in kept {
 			out << sid
@@ -226,9 +226,9 @@ fn (c &Cat) comptime_reach_index_body(code_ast &ast.Ast) ReachIndex {
 	index := ReachIndex{
 		decls:   #[string]ast.StmtId{@allocator: c.allocator}
 		types:   #[string]ast.StmtId{@allocator: c.allocator}
-		methods: #[string][]ast.StmtId{@allocator: c.allocator}
-		by_name: #[string][]ast.StmtId{@allocator: c.allocator}
-		roots:   []ast.StmtId{cap: 16, @allocator: c.allocator}
+		methods: #[string][]ast.StmtId{@allocator: code_ast.allocator}
+		by_name: #[string][]ast.StmtId{@allocator: code_ast.allocator}
+		roots:   []ast.StmtId{cap: 16, @allocator: code_ast.allocator}
 	}
 	for _, sid in code_ast.body {
 		st := code_ast.stmt(sid)

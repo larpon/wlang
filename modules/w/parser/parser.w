@@ -140,6 +140,8 @@ pub fn (p &Parser) free() {
 	p.state.decl_stack.free()
 	p.state.prelude.free()
 	p.state.select_values.free()
+	p.state.fn_frames.free()
+	p.test_file.fns.free()
 }
 
 // register_used_imports registers `ImportStmt` as `is_referenced` if the alias is referenced in the parsed file.
@@ -211,7 +213,7 @@ pub fn (p &Parser) comment() {
 				t := p.tokens[p.index]
 				p.code_ast.comments << ast.Comment{
 					pos:      t.pos
-					text:     p.code_ast.own(t.lexeme.clone(p.allocator))
+					text:     t.lexeme.clone(p.code_ast.allocator)
 					is_block: t.lexeme.starts_with('/*')
 				}
 			} else if !p.is_skipped(kind) {

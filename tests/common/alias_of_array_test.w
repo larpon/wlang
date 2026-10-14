@@ -29,7 +29,7 @@ fn (b &Bb) sum() int {
 }
 
 fn test_alias_of_array() {
-	arena := mem.make_arena(65536)
+	arena := mem.make_arena(cap: 65536)
 	al := arena.allocator()
 	xs := []Bb{@allocator: al}
 	b := give(3, al) or {

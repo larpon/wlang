@@ -30,7 +30,7 @@ fn run_sanity(src string, al mem.Allocator) []w.WError {
 }
 
 fn main() {
-	arena := mem.make_arena(1048576)
+	arena := mem.make_arena(cap: 1048576)
 	al := arena.allocator()
 
 	missing := run_sanity("libm :: \$system_library 'libm'

@@ -379,13 +379,13 @@ fn (mut buf WByteCode) encode_type(t types.Type, mut ctx SaveCtx) ! {
 				buf.write_varint(u64(pidx))
 				buf.encode_type(param.type, mut ctx)!
 			}
-			if rt := t.return_type {
+			if rt := t.return_type.get() {
 				buf << u8(1)
 				buf.encode_type(rt, mut ctx)!
 			} else {
 				buf << u8(0)
 			}
-			if foreign := t.foreign {
+			if foreign := t.foreign.get() {
 				buf << u8(1)
 				lib := foreign.type as types.FFILib
 				lib_idx := ctx.intern_lib(lib)
@@ -593,10 +593,10 @@ fn (mut ctx SaveCtx) prewalk_type(t types.Type) {
 				ctx.intern_idnt(param.ident)
 				ctx.prewalk_type(param.type)
 			}
-			if rt := t.return_type {
+			if rt := t.return_type.get() {
 				ctx.prewalk_type(rt)
 			}
-			if foreign := t.foreign {
+			if foreign := t.foreign.get() {
 				lib := foreign.type as types.FFILib
 				ctx.intern_lib(lib)
 				ctx.intern_str(foreign.symbol)
@@ -1449,8 +1449,8 @@ fn decode_type_body(mut r Reader, ctx LoadCtx, raw u8, refs u8) !types.Type {
 			}
 			return types.Type(types.FnType{
 				params:      params
-				return_type: rt
-				foreign:     foreign
+				return_type: types.opt_type(rt)
+				foreign:     types.opt_foreign(foreign)
 				refs:        refs
 			})
 		}

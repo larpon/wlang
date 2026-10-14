@@ -341,8 +341,6 @@ fn (c &Cat) check_top_level_if_stmt(code_ast &ast.Ast, st ast.Stmt) {
 	}
 }
 
-// check_top_level_if_branch checks that `branch_stmt_id` declares nothing the surrounding
-// scope already holds - `comptime_if` moves what a taken branch declares out into it.
 fn (c &Cat) check_top_level_if_branch(code_ast &ast.Ast, branch_stmt_id ast.StmtId) {
 	if branch_stmt_id == ast.c_nothing {
 		return

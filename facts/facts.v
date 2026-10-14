@@ -89,6 +89,8 @@ pub mut:
 	ast_stats       map[string]Stats
 	all_imports     []string // TODO: seems like facts.modules is starting to be more reliable source of truth? Remove this ...
 	scopes          map[string]&Scope
+	module_scopes   map[string][]string // key: module alias -> ids of the scopes its import made (its scope table)
+	transferred     map[string]bool     // ids of the scopes `transfer_scopes` shared in from the importing code
 	modules         map[string]ast.AST
 	env             &w.BuildEnv = unsafe { nil } // build configuration, valid while the compile that set it runs
 	c_flags         []CFlag                   // flags passed to the C backend
@@ -526,6 +528,8 @@ pub fn (mut f Facts) free() {
 			m.free()
 		}
 		f.modules.free()
+		f.module_scopes.free()
+		f.transferred.free()
 		f.access_table.free_tables()
 		f.inputs.free()
 		free(f)
@@ -546,6 +550,8 @@ pub fn (mut f Facts) free_after_merge(dst &Facts) {
 		}
 		f.scopes.free()
 		f.modules.free()
+		f.module_scopes.free()
+		f.transferred.free()
 		f.solver.free()
 		f.ast_stats.free()
 		f.all_imports.free()
@@ -878,14 +884,14 @@ fn (f &Facts) resolve_nested(t types.Type, key ScopeKey, opts ResolveTypeOptions
 					is_variadic: p.is_variadic
 				}
 			}
-			rt := if rt_inner := t.return_type {
+			rt := if rt_inner := t.return_type.get() {
 				?types.Type(f.resolve_type(rt_inner, key, sub))
 			} else {
 				?types.Type(none)
 			}
 			return types.Type(types.FnType{
 				params:      params
-				return_type: rt
+				return_type: types.opt_type(rt)
 				foreign:     t.foreign
 				refs:        t.refs
 			})
@@ -1393,18 +1399,133 @@ pub:
 	add_stats bool = true
 }
 
-// merge_modules merges `src` module + stats over `f`, except `module_key`.
-pub fn (mut f Facts) merge_modules(src &Facts, alias string) {
-	for mod_alias, mod_ast in src.modules {
-		if mod_alias != alias && mod_ast.body.len > 0 {
-			f.modules[mod_alias] = mod_ast
+pub struct ModuleFacts {
+pub mut:
+	scopes        []Scope
+	solver        map[string][]string
+	modules       map[string]ast.AST
+	ast_stats     map[string]Stats
+	stats         Stats
+	code          Code
+	c_flags       []CFlag
+	all_imports   []string
+	inputs        []w.Input
+	module_scopes map[string][]string
+}
+
+pub fn (f &Facts) module_facts(parent &Facts, alias string) ModuleFacts {
+	mut d := ModuleFacts{
+		solver:      f.solver.graph()
+		stats:       f.stats
+		code:        f.code
+		c_flags:     f.c_flags.clone()
+		all_imports: f.all_imports.clone()
+	}
+	for scope_id, scope in f.scopes {
+		if scope_id !in f.transferred {
+			d.scopes << *scope
 		}
 	}
-	for mod_alias, mod_stats in src.ast_stats {
-		if mod_alias != alias {
-			f.ast_stats[mod_alias] = mod_stats
+	for mod_alias, mod_ast in f.modules {
+		if mod_alias == alias {
+			continue
+		}
+		if parent_ast := parent.modules[mod_alias] {
+			// an empty AST does not replace a module (it may be all templates)
+			if mod_ast.body.len == 0 || same_ast(parent_ast, mod_ast) {
+				continue
+			}
+		}
+		d.modules[mod_alias] = mod_ast
+	}
+	for mod_alias, mod_stats in f.ast_stats {
+		if mod_alias == alias {
+			continue
+		}
+		if parent_stats := parent.ast_stats[mod_alias] {
+			if parent_stats == mod_stats {
+				continue
+			}
+		}
+		d.ast_stats[mod_alias] = mod_stats
+	}
+	for i in parent.inputs.len .. f.inputs.len {
+		d.inputs << f.inputs[i]
+	}
+	for mod_alias, scope_ids in f.module_scopes {
+		if mod_alias !in parent.module_scopes {
+			d.module_scopes[mod_alias] = scope_ids
 		}
 	}
+	return d
+}
+
+fn same_ast(a ast.AST, b ast.AST) bool {
+	return a.exprs.data == b.exprs.data && a.exprs.len == b.exprs.len
+		&& a.stmts.data == b.stmts.data && a.stmts.len == b.stmts.len && a.body.data == b.body.data
+		&& a.body.len == b.body.len
+}
+
+pub fn (mut f Facts) apply_module_import(d ModuleFacts, alias string) ! {
+	for scope in d.scopes {
+		// global.builtin top-level objects to global
+		if scope.name == w.c_builtin_scope {
+			mut global_scope := f.scope(ScopeKey.from_id(w.c_global_ident))
+			global_scope.merge(&scope)!
+			continue
+		}
+		if scope.name.starts_with(c_builtin_scope_sub) {
+			continue
+		}
+		if scope.name == w.c_global_ident {
+			// shared by all
+			mut global_scope := f.scope(ScopeKey.from_id(w.c_global_ident))
+			global_scope.merge(&scope)!
+			continue
+		}
+
+		f.scopes[scope.name] = &Scope{
+			...scope
+		}
+	}
+	for id, dependencies in d.solver {
+		f.solver.add_once(id, dependencies)
+	}
+	mut nested := map[string]bool{}
+	for mod_alias, scope_ids in d.module_scopes {
+		f.module_scopes[mod_alias] = scope_ids
+		for scope_id in scope_ids {
+			nested[scope_id] = true
+		}
+	}
+	mut own := []string{cap: d.scopes.len}
+	for scope in d.scopes {
+		if scope.name !in nested {
+			own << scope.name
+		}
+	}
+	f.module_scopes[alias] = own
+	for mod_alias, mod_ast in d.modules {
+		f.modules[mod_alias] = mod_ast
+	}
+	f.code.merge(d.code)
+	for mod_alias, mod_stats in d.ast_stats {
+		f.ast_stats[mod_alias] = mod_stats
+	}
+	if alias !in f.ast_stats {
+		f.ast_stats[alias] = d.stats
+	}
+	for cf in d.c_flags {
+		if cf !in f.c_flags {
+			f.c_flags << cf
+		}
+	}
+	for imported in d.all_imports {
+		if imported !in f.all_imports {
+			f.all_imports << imported
+		}
+	}
+	f.inputs << d.inputs
 }
 
 pub fn (mut f Facts) merge(src &Facts, config MergeConfig) ! {

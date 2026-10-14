@@ -426,7 +426,7 @@ pub fn (f &FFISymbol) is_fn() bool {
 }
 
 pub fn FFISymbol.make_fn(name string, fn_type types.FnType) FFISymbol {
-	foreign := fn_type.foreign or {
+	foreign := fn_type.foreign.get() or {
 		panic('(${@FILE_LINE}) FFISymbol.make_fn("${name}"): FnType has no .foreign')
 	}
 
@@ -457,7 +457,7 @@ pub fn FFISymbol.make_var(name string, type types.Type, foreign types.Foreign) F
 pub fn (f &FFISymbol) fn_type() types.FnType {
 	assert f.is_fn(), '(${@FILE_LINE}) FFISymbol "${f.name}" is not a fn (type: ${f.type.ident()})'
 	ft := f.type as types.FnType
-	if existing := ft.foreign {
+	if existing := ft.foreign.get() {
 		expected_symbol := if existing.symbol == '' { f.name } else { existing.symbol }
 		expected_lib := (existing.type as types.FFILib).lib
 		actual_lib := (f.foreign.type as types.FFILib).lib

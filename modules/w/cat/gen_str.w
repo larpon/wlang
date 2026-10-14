@@ -91,7 +91,7 @@ fn (c &Cat) rewrite_print_calls(code_ast &ast.Ast) {
 			continue // already a string
 		}
 		call := expr
-		args := []ast.ExprId{cap: 1, @allocator: c.allocator}
+		args := []ast.ExprId{cap: 1, @allocator: code_ast.allocator}
 		args << new_arg
 		call.data.call.exprs = args
 		code_ast.set_expr(i, call)
@@ -157,25 +157,25 @@ fn (c &Cat) stringify_expr(code_ast &ast.Ast, arg_id ast.ExprId, arg_scope strin
 	if is_ref {
 		// `&Struct` prints the struct contents. Other pointers print an address
 		if base_kind == .struct_type {
-			args := []ast.ExprId{cap: 2, @allocator: c.allocator}
+			args := []ast.ExprId{cap: 2, @allocator: code_ast.allocator}
 			args << arg_id
 			args << c.ctx_allocator_expr(code_ast, arg_scope, pos)
 			name := '${w.c_ptr_str_prefix}${c.types_reg.bare_ident(base)}'@(c.allocator)
 			return ast_fn_call(code_ast, name, args, arg_scope, pos)
 		}
 		cast := ast_cast(code_ast, c.types_reg.with_refs(c.types_reg.tid_void(), 1), arg_id, pos)
-		args := []ast.ExprId{cap: 2, @allocator: c.allocator}
+		args := []ast.ExprId{cap: 2, @allocator: code_ast.allocator}
 		args << cast
 		args << c.ctx_allocator_expr(code_ast, arg_scope, pos)
 		return ast_fn_call(code_ast, c_ptr_str_fn, args, arg_scope, pos)
 	}
 	if base_kind == .fn_type {
-		return ast_literal(code_ast, .string, code_ast.own(w_fn_signature(c.types_reg, base, c.allocator)), pos)
+		return ast_literal(code_ast, .string, w_fn_signature(c.types_reg, base, code_ast.allocator), pos)
 	}
 	if base_kind == .rune_type || is_char || is_rune {
 		// `__utf8_encode_rune` (alias to `u32`)
 		u32_arg := ast_cast(code_ast, c.types_reg.add_primitive(.u32), arg_id, pos)
-		args := []ast.ExprId{cap: 2, @allocator: c.allocator}
+		args := []ast.ExprId{cap: 2, @allocator: code_ast.allocator}
 		args << u32_arg
 		args << c.ctx_allocator_expr(code_ast, arg_scope, pos)
 		return ast_fn_call(code_ast, c_rune_str_fn, args, arg_scope, pos)
@@ -234,7 +234,7 @@ fn (c &Cat) rewrite_string_inter(code_ast &ast.Ast) {
 			code_ast.scope_id
 		}
 		uses_context := false
-		parts := []ast.ExprId{cap: 4, @allocator: c.allocator}
+		parts := []ast.ExprId{cap: 4, @allocator: code_ast.allocator}
 		// indexes to keep track of the const interpolation process (`x.str(...)`, `__fmt_*`
 		// <- allocates, `__str_join_and_free` frees)
 		to_free := []int{@allocator: c.allocator}
@@ -246,7 +246,7 @@ fn (c &Cat) rewrite_string_inter(code_ast &ast.Ast) {
 			spec := if j < int(expr.data.sinter.fmts.len) { expr.data.sinter.fmts[j] } else { '' }
 			if spec != '' {
 				if pending.len > 0 {
-					parts << ast_literal(code_ast, .string, code_ast.own(pending.clone(c.allocator)), expr.pos)
+					parts << ast_literal(code_ast, .string, pending.clone(code_ast.allocator), expr.pos)
 					pending.clear()
 				}
 				fc := c.make_format_call(code_ast, part_id, spec, scope_id, expr.pos)
@@ -261,7 +261,7 @@ fn (c &Cat) rewrite_string_inter(code_ast &ast.Ast) {
 					pending.write_string(cs.text)
 				} else {
 					if pending.len > 0 {
-						parts << ast_literal(code_ast, .string, code_ast.own(pending.clone(c.allocator)), expr.pos)
+						parts << ast_literal(code_ast, .string, pending.clone(code_ast.allocator), expr.pos)
 						pending.clear()
 					}
 					sc := c.to_string_expr(code_ast, part_id, scope_id, expr.pos)
@@ -280,7 +280,7 @@ fn (c &Cat) rewrite_string_inter(code_ast &ast.Ast) {
 			}
 		}
 		if pending.len > 0 || parts.len == 0 {
-			parts << ast_literal(code_ast, .string, code_ast.own(pending.clone(c.allocator)), expr.pos)
+			parts << ast_literal(code_ast, .string, pending.clone(code_ast.allocator), expr.pos)
 		}
 		pending.free()
 		// `@(<allocator>)` use joins to ensure the allocation is via `<allocator>`
@@ -450,7 +450,9 @@ fn (c &Cat) comptime_resolve_string_inter(code_ast &ast.Ast, sil ast.Expr) ?stri
 
 // comptime_string_inter_to_lit replaces the `'...'@comptime` at `id` with a string literal.
 fn (c &Cat) comptime_string_inter_to_lit(code_ast &ast.Ast, id ast.ExprId, sil ast.Expr) bool {
-	text := c.comptime_resolve_string_inter(code_ast, sil) or { return false }
+	resolved := c.comptime_resolve_string_inter(code_ast, sil) or { return false }
+	text := resolved.clone(code_ast.allocator)
+	c.allocator.free(resolved.str)
 	c.facts.stats.desugar.string_inter_expr--
 	code_ast.set_expr(id, ast.Expr{
 		kind: .basic_lit
@@ -458,7 +460,7 @@ fn (c &Cat) comptime_string_inter_to_lit(code_ast &ast.Ast, id ast.ExprId, sil a
 		data: ast.ExprData{
 			lit: ast.BasicLitData{
 				lit_kind: .string
-				value:    code_ast.own(text)
+				value:    text
 				delim:    sil.data.sinter.delim
 			}
 		}
@@ -504,19 +506,19 @@ fn (c &Cat) make_str_join(code_ast &ast.Ast, parts []ast.ExprId, to_free []int, 
 			array_ini: ast.ArrayInitData{
 				is_fixed: true
 				tid:      c.types_reg.add_fixed_array(string_tid, parts.len, ast.c_nothing)
-				exprs:    parts.clone(c.allocator)
+				exprs:    parts.clone(code_ast.allocator)
 			}
 		}
 	})
 	if to_free.len == 0 {
-		args := []ast.ExprId{cap: 2, @allocator: c.allocator}
+		args := []ast.ExprId{cap: 2, @allocator: code_ast.allocator}
 		args << arr
 		args << alloc
 		return ast_fn_call(code_ast, c_str_join_fn, args, scope_id, pos)
 	}
-	to_free_ids := []ast.ExprId{cap: to_free.len, @allocator: c.allocator}
+	to_free_ids := []ast.ExprId{cap: to_free.len, @allocator: code_ast.allocator}
 	for _, idx in to_free {
-		to_free_ids << ast_literal(code_ast, .integer, code_ast.own('${idx}'@(c.allocator)), pos)
+		to_free_ids << ast_literal(code_ast, .integer, '${idx}'@(code_ast.allocator), pos)
 	}
 	to_free_arr := code_ast.make_expr(ast.Expr{
 		kind: .array_init
@@ -529,7 +531,7 @@ fn (c &Cat) make_str_join(code_ast &ast.Ast, parts []ast.ExprId, to_free []int, 
 			}
 		}
 	})
-	args := []ast.ExprId{cap: 3, @allocator: c.allocator}
+	args := []ast.ExprId{cap: 3, @allocator: code_ast.allocator}
 	args << arr
 	args << to_free_arr
 	args << alloc
@@ -619,15 +621,15 @@ fn (c &Cat) make_format_call(code_ast &ast.Ast, part_id ast.ExprId, spec string,
 	fs := parse_fmt_spec(spec)
 	if fs.kind == `c` {
 		arg := ast_cast(code_ast, c.types_reg.add_primitive(.u32), part_id, pos)
-		args := []ast.ExprId{cap: 2, @allocator: c.allocator}
+		args := []ast.ExprId{cap: 2, @allocator: code_ast.allocator}
 		args << arg
 		args << c.ctx_allocator_expr(code_ast, scope_id, pos)
 		return MakeFormatCallRetRes{id: ast_fn_call(code_ast, c_fmt_char_fn, args, scope_id, pos), converted: true}
 	}
-	width_s := code_ast.own('${fs.width}'@(c.allocator))
+	width_s := '${fs.width}'@(code_ast.allocator)
 	if fs.kind == `d` {
 		arg := ast_cast(code_ast, c.types_reg.add_primitive(.i64), part_id, pos)
-		args := []ast.ExprId{cap: 5, @allocator: c.allocator}
+		args := []ast.ExprId{cap: 5, @allocator: code_ast.allocator}
 		args << arg
 		args << ast_literal(code_ast, .integer, width_s, pos)
 		args << ast_literal(code_ast, .bool, bool_lit_text(fs.left), pos)
@@ -644,9 +646,9 @@ fn (c &Cat) make_format_call(code_ast &ast.Ast, part_id ast.ExprId, spec string,
 			16
 		}
 		arg := ast_cast(code_ast, c.types_reg.add_primitive(.u64), part_id, pos)
-		args := []ast.ExprId{cap: 7, @allocator: c.allocator}
+		args := []ast.ExprId{cap: 7, @allocator: code_ast.allocator}
 		args << arg
-		args << ast_literal(code_ast, .integer, code_ast.own('${base}'@(c.allocator)), pos)
+		args << ast_literal(code_ast, .integer, '${base}'@(code_ast.allocator), pos)
 		args << ast_literal(code_ast, .bool, bool_lit_text(fs.kind == `X`), pos)
 		args << ast_literal(code_ast, .integer, width_s, pos)
 		args << ast_literal(code_ast, .bool, bool_lit_text(fs.left), pos)
@@ -657,9 +659,9 @@ fn (c &Cat) make_format_call(code_ast &ast.Ast, part_id ast.ExprId, spec string,
 	if fs.kind == `f` || fs.kind == `e` {
 		prec := if fs.prec < 0 { 6 } else { fs.prec }
 		arg := ast_cast(code_ast, c.types_reg.add_primitive(.f64), part_id, pos)
-		args := []ast.ExprId{cap: 6, @allocator: c.allocator}
+		args := []ast.ExprId{cap: 6, @allocator: code_ast.allocator}
 		args << arg
-		args << ast_literal(code_ast, .integer, code_ast.own('${prec}'@(c.allocator)), pos)
+		args << ast_literal(code_ast, .integer, '${prec}'@(code_ast.allocator), pos)
 		args << ast_literal(code_ast, .integer, width_s, pos)
 		args << ast_literal(code_ast, .bool, bool_lit_text(fs.left), pos)
 		args << ast_literal(code_ast, .bool, bool_lit_text(fs.zero), pos)
@@ -671,7 +673,7 @@ fn (c &Cat) make_format_call(code_ast &ast.Ast, part_id ast.ExprId, spec string,
 	// const interpolation uses intermediate heap (except literals) that must be freed (`__fmt_str_and_free`)
 	frees_inner := sc.converted && code_ast.expr(sc.id).kind != .basic_lit
 	fn_name := if frees_inner { c_fmt_str_and_free_fn } else { c_fmt_str_fn }
-	args := []ast.ExprId{cap: 6, @allocator: c.allocator}
+	args := []ast.ExprId{cap: 6, @allocator: code_ast.allocator}
 	args << sc.id
 	args << ast_literal(code_ast, .integer, width_s, pos)
 	args << ast_literal(code_ast, .bool, bool_lit_text(fs.left), pos)
@@ -804,7 +806,7 @@ fn (c &Cat) ctx_allocator_expr(code_ast &ast.Ast, scope_id string, pos w.Pos) as
 // str_method_call returns `<arg>.str(context.@allocator)`.
 fn (c &Cat) str_method_call(code_ast &ast.Ast, arg_id ast.ExprId, arg_scope string, pos w.Pos) ast.ExprId {
 	member := ast_member(code_ast, arg_id, w.c_str_method, arg_scope, pos)
-	args := []ast.ExprId{cap: 2, @allocator: c.allocator}
+	args := []ast.ExprId{cap: 2, @allocator: code_ast.allocator}
 	args << arg_id
 	args << c.ctx_allocator_expr(code_ast, arg_scope, pos)
 	return ast_call(code_ast, member, args, arg_scope, pos)
@@ -917,7 +919,7 @@ fn (c &Cat) generate_str_methods(code_ast &ast.Ast) {
 		// NOTE: port: the port's parser knows the `$import`s of what it parses, the host's `facts.all_imports`
 		ids := c.merge_loaded(code_ast, parsed)
 		c.mark_automagic_str_input(code_ast, ids)
-		new_body := []ast.StmtId{cap: ids.len + code_ast.body.len, @allocator: c.allocator}
+		new_body := []ast.StmtId{cap: ids.len + code_ast.body.len, @allocator: code_ast.allocator}
 		for _, id in ids {
 			new_body << id
 		}
@@ -1262,7 +1264,7 @@ fn (c &Cat) generate_module_str_methods(code_ast &ast.Ast, mk string, alias_name
 	// NOTE: port: `$import mem`, see `generate_str_methods`
 	ids := c.merge_loaded(code_ast, parsed)
 	c.mark_automagic_str_input(code_ast, ids)
-	new_body := []ast.StmtId{cap: ids.len + code_ast.body.len, @allocator: c.allocator}
+	new_body := []ast.StmtId{cap: ids.len + code_ast.body.len, @allocator: code_ast.allocator}
 	for _, id in ids {
 		new_body << id
 	}
@@ -1279,7 +1281,7 @@ fn (c &Cat) generate_module_str_methods(code_ast &ast.Ast, mk string, alias_name
 // generate_str_methods_for_comptime generates implicit `str()` methods for string interpolation in *throwaway* comptime AST.
 // generate_str_methods_for_comptime returns the merged statement ids.
 fn (c &Cat) generate_str_methods_for_comptime(code_ast &ast.Ast) []ast.StmtId {
-	ids := []ast.StmtId{@allocator: c.allocator}
+	ids := []ast.StmtId{@allocator: code_ast.allocator}
 	if !c.is_merged(w.c_mem_module) {
 		return ids
 	}
@@ -1343,7 +1345,7 @@ fn (c &Cat) generate_str_methods_for_comptime(code_ast &ast.Ast) []ast.StmtId {
 		merged := c.merge_loaded(code_ast, parsed)
 		c.mark_comptime_only(code_ast, merged)
 		c.mark_automagic_str_input(code_ast, merged)
-		new_body := []ast.StmtId{cap: merged.len + code_ast.body.len, @allocator: c.allocator}
+		new_body := []ast.StmtId{cap: merged.len + code_ast.body.len, @allocator: code_ast.allocator}
 		for _, id in merged {
 			new_body << id
 			ids << id
@@ -1390,7 +1392,7 @@ fn (c &Cat) mark_comptime_only(code_ast &ast.Ast, ids []ast.StmtId) {
 		if value.data.fn_.is_method && value.data.fn_.params.len > 0 {
 			c.comptime_only_strs[c.types_reg.bare_ident(value.data.fn_.params[0].tid)] = true
 		} else {
-			c.comptime_only_fns[stmt.data.decl.ident] = true
+			c.comptime_only_fns[c.facts.intern_copy(stmt.data.decl.ident)] = true
 		}
 	}
 }
@@ -1728,7 +1730,7 @@ fn (c &Cat) is_map_str_value_type(tid types.TypeId) bool {
 
 // collect_str_convert_exprs returns exprs converted to strings.
 fn (c &Cat) collect_str_convert_exprs(code_ast &ast.Ast) []ast.ExprId {
-	out := []ast.ExprId{@allocator: c.allocator}
+	out := []ast.ExprId{@allocator: code_ast.allocator}
 	for i := ast.ExprId(1); i < code_ast.exprs.len; i = i + 1 {
 		e := code_ast.expr(i)
 		if e.kind == .string_inter {

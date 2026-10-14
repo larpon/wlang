@@ -421,7 +421,7 @@ fn (rtt &RtTypeTable) resolved_type(types_type types.TypeId, scope_id string) ty
 	ts := rtt.types_reg
 	rec := ts.get(types_type)
 	if rec.kind == .struct_type || rec.kind == .union_type {
-		fields := []types.TypeField{cap: rec.data.st.fields.len, @allocator: rtt.allocator}
+		fields := []types.TypeField{cap: rec.data.st.fields.len, @allocator: rtt.types_reg.allocator}
 		for _, f in rec.data.st.fields {
 			fields << types.TypeField{
 				ident: f.ident

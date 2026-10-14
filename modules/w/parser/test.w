@@ -157,7 +157,7 @@ fn (p &Parser) parse_source_stmts(source string, pos w.Pos) []ast.StmtId {
 	l := lexer.make(
 		wtrace:    p.config.wtrace
 		input_id:  pos.input_id
-		buffer:    p.code_ast.own_buf(source.bytes(p.allocator))
+		buffer:    source.bytes(p.code_ast.allocator)
 		allocator: p.allocator
 	)
 	sub_tokens := l.lex_all()
@@ -173,7 +173,7 @@ fn (p &Parser) parse_source_stmts(source string, pos w.Pos) []ast.StmtId {
 	p.tokens = tokens
 	p.index = -1
 	p.next()
-	stmts := []ast.StmtId{@allocator: p.allocator}
+	stmts := []ast.StmtId{@allocator: p.code_ast.allocator}
 	for !p.done() {
 		stmts << p.stmt()
 	}
@@ -209,10 +209,7 @@ fn (p &Parser) test_attributes_stmt(start_pos w.Pos) ast.StmtId {
 			pos: start_pos
 		)
 	}
-	lines := []string{@allocator: p.allocator}
-	for _, line in body_tok.lexeme.split('\n', p.allocator) {
-		lines << p.code_ast.own(line)
-	}
+	lines := body_tok.lexeme.split('\n', p.code_ast.allocator)
 	return p.code_ast.make_stmt(ast.Stmt{
 		kind: .c_block
 		pos:  start_pos

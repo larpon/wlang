@@ -17,7 +17,7 @@ fn (c &Cat) call_option_result(code_ast &ast.AST, call ast.CallExpr) ?types.Type
 		return none
 	}
 	ft := c.resolve_call_fn_type(code_ast, call) or { return none }
-	rt := ft.return_type or { return none }
+	rt := ft.return_type.get() or { return none }
 	if rt is types.OptionType || rt is types.ResultType {
 		return rt
 	}
@@ -31,7 +31,7 @@ fn (c &Cat) get_call_return_type(code_ast &ast.AST, call ast.CallExpr) ?types.Ty
 		return none
 	}
 	ft := c.resolve_call_fn_type(code_ast, call) or { return none }
-	rt := ft.return_type or { return types.c_type_void }
+	rt := ft.return_type.get() or { return types.c_type_void }
 	if rt is types.OptionType || rt is types.ResultType {
 		return none
 	}
@@ -160,7 +160,7 @@ fn (mut c Cat) rewrite_option_result_returns(mut code_ast ast.AST) {
 			continue
 		}
 		fn_expr := expr as ast.FnExpr
-		rt := fn_expr.return_type or { continue }
+		rt := fn_expr.return_type.get() or { continue }
 		if rt !is types.OptionType && rt !is types.ResultType {
 			continue
 		}
@@ -552,7 +552,7 @@ fn (mut c Cat) check_option_result_expr(mut code_ast ast.AST, eid ast.ExprId, re
 			}
 		}
 		ast.FnExpr {
-			c.check_option_result_stmt(mut code_ast, expr.body, expr.return_type, mut
+			c.check_option_result_stmt(mut code_ast, expr.body, expr.return_type.get(), mut
 				handled)
 		}
 		ast.IfExpr {

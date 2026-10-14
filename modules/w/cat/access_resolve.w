@@ -181,7 +181,7 @@ fn (c &Cat) collect_ast_type_refs(code_ast &ast.Ast, body []ast.StmtId, referenc
 // NOTE: the host prunes the AST's body in place and reports whether it removed any, the port
 // returns the pruned body, a shorter one means something was removed.
 fn (c &Cat) prune_structs(code_ast &ast.Ast, body []ast.StmtId, struct_keys #[string]bool, referenced #[string]bool) []ast.StmtId {
-	kept := []ast.StmtId{cap: body.len, @allocator: c.allocator}
+	kept := []ast.StmtId{cap: body.len, @allocator: code_ast.allocator}
 	for _, sid in body {
 		st := code_ast.stmt(sid)
 		if st.kind == .struct_decl {
@@ -380,7 +380,7 @@ fn (c &Cat) collect_type_refs_expr(code_ast &ast.Ast, id ast.ExprId, key string,
 
 // prune_unreachable_decls returns `body` without the declarations `c.reachable` does not hold.
 fn (c &Cat) prune_unreachable_decls(code_ast &ast.Ast, body []ast.StmtId) []ast.StmtId {
-	kept := []ast.StmtId{cap: body.len, @allocator: c.allocator}
+	kept := []ast.StmtId{cap: body.len, @allocator: code_ast.allocator}
 	for _, stmt_id in body {
 		st := code_ast.stmt(stmt_id)
 		if st.kind == .decl {
@@ -454,7 +454,7 @@ fn (c &Cat) resolve_one_member(code_ast &ast.Ast, id ast.ExprId, expr ast.Expr) 
 		if !c.types_reg.has_field(access.enum_tid, ident) {
 			return
 		}
-		c.facts.access_table.set_access(code_ast.scope_id, id, facts.Access{
+		c.facts.set_access(code_ast.scope_id, id, facts.Access{
 			kind:       .enum_value
 			enum_ident: c.types_reg.bare_ident(access.enum_tid)
 			enum_field: ident
@@ -510,7 +510,7 @@ fn (c &Cat) record_module_const_ref(code_ast &ast.Ast, expr ast.Expr, module_sco
 	if target !in c.const_keys {
 		return
 	}
-	c.facts.access_table.add_synthetic(code_ast.scope_id, facts.Access{
+	c.facts.add_synthetic(code_ast.scope_id, facts.Access{
 		kind:            .const_ref
 		parent_scope_id: expr.data.ident.scope_id
 		target_scope_id: target
@@ -526,7 +526,7 @@ fn (c &Cat) record_module_fn_ref(code_ast &ast.Ast, expr ast.Expr, module_scope_
 	if !r.found() || c.facts.object_at(r.si, r.oi).kind != .fn_obj || c.facts.scopes[r.si].name != module_scope_id {
 		return
 	}
-	c.facts.access_table.add_synthetic(code_ast.scope_id, facts.Access{
+	c.facts.add_synthetic(code_ast.scope_id, facts.Access{
 		kind:            .fn_ref
 		parent_scope_id: expr.data.ident.scope_id
 		target_scope_id: c.facts.intern('${module_scope_id}.${expr.data.ident.value}'@(c.allocator))
@@ -589,8 +589,8 @@ fn (c &Cat) check_symbol_access(code_ast &ast.Ast) {
 				}
 				target_ident := c.types_reg.ident(st.data.alias_decl.target_tid)
 				target := c.facts.intern('${mod_scope}.${target_ident}'@(c.allocator))
-				private := target in c.pub_decls && !c.pub_decls[target]
-				if !private || target !in c.alias_exposable {
+				private := target in c.decls.pub_decls && !c.decls.pub_decls[target]
+				if !private || target !in c.decls.alias_exposable {
 					c.check_symbol_access_leak_type(code_ast, mod_scope, st.data.alias_decl.target_tid, st.pos, st.data.alias_decl.ident)
 					continue
 				}
@@ -617,7 +617,7 @@ fn (c &Cat) check_symbol_access_leak_type(code_ast &ast.Ast, mod_scope string, t
 		return
 	}
 	key := '${mod_scope}.${ident}' // scratch
-	leaks := key in c.pub_decls && !c.pub_decls[key]
+	leaks := key in c.decls.pub_decls && !c.decls.pub_decls[key]
 	context.@allocator.free(key.str)
 	if leaks {
 		code_ast.errors << w.make_error(.cat, '`pub` declaration `${owner}` exposes private type `${ident}`. Mark `${ident}` as `pub` too',
@@ -640,7 +640,7 @@ fn (c &Cat) record_alias_method(ast_scope_id string, id ast.ExprId, alias_type t
 		return false
 	}
 	method_scope_id := c.facts.intern('${alias_scope_id}.${ident}'@(c.allocator))
-	c.facts.access_table.set_access(ast_scope_id, id, facts.Access{
+	c.facts.set_access(ast_scope_id, id, facts.Access{
 		kind:            .method
 		parent_scope_id: parent_scope_id
 		target_scope_id: method_scope_id
@@ -743,7 +743,7 @@ fn (c &Cat) check_builtin_container_member(code_ast &ast.Ast, expr ast.Expr, res
 
 // record_container_method records a `.method` access on an array/map receiver.
 fn (c &Cat) record_container_method(scope_id string, id ast.ExprId, expr ast.Expr, method_scope_id string) {
-	c.facts.access_table.set_access(scope_id, id, facts.Access{
+	c.facts.set_access(scope_id, id, facts.Access{
 		kind:            .method
 		parent_scope_id: expr.data.ident.scope_id
 		target_scope_id: method_scope_id
@@ -761,7 +761,7 @@ fn (c &Cat) record_field(code_ast &ast.Ast, id ast.ExprId, def_type types.TypeId
 	if scope_id == '' {
 		panic('(${@code.file}:${@code.line}) cannot locate defining scope of type `${c.types_reg.ident(def_type)}` for field `${expr.data.ident.value}`')
 	}
-	c.facts.access_table.set_access(code_ast.scope_id, id, facts.Access{
+	c.facts.set_access(code_ast.scope_id, id, facts.Access{
 		kind:             .field
 		parent_scope_id:  expr.data.ident.scope_id
 		type_scope_id:    scope_id
@@ -822,7 +822,7 @@ fn (c &Cat) try_record_method(code_ast &ast.Ast, id ast.ExprId, def_type types.T
 		}
 	}
 	method_scope_id := c.facts.intern('${owner_scope_id}.${ident}'@(c.allocator))
-	c.facts.access_table.set_access(code_ast.scope_id, id, facts.Access{
+	c.facts.set_access(code_ast.scope_id, id, facts.Access{
 		kind:            .method
 		parent_scope_id: expr.data.ident.scope_id
 		target_scope_id: method_scope_id
@@ -868,7 +868,7 @@ fn (c &Cat) record_call(code_ast &ast.Ast, id ast.ExprId, expr ast.Expr, contrib
 				obj := c.facts.object_at(r.si, r.oi)
 				if obj.kind == .fn_obj {
 					target := c.facts.intern('${c.facts.scopes[r.si].name}.${callee.data.ident.value}'@(c.allocator))
-					c.facts.access_table.set_access(code_ast.scope_id, id, facts.Access{
+					c.facts.set_access(code_ast.scope_id, id, facts.Access{
 						kind:            .fn_call
 						parent_scope_id: expr.data.call.scope_id
 						target_scope_id: target
@@ -895,7 +895,7 @@ fn (c &Cat) record_call(code_ast &ast.Ast, id ast.ExprId, expr ast.Expr, contrib
 			r := c.facts.find_object(callee.data.fn_.value, key)
 			if r.found() && c.facts.object_at(r.si, r.oi).kind == .fn_obj {
 				target := c.facts.intern('${c.facts.scopes[r.si].name}.${callee.data.fn_.value}'@(c.allocator))
-				c.facts.access_table.set_access(code_ast.scope_id, id, facts.Access{
+				c.facts.set_access(code_ast.scope_id, id, facts.Access{
 					kind:            .fn_call
 					parent_scope_id: expr.data.call.scope_id
 					target_scope_id: target
@@ -959,7 +959,7 @@ fn (c &Cat) record_call_member(code_ast &ast.Ast, id ast.ExprId, expr ast.Expr, 
 	}
 	if mem_access := c.facts.access_table.access_of(code_ast.scope_id, expr.data.call.left) {
 		if mem_access.kind == .method {
-			c.facts.access_table.set_access(code_ast.scope_id, id, facts.Access{
+			c.facts.set_access(code_ast.scope_id, id, facts.Access{
 				kind:            .fn_call
 				parent_scope_id: expr.data.call.scope_id
 				target_scope_id: mem_access.method_scope_id
@@ -982,7 +982,7 @@ fn (c &Cat) record_call_member(code_ast &ast.Ast, id ast.ExprId, expr ast.Expr, 
 				module_id := c.facts.intern('${w.c_global_ident}.${c.facts.modules[mk].alias_name}'@(c.allocator))
 				if c.facts.find_fn_tid(callee.data.ident.value, module_id) > 0 {
 					target := c.facts.intern('${module_id}.${callee.data.ident.value}'@(c.allocator))
-					c.facts.access_table.set_access(code_ast.scope_id, id, facts.Access{
+					c.facts.set_access(code_ast.scope_id, id, facts.Access{
 						kind:            .fn_call
 						parent_scope_id: expr.data.call.scope_id
 						target_scope_id: target
@@ -1004,7 +1004,7 @@ fn (c &Cat) record_call_member(code_ast &ast.Ast, id ast.ExprId, expr ast.Expr, 
 				if c.types_reg.kind_of(resolved) == .alias_type && !c.types_reg.is_ref(resolved) {
 					if info := c.facts.resolve_member(resolved, callee.data.ident.value, key) {
 						if info.kind == .method {
-							c.facts.access_table.set_access(code_ast.scope_id, id, facts.Access{
+							c.facts.set_access(code_ast.scope_id, id, facts.Access{
 								kind:            .fn_call
 								parent_scope_id: expr.data.call.scope_id
 								target_scope_id: info.method_scope_id
@@ -1028,7 +1028,7 @@ fn (c &Cat) record_call_member(code_ast &ast.Ast, id ast.ExprId, expr ast.Expr, 
 			r := c.facts.find_object(w.c_builtin_context_ident, key)
 			if r.found() && c.facts.object_at(r.si, r.oi).kind == .type_obj {
 				target := c.facts.intern('${c.facts.scopes[r.si].name}.${w.c_builtin_context_ident}.${callee.data.ident.value}'@(c.allocator))
-				c.facts.access_table.set_access(code_ast.scope_id, id, facts.Access{
+				c.facts.set_access(code_ast.scope_id, id, facts.Access{
 					kind:            .fn_call
 					parent_scope_id: expr.data.call.scope_id
 					target_scope_id: target
@@ -1049,7 +1049,7 @@ fn (c &Cat) record_call_member(code_ast &ast.Ast, id ast.ExprId, expr ast.Expr, 
 			if rkind == .alias_type {
 				if info := c.facts.resolve_member(resolved, callee.data.ident.value, key) {
 					if info.kind == .method {
-						c.facts.access_table.set_access(code_ast.scope_id, id, facts.Access{
+						c.facts.set_access(code_ast.scope_id, id, facts.Access{
 							kind:            .fn_call
 							parent_scope_id: expr.data.call.scope_id
 							target_scope_id: info.method_scope_id
@@ -1067,7 +1067,7 @@ fn (c &Cat) record_call_member(code_ast &ast.Ast, id ast.ExprId, expr ast.Expr, 
 				// resolved record carries its declaring scope
 				if type_scope != '' {
 					target := c.facts.intern('${type_scope}.${rident}.${callee.data.ident.value}'@(c.allocator))
-					c.facts.access_table.set_access(code_ast.scope_id, id, facts.Access{
+					c.facts.set_access(code_ast.scope_id, id, facts.Access{
 						kind:            .fn_call
 						parent_scope_id: expr.data.call.scope_id
 						target_scope_id: target
@@ -1098,7 +1098,7 @@ fn (c &Cat) record_call_builtin(ast_scope_id string, id ast.ExprId, parent_scope
 		} else {
 			c.facts.intern('${w.c_global_ident}.${c.types_reg.ident(resolved)}.${callee_ident}'@(c.allocator))
 		}
-		c.facts.access_table.set_access(ast_scope_id, id, facts.Access{
+		c.facts.set_access(ast_scope_id, id, facts.Access{
 			kind:            .fn_call
 			parent_scope_id: parent_scope_id
 			target_scope_id: target
@@ -1110,7 +1110,7 @@ fn (c &Cat) record_call_builtin(ast_scope_id string, id ast.ExprId, parent_scope
 		bkind := c.types_reg.kind_of(c.types_reg.with_refs(resolved, 0))
 		if bkind == .primitive || bkind == .void_type {
 			target := c.facts.intern('${w.c_global_ident}.${c.types_reg.ident(resolved)}.${callee_ident}'@(c.allocator))
-			c.facts.access_table.set_access(ast_scope_id, id, facts.Access{
+			c.facts.set_access(ast_scope_id, id, facts.Access{
 				kind:            .fn_call
 				parent_scope_id: parent_scope_id
 				target_scope_id: target
@@ -1122,7 +1122,7 @@ fn (c &Cat) record_call_builtin(ast_scope_id string, id ast.ExprId, parent_scope
 	if rec.kind == .array || rec.kind == .fixed_array {
 		method_scope_id := c.infer.array_method_scope_id(resolved, key, callee_ident)
 		if method_scope_id != '' {
-			c.facts.access_table.set_access(ast_scope_id, id, facts.Access{
+			c.facts.set_access(ast_scope_id, id, facts.Access{
 				kind:            .fn_call
 				parent_scope_id: parent_scope_id
 				target_scope_id: method_scope_id
@@ -1137,7 +1137,7 @@ fn (c &Cat) record_call_builtin(ast_scope_id string, id ast.ExprId, parent_scope
 	if rec.kind == .map_type {
 		method_scope_id := c.facts.scope_id_of_user_map_method(key, c.infer.concrete_container_ident(resolved, key), callee_ident)
 		if method_scope_id != '' {
-			c.facts.access_table.set_access(ast_scope_id, id, facts.Access{
+			c.facts.set_access(ast_scope_id, id, facts.Access{
 				kind:            .fn_call
 				parent_scope_id: parent_scope_id
 				target_scope_id: method_scope_id
@@ -1162,7 +1162,7 @@ fn (c &Cat) record_call_builtin(ast_scope_id string, id ast.ExprId, parent_scope
 			return
 		}
 		target := c.facts.intern('${c.facts.scopes[r.si].name}.${builtin_ident}.${callee_ident}'@(c.allocator))
-		c.facts.access_table.set_access(ast_scope_id, id, facts.Access{
+		c.facts.set_access(ast_scope_id, id, facts.Access{
 			kind:            .fn_call
 			parent_scope_id: parent_scope_id
 			target_scope_id: target
@@ -1181,7 +1181,7 @@ fn (c &Cat) record_ref_ident(ast_scope_id string, id ast.ExprId, expr ast.Expr) 
 	scope_name := c.facts.scopes[r.si].name
 	if obj.kind == .fn_obj {
 		target := c.facts.intern('${scope_name}.${expr.data.ident.value}'@(c.allocator))
-		c.facts.access_table.set_access(ast_scope_id, id, facts.Access{
+		c.facts.set_access(ast_scope_id, id, facts.Access{
 			kind:            .fn_ref
 			parent_scope_id: expr.data.ident.scope_id
 			target_scope_id: target
@@ -1199,7 +1199,7 @@ fn (c &Cat) record_ref_ident(ast_scope_id string, id ast.ExprId, expr ast.Expr) 
 	}
 	target := c.facts.intern('${scope_name}.${expr.data.ident.value}'@(c.allocator))
 	if target in c.const_keys {
-		c.facts.access_table.set_access(ast_scope_id, id, facts.Access{
+		c.facts.set_access(ast_scope_id, id, facts.Access{
 			kind:            .const_ref
 			parent_scope_id: expr.data.ident.scope_id
 			target_scope_id: target
@@ -1253,20 +1253,20 @@ fn (c &Cat) module_symbol_access(module_ast &ast.Ast, ident string) bool {
 	defer {
 		context.@allocator.free(key.str)
 	}
-	if key !in c.pub_decls {
+	if key !in c.decls.pub_decls {
 		return true
 	}
-	if c.pub_decls[key] {
+	if c.decls.pub_decls[key] {
 		return true
 	}
-	return key in c.alias_exposed
+	return key in c.decls.alias_exposed
 }
 
 // is_module_top_level_decl returns `true` if `ident` is a top level declaration in `module_ast`.
 fn (c &Cat) is_module_top_level_decl(module_ast &ast.Ast, ident string) bool {
 	c.scan_module_access(module_ast)
 	key := '${module_ast.scope_id}.${ident}' // scratch
-	found := key in c.pub_decls
+	found := key in c.decls.pub_decls
 	context.@allocator.free(key.str)
 	return found
 }
@@ -1279,22 +1279,22 @@ fn (c &Cat) ident_is_object(ident string, scope_id string) bool {
 // scan_module_access caches the (`pub`) access modifier of all top-level declarations in `module_ast`.
 fn (c &Cat) scan_module_access(module_ast &ast.Ast) {
 	mod_scope := module_ast.scope_id
-	if mod_scope in c.pub_scanned {
+	if mod_scope in c.decls.pub_scanned {
 		return
 	}
-	c.pub_scanned[mod_scope] = true
+	c.mi_set_pub_scanned(mod_scope)
 	for _, stmt_id in module_ast.body {
 		c.scan_access_modifiers(module_ast, stmt_id, mod_scope)
 	}
 	// the polymorphic templates are out of the body (`collect_poly_templates`)
 	for _, tmpl in c.decls.poly_templates {
 		if tmpl.scope_id == mod_scope && !tmpl.is_method {
-			c.pub_decls[c.facts.intern('${mod_scope}.${tmpl.ident}'@(c.allocator))] = tmpl.is_pub
+			c.mi_set_pub_decl(c.facts.intern('${mod_scope}.${tmpl.ident}'@(c.allocator)), tmpl.is_pub)
 		}
 	}
 	for _, pt in c.decls.poly_types {
 		if pt.scope_id == mod_scope {
-			c.pub_decls[c.facts.intern('${mod_scope}.${pt.ident}'@(c.allocator))] = pt.is_pub
+			c.mi_set_pub_decl(c.facts.intern('${mod_scope}.${pt.ident}'@(c.allocator)), pt.is_pub)
 		}
 	}
 }
@@ -1308,30 +1308,26 @@ fn (c &Cat) scan_access_modifiers(module_ast &ast.Ast, stmt_id ast.StmtId, mod_s
 				return
 			}
 			// `$foreign` symbols are /should never be exported. They must be wrapped in a W function
-			c.pub_decls[c.facts.intern('${mod_scope}.${st.data.decl.ident}'@(c.allocator))] = if st.data.decl.foreign_lib != '' {
-				false
-			} else {
-				st.data.decl.is_pub
-			}
+			c.mi_set_pub_decl(c.facts.intern('${mod_scope}.${st.data.decl.ident}'@(c.allocator)), st.data.decl.foreign_lib == '' && st.data.decl.is_pub)
 		}
 		.struct_decl {
-			c.pub_decls[c.facts.intern('${mod_scope}.${st.data.struct_decl.ident}'@(c.allocator))] = st.data.struct_decl.is_pub
+			c.mi_set_pub_decl(c.facts.intern('${mod_scope}.${st.data.struct_decl.ident}'@(c.allocator)), st.data.struct_decl.is_pub)
 			if st.data.struct_decl.attributes.has(w.c_attr_foreign) {
-				c.alias_exposable[c.facts.intern('${mod_scope}.${st.data.struct_decl.ident}'@(c.allocator))] = true
+				c.mi_set_alias_exposable(c.facts.intern('${mod_scope}.${st.data.struct_decl.ident}'@(c.allocator)))
 			}
 		}
 		.enum_decl {
-			c.pub_decls[c.facts.intern('${mod_scope}.${st.data.enum_decl.ident}'@(c.allocator))] = st.data.enum_decl.is_pub
+			c.mi_set_pub_decl(c.facts.intern('${mod_scope}.${st.data.enum_decl.ident}'@(c.allocator)), st.data.enum_decl.is_pub)
 			if st.data.enum_decl.attributes.has(w.c_attr_foreign) {
-				c.alias_exposable[c.facts.intern('${mod_scope}.${st.data.enum_decl.ident}'@(c.allocator))] = true
+				c.mi_set_alias_exposable(c.facts.intern('${mod_scope}.${st.data.enum_decl.ident}'@(c.allocator)))
 			}
 		}
 		.alias_decl {
-			c.pub_decls[c.facts.intern('${mod_scope}.${st.data.alias_decl.ident}'@(c.allocator))] = st.data.alias_decl.is_pub
+			c.mi_set_pub_decl(c.facts.intern('${mod_scope}.${st.data.alias_decl.ident}'@(c.allocator)), st.data.alias_decl.is_pub)
 			if st.data.alias_decl.is_pub {
 				target := c.facts.intern('${mod_scope}.${c.types_reg.bare_ident(st.data.alias_decl.target_tid)}'@(c.allocator))
-				if target !in c.alias_exposed {
-					c.alias_exposed[target] = st.data.alias_decl.ident
+				if target !in c.decls.alias_exposed {
+					c.mi_set_alias_exposed(target, st.data.alias_decl.ident)
 				}
 			}
 		}

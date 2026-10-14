@@ -9,7 +9,7 @@ struct BoxedInts {
 }
 
 fn test_poly_field_in_fixed_array() {
-	arena := mem.make_arena(65536)
+	arena := mem.make_arena(cap: 65536)
 	al :: arena.allocator()
 
 	h := BoxedInts{}

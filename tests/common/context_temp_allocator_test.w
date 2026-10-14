@@ -12,7 +12,7 @@ fn test_context_temp_allocator() {
 	assert m != nil
 	context.@allocator.free(m)
 
-	arena := mem.make_arena(1024)
+	arena := mem.make_arena(cap: 1024)
 	context.temp_allocator = arena.allocator()
 
 	p1 :: context.temp_allocator.alloc(16)

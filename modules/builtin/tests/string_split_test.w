@@ -1,7 +1,7 @@
 $import mem
 
 fn test_split() {
-	arena := mem.make_arena(16 * 1024)
+	arena := mem.make_arena(cap: 16 * 1024)
 	a :: arena.allocator()
 	defer {
 		arena.free()
@@ -60,7 +60,7 @@ fn test_split() {
 }
 
 fn test_split_nth() {
-	arena := mem.make_arena(16 * 1024)
+	arena := mem.make_arena(cap: 16 * 1024)
 	a :: arena.allocator()
 	defer {
 		arena.free()
@@ -115,7 +115,7 @@ fn test_split_nth() {
 }
 
 fn test_split_nth_values() {
-	arena := mem.make_arena(16 * 1024)
+	arena := mem.make_arena(cap: 16 * 1024)
 	a :: arena.allocator()
 	defer {
 		arena.free()
@@ -146,7 +146,7 @@ fn test_split_nth_values() {
 }
 
 fn test_split_lines() {
-	arena := mem.make_arena(16 * 1024)
+	arena := mem.make_arena(cap: 16 * 1024)
 	a :: arena.allocator()
 	defer {
 		arena.free()

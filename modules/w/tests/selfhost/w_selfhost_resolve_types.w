@@ -8,7 +8,7 @@ $import w.parser
 $import w.types
 
 fn main() {
-	arena := mem.make_arena(268435456)
+	arena := mem.make_arena(cap: 268435456)
 	al := arena.allocator()
 	src := 'struct Pt { x int }
 a := Pt{x: 1}

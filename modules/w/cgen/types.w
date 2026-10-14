@@ -602,7 +602,7 @@ fn (g &Gen) emit_layout_asserts(s ast.Stmt, keyword string, name string) {
 		return
 	}
 	al := g.allocator
-	fields := []types.TypeField{cap: sd.struct_fields.len, @allocator: al}
+	fields := []types.TypeField{cap: sd.struct_fields.len, @allocator: g.types_reg.allocator}
 	for _, f in sd.struct_fields {
 		ft := g.facts.resolve_type(f.tid, w.c_global_ident, ptr: false, alias: true, nested: true)
 		if g.types_reg.is_unknown(ft) || g.types_reg.has_deferred(ft) {
@@ -656,7 +656,7 @@ fn (g &Gen) emit_foreign_layout_asserts(s ast.Stmt) {
 	if sd.is_union {
 		return
 	}
-	fields := []types.TypeField{cap: sd.struct_fields.len, @allocator: al}
+	fields := []types.TypeField{cap: sd.struct_fields.len, @allocator: g.types_reg.allocator}
 	for _, f in sd.struct_fields {
 		ft := g.facts.resolve_type(f.tid, w.c_global_ident, ptr: false, alias: true, nested: true)
 		if g.types_reg.is_unknown(ft) || g.types_reg.has_deferred(ft) {

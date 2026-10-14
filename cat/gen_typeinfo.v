@@ -462,7 +462,7 @@ fn (c &Cat) typeinfo_from_type(code_ast &ast.AST, t types.Type, visited []string
 			mut ti := c.typeinfo_from_decl_ident(code_ast, t.scope_id, t.ident, visited)!
 			// TODO: `chan T` is like V's `typeof(<chan>).name` (`chan <T>`), not `sync.Chan.<T>` struct...
 			if c.is_chan_type(t) {
-				if inst := c.poly_instances[t.ident] {
+				if inst := c.decls.poly_instances[t.ident] {
 					if inst.args.len == 1 {
 						elem_name := if elem := c.typeinfo_from_type(code_ast, inst.args[0],
 							visited, false)
@@ -859,7 +859,7 @@ fn (c &Cat) typeinfo_methods(code_ast &ast.AST, ti TInfo) ![]TInfoMethod {
 			|| fe.pos.input_id in c.automagic_str_input_ids {
 			continue
 		}
-		rt := fe.return_type or { types.Type(types.Void{}) }
+		rt := fe.return_type.get() or { types.Type(types.Void{}) }
 		value_type := rt.unwrap_option_result()
 		return_type := if value_type is types.Void {
 			TInfo{

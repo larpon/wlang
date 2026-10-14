@@ -72,7 +72,10 @@ fn clone_comptime_value(v ComptimeValue, al mem.Allocator) ComptimeValue {
 
 // free_comptime_value frees the strings of `v`, allocated via `al`.
 fn free_comptime_value(v ComptimeValue, al mem.Allocator) {
-	al.free(v.text.str)
+	if v.text.len > 0 {
+		// an array or struct value has no text (a static empty string)
+		al.free(v.text.str)
+	}
 	for _, e in v.elems {
 		free_comptime_value(e, al)
 	}
@@ -80,13 +83,6 @@ fn free_comptime_value(v ComptimeValue, al mem.Allocator) {
 }
 
 // TODO: make it a method
-fn free_comptime_value_elems(v ComptimeValue) {
-	for _, e in v.elems {
-		free_comptime_value_elems(e)
-	}
-	v.elems.free()
-}
-
 @[params]
 struct ComptimeExecConfig {
 	label        string
@@ -481,7 +477,7 @@ fn (c &Cat) comptime_prim_text(prim types.Prim, value bytecode.Value, label stri
 		return value.as_bool().str(c.allocator)
 	}
 	if types.prim_is_float_kind(prim) || types.prim_is_integer_kind(prim) {
-		return value.literal()
+		return value.literal().clone(c.allocator)
 	}
 	return error('(${@code.file}:${@code.line}) unsupported comptime result type "${types.prim_name(prim)}"'@error)
 }
@@ -502,7 +498,7 @@ fn comptime_literal_to_basic_lit(code_ast &ast.Ast, prim types.Prim, text string
 		data: ast.ExprData{
 			lit: ast.BasicLitData{
 				lit_kind: kind
-				value:    code_ast.own(text)
+				value:    text.clone(code_ast.allocator)
 			}
 		}
 	})
@@ -565,7 +561,7 @@ fn (c &Cat) comptime_value_lit(code_ast &ast.Ast, t types.TypeId, value Comptime
 	rec := ts.get(rt)
 	if rec.kind == .string_type {
 		return ComptimeValueLitRetRes{
-			expr: code_ast.make_expr(ct_string_lit(pos, code_ast.own(value.text)))
+			expr: code_ast.make_expr(ct_string_lit(pos, value.text.clone(code_ast.allocator)))
 			type: rt
 		}
 	}
@@ -579,7 +575,7 @@ fn (c &Cat) comptime_value_lit(code_ast &ast.Ast, t types.TypeId, value Comptime
 		if rec.data.fa.len >= 0 && value.elems.len != rec.data.fa.len {
 			return error('(${@code.file}:${@code.line}) "${ts.ident(rt)}" got ${value.elems.len} elements'@error)
 		}
-		exprs := []ast.ExprId{cap: value.elems.len, @allocator: c.allocator}
+		exprs := []ast.ExprId{cap: value.elems.len, @allocator: code_ast.allocator}
 		elem_type := rec.data.fa.value_type
 		for _, elem in value.elems {
 			lit := c.comptime_value_lit(code_ast, rec.data.fa.value_type, elem, scope_id, pos)!
@@ -596,7 +592,7 @@ fn (c &Cat) comptime_value_lit(code_ast &ast.Ast, t types.TypeId, value Comptime
 					array_ini: ast.ArrayInitData{
 						tid:      out
 						exprs:    exprs
-						len_id:   code_ast.make_expr(ct_int_lit(pos, code_ast.own('${value.elems.len}'@(c.allocator))))
+						len_id:   code_ast.make_expr(ct_int_lit(pos, '${value.elems.len}'@(code_ast.allocator)))
 						is_fixed: true
 					}
 				}
@@ -609,7 +605,7 @@ fn (c &Cat) comptime_value_lit(code_ast &ast.Ast, t types.TypeId, value Comptime
 		if value.elems.len != st.fields.len {
 			return error('(${@code.file}:${@code.line}) "${ts.ident(rt)}" has ${st.fields.len} fields, got ${value.elems.len} values'@error)
 		}
-		kvs := []ast.KeyValue{cap: st.fields.len, @allocator: c.allocator}
+		kvs := []ast.KeyValue{cap: st.fields.len, @allocator: code_ast.allocator}
 		for i, f in st.fields {
 			lit := c.comptime_value_lit(code_ast, f.tid, value.elems[i], scope_id, pos)!
 			kvs << ast.KeyValue{

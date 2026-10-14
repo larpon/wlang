@@ -239,7 +239,7 @@ fn (mut c Cat) add_type_ref(unresolved types.Type, key ScopeKey, mut referenced 
 			return
 		}
 		types.FnType {
-			if rt := base.return_type {
+			if rt := base.return_type.get() {
 				c.add_type_ref(rt, key, mut referenced)
 			}
 			for p in base.params {
@@ -275,7 +275,7 @@ fn (mut c Cat) collect_type_refs_stmt(code_ast &ast.AST, id ast.StmtId, key Scop
 				for p in value.params {
 					c.add_type_ref(p.type, key, mut referenced)
 				}
-				if rt := value.return_type {
+				if rt := value.return_type.get() {
 					c.add_type_ref(rt, key, mut referenced)
 				}
 				c.collect_type_refs_stmt(code_ast, value.body, key, mut referenced)
@@ -360,7 +360,7 @@ fn (mut c Cat) collect_type_refs_expr(code_ast &ast.AST, id ast.ExprId, key Scop
 			c.collect_type_refs_stmt(code_ast, e.or_block, key, mut referenced)
 		}
 		ast.CallExpr {
-			if tt := e.thread_type {
+			if tt := e.thread_type.get() {
 				c.add_type_ref(tt, key, mut referenced)
 			}
 			c.collect_type_refs_expr(code_ast, e.callee, key, mut referenced)
@@ -553,19 +553,19 @@ fn (mut c Cat) record_module_fn_ref(code_ast &ast.AST, expr ast.MemberExpr, modu
 fn (mut c Cat) module_symbol_access(module_ast &ast.AST, ident string) bool {
 	c.scan_module_access(module_ast)
 	key := '${module_ast.scope_id}.${ident}'
-	if key !in c.pub_decls {
+	if key !in c.decls.pub_decls {
 		return true
 	}
-	if c.pub_decls[key] {
+	if c.decls.pub_decls[key] {
 		return true
 	}
-	return key in c.alias_exposed
+	return key in c.decls.alias_exposed
 }
 
 // is_module_top_level_decl returns `true` if `ident` is a top level declaration in `module_ast`.
 fn (mut c Cat) is_module_top_level_decl(module_ast &ast.AST, ident string) bool {
 	c.scan_module_access(module_ast)
-	return '${module_ast.scope_id}.${ident}' in c.pub_decls
+	return '${module_ast.scope_id}.${ident}' in c.decls.pub_decls
 }
 
 // ident_is_object returns `true` if `ident` resolves to a type object from scope `key`.
@@ -577,22 +577,22 @@ fn (c &Cat) ident_is_object(ident string, key ScopeKey) bool {
 // scan_module_access caches the (`pub`) access modifier of all top-level declarations in `module_ast`.
 fn (mut c Cat) scan_module_access(module_ast &ast.AST) {
 	mod_scope := module_ast.scope_id
-	if mod_scope in c.pub_scanned {
+	if mod_scope in c.decls.pub_scanned {
 		return
 	}
-	c.pub_scanned[mod_scope] = true
+	c.mi_set_pub_scanned(mod_scope)
 	for stmt_id in module_ast.body {
 		c.scan_access_modifiers(module_ast, stmt_id, mod_scope)
 	}
 	// pub polymorphic templates (`collect_poly_templates`)
 	for _, tmpl in c.decls.poly_templates {
 		if tmpl.scope_id == mod_scope && !tmpl.is_method {
-			c.pub_decls['${mod_scope}.${tmpl.ident}'] = tmpl.is_pub
+			c.mi_set_pub_decl('${mod_scope}.${tmpl.ident}', tmpl.is_pub)
 		}
 	}
 	for _, pt in c.decls.poly_types {
 		if pt.scope_id == mod_scope {
-			c.pub_decls['${mod_scope}.${pt.ident}'] = pt.is_pub
+			c.mi_set_pub_decl('${mod_scope}.${pt.ident}', pt.is_pub)
 		}
 	}
 }
@@ -606,30 +606,26 @@ fn (mut c Cat) scan_access_modifiers(module_ast &ast.AST, stmt_id ast.StmtId, mo
 				return
 			}
 			// `$foreign` symbols are /should never be exported. They must be wrapped in a W function
-			c.pub_decls['${mod_scope}.${stmt.ident}'] = if stmt.foreign != none {
-				false
-			} else {
-				stmt.is_pub
-			}
+			c.mi_set_pub_decl('${mod_scope}.${stmt.ident}', !stmt.foreign.present && stmt.is_pub)
 		}
 		ast.UnionOrStructDeclStmt {
-			c.pub_decls['${mod_scope}.${stmt.ident}'] = stmt.is_pub
+			c.mi_set_pub_decl('${mod_scope}.${stmt.ident}', stmt.is_pub)
 			if stmt.attributes.has(w.c_attr_foreign) {
-				c.alias_exposable['${mod_scope}.${stmt.ident}'] = true
+				c.mi_set_alias_exposable('${mod_scope}.${stmt.ident}')
 			}
 		}
 		ast.EnumDeclStmt {
-			c.pub_decls['${mod_scope}.${stmt.ident}'] = stmt.is_pub
+			c.mi_set_pub_decl('${mod_scope}.${stmt.ident}', stmt.is_pub)
 			if stmt.attributes.has(w.c_attr_foreign) {
-				c.alias_exposable['${mod_scope}.${stmt.ident}'] = true
+				c.mi_set_alias_exposable('${mod_scope}.${stmt.ident}')
 			}
 		}
 		ast.AliasDeclStmt {
-			c.pub_decls['${mod_scope}.${stmt.ident}'] = stmt.is_pub
+			c.mi_set_pub_decl('${mod_scope}.${stmt.ident}', stmt.is_pub)
 			if stmt.is_pub {
 				target := '${mod_scope}.${stmt.target_type.ident()}'
-				if target !in c.alias_exposed {
-					c.alias_exposed[target] = stmt.ident
+				if target !in c.decls.alias_exposed {
+					c.mi_set_alias_exposed(target, stmt.ident)
 				}
 			}
 		}
@@ -675,7 +671,7 @@ fn (mut c Cat) check_symbol_access(mut code_ast ast.AST) {
 						c.check_symbol_access_leak_type(mut code_ast, mod_scope, p.type,
 							stmt.pos, stmt.ident)
 					}
-					if rt := val.return_type {
+					if rt := val.return_type.get() {
 						c.check_symbol_access_leak_type(mut code_ast, mod_scope, rt, stmt.pos,
 							stmt.ident)
 					}
@@ -699,8 +695,8 @@ fn (mut c Cat) check_symbol_access(mut code_ast ast.AST) {
 				}
 				target_ident := stmt.target_type.ident()
 				target := '${mod_scope}.${target_ident}'
-				private := target in c.pub_decls && !c.pub_decls[target]
-				if !private || target !in c.alias_exposable {
+				private := target in c.decls.pub_decls && !c.decls.pub_decls[target]
+				if !private || target !in c.decls.alias_exposable {
 					c.check_symbol_access_leak_type(mut code_ast, mod_scope, stmt.target_type,
 						stmt.pos, stmt.ident)
 					continue
@@ -727,7 +723,7 @@ fn (mut c Cat) check_symbol_access_leak_type(mut code_ast ast.AST, mod_scope str
 		return
 	}
 	key := '${mod_scope}.${ident}'
-	if key in c.pub_decls && !c.pub_decls[key] {
+	if key in c.decls.pub_decls && !c.decls.pub_decls[key] {
 		code_ast.errors << w.make_error(.cat, '`pub` declaration `${owner}` exposes private type `${ident}`. Mark `${ident}` as `pub` too',
 			pos: pos
 		)

@@ -740,6 +740,32 @@ pub:
 	is_getter bool   // `true` if declared as `$foreign <lib> fn '<getter>'` // TODO: a keeper? Nice for certain C interop (like errno) :/
 }
 
+// Instead of `?Foreign` field
+pub struct OptForeign {
+pub:
+	present bool
+	value   Foreign
+}
+
+// opt_foreign returns ("converts") `f` to `OptForeign`.
+pub fn opt_foreign(f ?Foreign) OptForeign {
+	if value := f {
+		return OptForeign{
+			present: true
+			value:   value
+		}
+	}
+	return OptForeign{}
+}
+
+// get returns `Foreign`, or `none`.
+pub fn (o OptForeign) get() ?Foreign {
+	if o.present {
+		return o.value
+	}
+	return none
+}
+
 // fn<ident>([<captures>])(<params>) <type> <{<body>}>
 pub struct FnExpr {
 pub mut:
@@ -752,8 +778,8 @@ pub mut:
 	is_method    bool // if `true`, the first `FnParameter` will be the receiver (use `FnExpr.receiver()` method)
 	is_anonymous bool // `true` for `fn() ... { ... }`)
 	is_pub       bool // `true` if declared `pub`
-	return_type  ?types.Type
-	foreign      ?Foreign
+	return_type  types.OptType
+	foreign      OptForeign
 	attributes   [4]Attribute
 	modify_body  StmtId = c_nothing // `$modify { ... }` block between signature and body (polymorphic fns only)
 	poly_params  []PolyParamDecl // `fn f.<$T>()`
@@ -769,7 +795,7 @@ pub fn (fe &FnExpr) is_polymorphic() bool {
 			return true
 		}
 	}
-	if rt := fe.return_type {
+	if rt := fe.return_type.get() {
 		return rt.has_poly_param()
 	}
 	return false
@@ -782,7 +808,7 @@ pub fn (fe &FnExpr) signature_has_unresolved_fixed_array() bool {
 			return true
 		}
 	}
-	if rt := fe.return_type {
+	if rt := fe.return_type.get() {
 		return rt.has_deferred(fixed_array_only: true)
 	}
 	return false
@@ -882,11 +908,11 @@ pub mut:
 	args                 []ExprId
 	scope_id             string // the scope id of the call *itself* e.g. `global.main` (if called in script with no main()) or `global.main.main` (if called inside a function called `main`)
 	or_block             StmtId = c_nothing // `or { ... }`
-	propagate            bool         // `f()!` / `f()?` bubble error/none up
-	is_receiver_injected bool         // `true` if method receiver is in `args[0]` (set by the CAT)
-	poly_args            []types.Type // `.<T, ...>` arguments
-	is_spawn             bool         // `true` if `spawn <call>` is used
-	thread_type          ?types.Type  // (`async`) `thread` type that the `spawn`ed call return
+	propagate            bool          // `f()!` / `f()?` bubble error/none up
+	is_receiver_injected bool          // `true` if method receiver is in `args[0]` (set by the CAT)
+	poly_args            []types.Type  // `.<T, ...>` arguments
+	is_spawn             bool          // `true` if `spawn <call>` is used
+	thread_type          types.OptType // (`async`) `thread` type that the `spawn`ed call return
 }
 
 // end_pos returns the pos of the last argument if any, otherwise the call's own pos.

@@ -4,7 +4,7 @@ $import w.types
 $import w.vm
 
 fn main() {
-	arena := mem.make_arena(8388608)
+	arena := mem.make_arena(cap: 8388608)
 	al := arena.allocator()
 
 	ts := types.new_types(al)

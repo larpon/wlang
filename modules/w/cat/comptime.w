@@ -536,7 +536,7 @@ fn (c &Cat) comptime_if(code_ast &ast.Ast, st ast.Stmt) ?[]ast.StmtId {
 		return []int{@allocator: c.allocator}
 	}
 	c.move_block_body(code_ast, block, st.data.ct.scope_id)
-	return code_ast.stmt(picked).data.block.body.clone(c.allocator)
+	return code_ast.stmt(picked).data.block.body.clone(code_ast.allocator)
 }
 
 // comptime_if_pick returns the branch of `$if` chain `if_expr` that is taken (`c_ct_branch_if`,
@@ -730,9 +730,11 @@ fn (c &Cat) comptime_if_eval_condition(code_ast &ast.Ast, cond ast.ExprId, scope
 		return none
 	}
 
+	is_true := value.text == 'true'
+	free_comptime_value(value, c.allocator)
 	c.comptime_delete_expr(code_ast, cond)
-	code_ast.set_expr(cond, ct_bool_lit(cond_expr.pos, value.text == 'true'))
-	return value.text == 'true'
+	code_ast.set_expr(cond, ct_bool_lit(cond_expr.pos, is_true))
+	return is_true
 }
 
 // comptime_eval_block_to_literal compiles and runs the statements `c.eval.body` holds plus
@@ -1013,7 +1015,7 @@ fn (c &Cat) comptime_top_level(code_ast &ast.Ast) {
 		}
 	}
 	work := code_ast.body
-	code_ast.body = []ast.StmtId{cap: work.len, @allocator: c.allocator}
+	code_ast.body = []ast.StmtId{cap: work.len, @allocator: code_ast.allocator}
 	defer {
 		work.free()
 	}
@@ -1262,7 +1264,7 @@ fn (c &Cat) comptime_walk_stmt(code_ast &ast.Ast, stmt_id ast.StmtId) {
 									}
 									if is_literal {
 										// Copy literal from module pool into code_ast pool
-										new_val := code_ast.make_expr(mod_value)
+										new_val := code_ast.copy_expr_from(m.code_ast, mod_stmt.data.decl.value)
 										decl := code_ast.stmt(stmt_id)
 										decl.data.decl.value = new_val
 										code_ast.set_stmt(stmt_id, decl)
@@ -1394,7 +1396,7 @@ fn (c &Cat) comptime_walk_stmt(code_ast &ast.Ast, stmt_id ast.StmtId) {
 						block: ast.BlockData{
 							is_scoped: false
 							scope_id:  c.facts.intern('${w.c_unused_scope_id} (.import comptime_walk_stmt)'@(c.allocator))
-							body:      []ast.StmtId{@allocator: c.allocator}
+							body:      []ast.StmtId{@allocator: code_ast.allocator}
 						}
 					}
 				})

@@ -63,7 +63,7 @@ pub fn (t Type) offset(off u32) Type {
 			}
 			Type(FnType{
 				params:      params
-				return_type: offset_opt(t.return_type, off)
+				return_type: opt_type(offset_opt(t.return_type.get(), off))
 				foreign:     t.foreign
 				refs:        t.refs
 			})

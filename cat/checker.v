@@ -1352,7 +1352,7 @@ fn (c &Cat) check_assign_to_const(mut code_ast ast.AST, expr ast.AssignExpr) {
 	if left is ast.IdentExpr {
 		var_opt, _ := c.facts.find_var(left.value, ScopeKey.from_id(left.scope_id))
 		v := var_opt or { return }
-		if !v.hints.has(.const) || v.foreign != none {
+		if !v.hints.has(.const) || v.foreign.present {
 			return
 		}
 		code_ast.errors << w.make_error(.cat, 'cannot assign to constant `${left.value}` (declared with `::`)',
@@ -1365,7 +1365,7 @@ fn (c &Cat) check_assign_to_const(mut code_ast ast.AST, expr ast.AssignExpr) {
 		if inner is ast.IdentExpr {
 			var_opt, _ := c.facts.find_var(inner.value, ScopeKey.from_id(inner.scope_id))
 			v := var_opt or { return }
-			if !v.hints.has(.const) || v.foreign != none {
+			if !v.hints.has(.const) || v.foreign.present {
 				return
 			}
 			code_ast.errors << w.make_error(.cat, 'cannot write through `*${inner.value}`: `${inner.value}` is a constant pointer (declared with `::`)',
@@ -1465,8 +1465,8 @@ fn (c &Cat) arg_types_match(a types.Type, b types.Type, key ScopeKey) bool {
 					return false
 				}
 			}
-			ar := at.return_type or { types.Type(types.Void{}) }
-			br := bf.return_type or { types.Type(types.Void{}) }
+			ar := at.return_type.get() or { types.Type(types.Void{}) }
+			br := bf.return_type.get() or { types.Type(types.Void{}) }
 			return c.arg_types_match(ar, br, key)
 		}
 		else {
@@ -1541,7 +1541,7 @@ fn (mut c Cat) check_same_named_type(mut code_ast ast.AST, actual types.Type, ex
 fn (c &Cat) source_type_ident(t types.Type) string {
 	refs := '&'.repeat(t.refs())
 	base := t.with_refs(0)
-	inst := c.poly_instances[base.ident()] or { return refs + base.ident() }
+	inst := c.decls.poly_instances[base.ident()] or { return refs + base.ident() }
 	args := inst.args.map(c.source_type_ident(it))
 	if c.is_chan_type(base) && args.len == 1 {
 		return refs + 'chan ${args[0]}'
@@ -1551,7 +1551,7 @@ fn (c &Cat) source_type_ident(t types.Type) string {
 
 // check_decl_hint_type checks `x :<type>: <expr>`.
 fn (mut c Cat) check_decl_hint_type(mut code_ast ast.AST, stmt ast.DeclStmt) {
-	if stmt.value == ast.c_nothing || stmt.type_hint.is_unknown() || stmt.foreign != none {
+	if stmt.value == ast.c_nothing || stmt.type_hint.is_unknown() || stmt.foreign.present {
 		return
 	}
 	decl_key := ScopeKey.from_id(stmt.scope_id)
@@ -1721,7 +1721,7 @@ fn (mut c Cat) check_value_is_not_void(mut code_ast ast.AST, id ast.ExprId) {
 		return
 	}
 	fn_type := c.resolve_call_fn_type(code_ast, call) or { return }
-	if ret := fn_type.return_type {
+	if ret := fn_type.return_type.get() {
 		key := ScopeKey.from_id(call.scope_id)
 		resolved := c.facts.resolve_type(ret, key, ptr: false, alias: true)
 		value_type := match resolved {
@@ -2347,7 +2347,7 @@ fn (mut c Cat) check_foreign_type_sizes(mut code_ast ast.AST) {
 						c.check_foreign_size_use(mut code_ast, param.type, key, 'parameter `${param.ident}` of `${stmt.ident}`',
 							param.pos)
 					}
-					if return_type := value.return_type {
+					if return_type := value.return_type.get() {
 						c.check_foreign_size_use(mut code_ast, return_type, key, 'return type of `${stmt.ident}`',
 							value.pos)
 					}

@@ -1,7 +1,7 @@
 $import mem
 
 fn test_trim() {
-	arena := mem.make_arena(64 * 1024)
+	arena := mem.make_arena(cap: 64 * 1024)
 	a :: arena.allocator()
 	assert 'banana'.trim('bna', a) == ''
 	assert 'abc'.trim('ac', a) == 'b'
@@ -11,7 +11,7 @@ fn test_trim() {
 }
 
 fn test_trim_left() {
-	arena := mem.make_arena(64 * 1024)
+	arena := mem.make_arena(cap: 64 * 1024)
 	a :: arena.allocator()
 	s := 'module main'
 	assert s.trim_left(' ', a) == 'module main'
@@ -26,7 +26,7 @@ fn test_trim_left() {
 }
 
 fn test_trim_right() {
-	arena := mem.make_arena(64 * 1024)
+	arena := mem.make_arena(cap: 64 * 1024)
 	a :: arena.allocator()
 	s := 'module main'
 	assert s.trim_right(' ', a) == 'module main'
@@ -41,7 +41,7 @@ fn test_trim_right() {
 }
 
 fn test_trim_edges() {
-	arena := mem.make_arena(64 * 1024)
+	arena := mem.make_arena(cap: 64 * 1024)
 	a :: arena.allocator()
 	assert ''.trim_left(' ', a) == ''
 	assert ''.trim_right(' ', a) == ''

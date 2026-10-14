@@ -11,7 +11,7 @@ fn sum(p &void) int {
 }
 
 fn test_comptime_to() {
-	arena := mem.make_arena(1024)
+	arena := mem.make_arena(cap: 1024)
 	defer {
 		arena.free()
 	}

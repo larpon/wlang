@@ -13,7 +13,7 @@ fn count_kind(toks []token.Token, k token.Kind) int {
 }
 
 fn main() {
-	arena := mem.make_arena(262144)
+	arena := mem.make_arena(cap: 262144)
 	al := arena.allocator()
 
 	l := lexer.make(buffer: 'x := 10 + 2'.bytes(al), input_id: 0, allocator: al, keep_ignored: true)

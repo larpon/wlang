@@ -87,6 +87,28 @@ fn (t &AccessTable) is_method_needed(method_scope_id string) bool {
 	return false
 }
 
+// own_access returns `a` with the strings in the pool of `f`.
+fn (f &Facts) own_access(a Access) Access {
+	out := a
+	out.parent_scope_id = f.intern_copy(a.parent_scope_id)
+	out.target_scope_id = f.intern_copy(a.target_scope_id)
+	out.type_scope_id = f.intern_copy(a.type_scope_id)
+	out.method_scope_id = f.intern_copy(a.method_scope_id)
+	out.enum_ident = f.intern_copy(a.enum_ident)
+	out.enum_field = f.intern_copy(a.enum_field)
+	return out
+}
+
+// set_access stores `a` (its strings pooled) in the access table for `ast_scope_id`.
+pub fn (f &Facts) set_access(ast_scope_id string, id ast.ExprId, a Access, allocator mem.Allocator) {
+	f.access_table.set_access(f.intern_copy(ast_scope_id), id, f.own_access(a), allocator)
+}
+
+// add_synthetic adds `a` (its strings pooled) to the access table for `ast_scope_id`.
+pub fn (f &Facts) add_synthetic(ast_scope_id string, a Access, allocator mem.Allocator) {
+	f.access_table.add_synthetic(f.intern_copy(ast_scope_id), f.own_access(a), allocator)
+}
+
 // set_access stores `a` in the table for `ast_scope_id`.
 pub fn (mat #[string]&AccessTable) set_access(ast_scope_id string, id ast.ExprId, a Access, allocator mem.Allocator) {
 	t := mat[ast_scope_id] or {

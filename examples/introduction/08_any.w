@@ -24,7 +24,7 @@ fn (aa []any) println() {
 
 fn main() {
 	alloc := mem.default_allocator()
-	any_arena := mem.make_arena(4096)
+	any_arena := mem.make_arena(cap: 4096)
 	any_alloc := any_arena.allocator()
 	any_array := []any{@allocator: alloc}
 	defer {

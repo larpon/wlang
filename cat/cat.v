@@ -74,22 +74,17 @@ mut:
 	comptime_backend        w.Backend
 	comptime_cc             string
 	comptime_exec_results   &ComptimeExecResults = unsafe { nil }
-	reachable               map[string]bool   // key: decl `<scope_id>.<ident>` -> reachable from a root (reference tracking)
-	const_keys              map[string]bool   // key: decl `<scope_id>.<ident>` -> is a constant (reference tracking)
-	const_scopes            map[string]bool   // scope ids declaring at least one constant
-	dep_locals              map[string]bool   // key: fn param/local ident -> ignored as top-level dep (reference tracking)
-	user_str_idents         map[string]bool   // key: receiver type ident -> magic `str` method defined in user code
-	str_demanded            map[string]bool   // key: type ident -> module `str()` is generated for key
-	pub_decls               map[string]bool   // key: decl `<scope_id>.<ident>` -> is_pub (`$foreign` always `false`)
-	alias_exposable         map[string]bool   // key: `<scope_id>.<ident>` of a type allowed to be aliased via `pub alias`
-	alias_exposed           map[string]string // key: `<scope_id>.<ident>` -> `pub alias` exposing it
-	pub_scanned             map[string]bool   // key: module scope_id -> top level decls already scanned
+	reachable               map[string]bool // key: decl `<scope_id>.<ident>` -> reachable from a root (reference tracking)
+	const_keys              map[string]bool // key: decl `<scope_id>.<ident>` -> is a constant (reference tracking)
+	const_scopes            map[string]bool // scope ids declaring at least one constant
+	dep_locals              map[string]bool // key: fn param/local ident -> ignored as top-level dep (reference tracking)
+	user_str_idents         map[string]bool // key: receiver type ident -> magic `str` method defined in user code
+	str_demanded            map[string]bool // key: type ident -> module `str()` is generated for key
 	automagic_str_input_ids map[w.InputId]bool
 	typeof_late             bool         // `$typeof(<value>)`
 	typeof_deferred         map[int]bool // `$typeof(...)`
 	decls                   Decls
-	importing               []&ModuleResult         // the imports being finalized, innermost last
-	poly_instances          map[string]PolyInstance // key: (mangled) instance ident (e.g. `Box_int`) -> its template fqi + args
+	module_imports          []&ModuleImportResult // module imports being finalized
 	//
 	bake_deferrals      int // calls bake pass skipped over
 	bake_deferred_error string
@@ -157,16 +152,6 @@ fn (mut c Cat) pop_comptime_state() {
 	c.comptime_calls = state.calls
 }
 
-// merge_and_restore_key merges `src` into `c.facts` and resets `c.facts.key`.
-fn (mut c Cat) merge_and_restore_key(src &Facts) ! {
-	saved_outer_key := c.facts.key
-	c.facts.merge(src, add_stats: false)!
-	c.facts.default_key()
-	if saved_outer_key.components() >= 1 {
-		c.facts.key = saved_outer_key
-	}
-}
-
 pub fn make(config CatConfig) Cat {
 	assert config.facts.env != unsafe { nil }, '`facts.env` must be set before the CAT is made'
 	comptime_backend := config.comptime_backend
@@ -211,13 +196,7 @@ pub fn (mut c Cat) free() {
 		c.comptime_rewritten_modules.free()
 		c.const_checked_modules.free()
 		c.const_errors.free()
-		c.pub_decls.free()
-		c.pub_scanned.free()
-		c.importing.free()
-		for _, mut instance in c.poly_instances {
-			instance.args.free()
-		}
-		c.poly_instances.free()
+		c.module_imports.free()
 		c.rewrite.map_elem_temps.free()
 		c.rewrite.map_base_sources.free()
 		c.rewrite.map_read_temps.free()
@@ -311,7 +290,7 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 		if code_ast.has_errors() {
 			return
 		}
-		ast_nodes := code_ast.node_count() + c.poly_instances.len
+		ast_nodes := code_ast.node_count() + c.decls.poly_instances.len
 		mut baked := c.bake_poly_calls(mut code_ast)!
 		if code_ast.has_errors() {
 			return
@@ -323,11 +302,11 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 		// TODO: FFS fix this cat-and-mouse chase crap at some point (`cmp.eq` can be emitted in baking before here ...)
 		mut prev_nodes := ast_nodes
 		for pass := 0; pass < c_max_bake_fixpoint_passes; pass++ {
-			if !baked && code_ast.node_count() + c.poly_instances.len == prev_nodes && !(pass == 0
-				&& c.facts.code.has_spawn) {
+			if !baked && code_ast.node_count() + c.decls.poly_instances.len == prev_nodes
+				&& !(pass == 0 && c.facts.code.has_spawn) {
 				break
 			}
-			prev_nodes = code_ast.node_count() + c.poly_instances.len
+			prev_nodes = code_ast.node_count() + c.decls.poly_instances.len
 
 			c.resolve_types(mut code_ast)!
 			if code_ast.has_errors() {
@@ -449,13 +428,6 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 	$if trace_facts ? {
 		eprintln('${c.wtrace.indent('>')} cat ${@FN} done stages ${config.stages}')
 	}
-}
-
-// temp_id returns the id of the next temp ident in `code_ast`. Temp idents are unique per AST.
-fn (mut c Cat) temp_id(code_ast &ast.AST) int {
-	id := c.temp_ids[code_ast.scope_id]
-	c.temp_ids[code_ast.scope_id] = id + 1
-	return id
 }
 
 // remove_asserts removes `assert` statements in `code_ast` with a `;` *except* for any in `_test.w` files.

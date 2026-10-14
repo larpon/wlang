@@ -801,9 +801,9 @@ pub fn fn_scope_id(ts &types.Types, fe Expr) string {
 		} else {
 			instance_key_ident(ts, ts.with_refs(tid, 0))
 		}
-		return ts.intern('${fe.data.fn_.scope_id}.${recv_ident}.${fe.data.fn_.value}'@(ts.allocator))
+		return ts.intern('${fe.data.fn_.scope_id}.${recv_ident}.${fe.data.fn_.value}'@(ts.base_allocator))
 	}
-	return ts.intern('${fe.data.fn_.scope_id}.${fe.data.fn_.value}'@(ts.allocator))
+	return ts.intern('${fe.data.fn_.scope_id}.${fe.data.fn_.value}'@(ts.base_allocator))
 }
 
 // instance_key_ident composes `Box.<int>` from a `.<...>` instance receiver reference -
@@ -812,10 +812,10 @@ pub fn fn_scope_id(ts &types.Types, fe Expr) string {
 pub fn instance_key_ident(ts &types.Types, tid types.TypeId) string {
 	rec := ts.get(tid)
 	if rec.kind == .array && rec.refs == 0 {
-		return ts.intern('[]${instance_key_ident(ts, rec.data.wrap.value_type)}'@(ts.allocator))
+		return ts.intern('[]${instance_key_ident(ts, rec.data.wrap.value_type)}'@(ts.base_allocator))
 	}
 	if rec.kind == .fixed_array && rec.refs == 0 {
-		return ts.intern('[${rec.data.fa.len}]${instance_key_ident(ts, rec.data.fa.value_type)}'@(ts.allocator))
+		return ts.intern('[${rec.data.fa.len}]${instance_key_ident(ts, rec.data.fa.value_type)}'@(ts.base_allocator))
 	}
 	if (rec.kind != .tref && rec.kind != .deferred) || rec.data.named.poly_args.len == 0 {
 		return ts.ident(tid)
@@ -831,7 +831,7 @@ pub fn instance_key_ident(ts &types.Types, tid types.TypeId) string {
 		context.@allocator.free(out.str)
 		out = with_arg
 	}
-	closed := '${out}>'@(ts.allocator)
+	closed := '${out}>'@(ts.base_allocator)
 	context.@allocator.free(out.str)
 	return ts.intern(closed)
 }

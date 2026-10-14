@@ -284,7 +284,7 @@ pub fn (c &Infer) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast
 		ast.CallExpr {
 			if expr.is_spawn {
 				// `spawn <call>` is a `thread` and not the call return type
-				if tt := expr.thread_type {
+				if tt := expr.thread_type.get() {
 					return c.resolve_type(tt, key)
 				}
 				// panic('(${@FILE_LINE}) the `thread` type of this `spawn` is not resolved yet')
@@ -296,7 +296,7 @@ pub fn (c &Infer) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast
 				if t := type_opt {
 					match t {
 						types.FnType {
-							if rt := t.return_type {
+							if rt := t.return_type.get() {
 								// A call to a `?`/`!` function should be its *unwrapped* value type
 								return c.resolve_type(rt, key).unwrap_option_result()
 							}
@@ -312,7 +312,7 @@ pub fn (c &Infer) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast
 					// unwrap (possible) `alias X = fn(...)`
 					vt := c.facts.resolve_type(c.resolve_type(v.type, key), key, alias: true)
 					if vt is types.FnType {
-						if rt := vt.return_type {
+						if rt := vt.return_type.get() {
 							return c.resolve_type(rt, key).unwrap_option_result()
 						}
 					}
@@ -327,7 +327,7 @@ pub fn (c &Infer) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast
 						type_opt, _ := c.facts.find_type(callee.ident, mod_key, var_refs: false)
 						if t := type_opt {
 							if t is types.FnType {
-								if rt := t.return_type {
+								if rt := t.return_type.get() {
 									// A call to a `?`/`!` function should be its *unwrapped* value type
 									return c.resolve_type(rt, mod_key).unwrap_option_result()
 								}
@@ -350,7 +350,7 @@ pub fn (c &Infer) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast
 								)
 								if mt := mt_opt {
 									if mt is types.FnType {
-										if rt := mt.return_type {
+										if rt := mt.return_type.get() {
 											return c.resolve_type(rt, key).unwrap_option_result()
 										}
 									}
@@ -370,7 +370,7 @@ pub fn (c &Infer) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast
 								)
 								if mt := mt_opt {
 									if mt is types.FnType {
-										if rt := mt.return_type {
+										if rt := mt.return_type.get() {
 											return c.resolve_type(rt, key).unwrap_option_result()
 										}
 									}
@@ -395,7 +395,7 @@ pub fn (c &Infer) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast
 					mt_opt, _ := c.facts.find_type(callee.ident, recv_key, var_refs: false)
 					if mt := mt_opt {
 						if mt is types.FnType {
-							if rt := mt.return_type {
+							if rt := mt.return_type.get() {
 								return c.resolve_type(rt, key).unwrap_option_result()
 							}
 						}
@@ -403,7 +403,7 @@ pub fn (c &Infer) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast
 				}
 				// method declared *outside* the scope of its receiver type...
 				if mt := c.resolve_method_fn_type(code_ast, key.id(), callee) {
-					if rt := mt.return_type {
+					if rt := mt.return_type.get() {
 						return c.resolve_type(rt, key).unwrap_option_result()
 					}
 				}
@@ -413,7 +413,7 @@ pub fn (c &Infer) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast
 			resolved_callee := c.facts.resolve_type(c.resolve_type(callee_type, key),
 				key, alias: true)
 			if resolved_callee is types.FnType {
-				if rt := resolved_callee.return_type {
+				if rt := resolved_callee.return_type.get() {
 					return c.resolve_type(rt, key).unwrap_option_result()
 				}
 			}
@@ -748,14 +748,14 @@ pub fn (c &Infer) resolve_type(t types.Type, from_key ScopeKey) types.Type {
 					type: c.resolve_type(p.type, from_key)
 				}
 			}
-			rt := if rt_inner := t.return_type {
+			rt := if rt_inner := t.return_type.get() {
 				?types.Type(c.resolve_type(rt_inner, from_key))
 			} else {
 				?types.Type(none)
 			}
 			types.Type(types.FnType{
 				params:      params
-				return_type: rt
+				return_type: types.opt_type(rt)
 				foreign:     t.foreign
 				refs:        t.refs
 			})

@@ -12,7 +12,7 @@ enum Offset {
 }
 
 fn test_mem_clone_enum() {
-	arena := mem.make_arena(1024)
+	arena := mem.make_arena(cap: 1024)
 	defer {
 		arena.free()
 	}

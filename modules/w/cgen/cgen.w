@@ -327,7 +327,7 @@ fn (g &Gen) run() CResult {
 					data: ast.ExprData{
 						fn_: ast.FnExprData{
 							...e.data.fn_
-							value: ai.own('_anon_${eid}'@(al))
+							value: '_anon_${eid}'@(ai.allocator)
 						}
 					}
 				}

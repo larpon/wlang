@@ -387,7 +387,7 @@ fn (c &Cat) hint_enum_array_elem(code_ast &ast.AST, id ast.ExprId, elem_type typ
 
 // collect_type_hints_returns collects return types into `hints`.
 fn (mut c Cat) collect_type_hints_returns(mut code_ast ast.AST, expr ast.FnExpr, mut hints map[u32]types.Enum) {
-	rt := expr.return_type or { return }
+	rt := expr.return_type.get() or { return }
 	key := ScopeKey.from_id(expr.scope_id)
 	resolved := c.facts.resolve_type(rt, key)
 	enum_type := if resolved is types.Enum { ?types.Enum(resolved) } else { none }
@@ -2354,7 +2354,7 @@ pub fn (mut c Cat) rewrite(mut code_ast ast.AST, config FinalizeConfig) {
 			if bi_stmt is ast.DeclStmt {
 				bi_value := code_ast.expr(bi_stmt.value)
 				if bi_value is ast.FnExpr {
-					if bi_value.foreign == none {
+					if !bi_value.foreign.present {
 						builtin_stmts << merged_bi_id
 					}
 				} else {

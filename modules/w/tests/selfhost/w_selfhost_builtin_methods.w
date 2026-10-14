@@ -106,7 +106,7 @@ fn batch_want(wants []string) string {
 }
 
 fn main() {
-	arena := mem.make_arena(268435456)
+	arena := mem.make_arena(cap: 268435456)
 	dl := '$'
 
 	srcs := []string{}

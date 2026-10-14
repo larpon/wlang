@@ -83,7 +83,7 @@ fn (m &Machine) run() bool {
 }
 
 fn test_if_else_deeply_nested_if_else_push() {
-	arena := mem.make_arena(1048576)
+	arena := mem.make_arena(cap: 1048576)
 	al := arena.allocator()
 	mc := new_machine([0, 4, 5, 9], al)
 	ok := mc.run()

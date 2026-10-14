@@ -23,7 +23,7 @@ fn test_heap_amp_enum() {
 	assert int(*o) == 7
 
 	// `@allocator: ...`
-	arena := mem.make_arena(1024)
+	arena := mem.make_arena(cap: 1024)
 	defer {
 		arena.free()
 	}

@@ -97,13 +97,13 @@ fn (mut c Cat) check_comptime_stmt(mut code_ast ast.AST, stmt ast.Stmt) {
 		ast.DeclStmt {
 			val := code_ast.expr(stmt.value)
 			if val is ast.FnExpr {
-				if val.foreign != none {
+				if val.foreign.present {
 					return
 				}
 				c.check_primitive_receiver(mut code_ast, val)
 				saved := c.checker.current_fn_return_type
 				saved_inside_defer := c.checker.inside_defer
-				c.checker.current_fn_return_type = val.return_type
+				c.checker.current_fn_return_type = val.return_type.get()
 				c.checker.inside_defer = false
 				c.checker.fn_depth++
 				block := code_ast.stmt(val.body)
@@ -277,7 +277,7 @@ fn (c &Cat) check_type_decl_case(mut code_ast ast.AST, kind string, ident string
 // check_decl_case checks that variable, constant, function and method names are not PascalCase.
 // `$foreign` symbols are allowed to match the original symbol name.
 fn (c &Cat) check_decl_case(mut code_ast ast.AST, stmt ast.DeclStmt) {
-	if stmt.foreign != none {
+	if stmt.foreign.present {
 		return
 	}
 	if c.is_input_from_builtin(stmt.pos.input_id) {
@@ -285,7 +285,7 @@ fn (c &Cat) check_decl_case(mut code_ast ast.AST, stmt ast.DeclStmt) {
 	}
 	val := code_ast.expr(stmt.value)
 	if val is ast.FnExpr {
-		if val.foreign != none || val.is_anonymous {
+		if val.foreign.present || val.is_anonymous {
 			return
 		}
 	}
@@ -426,7 +426,7 @@ fn (mut c Cat) check_return_stmt(mut code_ast ast.AST, stmt ast.ReturnStmt) {
 	if expr.is_error_call(code_ast) {
 		return
 	}
-	if expr is ast.FnExpr && expr.type().return_type == none {
+	if expr is ast.FnExpr && !expr.type().return_type.present {
 		// closure/fn literal may omit its return type (`fn[a]() { return a }`)
 		return
 	}

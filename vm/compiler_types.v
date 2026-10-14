@@ -293,7 +293,7 @@ fn (mut c Compiler) call_return_type_id(expr ast.CallExpr) u16 {
 		fn_type_opt, _ := c.facts().find_type(callee.value, key)
 		if fn_type := fn_type_opt {
 			if fn_type is types.FnType {
-				if rt := fn_type.return_type {
+				if rt := fn_type.return_type.get() {
 					return c.rt_type_id(rt, scope)
 				}
 			}
@@ -302,12 +302,12 @@ fn (mut c Compiler) call_return_type_id(expr ast.CallExpr) u16 {
 	}
 	if callee is ast.MemberExpr {
 		if fn_type := c.infer.resolve_method_fn_type(c.ast, scope, callee) {
-			if rt := fn_type.return_type {
+			if rt := fn_type.return_type.get() {
 				return c.rt_type_id(rt, scope)
 			}
 		}
 		if fn_type := c.module_fn_type(callee) {
-			if rt := fn_type.return_type {
+			if rt := fn_type.return_type.get() {
 				return c.rt_type_id(rt, scope)
 			}
 		}

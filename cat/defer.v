@@ -57,8 +57,8 @@ fn (mut c Cat) rewrite_defer_stmts(mut code_ast ast.AST) {
 		stmt := code_ast.stmts[i]
 		if stmt is ast.DeclStmt {
 			value := code_ast.expr(stmt.value)
-			if value is ast.FnExpr && value.foreign == none && value.body != ast.c_nothing {
-				c.rewrite_fn_body(mut code_ast, value.body, value.return_type)
+			if value is ast.FnExpr && !value.foreign.present && value.body != ast.c_nothing {
+				c.rewrite_fn_body(mut code_ast, value.body, value.return_type.get())
 			}
 		}
 	}

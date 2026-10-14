@@ -126,7 +126,7 @@ fn (dw &DeferWalker) close_frame(code_ast &ast.Ast, body []ast.StmtId, pos w.Pos
 }
 
 fn (dw &DeferWalker) rewrite_body(code_ast &ast.Ast, body []ast.StmtId) []ast.StmtId {
-	out := []ast.StmtId{cap: body.len, @allocator: dw.cat.allocator}
+	out := []ast.StmtId{cap: body.len, @allocator: code_ast.allocator}
 	for _, stmt_id in body {
 		stmt := code_ast.stmt(stmt_id)
 		if stmt.kind != .defer_stmt {
@@ -272,7 +272,7 @@ fn (dw &DeferWalker) desugar_propagate_call(code_ast &ast.Ast, expr_id ast.ExprI
 		return
 	}
 	ort := dw.cat.call_option_result(code_ast, call) or { return }
-	block_body := []ast.StmtId{cap: 4, @allocator: dw.cat.allocator}
+	block_body := []ast.StmtId{cap: 4, @allocator: code_ast.allocator}
 	dw.append_all_cleanups(code_ast, block_body, call.pos)
 	reraise := if dw.cat.types_reg.kind_of(ort) == .option {
 		code_ast.make_expr(ast.Expr{
@@ -379,7 +379,7 @@ fn (dw &DeferWalker) expand_return(code_ast &ast.Ast, stmt_id ast.StmtId, stmt a
 		return stmt_id
 	}
 
-	block_body := []ast.StmtId{cap: 4, @allocator: dw.cat.allocator}
+	block_body := []ast.StmtId{cap: 4, @allocator: code_ast.allocator}
 	return_expr := stmt.data.es.expr
 	is_kind_return := false
 	if stmt.data.es.expr != ast.c_nothing {
@@ -409,7 +409,7 @@ fn (dw &DeferWalker) expand_return(code_ast &ast.Ast, stmt_id ast.StmtId, stmt a
 				panic('(${@code.file}:${@code.line}) ${err.msg()}'@error)
 			}
 			block_body << ast_decl_typed(code_ast, tmp_ident, rexpr.data.call.exprs[0], string_tid, dw.fn_scope_id, stmt.pos)
-			args := rexpr.data.call.exprs.clone(dw.cat.allocator)
+			args := rexpr.data.call.exprs.clone(code_ast.allocator)
 			args[0] = ast_ident(code_ast, tmp_ident, dw.fn_scope_id, stmt.pos)
 			rexpr.data.call.exprs = args
 			code_ast.set_expr(stmt.data.es.expr, rexpr)
@@ -488,7 +488,7 @@ fn (dw &DeferWalker) prepend_preamble(body []ast.StmtId) []ast.StmtId {
 	if dw.fn_preamble.len == 0 {
 		return body
 	}
-	combined := []ast.StmtId{cap: dw.fn_preamble.len + body.len, @allocator: dw.cat.allocator}
+	combined := []ast.StmtId{cap: dw.fn_preamble.len + body.len, @allocator: body.allocator}
 	for _, id in dw.fn_preamble {
 		combined << id
 	}

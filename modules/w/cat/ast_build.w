@@ -3,7 +3,6 @@
 // AST builder helpers for CAT desugaring (id-threaded port of `cat/ast_build.v`). Where V
 // constructs by-value `ast.Expr` variants the port builds pooled `ast.Expr{kind, pos, data}`
 // nodes via `make_expr`/`make_stmt`.
-$import mem
 $import w
 $import w.ast
 $import w.token
@@ -89,7 +88,7 @@ fn ast_member(code_ast &ast.Ast, left ast.ExprId, ident string, scope_id string,
 }
 
 // ast_scoped_ident builds an expression referencing `ident` defined at `target_scope` from `usage_scope_id`.
-fn ast_scoped_ident(code_ast &ast.Ast, ident string, target_scope string, usage_scope_id string, pos w.Pos, al mem.Allocator) ast.ExprId {
+fn ast_scoped_ident(code_ast &ast.Ast, ident string, target_scope string, usage_scope_id string, pos w.Pos) ast.ExprId {
 	tl := int(target_scope.len)
 	is_reachable := target_scope == w.c_global_ident || usage_scope_id == target_scope || (int(usage_scope_id.len) > tl && usage_scope_id.starts_with(target_scope) && usage_scope_id.at(tl) == `.`)
 	if is_reachable {
@@ -101,12 +100,11 @@ fn ast_scoped_ident(code_ast &ast.Ast, ident string, target_scope string, usage_
 	} else {
 		target_scope
 	}
-	parts := rest.split('.', al)
-	current := ast_ident(code_ast, code_ast.own(parts[0]), usage_scope_id, pos)
+	parts := rest.split('.', code_ast.allocator)
+	current := ast_ident(code_ast, parts[0], usage_scope_id, pos)
 	for j := 1; j < parts.len; j++ {
-		current = ast_member(code_ast, current, code_ast.own(parts[j]), usage_scope_id, pos)
+		current = ast_member(code_ast, current, parts[j], usage_scope_id, pos)
 	}
-	parts.free()
 	return ast_member(code_ast, current, ident, usage_scope_id, pos)
 }
 
@@ -135,11 +133,11 @@ fn ast_fn_call(code_ast &ast.Ast, fn_name string, args []ast.ExprId, scope_id st
 	return ast_call(code_ast, callee, args, scope_id, pos)
 }
 
-fn ast_method_call(code_ast &ast.Ast, receiver_name string, method_name string, args []ast.ExprId, scope_id string, pos w.Pos, al mem.Allocator) ast.ExprId {
+fn ast_method_call(code_ast &ast.Ast, receiver_name string, method_name string, args []ast.ExprId, scope_id string, pos w.Pos) ast.ExprId {
 	receiver := ast_ident(code_ast, receiver_name, scope_id, pos)
 	member := ast_member(code_ast, receiver, method_name, scope_id, pos)
 	// Receiver first in args - matches method param order (params[0] = receiver)
-	all_args := []ast.ExprId{cap: args.len + 1, @allocator: al}
+	all_args := []ast.ExprId{cap: args.len + 1, @allocator: code_ast.allocator}
 	all_args << receiver
 	for _, a in args {
 		all_args << a

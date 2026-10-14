@@ -10,7 +10,7 @@ struct AllocatorField {
 }
 
 fn test_struct_heap_init_at_allocator() {
-	arena := mem.make_arena(1024)
+	arena := mem.make_arena(cap: 1024)
 	a := arena.allocator()
 
 	p := &Point{x: 1, @allocator: a}

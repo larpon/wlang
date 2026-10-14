@@ -116,7 +116,7 @@ fn (c &Cat) attribute_byte_count(code_ast &ast.Ast, attribute ast.Attribute, pos
 // `DataLayout.size_of` already answers for `[]T`/`#[K]V` with the builtin layout.
 fn (c &Cat) declared_fields_size(fields []ast.StructField, is_union bool, scope_id string) ?int {
 	layout := c.layout
-	concrete := []types.TypeField{cap: fields.len, @allocator: c.allocator}
+	concrete := []types.TypeField{cap: fields.len, @allocator: c.types_reg.allocator}
 	defer {
 		concrete.free()
 	}
@@ -346,7 +346,7 @@ pub fn (c &Cat) inject_method_receivers(code_ast &ast.Ast, body []ast.StmtId) {
 			.for_stmt {
 				// NOTE: port: the port's `for` keeps its `init` statement and `prelude` on the loop
 				if stmt.data.for_.init != ast.c_nothing {
-					single := []ast.StmtId{cap: 1, @allocator: c.allocator}
+					single := []ast.StmtId{cap: 1, @allocator: code_ast.allocator}
 					single << stmt.data.for_.init
 					c.inject_method_receivers(code_ast, single)
 					single.free()
@@ -397,7 +397,7 @@ fn (c &Cat) inject_method_receivers_in_expr(code_ast &ast.Ast, expr_id ast.ExprI
 					|| (expr.data.call.exprs.len > 0 && expr.data.call.exprs[0] == callee.data.ident.left) {
 					// Idempotency. Skip if the receiver is already in args[0]
 				} else if c.is_method_call(code_ast, expr.data.call.scope_id, callee) {
-					new_args := []ast.ExprId{cap: expr.data.call.exprs.len + 1, @allocator: c.allocator}
+					new_args := []ast.ExprId{cap: expr.data.call.exprs.len + 1, @allocator: code_ast.allocator}
 					new_args << callee.data.ident.left
 					for _, a in expr.data.call.exprs {
 						new_args << a
@@ -545,7 +545,7 @@ fn (c &Cat) bind_variadic_call(code_ast &ast.Ast, expr_id ast.ExprId) {
 	} else {
 		params[vi].tid
 	}
-	middle := []ast.ExprId{cap: vararg_count, @allocator: c.allocator}
+	middle := []ast.ExprId{cap: vararg_count, @allocator: code_ast.allocator}
 	for i := leading; i < leading + vararg_count; i++ {
 		middle << args[i]
 	}
@@ -564,7 +564,7 @@ fn (c &Cat) bind_variadic_call(code_ast &ast.Ast, expr_id ast.ExprId) {
 			}
 		}
 	})
-	new_args := []ast.ExprId{cap: leading + 1 + trailing, @allocator: c.allocator}
+	new_args := []ast.ExprId{cap: leading + 1 + trailing, @allocator: code_ast.allocator}
 	for i := 0; i < leading; i++ {
 		new_args << args[i]
 	}
@@ -658,12 +658,12 @@ fn (c &Cat) desugar_trailing_struct_syntax(code_ast &ast.Ast, expr_id ast.ExprId
 				struct_ini: ast.StructInitData{
 					value:           struct_ident
 					origin_scope_id: c.facts.intern(type_scope_id.all_before_last('.', c.allocator))
-					kvs:             []ast.KeyValue{@allocator: c.allocator}
+					kvs:             []ast.KeyValue{@allocator: code_ast.allocator}
 				}
 			}
 		})
 		new_call := call
-		new_args := call.data.call.exprs.clone(c.allocator)
+		new_args := call.data.call.exprs.clone(code_ast.allocator)
 		new_args << deferred
 		new_call.data.call.exprs = new_args
 		code_ast.set_expr(expr_id, new_call)
@@ -775,7 +775,7 @@ fn (c &Cat) upsert_type(scope_id string, ident string, st ast.Stmt) ! {
 fn (c &Cat) resolve_struct_fields(tid types.TypeId, scope_id string) {
 	rec := c.types_reg.get(tid)
 	changed := false
-	fields := []types.TypeField{cap: rec.data.st.fields.len, @allocator: c.allocator}
+	fields := []types.TypeField{cap: rec.data.st.fields.len, @allocator: c.types_reg.allocator}
 	for _, f in rec.data.st.fields {
 		rf := f
 		resolved := c.infer.resolve_type(f.tid, scope_id)
@@ -802,7 +802,7 @@ fn (c &Cat) set_struct_fields_from_decl(tid types.TypeId, st ast.Stmt) {
 	if rec.kind != .struct_type && rec.kind != .union_type {
 		return
 	}
-	fields := []types.TypeField{cap: st.data.struct_decl.struct_fields.len, @allocator: c.allocator}
+	fields := []types.TypeField{cap: st.data.struct_decl.struct_fields.len, @allocator: c.types_reg.allocator}
 	changed := rec.data.st.fields.len != st.data.struct_decl.struct_fields.len
 	for i, f in st.data.struct_decl.struct_fields {
 		ftid := c.infer.resolve_type(f.tid, st.data.struct_decl.scope_id)
@@ -828,7 +828,7 @@ fn (c &Cat) set_struct_fields_from_decl(tid types.TypeId, st ast.Stmt) {
 // struct_decl_type interns the struct/union `TypeRec` declared by `st`.
 fn (c &Cat) struct_decl_type(st ast.Stmt) types.TypeId {
 	fields := st.data.struct_decl.struct_fields
-	tfields := []types.TypeField{cap: fields.len, @allocator: c.allocator}
+	tfields := []types.TypeField{cap: fields.len, @allocator: c.types_reg.allocator}
 	for _, f in fields {
 		tfields << types.TypeField{
 			ident:        f.ident
@@ -862,7 +862,7 @@ fn (c &Cat) enum_decl_type(st ast.Stmt) types.TypeId {
 			en: types.EnumData{
 				ident:       st.data.enum_decl.ident
 				scope_id:    st.data.enum_decl.scope_id
-				enum_fields: []types.EnumField{@allocator: c.allocator}
+				enum_fields: []types.EnumField{@allocator: c.types_reg.allocator}
 				as_prim:     st.data.enum_decl.as_prim
 			}
 		}
@@ -978,7 +978,7 @@ fn (c &Cat) check_alias_method_shadow(code_ast &ast.Ast, st ast.Stmt, scope_id s
 		}
 		if c.facts.find_in_scope(st.data.decl.ident, wrapped_scope_id).found() {
 			if has_shadow_attr {
-				c.add_shadow_method(c.facts.intern('${c.facts.scopes[r.si].name}.${receiver_ident}.${st.data.decl.ident}'@(c.allocator)))
+				c.mi_add_shadow_method(c.facts.intern('${c.facts.scopes[r.si].name}.${receiver_ident}.${st.data.decl.ident}'@(c.allocator)))
 				return false
 			}
 			c.error_type(code_ast, 'method `${st.data.decl.ident}` on alias `${receiver_ident}` shadows method `${wrapped_ident}.${st.data.decl.ident}`. Shadowing is not allowed'@error,
@@ -1059,7 +1059,7 @@ fn (c &Cat) check_op_method(code_ast &ast.Ast, st ast.Stmt, fe ast.Expr, target_
 			return false
 		}
 	} else {
-		c.add_op_method_decl(op_key, st.pos)
+		c.mi_add_op_method_decl(op_key, st.pos)
 	}
 	receiver_tid := fe.data.fn_.params[0].tid
 	sig_ok := fe.data.fn_.params.len == 2 && c.types_reg.refs(receiver_tid) == 1
@@ -1241,7 +1241,7 @@ fn (c &Cat) resolve_types_top_level(code_ast &ast.Ast, body []ast.StmtId) {
 		if obj.kind != .type_obj || obj.tid <= 0 || c.types_reg.kind_of(obj.tid) != .enum_type {
 			continue
 		}
-		fields := []types.EnumField{cap: st.data.enum_decl.enum_fields.len, @allocator: c.allocator}
+		fields := []types.EnumField{cap: st.data.enum_decl.enum_fields.len, @allocator: c.types_reg.allocator}
 		running := i64(0)
 		field_values := #[string]i64{@allocator: c.allocator}
 		for _, f in st.data.enum_decl.enum_fields {
@@ -1899,7 +1899,7 @@ fn (c &Cat) register_fn_expr(code_ast &ast.Ast, st ast.Stmt, fe ast.Expr) ! {
 		}
 	}
 
-	params := []ast.FnParam{cap: fe.data.fn_.params.len, @allocator: c.allocator}
+	params := []ast.FnParam{cap: fe.data.fn_.params.len, @allocator: code_ast.allocator}
 	for _, p in fe.data.fn_.params {
 		resolved := p
 		resolved.tid = c.infer.resolve_type(p.tid, scope_id)
@@ -1941,7 +1941,7 @@ fn (c &Cat) register_fn_expr(code_ast &ast.Ast, st ast.Stmt, fe ast.Expr) ! {
 	code_ast.set_expr(st.data.decl.value, patched_fn)
 	c.check_params_struct_by_ref(code_ast, patched_fn)
 
-	fn_params := []types.ParamRec{cap: params.len, @allocator: c.allocator}
+	fn_params := []types.ParamRec{cap: params.len, @allocator: c.types_reg.allocator}
 	for _, p in params {
 		fn_params << types.ParamRec{ident: p.ident, tid: p.tid, is_variadic: p.is_variadic}
 	}
@@ -2184,7 +2184,7 @@ fn (c &Cat) make_var_from_type_hint(st ast.Stmt) !facts.ObjectRec {
 }
 
 // make_foreign returns the `types.Foreign` of a `$foreign <lib>` binding `ident` of library type `lib_type`.
-// `dlopen`/`dlsym` read C strings, an ident is a view into the source
+// `dlopen`/`dlsym` read C strings
 // NOTE: port: `Foreign` carries the library inline and the symbol is never empty, the host defaults it
 fn (c &Cat) make_foreign(lib_type types.TypeId, symbol string, is_getter bool, ident string) types.Foreign {
 	lib := c.types_reg.get(lib_type).data.ffi
@@ -2234,7 +2234,7 @@ fn (c &Cat) resolve_types_in_or_blocks(code_ast &ast.Ast, expr_id ast.ExprId, sc
 			c.resolve_types_in_or_blocks(code_ast, e.data.prefix.right, scope_id)
 		}
 		.infix {
-			rights := []ast.ExprId{@allocator: c.allocator}
+			rights := []ast.ExprId{@allocator: code_ast.allocator}
 			rights << e.data.infix.right
 			leaf_id := e.data.infix.left
 			for {
@@ -2417,7 +2417,7 @@ fn (c &Cat) poly_template_fn_type(tmpl &PolyTemplate) ?types.TypeId {
 	if fn_e.kind != .fn_expr {
 		return none
 	}
-	params := []types.ParamRec{cap: fn_e.data.fn_.params.len, @allocator: c.allocator}
+	params := []types.ParamRec{cap: fn_e.data.fn_.params.len, @allocator: c.types_reg.allocator}
 	for _, p in fn_e.data.fn_.params {
 		pt := p.tid
 		rec := c.types_reg.get(pt)

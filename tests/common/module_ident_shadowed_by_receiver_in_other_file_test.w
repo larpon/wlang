@@ -3,7 +3,7 @@ $import strconv
 $import './test_modules/shadowrecvmod' as shadowrecvmod
 
 fn test_module_ident_shadowed_by_receiver_in_other_file() {
-	arena := mem.make_arena(65536)
+	arena := mem.make_arena(cap: 65536)
 	al :: arena.allocator()
 
 	c :: shadowrecvmod.new_counter(2)

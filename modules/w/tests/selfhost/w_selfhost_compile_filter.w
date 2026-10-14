@@ -57,7 +57,7 @@ fn compile_missed(src string, keep_all bool, al mem.Allocator) bool {
 }
 
 fn main() {
-	arena := mem.make_arena(268435456)
+	arena := mem.make_arena(cap: 268435456)
 	al := arena.allocator()
 	src := '\$import strings\n\nfn main() {\n\tsb := strings.new_builder(8, context.@allocator)\n\tsb.write_string(\'x\')\n\tprintln(\'\${sb.len}\')\n}'
 

@@ -103,7 +103,7 @@ fn (mut c Cat) collect_poly_templates(mut code_ast ast.AST) {
 				t_ast.init_pools()
 				t_ast.scope_id = code_ast.scope_id
 				decl_id := t_ast.copy_stmt_from(&code_ast, stmt_id)
-				c.add_poly_template(fqi, PolyTemplate{
+				c.mi_add_poly_template(fqi, PolyTemplate{
 					ident:       stmt.ident
 					scope_id:    stmt.scope_id
 					origin_id:   code_ast.scope_id
@@ -175,7 +175,7 @@ fn (c &Cat) bake_call_receiver_ident(t types.Type) string {
 		else {}
 	}
 	ident := base.ident()
-	if inst := c.poly_instances[ident] {
+	if inst := c.decls.poly_instances[ident] {
 		return inst.template_ident
 	}
 	return ident
@@ -592,7 +592,7 @@ fn (mut c Cat) bake_call_site(mut code_ast ast.AST, call_id ast.ExprId, call ast
 		}
 		mut mut_tmpl := c.decls.poly_templates[fqi] or { return false }
 		mut_tmpl.baked[bind_key] = mangled
-		c.decls.poly_templates[fqi] = mut_tmpl
+		c.mi_set_poly_template(fqi, mut_tmpl)
 		mut modify_id := ast.StmtId(ast.c_nothing)
 		mut body_error := BakeError{}
 		mut ast_alias := ''
@@ -615,7 +615,7 @@ fn (mut c Cat) bake_call_site(mut code_ast ast.AST, call_id ast.ExprId, call ast
 				// See also `bake_module_call_sites`.
 				mut mut_tmpl2 := c.decls.poly_templates[fqi] or { return false }
 				mut_tmpl2.baked.delete(bind_key)
-				c.decls.poly_templates[fqi] = mut_tmpl2
+				c.mi_set_poly_template(fqi, mut_tmpl2)
 				c.bake_module_pending = true
 				return false
 			}
@@ -864,7 +864,7 @@ fn (c &Cat) bake_receiver_scope(code_ast &ast.AST, call ast.CallExpr, callee ast
 			return recv_base.scope_id
 		}
 		types.Struct, types.Union {
-			if inst := c.poly_instances[recv_base.ident] {
+			if inst := c.decls.poly_instances[recv_base.ident] {
 				return inst.scope_id
 			}
 			type_scope_id := c.facts.scope_id_of(recv_base, call_key)?
@@ -885,7 +885,7 @@ fn bake_poly_param_order(fn_expr ast.FnExpr) []string {
 	for param in fn_expr.params {
 		bake_collect_poly_params(param.type, mut order)
 	}
-	if rt := fn_expr.return_type {
+	if rt := fn_expr.return_type.get() {
 		bake_collect_poly_params(rt, mut order)
 	}
 	return order
@@ -915,7 +915,7 @@ fn bake_collect_poly_params(t types.Type, mut order []string) {
 			for p in t.params {
 				bake_collect_poly_params(p.type, mut order)
 			}
-			if rt := t.return_type {
+			if rt := t.return_type.get() {
 				bake_collect_poly_params(rt, mut order)
 			}
 		}
@@ -961,7 +961,7 @@ fn (c &Cat) bake_unify(param types.Type, arg types.Type, key ScopeKey, mut bindi
 
 	if param is types.Deferred && param.poly_args.len > 0 {
 		arg_base := arg.with_refs(0)
-		inst := c.poly_instances[arg_base.ident()] or { return false }
+		inst := c.decls.poly_instances[arg_base.ident()] or { return false }
 		if inst.template_ident != param.ident {
 			return false
 		}
@@ -1012,8 +1012,8 @@ fn (c &Cat) bake_unify(param types.Type, arg types.Type, key ScopeKey, mut bindi
 						return false
 					}
 				}
-				if prt := param.return_type {
-					if art := arg.return_type {
+				if prt := param.return_type.get() {
+					if art := arg.return_type.get() {
 						return c.bake_unify(prt, art, key, mut bindings)
 					}
 					return false
@@ -1091,9 +1091,10 @@ fn (mut c Cat) bake_instantiate(mut code_ast ast.AST, tmpl PolyTemplate, mangled
 		new_params[i].type = c.bake_type_instance(mut code_ast, substituted, pos, ScopeKey.from_id(tmpl.scope_id))!
 	}
 	fn_expr.params = new_params
-	if rt := fn_expr.return_type {
+	if rt := fn_expr.return_type.get() {
 		substituted := bake_subst_type(rt, bindings)
-		fn_expr.return_type = c.bake_type_instance(mut code_ast, substituted, pos, ScopeKey.from_id(tmpl.scope_id))!
+		fn_expr.return_type = types.opt_type(c.bake_type_instance(mut code_ast, substituted,
+			pos, ScopeKey.from_id(tmpl.scope_id))!)
 	}
 	decl.ident = mangled
 	code_ast.set_expr(decl.value, fn_expr)
@@ -1145,7 +1146,7 @@ fn (mut c Cat) bake_instantiate(mut code_ast ast.AST, tmpl PolyTemplate, mangled
 	}
 	code_ast.body.insert(insert_at, new_id)
 	if tmpl.is_pub {
-		c.pub_decls['${tmpl.scope_id}.${mangled}'] = true
+		c.mi_set_pub_decl('${tmpl.scope_id}.${mangled}', true)
 	}
 
 	c.resolve_types_in(mut code_ast, [new_id], ScopeKey.from_id(tmpl.scope_id))!
@@ -1231,14 +1232,14 @@ fn bake_subst_type(t types.Type, bindings map[string]types.Type) types.Type {
 					type: bake_subst_type(p.type, bindings)
 				}
 			}
-			rt := if rti := t.return_type {
+			rt := if rti := t.return_type.get() {
 				?types.Type(bake_subst_type(rti, bindings))
 			} else {
 				?types.Type(none)
 			}
 			types.Type(types.FnType{
 				params:      params
-				return_type: rt
+				return_type: types.opt_type(rt)
 				foreign:     t.foreign
 				refs:        t.refs
 			})
@@ -1486,8 +1487,8 @@ fn (mut c Cat) bake_subst_expr(mut code_ast ast.AST, expr_id ast.ExprId, binding
 				nested_params[j].type = bake_subst_type(param.type, bindings)
 			}
 			e.params = nested_params
-			if rt := e.return_type {
-				e.return_type = bake_subst_type(rt, bindings)
+			if rt := e.return_type.get() {
+				e.return_type = types.opt_type(bake_subst_type(rt, bindings))
 			}
 			code_ast.set_expr(expr_id, e)
 			c.bake_subst_stmt(mut code_ast, expr.body, bindings, old_prefix, new_prefix)
@@ -2173,7 +2174,7 @@ fn (mut c Cat) bake_eval_modify(mut code_ast ast.AST, pm PendingModify) BakeErro
 		ident:       fn_ident
 		scope_id:    code_ast.scope_id
 		body:        pm.modify_body
-		return_type: types.Type(types.primitive(.bool))
+		return_type: types.opt_type(types.Type(types.primitive(.bool)))
 	})
 	decl_id := code_ast.make_stmt(ast.DeclStmt{
 		pos:      pm.err.pos

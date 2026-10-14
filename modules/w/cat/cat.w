@@ -88,9 +88,8 @@ struct ComptimeState {
 }
 
 // Cat is the Check And Transform stage, the port of the host's `cat.Cat`.
-// NOTE: port: `infer` is a field (no struct embedding), `checker_state`/`rewrite_state` can not share a method name
 pub struct Cat {
-	infer                      infer.Infer // the host embeds `Infer`
+	infer                      infer.Infer // NOTE: port: host embeds `Infer`
 	wtrace                     w.Trace
 	layout                     target.DataLayout
 	env                        &w.BuildEnv // shared with `facts`
@@ -102,10 +101,6 @@ pub struct Cat {
 	typeof_late                bool // `$typeof(<value>)`
 	typeof_deferred            #[int]bool // `$typeof(...)`
 	// module `pub` access caches (access_resolve.w)
-	pub_decls                  #[string]bool // key: `<mod scope>.<ident>` -> declared `pub`
-	pub_scanned                #[string]bool // module scopes already scanned
-	alias_exposed              #[string]string // key: `<mod scope>.<wrapped ident>` -> exposing alias ident
-	alias_exposable            #[string]bool // key: `<mod scope>.<ident>` -> `@[foreign]` type a `pub alias` may expose
 	// dead code removal (access_resolve.w)
 	const_keys                 #[string]bool // key: `<scope_id>.<ident>` of a top level literal declaration
 	const_scopes               #[string]bool // scopes holding any `const_keys` declaration
@@ -113,8 +108,8 @@ pub struct Cat {
 	// eager poly bake (gen_bake.w): the CAT instantiates `$T` templates and `.<$T>` types into
 	// concrete decls so neither backend bakes (the host's `cat/gen_bake.v` + `gen_bake_poly_type.v`)
 	decls                      Decls
-	importing                  []&ModuleResult // the imports being finalized, innermost last
-	poly_instances             #[string]PolyInstance // key: (mangled) instance ident (e.g. `Box_int`) -> its template fqi + args
+	placeholder_ast            &ast.Ast
+	module_imports             []&ModuleImportResult // imports being finalized
 	automagic_str_input_ids    #[int]bool
 	import_errors              []w.WError // module `comptime_import_module` import errors
 	bake_deferrals             int
@@ -134,7 +129,7 @@ pub struct Cat {
 	const_checked_modules      #[string]bool // key: module key -> is checked by `check_const_readonly`
 	const_errors               []w.WError
 	dep_locals                 #[string]bool // key: fn param/local ident -> ignored as top-level dep (reference tracking)
-	// the port's own state: the host reaches these through `Facts` and the `code` module
+	// NOTE: port: state: host reaches these through `Facts` and the `code` module
 	comptime_cc                string
 	comptime_exec_results      &ComptimeExecResults
 	program_ast                &ast.Ast = nil // current program AST being finalized (for defaults/copy fallbacks)
@@ -180,16 +175,11 @@ pub fn make(config CatConfig) Cat {
 			method_recv_temps: #[string]string{@allocator: config.allocator}
 		}
 		typeof_deferred:            #[int]bool{@allocator: config.allocator}
-		pub_decls:                  #[string]bool{@allocator: config.allocator}
-		pub_scanned:                #[string]bool{@allocator: config.allocator}
-		alias_exposed:              #[string]string{@allocator: config.allocator}
-		alias_exposable:            #[string]bool{@allocator: config.allocator}
 		const_keys:                 #[string]bool{@allocator: config.allocator}
 		const_scopes:               #[string]bool{@allocator: config.allocator}
 		reachable:                  #[string]bool{@allocator: config.allocator}
 		decls:                      make_decls(config.allocator)
-		importing:                  []&ModuleResult{@allocator: config.allocator}
-		poly_instances:             #[string]PolyInstance{@allocator: config.allocator}
+		module_imports:             []&ModuleImportResult{@allocator: config.allocator}
 		automagic_str_input_ids:    #[int]bool{@allocator: config.allocator}
 		import_errors:              []w.WError{@allocator: config.allocator}
 		eval:                       ComptimeEval{
@@ -207,6 +197,8 @@ pub fn make(config CatConfig) Cat {
 	config.allocator.free(exe.str)
 	config.allocator.free(cmd_dir.str)
 	config.allocator.free(root.str)
+	c.placeholder_ast = ast.new_ast(config.allocator)
+	c.placeholder_ast.kind = .module
 	return c
 }
 
@@ -229,19 +221,12 @@ pub fn (c &Cat) free() {
 	c.rewrite_state.map_elem_temps.free()
 	c.rewrite_state.map_base_sources.free()
 	c.rewrite_state.method_recv_temps.free()
-	c.pub_decls.free()
-	c.pub_scanned.free()
-	c.alias_exposed.free()
-	c.alias_exposable.free()
 	c.const_keys.free()
 	c.const_scopes.free()
 	c.reachable.free()
-	for _, inst in c.poly_instances {
-		inst.args.free()
-	}
-	c.poly_instances.free()
 	c.decls.free(c.allocator)
-	c.importing.free()
+	c.module_imports.free()
+	c.placeholder_ast.free()
 	c.automagic_str_input_ids.free()
 	c.import_errors.free()
 	c.module_solver.free()
@@ -269,6 +254,7 @@ fn (c &Cat) free_checker_state() {
 	c.checker_state.reported_same_named.free()
 	c.checker_state.reported_overflows.free()
 	c.checker_state.reported_compares.free()
+	c.checker_state.loop_labels.free()
 }
 
 // cat_error records a cat stage error.
@@ -355,7 +341,7 @@ pub fn (c &Cat) finalize(code_ast &ast.Ast, config FinalizeConfig) {
 		if code_ast.has_errors() {
 			return
 		}
-		ast_nodes := code_ast.exprs.len + code_ast.stmts.len + c.poly_instances.len
+		ast_nodes := code_ast.exprs.len + code_ast.stmts.len + c.decls.poly_instances.len
 		baked := c.bake_poly_calls(code_ast)
 		if code_ast.has_errors() {
 			return
@@ -367,11 +353,11 @@ pub fn (c &Cat) finalize(code_ast &ast.Ast, config FinalizeConfig) {
 		// TODO: FFS fix this cat-and-mouse chase crap at some point (`cmp.eq` can be emitted in baking before here ...)
 		prev_nodes := ast_nodes
 		for pass := 0; pass < c_max_bake_fixpoint_passes; pass++ {
-			if !baked && code_ast.exprs.len + code_ast.stmts.len + c.poly_instances.len == prev_nodes
+			if !baked && code_ast.exprs.len + code_ast.stmts.len + c.decls.poly_instances.len == prev_nodes
 				&& !(pass == 0 && c.facts.code.has_spawn) {
 				break
 			}
-			prev_nodes = code_ast.exprs.len + code_ast.stmts.len + c.poly_instances.len
+			prev_nodes = code_ast.exprs.len + code_ast.stmts.len + c.decls.poly_instances.len
 			c.resolve_types(code_ast)
 			if code_ast.has_errors() {
 				return
@@ -947,7 +933,7 @@ fn (c &Cat) sort_top_level_orders(code_ast &ast.Ast) {
 	if !c.facts.code.has_fn_main {
 		return
 	}
-	new_top_level := []ast.StmtId{cap: code_ast.body.len, @allocator: c.allocator}
+	new_top_level := []ast.StmtId{cap: code_ast.body.len, @allocator: code_ast.allocator}
 	// `$import`/`$load`/`$code` keep modules and symbols that comptime `$run` _may_ depend on
 	j := 0
 	for j < code_ast.body.len {
@@ -1046,9 +1032,9 @@ fn (c &Cat) scope_module_id(scope_id string) string {
 // the placement is the same, the first unplaced statement of a key takes it.
 fn (c &Cat) reorder_body_by_deps(code_ast &ast.Ast, ordered []string) {
 	body := code_ast.body
-	new_body := []ast.StmtId{cap: body.len, @allocator: c.allocator}
+	new_body := []ast.StmtId{cap: body.len, @allocator: code_ast.allocator}
 	placed := #[ast.StmtId]bool{@allocator: c.allocator}
-	by_key := #[string][]ast.StmtId{@allocator: c.allocator}
+	by_key := #[string][]ast.StmtId{@allocator: code_ast.allocator}
 	for _, stmt_id in body {
 		key := c.decl_stmt_key(code_ast, stmt_id)
 		if key == '' {
@@ -1060,7 +1046,7 @@ fn (c &Cat) reorder_body_by_deps(code_ast &ast.Ast, ordered []string) {
 			by_key[key] = list
 			c.allocator.free(key.str)
 		} else {
-			list := []ast.StmtId{cap: 1, @allocator: c.allocator}
+			list := []ast.StmtId{cap: 1, @allocator: code_ast.allocator}
 			list << stmt_id
 			by_key[key] = list
 		}
@@ -1204,13 +1190,6 @@ fn (c &Cat) solver_add_dep(caller_fqi string, callee_fqi string) {
 	deps.free()
 }
 
-// temp_id returns the id of the next temp ident in `code_ast`. Temp idents are unique per AST.
-fn (c &Cat) temp_id(code_ast &ast.Ast) int {
-	id := c.temp_ids[code_ast.scope_id] or { 0 }
-	c.temp_ids[code_ast.scope_id] = id + 1
-	return id
-}
-
 // remove_asserts removes `assert` statements in `code_ast` with a `;` *except* for any in `_test.w` files.
 fn (c &Cat) remove_asserts(code_ast &ast.Ast) {
 	for id := ast.StmtId(0); id < code_ast.stmts.len; id++ {
@@ -1347,7 +1326,7 @@ fn (c &Cat) comptime_load_code(code_ast &ast.Ast, st ast.Stmt, variant LoadOrCod
 // library, both leave the statement list. The type names of what stays are registered.
 // NOTE: port: the host's `lex_parse_and_merge(.., filter_comptime: true)` tail
 fn (c &Cat) merge_loaded(code_ast &ast.Ast, parsed []ast.StmtId) []ast.StmtId {
-	result := []ast.StmtId{cap: parsed.len, @allocator: c.allocator}
+	result := []ast.StmtId{cap: parsed.len, @allocator: code_ast.allocator}
 	for _, sid in parsed {
 		merged_stmt := code_ast.stmt(sid)
 		if merged_stmt.kind == .comptime_stmt && merged_stmt.data.ct.ct_ident == .import {
@@ -1419,12 +1398,9 @@ fn (c &Cat) comptime_import(code_ast &ast.Ast, st ast.Stmt) {
 	// so sub-modules of builtin (e.g. mem) will always reference it - not a user cycle.
 	if alias_name != w.c_builtin_ident {
 		// NOTE: port: the importer is the tree being processed, the host's `c.facts.key.module_id()`
-		deps := []string{cap: 1, @allocator: context.@allocator}
 		dep := '${w.c_global_ident}.${alias_name}'
-		deps << dep
-		c.module_solver.add_once(code_ast.scope_id, deps)
+		c.mi_add_module_import_deps(code_ast.scope_id, dep)
 		context.@allocator.free(dep.str)
-		deps.free()
 		c.module_solver.reset_traversal()
 		c.module_solver.resolve() or {
 			c.cat_error(code_ast, 'cyclic \$import: ${err.msg()}'@error, st.pos)
@@ -1485,28 +1461,41 @@ fn (c &Cat) import_module(code_ast &ast.Ast, alias_name string, path string, sou
 	c.import_errors.clear()
 }
 
-// comptime_import_module lexes and parses module `path` into a `Facts` of its own, finalizes it and merges
-// it into `c.facts` under `alias_name`. Module errors go to `c.import_errors`.
+// comptime_import_module imports module `path` (`module_import`) and merges it into `c.facts` under `alias_name`.
+// Module errors go to `c.import_errors`.
 fn (c &Cat) comptime_import_module(code_ast &ast.Ast, alias_name string, path string, source_file string, pos w.Pos) {
 	// Resolve the module file path
 	module_file := resolve_import_path(path, source_file, c.module_dirs, c.allocator) or {
 		c.cat_error(code_ast, 'could not resolve path for `\$import` "${path}"'@error, pos)
 		return
 	}
+	result := c.module_import(alias_name, module_file) or {
+		c.allocator.free(module_file.str)
+		if c.import_errors.len == 0 {
+			c.cat_error(code_ast, err.msg(), pos)
+		}
+		return
+	}
+	c.allocator.free(module_file.str)
+	c.merge_module_import(result)
+}
+
+// module_import returns the result of lexing, parsing and finalizing of module `alias_name` in `module_file`.
+// Module errors go to `c.import_errors`.
+fn (c &Cat) module_import(alias_name string, module_file string) !&ModuleImportResult {
 	input := w.Input{
 		source: module_file
 		type:   .file
 	}
 	input_id := c.facts.register_input(input)
-	buffered := input.to(.buffer_u8, c.allocator) or {
-		c.allocator.free(module_file.str)
-		c.cat_error(code_ast, err.msg(), pos)
-		return
+	mod_ast := ast.new_ast(c.allocator)
+
+	buffered := input.to(.buffer_u8, mod_ast.allocator) or {
+		mod_ast.free()
+		return err
 	}
-	c.allocator.free(module_file.str)
 	is_builtin := alias_name == ''
 	module_key := if is_builtin { w.c_builtin_ident } else { alias_name }
-	mod_ast := ast.new_ast(c.allocator)
 	mod_ast.kind = .module
 	mod_scope := if is_builtin {
 		w.c_global_ident
@@ -1514,8 +1503,7 @@ fn (c &Cat) comptime_import_module(code_ast &ast.Ast, alias_name string, path st
 		c.facts.intern('${w.c_global_ident}.${alias_name}'@(c.allocator))
 	}
 	mod_ast.scope_id = mod_scope
-	// the tree owns the module source buffer: idents/lexemes are views into it
-	src_buf := mod_ast.own_buf(buffered.buffer_u8)
+	src_buf := buffered.buffer_u8
 	lx := lexer.make(buffer: src_buf, input_id: input_id, wtrace: c.wtrace.bump_level(), allocator: c.allocator)
 	toks := lx.lex_all()
 	if lx.errors.len > 0 {
@@ -1525,22 +1513,20 @@ fn (c &Cat) comptime_import_module(code_ast &ast.Ast, alias_name string, path st
 		}
 		lx.free()
 		toks.free()
-		return
+		return error(c_import_errors_reported)
 	}
 	lx.free()
 
-	mf := c.import_facts()
+	mf := c.facts_for_module_import()
 	mf.module_key(module_key)
 	if is_builtin {
 		// pop so the facts.key becomes just `global` (builtin types is stored in global)
 		mf.key.pop()
 	}
 	// Register a placeholder before finalization to break cyclic imports.
-	placeholder := ast.new_ast(c.allocator)
-	placeholder.kind = .module
-	mf.modules[module_key] = facts.ModuleAst{
-		alias_name: alias_name
-		code_ast:   placeholder
+	mf.modules[mf.intern_copy(module_key)] = facts.ModuleAst{
+		alias_name: mf.intern_copy(alias_name)
+		code_ast:   c.placeholder_ast
 	}
 
 	pr := parser.make(
@@ -1563,107 +1549,69 @@ fn (c &Cat) comptime_import_module(code_ast &ast.Ast, alias_name string, path st
 	toks.free()
 	if c.import_errors.len > 0 {
 		mf.free()
-		return
+		return error(c_import_errors_reported)
 	}
 
-	result := c.finalize_import(alias_name, module_key, mod_ast, mf)
+	result := c.finalize_module_import(alias_name, module_key, mod_ast, mf)
 	if mod_ast.has_errors() {
 		// reported by `import_module` in the module source
 		for _, module_err in mod_ast.errors {
 			c.import_errors << module_err
 		}
 		mod_ast.errors.clear()
-		c.facts.copy_inputs_from(mf)
-		c.drop_import(result)
+		c.drop_module_import(result)
+		return error(c_import_errors_reported)
+	}
+	return result
+}
+
+c_import_errors_reported :: 'module errors are reported in module'
+
+// transfer_scopes copies the scope tables of the merged modules and the builtin declarations from `c.facts` into the
+// module `Facts` `to`.
+fn (c &Cat) transfer_scopes(to &facts.Facts) {
+	// `global` is copied object by object below
+	for mk, _ in c.facts.modules {
+		if !(mk in c.facts.module_scopes) {
+			continue
+		}
+		for _, name in c.facts.module_scopes[mk] {
+			if name != w.c_global_ident {
+				to.transfer_scope(c.facts, name)
+			}
+		}
+	}
+	if !(w.c_builtin_ident in c.facts.modules) {
 		return
 	}
-	c.merge_import(result)
-}
-
-// transfer_scopes copies the scopes a module `Facts` `to` needs from `c.facts`: every merged
-// module's and those of the builtin declarations.
-fn (c &Cat) transfer_scopes(to &facts.Facts) {
-	roots := #[string]bool{@allocator: c.allocator}
-	defer {
-		roots.free()
-	}
-	for mk, _ in c.facts.modules {
-		roots[c.facts.intern('${w.c_global_ident}.${mk}'@(c.allocator))] = true
-	}
-	if w.c_builtin_ident in c.facts.modules {
-		// Collect all top level `global.<ident>` scopes (roots?) of every builtin declaration.
-		// It is to ensure that builtin fn/method bodies can still compile if using the `to` facts...
-		builtin_ast := c.facts.modules[w.c_builtin_ident].code_ast
-		for _, sid in builtin_ast.body {
-			st := builtin_ast.stmt(sid)
-			type_ident := match st.kind {
-				.decl {
-					value := builtin_ast.expr(st.data.decl.value)
-					if value.kind == .fn_expr {
-						fn_scope := ast.fn_scope_id(c.types_reg, value)
-						if value.data.fn_.is_method {
-							// Builtin *methods* (e.g. `u8.hex`, `int.str`, etc.) are in `global.<recv>.<method>` scopes and the FnType in the `global.<recv>` parent scope
-							roots[facts.parent_scope_id(fn_scope)] = true
-						} else {
-							roots[fn_scope] = true
-							to.transfer_object(c.facts, value.data.fn_.scope_id, st.data.decl.ident)
-						}
-					}
-					''
+	// The builtin fn and type declarations in `global`, so builtin fn/method bodies can still compile with the `to` facts
+	builtin_ast := c.facts.modules[w.c_builtin_ident].code_ast
+	for _, sid in builtin_ast.body {
+		st := builtin_ast.stmt(sid)
+		type_ident := match st.kind {
+			.decl {
+				value := builtin_ast.expr(st.data.decl.value)
+				if value.kind == .fn_expr && !value.data.fn_.is_method {
+					to.transfer_object(c.facts, value.data.fn_.scope_id, st.data.decl.ident)
 				}
-				.struct_decl {
-					st.data.struct_decl.ident
-				}
-				.enum_decl {
-					st.data.enum_decl.ident
-				}
-				.alias_decl {
-					st.data.alias_decl.ident
-				}
-				else {
-					''
-				}
+				''
 			}
-
-			// Also transfer builtin type declarations (`string`, `array`, `map`, `context`, aliases, enums)
-			if type_ident != '' {
-				to.transfer_object(c.facts, w.c_global_ident, type_ident)
-				roots[c.facts.intern('${w.c_global_ident}.${type_ident}'@(c.allocator))] = true
+			.struct_decl {
+				st.data.struct_decl.ident
+			}
+			.enum_decl {
+				st.data.enum_decl.ident
+			}
+			.alias_decl {
+				st.data.alias_decl.ident
+			}
+			else {
+				''
 			}
 		}
-	}
-	for _, sc in c.facts.scopes {
-		if scope_id_root(sc.name) in roots {
-			to.transfer_scope(c.facts, sc.name)
+		if type_ident != '' {
+			to.transfer_object(c.facts, w.c_global_ident, type_ident)
 		}
-	}
-}
-
-// scope_id_root returns the first two segments (`global.<ident>`) of `scope_id`.
-fn scope_id_root(scope_id string) string {
-	dots := 0
-	for i := 0; i < int(scope_id.len); i++ {
-		if scope_id[i] == `.` {
-			dots++
-			if dots == 2 {
-				return w.str_view(scope_id, 0, i)
-			}
-		}
-	}
-	return scope_id
-}
-
-// merge_and_restore_key merges `src` into `c.facts` and resets `c.facts.key`.
-fn (c &Cat) merge_and_restore_key(src &facts.Facts) {
-	saved_outer_key := c.facts.key.clone(c.allocator)
-	c.facts.merge(src, add_stats: false)
-	c.facts.default_key()
-	if saved_outer_key.len >= 1 {
-		c.facts.key.free()
-		c.facts.key = saved_outer_key
-		c.facts.key_dirty = true
-	} else {
-		saved_outer_key.free()
 	}
 }
 
@@ -1679,14 +1627,13 @@ struct LexParseMergeOpts {
 // lex_parse_and_merge returns the merged statement ids.
 // Used by: `$load`, `$code` and also, currently, the logic for `str()` methods.
 fn (c &Cat) lex_parse_and_merge(code_ast &ast.Ast, input w.Input, opts LexParseMergeOpts) []ast.StmtId {
-	buffered := input.to(.buffer_u8, c.allocator) or {
+	buffered := input.to(.buffer_u8, code_ast.allocator) or {
 		c.cat_error(code_ast, '${opts.label}: ${err.msg()}'@error, w.Pos{})
 		return []int{@allocator: c.allocator}
 	}
 
 	input_id := c.facts.register_input(input)
-	// the tree owns the merged source buffer: idents/lexemes are views into it
-	src_buf := code_ast.own_buf(buffered.buffer_u8)
+	src_buf := buffered.buffer_u8
 	lx := lexer.make(buffer: src_buf, input_id: input_id, wtrace: c.wtrace.bump_level(), allocator: c.allocator)
 	toks := lx.lex_all()
 	if lx.errors.len > 0 {
@@ -1705,7 +1652,7 @@ fn (c &Cat) lex_parse_and_merge(code_ast &ast.Ast, input w.Input, opts LexParseM
 	// the parser appends to the shared `code_ast.body`; take the appended tail
 	saved_body := code_ast.body
 	saved_scope := code_ast.scope_id
-	code_ast.body = []ast.StmtId{cap: 32, @allocator: c.allocator}
+	code_ast.body = []ast.StmtId{cap: 32, @allocator: code_ast.allocator}
 	pr := parser.make(
 		wtrace:    c.wtrace.bump_level()
 		tokens:    toks

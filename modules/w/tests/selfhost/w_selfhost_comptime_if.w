@@ -14,7 +14,7 @@ fn expect(want string) {
 }
 
 fn run_src(src string, defines []string, out_al mem.Allocator) string {
-	arena := mem.make_arena(67108864)
+	arena := mem.make_arena(cap: 134217728)
 	defer {
 		arena.free()
 	}
@@ -102,7 +102,7 @@ fn join_parts(parts []string) string {
 }
 
 fn main() {
-	arena := mem.make_arena(33554432)
+	arena := mem.make_arena(cap: 33554432)
 	al := arena.allocator()
 	no_defines := []string{@allocator: al}
 	on := []string{@allocator: al}

@@ -369,7 +369,7 @@ fn (mut c Compiler) call_returns_option_result(expr ast.Expr) bool {
 	if resolved !is types.FnType {
 		return false
 	}
-	rt := (resolved as types.FnType).return_type or { return false }
+	rt := (resolved as types.FnType).return_type.get() or { return false }
 	return rt is types.OptionType || rt is types.ResultType
 }
 
@@ -647,12 +647,12 @@ fn (mut c Compiler) stmt_allocates_global(module_name string, code_ast &ast.AST,
 		return false
 	}
 	decl := stmt as ast.DeclStmt
-	if decl.foreign != none {
+	if decl.foreign.present {
 		return false
 	}
 	value := code_ast.expr(decl.value)
 	if value is ast.FnExpr {
-		if value.foreign != none {
+		if value.foreign.present {
 			return false
 		}
 		if module_name == '' {
@@ -845,7 +845,7 @@ pub fn (mut c Compiler) emit_call_ffi(ffi_fn bc.FFISymbol, arg_count int) {
 	assert fn_index >= 0 && u32(fn_index) <= max_u32
 
 	mut dest_offset := u32(0)
-	if rt := ffi_fn.fn_type().return_type {
+	if rt := ffi_fn.fn_type().return_type.get() {
 		ret_tid := c.rt_type_id(rt, w.c_global_ident)
 		if ret_tid != bc.c_rt_none && c.is_aggregate_type(ret_tid) {
 			dest_offset = c.alloc_frame_data_for(ret_tid)

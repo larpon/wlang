@@ -114,7 +114,7 @@ fn test_alias_ref_to_primitive_as_fn_param_and_return() {
 				type:  tref_ref_int
 			},
 		]
-		return_type: tref_ref_int
+		return_type: types.opt_type(tref_ref_int)
 	}
 
 	code_and_expected := {

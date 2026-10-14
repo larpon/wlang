@@ -45,7 +45,7 @@ fn test_load_types() {
 	type_string := types.String{}
 
 	type_fn := types.FnType{
-		return_type: type_string
+		return_type: types.opt_type(type_string)
 	}
 
 	code_and_expected := {

@@ -72,7 +72,7 @@ fn run_src(src string, al mem.Allocator) string {
 }
 
 fn main() {
-	arena := mem.make_arena(268435456)
+	arena := mem.make_arena(cap: 268435456)
 	al := arena.allocator()
 	run_src('a := [10]\nprintln(a.len)\nprintln(a[0])', al)
 	expect('1|10')

@@ -96,7 +96,7 @@ fn batch_want(wants []string) string {
 }
 
 fn main() {
-	arena := mem.make_arena(536870912)
+	arena := mem.make_arena(cap: 536870912)
 	al := arena.allocator()
 
 	srcs := []string{@allocator: al}

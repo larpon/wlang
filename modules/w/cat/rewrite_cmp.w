@@ -51,10 +51,10 @@ pub fn (c &Cat) rewrite_cmp_exprs(code_ast &ast.Ast) {
 }
 
 fn (c &Cat) rewrite_cmp_stmts(code_ast &ast.Ast, body []ast.StmtId, scope_id string) {
-	new_body := []ast.StmtId{cap: body.len, @allocator: c.allocator}
+	new_body := []ast.StmtId{cap: body.len, @allocator: code_ast.allocator}
 	for _, stmt_id in body {
 		stmt := code_ast.stmt(stmt_id)
-		prefix := []ast.StmtId{@allocator: c.allocator}
+		prefix := []ast.StmtId{@allocator: code_ast.allocator}
 		match stmt.kind {
 			.decl {
 				expr := code_ast.expr(stmt.data.decl.value)
@@ -78,7 +78,7 @@ fn (c &Cat) rewrite_cmp_stmts(code_ast &ast.Ast, body []ast.StmtId, scope_id str
 				c.rewrite_cmp_expr(code_ast, stmt.data.es.expr, scope_id, prefix)
 			}
 			.for_stmt {
-				prelude := []ast.StmtId{@allocator: c.allocator}
+				prelude := []ast.StmtId{@allocator: code_ast.allocator}
 				c.rewrite_cmp_expr(code_ast, stmt.data.for_.cond, scope_id, prelude)
 				if prelude.len > 0 {
 					code_ast.set_stmt(stmt_id, ast.Stmt{
@@ -109,7 +109,7 @@ fn (c &Cat) rewrite_cmp_stmts(code_ast &ast.Ast, body []ast.StmtId, scope_id str
 				c.rewrite_cmp_block(code_ast, stmt.data.for_.stmt_body, body_scope)
 			}
 			.block {
-				inner := stmt.data.block.body.clone(c.allocator)
+				inner := stmt.data.block.body.clone(code_ast.allocator)
 				inner_scope := if stmt.data.block.is_scoped { stmt.data.block.scope_id } else { scope_id }
 				c.rewrite_cmp_stmts(code_ast, inner, inner_scope)
 				code_ast.set_stmt(stmt_id, ast.Stmt{
@@ -153,7 +153,7 @@ fn (c &Cat) rewrite_cmp_block(code_ast &ast.Ast, stmt_id ast.StmtId, scope_id st
 	if stmt_id == ast.c_nothing {
 		return
 	}
-	ids := []ast.StmtId{cap: 1, @allocator: c.allocator}
+	ids := []ast.StmtId{cap: 1, @allocator: code_ast.allocator}
 	ids << stmt_id
 	c.rewrite_cmp_stmts(code_ast, ids, scope_id)
 	assert ids.len == 1 // block rewrite must not add stmts around a block
@@ -229,7 +229,7 @@ fn (c &Cat) rewrite_cmp_expr(code_ast &ast.Ast, expr_id ast.ExprId, scope_id str
 			c.rewrite_cmp_block(code_ast, expr.data.if_.body, scope_id)
 			elseif := expr.data.if_.elseif
 			for i, ei in elseif {
-				prelude := []ast.StmtId{@allocator: c.allocator}
+				prelude := []ast.StmtId{@allocator: code_ast.allocator}
 				c.rewrite_cmp_expr(code_ast, ei.cond, scope_id, prelude)
 				if prelude.len > 0 {
 					elseif[i] = ast.ElseIf{
@@ -308,7 +308,7 @@ fn (c &Cat) rewrite_cmp_infix(code_ast &ast.Ast, expr_id ast.ExprId, expr ast.Ex
 		receiver := ast_ident(code_ast, recv_ident, scope_id, pos)
 		callee := ast_member(code_ast, receiver, op, scope_id, pos)
 		arg := ast_addr_of(code_ast, ast_ident(code_ast, arg_ident, scope_id, pos), pos)
-		args := []ast.ExprId{cap: 2, @allocator: c.allocator}
+		args := []ast.ExprId{cap: 2, @allocator: code_ast.allocator}
 		args << receiver
 		args << arg
 		code_ast.set_expr(expr_id, ast.Expr{
@@ -344,7 +344,7 @@ fn (c &Cat) rewrite_cmp_infix(code_ast &ast.Ast, expr_id ast.ExprId, expr ast.Ex
 	}
 	mod_ident := ast_ident(code_ast, w.c_cmp_module, scope_id, pos)
 	callee := ast_member(code_ast, mod_ident, w.c_cmp_eq_fn, scope_id, pos)
-	args := []ast.ExprId{cap: 2, @allocator: c.allocator}
+	args := []ast.ExprId{cap: 2, @allocator: code_ast.allocator}
 	args << expr.data.infix.left
 	args << expr.data.infix.right
 	call := ast.Expr{
@@ -417,7 +417,7 @@ fn (c &Cat) rewrite_cmp_in_array(code_ast &ast.Ast, expr_id ast.ExprId, expr ast
 	// dynamic array: `x in a` -> `cmp.exists(x, a)` (negated for `!in`)
 	mod_ident := ast_ident(code_ast, w.c_cmp_module, scope_id, pos)
 	callee := ast_member(code_ast, mod_ident, w.c_cmp_exists_fn, scope_id, pos)
-	args := []ast.ExprId{cap: 2, @allocator: c.allocator}
+	args := []ast.ExprId{cap: 2, @allocator: code_ast.allocator}
 	args << expr.data.infix.left
 	args << expr.data.infix.right
 	call := ast.Expr{

@@ -25,7 +25,7 @@ fn (a []int) doubled(al mem.Allocator) []int {
 }
 
 fn test_array_method_call_member_access() {
-	arena := mem.make_arena(65536)
+	arena := mem.make_arena(cap: 65536)
 	al :: arena.allocator()
 
 	xs := []int{@allocator: al}

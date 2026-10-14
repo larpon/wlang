@@ -272,27 +272,28 @@ pub fn (mut c Cat) comptime_top_level(mut code_ast ast.AST) ! {
 	}
 }
 
+// transfer_scopes shares the scope tables of the merged modules and the builtin declarations with `to`.
 fn (c &Cat) transfer_scopes(mut to Facts) {
+	// the scope tables of the merged modules, `global` is shared object by object below
 	for mod_alias, _ in c.facts.modules {
-		mod_scope_prefix := '${w.c_global_ident}.${mod_alias}'
-		for scope_id, scope in c.facts.scopes {
-			if scope_id == mod_scope_prefix || scope_id.starts_with('${mod_scope_prefix}.') {
+		for scope_id in c.facts.module_scopes[mod_alias] {
+			if scope_id == w.c_global_ident {
+				continue
+			}
+			if scope := c.facts.scopes[scope_id] {
 				to.scopes[scope_id] = scope
+				to.transferred[scope_id] = true
 			}
 		}
 	}
 
 	builtin_ast := c.facts.modules[w.c_builtin_ident] or { return }
-	// TODO: Not sure if this can be done more efficiently elsewhere.
-	// Collect all top level `global.<ident>` scopes (roots?) of every builtin declaration.
-	// It is to ensure that builtin fn/method bodies can still compile if using the `to` facts...
-	mut roots := map[string]bool{}
+	// The builtin fn and type declarations in `global`, so builtin fn/method bodies can still compile with the `to` facts
 	for stmt_id in builtin_ast.body {
 		stmt := builtin_ast.stmt(stmt_id)
 		if stmt is ast.DeclStmt {
 			value := builtin_ast.expr(stmt.value)
 			if value is ast.FnExpr && !value.is_method {
-				roots[value.scope_id()] = true
 				if def_scope := c.facts.scopes[value.scope_id] {
 					if obj := def_scope.find(stmt.ident) {
 						mut to_def := to.scope(ScopeKey.from_id(value.scope_id))
@@ -300,12 +301,7 @@ fn (c &Cat) transfer_scopes(mut to Facts) {
 					}
 				}
 			}
-			if value is ast.FnExpr && value.is_method {
-				// Builtin *methods* (e.g. `u8.hex`, `int.str`, etc.) are in `global.<recv>.<method>` scopes and the FnType in the `global.<recv>` parent scope
-				roots[value.scope_id().all_before_last('.')] = true
-			}
 		}
-		// Also transfer builtin type declarations (`string`, `array`, `map`, `context`, aliases, enums)
 		type_ident := match stmt {
 			ast.UnionOrStructDeclStmt { stmt.ident }
 			ast.EnumDeclStmt { stmt.ident }
@@ -319,28 +315,8 @@ fn (c &Cat) transfer_scopes(mut to Facts) {
 					to_def.insert(type_ident, obj) or {}
 				}
 			}
-			roots['${w.c_global_ident}.${type_ident}'] = true
 		}
 	}
-	for scope_id, scope in c.facts.scopes {
-		if scope_id_root(scope_id) in roots {
-			to.scopes[scope_id] = scope
-		}
-	}
-}
-
-// scope_id_root returns the first two segments (`global.<ident>`) of `scope_id`.
-fn scope_id_root(scope_id string) string {
-	mut dots := 0
-	for i, ch in scope_id {
-		if ch == `.` {
-			dots++
-			if dots == 2 {
-				return scope_id[..i]
-			}
-		}
-	}
-	return scope_id
 }
 
 // comptime_import_cached uses a pre-parsed module AST+Facts instead of lexing+parsing.
@@ -358,9 +334,8 @@ fn (mut c Cat) comptime_import_cached(cached PreParsedFile, alias string, module
 		return error(c_import_errors_reported)
 	}
 
-	_ = c.facts.register_input(w.Input{ source: module_file, type: .file })
-
-	mut facts := c.import_facts()
+	mut facts := c.facts_for_module_import()
+	_ = facts.register_input(w.Input{ source: module_file, type: .file })
 	// ... also copy pre-parsed scope entries and stats
 	for scope_id, scope in cached.facts.scopes {
 		if mut existing := facts.scopes[scope_id] {
@@ -391,8 +366,8 @@ fn (mut c Cat) comptime_import_cached(cached PreParsedFile, alias string, module
 		module_ast.dump()
 	}
 
-	mut result := c.finalize_import(alias, module_ast, facts)!
-	c.merge_import(mut result, module_file)!
+	mut result := c.finalize_module_import(alias, module_ast, facts)!
+	c.merge_module_import(mut result, module_file)!
 }
 
 // comptime_load_code_cached uses a pre-parsed file AST+Facts instead of lexing+parsing.
@@ -631,7 +606,7 @@ fn run_ast_fn_return_type(code_ast &ast.AST, ident string) ?types.Type {
 		if stmt is ast.DeclStmt && stmt.ident == ident {
 			value := code_ast.expr(stmt.value)
 			if value is ast.FnExpr {
-				return value.return_type
+				return value.return_type.get()
 			}
 		}
 	}
@@ -732,9 +707,7 @@ fn (mut c Cat) comptime_import_module(mut code_ast ast.AST, stmt ast.CompTimeStm
 	// 'builtin' is excluded: include_builtin injects $import builtin into every module,
 	// so sub-modules of builtin (e.g. mem) will always reference it - not a user cycle.
 	if alias != w.c_builtin_ident {
-		c.module_solver.add_once(c.facts.key.module_id(), [
-			'${w.c_global_ident}.${alias}',
-		])
+		c.mi_add_module_import_deps(c.facts.key.module_id(), '${w.c_global_ident}.${alias}')
 		c.module_solver.reset_traversal()
 		c.module_solver.resolve() or {
 			return error('(${@FILE_LINE}) cyclic \$import: ${err.msg()}')
@@ -765,14 +738,26 @@ fn (mut c Cat) comptime_import_module(mut code_ast ast.AST, stmt ast.CompTimeStm
 		return
 	}
 
-	wtrace := c.wtrace.bump_level()
 	// Fallback: lex + parse (not in pre-parse cache)
+	mut result := c.module_import(alias, module_file)!
+	c.merge_module_import(mut result, module_file)!
+}
+
+// module_import returns the result of lexing, parsing and finalizing of module `alias` in `module_file`.
+fn (mut c Cat) module_import(alias string, module_file string) !&ModuleImportResult {
+	wtrace := c.wtrace.bump_level()
 	input := w.Input{
 		source: module_file
 		type:   .file
 	}
-
-	input_id := c.facts.register_input(input)
+	mut facts := c.facts_for_module_import()
+	input_id := facts.register_input(input)
+	defer {
+		if facts != unsafe { nil } {
+			c.facts.copy_inputs_from(facts)
+			unsafe { free(facts) }
+		}
+	}
 	input_u8 := input.to(.buffer_u8)!
 
 	$if dump_source ? {
@@ -797,12 +782,8 @@ fn (mut c Cat) comptime_import_module(mut code_ast ast.AST, stmt ast.CompTimeStm
 		return error(c_import_errors_reported)
 	}
 
-	mut facts := c.import_facts()
-	defer { unsafe { free(facts) } }
-
 	facts.module_key(alias)
 	if alias == w.c_builtin_ident {
-		// dump(facts.key)
 		// pop so the facts.key becomes just `global` (builtin types is stored in global)
 		facts.key.pop()
 	}
@@ -832,13 +813,14 @@ fn (mut c Cat) comptime_import_module(mut code_ast ast.AST, stmt ast.CompTimeStm
 		c.import_errors << p.errors
 		return error(c_import_errors_reported)
 	}
-	mut result := c.finalize_import(alias, module_ast, facts)!
+	finalize_facts := facts
+	facts = unsafe { nil } // `finalize_module_import` frees it
+	result := c.finalize_module_import(alias, module_ast, finalize_facts)!
 	$if dump_module ? {
 		eprintln('${c.wtrace.indent('>')} cat ${@FN} final module "${alias}" AST:')
 		result.ast.dump()
 	}
-	c.merge_import(mut result, module_file)!
-	facts = unsafe { nil } // freed by `merge_import`
+	return result
 }
 
 // move_block_body relocates `block`'s stmts into the scope at `to_scope_id`.
@@ -1824,7 +1806,7 @@ fn (mut c Cat) comptime_expr_run(mut code_ast ast.AST, expr ast.CompTimeExpr, co
 			fn_type := fn_type_wrap as types.FnType
 
 			// TODO: add support for more compile time known return types
-			fn_return_type := fn_type.return_type or {
+			fn_return_type := fn_type.return_type.get() or {
 				code_ast.errors << w.make_error(.cat, '(${@FILE_LINE}) compile time `\$run` function "${fn_ident}" does not return a value',
 					pos: expr.pos
 				)

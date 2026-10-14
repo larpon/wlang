@@ -772,7 +772,7 @@ fn main() {
 	}
 	init_stars(stars)
 
-	buffers := mem.make_arena(u64(audio_buf_bytes) + 1024)
+	buffers := mem.make_arena(cap: u64(audio_buf_bytes) + 1024)
 	balloc := buffers.allocator()
 
 	audio_stream := audio_open()

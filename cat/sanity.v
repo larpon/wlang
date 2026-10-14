@@ -41,7 +41,7 @@ fn collect_foreign_libs(code_ast &ast.AST, mut used map[string]w.Pos) {
 	for sid in code_ast.body {
 		stmt := code_ast.stmt(sid)
 		if stmt is ast.DeclStmt {
-			if foreign := stmt.foreign {
+			if foreign := stmt.foreign.get() {
 				if foreign.lib !in used {
 					used[foreign.lib] = stmt.pos
 				}
@@ -49,7 +49,7 @@ fn collect_foreign_libs(code_ast &ast.AST, mut used map[string]w.Pos) {
 			}
 			value := code_ast.expr(stmt.value)
 			if value is ast.FnExpr {
-				if foreign := value.foreign {
+				if foreign := value.foreign.get() {
 					if foreign.lib !in used {
 						used[foreign.lib] = stmt.pos
 					}

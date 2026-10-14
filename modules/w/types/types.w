@@ -319,32 +319,34 @@ pub struct TypeRec {
 
 // Types is the id-indexed type registry
 pub struct Types {
-	recs       []TypeRec
-	replaced   []TypeRec // recs replaced via `set`: their arrays are swept by `free`
-	interned   []string // built idents the registry owns (see `intern`), freed by `free`
-	intern_pos #[string]int // interned ident -> position in `interned` + 1
+	recs           []TypeRec
+	interned       []string // built idents the registry owns (see `intern`), freed by `free`
+	intern_pos     #[string]int // interned ident -> position in `interned` + 1
 	// interned scalar records: `add_primitive`/`with_refs` are called per inference and per
 	// executed cast, and appending a fresh record every time balloons the registry
-	prim_tids  [256]TypeId // `<prim>` with `&` depth 0..3, indexed `prim * 4 + refs` (0 = unset)
-	small_tids [96]TypeId // payload-free kinds with `&` depth 0..3, indexed `kind * 4 + refs`
+	prim_tids      [256]TypeId // `<prim>` with `&` depth 0..3, indexed `prim * 4 + refs` (0 = unset)
+	small_tids     [96]TypeId // payload-free kinds with `&` depth 0..3, indexed `kind * 4 + refs`
 	// the other kinds' `with_refs` variants, key `id * 4 + refs`; `set` clears it, a variant
 	// copies the record it was made from
-	ref_tids   #[int]TypeId
-	allocator  mem.Allocator
+	ref_tids       #[int]TypeId
+	arena          mem.Arena // for the arrays of records
+	allocator      mem.Allocator // allocates from `arena`, every array a record holds is allocated via it
+	base_allocator mem.Allocator // for the pools, the interned idents, `arena` and `Types`
 }
 
 // new_types returns a heap allocated `Types` registry with the common
 // singleton types pre-registered (see the `tid_*` methods).
 pub fn new_types(allocator mem.Allocator) &Types {
 	ts := &Types{
-		recs:       []TypeRec{cap: 64, @allocator: allocator}
-		replaced:   []TypeRec{@allocator: allocator}
-		interned:   []string{cap: 32, @allocator: allocator}
-		intern_pos: #[string]int{@allocator: allocator}
-		ref_tids:   #[int]TypeId{@allocator: allocator}
-		allocator:  allocator
-		@allocator: allocator
+		recs:           []TypeRec{cap: 64, @allocator: allocator}
+		interned:       []string{cap: 32, @allocator: allocator}
+		intern_pos:     #[string]int{@allocator: allocator}
+		ref_tids:       #[int]TypeId{@allocator: allocator}
+		arena:          mem.make_arena(cap: 65536, grow: true, allocator: allocator)
+		base_allocator: allocator
+		@allocator:     allocator
 	}
+	ts.allocator = ts.arena.allocator()
 
 	// id 0 is the reserved "nothing"/unknown slot
 	ts.recs << TypeRec{kind: .primitive, data: TypeData{prim: PrimData{prim: .unknown}}}
@@ -355,29 +357,15 @@ pub fn new_types(allocator mem.Allocator) &Types {
 	return ts
 }
 
-// free_rec_arr frees the buffer of `arr`, unless it is in `freed` already. Recs are copied whole
-// (`with_refs` and friends), so several recs can share an array buffer.
-fn free_rec_arr(freed #[u64]bool, arr $T) {
-	if arr.data == nil || arr.cap == 0 {
-		return
-	}
-	k := u64(arr.data)
-	if k in freed {
-		return
-	}
-	freed[k] = true
-	arr.free()
-}
-
 // intern returns the pooled copy of built ident `s` and takes ownership of it:
-// `s` must be allocated via the registry allocator, a pooled duplicate is freed.
+// `s` must be allocated via `base_allocator`, a pooled duplicate is freed.
 // Interned idents live until `Types.free`, so callers never free them.
 pub fn (ts &Types) intern(s string) string {
 	pos := ts.intern_pos[s]
 	if pos > 0 {
 		t := ts.interned[pos - 1]
 		if s.str != t.str {
-			ts.allocator.free(s.str)
+			ts.base_allocator.free(s.str)
 		}
 		return t
 	}
@@ -386,43 +374,61 @@ pub fn (ts &Types) intern(s string) string {
 	return s
 }
 
-// free_rec_arrays frees the arrays of rec `rec`, skipping the buffers already in `freed`.
-fn (ts &Types) free_rec_arrays(freed #[u64]bool, rec TypeRec) {
-	if rec.kind == .struct_type || rec.kind == .union_type {
-		free_rec_arr(freed, rec.data.st.fields)
+pub fn (ts &Types) intern_copy(s string) string {
+	if s.len == 0 {
+		return s
+	}
+	pos := ts.intern_pos[s]
+	if pos > 0 {
+		return ts.interned[pos - 1]
+	}
+	return ts.intern(s.clone(ts.base_allocator))
+}
+
+fn (ts &Types) own_rec_strings(rec TypeRec) TypeRec {
+	out := rec
+	if rec.kind == .tref || rec.kind == .deferred || rec.kind == .poly_param {
+		out.data.named.ident = ts.intern_copy(rec.data.named.ident)
+		out.data.named.scope_id = ts.intern_copy(rec.data.named.scope_id)
+	} else if rec.kind == .struct_type || rec.kind == .union_type {
+		out.data.st.ident = ts.intern_copy(rec.data.st.ident)
+		out.data.st.scope_id = ts.intern_copy(rec.data.st.scope_id)
+		for i := 0; i < out.data.st.fields.len; i++ {
+			out.data.st.fields[i].ident = ts.intern_copy(out.data.st.fields[i].ident)
+		}
 	} else if rec.kind == .enum_type {
-		free_rec_arr(freed, rec.data.en.enum_fields)
+		out.data.en.ident = ts.intern_copy(rec.data.en.ident)
+		out.data.en.scope_id = ts.intern_copy(rec.data.en.scope_id)
+		for i := 0; i < out.data.en.enum_fields.len; i++ {
+			out.data.en.enum_fields[i].ident = ts.intern_copy(out.data.en.enum_fields[i].ident)
+		}
+	} else if rec.kind == .alias_type {
+		out.data.al.ident = ts.intern_copy(rec.data.al.ident)
 	} else if rec.kind == .fn_type {
-		free_rec_arr(freed, rec.data.fnt.params)
-	} else if rec.kind == .tref || rec.kind == .deferred || rec.kind == .poly_param {
-		free_rec_arr(freed, rec.data.named.poly_args)
+		for i := 0; i < out.data.fnt.params.len; i++ {
+			out.data.fnt.params[i].ident = ts.intern_copy(out.data.fnt.params[i].ident)
+		}
+		out.data.fnt.foreign.symbol = ts.intern_copy(rec.data.fnt.foreign.symbol)
+		out.data.fnt.foreign.lib = ts.intern_copy(rec.data.fnt.foreign.lib)
+	} else if rec.kind == .ffi_lib {
+		out.data.ffi.ident = ts.intern_copy(rec.data.ffi.ident)
+	} else if rec.kind == .err {
+		out.data.err.ident = ts.intern_copy(rec.data.err.ident)
 	}
+	return out
 }
 
-// free frees the registry and the arrays of every rec.
+// free frees the registry, the arrays of the records with the arena.
 pub fn (ts &Types) free() {
-	freed := #[u64]bool{@allocator: ts.allocator}
-	ts.free_shared(freed)
-	freed.free()
-}
-
-// free_shared frees like `free`, but skips the buffers already in `freed` (see `ast.Ast.free_shared`).
-pub fn (ts &Types) free_shared(freed #[u64]bool) {
-	for _, rec in ts.recs {
-		ts.free_rec_arrays(freed, rec)
-	}
-	for _, rec in ts.replaced {
-		ts.free_rec_arrays(freed, rec)
-	}
 	ts.recs.free()
-	ts.replaced.free()
 	ts.ref_tids.free()
 	for _, t in ts.interned {
-		ts.allocator.free(t.str)
+		ts.base_allocator.free(t.str)
 	}
 	ts.interned.free()
 	ts.intern_pos.free()
-	al := ts.allocator
+	ts.arena.free()
+	al := ts.base_allocator
 	al.free(ts)
 }
 
@@ -451,19 +457,19 @@ pub fn (ts &Types) tid_rune() TypeId {
 	return 4
 }
 
-// add appends `rec` and returns its TypeId.
+// add appends `rec` and returns its TypeId. The arrays of `rec` are allocated via `allocator`, its strings are pooled.
 pub fn (ts &Types) add(rec TypeRec) TypeId {
-	ts.recs << rec
+	ts.recs << ts.own_rec_strings(rec)
 	return ts.recs.len - 1
 }
 
-// set replaces the record at `id` (two-phase interning of self-referential structs).
+// set replaces the record at `id` (two-phase interning of self-referential structs). The arrays of `rec` are allocated
+// via `allocator`, its strings are pooled.
 pub fn (ts &Types) set(id TypeId, rec TypeRec) {
 	if id < 0 || id >= ts.recs.len {
 		panic('Types.set: TypeId out of range')
 	}
-	ts.replaced << ts.recs[id]
-	ts.recs[id] = rec
+	ts.recs[id] = ts.own_rec_strings(rec)
 	ts.ref_tids.clear()
 }
 
@@ -1081,12 +1087,12 @@ pub fn (ts &Types) ident(id TypeId) string {
 	if rec.refs == 0 {
 		return bare
 	}
-	bld := strings.new_builder(int(bare.len) + rec.refs, ts.allocator)
+	bld := strings.new_builder(int(bare.len) + rec.refs, ts.base_allocator)
 	for _ in 0..rec.refs {
 		bld.write_byte(u8(38)) // `&`
 	}
 	bld.write_string(bare)
-	out := bld.clone(ts.allocator)
+	out := bld.clone(ts.base_allocator)
 	bld.free()
 	return ts.intern(out)
 }
@@ -1110,41 +1116,41 @@ pub fn (ts &Types) bare_ident(id TypeId) string {
 		return 'void'
 	}
 	if rec.kind == .array {
-		return ts.intern('[]${ts.ident(rec.data.wrap.value_type)}'@(ts.allocator))
+		return ts.intern('[]${ts.ident(rec.data.wrap.value_type)}'@(ts.base_allocator))
 	}
 	if rec.kind == .fixed_array {
-		return ts.intern('[${rec.data.fa.len}]${ts.ident(rec.data.fa.value_type)}'@(ts.allocator))
+		return ts.intern('[${rec.data.fa.len}]${ts.ident(rec.data.fa.value_type)}'@(ts.base_allocator))
 	}
 	if rec.kind == .map_type {
-		return ts.intern('#[${ts.ident(rec.data.mp.key_type)}]${ts.ident(rec.data.mp.value_type)}'@(ts.allocator))
+		return ts.intern('#[${ts.ident(rec.data.mp.key_type)}]${ts.ident(rec.data.mp.value_type)}'@(ts.base_allocator))
 	}
 	if rec.kind == .option {
 		if ts.kind_of(rec.data.wrap.value_type) == .void_type && ts.refs(rec.data.wrap.value_type) == 0 {
 			return '?'
 		}
-		return ts.intern('?${ts.ident(rec.data.wrap.value_type)}'@(ts.allocator))
+		return ts.intern('?${ts.ident(rec.data.wrap.value_type)}'@(ts.base_allocator))
 	}
 	if rec.kind == .result {
 		if ts.kind_of(rec.data.wrap.value_type) == .void_type && ts.refs(rec.data.wrap.value_type) == 0 {
 			return '!'
 		}
-		return ts.intern('!${ts.ident(rec.data.wrap.value_type)}'@(ts.allocator))
+		return ts.intern('!${ts.ident(rec.data.wrap.value_type)}'@(ts.base_allocator))
 	}
 	if rec.kind == .fn_type {
 		return ts.fn_type_ident(id)
 	}
 	if rec.kind == .ffi_lib {
-		return ts.intern('ffi_lib(${rec.data.ffi.ident})'@(ts.allocator))
+		return ts.intern('ffi_lib(${rec.data.ffi.ident})'@(ts.base_allocator))
 	}
 	// The named kinds each carry their name in their own payload variant.
 	if rec.kind == .tref || rec.kind == .deferred {
 		return rec.data.named.ident
 	}
 	if rec.kind == .poly_param {
-		return ts.intern('$${rec.data.named.ident}'@(ts.allocator))
+		return ts.intern('$${rec.data.named.ident}'@(ts.base_allocator))
 	}
 	if rec.kind == .poly_value {
-		return ts.intern('${rec.data.poly.value}'@(ts.allocator))
+		return ts.intern('${rec.data.poly.value}'@(ts.base_allocator))
 	}
 	if rec.kind == .struct_type || rec.kind == .union_type {
 		return rec.data.st.ident
@@ -1162,7 +1168,7 @@ pub fn (ts &Types) bare_ident(id TypeId) string {
 // fn_type_ident builds `fn (a int, b string) rt` for a fn_type record.
 pub fn (ts &Types) fn_type_ident(id TypeId) string {
 	rec := ts.get(id)
-	bld := strings.new_builder(32, ts.allocator)
+	bld := strings.new_builder(32, ts.base_allocator)
 	bld.write_string('fn (')
 	for i, p in rec.data.fnt.params {
 		if p.ident != '' {
@@ -1179,7 +1185,7 @@ pub fn (ts &Types) fn_type_ident(id TypeId) string {
 		bld.write_string(' ')
 		bld.write_string(ts.ident(rec.data.fnt.return_type))
 	}
-	out := bld.clone(ts.allocator)
+	out := bld.clone(ts.base_allocator)
 	bld.free()
 	return ts.intern(out)
 }
@@ -1188,7 +1194,7 @@ fn (ts &Types) fqi_of(scope_id string, ident string) string {
 	if scope_id == '' || ident == '' {
 		panic('(${@code.file}:${@code.line}) scoped type has no identity: scope_id "${scope_id}", ident "${ident}"')
 	}
-	return ts.intern('${scope_id}.${ident}'@(ts.allocator))
+	return ts.intern('${scope_id}.${ident}'@(ts.base_allocator))
 }
 
 // fqi returns the full scope ident of `id` (`<declaring scope>.<ident>`), otherwise `none`.
@@ -1204,19 +1210,19 @@ pub fn (ts &Types) fqi(id TypeId) ?string {
 		}
 		.array {
 			inner := ts.fqi(rec.data.wrap.value_type)!
-			return ts.intern('[]${inner}'@(ts.allocator))
+			return ts.intern('[]${inner}'@(ts.base_allocator))
 		}
 		.fixed_array {
 			inner := ts.fqi(rec.data.fa.value_type)!
-			return ts.intern('[${rec.data.fa.len}]${inner}'@(ts.allocator))
+			return ts.intern('[${rec.data.fa.len}]${inner}'@(ts.base_allocator))
 		}
 		.option {
 			inner := ts.fqi(rec.data.wrap.value_type)!
-			return ts.intern('?${inner}'@(ts.allocator))
+			return ts.intern('?${inner}'@(ts.base_allocator))
 		}
 		.result {
 			inner := ts.fqi(rec.data.wrap.value_type)!
-			return ts.intern('!${inner}'@(ts.allocator))
+			return ts.intern('!${inner}'@(ts.base_allocator))
 		}
 		.map_type {
 			key_fqi := ts.fqi(rec.data.mp.key_type) or { '' }
@@ -1226,7 +1232,7 @@ pub fn (ts &Types) fqi(id TypeId) ?string {
 			}
 			key := if key_fqi != '' { key_fqi } else { ts.ident(rec.data.mp.key_type) }
 			value := if value_fqi != '' { value_fqi } else { ts.ident(rec.data.mp.value_type) }
-			return ts.intern('#[${key}]${value}'@(ts.allocator))
+			return ts.intern('#[${key}]${value}'@(ts.base_allocator))
 		}
 		else {
 			return none

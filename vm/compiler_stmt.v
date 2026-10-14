@@ -140,13 +140,13 @@ pub fn (mut c Compiler) decl_stmt(stmt ast.DeclStmt) {
 
 	// FFI function declarations `fn X(...) $foreign lib` does not produce a closure
 	if value_expr is ast.FnExpr {
-		if value_expr.foreign != none {
+		if value_expr.foreign.present {
 			return
 		}
 	}
 
 	// FFI variable bindings `x :<type>: $foreign lib` reads/writes through `read_ffi_var` / `write_ffi_var`.
-	if stmt.foreign != none {
+	if stmt.foreign.present {
 		return
 	}
 

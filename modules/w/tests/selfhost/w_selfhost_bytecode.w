@@ -3,7 +3,7 @@ $import w.bytecode
 $import w.types
 
 fn main() {
-	arena := mem.make_arena(1048576)
+	arena := mem.make_arena(cap: 1048576)
 	al := arena.allocator()
 
 	assert int(bytecode.OpCode.nil) == 0

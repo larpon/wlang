@@ -41,7 +41,7 @@ fn test_map_custom_allocator() {
 	m1 := #[int]int{@allocator: mem.default_allocator()}
 	m1[1] = 5
 	assert m1[1] == 5
-	ar := mem.make_arena(u64(1048576))
+	ar := mem.make_arena(cap: u64(1048576))
 	m2 := #[string]int{@allocator: ar.allocator()}
 	m2['k'] = 9
 	assert m2['k'] == 9

@@ -4,6 +4,7 @@
 // compile, and the rewrite a compile time compile needs. Ports the host's `cat/comptime.v`
 // (`comptime_expr_run`, `comptime_if_eval_condition`, `comptime_eval_block_to_literal`,
 // `comptime_rewrite_*`) and `cat/comptime_bake.v`.
+$import mem
 $import w
 $import w.ast
 $import w.facts
@@ -53,11 +54,12 @@ fn (c &Cat) comptime_expr_run(code_ast &ast.Ast, expr_id ast.ExprId, e ast.Expr,
 		return 0
 	}
 	run_ast := ast.new_ast(c.allocator)
+	defer {
+		run_ast.free()
+	}
 	run_ast.kind = code_ast.kind
 	run_ast.scope_id = code_ast.scope_id
-	// NOTE: port: freed with the modules (`free_module_asts`), type records can share its node arrays
-	c.facts.comptime_asts << run_ast
-	run_body := []ast.StmtId{cap: reach_body.len + 2, @allocator: c.allocator}
+	run_body := []ast.StmtId{cap: reach_body.len + 2, @allocator: run_ast.allocator}
 	for _, sid in reach_body {
 		run_body << run_ast.copy_stmt_from(code_ast, sid)
 	}
@@ -79,23 +81,32 @@ fn (c &Cat) comptime_expr_run(code_ast &ast.Ast, expr_id ast.ExprId, e ast.Expr,
 	saved_stats := c.facts.stats
 	c.facts.stats = subset_stats
 	errors_before := code_ast.errors.len
-	result_type := c.comptime_run_prepare(run_ast, run_ast, fn_ident, e.pos)
-	c.facts.stats = saved_stats
+
+	ar := mem.make_arena(grow: true, allocator: c.allocator)
+	defer {
+		ar.free()
+	}
+	result_type := types.TypeId(0)
 	value := ComptimeValue{}
-	if !run_ast.has_errors() && result_type > 0 {
-		hint := ''
-		$if !@d.comptime_run_compile_all {
-			hint = '. NOTE: `\$run` compiles only declarations reachable from "${fn_ident}", the reachable set *may* be incomplete - rebuild W with `-d comptime_run_compile_all` to see if compiling all declarations works...'@error
-		}
-		value = c.comptime_exec(run_ast,
-			label:        '`\$run`'
-			name:         if code_ast.kind == .module { w.c_module_fn_ident } else { w.c_program_fn_ident }
-			result_type:  result_type
-			compile_hint: hint
-			pos:          e.pos
-		) or {
-			code_ast.errors << w.make_error(.cat, '(${@code.file}:${@code.line}) ${err.msg()}'@error, pos: e.pos)
-			ComptimeValue{}
+	push_context {
+		context.@allocator = ar.allocator()
+		result_type = c.comptime_run_prepare(run_ast, run_ast, fn_ident, e.pos)
+		c.facts.stats = saved_stats
+		if !run_ast.has_errors() && result_type > 0 {
+			hint := ''
+			$if !@d.comptime_run_compile_all {
+				hint = '. NOTE: `\$run` compiles only declarations reachable from "${fn_ident}", the reachable set *may* be incomplete - rebuild W with `-d comptime_run_compile_all` to see if compiling all declarations works...'@error
+			}
+			value = c.comptime_exec(run_ast,
+				label:        '`\$run`'
+				name:         if code_ast.kind == .module { w.c_module_fn_ident } else { w.c_program_fn_ident }
+				result_type:  result_type
+				compile_hint: hint
+				pos:          e.pos
+			) or {
+				code_ast.errors << w.make_error(.cat, '(${@code.file}:${@code.line}) ${err.msg()}'@error, pos: e.pos)
+				ComptimeValue{}
+			}
 		}
 	}
 	for _, run_err in run_ast.errors {
@@ -108,12 +119,13 @@ fn (c &Cat) comptime_expr_run(code_ast &ast.Ast, expr_id ast.ExprId, e ast.Expr,
 	c.comptime_delete_expr(code_ast, call_id)
 
 	lit := c.comptime_value_lit(code_ast, result_type, value, code_ast.scope_id, e.pos) or {
+		free_comptime_value(value, c.allocator)
 		code_ast.errors << w.make_error(.cat, '(${@code.file}:${@code.line}) compile time `\$run` function "${fn_ident}" result unsupported: ${err.msg()}'@error,
 			pos: e.pos
 		)
 		return 0
 	}
-	free_comptime_value_elems(value)
+	free_comptime_value(value, c.allocator)
 	code_ast.set_expr(expr_id, code_ast.expr(lit.expr))
 	return lit.type
 }
@@ -213,11 +225,12 @@ fn (c &Cat) comptime_run_cond_eval(code_ast &ast.Ast, cond_id ast.ExprId, pos w.
 	// compile to a *throwaway* AST (like `$run`) rewrites should not touch `code_ast`
 	reach_body := c.comptime_reachable_body(code_ast, cond_id, c.eval.body, '', '')!
 	run_ast := ast.new_ast(c.allocator)
+	defer {
+		run_ast.free()
+	}
 	run_ast.kind = code_ast.kind
 	run_ast.scope_id = code_ast.scope_id
-	// NOTE: port: freed with the modules (`free_module_asts`), type records can share its node arrays
-	c.facts.comptime_asts << run_ast
-	run_body := []ast.StmtId{cap: reach_body.len + c.eval.body.len + 2, @allocator: c.allocator}
+	run_body := []ast.StmtId{cap: reach_body.len + c.eval.body.len + 2, @allocator: run_ast.allocator}
 	for _, sid in reach_body {
 		run_body << run_ast.copy_stmt_from(code_ast, sid)
 	}
@@ -241,17 +254,37 @@ fn (c &Cat) comptime_run_cond_eval(code_ast &ast.Ast, cond_id ast.ExprId, pos w.
 	// `run_ast` is *throwaway* so we restore stats after use
 	saved_stats := c.facts.stats
 	c.facts.stats = subset_stats
-	prepared := c.comptime_prepare_tmp_run_ast(run_ast, run_ast, '`\$if` condition', pos)
-	c.facts.stats = saved_stats
+
+	ar := mem.make_arena(grow: true, allocator: c.allocator)
+	defer {
+		ar.free()
+	}
+	prepared := false
+	value := ComptimeValue{}
+	exec_error := ''
+	push_context {
+		context.@allocator = ar.allocator()
+		prepared = c.comptime_prepare_tmp_run_ast(run_ast, run_ast, '`\$if` condition', pos)
+		c.facts.stats = saved_stats
+		if prepared {
+			value = c.comptime_exec(run_ast, ComptimeExecConfig{
+				...config
+				pos: pos
+			}) or {
+				exec_error = err.msg().clone(context.error_allocator)
+				ComptimeValue{}
+			}
+		}
+	}
 	if !prepared {
-		msg := run_ast.errors[0].text
+		msg := run_ast.errors[0].text.clone(context.error_allocator)
 		run_ast.errors.clear()
 		return error(msg)
 	}
-	return c.comptime_exec(run_ast, ComptimeExecConfig{
-		...config
-		pos: pos
-	})!
+	if exec_error != '' {
+		return error(exec_error)
+	}
+	return value
 }
 
 // comptime_run_block_eval compiles and runs `c.eval.body` followed by `result_expr` with the
@@ -259,7 +292,7 @@ fn (c &Cat) comptime_run_cond_eval(code_ast &ast.Ast, cond_id ast.ExprId, pos w.
 // `comptime_eval_block_to_literal`.
 fn (c &Cat) comptime_run_block_eval(code_ast &ast.Ast, result_expr ast.ExprId, pos w.Pos, config ComptimeExecConfig) !ComptimeValue {
 	orig_body := code_ast.body
-	run_body := []ast.StmtId{cap: code_ast.body.len + c.eval.body.len + 1, @allocator: c.allocator}
+	run_body := []ast.StmtId{cap: code_ast.body.len + c.eval.body.len + 1, @allocator: code_ast.allocator}
 	for _, stmt_id in code_ast.body {
 		s := code_ast.stmt(stmt_id)
 		if s.kind == .assert_stmt {
@@ -474,7 +507,7 @@ fn (c &Cat) comptime_bake_poly(code_ast &ast.Ast, run_ast &ast.Ast) {
 			state.type_caches[fqi] = c.clone_bake_cache(pt.baked)
 		}
 	}
-	for mangled, _ in c.poly_instances {
+	for mangled, _ in c.decls.poly_instances {
 		state.known_instances[mangled] = true
 	}
 	for mk, _ in c.facts.modules {
@@ -516,7 +549,7 @@ fn (c &Cat) comptime_bake_rollback(state ComptimeBakeState) {
 		pt.baked = cache
 	}
 	dropped := []string{@allocator: c.allocator}
-	for mangled, inst in c.poly_instances {
+	for mangled, inst in c.decls.poly_instances {
 		if mangled in state.known_instances {
 			continue
 		}
@@ -529,9 +562,9 @@ fn (c &Cat) comptime_bake_rollback(state ComptimeBakeState) {
 		context.@allocator.free(fqi.str)
 	}
 	for _, mangled in dropped {
-		inst := c.poly_instances[mangled]
+		inst := c.decls.poly_instances[mangled]
 		inst.args.free()
-		c.poly_instances.delete(mangled)
+		c.mi_delete_poly_instance(mangled)
 	}
 	for mk, len_before in state.module_body_lengths {
 		if c.module_ast(mk).body.len != len_before {

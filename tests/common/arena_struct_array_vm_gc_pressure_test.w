@@ -19,7 +19,7 @@ fn (h &TokStream) at(i int) Tok {
 }
 
 fn test_arena_struct_array_vm_gc_pressure() {
-	arena := mem.make_arena(67108864)
+	arena := mem.make_arena(cap: 67108864)
 	al := arena.allocator()
 	h := &TokStream{
 		toks:       []Tok{@allocator: al}

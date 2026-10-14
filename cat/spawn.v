@@ -50,7 +50,7 @@ fn thread_type_of(value_type ?types.Type) types.Type {
 // resolve_spawn_type_at assigns `thread` to call `id` if it is a `spawn` without one already.
 // resolve_spawn_type_at returns `true` if `thread` is assigned
 fn (mut c Cat) resolve_spawn_type_at(mut code_ast ast.AST, id ast.ExprId, call ast.CallExpr) !bool {
-	if !call.is_spawn || call.thread_type != none {
+	if !call.is_spawn || call.thread_type.present {
 		return false
 	}
 	c.resolve_spawn_type(mut code_ast, id, call)!
@@ -63,7 +63,7 @@ fn (mut c Cat) resolve_spawn_type(mut code_ast ast.AST, id ast.ExprId, call ast.
 	plain.is_spawn = false
 
 	if fn_type := c.resolve_call_fn_type(code_ast, plain) {
-		if rt := fn_type.return_type {
+		if rt := fn_type.return_type.get() {
 			if rt is types.OptionType || rt is types.ResultType {
 				return error('cannot `spawn` a call that returns an option or a result, a thread has no caller to propagate to')
 			}
@@ -80,7 +80,7 @@ fn (mut c Cat) resolve_spawn_type(mut code_ast ast.AST, id ast.ExprId, call ast.
 		return error('could not build the `thread` type for this `spawn`: ${err.msg()}')
 	}
 	mut new_call := code_ast.expr(id) as ast.CallExpr
-	new_call.thread_type = baked
+	new_call.thread_type = types.opt_type(baked)
 	code_ast.set_expr(id, new_call)
 }
 

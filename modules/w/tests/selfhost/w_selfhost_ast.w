@@ -4,7 +4,7 @@ $import w.ast
 $import w.token
 
 fn main() {
-	arena := mem.make_arena(262144)
+	arena := mem.make_arena(cap: 262144)
 	al := arena.allocator()
 	code_ast := ast.new_ast(al)
 

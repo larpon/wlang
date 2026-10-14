@@ -27,10 +27,10 @@ pub struct Ast {
 
 	comments       []Comment // In source order
 	stmt_end_lines #[StmtId]int // (`.fmt`) line of statement's last token
-	owned_strs     []string // strings stored in the pools (see `own`, `free`) TODO: make this simpler somehow. All Node data should always be owned by each Ast
+	arena          mem.Arena // for arrays and strings of nodes
 
-	orphaned       []u64 // TODO: make a simpler concept instead of this
 	allocator      mem.Allocator
+	base_allocator mem.Allocator // for node pools, `arena` and `Ast`
 }
 
 // stmt_end_line returns the source line of the last token of statement `id`, or `default_line` if it is not known.
@@ -47,134 +47,26 @@ pub fn new_ast(allocator mem.Allocator) &Ast {
 		errors:         []w.WError{@allocator: allocator}
 		exprs:          []Expr{cap: 128, @allocator: allocator}
 		stmts:          []Stmt{cap: 64, @allocator: allocator}
-		owned_strs:     []string{cap: 32, @allocator: allocator}
-		orphaned:       []u64{@allocator: allocator}
-		allocator:      allocator
+		arena:          mem.make_arena(cap: 65536, grow: true, allocator: allocator)
+		base_allocator: allocator
 		@allocator:     allocator
 	}
+	a.allocator = a.arena.allocator()
 	a.exprs << Expr{kind: .error_expr}
 	a.stmts << Stmt{kind: .error_stmt}
 	return a
 }
 
-// orphan_arr records a replaced node's array buffer for the free walk.
-fn (a &Ast) orphan_arr(arr $T) {
-	if arr.data == nil || arr.cap == 0 {
-		return
-	}
-	a.orphaned << u64(arr.data)
-}
-
-// orphan_expr_arrays records the array buffers of a replaced expr node.
-fn (a &Ast) orphan_expr_arrays(e Expr) {
-	if e.kind == .string_inter {
-		a.orphan_arr(e.data.sinter.strs)
-		a.orphan_arr(e.data.sinter.raws)
-		a.orphan_arr(e.data.sinter.exprs)
-		a.orphan_arr(e.data.sinter.fmts)
-	} else if e.kind == .struct_init {
-		a.orphan_arr(e.data.struct_ini.kvs)
-		a.orphan_arr(e.data.struct_ini.poly_args)
-	} else if e.kind == .array_init {
-		a.orphan_arr(e.data.array_ini.exprs)
-	} else if e.kind == .map_init {
-		a.orphan_arr(e.data.map_ini.kvs)
-	} else if e.kind == .fn_expr {
-		a.orphan_arr(e.data.fn_.params)
-		a.orphan_arr(e.data.fn_.captures)
-		a.orphan_arr(e.data.fn_.poly_params)
-	} else if e.kind == .chan_expr {
-		a.orphan_arr(e.data.chan_.branches)
-	} else if e.kind == .call {
-		a.orphan_arr(e.data.call.exprs)
-		a.orphan_arr(e.data.call.poly_args)
-	} else if e.kind == .comptime_expr {
-		a.orphan_arr(e.data.ct.poly_args)
-	} else if e.kind == .if_expr {
-		for _, ei in e.data.if_.elseif {
-			a.orphan_arr(ei.prelude)
-		}
-		a.orphan_arr(e.data.if_.elseif)
-	}
-}
-
-// orphan_stmt_arrays records the array buffers of a replaced stmt node.
-fn (a &Ast) orphan_stmt_arrays(st Stmt) {
-	if st.kind == .block {
-		a.orphan_arr(st.data.block.body)
-	} else if st.kind == .for_stmt {
-		a.orphan_arr(st.data.for_.prelude)
-	} else if st.kind == .struct_decl {
-		a.orphan_arr(st.data.struct_decl.struct_fields)
-		a.orphan_arr(st.data.struct_decl.poly_params)
-	} else if st.kind == .enum_decl {
-		a.orphan_arr(st.data.enum_decl.enum_fields)
-		a.orphan_arr(st.data.enum_decl.poly_params)
-	} else if st.kind == .c_block {
-		a.orphan_arr(st.data.cblock.lines)
-	}
-}
-
-// own records `s` (allocated via the tree's allocator) as tree owned and returns it.
-// Owned strings live until `Ast.free`, so storing them in nodes is safe.
-pub fn (a &Ast) own(s string) string {
-	a.owned_strs << s
-	return s
-}
-
-// own_buf records buffer `b` (allocated via the tree's allocator) as tree owned and
-// returns it. Node strings may view into it, it lives until `Ast.free`.
-pub fn (a &Ast) own_buf(b []u8) []u8 {
-	a.owned_strs << string{str: &u8(b.data), len: u32(b.len)}
-	return b
-}
-
-// free_id_arr frees the buffer of `arr`, unless it is in `freed` already. Some nodes are shallow
-// copies (chain flattening, bakes) and share an array buffer with another node.
-fn free_id_arr(freed #[u64]bool, arr $T) {
-	if arr.data == nil || arr.cap == 0 {
-		return
-	}
-	k := u64(arr.data)
-	if k in freed {
-		return
-	}
-	freed[k] = true
-	arr.free()
-}
-
+// free frees `a`.
 pub fn (a &Ast) free() {
-	freed := #[u64]bool{@allocator: a.allocator}
-	a.free_shared(freed)
-	freed.free()
-}
-
-// free_shared frees like `free`, but skips the buffers already in `freed` and adds the ones it frees.
-pub fn (a &Ast) free_shared(freed #[u64]bool) {
-	for _, e in a.exprs {
-		a.free_expr_arrays(freed, e)
-	}
-	for _, st in a.stmts {
-		a.free_stmt_arrays(freed, st)
-	}
-	for _, k in a.orphaned {
-		if k !in freed {
-			freed[k] = true
-			a.allocator.free(&void(usize(k)))
-		}
-	}
-	for _, s in a.owned_strs {
-		a.allocator.free(s.str)
-	}
-	a.owned_strs.free()
-	a.orphaned.free()
 	a.comments.free()
 	a.stmt_end_lines.free()
 	a.exprs.free()
 	a.stmts.free()
 	a.body.free()
 	a.errors.free()
-	al := a.allocator
+	a.arena.free()
+	al := a.base_allocator
 	al.free(a)
 }
 
@@ -250,7 +142,6 @@ pub fn (a &Ast) set_expr(id ExprId, e Expr) {
 	if id <= 0 || id >= a.exprs.len {
 		panic('Ast.set_expr: ExprId out of range')
 	}
-	a.orphan_expr_arrays(a.exprs[id])
 	a.exprs[id] = e
 }
 
@@ -258,7 +149,6 @@ pub fn (a &Ast) set_stmt(id StmtId, s Stmt) {
 	if id <= 0 || id >= a.stmts.len {
 		panic('Ast.set_stmt: StmtId out of range')
 	}
-	a.orphan_stmt_arrays(a.stmts[id])
 	a.stmts[id] = s
 }
 
@@ -552,7 +442,7 @@ fn (a &Ast) copy_enum_fields_from(src &Ast, fields []EnumFieldDecl) []EnumFieldD
 }
 
 // copy_expr_from copies expr (+ children) from `src_id` in `src` into `a`.
-// NOTE: port: the copy gets arrays of its own, so each tree can be freed separately
+// NOTE: port: from another tree, the copy gets strings of its own, so each tree can be freed separately
 pub fn (a &Ast) copy_expr_from(src &Ast, src_id ExprId) ExprId {
 	if src_id == c_nothing {
 		return c_nothing
@@ -661,6 +551,9 @@ pub fn (a &Ast) copy_expr_from(src &Ast, src_id ExprId) ExprId {
 			ne.data.if_.elseif = a.copy_elseifs_from(src, e.data.if_.elseif)
 		}
 	}
+	if src != a {
+		a.own_expr_strings(&ne)
+	}
 	return a.make_expr(ne)
 }
 
@@ -718,6 +611,9 @@ pub fn (a &Ast) copy_stmt_from(src &Ast, src_id StmtId) StmtId {
 		.context_push, .defer_stmt {
 			ns.data.defer_.stmt_body = a.copy_stmt_from(src, s.data.defer_.stmt_body)
 		}
+	}
+	if src != a {
+		a.own_stmt_strings(&ns)
 	}
 	return a.make_stmt(ns)
 }

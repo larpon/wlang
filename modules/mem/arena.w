@@ -19,6 +19,7 @@ pub struct Arena {
 	user_data       &void
 	label           string
 	arena_allocator Allocator
+	grow            bool // TODO: add different grow patterns so it is not always just double up...
 }
 
 fn __align_up(n u64, a u64) u64 {
@@ -141,49 +142,81 @@ fn __arena_proc(user_data &void, mode AllocatorMode, size u64, ptr &void) &void 
 
 @[params]
 pub struct ArenaConfig {
-	allocator Allocator // backs the arena buffer, defaults to `default_allocator()`
+	cap       u64 = 65536 // size of the buffer
+	grow      bool
+	allocator Allocator // defaults to `default_allocator()`
 	user_data &void
 	label     string = 'w-arena'
 }
 
-// make_arena allocates a `cap` sized arena buffer via `config.allocator`.
-pub fn make_arena(cap u64, config ArenaConfig) Arena {
+// make_arena returns an arena with a `config.cap` sized buffer allocated via `config.allocator`.
+pub fn make_arena(config ArenaConfig) Arena {
 	arena_allocator :Allocator: __pick_allocator(config.allocator, default_allocator())
-	buf := arena_allocator.alloc(cap)
+	buf := &void(nil)
+	if !config.grow {
+		buf = arena_allocator.alloc(config.cap)
+	}
 	return Arena{
 		base:            buf
 		offset:          0
-		cap:             cap
+		cap:             config.cap
 		last_off:        0
 		last_ptr:        nil
 		user_data:       config.user_data
 		label:           config.label
 		arena_allocator: arena_allocator
+		grow:            config.grow
 	}
 }
 
 pub fn (ar &Arena) allocator() Allocator {
+	if ar.grow {
+		return ar.allocator_with(__lazy_arena_proc)
+	}
+	return ar.allocator_with(__arena_proc)
+}
+
+fn (ar &Arena) allocator_with(proc AllocatorFn) Allocator {
 	$if @d.trace_allocators {
 		return Allocator{
 			label:     ar.label
-			on_alloc:  __arena_proc
+			on_alloc:  proc
 			user_data: ar
 		}
 	} $else {
 		return Allocator{
-			on_alloc:  __arena_proc
+			on_alloc:  proc
 			user_data: ar
 		}
 	}
 }
 
 pub fn (ar &Arena) reset() {
+	if ar.grow && ar.base != nil {
+		__lazy_arena_free_chain(ar)
+		ar.offset = c_arena_alignment
+		ar.last_off = c_arena_alignment
+		ar.last_ptr = nil
+		return
+	}
 	ar.offset = 0
 	ar.last_off = 0
 	ar.last_ptr = nil
 }
 
 pub fn (ar &Arena) free() {
+	if ar.grow {
+		// allocate on first use
+		if ar.base != nil {
+			__lazy_arena_free_chain(ar)
+			ar.arena_allocator.free(ar.base)
+		}
+		ar.base = nil
+		ar.offset = 0
+		ar.last_off = 0
+		ar.last_ptr = nil
+		return
+	}
 	if ar.base != nil {
 		ar.arena_allocator.free(ar.base)
 		ar.base = nil
@@ -219,6 +252,7 @@ fn __new_lazy_arena(label string, cap u64) &Arena {
 	ar.user_data = nil
 	ar.label = label
 	ar.arena_allocator = Allocator{}
+	ar.grow = true
 	return ar
 }
 
@@ -233,7 +267,9 @@ pub fn new_error_arena() &Arena {
 
 fn __lazy_arena_ensure(ar &Arena) {
 	if ar.base == nil {
-		ar.arena_allocator = default_allocator()
+		if ar.arena_allocator.on_alloc == nil {
+			ar.arena_allocator = default_allocator()
+		}
 		ar.base = ar.arena_allocator.alloc(ar.cap)
 		prev := &u64(ar.base)
 		*prev = u64(0)
@@ -275,9 +311,9 @@ fn __lazy_arena_free_chain(ar &Arena) {
 
 fn __lazy_arena_proc(user_data &void, mode AllocatorMode, size u64, ptr &void) &void {
 	ar := &Arena(user_data)
-	__lazy_arena_ensure(ar)
 	match mode {
 		.alloc {
+			__lazy_arena_ensure(ar)
 			p :: __arena_alloc(ar, size)
 			if p == nil {
 				__lazy_arena_grow(ar, size)
@@ -286,6 +322,7 @@ fn __lazy_arena_proc(user_data &void, mode AllocatorMode, size u64, ptr &void) &
 			return p
 		}
 		.resize {
+			__lazy_arena_ensure(ar)
 			p :: __arena_resize(ar, ptr, size, true)
 			if p != nil {
 				return p
@@ -297,13 +334,16 @@ fn __lazy_arena_proc(user_data &void, mode AllocatorMode, size u64, ptr &void) &
 			return np
 		}
 		.reset {
+			if ar.base == nil {
+				return nil
+			}
 			__lazy_arena_free_chain(ar)
 			ar.offset = c_arena_alignment
 			ar.last_off = c_arena_alignment
 			ar.last_ptr = nil
 		}
 		.free {
-			// a no-op, reclaim the whole arena via `reset`
+			// a no-op, reclaim arena via `reset`
 		}
 	}
 	return nil

@@ -146,7 +146,7 @@ fn matches_any(path string, globs string, a mem.Allocator) bool {
 }
 
 fn main() {
-	arena := mem.make_arena(268435456)
+	arena := mem.make_arena(cap: 268435456)
 	a := arena.allocator()
 	args := arguments(a)
 	opt := parse_options(args, a) or {

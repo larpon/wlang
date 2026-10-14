@@ -24,8 +24,8 @@ fn (p &Parser) assert_info(expr ast.ExprId, message ast.ExprId, src string) ast.
 		expr:     expr
 		message:  message
 		scope_id: p.facts.cur_scope_id()
-		src:      p.code_ast.own(src)
-		fn_name:  p.code_ast.own(top.name.clone(p.allocator))
+		src:      src
+		fn_name:  top.name.clone(p.code_ast.allocator)
 		report:   report
 	}
 }
@@ -35,7 +35,7 @@ fn (p &Parser) assert_source(start int, end int) string {
 	for last > start && is_ignored(p.tokens[last].kind) {
 		last--
 	}
-	src := []u8{@allocator: p.allocator}
+	src := []u8{@allocator: p.code_ast.allocator} // bytes of returned string
 	has_prev := false
 	prev := token.Token{}
 	for i in start..last + 1 {

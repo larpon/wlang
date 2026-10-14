@@ -898,12 +898,12 @@ fn (mut g Gen) emit_resolved_call(key string, arg_ids []ast.ExprId) string {
 	mut name := g.unique_fn_c_name(key)
 	mut cast := ''
 	mut from_header := false
-	if foreign := fe.foreign {
+	if foreign := fe.foreign.get() {
 		g.used_foreign_libs[foreign.lib] = true
 		name = if foreign.symbol != '' { foreign.symbol } else { fe.ident }
 		if g.foreign_lib_has_include(foreign.lib) {
 			from_header = true
-			if rt := fe.return_type {
+			if rt := fe.return_type.get() {
 				ct := g.c_type(rt)
 				if ct != c_ty_void {
 					cast = '(${ct})'
@@ -912,7 +912,7 @@ fn (mut g Gen) emit_resolved_call(key string, arg_ids []ast.ExprId) string {
 		}
 	}
 	mut args := []string{}
-	if fe.foreign == none {
+	if !fe.foreign.present {
 		args << c_ctx_var // implicit `context` except `$foreign`
 	}
 	for i, arg in arg_ids {
@@ -996,7 +996,7 @@ fn (mut g Gen) is_addressable_arg(arg ast.ExprId) bool {
 fn (g &Gen) foreign_symbol(ident string, scope_id string) ?string {
 	key := g.resolve_fn_key(ident, scope_id) or { return none }
 	fe := g.find_fn(key) or { return none }
-	foreign := fe.foreign or { return none }
+	foreign := fe.foreign.get() or { return none }
 	return if foreign.symbol != '' { foreign.symbol } else { fe.ident }
 }
 
