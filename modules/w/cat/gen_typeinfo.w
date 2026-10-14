@@ -1284,8 +1284,7 @@ fn (c &Cat) comptime_for_unroll(code_ast &ast.Ast, stmt ast.Stmt, ti TInfo) ![]a
 		if code_ast.stmt(copy_id).kind == .block {
 			for j, v in item {
 				if v.is_array {
-					item[j].view = c.facts.intern('${c_tmp_comptime_for_view_prefix}${c.comptime_for_view_counter}'@(c.allocator))
-					c.comptime_for_view_counter++
+					item[j].view = c.facts.intern('${c_tmp_comptime_for_view_prefix}${c.temp_id(code_ast)}'@(c.allocator))
 				}
 			}
 		}

@@ -82,8 +82,7 @@ fn (mut c Cat) rewrite_assert(mut code_ast ast.AST, stmt_id ast.StmtId, stmt ast
 					pos)
 				continue
 			}
-			tmp := '${c_tmp_assert_prefix}${c.rewrite.desugar_counter}'
-			c.rewrite.desugar_counter++
+			tmp := '${c_tmp_assert_prefix}${c.temp_id(code_ast)}'
 
 			operand_expr := code_ast.expr(operand)
 			body << if operand_expr is ast.CallExpr || operand_expr is ast.CastExpr {

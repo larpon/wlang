@@ -456,8 +456,7 @@ fn (c &Cat) cmp_operand_ident(code_ast &ast.Ast, opnd ast.ExprId, t types.TypeId
 		return o.data.ident.value
 	}
 	pos := o.pos
-	tmp := c.facts.intern('${c_tmp_cmp_prefix}${c.rewrite_state.desugar_counter}'@(c.allocator))
-	c.rewrite_state.desugar_counter++
+	tmp := c.facts.intern('${c_tmp_cmp_prefix}${c.temp_id(code_ast)}'@(c.allocator))
 	prefix << ast_decl(code_ast, tmp, opnd, scope_id, pos)
 	c.upsert_var(scope_id, tmp, t) or { c.error_type(code_ast, err.msg(), pos: pos) }
 	return tmp

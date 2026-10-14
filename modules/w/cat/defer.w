@@ -316,9 +316,8 @@ fn (dw &DeferWalker) desugar_propagate_call(code_ast &ast.Ast, expr_id ast.ExprI
 }
 
 fn (dw &DeferWalker) register_defer(code_ast &ast.Ast, stmt ast.Stmt, out []ast.StmtId) {
-	flag_ident := dw.cat.facts.intern('${c_defer_flag_prefix}${dw.cat.rewrite_state.defer_counter}'@(dw.cat.allocator))
+	flag_ident := dw.cat.facts.intern('${c_defer_flag_prefix}${dw.cat.temp_id(code_ast)}'@(dw.cat.allocator))
 
-	dw.cat.rewrite_state.defer_counter++
 	dw.cat.facts.stats.defer.defer_stmt--
 	dw.register_bool_var(flag_ident)
 
@@ -394,8 +393,7 @@ fn (dw &DeferWalker) expand_return(code_ast &ast.Ast, stmt_id ast.StmtId, stmt a
 			block_body << ast_expr_stmt(code_ast, ast_assign(code_ast, left, stmt.data.es.expr, stmt.pos), stmt.pos)
 			return_expr = ast_ident(code_ast, w.c_defer_returned_ident, dw.fn_scope_id, stmt.pos)
 		} else {
-			tmp_ident := dw.cat.facts.intern('${c_defer_ret_prefix}${dw.cat.rewrite_state.defer_counter}'@(dw.cat.allocator))
-			dw.cat.rewrite_state.defer_counter++
+			tmp_ident := dw.cat.facts.intern('${c_defer_ret_prefix}${dw.cat.temp_id(code_ast)}'@(dw.cat.allocator))
 			dw.register_unknown_var(tmp_ident)
 			block_body << ast_decl(code_ast, tmp_ident, stmt.data.es.expr, dw.fn_scope_id, stmt.pos)
 			return_expr = ast_ident(code_ast, tmp_ident, dw.fn_scope_id, stmt.pos)
@@ -405,8 +403,7 @@ fn (dw &DeferWalker) expand_return(code_ast &ast.Ast, stmt_id ast.StmtId, stmt a
 		rexpr := code_ast.expr(stmt.data.es.expr)
 		if code_ast.is_error_call(rexpr) && rexpr.data.call.exprs.len > 0 {
 			// evaluate `msg` in `return error(msg)` before defer
-			tmp_ident := dw.cat.facts.intern('${c_defer_ret_prefix}${dw.cat.rewrite_state.defer_counter}'@(dw.cat.allocator))
-			dw.cat.rewrite_state.defer_counter++
+			tmp_ident := dw.cat.facts.intern('${c_defer_ret_prefix}${dw.cat.temp_id(code_ast)}'@(dw.cat.allocator))
 			string_tid := dw.cat.types_reg.tid_string()
 			dw.cat.upsert_var(dw.fn_scope_id, tmp_ident, string_tid) or {
 				panic('(${@code.file}:${@code.line}) ${err.msg()}'@error)

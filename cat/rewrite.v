@@ -827,8 +827,7 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 									}
 								}
 								// Desugar `arr << val` to `__tmp := right; arr.__push(&__tmp)`
-								tmp_ident := '${c_tmp_arr_push_prefix}${c.rewrite.desugar_counter}'
-								c.rewrite.desugar_counter++
+								tmp_ident := '${c_tmp_arr_push_prefix}${c.temp_id(code_ast)}'
 								new_body << c.make_array_elem_temp_decl(mut code_ast,
 									tmp_ident, expr.right, left.value, scope_id, pos)
 								new_body << c.make_array_push_stmt(mut code_ast, left.value,
@@ -856,8 +855,7 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 									new_body << stmt_id
 									continue
 								}
-								recv_ident := '${c_tmp_arr_recv_prefix}${c.rewrite.desugar_counter}'
-								c.rewrite.desugar_counter++
+								recv_ident := '${c_tmp_arr_recv_prefix}${c.temp_id(code_ast)}'
 								recv_src := code_ast.copy_expr_from(&code_ast, expr.left)
 								new_body << ast_decl(mut code_ast, recv_ident, recv_src,
 									scope_id, pos)
@@ -865,8 +863,7 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 									c.error_type(mut code_ast, err.msg(), pos: pos)
 								}
 
-								tmp_ident := '${c_tmp_arr_push_prefix}${c.rewrite.desugar_counter}'
-								c.rewrite.desugar_counter++
+								tmp_ident := '${c_tmp_arr_push_prefix}${c.temp_id(code_ast)}'
 								new_body << c.make_array_elem_temp_decl(mut code_ast,
 									tmp_ident, expr.right, recv_ident, scope_id, pos)
 								new_body << c.make_array_push_stmt(mut code_ast, recv_ident,
@@ -918,8 +915,7 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 									if inner is ast.UnionOrStructInitExpr && expr.args.len >= 3 {
 										// `a.insert(i, &Type{})` -> `__tmp := &Type{}; a.insert(i, &__tmp)`
 										// Keep the &Type{} so rewrite_heap_struct_inits makes __tmp a pointer
-										tmp_ident := '${c_tmp_arr_insert_prefix}${c.rewrite.desugar_counter}'
-										c.rewrite.desugar_counter++
+										tmp_ident := '${c_tmp_arr_insert_prefix}${c.temp_id(code_ast)}'
 										new_body << ast_decl(mut code_ast, tmp_ident,
 											expr.args[2], scope_id, pos)
 										addr_of := ast_addr_of(mut code_ast, ast_ident(mut code_ast,
@@ -934,8 +930,7 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 										continue
 									}
 								} else if !already_addr_of {
-									tmp_ident := '${c_tmp_arr_insert_prefix}${c.rewrite.desugar_counter}'
-									c.rewrite.desugar_counter++
+									tmp_ident := '${c_tmp_arr_insert_prefix}${c.temp_id(code_ast)}'
 									new_body << ast_decl(mut code_ast, tmp_ident, expr.args[2],
 										scope_id, pos)
 									c.upsert_var(scope_id, tmp_ident, resolved_left.value_type) or {
@@ -1102,10 +1097,8 @@ fn (c &Cat) array_ptr_return_elem_type(code_ast ast.AST, expr ast.Expr) ?types.T
 fn (mut c Cat) extract_array_pop(mut code_ast ast.AST, call_id ast.ExprId, elem_type types.Type, scope_id string) []ast.StmtId {
 	call := code_ast.expr(call_id)
 	pos := call.pos_bug()
-	ptr_ident := '${c_tmp_arr_deref_prefix}${c.rewrite.desugar_counter}'
-	c.rewrite.desugar_counter++
-	val_ident := '${c_tmp_arr_deref_prefix}${c.rewrite.desugar_counter}'
-	c.rewrite.desugar_counter++
+	ptr_ident := '${c_tmp_arr_deref_prefix}${c.temp_id(code_ast)}'
+	val_ident := '${c_tmp_arr_deref_prefix}${c.temp_id(code_ast)}'
 	ptr_type := if wt := elem_type.native_scalar_wtype() {
 		types.Type(types.primitive(wt)).with_refs(1)
 	} else {
@@ -1147,8 +1140,7 @@ fn (mut c Cat) extract_array_inits_from_expr(mut code_ast ast.AST, expr_id ast.E
 						elem_size)
 				}
 			} else {
-				arr_ident := '${c_tmp_arr_expr_prefix}${c.rewrite.desugar_counter}'
-				c.rewrite.desugar_counter++
+				arr_ident := '${c_tmp_arr_expr_prefix}${c.temp_id(code_ast)}'
 				stmts << c.make_array_init_stmts(mut code_ast, arr_ident, scope_id, expr.pos,
 					expr, elem_size)
 				code_ast.set_expr(expr_id, ast.IdentExpr{
@@ -1478,8 +1470,7 @@ fn (mut c Cat) make_array_init_stmts(mut code_ast ast.AST, arr_ident string, sco
 	for elem_expr_id in expr.exprs {
 		stmts << c.extract_array_inits_from_expr(mut code_ast, elem_expr_id, scope_id,
 			elem_size)
-		tmp_ident := '${c_tmp_arr_init_prefix}${c.rewrite.desugar_counter}'
-		c.rewrite.desugar_counter++
+		tmp_ident := '${c_tmp_arr_init_prefix}${c.temp_id(code_ast)}'
 		if elem_type.has_deferred() {
 			stmts << ast_decl(mut code_ast, tmp_ident, elem_expr_id, scope_id, pos)
 		} else {
@@ -1556,8 +1547,7 @@ fn (mut c Cat) make_array_field_init_stmts(mut code_ast ast.AST, arr_ident strin
 		}
 		// Desugar any array literals nested in the fill value (e.g. `[][]int{...}` or struct array fields)
 		stmts << c.extract_array_inits_from_expr(mut code_ast, init_value, scope_id, elem_size)
-		init_tmp := '${c_tmp_arr_init_prefix}${c.rewrite.desugar_counter}'
-		c.rewrite.desugar_counter++
+		init_tmp := '${c_tmp_arr_init_prefix}${c.temp_id(code_ast)}'
 		// Type hints the temp so ref element defaults (`nil`) get a type (`__init :&T: nil`)
 		stmts << code_ast.make_stmt(ast.DeclStmt{
 			pos:       pos
@@ -1669,8 +1659,7 @@ fn (mut c Cat) desugar_array_index_assign(mut code_ast ast.AST, expr ast.AssignE
 		scope_id := target.scope_id
 		pos := expr.operator.pos()
 		mut stmts := []ast.StmtId{cap: 2}
-		tmp_ident := '${c_tmp_arr_set_prefix}${c.rewrite.desugar_counter}'
-		c.rewrite.desugar_counter++
+		tmp_ident := '${c_tmp_arr_set_prefix}${c.temp_id(code_ast)}'
 		stmts << c.make_array_elem_temp_decl(mut code_ast, tmp_ident, expr.right, target.value,
 			scope_id, pos)
 		stmts << c.make_array_set_stmt(mut code_ast, target.value, idx.index, tmp_ident,
@@ -1687,14 +1676,12 @@ fn (mut c Cat) desugar_array_index_assign(mut code_ast ast.AST, expr ast.AssignE
 		}
 		pos := expr.operator.pos()
 		mut stmts := []ast.StmtId{cap: 3}
-		recv_ident := '${c_tmp_arr_recv_prefix}${c.rewrite.desugar_counter}'
-		c.rewrite.desugar_counter++
+		recv_ident := '${c_tmp_arr_recv_prefix}${c.temp_id(code_ast)}'
 		stmts << ast_decl(mut code_ast, recv_ident, idx.left, scope_id, pos)
 		c.upsert_var(scope_id, recv_ident, resolved) or {
 			c.error_type(mut code_ast, err.msg(), pos: pos)
 		}
-		tmp_ident := '${c_tmp_arr_set_prefix}${c.rewrite.desugar_counter}'
-		c.rewrite.desugar_counter++
+		tmp_ident := '${c_tmp_arr_set_prefix}${c.temp_id(code_ast)}'
 		stmts << c.make_array_elem_temp_decl(mut code_ast, tmp_ident, expr.right, recv_ident,
 			scope_id, pos)
 		stmts << c.make_array_set_stmt(mut code_ast, recv_ident, idx.index, tmp_ident,
@@ -1794,8 +1781,7 @@ fn (mut c Cat) make_for_in_array_stmts(mut code_ast ast.AST, stmt ast.ForStmt, e
 	}
 
 	// __for_arr_N := <iterable>
-	arr_tmp := '${c_tmp_for_arr_prefix}${c.rewrite.desugar_counter}'
-	c.rewrite.desugar_counter++
+	arr_tmp := '${c_tmp_for_arr_prefix}${c.temp_id(code_ast)}'
 	mut iter_expr := stmt.cond
 	for _ in 0 .. iter_refs {
 		iter_expr = ast_value_deref(mut code_ast, iter_expr, pos)
@@ -1804,8 +1790,7 @@ fn (mut c Cat) make_for_in_array_stmts(mut code_ast ast.AST, stmt ast.ForStmt, e
 	c.upsert_var(scope_id, arr_tmp, arr_type) or { c.error_type(mut code_ast, err.msg(), pos: pos) }
 
 	// __for_len_N := __for_arr_N.len
-	len_tmp := '${c_tmp_for_len_prefix}${c.rewrite.desugar_counter}'
-	c.rewrite.desugar_counter++
+	len_tmp := '${c_tmp_for_len_prefix}${c.temp_id(code_ast)}'
 	arr_ident_for_len := ast_ident(mut code_ast, arr_tmp, scope_id, pos)
 	mut len_access := ast_member(mut code_ast, arr_ident_for_len, 'len', scope_id, pos)
 	if arr_type is types.String {
@@ -1821,8 +1806,7 @@ fn (mut c Cat) make_for_in_array_stmts(mut code_ast ast.AST, stmt ast.ForStmt, e
 	// index ident: `<key>`, unless '' or `_` (ignore)
 	is_generated_idx := stmt.key_ident == '' || stmt.key_ident == w.c_ignore_ident
 	idx_ident := if is_generated_idx {
-		gen := '${c_tmp_for_idx_prefix}${c.rewrite.desugar_counter}'
-		c.rewrite.desugar_counter++
+		gen := '${c_tmp_for_idx_prefix}${c.temp_id(code_ast)}'
 		gen
 	} else {
 		stmt.key_ident
@@ -2012,7 +1996,7 @@ fn (mut c Cat) try_rewrite_heap_decl(mut code_ast ast.AST, stmt_id ast.StmtId, s
 fn (mut c Cat) desugar_heap_fixed_array_init(mut code_ast ast.AST, stmt ast.DeclStmt, expr ast.PrefixExpr, right ast.ArrayInitExpr) []ast.StmtId {
 	pos := stmt.pos
 	scope_id := stmt.scope_id
-	tmp_ident := '${c_tmp_heap_prefix}${c.rewrite.heap_counter}'
+	tmp_ident := '${c_tmp_heap_prefix}${c.temp_id(code_ast)}'
 	c.rewrite.heap_counter++
 	mut result := []ast.StmtId{cap: 2}
 	result << ast_decl(mut code_ast, tmp_ident, expr.right, scope_id, pos)
@@ -2113,7 +2097,7 @@ fn (mut c Cat) desugar_heap_alloc_stmts(mut code_ast ast.AST, struct_ident strin
 			}
 		}
 	}
-	tmp_ident := '${c_tmp_heap_prefix}${c.rewrite.heap_counter}'
+	tmp_ident := '${c_tmp_heap_prefix}${c.temp_id(code_ast)}'
 	c.rewrite.heap_counter++
 	// Hanlde semi-magic `@allocator:` init field
 	mut user_alloc := ast.ExprId(ast.c_nothing)
@@ -2135,7 +2119,7 @@ fn (mut c Cat) desugar_heap_alloc_stmts(mut code_ast ast.AST, struct_ident strin
 				pos: pos
 			)
 		}
-		val_ident := '${c_tmp_heap_prefix}${c.rewrite.heap_counter}'
+		val_ident := '${c_tmp_heap_prefix}${c.temp_id(code_ast)}'
 		c.rewrite.heap_counter++
 		result << ast_decl(mut code_ast, val_ident, init, scope_id, pos)
 		c.upsert_var(scope_id, val_ident, ptr_type.with_refs(0)) or {
@@ -3029,8 +3013,7 @@ fn (mut c Cat) order_assign_write_backs(mut code_ast ast.AST, stmt_id ast.StmtId
 			out << after
 			return out
 		}
-		tmp_ident := '${c_tmp_assign_value_prefix}${c.rewrite.desugar_counter}'
-		c.rewrite.desugar_counter++
+		tmp_ident := '${c_tmp_assign_value_prefix}${c.temp_id(code_ast)}'
 		c.upsert_var(scope_id, tmp_ident, value_type) or { panic('(${@FILE_LINE}) ${err.msg()}') }
 		out << ast_decl(mut code_ast, tmp_ident, assign.right, scope_id, pos)
 		out << before
@@ -3075,8 +3058,7 @@ fn (mut c Cat) rewrite_method_receivers_body(mut code_ast ast.AST, body_stmt_id 
 
 		value_type := c.deferred_to_ref(inferred, key)
 		if value_type !is types.Void {
-			tmp_ident := '${c_tmp_branch_value_prefix}${c.rewrite.desugar_counter}'
-			c.rewrite.desugar_counter++
+			tmp_ident := '${c_tmp_branch_value_prefix}${c.temp_id(code_ast)}'
 			c.upsert_var(scope_id, tmp_ident, value_type) or {
 				panic('(${@FILE_LINE}) ${err.msg()}')
 			}
@@ -3354,8 +3336,7 @@ fn (mut c Cat) rewrite_method_call(mut code_ast ast.AST, expr_id ast.ExprId, exp
 
 		is_new_temp := tmp_ident == ''
 		if is_new_temp {
-			tmp_ident = '${c_tmp_method_recv_prefix}${c.rewrite.method_recv_counter}'
-			c.rewrite.method_recv_counter++
+			tmp_ident = '${c_tmp_method_recv_prefix}${c.temp_id(code_ast)}'
 			pre << ast_decl(mut code_ast, tmp_ident, arg0_id, stmt_scope_id, stmt_pos)
 			c.upsert_var(stmt_scope_id, tmp_ident, recv_type) or {
 				panic('(${@FILE_LINE}) ${@FN}: ${err.msg()}')

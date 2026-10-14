@@ -60,9 +60,6 @@ pub struct CatConfig {
 pub struct RewriteState {
 	in_passes              bool // `true` while `rewrite_ast_passes` (or the comptime passes) run
 	is_comptime_compile    bool
-	desugar_counter        int // counter to avoid collisions with e.g. temp vars written in array and map desugaring
-	heap_counter           int // counter to avoid collisions with temp vars written in heap struct init desugaring
-	defer_counter          int // counter to avoid collisions with the temp vars written in `defer` desugaring
 	in_allocator_bootstrap bool // inside a `@[w_allocator_bootstrap]` fn body (heap desugar)
 	cmp_rewritten          bool // a comparison was rewritten
 	cmp_user_ops_only      bool // `true` if inside the `cmp` module and rewrite only user operator methods
@@ -71,7 +68,6 @@ pub struct RewriteState {
 	map_base_sources       #[string]ast.ExprId // `<scope>.<__mbase temp>` -> copied member or index expr
 	method_recv_temps      #[string]string // receiver chain (`a.b.c`) -> temp var name
 	method_recv_share      bool // `true` = keep statement receiver temps
-	method_recv_counter    int // avoid colliding temp vars for method receiver rewrites
 }
 
 // MapElemTemp is the map read a `__mrd_*` / `x := m[k]` temp came from.
@@ -137,7 +133,7 @@ pub struct Cat {
 	baking_ast                 &ast.Ast = nil // module AST `bake_module_call_sites` is changing
 	comptime_only_strs         #[string]bool // throwaway `str()`
 	comptime_only_fns          #[string]bool // throwaway fn idents
-	comptime_for_view_counter  int
+	temp_ids                   #[string]int // key: AST scope id -> id of next temp ident
 	comptime_for_views_used    #[string]bool
 	comptime_rewritten_modules #[string]bool // module aliases rewritten for a comptime compile
 	const_checked_modules      #[string]bool // key: module key -> is checked by `check_const_readonly`
@@ -176,6 +172,7 @@ pub fn make(config CatConfig) Cat {
 		comptime_only_strs:         #[string]bool{@allocator: config.allocator}
 		comptime_stack:             []ComptimeState{@allocator: config.allocator}
 		comptime_only_fns:          #[string]bool{@allocator: config.allocator}
+		temp_ids:                   #[string]int{@allocator: config.allocator}
 		comptime_for_views_used:    #[string]bool{@allocator: config.allocator}
 		comptime_rewritten_modules: #[string]bool{@allocator: config.allocator}
 		const_checked_modules:      #[string]bool{@allocator: config.allocator}
@@ -232,6 +229,7 @@ pub fn (c &Cat) free() {
 	c.user_str_idents.free()
 	c.comptime_only_strs.free()
 	c.comptime_only_fns.free()
+	c.temp_ids.free()
 	c.comptime_for_views_used.free()
 	c.comptime_rewritten_modules.free()
 	c.const_checked_modules.free()
@@ -1230,6 +1228,13 @@ fn (c &Cat) solver_add_dep(caller_fqi string, callee_fqi string) {
 	deps << callee_fqi
 	c.facts.solver.add_once(caller_fqi, deps)
 	deps.free()
+}
+
+// temp_id returns the id of the next temp ident in `code_ast`. Temp idents are unique per AST.
+fn (c &Cat) temp_id(code_ast &ast.Ast) int {
+	id := c.temp_ids[code_ast.scope_id] or { 0 }
+	c.temp_ids[code_ast.scope_id] = id + 1
+	return id
 }
 
 // remove_asserts removes `assert` statements in `code_ast` with a `;` *except* for any in `_test.w` files.

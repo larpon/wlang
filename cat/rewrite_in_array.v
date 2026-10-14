@@ -255,8 +255,7 @@ fn (mut c Cat) make_array_exists_expr(mut code_ast ast.AST, expr_id ast.ExprId, 
 		stmts << c.extract_map_reads(mut code_ast, infix.left, array_scope)
 		elem_expr_s, elem_c_s := c.map_key_store(mut code_ast, infix.left, elem_c, array_scope,
 			pos)
-		k_ident := '__ahas_k_${c.rewrite.desugar_counter}'
-		c.rewrite.desugar_counter++
+		k_ident := '__ahas_k_${c.temp_id(code_ast)}'
 		stmts << ast_decl(mut code_ast, k_ident, elem_expr_s, array_scope, pos)
 		c.upsert_var(array_scope, k_ident, elem_c_s) or {
 			c.error_type(mut code_ast, err.msg(), pos: pos)

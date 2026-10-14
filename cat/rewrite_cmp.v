@@ -324,8 +324,7 @@ fn (mut c Cat) cmp_operand_ident(mut code_ast ast.AST, opnd ast.ExprId, t types.
 		return o.value
 	}
 	pos := o.pos_bug()
-	tmp := '${c_tmp_cmp_prefix}${c.rewrite.desugar_counter}'
-	c.rewrite.desugar_counter++
+	tmp := '${c_tmp_cmp_prefix}${c.temp_id(code_ast)}'
 	prefix << ast_decl(mut code_ast, tmp, opnd, scope_id, pos)
 	c.upsert_var(scope_id, tmp, t) or { c.error_type(mut code_ast, err.msg(), pos: pos) }
 	return tmp

@@ -85,8 +85,7 @@ fn (c &Cat) rewrite_assert(code_ast &ast.Ast, stmt_id ast.StmtId, config Rewrite
 				values << ast_literal(code_ast, .string, code_ast.own(f.expr(code_ast, operand).clone(al)), pos)
 				continue
 			}
-			tmp := c.facts.intern('${c_tmp_assert_prefix}${c.rewrite_state.desugar_counter}'@(al))
-			c.rewrite_state.desugar_counter++
+			tmp := c.facts.intern('${c_tmp_assert_prefix}${c.temp_id(code_ast)}'@(al))
 
 			operand_kind := code_ast.expr(operand).kind
 			body << if operand_kind == .call || operand_kind == .cast_expr {

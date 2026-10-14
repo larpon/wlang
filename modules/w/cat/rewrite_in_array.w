@@ -114,8 +114,7 @@ fn (c &Cat) make_array_exists_expr(code_ast &ast.Ast, expr_id ast.ExprId, infix 
 
 	move_stmts(stmts, c.extract_map_reads(code_ast, infix.data.infix.left, array_scope))
 	key_store := c.map_key_store(code_ast, infix.data.infix.left, elem_c, array_scope, pos)
-	k_ident := c.facts.intern('__ahas_k_${c.rewrite_state.desugar_counter}'@(c.allocator))
-	c.rewrite_state.desugar_counter++
+	k_ident := c.facts.intern('__ahas_k_${c.temp_id(code_ast)}'@(c.allocator))
 	stmts << ast_decl(code_ast, k_ident, key_store.expr, array_scope, pos)
 	c.upsert_var(array_scope, k_ident, key_store.tid) or { c.error_type(code_ast, err.msg(), pos: pos) }
 

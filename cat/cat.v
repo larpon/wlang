@@ -105,8 +105,8 @@ mut:
 	comptime_only_strs map[string]bool // key: receiver type ident
 	comptime_only_fns  map[string]bool // key: generated fn ident
 	//
-	comptime_for_view_counter int
-	comptime_for_views_used   map[string]bool
+	temp_ids                map[string]int // key: AST scope id -> id of next temp ident
+	comptime_for_views_used map[string]bool
 	//
 	comptime_rewritten_modules map[string]bool // key: module alias -> already rewritten during comptime (`$run`/`$if`) compile(s)
 	const_checked_modules      map[string]bool // key: module alias -> is checked by `check_const_readonly`
@@ -132,10 +132,7 @@ mut:
 	map_read_temps         map[string]string      // statement `m[k]` read -> temp var name
 	method_recv_temps      map[string]string      // receiver chain (`a.b.c`) -> temp var name
 	method_recv_share      bool                   // `true` = keep statement receiver temps
-	method_recv_counter    int                    // avoid colliding temp vars for method receiver rewrites
-	desugar_counter        int                    // counter to avoid collisions with e.g. temp vars written in array and map desugaring
-	heap_counter           int                    // counter to avoid collisions with temp vars written in heap struct init desugaring
-	defer_counter          int                    // counter to avoid collisions with the temp vars written in `defer` desugaring
+	heap_counter           int                    // number of heap struct init temps made
 	in_allocator_bootstrap bool                   // inside a `@[w_allocator_bootstrap]` fn body (heap desugar)
 	cmp_rewritten          bool                   // a comparison was rewritten
 	cmp_user_ops_only      bool                   // `true` if inside the `cmp` module and rewrite only user operator methods
@@ -212,6 +209,7 @@ pub fn (mut c Cat) free() {
 		c.checker.reported_same_named.free()
 		c.checker.declared.free()
 		c.user_str_idents.free()
+		c.temp_ids.free()
 		c.comptime_only_strs.free()
 		c.comptime_only_fns.free()
 		c.str_demanded.free()
@@ -470,6 +468,13 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 	$if trace_facts ? {
 		eprintln('${c.wtrace.indent('>')} cat ${@FN} done stages ${config.stages}')
 	}
+}
+
+// temp_id returns the id of the next temp ident in `code_ast`. Temp idents are unique per AST.
+fn (mut c Cat) temp_id(code_ast &ast.AST) int {
+	id := c.temp_ids[code_ast.scope_id]
+	c.temp_ids[code_ast.scope_id] = id + 1
+	return id
 }
 
 // remove_asserts removes `assert` statements in `code_ast` with a `;` *except* for any in `_test.w` files.

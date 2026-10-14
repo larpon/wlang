@@ -254,8 +254,7 @@ fn (c &Cat) extract_map_reads(code_ast &ast.Ast, expr_id ast.ExprId, scope_id st
 	}
 	expr := code_ast.expr(expr_id)
 	if expr.kind == .map_init {
-		tmp := c.facts.intern('__mlit_${c.rewrite_state.desugar_counter}'@(c.allocator))
-		c.rewrite_state.desugar_counter++
+		tmp := c.facts.intern('__mlit_${c.temp_id(code_ast)}'@(c.allocator))
 		move_stmts(stmts, c.make_map_init_stmts(code_ast, tmp, scope_id, expr.pos, expr))
 		code_ast.set_expr(expr_id, ast.Expr{
 			kind: .ident
@@ -286,8 +285,7 @@ fn (c &Cat) extract_map_reads(code_ast &ast.Ast, expr_id ast.ExprId, scope_id st
 					tmp = c.rewrite_state.map_read_temps[share_key]
 				}
 				if tmp == '' {
-					tmp = c.facts.intern('__mrd_${c.rewrite_state.desugar_counter}'@(c.allocator))
-					c.rewrite_state.desugar_counter++
+					tmp = c.facts.intern('__mrd_${c.temp_id(code_ast)}'@(c.allocator))
 					move_stmts(stmts, c.make_map_get_stmts(code_ast, tmp, idx, mtype))
 					if share_key != '' {
 						c.rewrite_state.map_read_temps[share_key] = tmp
@@ -637,8 +635,7 @@ fn (c &Cat) extract_logical_operand_map_reads(code_ast &ast.Ast, expr_id ast.Exp
 // for `||`) and returns the statements, the expression becomes `__mlog`. It frees `right_stmts`.
 fn (c &Cat) make_logical_operand_stmts(code_ast &ast.Ast, expr_id ast.ExprId, expr ast.Expr, right_stmts []ast.StmtId, scope_id string) []int {
 	pos := expr.pos
-	tmp := c.facts.intern('__mlog_${c.rewrite_state.desugar_counter}'@(c.allocator))
-	c.rewrite_state.desugar_counter++
+	tmp := c.facts.intern('__mlog_${c.temp_id(code_ast)}'@(c.allocator))
 	bool_tid := c.types_reg.add_primitive(.bool)
 	stmts := []ast.StmtId{cap: 2, @allocator: c.allocator}
 	stmts << ast_decl_typed(code_ast, tmp, expr.data.infix.left, bool_tid, scope_id, pos)
@@ -745,8 +742,7 @@ fn (c &Cat) normalize_map_index_base(code_ast &ast.Ast, stmts []ast.StmtId, expr
 	if rec.kind != .map_type {
 		return idx
 	}
-	tmp := c.facts.intern('__mbase_${c.rewrite_state.desugar_counter}'@(c.allocator))
-	c.rewrite_state.desugar_counter++
+	tmp := c.facts.intern('__mbase_${c.temp_id(code_ast)}'@(c.allocator))
 	key_c := c.infer.map_concrete(rec.data.mp.key_type, scope_id)
 	val_c := c.infer.map_concrete(rec.data.mp.value_type, scope_id)
 	base_tid := c.types_reg.add_map(key_c, val_c)
@@ -795,8 +791,7 @@ fn (c &Cat) extract_in_operand(code_ast &ast.Ast, stmts []ast.StmtId, expr_id as
 		return infix
 	}
 	move_stmts(stmts, c.extract_map_reads(code_ast, infix.data.infix.right, scope_id))
-	tmp := c.facts.intern('__in_rhs_${c.rewrite_state.desugar_counter}'@(c.allocator))
-	c.rewrite_state.desugar_counter++
+	tmp := c.facts.intern('__in_rhs_${c.temp_id(code_ast)}'@(c.allocator))
 	stmts << ast_decl_typed(code_ast, tmp, infix.data.infix.right, rt, scope_id, infix.pos)
 	c.upsert_var(scope_id, tmp, rt) or { c.error_type(code_ast, err.msg(), pos: infix.pos) }
 	new_infix := ast.Expr{
@@ -886,14 +881,12 @@ fn (c &Cat) make_map_set_pair(code_ast &ast.Ast, map_ident string, key_expr ast.
 
 	move_stmts(stmts, c.extract_map_reads(code_ast, key_expr, scope_id))
 	key_store := c.map_key_store(code_ast, key_expr, key_type, scope_id, pos)
-	k_ident := c.facts.intern('__mset_k_${c.rewrite_state.desugar_counter}'@(c.allocator))
-	c.rewrite_state.desugar_counter++
+	k_ident := c.facts.intern('__mset_k_${c.temp_id(code_ast)}'@(c.allocator))
 	stmts << ast_decl_typed(code_ast, k_ident, key_store.expr, key_store.tid, scope_id, pos)
 	c.upsert_var(scope_id, k_ident, key_store.tid) or { c.error_type(code_ast, err.msg(), pos: pos) }
 
 	move_stmts(stmts, c.extract_map_reads(code_ast, value_expr, scope_id))
-	v_ident := c.facts.intern('__mset_v_${c.rewrite_state.desugar_counter}'@(c.allocator))
-	c.rewrite_state.desugar_counter++
+	v_ident := c.facts.intern('__mset_v_${c.temp_id(code_ast)}'@(c.allocator))
 	stmts << ast_decl_typed(code_ast, v_ident, value_expr, value_type, scope_id, pos)
 	c.upsert_var(scope_id, v_ident, value_type) or { c.error_type(code_ast, err.msg(), pos: pos) }
 
@@ -1007,13 +1000,11 @@ fn (c &Cat) make_map_get_stmts(code_ast &ast.Ast, x_ident string, idx ast.Expr, 
 	}
 
 	key_store := c.map_key_store(code_ast, idx.data.index.right, key_c, scope_id, pos)
-	k_ident := c.facts.intern('__mget_k_${c.rewrite_state.desugar_counter}'@(c.allocator))
-	c.rewrite_state.desugar_counter++
+	k_ident := c.facts.intern('__mget_k_${c.temp_id(code_ast)}'@(c.allocator))
 	stmts << ast_decl_typed(code_ast, k_ident, key_store.expr, key_store.tid, scope_id, pos)
 	c.upsert_var(scope_id, k_ident, key_store.tid) or { c.error_type(code_ast, err.msg(), pos: pos) }
 
-	z_ident := c.facts.intern('__mget_z_${c.rewrite_state.desugar_counter}'@(c.allocator))
-	c.rewrite_state.desugar_counter++
+	z_ident := c.facts.intern('__mget_z_${c.temp_id(code_ast)}'@(c.allocator))
 	zexpr := c.make_type_default_expr(code_ast, val_c, scope_id)
 	if c.has_init_without_allocator(code_ast, zexpr) {
 		alloc_args := []ast.ExprId{cap: 1, @allocator: c.allocator}
@@ -1026,8 +1017,7 @@ fn (c &Cat) make_map_get_stmts(code_ast &ast.Ast, x_ident string, idx ast.Expr, 
 	stmts << ast_decl_typed(code_ast, z_ident, zexpr, val_c, scope_id, pos)
 	c.upsert_var(scope_id, z_ident, val_c) or { c.error_type(code_ast, err.msg(), pos: pos) }
 
-	r_ident := c.facts.intern('__mget_r_${c.rewrite_state.desugar_counter}'@(c.allocator))
-	c.rewrite_state.desugar_counter++
+	r_ident := c.facts.intern('__mget_r_${c.temp_id(code_ast)}'@(c.allocator))
 	get_args := []ast.ExprId{cap: 3, @allocator: c.allocator}
 	get_args << ast_addr_of(code_ast, ast_ident(code_ast, map_ident, scope_id, pos), pos)
 	get_args << ast_addr_of(code_ast, ast_ident(code_ast, k_ident, scope_id, pos), pos)
@@ -1117,8 +1107,7 @@ fn (c &Cat) make_map_delete_stmts(code_ast &ast.Ast, call ast.Expr, callee ast.E
 	key_expr := call.data.call.exprs[call.data.call.exprs.len - 1]
 	move_stmts(stmts, c.extract_map_reads(code_ast, key_expr, scope_id))
 	key_store := c.map_key_store(code_ast, key_expr, key_c, scope_id, pos)
-	k_ident := c.facts.intern('__mdel_k_${c.rewrite_state.desugar_counter}'@(c.allocator))
-	c.rewrite_state.desugar_counter++
+	k_ident := c.facts.intern('__mdel_k_${c.temp_id(code_ast)}'@(c.allocator))
 	stmts << ast_decl_typed(code_ast, k_ident, key_store.expr, key_store.tid, scope_id, pos)
 	c.upsert_var(scope_id, k_ident, key_store.tid) or { c.error_type(code_ast, err.msg(), pos: pos) }
 
@@ -1163,8 +1152,7 @@ fn (c &Cat) make_map_exists_expr(code_ast &ast.Ast, expr_id ast.ExprId, infix as
 
 	move_stmts(stmts, c.extract_map_reads(code_ast, infix.data.infix.left, map_scope))
 	key_store := c.map_key_store(code_ast, infix.data.infix.left, key_c, map_scope, pos)
-	k_ident := c.facts.intern('__mhas_k_${c.rewrite_state.desugar_counter}'@(c.allocator))
-	c.rewrite_state.desugar_counter++
+	k_ident := c.facts.intern('__mhas_k_${c.temp_id(code_ast)}'@(c.allocator))
 	stmts << ast_decl_typed(code_ast, k_ident, key_store.expr, key_store.tid, map_scope, pos)
 	c.upsert_var(map_scope, k_ident, key_store.tid) or { c.error_type(code_ast, err.msg(), pos: pos) }
 
@@ -1226,8 +1214,7 @@ fn (c &Cat) make_for_in_map_stmts(code_ast &ast.Ast, stmt ast.Stmt, mtype types.
 	move_stmts(stmts, c.extract_map_reads(code_ast, stmt.data.for_.cond, scope_id))
 
 	// __for_map_N := <iterable>
-	map_tmp := c.facts.intern('${c_tmp_for_map_prefix}${c.rewrite_state.desugar_counter}'@(c.allocator))
-	c.rewrite_state.desugar_counter++
+	map_tmp := c.facts.intern('${c_tmp_for_map_prefix}${c.temp_id(code_ast)}'@(c.allocator))
 	map_tid := c.types_reg.add_map(key_c, val_c)
 	stmts << ast_decl_typed(code_ast, map_tmp, stmt.data.for_.cond, map_tid, scope_id, pos)
 	c.upsert_var(scope_id, map_tmp, map_tid) or {
@@ -1235,8 +1222,7 @@ fn (c &Cat) make_for_in_map_stmts(code_ast &ast.Ast, stmt ast.Stmt, mtype types.
 	}
 
 	// __for_mlen_N := __map_kv_len(&__for_map_N)
-	mlen_tmp := c.facts.intern('${c_tmp_for_mlen_prefix}${c.rewrite_state.desugar_counter}'@(c.allocator))
-	c.rewrite_state.desugar_counter++
+	mlen_tmp := c.facts.intern('${c_tmp_for_mlen_prefix}${c.temp_id(code_ast)}'@(c.allocator))
 	len_args := []ast.ExprId{cap: 1, @allocator: c.allocator}
 	len_args << ast_addr_of(code_ast, ast_ident(code_ast, map_tmp, scope_id, pos), pos)
 	len_call := ast_fn_call(code_ast, w.c_builtin_map_kv_len_fn, len_args, scope_id, pos)
@@ -1245,8 +1231,7 @@ fn (c &Cat) make_for_in_map_stmts(code_ast &ast.Ast, stmt ast.Stmt, mtype types.
 		c.error_type(code_ast, err.msg(), pos: pos)
 	}
 
-	idx_ident := c.facts.intern('${c_tmp_for_midx_prefix}${c.rewrite_state.desugar_counter}'@(c.allocator))
-	c.rewrite_state.desugar_counter++
+	idx_ident := c.facts.intern('${c_tmp_for_midx_prefix}${c.temp_id(code_ast)}'@(c.allocator))
 	body_stmt := code_ast.stmt(stmt.data.for_.stmt_body)
 	original_body := []ast.StmtId{@allocator: c.allocator}
 	body_scope_id := scope_id
@@ -1358,8 +1343,7 @@ fn (c &Cat) check_for_in_map_idents(code_ast &ast.Ast, stmt ast.Stmt, pos w.Pos)
 // make_map_kv_bind_stmts generates `__p := <kv_fn>(&<map_tmp>, <idx>); <ident> := *(&T(__p))`.
 fn (c &Cat) make_map_kv_bind_stmts(code_ast &ast.Ast, ident string, kv_fn string, tmp_prefix string, map_tmp string, idx_ident string, bind_type types.TypeId, storage_type types.TypeId, scope_id string, pos w.Pos) []ast.StmtId {
 	stmts := []ast.StmtId{cap: 2, @allocator: c.allocator}
-	ptr_tmp := c.facts.intern('${tmp_prefix}${c.rewrite_state.desugar_counter}'@(c.allocator))
-	c.rewrite_state.desugar_counter++
+	ptr_tmp := c.facts.intern('${tmp_prefix}${c.temp_id(code_ast)}'@(c.allocator))
 	args := []ast.ExprId{cap: 2, @allocator: c.allocator}
 	args << ast_addr_of(code_ast, ast_ident(code_ast, map_tmp, scope_id, pos), pos)
 	args << ast_ident(code_ast, idx_ident, scope_id, pos)
@@ -1408,22 +1392,19 @@ fn (c &Cat) make_map_unwrap_if_stmts(code_ast &ast.Ast, if_expr_id ast.ExprId, i
 
 	// `__mif_k := k` *infront* of `if`
 	key_store := c.map_key_store(code_ast, idx.data.index.right, key_c, scope_id, pos)
-	k_ident := c.facts.intern('__mif_k_${c.rewrite_state.desugar_counter}'@(c.allocator))
-	c.rewrite_state.desugar_counter++
+	k_ident := c.facts.intern('__mif_k_${c.temp_id(code_ast)}'@(c.allocator))
 	stmts << ast_decl_typed(code_ast, k_ident, key_store.expr, key_store.tid, scope_id, pos)
 	c.upsert_var(scope_id, k_ident, key_store.tid) or { c.error_type(code_ast, err.msg(), pos: pos) }
 
 	// `v := *&V(__map_get(&m, &__mif_k, &__mif_z))` (at top of body)
 	body_stmts := []ast.StmtId{cap: body_stmt.data.block.body.len + 3, @allocator: c.allocator}
-	z_ident := c.facts.intern('__mif_z_${c.rewrite_state.desugar_counter}'@(c.allocator))
-	c.rewrite_state.desugar_counter++
+	z_ident := c.facts.intern('__mif_z_${c.temp_id(code_ast)}'@(c.allocator))
 	zexpr := c.make_type_default_expr(code_ast, val_c, body_scope)
 	c.extract_array_inits_from_expr(code_ast, body_stmts, zexpr, body_scope, bytecode.sizeof_value())
 	body_stmts << ast_decl_typed(code_ast, z_ident, zexpr, val_c, body_scope, pos)
 	c.upsert_var(body_scope, z_ident, val_c) or { c.error_type(code_ast, err.msg(), pos: pos) }
 
-	r_ident := c.facts.intern('__mif_r_${c.rewrite_state.desugar_counter}'@(c.allocator))
-	c.rewrite_state.desugar_counter++
+	r_ident := c.facts.intern('__mif_r_${c.temp_id(code_ast)}'@(c.allocator))
 	get_args := []ast.ExprId{cap: 3, @allocator: c.allocator}
 	get_args << ast_addr_of(code_ast, ast_ident(code_ast, map_ident, body_scope, pos), pos)
 	get_args << ast_addr_of(code_ast, ast_ident(code_ast, k_ident, body_scope, pos), pos)

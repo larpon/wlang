@@ -1026,8 +1026,7 @@ fn (mut c Cat) comptime_for_unroll(mut code_ast ast.AST, stmt ast.CompTimeStmt, 
 		if code_ast.stmt(copy_id) is ast.BlockStmt {
 			for mut v in values {
 				if v.is_array {
-					v.view = '${c_tmp_comptime_for_view_prefix}${c.comptime_for_view_counter}'
-					c.comptime_for_view_counter++
+					v.view = '${c_tmp_comptime_for_view_prefix}${c.temp_id(code_ast)}'
 				}
 			}
 		}

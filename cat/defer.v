@@ -276,9 +276,7 @@ fn (dw &DeferWalker) total_defers() int {
 }
 
 fn (mut dw DeferWalker) register_defer(mut code_ast ast.AST, stmt ast.DeferStmt, mut out []ast.StmtId) {
-	flag_ident := '${c_defer_flag_prefix}${dw.cat.rewrite.defer_counter}'
-
-	dw.cat.rewrite.defer_counter++
+	flag_ident := '${c_defer_flag_prefix}${dw.cat.temp_id(code_ast)}'
 	dw.cat.facts.stats.defer.defer_stmt--
 	dw.register_bool_var(flag_ident)
 
@@ -344,8 +342,7 @@ fn (mut dw DeferWalker) expand_return(mut code_ast ast.AST, stmt ast.ReturnStmt)
 			return_expr = ast_ident(mut code_ast, w.c_defer_returned_ident, dw.fn_scope_id,
 				stmt.pos)
 		} else {
-			tmp_ident := '${c_defer_ret_prefix}${dw.cat.rewrite.defer_counter}'
-			dw.cat.rewrite.defer_counter++
+			tmp_ident := '${c_defer_ret_prefix}${dw.cat.temp_id(code_ast)}'
 			dw.register_unknown_var(tmp_ident)
 			block_body << ast_decl(mut code_ast, tmp_ident, stmt.expr, dw.fn_scope_id,
 				stmt.pos)
@@ -359,8 +356,7 @@ fn (mut dw DeferWalker) expand_return(mut code_ast ast.AST, stmt ast.ReturnStmt)
 			// evaluate `msg` in `return error(msg)` before defer
 			call := rexpr as ast.CallExpr
 			if call.args.len > 0 {
-				tmp_ident := '${c_defer_ret_prefix}${dw.cat.rewrite.defer_counter}'
-				dw.cat.rewrite.defer_counter++
+				tmp_ident := '${c_defer_ret_prefix}${dw.cat.temp_id(code_ast)}'
 				mut scope := dw.cat.facts.scope(ScopeKey.from_id(dw.fn_scope_id))
 				scope.insert_var(tmp_ident, types.c_type_string) or {
 					panic('(${@FILE_LINE}) ${err.msg()}')
