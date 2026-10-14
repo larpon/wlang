@@ -222,7 +222,8 @@ fn (c &Cat) check_builtin_member_shadow(code_ast &ast.Ast, st ast.Stmt, scope_id
 				'is used internally for `arr[i] = val`'
 			} else if ident == w.c_builtin_array_method_pop {
 				'is used for resolving return types for the array element type'
-			} else if ident == w.c_builtin_array_method_clone {
+			} else if ident == w.c_builtin_array_method_clone || ident == w.c_builtin_array_method_slice_view
+				|| ident == w.c_builtin_array_method_slice_clone {
 				"returns receiver's *own* array type (needs CAT support)"
 			} else {
 				''

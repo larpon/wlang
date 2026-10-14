@@ -589,7 +589,8 @@ fn container_method_return_type(ident string, recv types.Type) ?types.Type {
 	if recv !is types.Array {
 		return none
 	}
-	if ident == w.c_builtin_array_method_clone {
+	if ident in [w.c_builtin_array_method_clone, w.c_builtin_array_method_slice_view,
+		w.c_builtin_array_method_slice_clone] {
 		return recv
 	}
 	if ident == w.c_builtin_array_method_pop {

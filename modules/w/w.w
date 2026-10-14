@@ -48,6 +48,8 @@ pub c_builtin_array_method_pop :: 'pop'
 pub c_builtin_array_method_clear :: 'clear'
 pub c_builtin_array_method_trim :: 'trim'
 pub c_builtin_array_method_clone :: 'clone'
+pub c_builtin_array_method_slice_view :: 'slice_view'
+pub c_builtin_array_method_slice_clone :: 'slice_clone'
 pub c_builtin_array_method_insert :: 'insert'
 pub c_builtin_array_method_delete :: 'delete'
 pub c_builtin_array_method_delete_many :: 'delete_many'
@@ -76,7 +78,7 @@ pub c_map_method_clone :: 'clone' // `m.clone()`
 // is_builtin_array_or_map_method returns `true` for a builtin `array`/`map` method name
 // NOTE: only ones with own desugar / receiver handling
 pub fn is_builtin_array_or_map_method(name string) bool {
-	return name == c_builtin_array_method_push || name == c_builtin_array_method_set || name == c_builtin_array_method_pop || name == c_builtin_array_method_clear || name == c_builtin_array_method_trim || name == c_builtin_array_method_clone || name == c_builtin_array_method_insert || name == c_builtin_array_method_delete || name == c_builtin_array_method_delete_many || name == c_builtin_array_method_free || name == c_builtin_array_method_ensure_cap
+	return name == c_builtin_array_method_push || name == c_builtin_array_method_set || name == c_builtin_array_method_pop || name == c_builtin_array_method_clear || name == c_builtin_array_method_trim || name == c_builtin_array_method_clone || name == c_builtin_array_method_slice_view || name == c_builtin_array_method_slice_clone || name == c_builtin_array_method_insert || name == c_builtin_array_method_delete || name == c_builtin_array_method_delete_many || name == c_builtin_array_method_free || name == c_builtin_array_method_ensure_cap
 }
 
 pub c_str_method :: 'str' // the magic `x.str(...)`

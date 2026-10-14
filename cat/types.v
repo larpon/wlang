@@ -1060,11 +1060,22 @@ fn (mut c Cat) register_fn_expr(mut code_ast ast.AST, stmt ast.DeclStmt, fn_expr
 	if fn_expr.is_method && receiver_base_ident.starts_with('[]') {
 		if member_kind := c.builtin_array_member_kind(stmt.ident, scope_key) {
 			detail := match stmt.ident {
-				w.c_builtin_array_method_push { 'is used internally for the `arr << val` operator' }
-				w.c_builtin_array_method_set { 'is used internally for `arr[i] = val`' }
-				w.c_builtin_array_method_pop { 'is used for resolving return types for the array element type' }
-				w.c_builtin_array_method_clone { "returns receiver's *own* array type (needs CAT support)" }
-				else { '' }
+				w.c_builtin_array_method_push {
+					'is used internally for the `arr << val` operator'
+				}
+				w.c_builtin_array_method_set {
+					'is used internally for `arr[i] = val`'
+				}
+				w.c_builtin_array_method_pop {
+					'is used for resolving return types for the array element type'
+				}
+				w.c_builtin_array_method_clone, w.c_builtin_array_method_slice_view,
+				w.c_builtin_array_method_slice_clone {
+					"returns receiver's *own* array type (needs CAT support)"
+				}
+				else {
+					''
+				}
 			}
 			c.error_type(mut code_ast, 'method "${stmt.ident}" on `${receiver_base_ident}` shadowing of builtin ${member_kind} `array.${stmt.ident}` is not allowed',
 				pos:     stmt.pos

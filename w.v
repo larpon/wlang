@@ -224,6 +224,8 @@ pub const c_builtin_array_method_pop = 'pop'
 pub const c_builtin_array_method_clear = 'clear'
 pub const c_builtin_array_method_trim = 'trim'
 pub const c_builtin_array_method_clone = 'clone'
+pub const c_builtin_array_method_slice_view = 'slice_view'
+pub const c_builtin_array_method_slice_clone = 'slice_clone'
 pub const c_builtin_array_method_insert = 'insert'
 pub const c_builtin_array_method_delete = 'delete'
 pub const c_builtin_array_method_delete_many = 'delete_many'
@@ -261,9 +263,10 @@ pub const c_map_method_clone = 'clone' // `m.clone()`
 pub fn is_builtin_array_or_map_method(name string) bool {
 	return name in [c_builtin_array_method_push, c_builtin_array_method_set,
 		c_builtin_array_method_pop, c_builtin_array_method_clear, c_builtin_array_method_trim,
-		c_builtin_array_method_clone, c_builtin_array_method_insert, c_builtin_array_method_delete,
-		c_builtin_array_method_delete_many, c_builtin_array_method_free,
-		c_builtin_array_method_ensure_cap]!
+		c_builtin_array_method_clone, c_builtin_array_method_slice_view,
+		c_builtin_array_method_slice_clone, c_builtin_array_method_insert,
+		c_builtin_array_method_delete, c_builtin_array_method_delete_many,
+		c_builtin_array_method_free, c_builtin_array_method_ensure_cap]!
 }
 
 // `key_kind` tag values passed to `__new_map` (see "builtin/map.w").

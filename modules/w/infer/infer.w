@@ -553,7 +553,8 @@ fn (c &Infer) container_method_return_type(ident string, recv types.TypeId) ?typ
 	if c.ts.kind_of(recv) != .array {
 		return none
 	}
-	if ident == w.c_builtin_array_method_clone {
+	if ident == w.c_builtin_array_method_clone || ident == w.c_builtin_array_method_slice_view
+		|| ident == w.c_builtin_array_method_slice_clone {
 		return recv
 	}
 	if ident == w.c_builtin_array_method_pop {

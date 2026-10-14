@@ -239,3 +239,30 @@ pub fn (a &array) clone(al mem.Allocator) array {
 	}
 	return res
 }
+
+// slice_view returns the elements between `from` and `to` (*excluding* `to`) of `a`.
+// NOTE: the returned data is a *view* ("borrowed") so it shares the memory of `a`.
+// TODO: make sure it is never mutated via `<<`/`insert` or `free()` ...
+// NOTE: needs compiler/CAT help for typing the return `[]T` (`cat/infer.v`) not as `array`...
+pub fn (a &array) slice_view(from int, to int) array {
+	if from < 0 || to < from || to > a.len {
+		// TODO: hide behind no-bounds-check
+		panic('array.slice_view: index out of range')
+	}
+	return array{
+		data:      if to > from { __array_get_unsafe(a, from) } else { nil }
+		len:       to - from
+		cap:       to - from
+		elem_size: a.elem_size
+		elem_type: a.elem_type
+		allocator: a.allocator
+	}
+}
+
+// slice_clone returns a clone of the elements between `from` and `to` (*excluding* `to`) of `a`.
+// The returned array is allocated via `al` or `context.@allocator`.
+// NOTE: needs compiler/CAT help for typing the return `[]T` (`cat/infer.v`) not as `array`...
+pub fn (a &array) slice_clone(from int, to int, al mem.Allocator) array {
+	view :: a.slice_view(from, to)
+	return view.clone(al)
+}
