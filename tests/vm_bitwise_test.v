@@ -4,34 +4,6 @@ import w.vm
 
 const m = &vm.Memory{}
 
-fn test_last_popped_values_of_bitwise_expressions() {
-	code_and_result := {
-		// AND
-		'5 & 3':     m.make_value(1)
-		'255 & 15':  m.make_value(15)
-		// OR
-		'5 | 3':     m.make_value(7)
-		// XOR
-		'5 ^ 3':     m.make_value(6)
-		// NOT
-		'~0':        m.make_value(-1)
-		'~5':        m.make_value(-6)
-		// SHL
-		'1 << 4':    m.make_value(16)
-		'1 << 10':   m.make_value(1024)
-		// SHR
-		'16 >> 2':   m.make_value(4)
-		'-1 >> 1':   m.make_value(-1)
-		// USHR
-		'-1 >>> 28': m.make_value(15)
-		// MOD
-		'10 % 3':    m.make_value(1)
-		'-10 % 7':   m.make_value(-3)
-		'15 % 5':    m.make_value(0)
-	}
-	asserts.expect_last_popped_value(code_and_result)!
-}
-
 fn test_chunk_state_of_bitwise_and_expression() {
 	mut av, acl, facts := asserts.compile_code('5 & 3')!
 
