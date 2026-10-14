@@ -17,6 +17,7 @@ import w.types
 // * CAT `$import`s `w.test` implicitly
 
 pub const c_test_file_suffix = '_test.w'
+pub const c_script_test_file_suffix = '_script_test.w'
 pub const c_test_import = 'w.test'
 pub const c_test_module = 'test'
 pub const c_test_ident = 'test' // `$test { ... }`
@@ -56,6 +57,21 @@ pub fn is_test_source(tokens []token.Token) bool {
 		}
 	}
 	return true
+}
+
+// has_test_fns returns `true` if `tokens` contains a `test_` fn.
+pub fn has_test_fns(tokens []token.Token) bool {
+	for i, tok in tokens {
+		if tok.kind != .key_fn {
+			continue
+		}
+		next := next_significant(tokens, i)
+		if next < tokens.len && tokens[next].kind == .ident
+			&& tokens[next].lexeme.starts_with('test_') {
+			return true
+		}
+	}
+	return false
 }
 
 fn next_significant(tokens []token.Token, i int) int {

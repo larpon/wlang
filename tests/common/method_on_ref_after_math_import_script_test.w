@@ -14,7 +14,5 @@ fn helper() {
 	assert r == 4
 }
 
-fn test_method_on_ref_after_math_import_script() {
-	helper()
-	assert math.pi > 3.0
-}
+helper()
+assert math.pi > 3.0

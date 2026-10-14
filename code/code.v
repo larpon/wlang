@@ -369,7 +369,15 @@ fn parse_mode(input w.Input, tokens []token.Token) !parser.Mode {
 		return .normal
 	}
 	if !parser.is_test_source(tokens) {
-		return error('${input.source}: a `${parser.c_test_file_suffix}` file must not declare `fn main`')
+		return error('${input.source}: a `${parser.c_test_file_suffix}` file must not contain `fn main`')
+	}
+	is_script := input.source.ends_with(parser.c_script_test_file_suffix)
+	has_test_fns := parser.has_test_fns(tokens)
+	if is_script && has_test_fns {
+		return error('${input.source}: a `${parser.c_script_test_file_suffix}` file must not contain `test_` fns')
+	}
+	if !is_script && !has_test_fns {
+		return error('${input.source}: a `${parser.c_test_file_suffix}` file without `test_` fns must be named `*${parser.c_script_test_file_suffix}`')
 	}
 	return .test
 }

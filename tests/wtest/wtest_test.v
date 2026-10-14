@@ -62,5 +62,25 @@ fn test_wlang_test_rejects_main() {
 	os.write_file(file, 'fn main() {\n\tassert 1 == 1\n}\n')!
 	res := os.execute('${os.quoted_path(w_bin)} test ${os.quoted_path(file)}')
 	assert res.exit_code == 1
-	assert res.output.contains('a `_test.w` file must not declare `fn main`')
+	assert res.output.contains('a `_test.w` file must not contain `fn main`')
+}
+
+fn test_wlang_test_enforces_script_test_naming() {
+	w_bin := build.w(name: 'w_for_wtest') or { panic(err) }
+	tmp := os.join_path(os.vtmp_dir(), 'wtest_script_naming')
+	os.mkdir_all(tmp)!
+	defer {
+		os.rmdir_all(tmp) or {}
+	}
+	script := os.join_path(tmp, 'plain_test.w')
+	os.write_file(script, 'assert 1 == 1\n')!
+	res := os.execute('${os.quoted_path(w_bin)} test ${os.quoted_path(script)}')
+	assert res.exit_code == 1
+	assert res.output.contains('a `_test.w` file without `test_` fns must be named `*_script_test.w`')
+
+	with_fns := os.join_path(tmp, 'fns_script_test.w')
+	os.write_file(with_fns, 'fn test_x() {\n\tassert 1 == 1\n}\n')!
+	res2 := os.execute('${os.quoted_path(w_bin)} test ${os.quoted_path(with_fns)}')
+	assert res2.exit_code == 1
+	assert res2.output.contains('a `_script_test.w` file must not contain `test_` fns')
 }
