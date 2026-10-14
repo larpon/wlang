@@ -60,7 +60,11 @@ pub fn fn_error(line int, msg string) {
 
 // assert_fail `eprint`s a failed `assert` (`src`), `left` and `right` are the operand values of a failed comparison.
 pub fn assert_fail(line int, fn_name string, src string, left string, right string, msg string) {
-	eprintln('${__test_file}:${line}: ✗ fn ${fn_name}'@temp)
+	if fn_name == '' {
+		eprintln('${__test_file}:${line}: ✗ script'@temp)
+	} else {
+		eprintln('${__test_file}:${line}: ✗ fn ${fn_name}'@temp)
+	}
 	eprintln('   > assert ${src}'@temp)
 	if left != '' || right != '' {
 		eprintln('     Left value: ${left}'@temp)

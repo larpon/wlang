@@ -363,13 +363,13 @@ pub fn run_from_stream(mut s iostream.IOStream, vm_config vm.Config) !(vm.Result
 	return res, v
 }
 
-// parse_mode returns `.test` for a `_test.w` file `input`, which needs `test_` fns and no `fn main`.
+// parse_mode returns `.test` for a `_test.w` file `input`.
 fn parse_mode(input w.Input, tokens []token.Token) !parser.Mode {
 	if input.type != .file || !parser.is_test_file(input.source) {
 		return .normal
 	}
 	if !parser.is_test_source(tokens) {
-		return error('${input.source}: a `${parser.c_test_file_suffix}` file needs at least one `test_` fn and no `fn main`')
+		return error('${input.source}: a `${parser.c_test_file_suffix}` file must not declare `fn main`')
 	}
 	return .test
 }

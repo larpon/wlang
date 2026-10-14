@@ -11,7 +11,8 @@ $import mem
 // See also: `w.test` module (`parser/assert.w`)
 //
 // * `$test { ... }` blocks are checked and then removed
-// * a special `main` for running the `test_` fns is constructed
+// * a special `main` for running the `test_` fns is constructed (unless if the `_test.w` is a script)
+// * a file with no `test_` fns is considered *a script test* (W script mode)
 // * CAT `$import`s `w.test` implicitly
 
 pub c_test_file_suffix :: '_test.w'
@@ -36,9 +37,8 @@ pub fn is_test_file(path string) bool {
 	return path.ends_with(c_test_file_suffix)
 }
 
-// is_test_source returns `true` if `tokens` declares a `test_` fn but no `fn main`.
+// is_test_source returns `true` if `tokens` contains no `fn main`.
 pub fn is_test_source(tokens []token.Token) bool {
-	has_test_fn := false
 	for i, tok in tokens {
 		if tok.kind != .key_fn {
 			continue
@@ -47,13 +47,11 @@ pub fn is_test_source(tokens []token.Token) bool {
 		if next >= tokens.len || tokens[next].kind != .ident {
 			continue
 		}
-		name := tokens[next].lexeme
-		if name == w.c_main_fn_ident {
+		if tokens[next].lexeme == w.c_main_fn_ident {
 			return false
 		}
-		has_test_fn = has_test_fn || name.starts_with('test_')
 	}
-	return has_test_fn
+	return true
 }
 
 fn next_significant(tokens []token.Token, i int) int {
@@ -95,8 +93,11 @@ fn (p &Parser) test_main() {
 	p.facts.code.is_test = true
 	p.dotted_idents[c_test_module] = true
 	pos := p.cur().pos
+	input := p.facts.get_input(pos.input_id) or { w.Input{} }
+	m := c_test_module
 	if p.test_file.fns.len == 0 {
-		p.record_error('(${@code.file}:${@code.line}) a test file needs at least one `test_` fn'@error, pos: pos)
+		start := p.parse_source_stmts('${m}.start(${test_quote(input.source, al)})'@(al), pos)
+		p.code_ast.body.insert(0, start[0])
 		return
 	}
 	has_errors := false
@@ -111,8 +112,6 @@ fn (p &Parser) test_main() {
 	if has_errors {
 		return
 	}
-	input := p.facts.get_input(pos.input_id) or { w.Input{} }
-	m := c_test_module
 	lines := []string{@allocator: al}
 	lines << 'fn main() {'
 	lines << '\t${m}.start(${test_quote(input.source, al)})'@(al)
@@ -191,7 +190,7 @@ fn (p &Parser) test_attributes_stmt(start_pos w.Pos) ast.StmtId {
 		})
 	}
 	if p.mode == .normal {
-		return p.error_stmt('(${@code.file}:${@code.line}) `\$test {}` is only allowed in a `_test.w` file with `test_` fns and no `fn main`'@error,
+		return p.error_stmt('(${@code.file}:${@code.line}) `\$test {}` is only allowed in a `_test.w` file without `fn main`'@error,
 			pos: start_pos
 		)
 	}

@@ -12,7 +12,8 @@ import w.types
 // See also: `w.test` module (`parser/assert.w`)
 //
 // * `$test { ... }` blocks are checked and then removed
-// * a special `main` for running the `test_` fns is constructed
+// * a special `main` for running the `test_` fns is constructed (unless if the `_test.w` is a script)
+// * a file with no `test_` fns is considered *a script test* (W script mode)
 // * CAT `$import`s `w.test` implicitly
 
 pub const c_test_file_suffix = '_test.w'
@@ -40,9 +41,8 @@ pub fn is_test_file(path string) bool {
 	return path.ends_with(c_test_file_suffix)
 }
 
-// is_test_source returns `true` if `tokens` declares a `test_` fn but no `fn main`.
+// is_test_source returns `true` if `tokens` contains no `fn main`.
 pub fn is_test_source(tokens []token.Token) bool {
-	mut has_test_fn := false
 	for i, tok in tokens {
 		if tok.kind != .key_fn {
 			continue
@@ -51,13 +51,11 @@ pub fn is_test_source(tokens []token.Token) bool {
 		if next >= tokens.len || tokens[next].kind != .ident {
 			continue
 		}
-		name := tokens[next].lexeme
-		if name == w.c_main_fn_ident {
+		if tokens[next].lexeme == w.c_main_fn_ident {
 			return false
 		}
-		has_test_fn = has_test_fn || name.starts_with('test_')
 	}
-	return has_test_fn
+	return true
 }
 
 fn next_significant(tokens []token.Token, i int) int {
@@ -102,8 +100,11 @@ fn (mut p Parser) test_main() {
 	p.facts.code.is_test = true
 	p.dotted_idents[c_test_module] = true
 	pos := p.cur().pos()
+	input := p.facts.get_input(pos.input_id) or { w.Input{} }
+	m := c_test_module
 	if p.test_file.fns.len == 0 {
-		p.error('(${@FILE_LINE}) a test file needs at least one `test_` fn', pos: pos)
+		p.ast.body.insert(0, p.parse_source_stmts('${m}.start(${test_quote(input.source)})',
+			pos))
 		return
 	}
 	for f in p.test_file.fns {
@@ -114,8 +115,6 @@ fn (mut p Parser) test_main() {
 	if p.errors.len > 0 {
 		return
 	}
-	input := p.facts.get_input(pos.input_id) or { w.Input{} }
-	m := c_test_module
 	mut src := 'fn main() {\n\t${m}.start(${test_quote(input.source)})\n'
 	if p.test_file.testsuite_begin {
 		src += '\ttestsuite_begin()\n'
@@ -188,7 +187,7 @@ fn (mut p Parser) test_attributes_stmt(start_pos w.Pos) ast.StmtId {
 			})
 		}
 		.normal {
-			return p.error_stmt('(${@FILE_LINE}) `\$test {}` is only allowed in a `_test.w` file with `test_` fns and no `fn main`',
+			return p.error_stmt('(${@FILE_LINE}) `\$test {}` is only allowed in a `_test.w` file without `fn main`',
 				pos: start_pos
 			)
 		}
