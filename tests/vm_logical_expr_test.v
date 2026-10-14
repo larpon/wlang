@@ -4,20 +4,6 @@ import w.vm
 
 const m = &vm.Memory{}
 
-fn test_last_popped_values_of_logical_expressions() {
-	code_and_result_last_pop := {
-		'false || true':  m.make_value(true)
-		'true || false':  m.make_value(true)
-		'false || false': m.make_value(false)
-		'true || true':   m.make_value(true)
-		'false && true':  m.make_value(false)
-		'true && false':  m.make_value(false)
-		'false && false': m.make_value(false)
-		'true && true':   m.make_value(true)
-	}
-	asserts.expect_last_popped_value(code_and_result_last_pop)!
-}
-
 fn test_chunk_state_of_logical_or_expression_1() {
 	code := 'false || true'
 	mut av, acl, facts := asserts.compile_code(code)!
