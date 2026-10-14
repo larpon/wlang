@@ -303,7 +303,7 @@ pub fn (m &Memory) value_add(l bytecode.Value, r bytecode.Value) bytecode.Value 
 		return m.value_add(r, l)
 	}
 	if l.is_float() || r.is_float() {
-		return bytecode.value_of(f64(bytecode.numeric_to_f64(l) + bytecode.numeric_to_f64(r)))
+		return bytecode.float_value(l, r, bytecode.numeric_to_f64(l) + bytecode.numeric_to_f64(r))
 	}
 	return match l.type {
 		.i8 { bytecode.value_of(i8(l.as_i8() + i8(bytecode.numeric_to_i64(r)))) }

@@ -1067,7 +1067,17 @@ fn require_numeric(l Value, r Value, op string) {
 }
 
 // The result of an arithmetic or bitwise operation takes the kind of the wider operand, or the left operand's kind
-// if both are as wide. A float operand on either side makes the result `f64`. A shift keeps the left operand's kind.
+// if both are equally wide. A float operand makes the result a float of the left operand's kind, or of the right operand's
+// kind if the left is not a float. Shifts keeps the left operand's kind.
+
+// float_value returns `x` as the float kind of `l`, or of `r` if `l` is not a float.
+pub fn float_value(l Value, r Value, x f64) Value {
+	t := if l.is_float() { l.type } else { r.type }
+	if t == .f32 {
+		return value_of(f32(x))
+	}
+	return value_of(x)
+}
 
 // result_type returns the kind of `l op r` for the integer operands `l` and `r`.
 pub fn result_type(l Value, r Value) ValueType {
@@ -1083,7 +1093,7 @@ pub fn (l Value) subtract(r Value) Value {
 	}
 	require_numeric(l, r, '-')
 	if l.is_float() || r.is_float() {
-		return value_of(numeric_to_f64(l) - numeric_to_f64(r))
+		return float_value(l, r, numeric_to_f64(l) - numeric_to_f64(r))
 	}
 	return narrow_i(result_type(l, r), numeric_to_i64(l) - numeric_to_i64(r))
 }
@@ -1091,7 +1101,7 @@ pub fn (l Value) subtract(r Value) Value {
 pub fn (l Value) multiply(r Value) Value {
 	require_numeric(l, r, '*')
 	if l.is_float() || r.is_float() {
-		return value_of(numeric_to_f64(l) * numeric_to_f64(r))
+		return float_value(l, r, numeric_to_f64(l) * numeric_to_f64(r))
 	}
 	return narrow_i(result_type(l, r), numeric_to_i64(l) * numeric_to_i64(r))
 }
@@ -1099,7 +1109,7 @@ pub fn (l Value) multiply(r Value) Value {
 pub fn (l Value) divide(r Value) Value {
 	require_numeric(l, r, '/')
 	if l.is_float() || r.is_float() {
-		return value_of(numeric_to_f64(l) / numeric_to_f64(r))
+		return float_value(l, r, numeric_to_f64(l) / numeric_to_f64(r))
 	}
 	t := result_type(l, r)
 	if t.is_unsigned() {

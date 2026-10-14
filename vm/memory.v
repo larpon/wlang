@@ -278,7 +278,7 @@ pub fn (m &Memory) value_add(l bc.Value, r bc.Value) bc.Value {
 		return m.value_add(r, l)
 	}
 	if l.is_float() || r.is_float() {
-		return bc.value_of(bc.numeric_to_f64(l) + bc.numeric_to_f64(r))
+		return bc.float_value(l, r, bc.numeric_to_f64(l) + bc.numeric_to_f64(r))
 	}
 	return match l.type {
 		.i8 { bc.value_of(l.as_i8() + i8(bc.numeric_to_i64(r))) }
