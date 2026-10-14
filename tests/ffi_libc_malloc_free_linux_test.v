@@ -1,0 +1,52 @@
+import os
+import w.asserts
+
+// get_vm_size_kb returns the process virtual memory size in KB from "/proc/self/status".
+// For mmap-backed allocations (> glibc's MMAP_THRESHOLD of ~128KB), this reflects malloc/free immediately
+// making it a reliable probe without threads or sleep.
+fn get_vm_size_kb() i64 {
+	content := os.read_file('/proc/self/status') or { return 0 }
+	for line in content.split('\n') {
+		if line.starts_with('VmSize:') {
+			parts := line.fields()
+			if parts.len >= 2 {
+				return parts[1].i64()
+			}
+		}
+	}
+	return 0
+}
+
+// test_ffi_libc_malloc_allocates_and_free_releases_virtual_memory verifies that:
+// 1. malloc actually increases process virtual memory (allocation works)
+// 2. free actually returns that virtual memory to the OS (free works)
+fn test_ffi_libc_malloc_allocates_and_free_releases_virtual_memory() {
+	$if linux {
+		// 256MB should be above glibc's MMAP_THRESHOLD (~128KB) so malloc uses mmap().
+		alloc_size := 256 * 1024 * 1024
+
+		vm_baseline := get_vm_size_kb()
+
+		// Use libc malloc directly. The allocation is intentionally not freed here.
+		asserts.interpret_code('
+			\$import mem
+			mem.malloc(${alloc_size})
+		')!
+
+		vm_after_malloc := get_vm_size_kb()
+		assert vm_after_malloc > vm_baseline + 200 * 1024, 'mem.malloc(256MB) did not increase process virtual memory as expected: before=${vm_baseline}KB after=${vm_after_malloc}KB'
+
+		// malloc then free via libc. Leaked 256MB from step 1 is the new baseline:
+		// VmSize stays near `vm_after_malloc` if free works, +256MB otherwise.
+		asserts.interpret_code('
+			\$import mem
+			heap_mem := mem.malloc(${alloc_size})
+			mem.free(heap_mem)
+		')!
+
+		vm_after_free := get_vm_size_kb()
+		tolerance := 96
+		// (tolerance covers V compile/runtime leaks/overhead and comptime allocations under `-gc none`)
+		assert vm_after_free < vm_after_malloc + tolerance * 1024, 'free did not return virtual memory to OS: before_free=${vm_after_malloc}KB after_free=${vm_after_free}KB'
+	}
+}
