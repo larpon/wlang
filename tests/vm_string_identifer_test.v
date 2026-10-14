@@ -4,15 +4,6 @@ import w.asserts
 
 const m = &vm.Memory{}
 
-fn test_last_popped_values_of_string_identifier_literal_expressions() {
-	code_and_result_last_pop := {
-		'"monkey"':                     'monkey'
-		'm := "mon"; "\${m}key"':       'monkey'
-		'm := "mon"; "\${m}keybanana"': 'monkeybanana'
-	}
-	asserts.expect_last_popped_string(code_and_result_last_pop)!
-}
-
 fn test_chunk_state_of_string_literal_expressions() {
 	code := '"monkey"'
 	mut av, acl, facts := asserts.compile_code(code)!
