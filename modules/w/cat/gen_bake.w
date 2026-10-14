@@ -177,7 +177,7 @@ fn (c &Cat) bake_call_receiver_ident(tid types.TypeId) string {
 }
 
 // collect_poly_templates extracts every top-level polymorphic fn/type declaration of `code_ast`
-// into `c.poly_templates`/`c.poly_types` and removes the original decls from its body. Safe to
+// into `c.decls.poly_templates`/`c.decls.poly_types` and removes the original decls from its body. Safe to
 // call repeatedly: extracted decls are gone from the body.
 fn (c &Cat) collect_poly_templates(code_ast &ast.Ast) {
 	$if @d.time_cat || @d.time_all {
@@ -202,14 +202,14 @@ fn (c &Cat) collect_poly_templates(code_ast &ast.Ast) {
 				} else {
 					c.facts.intern('${st.data.decl.scope_id}.${st.data.decl.ident}'@(c.allocator))
 				}
-				if fqi in c.poly_templates {
+				if fqi in c.decls.poly_templates {
 					c.cat_error(code_ast, 'polymorphic function "${st.data.decl.ident}" is declared more than once'@error, st.pos)
 					continue
 				}
 				t_ast := ast.new_ast(c.allocator)
 				t_ast.scope_id = code_ast.scope_id
 				decl_id := t_ast.copy_stmt_from(code_ast, sid)
-				c.poly_templates[fqi] = &PolyTemplate{
+				template := &PolyTemplate{
 					ident:       st.data.decl.ident
 					scope_id:    st.data.decl.scope_id
 					origin_id:   code_ast.scope_id
@@ -221,11 +221,7 @@ fn (c &Cat) collect_poly_templates(code_ast &ast.Ast) {
 					decl_id:     decl_id
 					baked:       #[string]string{@allocator: c.allocator}
 				}
-				c.poly_template_idents[st.data.decl.ident] = true
-				c.poly_template_idents[ve.data.fn_.value] = true
-				if ve.data.fn_.is_method {
-					c.has_method_poly_templates = true
-				}
+				c.add_poly_template(fqi, template, st.data.decl.ident, ve.data.fn_.value, ve.data.fn_.is_method)
 				c.comptime_delete_stmt(code_ast, sid)
 			}
 		} else if st.kind == .struct_decl && st.data.struct_decl.poly_params.len > 0 {
@@ -268,7 +264,7 @@ pub fn (c &Cat) bake_poly_calls(code_ast &ast.Ast) bool {
 			eprintln('${c.wtrace.indent('*')} cat bake_poly_calls took ${sw.elapsed().debug().all_after('ion: ')}')
 		}
 	}
-	if c.poly_templates.len == 0 && c.poly_types.len == 0 {
+	if c.decls.poly_templates.len == 0 && c.decls.poly_types.len == 0 {
 		return false
 	}
 	baked_any := false
@@ -426,7 +422,7 @@ fn (c &Cat) bake_module_call_sites(code_ast &ast.Ast, mk string, pending []Pendi
 fn (c &Cat) bake_find_template(code_ast &ast.Ast, call ast.Expr) ?string {
 	callee := code_ast.expr(call.data.call.left)
 	if callee.kind == .ident {
-		if callee.data.ident.value !in c.poly_template_idents {
+		if callee.data.ident.value !in c.decls.poly_template_idents {
 			return none
 		}
 		sid := if callee.data.ident.scope_id != '' {
@@ -436,7 +432,7 @@ fn (c &Cat) bake_find_template(code_ast &ast.Ast, call ast.Expr) ?string {
 		}
 		for {
 			probe := '${sid}.${callee.data.ident.value}' // scratch
-			if probe in c.poly_templates {
+			if probe in c.decls.poly_templates {
 				return c.bake_own_probe(probe)
 			}
 			context.@allocator.free(probe.str)
@@ -446,18 +442,18 @@ fn (c &Cat) bake_find_template(code_ast &ast.Ast, call ast.Expr) ?string {
 			sid = facts.parent_scope_id(sid)
 		}
 	} else if callee.kind == .member {
-		if callee.data.ident.value !in c.poly_template_idents {
+		if callee.data.ident.value !in c.decls.poly_template_idents {
 			return none
 		}
 		left := code_ast.expr(callee.data.ident.left)
 		if left.kind == .ident && c.facts.is_module_ident(left.data.ident.value) {
 			probe := '${w.c_global_ident}.${left.data.ident.value}.${callee.data.ident.value}' // scratch
-			if probe in c.poly_templates {
+			if probe in c.decls.poly_templates {
 				return c.bake_own_probe(probe)
 			}
 			context.@allocator.free(probe.str)
 		}
-		if !c.has_method_poly_templates {
+		if !c.decls.has_method_poly_templates {
 			return none
 		}
 		// method template `<expr>.<ident>()`
@@ -487,7 +483,7 @@ fn (c &Cat) bake_find_template(code_ast &ast.Ast, call ast.Expr) ?string {
 		}
 		for _, module in c.facts.modules {
 			probe := '${module.code_ast.scope_id}.\$.${callee.data.ident.value}' // scratch
-			if tmpl := c.poly_templates[probe] {
+			if tmpl := c.decls.poly_templates[probe] {
 				if tmpl.is_method && tmpl.is_pub && c.bake_receiver_matches(code_ast, call, probe) {
 					return c.bake_own_probe(probe)
 				}
@@ -513,14 +509,14 @@ fn (c &Cat) bake_receiver_takes_module_template(recv_tid types.TypeId, scope_id 
 
 fn (c &Cat) bake_probe_method_template(code_ast &ast.Ast, call ast.Expr, callee ast.Expr, scope_id string, recv_ident string) ?string {
 	probe := '${scope_id}.${recv_ident}.${callee.data.ident.value}' // scratch
-	if tmpl := c.poly_templates[probe] {
+	if tmpl := c.decls.poly_templates[probe] {
 		if tmpl.is_method && c.bake_receiver_matches(code_ast, call, probe) {
 			return c.bake_own_probe(probe)
 		}
 	}
 	context.@allocator.free(probe.str)
 	dollar := '${scope_id}.\$.${callee.data.ident.value}' // scratch
-	if tmpl := c.poly_templates[dollar] {
+	if tmpl := c.decls.poly_templates[dollar] {
 		if tmpl.is_method && c.bake_receiver_matches(code_ast, call, dollar) {
 			return c.bake_own_probe(dollar)
 		}
@@ -545,7 +541,7 @@ fn (c &Cat) bake_call_receiver_type(code_ast &ast.Ast, call ast.Expr, callee ast
 // bake_receiver_matches returns `true` if `call`'s receiver type binds the template's
 // receiver parameter.
 fn (c &Cat) bake_receiver_matches(code_ast &ast.Ast, call ast.Expr, fqi string) bool {
-	tmpl := c.poly_templates[fqi] or { return false }
+	tmpl := c.decls.poly_templates[fqi] or { return false }
 	fe := tmpl.src.expr(tmpl.src.stmt(tmpl.decl_id).data.decl.value)
 	if fe.data.fn_.params.len == 0 {
 		return false
@@ -674,7 +670,7 @@ fn (c &Cat) bake_register_binding_type(bound types.TypeId, scope_id string, tmpl
 // Returns `true` if it rewrote the call (errors are recorded on `code_ast.errors`).
 fn (c &Cat) bake_call_site(code_ast &ast.Ast, call_id ast.ExprId, call ast.Expr, pending []PendingModify) bool {
 	fqi := c.bake_find_template(code_ast, call) or { return false }
-	tmpl := c.poly_templates[fqi] or { return false }
+	tmpl := c.decls.poly_templates[fqi] or { return false }
 	fe := tmpl.src.expr(tmpl.src.stmt(tmpl.decl_id).data.decl.value)
 	scope_id := if call.data.call.scope_id != '' {
 		call.data.call.scope_id

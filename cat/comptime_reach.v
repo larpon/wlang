@@ -141,8 +141,8 @@ fn (c &Cat) comptime_reach_enqueue(index ReachIndex, refs ReachRefs, mut rq Reac
 
 // comptime_reach_poly walks `ident` of every polymorphic template, to figure out what should actually be baked for a specific `$run`.
 fn (c &Cat) comptime_reach_poly(index ReachIndex, ident string, mut rq ReachQueue) {
-	if ident in c.poly_template_idents {
-		for fqi, tmpl in c.poly_templates {
+	if ident in c.decls.poly_template_idents {
+		for fqi, tmpl in c.decls.poly_templates {
 			if tmpl.ident != ident || fqi in rq.visited_poly {
 				continue
 			}
@@ -152,7 +152,7 @@ fn (c &Cat) comptime_reach_poly(index ReachIndex, ident string, mut rq ReachQueu
 			c.comptime_reach_enqueue(index, refs, mut rq)
 		}
 	}
-	for fqi, pt in c.poly_types {
+	for fqi, pt in c.decls.poly_types {
 		if pt.ident != ident || fqi in rq.visited_poly {
 			continue
 		}

@@ -360,7 +360,7 @@ fn (c &Cat) typeinfo_from_struct_decl(code_ast &ast.Ast, stmt ast.Stmt, fields [
 	vis << sd.ident
 	kind := if sd.is_union { w.c_typeinfo_kind_union } else { w.c_typeinfo_kind_struct }
 	ti := c.tinfo_new(kind, sd.ident, 0, 1)
-	ti.has_eq = c.user_op_idents[sd.ident][w.c_op_eq]
+	ti.has_eq = c.decls.user_op_idents[sd.ident][w.c_op_eq]
 	ti.attributes = c.typeinfo_attr_strings(code_ast, sd.attributes)
 	ti.decl_ast_scope_id = code_ast.scope_id
 	offset := 0
@@ -453,7 +453,7 @@ fn (c &Cat) typeinfo_from_poly_instance(code_ast &ast.Ast, tid types.TypeId, vis
 	fqi := c.bake_find_poly_type(rec.data.named.ident, key) or {
 		return error('unknown polymorphic type "${rec.data.named.ident}"'@error)
 	}
-	template := c.poly_types[fqi]
+	template := c.decls.poly_types[fqi]
 	if template.poly_params.len != rec.data.named.poly_args.len {
 		return error('polymorphic type "${rec.data.named.ident}" expects ${template.poly_params.len} type argument(s), got ${rec.data.named.poly_args.len}'@error)
 	}

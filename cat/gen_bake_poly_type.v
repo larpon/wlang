@@ -32,7 +32,7 @@ pub mut:
 
 fn (mut c Cat) extract_poly_type(mut code_ast ast.AST, stmt_id ast.StmtId, ident string, scope_id string, is_pub bool, is_union bool, is_enum bool, poly_params []ast.PolyParamDecl, body_index int) {
 	fqi := '${scope_id}.${ident}'
-	if fqi in c.poly_types {
+	if fqi in c.decls.poly_types {
 		code_ast.errors << w.make_error(.cat, 'polymorphic type "${ident}" is declared more than once',
 			pos: code_ast.stmt(stmt_id).pos
 		)
@@ -54,7 +54,7 @@ fn (mut c Cat) extract_poly_type(mut code_ast ast.AST, stmt_id ast.StmtId, ident
 		copied.fields = fields
 		t_ast.set_stmt(decl_id, copied)
 	}
-	c.poly_types[fqi] = PolyType{
+	c.add_poly_type(fqi, PolyType{
 		ident:       ident
 		scope_id:    scope_id
 		origin_id:   code_ast.scope_id
@@ -65,12 +65,12 @@ fn (mut c Cat) extract_poly_type(mut code_ast ast.AST, stmt_id ast.StmtId, ident
 		poly_params: poly_params
 		src:         t_ast
 		decl_id:     decl_id
-	}
+	})
 	c.comptime_delete_stmt(mut code_ast, stmt_id)
 }
 
 fn (mut c Cat) bake_poly_types(mut code_ast ast.AST) !bool {
-	if c.poly_types.len == 0 {
+	if c.decls.poly_types.len == 0 {
 		return false
 	}
 	// TODO: for all these exors/stmts loops it could be an idea to insert skip logic? To avoid the function call(s)?
@@ -118,7 +118,7 @@ fn (mut c Cat) bake_poly_type_init(mut code_ast ast.AST, id ast.ExprId, init ast
 	mut new_init := code_ast.expr(id) as ast.UnionOrStructInitExpr
 	new_init.type_ident = mangled
 	new_init.poly_args = []
-	new_init.origin_scope_id = c.poly_types[fqi].scope_id
+	new_init.origin_scope_id = c.decls.poly_types[fqi].scope_id
 	code_ast.set_expr(id, new_init)
 	return true
 }
@@ -284,7 +284,7 @@ fn (mut c Cat) bake_type_or_defer(mut code_ast ast.AST, t types.Type, pos w.Pos,
 				return t, true
 			}
 			return types.Type(types.Deferred{
-				scope_id: c.poly_types[fqi].scope_id
+				scope_id: c.decls.poly_types[fqi].scope_id
 				ident:    mangled
 				refs:     t.refs
 			}), false
@@ -438,7 +438,7 @@ fn (c &Cat) bake_find_poly_type(t types.Deferred, key ScopeKey) ?string {
 	mut k := if t.scope_id != '' { ScopeKey.from_id(t.scope_id) } else { key }
 	for {
 		probe := '${k.id()}.${t.ident}'
-		if probe in c.poly_types {
+		if probe in c.decls.poly_types {
 			return probe
 		}
 		if k.components() == 0 {
@@ -451,7 +451,7 @@ fn (c &Cat) bake_find_poly_type(t types.Deferred, key ScopeKey) ?string {
 
 // bake_poly_type returns the instance ident of template `fqi` with `raw_args`, or `''` if a module.
 fn (mut c Cat) bake_poly_type(mut code_ast ast.AST, fqi string, raw_args []types.Type, pos w.Pos, key ScopeKey) !string {
-	agg := c.poly_types[fqi] or { return error('unknown polymorphic type "${fqi}"') }
+	agg := c.decls.poly_types[fqi] or { return error('unknown polymorphic type "${fqi}"') }
 	if agg.poly_params.len != raw_args.len {
 		return error('polymorphic type "${agg.ident}" expects ${agg.poly_params.len} type argument(s), got ${raw_args.len}')
 	}
@@ -492,7 +492,7 @@ fn (mut c Cat) bake_poly_type(mut code_ast ast.AST, fqi string, raw_args []types
 	// Cache BEFORE baking fields :)
 	mut mut_agg := agg
 	mut_agg.baked[mangled] = mangled
-	c.poly_types[fqi] = mut_agg
+	c.decls.poly_types[fqi] = mut_agg
 	c.poly_instances[mangled] = PolyInstance{
 		template_ident: agg.ident
 		scope_id:       agg.scope_id
@@ -507,11 +507,11 @@ fn (mut c Cat) bake_poly_type(mut code_ast ast.AST, fqi string, raw_args []types
 			// instances baked into another module's AST here is lost on merge.
 			// See also `bake_call_site`.
 			// Undo the cache entry and let the program level bake it *sigh* what a fucking mess.
-			mut undo_agg := c.poly_types[fqi] or {
+			mut undo_agg := c.decls.poly_types[fqi] or {
 				return error('unknown polymorphic type "${fqi}"')
 			}
 			undo_agg.baked.delete(mangled)
-			c.poly_types[fqi] = undo_agg
+			c.decls.poly_types[fqi] = undo_agg
 			c.poly_instances.delete(mangled)
 			c.bake_module_pending = true
 			return ''

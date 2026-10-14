@@ -61,40 +61,35 @@ pub mut:
 pub struct Cat {
 	Infer
 mut:
-	wtrace                    w.Trace
-	comptime_calls            u16
-	comptime_stack            []ComptimeState
-	module_solver             dag.Solver // accumulates imports for cycle detection. Not saved/restored in ComptimeState intentionally.
-	pre_parsed                map[string]PreParsedFile
-	import_errors             []w.WError // module `comptime_import` import errors
-	checker                   Checker
-	eval                      ComptimeEval
-	layout                    target.DataLayout
-	env                       &w.BuildEnv // shared with `facts`
-	comptime_backend          w.Backend
-	comptime_cc               string
-	comptime_exec_results     &ComptimeExecResults = unsafe { nil }
-	reachable                 map[string]bool            // key: decl `<scope_id>.<ident>` -> reachable from a root (reference tracking)
-	const_keys                map[string]bool            // key: decl `<scope_id>.<ident>` -> is a constant (reference tracking)
-	const_scopes              map[string]bool            // scope ids declaring at least one constant
-	dep_locals                map[string]bool            // key: fn param/local ident -> ignored as top-level dep (reference tracking)
-	user_str_idents           map[string]bool            // key: receiver type ident -> magic `str` method defined in user code
-	user_op_idents            map[string]map[string]bool // key: receiver type ident -> operator lexeme -> user operator method defined
-	str_demanded              map[string]bool            // key: type ident -> module `str()` is generated for key
-	pub_decls                 map[string]bool            // key: decl `<scope_id>.<ident>` -> is_pub (`$foreign` always `false`)
-	alias_exposable           map[string]bool            // key: `<scope_id>.<ident>` of a type allowed to be aliased via `pub alias`
-	alias_exposed             map[string]string          // key: `<scope_id>.<ident>` -> `pub alias` exposing it
-	pub_scanned               map[string]bool            // key: module scope_id -> top level decls already scanned
-	op_method_decls           map[string]w.Pos           // key: `<scope_id>.<Type>.<operator>` -> first decl position
-	shadow_methods            map[string]bool            // key: `<scope_id>.<Alias>.<method>` -> registered with `@[shadow]`
-	poly_templates            map[string]PolyTemplate    // key: template decl `<scope_id>.<ident>` -> extracted `$T` fn template
-	poly_template_idents      map[string]bool            // key: template fn ident -> `$T` template with that fn ident exists
-	automagic_str_input_ids   map[w.InputId]bool
-	has_method_poly_templates bool                    // some `$T` template is a method
-	typeof_late               bool                    // `$typeof(<value>)`
-	typeof_deferred           map[int]bool            // `$typeof(...)`
-	poly_types                map[string]PolyType     // key: decl `<scope_id>.<ident>` -> extracted `.<...>` struct/union/enum template
-	poly_instances            map[string]PolyInstance // key: (mangled) instance ident (e.g. `Box_int`) -> its template fqi + args
+	wtrace                  w.Trace
+	comptime_calls          u16
+	comptime_stack          []ComptimeState
+	module_solver           dag.Solver // accumulates imports for cycle detection. Not saved/restored in ComptimeState intentionally.
+	pre_parsed              map[string]PreParsedFile
+	import_errors           []w.WError // module `comptime_import` import errors
+	checker                 Checker
+	eval                    ComptimeEval
+	layout                  target.DataLayout
+	env                     &w.BuildEnv // shared with `facts`
+	comptime_backend        w.Backend
+	comptime_cc             string
+	comptime_exec_results   &ComptimeExecResults = unsafe { nil }
+	reachable               map[string]bool   // key: decl `<scope_id>.<ident>` -> reachable from a root (reference tracking)
+	const_keys              map[string]bool   // key: decl `<scope_id>.<ident>` -> is a constant (reference tracking)
+	const_scopes            map[string]bool   // scope ids declaring at least one constant
+	dep_locals              map[string]bool   // key: fn param/local ident -> ignored as top-level dep (reference tracking)
+	user_str_idents         map[string]bool   // key: receiver type ident -> magic `str` method defined in user code
+	str_demanded            map[string]bool   // key: type ident -> module `str()` is generated for key
+	pub_decls               map[string]bool   // key: decl `<scope_id>.<ident>` -> is_pub (`$foreign` always `false`)
+	alias_exposable         map[string]bool   // key: `<scope_id>.<ident>` of a type allowed to be aliased via `pub alias`
+	alias_exposed           map[string]string // key: `<scope_id>.<ident>` -> `pub alias` exposing it
+	pub_scanned             map[string]bool   // key: module scope_id -> top level decls already scanned
+	automagic_str_input_ids map[w.InputId]bool
+	typeof_late             bool         // `$typeof(<value>)`
+	typeof_deferred         map[int]bool // `$typeof(...)`
+	decls                   Decls
+	importing               []&ModuleResult         // the imports being finalized, innermost last
+	poly_instances          map[string]PolyInstance // key: (mangled) instance ident (e.g. `Box_int`) -> its template fqi + args
 	//
 	bake_deferrals      int // calls bake pass skipped over
 	bake_deferred_error string
@@ -216,24 +211,9 @@ pub fn (mut c Cat) free() {
 		c.comptime_rewritten_modules.free()
 		c.const_checked_modules.free()
 		c.const_errors.free()
-		for _, mut operators in c.user_op_idents {
-			operators.free()
-		}
-		c.user_op_idents.free()
 		c.pub_decls.free()
 		c.pub_scanned.free()
-		c.op_method_decls.free()
-		for _, mut template in c.poly_templates {
-			template.baked.free()
-			template.src.free()
-		}
-		c.poly_templates.free()
-		for _, mut poly_type in c.poly_types {
-			poly_type.baked.free()
-			poly_type.poly_params.free()
-			poly_type.src.free()
-		}
-		c.poly_types.free()
+		c.importing.free()
 		for _, mut instance in c.poly_instances {
 			instance.args.free()
 		}
@@ -245,6 +225,7 @@ pub fn (mut c Cat) free() {
 		// NOTE: `pre_parsed` values hold ASTs and `&Facts` shared with `facts.modules`, only the map itself is ours
 		c.pre_parsed.free()
 	}
+	c.decls.free()
 	c.module_solver.free()
 }
 

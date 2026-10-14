@@ -265,7 +265,7 @@ fn (mut c Cat) rewrite_cmp_infix(mut code_ast ast.AST, expr_id ast.ExprId, expr 
 		}
 	}
 	type_ident := resolved.ident(ptr: false)
-	if c.user_op_idents[type_ident][op] {
+	if c.decls.user_op_idents[type_ident][op] {
 		recv_ident := c.cmp_operand_ident(mut code_ast, expr.left, resolved, scope_id, mut
 			prefix)
 		arg_ident := c.cmp_operand_ident(mut code_ast, expr.right, resolved, scope_id, mut

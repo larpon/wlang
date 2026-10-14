@@ -942,7 +942,7 @@ fn (mut c Cat) check_alias_method_shadow(mut code_ast ast.AST, stmt ast.DeclStmt
 		wrapped_scope := c.facts.find_scope(ScopeKey.from_id(wrapped_scope_id)) or { return false }
 		if _ := wrapped_scope.find(stmt.ident) {
 			if has_shadow_attr {
-				c.shadow_methods['${type_scope.name}.${receiver_ident}.${stmt.ident}'] = true
+				c.add_shadow_method('${type_scope.name}.${receiver_ident}.${stmt.ident}')
 				return false
 			}
 			code_ast.errors << w.make_error(.cat, 'method `${stmt.ident}` on alias `${receiver_ident}` shadows method `${wrapped_ident}.${stmt.ident}`. Shadowing is not allowed',
@@ -981,7 +981,7 @@ fn (mut c Cat) check_alias_method_shadow(mut code_ast ast.AST, stmt ast.DeclStmt
 				continue
 			}
 			alias_method_scope_id := '${scope.name}.${alias_t.ident}'
-			if '${alias_method_scope_id}.${stmt.ident}' in c.shadow_methods {
+			if '${alias_method_scope_id}.${stmt.ident}' in c.decls.shadow_methods {
 				continue
 			}
 			alias_method_scope := c.facts.find_scope(ScopeKey.from_id(alias_method_scope_id)) or {
@@ -1004,7 +1004,7 @@ fn (mut c Cat) check_alias_method_shadow(mut code_ast ast.AST, stmt ast.DeclStmt
 // check_op_method checks signatures and duplicate operator ("overload") methods (for `==`, `!=`, `<`, `<=`, `>`, `>=`).
 fn (mut c Cat) check_op_method(mut code_ast ast.AST, stmt ast.DeclStmt, fn_expr ast.FnExpr, target_scope_key ScopeKey, receiver_base_ident string) bool {
 	op_key := '${target_scope_key.id()}.${stmt.ident}'
-	if first_pos := c.op_method_decls[op_key] {
+	if first_pos := c.decls.op_method_decls[op_key] {
 		if first_pos != stmt.pos {
 			c.error_type(mut code_ast, 'duplicate operator method `${stmt.ident}` for `${receiver_base_ident}`',
 				pos:     stmt.pos
@@ -1015,7 +1015,7 @@ fn (mut c Cat) check_op_method(mut code_ast ast.AST, stmt ast.DeclStmt, fn_expr 
 			return false
 		}
 	} else {
-		c.op_method_decls[op_key] = stmt.pos
+		c.add_op_method_decl(op_key, stmt.pos)
 	}
 	receiver_type := fn_expr.params[0].type
 	mut sig_ok := fn_expr.params.len == 2 && receiver_type.refs() == 1
@@ -2030,7 +2030,7 @@ fn (c &Cat) find_poly_template_fn_type(ident string, key ScopeKey) ?types.FnType
 	mut k := key
 	for {
 		probe := '${k.id()}.${ident}'
-		if tmpl := c.poly_templates[probe] {
+		if tmpl := c.decls.poly_templates[probe] {
 			return c.poly_template_fn_type(tmpl)
 		}
 		if k.components() == 0 {

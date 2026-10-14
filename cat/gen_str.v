@@ -735,7 +735,7 @@ fn (mut c Cat) collect_str_demanded(code_ast &ast.AST) map[string]bool {
 	}
 	c.collect_str_demand(code_ast, true, mut demanded)
 
-	for _, tmpl in c.poly_templates {
+	for _, tmpl in c.decls.poly_templates {
 		if !tmpl.demands_str {
 			continue
 		}

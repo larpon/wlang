@@ -1287,12 +1287,12 @@ fn (c &Cat) scan_module_access(module_ast &ast.Ast) {
 		c.scan_access_modifiers(module_ast, stmt_id, mod_scope)
 	}
 	// the polymorphic templates are out of the body (`collect_poly_templates`)
-	for _, tmpl in c.poly_templates {
+	for _, tmpl in c.decls.poly_templates {
 		if tmpl.scope_id == mod_scope && !tmpl.is_method {
 			c.pub_decls[c.facts.intern('${mod_scope}.${tmpl.ident}'@(c.allocator))] = tmpl.is_pub
 		}
 	}
-	for _, pt in c.poly_types {
+	for _, pt in c.decls.poly_types {
 		if pt.scope_id == mod_scope {
 			c.pub_decls[c.facts.intern('${mod_scope}.${pt.ident}'@(c.allocator))] = pt.is_pub
 		}

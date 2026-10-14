@@ -181,7 +181,7 @@ fn (mut c Cat) rewrite_cmp_in_array(mut code_ast ast.AST, expr_id ast.ExprId, in
 	if rresolved !is types.Array {
 		return
 	}
-	if resolved is types.Union && !c.user_op_idents[resolved.ident()]['=='] {
+	if resolved is types.Union && !c.decls.user_op_idents[resolved.ident()]['=='] {
 		c.error_type(mut code_ast, '`${infix.operator.lexeme}` on an array of unions needs `fn (a &${resolved.ident()}) == (b &${resolved.ident()}) bool`',
 			pos: pos
 		)

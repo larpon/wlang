@@ -51,6 +51,6 @@ fn (c &Cat) collect_user_op_methods_in(decl_ast &ast.Ast, body []ast.StmtId) {
 			continue
 		}
 		type_ident := c.types_reg.bare_ident(value.data.fn_.params[0].tid)
-		c.user_op_idents[type_ident][stmt.data.decl.ident] = true
+		c.add_user_op(type_ident, stmt.data.decl.ident)
 	}
 }

@@ -216,7 +216,7 @@ fn (c &Cat) enum_field_candidates(field string) string {
 // is_poly_type_template returns `true` if `ident` in `scope_id` is a `.<$T>` type template.
 fn (c &Cat) is_poly_type_template(ident string, scope_id string) bool {
 	fqi := '${scope_id}.${ident}' // scratch
-	found := fqi in c.poly_types
+	found := fqi in c.decls.poly_types
 	context.@allocator.free(fqi.str)
 	return found
 }
@@ -2964,7 +2964,7 @@ fn (c &Cat) make_type_default_expr(code_ast &ast.Ast, tid types.TypeId, scope_id
 			// unbaked polymorphic instance?
 			lookup := if named.scope_id != '' { named.scope_id } else { scope_id }
 			if fqi := c.bake_find_poly_type(named.ident, lookup) {
-				pt := c.poly_types[fqi]
+				pt := c.decls.poly_types[fqi]
 				if pt.is_enum {
 					c.error_type(code_ast, 'cannot build a default value for the polymorphic enum instance `${named.ident}`, give the field an explicit default value (`= .<variant>`)'@error,
 						pos: pt.src.stmt(pt.decl_id).pos

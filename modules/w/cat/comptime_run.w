@@ -454,7 +454,7 @@ struct ComptimeBakeState {
 // comptime_bake_poly bakes polymorphic fn and type instances on a temporary/*throwaway* comptime (`$run`) AST.
 // It is basically one big temporary *do-then-undo* operation...
 fn (c &Cat) comptime_bake_poly(code_ast &ast.Ast, run_ast &ast.Ast) {
-	if c.poly_templates.len == 0 && c.poly_types.len == 0 {
+	if c.decls.poly_templates.len == 0 && c.decls.poly_types.len == 0 {
 		return
 	}
 	state := ComptimeBakeState{
@@ -464,12 +464,12 @@ fn (c &Cat) comptime_bake_poly(code_ast &ast.Ast, run_ast &ast.Ast) {
 		known_instances:     #[string]bool{@allocator: c.allocator}
 		module_body_lengths: #[string]int{@allocator: c.allocator}
 	}
-	for fqi, tmpl in c.poly_templates {
+	for fqi, tmpl in c.decls.poly_templates {
 		if tmpl.origin_id == run_ast.scope_id {
 			state.fn_caches[fqi] = c.clone_bake_cache(tmpl.baked)
 		}
 	}
-	for fqi, pt in c.poly_types {
+	for fqi, pt in c.decls.poly_types {
 		if pt.origin_id == run_ast.scope_id {
 			state.type_caches[fqi] = c.clone_bake_cache(pt.baked)
 		}
@@ -506,12 +506,12 @@ fn (c &Cat) clone_bake_cache(baked #[string]string) #[string]string {
 // comptime_bake_rollback rolls back (restores/undoes) the bake pipeline may have changed at comptime (`$run`).
 fn (c &Cat) comptime_bake_rollback(state ComptimeBakeState) {
 	for fqi, cache in state.fn_caches {
-		tmpl := c.poly_templates[fqi] or { continue }
+		tmpl := c.decls.poly_templates[fqi] or { continue }
 		tmpl.baked.free()
 		tmpl.baked = cache
 	}
 	for fqi, cache in state.type_caches {
-		pt := c.poly_types[fqi] or { continue }
+		pt := c.decls.poly_types[fqi] or { continue }
 		pt.baked.free()
 		pt.baked = cache
 	}
@@ -521,7 +521,7 @@ fn (c &Cat) comptime_bake_rollback(state ComptimeBakeState) {
 			continue
 		}
 		fqi := '${inst.scope_id}.${inst.template_ident}' // scratch
-		if pt := c.poly_types[fqi] {
+		if pt := c.decls.poly_types[fqi] {
 			if pt.origin_id == state.run_scope_id {
 				dropped << mangled
 			}

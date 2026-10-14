@@ -360,15 +360,7 @@ fn (mut c Cat) comptime_import_cached(cached PreParsedFile, alias string, module
 
 	_ = c.facts.register_input(w.Input{ source: module_file, type: .file })
 
-	mut facts := Facts.new()
-	facts.copy_inputs_from(c.facts)
-	facts.modules = c.facts.modules.clone() // TODO: this is messy...
-	facts.ast_stats = c.facts.ast_stats.clone()
-	facts.env = c.facts.env
-
-	// TODO: this is also messy... we should unite with `comptime_import` at some point to avoid all this duplicated functionality...
-	c.transfer_scopes(mut facts)
-
+	mut facts := c.import_facts()
 	// ... also copy pre-parsed scope entries and stats
 	for scope_id, scope in cached.facts.scopes {
 		if mut existing := facts.scopes[scope_id] {
@@ -399,23 +391,8 @@ fn (mut c Cat) comptime_import_cached(cached PreParsedFile, alias string, module
 		module_ast.dump()
 	}
 
-	c.comptime_finalize_module(mut module_ast, facts) or {
-		c.facts.copy_inputs_from(facts)
-		return err
-	}
-
-	c.merge_and_restore_key(facts) or {
-		return error('(${@FILE_LINE}) error in \$import "${module_file}" while merging facts: ${err.msg()}')
-	}
-	c.facts.merge_modules(facts, alias)
-	if alias !in c.facts.ast_stats {
-		c.facts.ast_stats[alias] = facts.stats
-	}
-	unsafe {
-		free(facts)
-		facts = nil
-	}
-	c.facts.modules[alias] = module_ast
+	mut result := c.finalize_import(alias, module_ast, facts)!
+	c.merge_import(mut result, module_file)!
 }
 
 // comptime_load_code_cached uses a pre-parsed file AST+Facts instead of lexing+parsing.
@@ -820,16 +797,8 @@ fn (mut c Cat) comptime_import_module(mut code_ast ast.AST, stmt ast.CompTimeStm
 		return error(c_import_errors_reported)
 	}
 
-	mut facts := Facts.new()
+	mut facts := c.import_facts()
 	defer { unsafe { free(facts) } }
-
-	facts.copy_inputs_from(c.facts)
-	facts.modules = c.facts.modules.clone() // TODO: this is messy...
-	facts.ast_stats = c.facts.ast_stats.clone()
-	facts.env = c.facts.env
-
-	// TODO: this is also messy... we should unite with `comptime_import_cached` at some point to avoid all this duplicated functionality...
-	c.transfer_scopes(mut facts)
 
 	facts.module_key(alias)
 	if alias == w.c_builtin_ident {
@@ -863,28 +832,13 @@ fn (mut c Cat) comptime_import_module(mut code_ast ast.AST, stmt ast.CompTimeStm
 		c.import_errors << p.errors
 		return error(c_import_errors_reported)
 	}
-	c.comptime_finalize_module(mut module_ast, facts) or {
-		c.facts.copy_inputs_from(facts)
-		return err
-	}
-
-	c.merge_and_restore_key(facts) or {
-		return error('(${@FILE_LINE}) error in \$import "${module_file}" while merging facts: ${err.msg()}')
-	}
-	c.facts.merge_modules(facts, alias)
-	if alias !in c.facts.ast_stats {
-		c.facts.ast_stats[alias] = facts.stats
-	}
-	unsafe {
-		free(facts)
-		facts = nil
-	}
+	mut result := c.finalize_import(alias, module_ast, facts)!
 	$if dump_module ? {
 		eprintln('${c.wtrace.indent('>')} cat ${@FN} final module "${alias}" AST:')
-		module_ast.dump()
+		result.ast.dump()
 	}
-
-	c.facts.modules[alias] = module_ast
+	c.merge_import(mut result, module_file)!
+	facts = unsafe { nil } // freed by `merge_import`
 }
 
 // move_block_body relocates `block`'s stmts into the scope at `to_scope_id`.

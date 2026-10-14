@@ -16,18 +16,18 @@ mut:
 // comptime_bake_poly bakes polymorphic fn and type instances on a temporary/*throwaway* comptime (`$run`) AST.
 // It is basically one big temporary *do-then-undo* operation...
 fn (mut c Cat) comptime_bake_poly(mut run_ast ast.AST) ! {
-	if c.poly_templates.len == 0 && c.poly_types.len == 0 {
+	if c.decls.poly_templates.len == 0 && c.decls.poly_types.len == 0 {
 		return
 	}
 	mut state := ComptimeBakeState{
 		run_scope_id: run_ast.scope_id
 	}
-	for fqi, tmpl in c.poly_templates {
+	for fqi, tmpl in c.decls.poly_templates {
 		if tmpl.origin_id == run_ast.scope_id {
 			state.fn_caches[fqi] = tmpl.baked.clone()
 		}
 	}
-	for fqi, pt in c.poly_types {
+	for fqi, pt in c.decls.poly_types {
 		if pt.origin_id == run_ast.scope_id {
 			state.type_caches[fqi] = pt.baked.clone()
 		}
@@ -56,21 +56,21 @@ fn (mut c Cat) comptime_bake_poly(mut run_ast ast.AST) ! {
 // comptime_bake_rollback rolls back (restores/undoes) the bake pipeline may have changed at comptime (`$run`).
 fn (mut c Cat) comptime_bake_rollback(mut state ComptimeBakeState) {
 	for fqi, _ in state.fn_caches {
-		mut tmpl := c.poly_templates[fqi] or { continue }
+		mut tmpl := c.decls.poly_templates[fqi] or { continue }
 		tmpl.baked = state.fn_caches[fqi].move()
-		c.poly_templates[fqi] = tmpl
+		c.decls.poly_templates[fqi] = tmpl
 	}
 	for fqi, _ in state.type_caches {
-		mut pt := c.poly_types[fqi] or { continue }
+		mut pt := c.decls.poly_types[fqi] or { continue }
 		pt.baked = state.type_caches[fqi].move()
-		c.poly_types[fqi] = pt
+		c.decls.poly_types[fqi] = pt
 	}
 	mut dropped := []string{}
 	for mangled, inst in c.poly_instances {
 		if mangled in state.known_instances {
 			continue
 		}
-		if pt := c.poly_types['${inst.scope_id}.${inst.template_ident}'] {
+		if pt := c.decls.poly_types['${inst.scope_id}.${inst.template_ident}'] {
 			if pt.origin_id == state.run_scope_id {
 				dropped << mangled
 			}

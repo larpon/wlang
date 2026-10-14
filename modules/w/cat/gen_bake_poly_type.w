@@ -32,7 +32,7 @@ pub struct PolyInstance {
 
 fn (c &Cat) extract_poly_type(code_ast &ast.Ast, stmt_id ast.StmtId, ident string, scope_id string, is_pub bool, is_union bool, is_enum bool, poly_params []ast.PolyParamDecl, body_index int, pos w.Pos) {
 	fqi := c.facts.intern('${scope_id}.${ident}'@(c.allocator))
-	if fqi in c.poly_types {
+	if fqi in c.decls.poly_types {
 		c.cat_error(code_ast, 'polymorphic type "${ident}" is declared more than once'@error, pos)
 		return
 	}
@@ -51,7 +51,7 @@ fn (c &Cat) extract_poly_type(code_ast &ast.Ast, stmt_id ast.StmtId, ident strin
 		copied.data.struct_decl.struct_fields = fields
 		t_ast.set_stmt(decl_id, copied)
 	}
-	c.poly_types[fqi] = &PolyType{
+	poly_type := &PolyType{
 		ident:       ident
 		scope_id:    scope_id
 		origin_id:   code_ast.scope_id
@@ -64,11 +64,12 @@ fn (c &Cat) extract_poly_type(code_ast &ast.Ast, stmt_id ast.StmtId, ident strin
 		decl_id:     decl_id
 		baked:       #[string]string{@allocator: c.allocator}
 	}
+	c.add_poly_type(fqi, poly_type)
 	c.comptime_delete_stmt(code_ast, stmt_id)
 }
 
 fn (c &Cat) bake_poly_types(code_ast &ast.Ast) bool {
-	if c.poly_types.len == 0 {
+	if c.decls.poly_types.len == 0 {
 		return false
 	}
 	// TODO: for all these exors/stmts loops it could be an idea to insert skip logic? To avoid the function call(s)?
@@ -255,7 +256,7 @@ fn (c &Cat) bake_poly_type_init(code_ast &ast.Ast, id ast.ExprId, init ast.Expr)
 	new_init := code_ast.expr(id)
 	new_init.data.struct_ini.value = mangled
 	new_init.data.struct_ini.poly_args = []types.TypeId{@allocator: c.allocator}
-	new_init.data.struct_ini.origin_scope_id = c.poly_types[fqi].scope_id
+	new_init.data.struct_ini.origin_scope_id = c.decls.poly_types[fqi].scope_id
 	code_ast.set_expr(id, new_init)
 	return true
 }
@@ -380,7 +381,7 @@ fn (c &Cat) bake_type_or_defer(code_ast &ast.Ast, tid types.TypeId, pos w.Pos, s
 			refs: rec.refs
 			data: types.TypeData{
 				named: types.NamedData{
-					scope_id: c.poly_types[fqi].scope_id
+					scope_id: c.decls.poly_types[fqi].scope_id
 					ident:    mangled
 				}
 			}
@@ -493,7 +494,7 @@ fn (c &Cat) bake_subst_value_type(tid types.TypeId, binds #[string]types.TypeId,
 fn (c &Cat) bake_named_poly_is_enum(rec types.TypeRec, scope_id string) bool {
 	lookup := if rec.data.named.scope_id != '' { rec.data.named.scope_id } else { scope_id }
 	if fqi := c.bake_find_poly_type(rec.data.named.ident, lookup) {
-		return c.poly_types[fqi].is_enum
+		return c.decls.poly_types[fqi].is_enum
 	}
 	return false
 }
@@ -504,7 +505,7 @@ fn (c &Cat) bake_find_poly_type(ident string, scope_id string) ?string {
 	sid := scope_id
 	for {
 		probe := '${sid}.${ident}' // scratch
-		if probe in c.poly_types {
+		if probe in c.decls.poly_types {
 			return c.bake_own_probe(probe)
 		}
 		context.@allocator.free(probe.str)
@@ -518,7 +519,7 @@ fn (c &Cat) bake_find_poly_type(ident string, scope_id string) ?string {
 
 // bake_poly_type bakes (or reuses) the instance of type template `fqi` bound to `raw_args` and returns the instance ident, or `''` if a module finalize defers it to the program bake.
 fn (c &Cat) bake_poly_type(code_ast &ast.Ast, fqi string, raw_args []types.TypeId, pos w.Pos, scope_id string) !string {
-	agg := c.poly_types[fqi]
+	agg := c.decls.poly_types[fqi]
 	if agg == nil {
 		return error('unknown polymorphic type "${fqi}"'@error)
 	}

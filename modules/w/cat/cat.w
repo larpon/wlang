@@ -95,15 +95,12 @@ pub struct Cat {
 	layout                     target.DataLayout
 	env                        &w.BuildEnv // shared with `facts`
 	comptime_backend           w.Backend
-	user_op_idents             #[string]#[string]bool // key: receiver type ident -> operator lexeme -> user operator method defined
 	user_str_idents            #[string]bool // receiver type idents that declare their own `str()`
 	str_demanded               #[string]bool // type idents a `str()` is demanded for (gen_str.w)
 	rewrite_state              RewriteState
 	checker_state              Checker
-	shadow_methods             #[string]bool // key: `<scope_id>.<Alias>.<method>` -> registered with `@[shadow]`
 	typeof_late                bool // `$typeof(<value>)`
 	typeof_deferred            #[int]bool // `$typeof(...)`
-	op_method_decls            #[string]w.Pos // key: `<target scope>.<operator>` -> where it was declared
 	// module `pub` access caches (access_resolve.w)
 	pub_decls                  #[string]bool // key: `<mod scope>.<ident>` -> declared `pub`
 	pub_scanned                #[string]bool // module scopes already scanned
@@ -115,12 +112,10 @@ pub struct Cat {
 	reachable                  #[string]bool // declaration keys reachable from the program roots
 	// eager poly bake (gen_bake.w): the CAT instantiates `$T` templates and `.<$T>` types into
 	// concrete decls so neither backend bakes (the host's `cat/gen_bake.v` + `gen_bake_poly_type.v`)
-	poly_templates             #[string]&PolyTemplate // key: template decl `<scope_id>.<ident>` -> extracted `$T` fn template
-	poly_types                 #[string]&PolyType // key: decl `<scope_id>.<ident>` -> extracted `.<...>` struct/union/enum template
+	decls                      Decls
+	importing                  []&ModuleResult // the imports being finalized, innermost last
 	poly_instances             #[string]PolyInstance // key: (mangled) instance ident (e.g. `Box_int`) -> its template fqi + args
-	poly_template_idents       #[string]bool
 	automagic_str_input_ids    #[int]bool
-	has_method_poly_templates  bool
 	import_errors              []w.WError // module `comptime_import_module` import errors
 	bake_deferrals             int
 	bake_deferred_error        string
@@ -167,7 +162,6 @@ pub fn make(config CatConfig) Cat {
 		module_dirs:                []string{cap: 2, @allocator: config.allocator}
 		module_solver:              dag.make(config.allocator)
 		infer:                      infer.make_infer(config.facts, config.types_reg)
-		user_op_idents:             #[string]#[string]bool{@allocator: config.allocator}
 		user_str_idents:            #[string]bool{@allocator: config.allocator}
 		comptime_only_strs:         #[string]bool{@allocator: config.allocator}
 		comptime_stack:             []ComptimeState{@allocator: config.allocator}
@@ -185,9 +179,7 @@ pub fn make(config CatConfig) Cat {
 			map_base_sources:  #[string]ast.ExprId{@allocator: config.allocator}
 			method_recv_temps: #[string]string{@allocator: config.allocator}
 		}
-		shadow_methods:             #[string]bool{@allocator: config.allocator}
 		typeof_deferred:            #[int]bool{@allocator: config.allocator}
-		op_method_decls:            #[string]w.Pos{@allocator: config.allocator}
 		pub_decls:                  #[string]bool{@allocator: config.allocator}
 		pub_scanned:                #[string]bool{@allocator: config.allocator}
 		alias_exposed:              #[string]string{@allocator: config.allocator}
@@ -195,10 +187,9 @@ pub fn make(config CatConfig) Cat {
 		const_keys:                 #[string]bool{@allocator: config.allocator}
 		const_scopes:               #[string]bool{@allocator: config.allocator}
 		reachable:                  #[string]bool{@allocator: config.allocator}
-		poly_templates:             #[string]&PolyTemplate{@allocator: config.allocator}
-		poly_types:                 #[string]&PolyType{@allocator: config.allocator}
+		decls:                      make_decls(config.allocator)
+		importing:                  []&ModuleResult{@allocator: config.allocator}
 		poly_instances:             #[string]PolyInstance{@allocator: config.allocator}
-		poly_template_idents:       #[string]bool{@allocator: config.allocator}
 		automagic_str_input_ids:    #[int]bool{@allocator: config.allocator}
 		import_errors:              []w.WError{@allocator: config.allocator}
 		eval:                       ComptimeEval{
@@ -222,10 +213,6 @@ pub fn make(config CatConfig) Cat {
 // free frees the CAT's own resources (not the shared AST/types/facts).
 pub fn (c &Cat) free() {
 	c.comptime_stack.free()
-	for _, operators in c.user_op_idents {
-		operators.free()
-	}
-	c.user_op_idents.free()
 	c.user_str_idents.free()
 	c.comptime_only_strs.free()
 	c.comptime_only_fns.free()
@@ -236,10 +223,8 @@ pub fn (c &Cat) free() {
 	c.const_errors.free()
 	c.str_demanded.free()
 	c.free_checker_state()
-	c.shadow_methods.free()
 	c.typeof_deferred.free()
 	c.layout.foreign.free()
-	c.op_method_decls.free()
 	c.rewrite_state.map_read_temps.free()
 	c.rewrite_state.map_elem_temps.free()
 	c.rewrite_state.map_base_sources.free()
@@ -255,19 +240,8 @@ pub fn (c &Cat) free() {
 		inst.args.free()
 	}
 	c.poly_instances.free()
-	for _, tmpl in c.poly_templates {
-		tmpl.src.free()
-		tmpl.baked.free()
-		c.allocator.free(tmpl)
-	}
-	c.poly_templates.free()
-	for _, pt in c.poly_types {
-		pt.src.free()
-		pt.baked.free()
-		c.allocator.free(pt)
-	}
-	c.poly_types.free()
-	c.poly_template_idents.free()
+	c.decls.free(c.allocator)
+	c.importing.free()
 	c.automagic_str_input_ids.free()
 	c.import_errors.free()
 	c.module_solver.free()
@@ -1555,15 +1529,7 @@ fn (c &Cat) comptime_import_module(code_ast &ast.Ast, alias_name string, path st
 	}
 	lx.free()
 
-	mf := facts.new_module_facts(c.facts)
-	mf.copy_inputs_from(c.facts)
-	for k, m in c.facts.modules {
-		mf.modules[k] = m
-	}
-	for k, st in c.facts.ast_stats {
-		mf.ast_stats[k] = st
-	}
-	c.transfer_scopes(mf)
+	mf := c.import_facts()
 	mf.module_key(module_key)
 	if is_builtin {
 		// pop so the facts.key becomes just `global` (builtin types is stored in global)
@@ -1600,7 +1566,7 @@ fn (c &Cat) comptime_import_module(code_ast &ast.Ast, alias_name string, path st
 		return
 	}
 
-	c.comptime_finalize_module(mod_ast, mf)
+	result := c.finalize_import(alias_name, module_key, mod_ast, mf)
 	if mod_ast.has_errors() {
 		// reported by `import_module` in the module source
 		for _, module_err in mod_ast.errors {
@@ -1608,20 +1574,10 @@ fn (c &Cat) comptime_import_module(code_ast &ast.Ast, alias_name string, path st
 		}
 		mod_ast.errors.clear()
 		c.facts.copy_inputs_from(mf)
-		mf.free()
+		c.drop_import(result)
 		return
 	}
-
-	c.merge_and_restore_key(mf)
-	c.facts.merge_modules(mf, module_key)
-	if !(module_key in c.facts.ast_stats) {
-		c.facts.ast_stats[module_key] = mf.stats
-	}
-	mf.free()
-	c.facts.modules[module_key] = facts.ModuleAst{
-		alias_name: alias_name
-		code_ast:   mod_ast
-	}
+	c.merge_import(result)
 }
 
 // transfer_scopes copies the scopes a module `Facts` `to` needs from `c.facts`: every merged
@@ -1788,6 +1744,7 @@ fn (c &Cat) lex_parse_and_merge(code_ast &ast.Ast, input w.Input, opts LexParseM
 $load './access_resolve.w'
 $load './pre_parse.w'
 $load './program_args.w'
+$load './decls.w'
 $load './ast_build.w'
 $load './checker.w'
 $load './option_result.w'

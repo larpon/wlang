@@ -70,7 +70,7 @@ struct PendingModify {
 	err         BakeError
 }
 
-// collect_poly_templates extracts every top-level polymorphic fn declaration in `code_ast` into `c.poly_templates` and
+// collect_poly_templates extracts every top-level polymorphic fn declaration in `code_ast` into `c.decls.poly_templates` and
 // deletes the original nodes (+ stats are subtracted).
 fn (mut c Cat) collect_poly_templates(mut code_ast ast.AST) {
 	$if time_cat ? || time_all ? {
@@ -93,7 +93,7 @@ fn (mut c Cat) collect_poly_templates(mut code_ast ast.AST) {
 				fqi := poly_template_method_fqi(fn_expr, stmt.scope_id) or {
 					'${stmt.scope_id}.${stmt.ident}'
 				}
-				if fqi in c.poly_templates {
+				if fqi in c.decls.poly_templates {
 					code_ast.errors << w.make_error(.cat, 'polymorphic function "${stmt.ident}" is declared more than once',
 						pos: stmt.pos
 					)
@@ -103,7 +103,7 @@ fn (mut c Cat) collect_poly_templates(mut code_ast ast.AST) {
 				t_ast.init_pools()
 				t_ast.scope_id = code_ast.scope_id
 				decl_id := t_ast.copy_stmt_from(&code_ast, stmt_id)
-				c.poly_templates[fqi] = PolyTemplate{
+				c.add_poly_template(fqi, PolyTemplate{
 					ident:       stmt.ident
 					scope_id:    stmt.scope_id
 					origin_id:   code_ast.scope_id
@@ -113,12 +113,7 @@ fn (mut c Cat) collect_poly_templates(mut code_ast ast.AST) {
 					demands_str: template_demands_typeinfo_str(&t_ast)
 					src:         t_ast
 					decl_id:     decl_id
-				}
-				c.poly_template_idents[stmt.ident] = true
-				c.poly_template_idents[fn_expr.ident] = true
-				if fn_expr.is_method {
-					c.has_method_poly_templates = true
-				}
+				}, stmt.ident, fn_expr)
 				c.comptime_delete_stmt(mut code_ast, stmt_id)
 			}
 		} else if stmt is ast.UnionOrStructDeclStmt && stmt.is_polymorphic() {
@@ -194,7 +189,7 @@ fn (mut c Cat) bake_poly_calls(mut code_ast ast.AST) !bool {
 			eprintln('${c.wtrace.indent('*')} cat ${@FN} took ${sw.elapsed().debug().all_after('ion: ')}')
 		}
 	}
-	if c.poly_templates.len == 0 && c.poly_types.len == 0 {
+	if c.decls.poly_templates.len == 0 && c.decls.poly_types.len == 0 {
 		return false
 	}
 	mut baked_any := false
@@ -437,7 +432,7 @@ fn (mut c Cat) bake_module_call_sites(mut mod_ast ast.AST, alias string, mut pen
 
 fn (mut c Cat) bake_call_site(mut code_ast ast.AST, call_id ast.ExprId, call ast.CallExpr, mut pending []PendingModify) !bool {
 	fqi := c.bake_find_template(code_ast, call) or { return false }
-	tmpl := c.poly_templates[fqi] or { return false }
+	tmpl := c.decls.poly_templates[fqi] or { return false }
 	decl := tmpl.src.stmt(tmpl.decl_id) as ast.DeclStmt
 	fn_expr := tmpl.src.expr(decl.value) as ast.FnExpr
 
@@ -595,9 +590,9 @@ fn (mut c Cat) bake_call_site(mut code_ast ast.AST, call_id ast.ExprId, call ast
 				break
 			}
 		}
-		mut mut_tmpl := c.poly_templates[fqi] or { return false }
+		mut mut_tmpl := c.decls.poly_templates[fqi] or { return false }
 		mut_tmpl.baked[bind_key] = mangled
-		c.poly_templates[fqi] = mut_tmpl
+		c.decls.poly_templates[fqi] = mut_tmpl
 		mut modify_id := ast.StmtId(ast.c_nothing)
 		mut body_error := BakeError{}
 		mut ast_alias := ''
@@ -618,9 +613,9 @@ fn (mut c Cat) bake_call_site(mut code_ast ast.AST, call_id ast.ExprId, call ast
 				// TODO: module finalize runs on the module's *private* facts.
 				// instances baked into another module's AST here is lost on merge.
 				// See also `bake_module_call_sites`.
-				mut mut_tmpl2 := c.poly_templates[fqi] or { return false }
+				mut mut_tmpl2 := c.decls.poly_templates[fqi] or { return false }
 				mut_tmpl2.baked.delete(bind_key)
-				c.poly_templates[fqi] = mut_tmpl2
+				c.decls.poly_templates[fqi] = mut_tmpl2
 				c.bake_module_pending = true
 				return false
 			}
@@ -705,14 +700,14 @@ fn (mut c Cat) bake_call_site(mut code_ast ast.AST, call_id ast.ExprId, call ast
 fn (c &Cat) bake_find_template(code_ast &ast.AST, call ast.CallExpr) ?string {
 	callee := code_ast.expr(call.callee)
 	if callee is ast.IdentExpr {
-		if callee.value !in c.poly_template_idents {
+		if callee.value !in c.decls.poly_template_idents {
 			return none
 		}
 		sid := if callee.scope_id != '' { callee.scope_id } else { call.scope_id }
 		mut key := ScopeKey.from_id(sid)
 		for {
 			probe := '${key.id()}.${callee.value}'
-			if probe in c.poly_templates {
+			if probe in c.decls.poly_templates {
 				return probe
 			}
 			if key.components() == 0 {
@@ -721,19 +716,19 @@ fn (c &Cat) bake_find_template(code_ast &ast.AST, call ast.CallExpr) ?string {
 			key.pop()
 		}
 	} else if callee is ast.MemberExpr {
-		if callee.ident !in c.poly_template_idents {
+		if callee.ident !in c.decls.poly_template_idents {
 			return none
 		}
 		left := code_ast.expr(callee.left)
 		if left is ast.IdentExpr {
 			if module_ast := c.facts.modules[left.value] {
 				probe := '${module_ast.scope_id}.${callee.ident}'
-				if probe in c.poly_templates {
+				if probe in c.decls.poly_templates {
 					return probe
 				}
 			}
 		}
-		if !c.has_method_poly_templates {
+		if !c.decls.has_method_poly_templates {
 			return none
 		}
 		// method template `<expr>.<ident>()`
@@ -763,7 +758,7 @@ fn (c &Cat) bake_find_template(code_ast &ast.AST, call ast.CallExpr) ?string {
 		}
 		for _, module_ast in c.facts.modules {
 			probe := '${module_ast.scope_id}.\$.${callee.ident}'
-			if tmpl := c.poly_templates[probe] {
+			if tmpl := c.decls.poly_templates[probe] {
 				if tmpl.is_method && tmpl.is_pub
 					&& c.bake_receiver_matches(code_ast, call, callee, probe) {
 					return probe
@@ -793,7 +788,7 @@ fn (c &Cat) bake_receiver_takes_module_template(code_ast &ast.AST, call ast.Call
 
 fn (c &Cat) bake_probe_method_template(code_ast &ast.AST, call ast.CallExpr, callee ast.MemberExpr, scope_id string, recv_ident string) ?string {
 	for probe in ['${scope_id}.${recv_ident}.${callee.ident}', '${scope_id}.\$.${callee.ident}'] {
-		if tmpl := c.poly_templates[probe] {
+		if tmpl := c.decls.poly_templates[probe] {
 			if tmpl.is_method && c.bake_receiver_matches(code_ast, call, callee, probe) {
 				return probe
 			}
@@ -816,7 +811,7 @@ fn (c &Cat) bake_call_receiver_type(code_ast &ast.AST, call ast.CallExpr, callee
 }
 
 fn (c &Cat) bake_receiver_matches(code_ast &ast.AST, call ast.CallExpr, callee ast.MemberExpr, fqi string) bool {
-	tmpl := c.poly_templates[fqi] or { return false }
+	tmpl := c.decls.poly_templates[fqi] or { return false }
 	decl := tmpl.src.stmt(tmpl.decl_id)
 	if decl !is ast.DeclStmt {
 		return false

@@ -978,7 +978,7 @@ fn (c &Cat) check_alias_method_shadow(code_ast &ast.Ast, st ast.Stmt, scope_id s
 		}
 		if c.facts.find_in_scope(st.data.decl.ident, wrapped_scope_id).found() {
 			if has_shadow_attr {
-				c.shadow_methods[c.facts.intern('${c.facts.scopes[r.si].name}.${receiver_ident}.${st.data.decl.ident}'@(c.allocator))] = true
+				c.add_shadow_method(c.facts.intern('${c.facts.scopes[r.si].name}.${receiver_ident}.${st.data.decl.ident}'@(c.allocator)))
 				return false
 			}
 			c.error_type(code_ast, 'method `${st.data.decl.ident}` on alias `${receiver_ident}` shadows method `${wrapped_ident}.${st.data.decl.ident}`. Shadowing is not allowed'@error,
@@ -1021,7 +1021,7 @@ fn (c &Cat) check_alias_method_shadow(code_ast &ast.Ast, st ast.Stmt, scope_id s
 			}
 			alias_method_scope_id := '${scope_name}.${alias_ident}'
 			shadow_key := '${alias_method_scope_id}.${st.data.decl.ident}'
-			shadowed := shadow_key in c.shadow_methods
+			shadowed := shadow_key in c.decls.shadow_methods
 			context.@allocator.free(shadow_key.str)
 			if shadowed {
 				context.@allocator.free(alias_method_scope_id.str)
@@ -1047,8 +1047,8 @@ fn (c &Cat) check_alias_method_shadow(code_ast &ast.Ast, st ast.Stmt, scope_id s
 fn (c &Cat) check_op_method(code_ast &ast.Ast, st ast.Stmt, fe ast.Expr, target_scope_id string, receiver_base_ident string) bool {
 	ident := st.data.decl.ident
 	op_key := c.facts.intern('${target_scope_id}.${ident}'@(c.allocator))
-	if op_key in c.op_method_decls {
-		first_pos := c.op_method_decls[op_key]
+	if op_key in c.decls.op_method_decls {
+		first_pos := c.decls.op_method_decls[op_key]
 		if first_pos != st.pos {
 			c.error_type(code_ast, 'duplicate operator method `${ident}` for `${receiver_base_ident}`'@error,
 				pos:     st.pos
@@ -1059,7 +1059,7 @@ fn (c &Cat) check_op_method(code_ast &ast.Ast, st ast.Stmt, fe ast.Expr, target_
 			return false
 		}
 	} else {
-		c.op_method_decls[op_key] = st.pos
+		c.add_op_method_decl(op_key, st.pos)
 	}
 	receiver_tid := fe.data.fn_.params[0].tid
 	sig_ok := fe.data.fn_.params.len == 2 && c.types_reg.refs(receiver_tid) == 1
@@ -2394,7 +2394,7 @@ fn (c &Cat) find_poly_template_fn_type(ident string, scope_id string) ?types.Typ
 	k := scope_id
 	for {
 		probe := '${k}.${ident}' // scratch
-		if tmpl := c.poly_templates[probe] {
+		if tmpl := c.decls.poly_templates[probe] {
 			context.@allocator.free(probe.str)
 			return c.poly_template_fn_type(tmpl)
 		}

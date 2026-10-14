@@ -2732,7 +2732,7 @@ fn (mut c Cat) make_type_default_expr(mut code_ast ast.AST, t types.Type, scope_
 		if resolved.poly_args.len > 0 {
 			// unbaked polymorphic instance?
 			if fqi := c.bake_find_poly_type(resolved, key) {
-				pt := c.poly_types[fqi]
+				pt := c.decls.poly_types[fqi]
 				if pt.is_enum {
 					c.error_type(mut code_ast, 'cannot build a default value for the polymorphic enum instance `${resolved.ident}`, give the field an explicit default value (`= .<variant>`)',
 						pos: pt.src.stmt(pt.decl_id).pos

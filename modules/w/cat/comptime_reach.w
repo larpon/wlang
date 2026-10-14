@@ -197,8 +197,8 @@ fn (c &Cat) comptime_reach_enqueue(index ReachIndex, refs ReachRefs, rq &ReachQu
 // comptime_reach_poly walks `ident` of every polymorphic template, to figure out what should
 // actually be baked for a specific compile time unit.
 fn (c &Cat) comptime_reach_poly(index ReachIndex, ident string, rq &ReachQueue) {
-	if ident in c.poly_template_idents {
-		for fqi, tmpl in c.poly_templates {
+	if ident in c.decls.poly_template_idents {
+		for fqi, tmpl in c.decls.poly_templates {
 			if tmpl.ident != ident || fqi in rq.visited_poly {
 				continue
 			}
@@ -209,7 +209,7 @@ fn (c &Cat) comptime_reach_poly(index ReachIndex, ident string, rq &ReachQueue) 
 			refs.free()
 		}
 	}
-	for fqi, pt in c.poly_types {
+	for fqi, pt in c.decls.poly_types {
 		if pt.ident != ident || fqi in rq.visited_poly {
 			continue
 		}

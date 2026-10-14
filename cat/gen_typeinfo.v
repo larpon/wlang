@@ -254,7 +254,7 @@ fn (c &Cat) typeinfo_from_struct_decl(code_ast &ast.AST, stmt ast.UnionOrStructD
 		}
 		name:              stmt.ident
 		align:             1
-		has_eq:            c.user_op_idents[stmt.ident]['==']
+		has_eq:            c.decls.user_op_idents[stmt.ident]['==']
 		attributes:        typeinfo_attr_strings(code_ast, stmt.attributes)
 		decl_ast_scope_id: code_ast.scope_id
 	}
@@ -348,7 +348,7 @@ fn (c &Cat) typeinfo_from_poly_instance(code_ast &ast.AST, t types.Deferred, vis
 	fqi := c.bake_find_poly_type(t, key) or {
 		return error('unknown polymorphic type "${t.ident}"')
 	}
-	template := c.poly_types[fqi] or { return error('unknown polymorphic type "${fqi}"') }
+	template := c.decls.poly_types[fqi] or { return error('unknown polymorphic type "${fqi}"') }
 	if template.poly_params.len != t.poly_args.len {
 		return error('polymorphic type "${t.ident}" expects ${template.poly_params.len} type argument(s), got ${t.poly_args.len}')
 	}

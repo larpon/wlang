@@ -302,7 +302,7 @@ fn (c &Cat) rewrite_cmp_infix(code_ast &ast.Ast, expr_id ast.ExprId, expr ast.Ex
 		}
 	}
 	type_ident := c.types_reg.bare_ident(resolved)
-	if c.user_op_idents[type_ident][op] {
+	if c.decls.user_op_idents[type_ident][op] {
 		recv_ident := c.cmp_operand_ident(code_ast, expr.data.infix.left, resolved, scope_id, prefix)
 		arg_ident := c.cmp_operand_ident(code_ast, expr.data.infix.right, resolved, scope_id, prefix)
 		receiver := ast_ident(code_ast, recv_ident, scope_id, pos)
@@ -408,7 +408,7 @@ fn (c &Cat) rewrite_cmp_in_array(code_ast &ast.Ast, expr_id ast.ExprId, expr ast
 		return
 	}
 	type_ident := c.types_reg.bare_ident(resolved)
-	if kind == .union_type && !c.user_op_idents[type_ident]['=='] {
+	if kind == .union_type && !c.decls.user_op_idents[type_ident]['=='] {
 		c.error_type(code_ast, '`${expr.data.infix.operator.lexeme}` on an array of unions needs `fn (a &${type_ident}) == (b &${type_ident}) bool`'@error,
 			pos: pos
 		)
