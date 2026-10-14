@@ -238,7 +238,7 @@ fn main() {
 		skipped++
 		reason := if skips[fi] != '' { skips[fi] } else { 'backends: ${tf.backends}'@(a) }
 		if !opt.silent {
-			println(' SKIP  [${n:2}/${s.files.len:2}] ${pad('', 36, a)}${tf.path}   (${reason})'@(a))
+			println(' SKIP  [${n:2}/${s.files.len:2}] ${pad('', 36, a)}${tf.kind()} ${tf.path}   (${reason})'@(a))
 		}
 	}
 	for _ in 0..s.jobs.len {
@@ -288,7 +288,7 @@ fn main() {
 			failed++
 		}
 		if !ok || !opt.silent {
-			println('${status}[${n:2}/${s.files.len:2}] ${cell('vm', &vm_r, ran[0], a)}${cell('c', &c_r, ran[1], a)}${tf.path}'@(a))
+			println('${status}[${n:2}/${s.files.len:2}] ${cell('vm', &vm_r, ran[0], a)}${cell('c', &c_r, ran[1], a)}${tf.kind()} ${tf.path}'@(a))
 			for _, d in details {
 				println(d)
 			}
