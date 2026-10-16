@@ -75,7 +75,7 @@ fn (mut c Cat) comptime_reachable_body(code_ast &ast.AST, run_call_expr_id ast.E
 		// TODO: this should be fixed at some point
 		// `comptime_bake_poly` bakes pending poly instances *into* the throwaway AST.
 		// The baked/produced decls are needed even when nothing use them.
-		// Without this baked `Mapped_Opts` gets a `w_Opts` field that C cgen never declare (`tests/common/comptime_modify_baked_poly_type_arg.w`).
+		// Without this baked `Mapped_Opts` gets a `w_Opts` field that C cgen never declare (`tests/common/comptime_modify_baked_poly_type_arg_test.w`).
 
 		mut inst_refs := ReachRefs{}
 		for _, inst in c.decls.poly_instances {

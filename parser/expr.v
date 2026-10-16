@@ -2179,7 +2179,7 @@ pub fn comp_time_expr(mut p Parser) ast.ExprId {
 	} else {
 		token.Precedence.ltgt
 	}
-	expr := p.expr(bp) // TODO: the .ltgt may not work for all cases, it was adjusted for `assert $run ... == 24` in "tests/common/compile_time_assert_run_const_in_main.w"
+	expr := p.expr(bp) // TODO: the .ltgt may not work for all cases, it was adjusted for `assert $run ... == 24` in "tests/common/compile_time_assert_run_const_in_main_test.w"
 	if compile_time_ident == .run {
 		run_expr := p.ast.expr(expr)
 		if run_expr !is ast.CallExpr && run_expr !is ast.ErrorExpr {

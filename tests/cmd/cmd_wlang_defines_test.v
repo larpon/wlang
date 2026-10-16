@@ -371,7 +371,7 @@ fn test_undefined_define_error() {
 
 fn test_compile_time_if_top_level() {
 	w_bin := build_w()
-	test_file := os.real_path('tests/common/compile_time_if_top_level.w')
+	test_file := os.real_path('tests/common/compile_time_if_top_level_test.w')
 
 	cases := [
 		DefineCase{
@@ -484,55 +484,55 @@ struct NestedIfDeclCase {
 const c_nested_if_decl_cases = [
 	NestedIfDeclCase{
 		name:     'program: pick unset'
-		file:     'compile_time_if_nested_decls.w'
+		file:     'compile_time_if_nested_decls_test.w'
 		defines:  []
 		expected: 'off\ntag off\n0\n.two\n3\nthree levels\n'
 	},
 	NestedIfDeclCase{
 		name:     'program: pick=a'
-		file:     'compile_time_if_nested_decls.w'
+		file:     'compile_time_if_nested_decls_test.w'
 		defines:  ['-d', 'pick=a']
 		expected: 'a\ntag a\n1\n.two\n3\nthree levels\n'
 	},
 	NestedIfDeclCase{
 		name:     'program: pick=b'
-		file:     'compile_time_if_nested_decls.w'
+		file:     'compile_time_if_nested_decls_test.w'
 		defines:  ['-d', 'pick=b']
 		expected: 'b\ntag b\n2\n.two\n3\nthree levels\n'
 	},
 	NestedIfDeclCase{
 		name:     'module: pick unset'
-		file:     'compile_time_if_nested_decls_module.w'
+		file:     'compile_time_if_nested_decls_module_test.w'
 		defines:  []
 		expected: 'mod off\nitem off\n4\n'
 	},
 	NestedIfDeclCase{
 		name:     'module: pick=a'
-		file:     'compile_time_if_nested_decls_module.w'
+		file:     'compile_time_if_nested_decls_module_test.w'
 		defines:  ['-d', 'pick=a']
 		expected: 'mod a\nitem a\n4\n'
 	},
 	NestedIfDeclCase{
 		name:     'module: pick=b'
-		file:     'compile_time_if_nested_decls_module.w'
+		file:     'compile_time_if_nested_decls_module_test.w'
 		defines:  ['-d', 'pick=b']
 		expected: 'mod b\nitem b\n4\n'
 	},
 	NestedIfDeclCase{
 		name:     '\$load: pick unset'
-		file:     'compile_time_if_nested_decls_load.w'
+		file:     'compile_time_if_nested_decls_load_test.w'
 		defines:  []
 		expected: 'loaded off\nloaded item off\n5\n'
 	},
 	NestedIfDeclCase{
 		name:     '\$load: pick=a'
-		file:     'compile_time_if_nested_decls_load.w'
+		file:     'compile_time_if_nested_decls_load_test.w'
 		defines:  ['-d', 'pick=a']
 		expected: 'loaded a\nloaded item a\n5\n'
 	},
 	NestedIfDeclCase{
 		name:     '\$load: pick=b'
-		file:     'compile_time_if_nested_decls_load.w'
+		file:     'compile_time_if_nested_decls_load_test.w'
 		defines:  ['-d', 'pick=b']
 		expected: 'loaded b\nloaded item b\n5\n'
 	},

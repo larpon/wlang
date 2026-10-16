@@ -480,7 +480,7 @@ fn (c &Cat) check_if_else_body_end_stmt(code_ast &ast.Ast, stmt_id ast.StmtId) {
 // NOTE: the port's own filter. This check runs before `resolve_types`, and where the host's
 // `infer_branch_result_type` answers `none` for a value it cannot type, the port's answers a
 // `Deferred` named after the expression - which would read as a branch type of its own
-// (`tests/common/compile_time_if_top_level.w` reported `mode_plus` against `untyped int`).
+// (`tests/common/compile_time_if_top_level_test.w` reported `mode_plus` against `untyped int`).
 fn (c &Cat) comptime_branch_type(code_ast &ast.Ast, key string, branch_id ast.StmtId) types.TypeId {
 	tid := c.infer.infer_branch_result_type(code_ast, key, branch_id) or { return 0 }
 	if tid <= 0 {
