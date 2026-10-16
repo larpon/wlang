@@ -380,7 +380,7 @@ pub fn (c &Compiler) get_peak_symbol_definitions() int {
 }
 
 // delete_anon_local_symbols deletes local symbols created inside anonymous block scopes.
-// See: `tests/common/block_scopes_x3_in_fn.w` for a test that otherwise fails.
+// See: `tests/common/block_scopes_x3_in_fn_script_test.w` for a test that otherwise fails.
 fn (mut c Compiler) delete_anon_local_symbols(index_limit int) {
 	// NOTE: deleting entries while iterating the map can result in reads of freed (key) memory with `-gc none`.
 	// NOTE: ... also mass `map.delete` can trigger map compaction (frees internal `all_deleted`, vlib `zeros_to_end`),
