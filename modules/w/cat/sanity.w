@@ -18,6 +18,9 @@ fn (c &Cat) sanity_check_c_ffi_flags(code_ast &ast.Ast) {
 		return
 	}
 	used := []ForeignLibUse{@allocator: c.allocator}
+	defer {
+		used.free()
+	}
 	c.collect_foreign_libs(code_ast, code_ast.body, used)
 	for _, m in c.facts.modules {
 		c.collect_foreign_libs(m.code_ast, m.code_ast.body, used)

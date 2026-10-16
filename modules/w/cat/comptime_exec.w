@@ -294,7 +294,12 @@ fn comptime_compile_filter_free(filter &vm.CompileFilter, al mem.Allocator) {
 
 // comptime_exec_c transpiles `code_ast` to C, builds a binary, run it and reads the result value.
 fn (c &Cat) comptime_exec_c(code_ast &ast.Ast, config ComptimeExecConfig) !ComptimeValue {
-	al := c.allocator
+	// the transpile, build and run allocate in an arena, the value is allocated via `c.allocator`
+	ar := mem.make_arena(grow: true, allocator: c.allocator)
+	defer {
+		ar.free()
+	}
+	al := ar.allocator()
 	res := cgen.transpile(code_ast, c.facts,
 		comptime_result: cgen.ComptimeResult{
 			type: config.result_type
@@ -320,21 +325,16 @@ fn (c &Cat) comptime_exec_c(code_ast &ast.Ast, config ComptimeExecConfig) !Compt
 	bytes := os.read_bytes(result_path, al) or {
 		return error('(${@code.file}:${@code.line}) comptime (${config.label}) execution of "${config.name}" left no result'@error)
 	}
-
 	text := bytes.bytestr(al)
-	bytes.free()
-	defer {
-		al.free(text.str)
-	}
 	r := ComptimeResultReader{
 		data:      text
-		allocator: al
+		allocator: c.allocator
 	}
 	value := r.value() or {
 		return error('(${@code.file}:${@code.line}) comptime (${config.label}) result of "${config.name}" is malformed: ${err.msg()}'@error)
 	}
 	if r.pos != text.len {
-		free_comptime_value(value, al)
+		free_comptime_value(value, c.allocator)
 		return error('(${@code.file}:${@code.line}) comptime (${config.label}) result of "${config.name}" has ${text.len - r.pos} trailing bytes'@error)
 	}
 	return value

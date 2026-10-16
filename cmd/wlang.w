@@ -663,6 +663,9 @@ fn build_c(input w.Input, config CConfig) !string {
 		}
 		allocator:            al
 	)!
+	defer {
+		res.free(al)
+	}
 	base := if input.type == .file {
 		os.file_name(input.source, al).all_before_last('.', al)
 	} else {
@@ -748,6 +751,9 @@ fn build_to_output(input w.Input, config OutputConfig) ! {
 			}
 			allocator:            al
 		)!
+		defer {
+			res.free(al)
+		}
 		os.write_file(out, res.source, al)!
 		flags := res.cflags.clone(al)
 		for _, f in config.cflags {

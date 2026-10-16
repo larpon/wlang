@@ -28,6 +28,44 @@ pub struct CResult {
 	backtrace bool // `-backtrace`, `build` adds the C compiler flags `w_print_backtrace` needs
 }
 
+// clone returns a copy of `r` allocated via `al`.
+pub fn (r CResult) clone(al mem.Allocator) CResult {
+	cflags := []string{cap: r.cflags.len, @allocator: al}
+	for _, f in r.cflags {
+		cflags << f.clone(al)
+	}
+	ldflags := []string{cap: r.ldflags.len, @allocator: al}
+	for _, f in r.ldflags {
+		ldflags << f.clone(al)
+	}
+	return CResult{
+		source:    r.source.clone(al)
+		cflags:    cflags
+		ldflags:   ldflags
+		backtrace: r.backtrace
+	}
+}
+
+// free frees `r`, allocated via `al` (see `transpile`).
+pub fn (r CResult) free(al mem.Allocator) {
+	free_nonempty(r.source, al)
+	for _, f in r.cflags {
+		free_nonempty(f, al)
+	}
+	r.cflags.free()
+	for _, f in r.ldflags {
+		free_nonempty(f, al)
+	}
+	r.ldflags.free()
+}
+
+// free_nonempty frees `s` via `al` unless it is empty (an empty clone can be a static string).
+fn free_nonempty(s string, al mem.Allocator) {
+	if s.len > 0 {
+		al.free(s.str)
+	}
+}
+
 // ComptimeResult represents results from the C comptime backend.
 pub struct ComptimeResult {
 	type types.TypeId
@@ -159,9 +197,24 @@ struct FnDef {
 	fe ast.ExprId
 }
 
-// transpile returns the C source (and build flags) for the AST `code_ast`.
+// transpile returns the C source (and build flags) for the AST `code_ast`, allocated via `config.allocator`.
 pub fn transpile(code_ast &ast.Ast, code_facts &facts.Facts, config TranspileConfig) CResult {
-	al := config.allocator
+	// the generator allocates everything in an arena, only the result is copied out
+	ar := mem.make_arena(grow: true, allocator: config.allocator)
+	defer {
+		ar.free()
+	}
+	al := ar.allocator()
+	res := CResult{}
+	push_context {
+		context.@allocator = al
+		res = transpile_with(code_ast, code_facts, config, al).clone(config.allocator)
+	}
+	return res
+}
+
+// transpile_with returns the C source (and build flags) for the AST `code_ast`, everything allocated via `al`.
+fn transpile_with(code_ast &ast.Ast, code_facts &facts.Facts, config TranspileConfig, al mem.Allocator) CResult {
 	g := &Gen{
 		a:                   code_ast
 		comptime_result:     config.comptime_result

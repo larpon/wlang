@@ -189,7 +189,7 @@ fn (g &Gen) module_scope_id(alias_name string) ?string {
 	if alias_name !in g.facts.modules || g.facts.modules[alias_name].alias_name == '' {
 		return none
 	}
-	return g.facts.intern('${w.c_global_ident}.${alias_name}'@(g.allocator))
+	return g.facts.intern_copy('${w.c_global_ident}.${alias_name}'@(g.allocator))
 }
 
 fn (g &Gen) call_return_type(e ast.Expr) ?types.TypeId {
