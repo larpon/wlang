@@ -103,6 +103,16 @@ fn pad(s string, n int, a mem.Allocator) string {
 	return '${s}${' '.repeat(n - int(s.len), a)}'@(a)
 }
 
+// progress returns `[n/total]` with `n` left padded to the width of `total`.
+fn progress(n int, total int, a mem.Allocator) string {
+	total_s := '${total:2}'@(a)
+	n_s := '${n}'@(a)
+	if int(n_s.len) < int(total_s.len) {
+		n_s = '${' '.repeat(int(total_s.len) - int(n_s.len), a)}${n_s}'@(a)
+	}
+	return '[${n_s}/${total_s}]'@(a)
+}
+
 fn cell(backend string, r &runner.JobResult, ran bool, a mem.Allocator) string {
 	if !ran || r.skipped {
 		return pad('${backend}:   skip'@(a), 18, a)
@@ -238,7 +248,7 @@ fn main() {
 		skipped++
 		reason := if skips[fi] != '' { skips[fi] } else { 'backends: ${tf.backends}'@(a) }
 		if !opt.silent {
-			println(' SKIP  [${n:2}/${s.files.len:2}] ${pad('', 36, a)}${tf.kind()} ${tf.path}   (${reason})'@(a))
+			println(' SKIP  ${progress(n, s.files.len, a)} ${pad('', 36, a)}${tf.kind()} ${tf.path}   (${reason})'@(a))
 		}
 	}
 	for _ in 0..s.jobs.len {
@@ -288,7 +298,7 @@ fn main() {
 			failed++
 		}
 		if !ok || !opt.silent {
-			println('${status}[${n:2}/${s.files.len:2}] ${cell('vm', &vm_r, ran[0], a)}${cell('c', &c_r, ran[1], a)}${tf.kind()} ${tf.path}'@(a))
+			println('${status}${progress(n, s.files.len, a)} ${cell('vm', &vm_r, ran[0], a)}${cell('c', &c_r, ran[1], a)}${tf.kind()} ${tf.path}'@(a))
 			for _, d in details {
 				println(d)
 			}
