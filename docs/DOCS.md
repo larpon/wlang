@@ -820,7 +820,7 @@ By default the memory comes from `context.@allocator`. The `@allocator:` init ke
 in memory of your choosing:
 
 ```w
-arena := mem.make_arena(4096)
+arena := mem.make_arena(cap: 4096)
 p := &Point{x: 5, @allocator: arena.allocator()}
 ```
 
@@ -1247,10 +1247,12 @@ Arena memory allocators is very handy for lowering complexity of these types of 
 - `mem.default_allocator()` - the default allocator.
 - `mem.make_allocator(on_alloc: proc, user_data: ..., label: ...)` - build a custom allocator.
 - `mem.memcpy`, `mem.memmove`, `mem.memset`, `mem.memcmp` - raw memory ops.
-- `mem.Arena` - a bump allocator. `mem.make_arena(cap)` reserves a block,
+- `mem.Arena` - a bump allocator. `mem.make_arena(cap: cap)` reserves a block,
   `arena.allocator()` returns an `Allocator`, `arena.reset()` reuses it and `arena.free()` frees it.
-  Pass `mem.make_arena(cap, alloc_fn: my_alloc, label: 'scratch')` to control what allocates the backing buffer
-  and what label to use for debugging.
+- `mem.Arena` does not grow by default (the arena will panic),
+  use `mem.make_arena(grow: true)` to grow the arena by `cap` sized blocks instead.
+  Pass `mem.make_arena(cap: cap, allocator: my_alloc, label: 'scratch')` to control what allocates
+  *the arena buffer* and what label to use for debugging.
 - `mem.malloc`, `mem.free`, `mem.realloc`, `mem.calloc` - raw heap allocation you own and free yourself.
   These are the libc pairs, so `mem.free` releases `mem.malloc`/`mem.calloc`/`mem.realloc` memory *only*.
   Anything allocated through a W `Allocator` (a `&T{...}` heap init, `mem.clone`, `mem.new`,
@@ -1261,7 +1263,7 @@ Arena memory allocators is very handy for lowering complexity of these types of 
 $import mem
 
 fn main() {
-  arena := mem.make_arena(4096)
+  arena := mem.make_arena(cap: 4096)
   a := arena.allocator()
   s := 'hi'.repeat(3, a) // the repeated string 'hihihi' is in the memory provided by `a`.
   println(s)
