@@ -8,17 +8,23 @@ fn testsuite_begin() {
 	os.unsetenv('W_EXE')
 }
 
+// BUG: due to V's internal memory leaks being too much for this usecase we explicity build a GC version for this...
+// It will all go away once tests are fully migrated to pure W :)
+fn build_w_for_wtest() string {
+	return build.w(name: 'w_for_wtest', vflags: ['-gc', 'boehm']) or { panic(err) }
+}
+
 // TODO: should eventually be removed so only a `wlang test .` for the whole project is necessary :)
 
 fn test_wlang_test() {
-	w_bin := build.w(name: 'w_for_wtest') or { panic(err) }
+	w_bin := build_w_for_wtest()
 	res := os.execute('cd ${os.quoted_path(c_project_root)} && ${os.quoted_path(w_bin)} test .')
 	println(res.output)
 	assert res.exit_code == 0
 }
 
 fn test_wlang_test_reports_failures() {
-	w_bin := build.w(name: 'w_for_wtest') or { panic(err) }
+	w_bin := build_w_for_wtest()
 	tmp := os.join_path(os.vtmp_dir(), 'wtest_failing')
 	os.mkdir_all(tmp)!
 	defer {
@@ -37,7 +43,7 @@ fn test_wlang_test_reports_failures() {
 }
 
 fn test_wlang_test_reports_script_failures() {
-	w_bin := build.w(name: 'w_for_wtest') or { panic(err) }
+	w_bin := build_w_for_wtest()
 	tmp := os.join_path(os.vtmp_dir(), 'wtest_failing_script')
 	os.mkdir_all(tmp)!
 	defer {
@@ -57,7 +63,7 @@ fn test_wlang_test_reports_script_failures() {
 }
 
 fn test_wlang_test_rejects_main() {
-	w_bin := build.w(name: 'w_for_wtest') or { panic(err) }
+	w_bin := build_w_for_wtest()
 	tmp := os.join_path(os.vtmp_dir(), 'wtest_main')
 	os.mkdir_all(tmp)!
 	defer {
@@ -71,7 +77,7 @@ fn test_wlang_test_rejects_main() {
 }
 
 fn test_wlang_test_enforces_script_test_naming() {
-	w_bin := build.w(name: 'w_for_wtest') or { panic(err) }
+	w_bin := build_w_for_wtest()
 	tmp := os.join_path(os.vtmp_dir(), 'wtest_script_naming')
 	os.mkdir_all(tmp)!
 	defer {
