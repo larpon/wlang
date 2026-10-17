@@ -221,6 +221,20 @@ pub fn (a &array) trim(index int) {
 	}
 }
 
+// reverse_in_place reverses the order of the elements of `a` without allocating.
+// Example: `a := [1, 2, 3]; a.reverse_in_place(); assert a == [3, 2, 1]`
+pub fn (a &array) reverse_in_place() {
+	for i := 0; i < a.len / 2; i++ {
+		x := &u8(__array_get_unsafe(a, i))
+		y := &u8(__array_get_unsafe(a, a.len - 1 - i))
+		for b := 0; b < a.elem_size; b++ {
+			tmp := x[b]
+			x[b] = y[b]
+			y[b] = tmp
+		}
+	}
+}
+
 // clone returns a clone of `a` allocated via `al` (or `context.@allocator`).
 // NOTE: needs compiler help: CAT type the result as the receiver's `[]T` (`cat/infer.v`), not as `array`
 pub fn (a &array) clone(al mem.Allocator) array {
