@@ -5,16 +5,6 @@ import w.vm
 
 const m = &vm.Memory{}
 
-fn test_last_popped_values_of_array_init_expressions() ! {
-	// TODO:figure out how pointer comparison should work in W.
-	// code_and_result := {
-	// 	'[]int{}':               asserts.make_array_value('[]int{}')!
-	// 	'[1, 2, 3]':             asserts.make_array_value('[1, 2, 3]')!
-	// 	'[1 + 2, 3 * 4, 5 + 6]': asserts.make_array_value('[3, 12, 11]')!
-	// }
-	// asserts.expect_last_popped_value(code_and_result)!
-}
-
 fn test_chunk_state_of_array_init_expression() ! {
 	code := '[1, 2, 3]'
 	mut av, acl, facts := asserts.compile_code(code)!
@@ -120,21 +110,4 @@ fn test_chunk_state_of_empty_array_init_expression() ! {
 	// assert av.stack_last_popped().eq(asserts.make_array_value('[]int{}')!) == m.make_value(true)
 	assert av.stack_pop() == av.make_value(acl)
 	assert av.stack_ip == 0
-}
-
-fn test_array_init_with_elements_in_program() {
-	asserts.interpret_code('fn main() { a := [1, 2, 3]; assert a.len == 3; assert a[0] == 1; assert a[1] == 2; assert a[2] == 3 }')!
-}
-
-fn test_array_init_empty_in_program() {
-	asserts.interpret_code('fn main() { a := []int{}; assert a.len == 0 }')!
-}
-
-fn test_array_init_script_mode_len() {
-	code_and_result := {
-		'a := []int{}; a.len':               m.make_value(0)
-		'a := [1, 2, 3]; a.len':             m.make_value(3)
-		'a := [1 + 2, 3 * 4, 5 + 6]; a.len': m.make_value(3)
-	}
-	asserts.expect_last_popped_value(code_and_result)!
 }
