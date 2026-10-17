@@ -1,3 +1,7 @@
+$test {
+	backends: vm // TODO: C backend has no capturing closures
+}
+
 fn mk(n int) fn (int) int {
 	return fn [n](m int) int {
 		return n + n + m
@@ -24,7 +28,7 @@ fn outer(x int) fn () fn () int {
 	}
 }
 
-fn main() {
+fn test_closure_free_var_used_twice() {
 	assert mk(10)(5) == 25 // 10 + 10 + 5
 
 	assert mk_once(3)(4) == 7 // 3 + 4

@@ -40,7 +40,6 @@ const c_walker_dirs = [
 // compiler rejects it too - the test verifies that itself, such files need no entry.
 const c_w2_known_diff = [
 	// closure(s) in C:
-	'tests/common/closure_free_var_used_twice.w',
 	'tests/cmd/wlang/println_fn_typed_var_call.w',
 	// Invalid W, not expected to transpile to C
 	'tests/cmd/wlang/errors/assert_non_bool.w',
