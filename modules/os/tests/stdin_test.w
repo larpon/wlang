@@ -3,10 +3,11 @@ $test {
 }
 
 $import os
+$import w.util
 
 fn reader_cmd(mode string) string {
 	a :: context.@allocator
-	wlang :: os.getenv('W_EXE', a) or { 'cmd/wlang' } // TODO: make an official module for locating the W (w.locate ??) compiler + modules
+	wlang :: util.wexe_path(allocator: a)
 	backend :: $if @backend.c { 'c' } $else { 'vm' }
 	reader :: os.join_path(os.dir(@code.file, a), 'testdata', 'stdin_reader.w', a)
 	return '${wlang} -b ${backend} run ${reader} ${mode}'

@@ -3,6 +3,11 @@ import w.build
 
 const c_project_root = os.real_path(@VMODROOT)
 
+fn testsuite_begin() {
+	// Allow tests to use their own `w_for_wtest`
+	os.unsetenv('W_EXE')
+}
+
 // TODO: should eventually be removed so only a `wlang test .` for the whole project is necessary :)
 
 fn test_wlang_test() {

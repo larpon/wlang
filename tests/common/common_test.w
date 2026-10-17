@@ -6,6 +6,7 @@ $import os
 $import mem
 $import runtime
 $import w.test.runner
+$import w.util
 
 struct Job {
 	tf      runner.TestFile
@@ -44,7 +45,7 @@ fn test_common() {
 	a := arena.allocator()
 	s := Session{
 		jobs:    []Job{@allocator: a}
-		wlang:   os.getenv('W_EXE', a) or { os.join_path(os.dir(os.executable(a), a), 'wlang', a) }
+		wlang:   util.wexe_path(allocator: a)
 		w_flags: os.getenv('W_TEST_WFLAGS', a) or { '' }
 	}
 	for _, file in os.walk_ext(os.dir(@code.file, a), '.w', allocator: a) {
