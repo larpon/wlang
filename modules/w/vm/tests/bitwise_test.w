@@ -14,11 +14,13 @@ fn test_chunk_state_of_bitwise_and_expression() {
 	defer {
 		arena.free()
 	}
-	p := compile_program('5 & 3', arena.allocator())
+	code := '5 & 3'
+	cpres := compile_program(code, arena.allocator())
 	defer {
-		p.free()
+		cpres.free()
 	}
-	ch := p.chunk()
+	ch := cpres.chunk()
+	// cpres.vm.disassemble('test_chunk_state_of_bitwise_and_expression ==\n== ${code}'@temp, *ch)
 
 	offset := context_init_offset(ch)
 	const_offset := context_init_constants_count(ch)
@@ -31,8 +33,8 @@ fn test_chunk_state_of_bitwise_and_expression() {
 	assert is_value(ch.constants[const_offset + 0], 5)
 	assert is_value(ch.constants[const_offset + 1], 3)
 
-	p.run()
-	assert is_value(p.vm.stack_last_popped(), 1)
+	cpres.run()
+	assert is_value(cpres.vm.stack_last_popped(), 1)
 }
 
 fn test_chunk_state_of_bitwise_not_expression() {
@@ -40,11 +42,13 @@ fn test_chunk_state_of_bitwise_not_expression() {
 	defer {
 		arena.free()
 	}
-	p := compile_program('~5', arena.allocator())
+	code := '~5'
+	cpres := compile_program(code, arena.allocator())
 	defer {
-		p.free()
+		cpres.free()
 	}
-	ch := p.chunk()
+	ch := cpres.chunk()
+	// cpres.vm.disassemble('test_chunk_state_of_bitwise_not_expression ==\n== ${code}'@temp, *ch)
 
 	offset := context_init_offset(ch)
 	const_offset := context_init_constants_count(ch)
@@ -55,8 +59,8 @@ fn test_chunk_state_of_bitwise_not_expression() {
 	assert ch.code.slice_view(offset + 7, offset + 8) == [u8(bytecode.OpCode.return)]
 	assert is_value(ch.constants[const_offset + 0], 5)
 
-	p.run()
-	assert is_value(p.vm.stack_last_popped(), -6)
+	cpres.run()
+	assert is_value(cpres.vm.stack_last_popped(), -6)
 }
 
 fn test_chunk_state_of_mod_expression() {
@@ -64,11 +68,13 @@ fn test_chunk_state_of_mod_expression() {
 	defer {
 		arena.free()
 	}
-	p := compile_program('10 % 3', arena.allocator())
+	code := '10 % 3'
+	cpres := compile_program(code, arena.allocator())
 	defer {
-		p.free()
+		cpres.free()
 	}
-	ch := p.chunk()
+	ch := cpres.chunk()
+	// cpres.vm.disassemble('test_chunk_state_of_mod_expression ==\n== ${code}'@temp, *ch)
 
 	offset := context_init_offset(ch)
 	const_offset := context_init_constants_count(ch)
@@ -81,6 +87,6 @@ fn test_chunk_state_of_mod_expression() {
 	assert is_value(ch.constants[const_offset + 0], 10)
 	assert is_value(ch.constants[const_offset + 1], 3)
 
-	p.run()
-	assert is_value(p.vm.stack_last_popped(), 1)
+	cpres.run()
+	assert is_value(cpres.vm.stack_last_popped(), 1)
 }
