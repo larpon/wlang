@@ -1,7 +1,7 @@
 $import math.big
 
 $test {
-	backends: c // too slow for the VM
+	backends: c // TODO: too slow for the VM
 }
 
 d_2 :: big.integer_from_int(2)
