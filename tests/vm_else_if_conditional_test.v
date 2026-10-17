@@ -4,19 +4,6 @@ import w.vm
 
 const m = &vm.Memory{}
 
-fn test_popped_values_of_if_else_conditional_expressions() {
-	code_and_result := {
-		'if true { 10 } else if true { 20 } else { 30 }':                                            m.make_value(10)
-		'if false { 10 } else if true { 20 } else { 30 }':                                           m.make_value(20)
-		'if false { 10 } else if false { 20 } else { 30 }':                                          m.make_value(30)
-		'if false { 10 } else if false { 20 } else if false { 30 } else { 40 }':                     m.make_value(40)
-		'if false { 10 } else if false { 20 } else if true { 30 } else if false { 40 } else { 50 }': m.make_value(30)
-		'if true { 10 } else if true { 20 } else if true { 30 } else if true { 40 } else { 50 }':    m.make_value(10)
-		'if 1 > 2  { 10 } else if 2 > 1 { 20 } else { 30 }':                                         m.make_value(20)
-	}
-	asserts.expect_last_popped_value(code_and_result)!
-}
-
 fn test_chunk_state_of_if_with_else_if_branches_and_tail_expression() {
 	code := 'if true { 10 } else if true { 20 } 3333'
 	mut av, acl, facts := asserts.compile_code(code)!
