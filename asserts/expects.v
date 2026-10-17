@@ -110,8 +110,8 @@ fn compile_code(source_code string, opts CompileCodeOptions) !(vm.VM, bc.Closure
 		}
 	})!
 	mut v := vm.make(
-		wtrace:                     w.make_trace(.run_time, 1)
-		std:                        w.Std.err
+		wtrace: w.make_trace(.run_time, 1)
+		// std:                        w.Std.err
 		leave_stack_on_last_return: true
 		enable_backtrace:           opts.enable_backtrace
 		facts:                      facts
@@ -136,7 +136,7 @@ fn call_and_run(mut v vm.VM, closure bc.Closure, facts &Facts) !vm.Result {
 @[params]
 pub struct InterpretCodeConfig {
 pub:
-	std w.Std = w.Std.err
+	std w.Std = ~w.Std.zero() // w.Std.err
 }
 
 // interpret_code_to_string runs `source` and returns the string version the result value.

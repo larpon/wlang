@@ -19,7 +19,8 @@ fn compile_program(source string, a mem.Allocator) &CompiledProgram {
 		compiled:   compiled
 		vm:         vm.make(
 			wtrace:                     w.make_trace(.run_time, 1)
-			std:                        w.Std.err
+
+			// std:                        w.Std.err
 			leave_stack_on_last_return: true
 			facts:                      compiled.facts
 			memory:                     compiled.memory

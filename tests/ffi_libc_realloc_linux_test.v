@@ -25,7 +25,7 @@ fn run_w_source_ffi(source string) ! {
 	}
 	r, v, facts := code.interpret(
 		vm_config: vm.Config{
-			std: w.Std.err
+			// std: w.Std.err
 		}
 		input:     input
 		parallel:  false

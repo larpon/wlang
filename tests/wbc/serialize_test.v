@@ -279,7 +279,7 @@ fn process_wbc_file(job FileJob) FileResult {
 		parallel:  false
 		defines:   defines
 		vm_config: vm.Config{
-			std: w.Std.err
+			// std: w.Std.err
 		}
 	) or {
 		if expects_compile_fail {
@@ -330,7 +330,7 @@ fn process_wbc_file(job FileJob) FileResult {
 	}
 	expects_run_error := rel in wbc_run_error_expected
 	res, mut v := code.run_loaded(bytes, vm.Config{
-		std: w.Std.err
+		// std: w.Std.err
 	}) or {
 		// run_loaded itself errored (host-level: load/top-level call failure).
 		if expects_run_error {

@@ -66,6 +66,6 @@ fn test_sdl_window_opens() {
 			eprintln('[SKIP] ${@FN}: no DISPLAY / WAYLAND_DISPLAY')
 			return
 		}
-		asserts.interpret_code(c_sdl_window_w_source, std: w.Std.err) or { panic(err.msg()) }
+		asserts.interpret_code(c_sdl_window_w_source) or { panic(err.msg()) }
 	}
 }
