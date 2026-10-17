@@ -86,6 +86,19 @@ fn context_init_offset(chunk &bytecode.Chunk) int {
 	return chunk.offset_after(.context_init_end)
 }
 
+// user_globals_offset returns the offset of the first `set_global` *after* builtin code.
+fn user_globals_offset(chunk &bytecode.Chunk) u8 {
+	i := builtin_end_offset(chunk)
+	for i < chunk.code.len {
+		op := bytecode.OpCode(chunk.code[i])
+		if op == .set_global {
+			return chunk.code[i + 2]
+		}
+		i += bytecode.instruction_size(op)
+	}
+	panic('no `set_global` after `builtin_end`')
+}
+
 // context_init_constants_count returns the number of constants used before user code starts, or `0`.
 fn context_init_constants_count(chunk &bytecode.Chunk) int {
 	end := context_init_offset(chunk)
