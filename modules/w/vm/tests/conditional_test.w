@@ -11,6 +11,7 @@ c_arena_cap :: u64(64 * 1024 * 1024)
 
 fn test_last_popped_values_of_if_else_stmts() {
 	// 'if 1 { 10 }':                               10 // TODO: type mismatch error
+	// 'if ((if false { 10 } else { 20 })) { 10 } else { 20 }': 10 // TODO: type mismatch error
 	cases := #{
 		'if true { 10 }': 10
 		'if true { 10 } else { 20 }': 10
@@ -21,6 +22,7 @@ fn test_last_popped_values_of_if_else_stmts() {
 		'if (1 < 2) { 10 }': 10
 		'if (1 < 2) { 10 } else { 20 }': 10
 		'if (1 > 2) { 10 } else { 20 }': 20
+		'if ((if false { false } else { true })) { 10 } else { 20 }': 10
 	}
 
 	for code, value in cases {
