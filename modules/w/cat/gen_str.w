@@ -869,6 +869,8 @@ fn (c &Cat) generate_str_methods(code_ast &ast.Ast) {
 	scope_id := code_ast.scope_id
 	c.str_demanded.free()
 	c.str_demanded = c.collect_str_demanded(code_ast)
+	c.module_fixed_scopes.clear()
+	c.module_fixed_tids.clear()
 
 	bld := strings.new_builder(1024, context.@allocator)
 	sbw(bld, '\$import ${w.c_mem_module}\n'@(context.@allocator))
@@ -891,16 +893,7 @@ fn (c &Cat) generate_str_methods(code_ast &ast.Ast) {
 		}
 		c.gen_value_array_str(bld, c.types_reg.ident(elem), scope_id)
 	}
-	// a fixed array of a module type generates into the declaring module's scope, so the
-	// element `str()` call resolves module-locally
-	module_fixed_scopes := []string{@allocator: c.allocator}
-	module_fixed_tids := []types.TypeId{@allocator: c.allocator}
 	for _, ftid in ct.fixed {
-		if mod_scope := c.fixed_array_str_module_scope(ftid) {
-			module_fixed_scopes << mod_scope
-			module_fixed_tids << ftid
-			continue
-		}
 		c.gen_fixed_array_str(bld, ftid, scope_id)
 	}
 
@@ -934,21 +927,13 @@ fn (c &Cat) generate_str_methods(code_ast &ast.Ast) {
 	context.@allocator.free(source.str)
 
 	// `str()` for imported/builtin types
-	mod_aliases := c.facts.module_aliases(c.allocator)
+	mod_aliases := c.module_aliases_importers_first()
 	defer {
 		mod_aliases.free()
 	}
 	for _, mk in mod_aliases {
-		m := c.facts.modules[mk]
-		mod_fixed := []types.TypeId{@allocator: c.allocator}
-		for fi, fscope in module_fixed_scopes {
-			if w.scope_is(fscope, m.alias_name) {
-				mod_fixed << module_fixed_tids[fi]
-			}
-		}
-		ids := c.generate_module_str_methods(code_ast, mk, m.alias_name, mod_fixed)
+		ids := c.generate_module_str_methods(code_ast, mk, c.facts.modules[mk].alias_name)
 		ids.free()
-		mod_fixed.free()
 	}
 	// Temporaries used for this comptime compile only
 	c.comptime_only_strs.clear()
@@ -1220,11 +1205,9 @@ fn (c &Cat) module_container_str_types(code_ast &ast.Ast, decl_ast &ast.Ast, sco
 }
 
 // generate_module_str_methods generates `str()` methods for module `alias_name`'s complex types.
-// `program_fixed` carries the program-demanded fixed array TypeIds whose element type this
-// module declares.
 // generate_module_str_methods returns the merged statement ids.
 // NOTE: like the host, the methods merge into `code_ast` (the program) in the module's scope
-fn (c &Cat) generate_module_str_methods(code_ast &ast.Ast, mk string, alias_name string, program_fixed []types.TypeId) []ast.StmtId {
+fn (c &Cat) generate_module_str_methods(code_ast &ast.Ast, mk string, alias_name string) []ast.StmtId {
 	// the merged `builtin` module (alias '') is in the global scope
 	mod_scope := c.module_scope_id(mk)
 	bld := strings.new_builder(256, context.@allocator)
@@ -1235,8 +1218,11 @@ fn (c &Cat) generate_module_str_methods(code_ast &ast.Ast, mk string, alias_name
 	}
 	array_elems.free()
 	mod_types := c.module_container_str_types(code_ast, c.module_ast(mk), mod_scope)
-	for _, ftid in program_fixed {
-		mod_types.fixed[c.fixed_array_str_receiver(ftid)] = ftid
+	for fi, fscope in c.module_fixed_scopes {
+		if w.scope_is(fscope, alias_name) {
+			ftid := c.module_fixed_tids[fi]
+			mod_types.fixed[c.fixed_array_str_receiver(ftid)] = ftid
+		}
 	}
 	for _, ftid in mod_types.fixed {
 		c.gen_fixed_array_str(bld, ftid, mod_scope)
@@ -1287,6 +1273,10 @@ fn (c &Cat) generate_str_methods_for_comptime(code_ast &ast.Ast) []ast.StmtId {
 	}
 	scope_id := code_ast.scope_id
 	saved_demanded := c.str_demanded.clone(c.allocator)
+	saved_fixed_scopes := c.module_fixed_scopes
+	saved_fixed_tids := c.module_fixed_tids
+	c.module_fixed_scopes = []string{@allocator: c.allocator}
+	c.module_fixed_tids = []types.TypeId{@allocator: c.allocator}
 
 	saved_automagic := c.automagic_str_input_ids.clone(c.allocator)
 	saved_rewrite := c.rewrite_state.is_comptime_compile
@@ -1294,6 +1284,10 @@ fn (c &Cat) generate_str_methods_for_comptime(code_ast &ast.Ast) []ast.StmtId {
 	defer {
 		c.str_demanded.free()
 		c.str_demanded = saved_demanded
+		c.module_fixed_scopes.free()
+		c.module_fixed_scopes = saved_fixed_scopes
+		c.module_fixed_tids.free()
+		c.module_fixed_tids = saved_fixed_tids
 		c.automagic_str_input_ids.free()
 		c.automagic_str_input_ids = saved_automagic
 		c.rewrite_state.is_comptime_compile = saved_rewrite
@@ -1359,21 +1353,18 @@ fn (c &Cat) generate_str_methods_for_comptime(code_ast &ast.Ast) []ast.StmtId {
 	}
 	context.@allocator.free(source.str)
 	// `str()` for demanded imported module types (e.g. inside poly instances baked into a module)
-	mod_aliases := c.facts.module_aliases(c.allocator)
+	mod_aliases := c.module_aliases_importers_first()
 	defer {
 		mod_aliases.free()
 	}
 	for _, mk in mod_aliases {
-		m := c.facts.modules[mk]
-		no_fixed := []types.TypeId{@allocator: c.allocator}
-		mod_ids := c.generate_module_str_methods(code_ast, mk, m.alias_name, no_fixed)
+		mod_ids := c.generate_module_str_methods(code_ast, mk, c.facts.modules[mk].alias_name)
 
 		c.mark_comptime_only(code_ast, mod_ids)
 		for _, id in mod_ids {
 			ids << id
 		}
 		mod_ids.free()
-		no_fixed.free()
 	}
 	return ids
 }
@@ -1523,6 +1514,13 @@ fn (c &Cat) gen_value_array_str(bld &strings.Builder, elem_ident string, scope_i
 	elem := '__el.${w.c_str_method}(context.${w.c_at_allocator_key})'@(context.@allocator)
 	c.write_array_str(bld, receiver, elem, false)
 	context.@allocator.free(elem.str)
+}
+
+// module_aliases_importers_first returns modules before their imports.
+fn (c &Cat) module_aliases_importers_first() []string {
+	aliases := c.facts.module_aliases(c.allocator)
+	aliases.reverse_in_place()
+	return aliases
 }
 
 // fixed_array_str_module_scope returns the scope id of the module that declares `ftid`'s
@@ -1807,7 +1805,13 @@ fn (c &Cat) register_container_str(code_ast &ast.Ast, tid types.TypeId, scope_id
 		elem := c.infer.map_concrete(rec.data.fa.value_type, scope_id)
 		// a `::` constant length folds here
 		ftid := c.types_reg.add_fixed_array(elem, c.resolved_fixed_array_len(code_ast, rec), ast.c_nothing)
-		ct.fixed[c.fixed_array_str_receiver(ftid)] = ftid
+
+		if mod_scope := c.fixed_array_str_module_scope(ftid) {
+			c.module_fixed_scopes << mod_scope
+			c.module_fixed_tids << ftid
+		} else {
+			ct.fixed[c.fixed_array_str_receiver(ftid)] = ftid
+		}
 		c.register_container_str(code_ast, elem, scope_id, ct)
 		return
 	}

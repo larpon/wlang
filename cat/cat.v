@@ -74,12 +74,13 @@ mut:
 	comptime_backend        w.Backend
 	comptime_cc             string
 	comptime_exec_results   &ComptimeExecResults = unsafe { nil }
-	reachable               map[string]bool // key: decl `<scope_id>.<ident>` -> reachable from a root (reference tracking)
-	const_keys              map[string]bool // key: decl `<scope_id>.<ident>` -> is a constant (reference tracking)
-	const_scopes            map[string]bool // scope ids declaring at least one constant
-	dep_locals              map[string]bool // key: fn param/local ident -> ignored as top-level dep (reference tracking)
-	user_str_idents         map[string]bool // key: receiver type ident -> magic `str` method defined in user code
-	str_demanded            map[string]bool // key: type ident -> module `str()` is generated for key
+	reachable               map[string]bool                        // key: decl `<scope_id>.<ident>` -> reachable from a root (reference tracking)
+	const_keys              map[string]bool                        // key: decl `<scope_id>.<ident>` -> is a constant (reference tracking)
+	const_scopes            map[string]bool                        // scope ids declaring at least one constant
+	dep_locals              map[string]bool                        // key: fn param/local ident -> ignored as top-level dep (reference tracking)
+	user_str_idents         map[string]bool                        // key: receiver type ident -> magic `str` method defined in user code
+	str_demanded            map[string]bool                        // key: type ident -> module `str()` is generated for key
+	module_fixed_strs       map[string]map[string]types.FixedArray // key: module scope id -> `[N]T` receiver
 	automagic_str_input_ids map[w.InputId]bool
 	typeof_late             bool         // `$typeof(<value>)`
 	typeof_deferred         map[int]bool // `$typeof(...)`
@@ -193,6 +194,7 @@ pub fn (mut c Cat) free() {
 		c.comptime_only_strs.free()
 		c.comptime_only_fns.free()
 		c.str_demanded.free()
+		c.module_fixed_strs.free()
 		c.comptime_rewritten_modules.free()
 		c.const_checked_modules.free()
 		c.const_errors.free()

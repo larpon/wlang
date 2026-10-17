@@ -664,6 +664,7 @@ fn (mut c Cat) generate_str_methods(mut code_ast ast.AST) ! {
 	}
 	scope_key := ScopeKey.from_id(code_ast.scope_id)
 	c.str_demanded = c.collect_str_demanded(code_ast)
+	c.module_fixed_strs.clear()
 	mut sb := strings.new_builder(1024)
 
 	for prim in c_str_elem_primitives {
@@ -683,12 +684,7 @@ fn (mut c Cat) generate_str_methods(mut code_ast ast.AST) ! {
 		}
 		c.gen_value_array_str(mut sb, atype.value_type.ident(ptr: true), scope_key)
 	}
-	mut module_fixed := map[string]map[string]types.FixedArray{}
-	for receiver, ftype in fixed_types {
-		if mod_scope_id := c.fixed_array_str_module_scope(ftype) {
-			module_fixed[mod_scope_id][receiver] = ftype
-			continue
-		}
+	for _, ftype in fixed_types {
 		c.gen_fixed_array_str(mut sb, ftype, scope_key)
 	}
 
@@ -712,10 +708,9 @@ fn (mut c Cat) generate_str_methods(mut code_ast ast.AST) ! {
 	}
 
 	// `str()` for imported/builtin types
-	mod_aliases := c.facts.modules.keys()
-	for mod_alias in mod_aliases {
+	for mod_alias in c.module_aliases_importers_first() {
 		module_ast := c.facts.modules[mod_alias] or { continue }
-		_ := c.generate_module_str_methods(mut code_ast, mod_alias, module_ast, module_fixed[module_ast.scope_id])!
+		_ := c.generate_module_str_methods(mut code_ast, mod_alias, module_ast)!
 	}
 	// Temporaries used for this comptime compile only
 	c.comptime_only_strs.clear()
@@ -949,7 +944,7 @@ fn (mut c Cat) module_container_str_types(module_ast &ast.AST, scope_key ScopeKe
 
 // generate_module_str_methods generates `str()` methods for `module_ast` complex types `<module>.<Type>.str`.
 // generate_module_str_methods returns the statement ids of the generated methods merged into `code_ast`.
-fn (mut c Cat) generate_module_str_methods(mut code_ast ast.AST, mod_alias string, module_ast ast.AST, fixed_types map[string]types.FixedArray) ![]ast.StmtId {
+fn (mut c Cat) generate_module_str_methods(mut code_ast ast.AST, mod_alias string, module_ast ast.AST) ![]ast.StmtId {
 	if module_ast.scope_id == '' {
 		return []
 	}
@@ -959,7 +954,7 @@ fn (mut c Cat) generate_module_str_methods(mut code_ast ast.AST, mod_alias strin
 		c.gen_value_array_str(mut sb, elem_ident, mod_scope_key)
 	}
 	mod_maps, mut mod_fixed := c.module_container_str_types(&module_ast, mod_scope_key)
-	for receiver, ftype in fixed_types {
+	for receiver, ftype in c.module_fixed_strs[module_ast.scope_id] {
 		mod_fixed[receiver] = ftype
 	}
 	for _, ftype in mod_fixed {
@@ -998,8 +993,10 @@ fn (mut c Cat) generate_str_methods_for_comptime(mut code_ast ast.AST) ![]ast.St
 	}
 	scope_key := ScopeKey.from_id(code_ast.scope_id)
 	saved_demanded := c.str_demanded.clone()
+	saved_module_fixed := c.module_fixed_strs.clone()
 	defer {
 		c.str_demanded = saved_demanded.clone()
+		c.module_fixed_strs = saved_module_fixed.clone()
 	}
 
 	saved_automagic := c.automagic_str_input_ids.clone()
@@ -1017,6 +1014,7 @@ fn (mut c Cat) generate_str_methods_for_comptime(mut code_ast ast.AST) ![]ast.St
 		return []
 	}
 	c.str_demanded = c.collect_str_demanded(code_ast)
+	c.module_fixed_strs.clear()
 	mut sb := strings.new_builder(512)
 
 	for prim in c_str_elem_primitives {
@@ -1059,11 +1057,9 @@ fn (mut c Cat) generate_str_methods_for_comptime(mut code_ast ast.AST) ![]ast.St
 		code_ast.body = new_body
 	}
 	// `str()` for demanded imported module types (e.g. inside poly instances baked into a module)
-	mod_aliases := c.facts.modules.keys()
-	for mod_alias in mod_aliases {
+	for mod_alias in c.module_aliases_importers_first() {
 		module_ast := c.facts.modules[mod_alias] or { continue }
-		mod_ids := c.generate_module_str_methods(mut code_ast, mod_alias, module_ast,
-			map[string]types.FixedArray{})!
+		mod_ids := c.generate_module_str_methods(mut code_ast, mod_alias, module_ast)!
 
 		c.mark_comptime_only(code_ast, mod_ids)
 		ids << mod_ids
@@ -1212,6 +1208,13 @@ fn (mut c Cat) gen_value_array_str(mut sb strings.Builder, elem_ident string, sc
 		c.write_array_str(mut sb, '[]${elem_ident}', '__el.${w.c_str_method}(context.${w.c_at_allocator_key})',
 			false)
 	}
+}
+
+// module_aliases_importers_first returns modules before their imports.
+fn (c &Cat) module_aliases_importers_first() []string {
+	mut aliases := c.facts.modules.keys()
+	aliases.reverse_in_place()
+	return aliases
 }
 
 // fixed_array_str_module_scope returns the scope id of the module that declares `fa`'s element type, or `none`
@@ -1470,7 +1473,12 @@ fn (mut c Cat) register_container_str(t types.Type, key ScopeKey, mut maps map[s
 			value_type: elem
 			len:        base.len
 		}
-		fixed[fixed_array_str_receiver(ftype)] = ftype
+
+		if mod_scope_id := c.fixed_array_str_module_scope(ftype) {
+			c.module_fixed_strs[mod_scope_id][fixed_array_str_receiver(ftype)] = ftype
+		} else {
+			fixed[fixed_array_str_receiver(ftype)] = ftype
+		}
 		c.register_container_str(elem, key, mut maps, mut arrays, mut fixed)
 	} else if base is types.Map {
 		kc := c.map_concrete(base.key_type, key)

@@ -96,6 +96,8 @@ pub struct Cat {
 	comptime_backend           w.Backend
 	user_str_idents            #[string]bool // receiver type idents that declare their own `str()`
 	str_demanded               #[string]bool // type idents a `str()` is demanded for (gen_str.w)
+	module_fixed_scopes        []string
+	module_fixed_tids          []types.TypeId
 	rewrite_state              RewriteState
 	checker_state              Checker
 	typeof_late                bool // `$typeof(<value>)`
@@ -167,6 +169,8 @@ pub fn make(config CatConfig) Cat {
 		const_checked_modules:      #[string]bool{@allocator: config.allocator}
 		const_errors:               []w.WError{@allocator: config.allocator}
 		str_demanded:               #[string]bool{@allocator: config.allocator}
+		module_fixed_scopes:        []string{@allocator: config.allocator}
+		module_fixed_tids:          []types.TypeId{@allocator: config.allocator}
 		checker_state:              make_checker(config.allocator)
 		rewrite_state:              RewriteState{
 			map_read_temps:    #[string]string{@allocator: config.allocator}
@@ -214,6 +218,8 @@ pub fn (c &Cat) free() {
 	c.const_checked_modules.free()
 	c.const_errors.free()
 	c.str_demanded.free()
+	c.module_fixed_scopes.free()
+	c.module_fixed_tids.free()
 	c.free_checker_state()
 	c.typeof_deferred.free()
 	c.layout.foreign.free()
