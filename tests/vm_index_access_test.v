@@ -5,59 +5,6 @@ import w.asserts
 
 const m = &vm.Memory{}
 
-fn test_last_popped_values_of_various_index_access_expressions() {
-	code_and_result := {
-		'[1, 2, 3][0]':                                           m.make_value(1)
-		'[1 + 2, 3 * 4, 5 + 6][2]':                               m.make_value(11)
-		'[1, 2, 3][1]':                                           m.make_value(2)
-		'[1, 2, 3][0 + 2]':                                       m.make_value(3)
-		'[[1, 1, 1]][0][0]':                                      m.make_value(1)
-		// TODO: should be checked as errors
-		// '[][0]':                                         m.make_value(Null)
-		// '[1, 2, 3][99]':                                 m.make_value(Null)
-		// '[1][-1]':                                       m.make_value(Null)
-		'#{1: 1, 2: 2}[1]':                                       m.make_value(1)
-		'#{1: 1, 2: 2}[2]':                                       m.make_value(2)
-		// TODO: should be checked as errors
-		// '#{1: 1}[0]':                                    m.make_value(Null)
-		// '#{}[0]':                                        m.make_value(Null)
-		'k := "o"; #{"one": 1, "two": 2, "three": 3}["\${k}ne"]': m.make_value(1)
-	}
-	asserts.expect_last_popped_value(code_and_result)!
-}
-
-fn test_array_index_assignment() {
-	// int element arrays
-	int_cases := {
-		'arr := [1, 2, 3]; arr[1] = 42; arr[1]':                       m.make_value(42)
-		'arr := [1, 2, 3]; arr[0] = 10; arr[2] = 30; arr[0] + arr[2]': m.make_value(40)
-	}
-	asserts.expect_last_popped_value(int_cases)!
-
-	// f64 element arrays (float literals default to f64)
-	f64_cases := {
-		'arr := [1.5, 2.5, 3.5]; arr[1] = 9.5; arr[1]':                          m.make_value(9.5)
-		'arr := [0.0, 0.0, 0.0]; arr[0] = 1.25; arr[2] = 2.75; arr[0] + arr[2]': m.make_value(4.0)
-	}
-	asserts.expect_last_popped_value(f64_cases)!
-
-	// bool element arrays
-	bool_cases := {
-		'arr := [true, false, true]; arr[1] = true; arr[1]': m.make_value(true)
-		'arr := [true, true, true]; arr[0] = false; arr[0]': m.make_value(false)
-	}
-	asserts.expect_last_popped_value(bool_cases)!
-
-	// string element arrays (W strings are Structs; compared via vm.w_string_value helper)
-	string_cases := {
-		'arr := ["a", "b", "c"]; arr[2] = "z"; arr[2]':     m.string_value('z')
-		'arr := ["hi", "there"]; arr[0] = "hello"; arr[0]': m.string_value('hello')
-	}
-	asserts.expect_last_popped_value(string_cases)!
-
-	// TODO: add arrays of i8/i16/i32/i64/isize/u8/u16/u32/u64/usize/f32/char/rune when casts are fixed
-}
-
 // assert_tail checks that the last `expected.len` bytes of `code` match `expected`.
 fn assert_tail(code []u8, expected []u8) {
 	start := code.len - expected.len

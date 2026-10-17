@@ -30,7 +30,6 @@ assert (!!false) == false
 assert ((10 + 50 + -5 - 5 * 2 / 2) < (100 - 35)) == true
 assert (true && true) == true
 assert (true || true) == true
-// assert (!(if false { 5 })) == true // TODO: the inner if expr correctly leaves a Nil on the stack, force an `else` in such cases?
 // assert (!!5) == true // TODO: should be a type mismatch error, currently Value = 0
 // assert (-(1 > 2) == true) == false // TODO: should be a type mismatch error, currently Value = 0
 // assert (!5) == false // TODO: should be a type mismatch error, currently Value = 0
