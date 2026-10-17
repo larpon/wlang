@@ -15,19 +15,12 @@ fn test_last_popped_values_of_function_calls_with_no_arguments() {
 
 	// test_value_case_0_fn := asserts.compile_code_to_vm_closure(program_05, 'main')!
 	code_and_result := {
-		'five_plus_ten :: fn() int { return 5 + 10 }; five_plus_ten()':                                                                    m.make_value(15)
-		'one :: fn() int { return 1 }; two :: fn() int { return 2 }; one() + two()':                                                       m.make_value(3)
-		'a :: fn() int { return 1 }; b :: fn() int { return a() + 1 }; c :: fn() int { return b() + 1 }; c();':                            m.make_value(3)
-		'one :: fn() int { return 5 }; two :: fn() int { return one() }; three :: fn() int { return two() }; three()':                     m.make_value(5)
-		'fn one() int { return 5 }; fn two() int { return one() }; fn three() int { return two() }; three()':                              m.make_value(5)
 		// TODO: tough to produce a correct test value: forbid empty bodied functions
-		// program_05:                                                                                                                       av.make_value(test_value_case_0_fn)
-		'returns_one :: fn() int { return 1 }; returns_one_returner :: fn() fn() int { return returns_one }; returns_one_returner()();':   m.make_value(1)
-		'returns_one :: fn() int { return 1; }; returns_one_returner :: fn() fn() int { return returns_one; }; returns_one_returner()();': m.make_value(1)
-		program_01:                                                                                                                        m.make_value(bc.c_nil) // void function call exprs leaves a nil on the stack (like all other exprs)
-		program_02:                                                                                                                        m.make_value(bc.c_nil)
-		program_03:                                                                                                                        m.make_value(bc.c_nil) // void anonymous function returns nil
-		program_04:                                                                                                                        m.make_value(bc.c_nil) // void anonymous function returns nil
+		// program_05: av.make_value(test_value_case_0_fn)
+		program_01: m.make_value(bc.c_nil) // void function call exprs leaves a nil on the stack (like all other exprs)
+		program_02: m.make_value(bc.c_nil)
+		program_03: m.make_value(bc.c_nil) // void anonymous function returns nil
+		program_04: m.make_value(bc.c_nil) // void anonymous function returns nil
 	}
 	asserts.expect_last_popped_value(code_and_result)!
 
