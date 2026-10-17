@@ -64,16 +64,16 @@ fn is_value(v bytecode.Value, x $T) bool {
 	return bytecode.value_eq(&v, &x_val)
 }
 
-// op_names returns opcode string names in `chunk` from byte offest `from`.
-fn op_names(chunk &bytecode.Chunk, from int, a mem.Allocator) []string {
-	names := []string{@allocator: a}
+// ops returns the opcodes in `chunk` from byte offset `from`.
+fn ops(chunk &bytecode.Chunk, from int, a mem.Allocator) []bytecode.OpCode {
+	res := []bytecode.OpCode{@allocator: a}
 	i := from
 	for i < chunk.code.len {
 		op := bytecode.OpCode(chunk.code[i])
-		names << op.str(a).all_after('.', a)
+		res << op
 		i += bytecode.instruction_size(op)
 	}
-	return names
+	return res
 }
 
 // builtin_end_offset returns the byte index after `OpCode.builtin_end`, or `0`.
