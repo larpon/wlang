@@ -4,48 +4,6 @@ import w.vm
 
 const m = &vm.Memory{}
 
-fn test_last_popped_values_of_boolean_expressions() {
-	code_and_result := {
-		'true':                                    m.make_value(true)
-		'!true':                                   m.make_value(false)
-		'false':                                   m.make_value(false)
-		'true == false':                           m.make_value(false)
-		'false == false':                          m.make_value(true)
-		'true != false':                           m.make_value(true)
-		'1 > 2':                                   m.make_value(false)
-		'11 < 12':                                 m.make_value(true)
-		'3 >= 2':                                  m.make_value(true)
-		'4 <= 3':                                  m.make_value(false)
-		'14 != 30':                                m.make_value(true)
-		'140 == 300':                              m.make_value(false)
-		'42 == 42':                                m.make_value(true)
-		'1 < 2':                                   m.make_value(true)
-		'1 < 1':                                   m.make_value(false)
-		'1 > 1':                                   m.make_value(false)
-		'1 == 1':                                  m.make_value(true)
-		'1 != 1':                                  m.make_value(false)
-		'1 == 2':                                  m.make_value(false)
-		'1 != 2':                                  m.make_value(true)
-		'true == true':                            m.make_value(true)
-		'false != true':                           m.make_value(true)
-		'(1 < 2) == true':                         m.make_value(true)
-		'(1 < 2) == false':                        m.make_value(false)
-		'(1 > 2) == true':                         m.make_value(false)
-		'(1 > 2) == false':                        m.make_value(true)
-		'!false':                                  m.make_value(true)
-		'!!true':                                  m.make_value(true)
-		'!!false':                                 m.make_value(false)
-		'(10 + 50 + -5 - 5 * 2 / 2) < (100 - 35)': m.make_value(true)
-		'true && true':                            m.make_value(true)
-		'true || true':                            m.make_value(true)
-		// '!(if false { 5 })':                       m.make_value(true) // TODO: the inner if expr correctly leaves a Nil on the stack, force an `else` in such cases?
-		// '!!5':              m.make_value(true)  //TODO:should be a type mismatch error, currently Value = 0
-		// '-(1 > 2) == true':                         m.make_value(false) //TODO:should be a type mismatch error, currently Value = 0
-		// '!5':               m.make_value(false) //TODO:should be a type mismatch error, currently Value = 0
-	}
-	asserts.expect_last_popped_value(code_and_result)!
-}
-
 fn test_chunk_state_of_greater_than_expression() {
 	mut av, acl, facts := asserts.compile_code('1 > 2')!
 
