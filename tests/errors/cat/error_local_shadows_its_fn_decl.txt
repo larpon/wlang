@@ -1,0 +1,3 @@
+error_local_shadows_its_fn_decl.w:1:16: error: shadowing of existing type `one` (declared in `error_local_shadows_its_fn_decl.w:1:1`) is not allowed
+fn one() int { one := 1; return one }; one()
+               ~~~

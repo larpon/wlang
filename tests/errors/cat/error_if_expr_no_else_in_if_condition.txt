@@ -1,0 +1,3 @@
+error_if_expr_no_else_in_if_condition.w:1:6: error: `if` expression must have an `else` branch
+if ((if false { 10 })) { 10 } else { 20 }
+     ~~

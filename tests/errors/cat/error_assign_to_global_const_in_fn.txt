@@ -1,0 +1,4 @@
+error_assign_to_global_const_in_fn.w:4:15: error: cannot assign to constant `global_seed` (declared with `::`)
+  num := 0
+  global_seed = 0
+              ~
