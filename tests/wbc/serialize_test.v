@@ -165,6 +165,8 @@ const wbc_run_ignore = [
 	'examples/sdl/sdl_render_rect.w',
 	'examples/sdl/sdl_window.w',
 	'examples/sdl/sdl_window_works_via_import.w',
+	// runs `wlang` on many files in `tests/common`
+	'tests/common/common_test.w',
 	// `exit(N)` programs:
 	'tests/cmd/exit/exit_0.w',
 	'tests/cmd/exit/exit_1.w',

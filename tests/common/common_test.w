@@ -45,7 +45,7 @@ fn test_common() {
 	a := arena.allocator()
 	s := Session{
 		jobs:    []Job{@allocator: a}
-		wlang:   exe.w(allocator: a)
+		wlang:   exe.w(allocator: a) or { panic(err.msg()) }
 		w_flags: os.getenv('W_TEST_WFLAGS', a) or { ''.clone(a) }
 	}
 	for _, file in os.walk_ext(os.dir(@code.file, a), '.w', allocator: a) {

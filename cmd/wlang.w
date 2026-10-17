@@ -199,7 +199,7 @@ Flags (also read from `W_FLAGS`, a repeated flag takes the last value):', flag_t
 
 // test_cmd runs `cmd/wtest` (building it first if needed) with the arguments after `test`.
 fn test_cmd(cl &Cli, al mem.Allocator) ! {
-	wlang := exe.w(setenv: true, allocator: al)
+	wlang := exe.w(allocator: al)!
 
 	cmd_dirs := [os.dir(wlang, al), os.join_path(os.getwd(al), 'cmd', al), @code.root]
 	cmd_dir := ''
@@ -286,6 +286,9 @@ fn backend_from(name string) ?w.Backend {
 
 fn main() {
 	al := mem.default_allocator()
+	// `wlang` is *the* W executable. Setting it here allows for child processes to locate it via `W_EXE`
+	// TODO: this is not as straightforward as first thought. Maybe `exe.w` should be different?
+	exe.w(setenv: true, allocator: al) or { panic(err.msg()) }
 
 	cl := parse_cli(arguments(al), 1, al) or {
 		eprintln(err.msg())

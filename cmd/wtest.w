@@ -180,7 +180,11 @@ fn main() {
 		eprintln('unknown -backend "${opt.backend}", use vm, c or both'@(a))
 		exit(64)
 	}
-	wlang := exe.w(allocator: a)
+	wlang := exe.w(allocator: a) or {
+		eprintln(err.msg())
+		exit(1)
+		return
+	}
 	eprintln('Testing using ${wlang}'@temp) // keep in dual implementation phase
 	w_flags := os.getenv('W_TEST_WFLAGS', a) or { ''.clone(a) }
 	only := os.getenv('W_TEST_ONLY', a) or { opt.run_only.clone(a) }

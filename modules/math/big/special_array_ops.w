@@ -107,7 +107,6 @@ fn karatsuba_multiply_digit_array(operand_a []u64, operand_b []u64, storage []u6
 
 	// thanks to the base cases we can pass zero-length arrays to the mult func
 	half := imax(operand_a.len, operand_b.len) / 2
-	// NOTE: W has no `[..]` slices, `slice_of` shares the memory like V's `unsafe { operand_a[0..half] }`
 	a_l := operand_a.slice_view(0, half)
 	a_h := operand_a.slice_view(half, operand_a.len)
 	b_l := []u64{}
@@ -176,7 +175,6 @@ fn toom3_multiply_digit_array(operand_a []u64, operand_b []u64, storage []u64) {
 	// final result will be positive.
 
 	// Slices of a and b
-	// NOTE: W has no `[..]` slices, `slice_of` shares the memory like V's `unsafe { operand_a[..k] }`
 	a0 := Integer{
 		digits: operand_a.slice_view(0, k)
 		signum: if all_zero(operand_a.slice_view(0, k)) {

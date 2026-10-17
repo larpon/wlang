@@ -160,7 +160,7 @@ Flags (also read from `W_FLAGS`, a repeated flag takes the last value):',
 
 // test_cmd runs `cmd/wtest` (building it first if needed) with the arguments after `test`.
 fn test_cmd(cl Cli) ! {
-	wlang := exe.w(setenv: true)
+	wlang := exe.w()!
 
 	cmd_dirs := [os.dir(wlang), os.join_path(os.getwd(), 'cmd'),
 		os.join_path(@VMODROOT, 'cmd')]
@@ -207,6 +207,9 @@ fn parse_defines(raw []string) map[string]string {
 }
 
 fn main() {
+	// `wlang` is *the* W executable. Setting it here allows for child processes to locate it via `W_EXE`
+	// TODO: this is not as straightforward as first thought. Maybe `exe.w` should be different?
+	exe.w(setenv: true) or { panic(err) }
 	cl := parse_cli(arguments()[1..]) or {
 		eprintln(err.msg())
 		exit(exit_code_cli_usage_error)

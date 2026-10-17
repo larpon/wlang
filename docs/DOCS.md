@@ -1804,7 +1804,7 @@ On Windows they are Win32 threads and reader/writer locks.
 ### Channels
 
 Channels are the preferred way to communicate between threads. A channel of objects of type `T` is
-`chan T`. `chan`, `<-` and `select` *implicitly* `$import async.sync` (the module is `sync`, like V's).
+`chan T`. `chan`, `<-` and `select` *implicitly* `$import async.sync`.
 
 ```w
 ch := chan int{}          // unbuffered - "synchronous"
