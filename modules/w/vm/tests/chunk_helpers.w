@@ -52,6 +52,12 @@ fn (p &CompiledProgram) free() {
 	p.compiled.free()
 }
 
+// is_program returns `true` if `v` is the compiled `<program>` closure.
+fn (p &CompiledProgram) is_program(v bytecode.Value) bool {
+	program := p.vm.closure_value(p.compiled.closure)
+	return bytecode.value_eq(&v, &program)
+}
+
 // is_value returns `true` if `v` is the value of `x`.
 fn is_value(v bytecode.Value, x $T) bool {
 	x_val := bytecode.value_of(x)
