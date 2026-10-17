@@ -58,6 +58,23 @@ fn (p &CompiledProgram) is_program(v bytecode.Value) bool {
 	return bytecode.value_eq(&v, &program)
 }
 
+// is_closure_of returns `true` if `v` is a closure of `f`.
+fn (p &CompiledProgram) is_closure_of(v bytecode.Value, f &bytecode.Fn) bool {
+	closure := p.vm.closure_value(bytecode.Closure{
+		fun: *f
+	})
+	return bytecode.value_eq(&v, &closure)
+}
+
+// last_popped returns the last value the VM pops running `source`, a primitive or `nil`.
+fn last_popped(source string, a mem.Allocator) bytecode.Value {
+	cpres := compile_program(source, a)
+	cpres.run()
+	v := cpres.vm.stack_last_popped()
+	cpres.free()
+	return v
+}
+
 // is_value returns `true` if `v` is the value of `x`.
 fn is_value(v bytecode.Value, x $T) bool {
 	x_val := bytecode.value_of(x)
