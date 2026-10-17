@@ -25,7 +25,7 @@ fn test_c_backend_only_programs() {
 		return
 	}
 	if os.execute('tcc -v').exit_code != 0 && os.execute('cc --version').exit_code != 0 {
-		eprintln('[${@FN}] no C compiler (tcc/cc) found - skipping')
+		assert false, 'no C compiler (tcc/cc) found'
 		return
 	}
 

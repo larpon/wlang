@@ -85,7 +85,7 @@ fn test_c_backend_matches_vm_on_suite() {
 		return
 	}
 	if os.execute('tcc -v').exit_code != 0 && os.execute('cc --version').exit_code != 0 {
-		eprintln('[${@FN}] no C compiler (tcc/cc) found - skipping')
+		assert false, 'no C compiler (tcc/cc) found'
 		return
 	}
 	os.mkdir_all(c_tmp) or {}

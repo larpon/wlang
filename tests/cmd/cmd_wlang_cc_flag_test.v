@@ -15,7 +15,7 @@ fn test_cc_flag_selects_compiler() {
 	w_bin := build.w(name: 'w_cc_flag_test') or { panic(err) }
 	cc := available_cc()
 	if cc == '' {
-		eprintln('[${@FN}] no C compiler found - skipping')
+		assert false, 'no C compiler (tcc/cc/gcc/clang) found'
 		return
 	}
 	prog := os.join_path(os.temp_dir(), 'w_cc_flag_hello.w')
@@ -50,7 +50,7 @@ fn test_cflags_and_ldflags_reach_the_c_build() {
 	w_bin := build.w(name: 'w_cc_flag_test') or { panic(err) }
 	cc := available_cc()
 	if cc == '' {
-		eprintln('[${@FN}] no C compiler found - skipping')
+		assert false, 'no C compiler (tcc/cc/gcc/clang) found'
 		return
 	}
 	prog := os.join_path(os.temp_dir(), 'w_cc_extra_flags.w')

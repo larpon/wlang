@@ -39,7 +39,7 @@ fn test_typedef_struct_ptr_arg_compiles_with_a_strict_cc() {
 	$if linux {
 		cc := strict_cc()
 		if cc == '' {
-			eprintln('[${@FN}] no gcc/clang found - skipping')
+			assert false, 'no gcc/clang found'
 			return
 		}
 		w_bin := build.w(name: 'w_ffi_typedef_struct_ptr_arg_test') or { panic(err) }

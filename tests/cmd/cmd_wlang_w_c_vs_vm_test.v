@@ -190,7 +190,7 @@ fn build_w2(work string) !(string, string) {
 
 fn test_w2_matches_w2_c_and_vw_on_suite() {
 	if os.execute('tcc -v').exit_code != 0 && os.execute('cc --version').exit_code != 0 {
-		eprintln('[${@FN}] no C compiler (tcc/cc) found - skipping')
+		assert false, 'no C compiler (tcc/cc) found'
 		return
 	}
 	work := os.join_path(os.vtmp_dir(), 'w_selfhost_chain_${os.getpid()}')

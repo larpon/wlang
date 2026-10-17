@@ -120,7 +120,7 @@ fn build_w1(work string) !string {
 
 fn test_w_error_output_parity() {
 	if os.execute('tcc -v').exit_code != 0 && os.execute('cc --version').exit_code != 0 {
-		eprintln('[${@FN}] no C compiler (tcc/cc) found - skipping')
+		assert false, 'no C compiler (tcc/cc) found'
 		return
 	}
 	work := os.join_path(os.vtmp_dir(), 'w_error_output_${os.getpid()}')

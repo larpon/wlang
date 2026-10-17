@@ -78,7 +78,7 @@ fn test_str_join_no_leak() {
 		return
 	}
 	if !asan_available() {
-		eprintln('[skip] gcc/AddressSanitizer not available')
+		assert false, 'gcc/AddressSanitizer not available'
 		return
 	}
 	dir := os.dir(@FILE)

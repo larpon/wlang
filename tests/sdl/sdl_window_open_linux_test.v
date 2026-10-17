@@ -59,7 +59,7 @@ fn main() {
 fn test_sdl_window_opens() {
 	$if linux {
 		if !os.exists('libSDL3.so') {
-			eprintln('[SKIP] ${@FN}: libSDL3.so not at CWD ${os.getwd()}')
+			assert false, 'libSDL3.so not at CWD ${os.getwd()}'
 			return
 		}
 		if os.getenv('DISPLAY') == '' && os.getenv('WAYLAND_DISPLAY') == '' {
