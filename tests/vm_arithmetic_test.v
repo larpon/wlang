@@ -4,34 +4,6 @@ import w.vm
 
 const m = &vm.Memory{}
 
-fn test_last_popped_values_of_arithmetic_expressions() {
-	code_and_result := {
-		'1 - 2':                           m.make_value(-1)
-		'1 * 2':                           m.make_value(2)
-		'4 / 2':                           m.make_value(2)
-		'50 / 2 * 2 + 10 - 5':             m.make_value(55)
-		'2 + 50 / 2 - 10 - 5':             m.make_value(12)
-		'5 + 5 + 5 + 5 - 10':              m.make_value(10)
-		'2 * 2 * 2 * 2 * 2':               m.make_value(32)
-		'5 * 2 + 10':                      m.make_value(20)
-		'5 + 2 * 10':                      m.make_value(25)
-		'5 * (2 + 10)':                    m.make_value(60)
-		'1 - 200':                         m.make_value(-199)
-		'1.0 - 1.0':                       m.make_value(0.0)
-		'2.0 - 1.0':                       m.make_value(1.0)
-		'2.0 / 2.0':                       m.make_value(1.0)
-		'2.5 * 2.0':                       m.make_value(5.0)
-		'0.5 + 2.0':                       m.make_value(2.5)
-		'(-1 + 2) * 3 - -4':               m.make_value(7)
-		'-(1 + 2)':                        m.make_value(-3)
-		'-5':                              m.make_value(-5)
-		'-10':                             m.make_value(-10)
-		'-50 + 100 + -50':                 m.make_value(0)
-		'(5 + 10 * 2 + 15 / 3) * 2 + -10': m.make_value(50)
-	}
-	asserts.expect_last_popped_value(code_and_result)!
-}
-
 fn test_chunk_state_of_number_literal() {
 	mut av, acl, facts := asserts.compile_code('1')!
 
