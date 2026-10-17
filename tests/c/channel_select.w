@@ -10,7 +10,7 @@ $import time
 // in order to test it independently from the support in the core language
 
 fn test_should_run_flaky_test() {
-	if (os.getenv('VTEST_RUN_FLAKY') or { '' }) != '1' {
+	if (os.getenv('VTEST_RUN_FLAKY') or { ''.clone(context.@allocator) }) != '1' {
 		eprintln('> skipping running flaky test, set VTEST_RUN_FLAKY to 1, to run it')
 		exit(0)
 	}

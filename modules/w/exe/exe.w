@@ -17,12 +17,11 @@ pub struct WEXEConfig {
 // * executable that started the process
 pub fn w(config WEXEConfig) string {
 	a :: __pick_allocator(config.allocator, context.@allocator)
-	if env := os.getenv('W_EXE', a) {
-		if env != '' {
-			return env
-		}
-		a.free(env.str)
+	env := os.getenv('W_EXE', a) or { ''.clone(a) }
+	if env != '' {
+		return env
 	}
+	a.free(env.str)
 	path := os.executable(a)
 	wexe := os.real_path(path, a)
 	a.free(path.str)

@@ -45,7 +45,7 @@ pub fn nr_cpus() int {
 	c_GetSystemInfo(&sinfo)
 	nr := int(sinfo.dwNumberOfProcessors)
 	if nr == 0 {
-		nop :: os.getenv('NUMBER_OF_PROCESSORS', mem.default_allocator()) or { '' }
+		nop :: os.getenv('NUMBER_OF_PROCESSORS', mem.default_allocator()) or { ''.clone(mem.default_allocator()) }
 		nr = nop.int()
 		if nop.len > 0 {
 			mem.default_allocator().free(nop.str)

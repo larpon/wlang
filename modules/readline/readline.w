@@ -775,7 +775,7 @@ fn (r &Readline) suspend() {
 	$if @os.windows {
 		return
 	} $else {
-		wchild := os.getenv('W_CHILD', r.allocator) or { '' } // TODO: should W also do this?
+		wchild := os.getenv('W_CHILD', r.allocator) or { ''.clone(r.allocator) } // TODO: should W also do this?
 		is_standalone := wchild != 'true'
 		r.disable_raw_mode()
 		if !is_standalone {

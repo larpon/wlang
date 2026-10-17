@@ -23,7 +23,7 @@ fn run(a mem.Allocator) ! {
 	assert os.real_path(root, a).len > 0
 
 	// `getenv` (stdlib.h)
-	path_env :: os.getenv('PATH', a) or { '' }
+	path_env :: os.getenv('PATH', a) or { ''.clone(a) }
 	assert path_env.len >= 0
 
 	// `popen` (stdio.h)

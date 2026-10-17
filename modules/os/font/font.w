@@ -29,7 +29,7 @@ fn debug_font_println(s string) {
 // NOTE: that, in some cases, the function calls out to external OS programs so running this in a hot loop is not advised.
 pub fn default(a mem.Allocator) string {
 	alloc :: __pick_allocator(a, context.@allocator)
-	env_font :: os.getenv('W_DEFAULT_FONT', alloc) or { '' }
+	env_font :: os.getenv('W_DEFAULT_FONT', alloc) or { ''.clone(alloc) }
 	if env_font != '' && os.exists(env_font, alloc) {
 		return env_font
 	}

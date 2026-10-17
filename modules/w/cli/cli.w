@@ -56,7 +56,7 @@ pub fn parse(args []string, flags []Flag, config ParseConfig) !Parsed {
 	al := __pick_allocator(config.allocator, context.@allocator)
 	all := []string{@allocator: al}
 	if config.env != '' {
-		env := os.getenv(config.env, al) or { '' }
+		env := os.getenv(config.env, al) or { ''.clone(al) }
 		for _, f in env.fields(al) {
 			all << f
 		}

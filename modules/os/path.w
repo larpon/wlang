@@ -941,19 +941,19 @@ pub fn temp_dir(a mem.Allocator) string {
 		// avoid /var/folders/6j/cmsk8gd90pd.... on macs
 		return '/tmp'
 	} $else $if @os.windows {
-		path := getenv('TMPDIR', alloc) or { '' }
+		path := getenv('TMPDIR', alloc) or { ''.clone(alloc) }
 		if path == '' {
-			path = getenv('TEMP', alloc) or { '' }
+			path = getenv('TEMP', alloc) or { ''.clone(alloc) }
 		}
 		if path == '' {
-			path = getenv('TMP', alloc) or { '' }
+			path = getenv('TMP', alloc) or { ''.clone(alloc) }
 		}
 		if path == '' {
 			path = 'C:/tmp'
 		}
 		return __get_long_path(path, alloc)
 	} $else $if @os.android {
-		path := getenv('TMPDIR', alloc) or { '' }
+		path := getenv('TMPDIR', alloc) or { ''.clone(alloc) }
 		if path == '' && is_dir('/data/local/tmp', alloc) {
 			path = '/data/local/tmp'
 		}
@@ -962,7 +962,7 @@ pub fn temp_dir(a mem.Allocator) string {
 		}
 		return path
 	} $else {
-		path := getenv('TMPDIR', alloc) or { '' }
+		path := getenv('TMPDIR', alloc) or { ''.clone(alloc) }
 		if path == '' {
 			path = '/tmp'
 		}
@@ -975,7 +975,7 @@ pub fn temp_dir(a mem.Allocator) string {
 // (W's equivalent of V's `vtmp_dir`.)
 pub fn w_tmp_dir(a mem.Allocator) string {
 	alloc :: __pick_allocator(a, context.@allocator)
-	wtmp :: getenv('W_TMP', alloc) or { '' }
+	wtmp :: getenv('W_TMP', alloc) or { ''.clone(alloc) }
 	if wtmp.len > 0 {
 		__create_folder_when_it_does_not_exist(wtmp, alloc)
 		return wtmp
@@ -991,15 +991,15 @@ pub fn w_tmp_dir(a mem.Allocator) string {
 pub fn home_dir(a mem.Allocator) string {
 	alloc :: __pick_allocator(a, context.@allocator)
 	$if @os.windows {
-		return getenv('USERPROFILE', alloc) or { '' }
+		return getenv('USERPROFILE', alloc) or { ''.clone(alloc) }
 	} $else {
-		return getenv('HOME', alloc) or { '' }
+		return getenv('HOME', alloc) or { ''.clone(alloc) }
 	}
 }
 
 fn xdg_home_folder(ename string, lpath string, a mem.Allocator) string {
 	alloc :: __pick_allocator(a, context.@allocator)
-	xdg_folder :: getenv(ename, alloc) or { '' }
+	xdg_folder :: getenv(ename, alloc) or { ''.clone(alloc) }
 	folder :: if xdg_folder != '' { xdg_folder } else { join_path_single(home_dir(alloc), lpath, alloc) }
 	__create_folder_when_it_does_not_exist(folder, alloc)
 	return folder
@@ -1073,7 +1073,7 @@ pub fn find_abs_path_of_executable(exe_name string, a mem.Allocator) !string {
 	if exe_name.starts_with('/') {
 		return real_path(exe_name, alloc)
 	}
-	path :: getenv('PATH', alloc) or { '' }
+	path :: getenv('PATH', alloc) or { ''.clone(alloc) }
 	delim :: $if @os.windows { ';' } $else { ':' }
 	paths := path.split(delim, alloc)
 	res := ''

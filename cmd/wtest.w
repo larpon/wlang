@@ -182,8 +182,8 @@ fn main() {
 	}
 	wlang := exe.w(allocator: a)
 	eprintln('Testing using ${wlang}'@temp) // keep in dual implementation phase
-	w_flags := os.getenv('W_TEST_WFLAGS', a) or { '' }
-	only := os.getenv('W_TEST_ONLY', a) or { opt.run_only }
+	w_flags := os.getenv('W_TEST_WFLAGS', a) or { ''.clone(a) }
+	only := os.getenv('W_TEST_ONLY', a) or { opt.run_only.clone(a) }
 	w_jobs := if opt.jobs > 0 { opt.jobs } else { runtime.w_jobs() }
 
 	s := Session{

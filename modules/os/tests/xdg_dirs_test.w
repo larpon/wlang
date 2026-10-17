@@ -18,13 +18,13 @@ fn test_xdg_dirs() {
 	pid :: os.getpid()
 
 	had_cache :: os.issetenv('XDG_CACHE_HOME')
-	orig_cache :: os.getenv('XDG_CACHE_HOME', a) or { '' }
+	orig_cache :: os.getenv('XDG_CACHE_HOME', a) or { ''.clone(a) }
 	had_data :: os.issetenv('XDG_DATA_HOME')
-	orig_data :: os.getenv('XDG_DATA_HOME', a) or { '' }
+	orig_data :: os.getenv('XDG_DATA_HOME', a) or { ''.clone(a) }
 	had_state :: os.issetenv('XDG_STATE_HOME')
-	orig_state :: os.getenv('XDG_STATE_HOME', a) or { '' }
+	orig_state :: os.getenv('XDG_STATE_HOME', a) or { ''.clone(a) }
 	had_bin :: os.issetenv('LOCAL_BIN_DIR')
-	orig_bin :: os.getenv('LOCAL_BIN_DIR', a) or { '' }
+	orig_bin :: os.getenv('LOCAL_BIN_DIR', a) or { ''.clone(a) }
 
 	cache :: os.join_path_single(tmp, 'w_xdg_cache_${pid}'@(a), a)
 	os.setenv('XDG_CACHE_HOME', cache, true)
