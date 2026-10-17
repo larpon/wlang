@@ -16,7 +16,7 @@ import w.parser
 import w.cgen
 import w.target
 import w.cli
-import w.util
+import w.exe
 import w.facts as _ { Facts }
 
 const version_info = 'wlang v0.0.1 built with V'
@@ -160,7 +160,7 @@ Flags (also read from `W_FLAGS`, a repeated flag takes the last value):',
 
 // test_cmd runs `cmd/wtest` (building it first if needed) with the arguments after `test`.
 fn test_cmd(cl Cli) ! {
-	wlang := util.wexe_path(setenv: true)
+	wlang := exe.w(setenv: true)
 
 	cmd_dirs := [os.dir(wlang), os.join_path(os.getwd(), 'cmd'),
 		os.join_path(@VMODROOT, 'cmd')]

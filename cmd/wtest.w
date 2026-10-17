@@ -6,7 +6,7 @@ $import runtime
 $import time
 $import w.test.runner
 $import w.cli
-$import w.util
+$import w.exe
 
 struct Options {
 	verbose    bool
@@ -180,7 +180,7 @@ fn main() {
 		eprintln('unknown -backend "${opt.backend}", use vm, c or both'@(a))
 		exit(64)
 	}
-	wlang := util.wexe_path(allocator: a)
+	wlang := exe.w(allocator: a)
 	eprintln('Testing using ${wlang}'@temp) // keep in dual implementation phase
 	w_flags := os.getenv('W_TEST_WFLAGS', a) or { '' }
 	only := os.getenv('W_TEST_ONLY', a) or { opt.run_only }

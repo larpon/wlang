@@ -4,6 +4,7 @@ module cat
 
 import os
 import w.ast
+import w.exe
 
 // resolve_import_path resolves the file path for an $import statement.
 pub fn resolve_import_path(import_stmt ast.ImportStmt, source_file string) ?string {
@@ -20,7 +21,7 @@ fn resolve_import_path_from_segments(segments []string) ?string {
 	}
 	rel := segments.join(os.path_separator)
 	fname := '${segments.last()}.w'
-	for root in module_roots() {
+	for root in exe.module_roots() {
 		module_path := os.join_path(root, rel)
 		mf := os.join_path(module_path, fname)
 		if os.is_dir(module_path) && os.is_file(mf) {
@@ -28,12 +29,6 @@ fn resolve_import_path_from_segments(segments []string) ?string {
 		}
 	}
 	return none
-}
-
-fn module_roots() []string {
-	return [os.join_path(os.getwd(), 'modules'),
-		os.join_path(os.dir(os.dir(os.executable())), 'modules'),
-		os.join_path(@VMODROOT, 'modules')]
 }
 
 // resolve_import_path_from_string resolves a path $import (string source, no AST needed).

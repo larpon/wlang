@@ -2,8 +2,6 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 module util
 
-import os
-
 // article returns the indefinite article that goes in front of `word`.
 pub fn article(word string) string {
 	return if word.len > 0 && word[0] in [`a`, `e`, `i`, `o`, `u`] { 'an' } else { 'a' }
@@ -118,24 +116,3 @@ pub fn fixed_to_u64(b [8]u8) u64 {
 // 	}
 // 	return x
 // }
-
-@[params]
-pub struct WEXEConfig {
-pub:
-	setenv bool // set `W_EXE` when exe is resolved
-}
-
-// wexe_path returns the path of a W executable.
-// Priorities are:
-// * `W_EXE` (if set)
-// * executable that started the process
-pub fn wexe_path(config WEXEConfig) string {
-	mut wexe := os.getenv('W_EXE')
-	if wexe == '' {
-		wexe = os.real_path(os.executable())
-		if config.setenv {
-			os.setenv('W_EXE', wexe, true)
-		}
-	}
-	return wexe
-}

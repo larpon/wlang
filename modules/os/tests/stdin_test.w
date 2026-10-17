@@ -3,11 +3,11 @@ $test {
 }
 
 $import os
-$import w.util
+$import w.exe
 
 fn reader_cmd(mode string) string {
 	a :: context.@allocator
-	wlang :: util.wexe_path(allocator: a)
+	wlang :: exe.w(allocator: a)
 	backend :: $if @backend.c { 'c' } $else { 'vm' }
 	reader :: os.join_path(os.dir(@code.file, a), 'testdata', 'stdin_reader.w', a)
 	return '${wlang} -b ${backend} run ${reader} ${mode}'

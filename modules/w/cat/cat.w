@@ -6,6 +6,7 @@ $import os
 $import w
 $import w.ast
 $import w.dag
+$import w.exe
 $import w.facts
 $import w.infer
 $import w.lexer
@@ -156,7 +157,6 @@ pub fn make(config CatConfig) Cat {
 		types_reg:                  config.types_reg
 		facts:                      config.facts
 		allocator:                  config.allocator
-		module_dirs:                []string{cap: 2, @allocator: config.allocator}
 		module_solver:              dag.make(config.allocator)
 		infer:                      infer.make_infer(config.facts, config.types_reg)
 		user_str_idents:            #[string]bool{@allocator: config.allocator}
@@ -192,15 +192,7 @@ pub fn make(config CatConfig) Cat {
 		dep_locals:                 #[string]bool{@allocator: config.allocator}
 	}
 
-	c.module_dirs << 'modules'
-	// `<root>/modules` of a compiler at `<root>/cmd/wlang`, so it also works outside the repository root
-	exe := os.executable(config.allocator)
-	cmd_dir := os.dir(exe, config.allocator)
-	root := os.dir(cmd_dir, config.allocator)
-	c.module_dirs << os.join_path(root, 'modules', config.allocator)
-	config.allocator.free(exe.str)
-	config.allocator.free(cmd_dir.str)
-	config.allocator.free(root.str)
+	c.module_dirs = exe.module_roots(config.allocator)
 	c.placeholder_ast = ast.new_ast(config.allocator)
 	c.placeholder_ast.kind = .module
 	return c
@@ -238,10 +230,8 @@ pub fn (c &Cat) free() {
 	c.module_solver.free()
 	c.eval.body.free()
 	c.dep_locals.free()
-	if c.module_dirs.len > 1 {
-		// entry 0 is a literal, entry 1 the allocated `<root>/modules`
-		// TODO: unclutter/simplify this
-		c.allocator.free(c.module_dirs[1].str)
+	for _, dir in c.module_dirs {
+		c.allocator.free(dir.str)
 	}
 	c.module_dirs.free()
 }

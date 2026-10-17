@@ -10,7 +10,7 @@ $import w.iostream
 $import w.cgen
 $import w.target
 $import w.cli
-$import w.util
+$import w.exe
 $import readline
 $import time
 $import w.ast
@@ -199,7 +199,7 @@ Flags (also read from `W_FLAGS`, a repeated flag takes the last value):', flag_t
 
 // test_cmd runs `cmd/wtest` (building it first if needed) with the arguments after `test`.
 fn test_cmd(cl &Cli, al mem.Allocator) ! {
-	wlang := util.wexe_path(setenv: true, allocator: al)
+	wlang := exe.w(setenv: true, allocator: al)
 
 	cmd_dirs := [os.dir(wlang, al), os.join_path(os.getwd(al), 'cmd', al), @code.root]
 	cmd_dir := ''
