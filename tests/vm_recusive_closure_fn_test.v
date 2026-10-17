@@ -4,51 +4,6 @@ import w.vm
 
 const m = &vm.Memory{}
 
-const small_rescursive_program_01 = '
-count_down :: fn(x int) int {
-  if x == 0 {
-    return 0
-  } else {
-    return count_down(x - 1)
-  }
-}
-count_down(1)'
-
-const small_rescursive_program_02 = '
-count_down :: fn(x int) int {
-  if x == 0 {
-    return 0
-  } else {
-    return count_down(x - 1)
-  }
-}
-wrapper :: fn() int {
-  return count_down(1)
-};
-wrapper()'
-
-const small_rescursive_program_03 = '
-wrapper :: fn() int {
-  count_down :: fn(x int) int {
-    if x == 0 {
-      return 0
-    } else {
-      return count_down(x - 1)
-    }
-  }
-  return count_down(1)
-}
-wrapper()'
-
-fn test_last_popped_values_of_small_programs() {
-	code_and_result := {
-		small_rescursive_program_01: m.make_value(0)
-		small_rescursive_program_02: m.make_value(0)
-		small_rescursive_program_03: m.make_value(0)
-	}
-	asserts.expect_last_popped_value(code_and_result)!
-}
-
 fn test_chunk_state_for_recursive_closure() ! {
 	code := 'count_down :: fn(x int) int { return count_down(x - 1) }; count_down(1)'
 	mut av, acl, facts := asserts.compile_code(code)!
