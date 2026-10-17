@@ -224,27 +224,13 @@ pub fn op_names(chunk bc.Chunk, from int) []string {
 // builtin_end_offset returns the byte index right after `OpCode.builtin_end` if found, 0 otherwise.
 // NOTE: The returned index should be the first byte *after* the injected builtin/module code
 pub fn builtin_end_offset(chunk bc.Chunk) int {
-	for i := 0; i < chunk.code.len; i++ {
-		op := bc.OpCode.from(chunk.code[i]) or { continue }
-		if op == .builtin_end {
-			return i + bc.Chunk.instruction_size(.builtin_end)
-		}
-		i += bc.Chunk.instruction_operands(op)
-	}
-	return 0
+	return chunk.offset_after(.builtin_end)
 }
 
 // context_init_offset returns the byte index after `OpCode.context_init_end` if found. 0 otherwise.
 // NOTE: The index returned should be the first byte of user code.
 pub fn context_init_offset(chunk bc.Chunk) int {
-	for i := 0; i < chunk.code.len; i++ {
-		op := bc.OpCode.from(chunk.code[i]) or { continue }
-		if op == .context_init_end {
-			return i + bc.Chunk.instruction_size(.context_init_end)
-		}
-		i += bc.Chunk.instruction_operands(op)
-	}
-	return 0
+	return chunk.offset_after(.context_init_end)
 }
 
 // context_init_constants_count returns the byte index at where constants start if found. 0 otherwise.

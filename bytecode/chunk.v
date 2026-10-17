@@ -129,6 +129,22 @@ pub fn (c &Chunk) read_u32_from(i int) u32 {
 		i + 3])
 }
 
+// offset_after returns the byte index after the first `op` in `c`, or `0` if there is none.
+pub fn (c &Chunk) offset_after(op OpCode) int {
+	mut i := 0
+	for i < c.code.len {
+		cur := OpCode.from(c.code[i]) or {
+			panic('(${@FILE_LINE}) unknown opcode ${c.code[i]} at ${i}')
+		}
+		size := Chunk.instruction_size(cur)
+		if cur == op {
+			return i + size
+		}
+		i += size
+	}
+	return 0
+}
+
 pub fn (mut c Chunk) write_op(op OpCode) int {
 	c.code << u8(op)
 	return c.code.len - 1

@@ -130,6 +130,20 @@ pub fn (c &Chunk) read_u32_from(i int) u32 {
 	return (u32(c.code[i]) << 24) | (u32(c.code[i + 1]) << 16) | (u32(c.code[i + 2]) << 8) | u32(c.code[i + 3])
 }
 
+// offset_after returns the byte index after the first `op` in `c`, or `0` if there is none.
+pub fn (c &Chunk) offset_after(op OpCode) int {
+	i := 0
+	for i < c.code.len {
+		cur := OpCode(c.code[i])
+		size := instruction_size(cur)
+		if cur == op {
+			return i + size
+		}
+		i += size
+	}
+	return 0
+}
+
 pub fn (c &Chunk) write_op(op OpCode) int {
 	c.code << u8(op)
 	return c.code.len - 1
