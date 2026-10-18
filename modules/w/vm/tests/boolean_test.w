@@ -5,7 +5,7 @@ $test {
 $import mem
 $import w.bytecode
 
-$load './chunk_helpers.w'
+$load './chunk_test_helpers.w'
 
 c_arena_cap :: u64(64 * 1024 * 1024)
 

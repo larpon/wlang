@@ -1,4 +1,4 @@
-// NOTE: chunk_helpers.w is meant to help test the integrity of compiled VM bytecode
+// NOTE: chunk_test_helpers.w is meant to help test the integrity of compiled VM bytecode
 $import mem
 $import w
 $import w.bytecode
