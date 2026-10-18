@@ -35,11 +35,10 @@ pub fn w(config WEXEConfig) !string {
 	return os.find_abs_path_of_executable(c_wlang_name) or { error('no W executable found') }
 }
 
-// module_roots returns the directories searched for `$import`ed modules (allocated via `a`).
-// * `./modules`
+// module_roots returns the directories searched for `$import`ed modules.
 // * `<root>/modules` (where <root> is relative to `<root>/cmd/wlang`)
 pub fn module_roots() []string {
-	mut roots := [os.join_path(os.getwd(), 'modules')]
+	mut roots := []string{}
 	if wexe := w() {
 		roots << os.join_path(os.dir(os.dir(wexe)), 'modules')
 	}
