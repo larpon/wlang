@@ -48,8 +48,9 @@ pub fn w(config WEXEConfig) !string {
 	return found
 }
 
-// module_roots returns the directories searched for `$import`ed modules (allocated via `a`): `./modules` and
-// `<root>/modules` of a W executable at `<root>/cmd/wlang`.
+// module_roots returns the directories searched for `$import`ed modules (allocated via `a`).
+// * `./modules`
+// * `<root>/modules` (where <root> is relative to `<root>/cmd/wlang`)
 pub fn module_roots(a mem.Allocator) []string {
 	roots := []string{cap: 2, @allocator: a}
 	wd := os.getwd(a)
