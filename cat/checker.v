@@ -35,6 +35,8 @@ mut:
 	after_rewrite bool // `true` if rewrite stage has run on the AST being checked
 }
 
+const c_lexical_fn_marker = '#fn'
+
 fn (mut ch Checker) lexical_push() {
 	ch.lexical << map[string]bool{}
 }
@@ -47,6 +49,26 @@ fn (mut ch Checker) lexical_add(ident string) {
 	if ch.lexical.len > 0 {
 		ch.lexical[ch.lexical.len - 1][ident] = true
 	}
+}
+
+// lexical_level returns the index of the innermost `lexical` level declaring `ident`, or `-1`.
+fn (ch &Checker) lexical_level(ident string) int {
+	for i := ch.lexical.len - 1; i >= 0; i-- {
+		if ident in ch.lexical[i] {
+			return i
+		}
+	}
+	return -1
+}
+
+// lexical_has_fn returns `true` if a `lexical` level in `[from, to)` is the level of a fn literal.
+fn (ch &Checker) lexical_has_fn(from int, to int) bool {
+	for i in from .. to {
+		if c_lexical_fn_marker in ch.lexical[i] {
+			return true
+		}
+	}
+	return false
 }
 
 fn (ch &Checker) lexical_has(ident string) bool {
@@ -748,12 +770,29 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr_id ast.ExprId) {
 		ast.FnExpr {
 			c.check_fn_params_count(mut code_ast, expr)
 			c.check_fn_ref_container_params(mut code_ast, expr)
+			mut global_captures := []string{}
+			for capture in expr.captures {
+				level := c.checker.lexical_level(capture)
+				if level >= 0 && !c.checker.lexical_has_fn(0, level + 1) {
+					global_captures << capture
+					code_ast.errors << w.make_error(.cat, 'no need to capture variable `${capture}` from global scope',
+						pos: expr.pos
+					)
+				}
+			}
 			c.checker.lexical_push()
+			c.checker.lexical_add(c_lexical_fn_marker)
+			if expr.is_anonymous {
+				// `f :: fn () { f() }`
+				c.checker.lexical_add(expr.ident)
+			}
 			for param in expr.params {
 				c.checker.lexical_add(param.ident)
 			}
 			for capture in expr.captures {
-				c.checker.lexical_add(capture)
+				if capture !in global_captures {
+					c.checker.lexical_add(capture)
+				}
 			}
 			c.check_stmt(mut code_ast, expr.body)
 			c.checker.lexical_pop()
@@ -789,7 +828,18 @@ fn (mut c Cat) check_ident_expr(mut code_ast ast.AST, expr ast.IdentExpr) {
 	if expr.value == w.c_ignore_ident || expr.value.starts_with('@') || expr.scope_id == '' {
 		return
 	}
-	if c.checker.lexical_has(expr.value) {
+	level := c.checker.lexical_level(expr.value)
+	if level >= 0 {
+		// a local of an enclosing fn, used in a closure
+		if c.checker.lexical_has_fn(0, level + 1)
+			&& c.checker.lexical_has_fn(level + 1, c.checker.lexical.len) {
+			code_ast.errors << w.make_error(.cat, '`${expr.value}` is a variable of an enclosing fn, the closure must capture it',
+				pos:     expr.pos
+				details: w.Details{
+					text: 'capture it `fn [${expr.value}](...) { ... }`'
+				}
+			)
+		}
 		return
 	}
 	key := ScopeKey.from_id(expr.scope_id)

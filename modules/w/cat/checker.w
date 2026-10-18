@@ -42,6 +42,8 @@ fn make_checker(allocator mem.Allocator) Checker {
 	}
 }
 
+c_lexical_fn_marker :: '#fn'
+
 fn (ch &Checker) lexical_push() {
 	ch.lexical << #[string]bool{}
 }
@@ -55,6 +57,26 @@ fn (ch &Checker) lexical_add(ident string) {
 	if ch.lexical.len > 0 {
 		ch.lexical[ch.lexical.len - 1][ident] = true
 	}
+}
+
+// lexical_level returns the index of the innermost `lexical` level declaring `ident`, or `-1`.
+fn (ch &Checker) lexical_level(ident string) int {
+	for i := ch.lexical.len - 1; i >= 0; i-- {
+		if ident in ch.lexical[i] {
+			return i
+		}
+	}
+	return -1
+}
+
+// lexical_has_fn returns `true` if a `lexical` level in `[from, to)` is the level of a fn literal.
+fn (ch &Checker) lexical_has_fn(from int, to int) bool {
+	for i := from; i < to; i++ {
+		if c_lexical_fn_marker in ch.lexical[i] {
+			return true
+		}
+	}
+	return false
 }
 
 fn (ch &Checker) lexical_has(ident string) bool {
@@ -769,12 +791,29 @@ fn (c &Cat) check_expr(code_ast &ast.Ast, expr_id ast.ExprId) {
 		.fn_expr {
 			c.check_fn_params_count(code_ast, e)
 			c.check_fn_ref_container_params(code_ast, e)
+			global_captures := []string{@allocator: context.temp_allocator}
+			for _, capture in e.data.fn_.captures {
+				level := c.checker_state.lexical_level(capture)
+				if level >= 0 && !c.checker_state.lexical_has_fn(0, level + 1) {
+					global_captures << capture
+					code_ast.errors << w.make_error(.cat, 'no need to capture variable `${capture}` from global scope'@error,
+						pos: e.pos
+					)
+				}
+			}
 			c.checker_state.lexical_push()
+			c.checker_state.lexical_add(c_lexical_fn_marker)
+			if e.data.fn_.is_anonymous {
+				// `f :: fn () { f() }`
+				c.checker_state.lexical_add(e.data.fn_.value)
+			}
 			for _, param in e.data.fn_.params {
 				c.checker_state.lexical_add(param.ident)
 			}
 			for _, capture in e.data.fn_.captures {
-				c.checker_state.lexical_add(capture)
+				if capture !in global_captures {
+					c.checker_state.lexical_add(capture)
+				}
 			}
 			c.check_stmt(code_ast, e.data.fn_.body)
 			c.checker_state.lexical_pop()
@@ -814,7 +853,18 @@ fn (c &Cat) check_ident_expr(code_ast &ast.Ast, expr ast.Expr) {
 		// NOTE: port: the host's parser turns a print call into a `PrintStmt`, the port's keeps the call
 		return
 	}
-	if c.checker_state.lexical_has(value) {
+	level := c.checker_state.lexical_level(value)
+	if level >= 0 {
+		// a local of an enclosing fn, used in a closure
+		if c.checker_state.lexical_has_fn(0, level + 1)
+			&& c.checker_state.lexical_has_fn(level + 1, int(c.checker_state.lexical.len)) {
+			code_ast.errors << w.make_error(.cat, '`${value}` is a variable of an enclosing fn, the closure must capture it'@error,
+				pos:     expr.pos
+				details: w.Details{
+					text: 'capture it `fn [${value}](...) { ... }`'@error
+				}
+			)
+		}
 		return
 	}
 	key := expr.data.ident.scope_id

@@ -1,0 +1,6 @@
+error_closure_uncaptured_enclosing_var.w:4:10: error: `c` is a variable of an enclosing fn, the closure must capture it
+  return fn(d int) {
+    return c + d
+           ~
+details:
+capture it `fn [c](...) { ... }`
