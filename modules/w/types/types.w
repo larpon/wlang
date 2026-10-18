@@ -1181,7 +1181,7 @@ pub fn (ts &Types) fn_type_ident(id TypeId) string {
 		}
 	}
 	bld.write_string(')')
-	if rec.data.fnt.return_type != c_tid_nothing {
+	if rec.data.fnt.return_type != c_tid_nothing && !ts.is_void(rec.data.fnt.return_type) {
 		bld.write_string(' ')
 		bld.write_string(ts.ident(rec.data.fnt.return_type))
 	}
