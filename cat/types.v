@@ -465,7 +465,9 @@ fn (mut c Cat) resolve_types_in(mut code_ast ast.AST, body []ast.StmtId, scope_k
 					c.resolve_types_in_if_expr(mut code_ast, value, scope_key)!
 				}
 				c.refresh_deferred_var(stmt)!
-				c.register_decl_var(mut code_ast, stmt)!
+				c.register_decl_var(mut code_ast, stmt) or {
+					c.error_type(mut code_ast, err.msg(), pos: stmt.pos)
+				}
 			}
 		}
 	}

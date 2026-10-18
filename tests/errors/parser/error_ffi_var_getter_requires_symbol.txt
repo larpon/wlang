@@ -1,0 +1,4 @@
+error_ffi_var_getter_requires_symbol.w:3:1: error: (stmt.v:458) `$foreign libc fn` requires an explicit symbol naming the accessor function
+libc :: $system_library 'libc'
+errno :int: $foreign libc fn
+                            
