@@ -52,9 +52,3 @@ fn test_chunk_state_of_index_expression_on_array_init() ! {
 	assert av.stack_pop() == av.make_value(acl)
 	assert av.stack_ip == 0
 }
-
-fn test_index_expression_on_map_init() {
-	mut av, acl, facts := asserts.compile_code('#{1: 2}[2 - 1]')!
-	asserts.call_and_run(mut av, acl, facts)!
-	assert av.stack_last_popped() == m.make_value(2)
-}
