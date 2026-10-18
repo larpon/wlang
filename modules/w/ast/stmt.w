@@ -175,9 +175,15 @@ fn (a &Ast) write_stmt_scope_string(b &strings.Builder, ts &types.Types, id Stmt
 			a.write_expr_scope_string(b, ts, s.data.es.expr)
 		}
 		.decl {
-			b.write_string(s.data.decl.ident)
-			b.write_string(if s.data.decl.hints.has(.const) { ' :: ' } else { ' := ' })
-			a.write_expr_scope_string(b, ts, s.data.decl.value)
+			value := a.expr(s.data.decl.value)
+			if value.kind == .fn_expr && !value.data.fn_.is_anonymous {
+				// `fn a() {}`
+				a.write_expr_scope_string(b, ts, s.data.decl.value)
+			} else {
+				b.write_string(s.data.decl.ident)
+				b.write_string(if s.data.decl.hints.has(.const) { ' :: ' } else { ' := ' })
+				a.write_expr_scope_string(b, ts, s.data.decl.value)
+			}
 		}
 		.for_stmt {
 			a.write_for_scope_string(b, ts, s)

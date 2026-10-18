@@ -391,8 +391,26 @@ pub fn (e Expr) scope_string(a &AST) string {
 			'(${a.expr(e.expr).scope_string(a)})'
 		}
 		FnExpr {
-			// TODO: implement this
-			'TODO: scope_string for ${e}'
+			mut head := 'fn'
+			mut params := []string{}
+			for i, param in e.params {
+				if e.is_method && i == 0 {
+					head += ' (${param.ident} ${param.type.ident()})'
+					continue
+				}
+				type_ident := if param.is_variadic {
+					'...${param.type.ident().trim_string_left('[]')}'
+				} else {
+					param.type.ident()
+				}
+				params << '${param.ident} ${type_ident}'
+			}
+			if e.captures.len > 0 {
+				head += ' [${e.captures.join(', ')}]'
+			}
+			name := if e.is_anonymous { ' ' } else { ' ${e.ident}' }
+			ret := if rt := e.return_type.get() { ' ${rt.ident()}' } else { '' }
+			'${head}${name}(${params.join(', ')})${ret} { ${a.stmt(e.body).scope_string(a)} }'
 		}
 		CompTimeExpr {
 			'($${e.ident} ${a.expr(e.expr).scope_string(a)})'

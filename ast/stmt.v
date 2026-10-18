@@ -169,8 +169,14 @@ pub fn (s Stmt) scope_string(a &AST) string {
 			'${a.expr(s.expr).scope_string(a)}'
 		}
 		DeclStmt {
-			op := if s.hints.has(.const) { '::' } else { ':=' }
-			'${s.ident} ${op} ${a.expr(s.value).scope_string(a)}'
+			value := a.expr(s.value)
+			if value is FnExpr && !value.is_anonymous {
+				// `fn a() {}`
+				a.expr(s.value).scope_string(a)
+			} else {
+				op := if s.hints.has(.const) { '::' } else { ':=' }
+				'${s.ident} ${op} ${value.scope_string(a)}'
+			}
 		}
 		ForStmt {
 			match s.style {

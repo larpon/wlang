@@ -408,9 +408,56 @@ fn (a &Ast) write_expr_scope_string(b &strings.Builder, ts &types.Types, id Expr
 			b.write_string(')')
 		}
 		.fn_expr {
-			// TODO: implement this
-			b.write_string('TODO: scope_string for ')
-			b.write_string(e.data.fn_.value)
+			f := e.data.fn_
+			b.write_string('fn')
+			if f.is_method {
+				b.write_string(' (')
+				b.write_string(f.params[0].ident)
+				b.write_string(' ')
+				b.write_string(ts.ident(f.params[0].tid))
+				b.write_string(')')
+			}
+			if f.captures.len > 0 {
+				b.write_string(' [')
+				for i, capture in f.captures {
+					if i > 0 {
+						b.write_string(', ')
+					}
+					b.write_string(capture)
+				}
+				b.write_string(']')
+			}
+			b.write_string(' ')
+			if !f.is_anonymous {
+				b.write_string(f.value)
+			}
+			b.write_string('(')
+			first := if f.is_method { 1 } else { 0 }
+			for i, param in f.params {
+				if i < first {
+					continue
+				}
+				if i > first {
+					b.write_string(', ')
+				}
+				b.write_string(param.ident)
+				b.write_string(' ')
+				type_ident := ts.ident(param.tid)
+				if param.is_variadic && type_ident.starts_with('[]') {
+					b.write_string('...')
+					b.write_string(w.str_view(type_ident, 2, int(type_ident.len)))
+				} else {
+					b.write_string(type_ident)
+				}
+			}
+			b.write_string(')')
+			if f.return_tid != types.c_tid_nothing {
+				b.write_string(' ')
+				b.write_string(ts.ident(f.return_tid))
+			}
+			b.write_string(' { ')
+			a.write_stmt_scope_string(b, ts, f.body)
+			b.write_string(' }')
 		}
 		.comptime_expr {
 			b.write_string('(\$')
