@@ -332,8 +332,24 @@ pub fn (p &Parser) block_stmt(config BlockStmtConfig) ast.StmtId {
 		})
 	}
 	body := []ast.StmtId{cap: 8, @allocator: p.code_ast.allocator}
+	has_return := false
+	is_unreachable_reported := false
 	for !p.done() {
 		body << p.stmt()
+		// `return 1; x :: 2`
+		stmt := p.code_ast.stmt(body[int(body.len) - 1])
+		if has_return && !is_unreachable_reported && stmt.kind != .semicolon {
+			p.errors << w.make_error(.parser, 'unreachable code',
+				pos:     stmt.pos
+				details: w.Details{
+					text: 'a `return` before it in the same block always returns first'
+				}
+			)
+			is_unreachable_reported = true
+		}
+		if stmt.kind == .return_stmt {
+			has_return = true
+		}
 		end_pos := p.cur().pos
 		if p.match(.rcbr) {
 			if int(body.len) > 0 {

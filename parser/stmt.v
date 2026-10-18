@@ -314,8 +314,24 @@ pub fn (mut p Parser) block_stmt(config BlockStmtConfig) ast.StmtId {
 		})
 	}
 	mut body := []ast.StmtId{}
+	mut has_return := false
+	mut is_unreachable_reported := false
 	for !p.done() {
 		body << p.stmt()
+		// `return 1; x :: 2`
+		stmt := p.ast.stmt(body.last())
+		if has_return && !is_unreachable_reported && stmt !is ast.SemicolonStmt {
+			p.errors << p.make_w_error('unreachable code',
+				pos:     stmt.pos
+				details: w.Details{
+					text: 'a `return` before it in the same block always returns first'
+				}
+			)
+			is_unreachable_reported = true
+		}
+		if stmt is ast.ReturnStmt {
+			has_return = true
+		}
 		end_pos := p.cur().pos()
 		if p.match(.rcbr) {
 			if body.len > 0 {

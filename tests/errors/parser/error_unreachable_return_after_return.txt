@@ -1,0 +1,6 @@
+error_unreachable_return_after_return.w:3:2: error: unreachable code
+  return 99
+  return 100
+  ~~~~~~
+details:
+a `return` before it in the same block always returns first
