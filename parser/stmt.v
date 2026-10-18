@@ -1402,6 +1402,15 @@ pub fn (mut p Parser) fn_decl() ast.StmtId {
 			expr: call_expr(mut p, fn_expr_id)
 		})
 	}
+	// `fn () { ... }` (anonymous fn never used, assigned, called)
+	if fn_e.is_anonymous && !p.check(.rcbr) {
+		p.errors << p.make_w_error('anonymous fn literal is never used',
+			pos:     start_pos
+			details: w.Details{
+				text: 'either assign it `f :: fn () { ... }` or call it `fn () { ... }()`'
+			}
+		)
+	}
 
 	decl_stmt := ast.DeclStmt{
 		pos:      start_pos

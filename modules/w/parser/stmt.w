@@ -1285,6 +1285,15 @@ pub fn (p &Parser) fn_decl() ast.StmtId {
 			}
 		})
 	}
+	// `fn () { ... }` (anonymous fn never used, assigned, called)
+	if fn_e.data.fn_.is_anonymous && !p.check(.rcbr) {
+		p.errors << w.make_error(.parser, 'anonymous fn literal is never used',
+			pos:     start_pos
+			details: w.Details{
+				text: 'either assign it `f :: fn () { ... }` or call it `fn () { ... }()`'
+			}
+		)
+	}
 
 	scope_id := p.facts.cur_scope_id()
 

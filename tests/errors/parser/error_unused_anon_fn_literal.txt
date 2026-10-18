@@ -1,0 +1,5 @@
+error_unused_anon_fn_literal.w:1:1: error: anonymous fn literal is never used
+fn () {
+~~
+details:
+either assign it `f :: fn () { ... }` or call it `fn () { ... }()`
