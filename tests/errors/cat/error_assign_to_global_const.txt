@@ -1,0 +1,4 @@
+error_assign_to_global_const.w:3:3: error: cannot assign to constant `y` (declared with `::`)
+y :: 7
+y = x
+  ~

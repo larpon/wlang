@@ -1,0 +1,4 @@
+error_read_of_undeclared_global.w:2:6: error: undefined identifier `x`
+y :: 66
+z := x + y
+     ~
