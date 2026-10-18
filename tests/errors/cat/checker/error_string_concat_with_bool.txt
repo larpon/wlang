@@ -1,0 +1,4 @@
+error_string_concat_with_bool.w:2:3: error: string concatenation with `+` is not allowed. Use string interpolation instead via `"${x}${y}"`
+a := 'mon'
+a + true
+  ~
