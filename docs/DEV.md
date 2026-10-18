@@ -73,6 +73,7 @@ should be fixed in `fmt`.
 
 ## Next up TODO
 
+* verify that `w_flags: ...` works in `ffi_libc_typedef_struct_ptr_arg_linux_test.w` ...
 * add `wlang.w` option to view all `-d` that a program has (maybe categorized if some are in builtin / modules etc.??)
 * 1feee459dde3 maybe conflicts with the leak free compile or some other stuff??
 * add 1:1 ports of V's `executable` and `executable_fallback` and `wd_at_startup`
