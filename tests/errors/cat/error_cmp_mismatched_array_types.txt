@@ -1,0 +1,5 @@
+error_cmp_mismatched_array_types.w:1:34: error: `[]f64` does not compare to `[]int`
+a1 :: []f64{}; a2 :: []int{}; a1 == a2
+                                 ~~
+details:
+both operands of `==` must be of the same type
