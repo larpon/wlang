@@ -13,6 +13,10 @@ pub struct WEXEConfig {
 	allocator mem.Allocator
 }
 
+// TODO: use a `W_ROOT` env var for all of this - wlang.w should have a special way to register it.
+// For external tools, not part of W, wanting to find the W executable (which should be able to have *any* name!)
+// ... How do we solve this? There's no other way than to rely on the OS / env vars?
+
 // w returns the path of a W executable, or an error if none is found.
 // Priorities are:
 // * `W_EXE` (if set)
