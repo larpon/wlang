@@ -1,0 +1,3 @@
+error_method_receiver_map_builtin_delete.w:1:1: error: method "delete" on `#[int]int` shadowing of builtin method `map.delete` is not allowed
+fn (m #[int]int) delete(k int) {}
+~~

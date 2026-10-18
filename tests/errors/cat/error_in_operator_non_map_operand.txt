@@ -1,0 +1,4 @@
+error_in_operator_non_map_operand.w:3:9: error: the `in` operator is only supported for map (`<key>, <value> in <map>`) and array (`<value> in <array>`) tests
+  x := 1
+  b := 2 in x
+         ~~

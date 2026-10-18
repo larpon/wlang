@@ -1,0 +1,3 @@
+error_map_init_len_param.w:1:1: error: explicit "#[K]V{}" map init only accepts `@allocator:` (not `len:`)
+#[int]int{len: 3}
+~~~~~~~~~~~~~
