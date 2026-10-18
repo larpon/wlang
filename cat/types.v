@@ -2019,6 +2019,10 @@ fn (c &Cat) resolve_call_fn_type(code_ast &ast.AST, call ast.CallExpr) ?types.Fn
 			}
 			return none
 		}
+		ast.FnExpr {
+			// `fn (a int) { ... }(1)`
+			return callee.type()
+		}
 		else {
 			return none
 		}

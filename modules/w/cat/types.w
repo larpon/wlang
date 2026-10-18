@@ -2325,6 +2325,10 @@ fn (c &Cat) resolve_call_fn_type(code_ast &ast.Ast, call ast.Expr) ?types.TypeId
 		return none
 	}
 	callee := code_ast.expr(call.data.call.left)
+	if callee.kind == .fn_expr {
+		// `fn (a int) { ... }(1)`
+		return c.infer.infer_type_from_expr(code_ast, call.data.call.scope_id, call.data.call.left) or { return none }
+	}
 	if callee.kind == .ident {
 		t := c.facts.find_fn_tid(callee.data.ident.value, callee.data.ident.scope_id, skip_type_scopes: true)
 		if t > 0 {
