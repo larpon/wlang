@@ -29,16 +29,13 @@ fn main() {
 	SDL_Init(init_video)
 	win :&SDL_Window: nil
 	renderer :&SDL_Renderer: nil
-	ok := SDL_CreateWindowAndRenderer(c'W SDL regression', 320, 240, 0, &win, &renderer)
-	assert ok
+	assert SDL_CreateWindowAndRenderer(c'W SDL regression', 320, 240, 0, &win, &renderer)
 	assert win != nil
 	assert renderer != nil
 	id := SDL_GetWindowID(win)
 	assert id != 0
-	// Show + pump + small delay so the window is briefly visible (~500ms total,
-	// in 50ms increments to give the compositor time to paint). Each frame
-	// clears to black and draws 'TEST' centered-ish in white via SDL3's built-in
-	// debug text renderer.
+	// Show + pump + small delay so the window is briefly visible (give the API time to paint)
+	// It should show a black background with white text 'TEST' centered-ish
 	SDL_ShowWindow(win)
 	frame := 0
 	for frame < 10 {
