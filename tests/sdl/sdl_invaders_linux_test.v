@@ -8,13 +8,12 @@ const c_invaders_example = os.join_path(os.real_path(@VMODROOT), 'examples', 'sd
 fn test_sdl_invaders_fails_without_input() {
 	$if linux {
 		if !os.exists('libSDL3.so') {
-			assert false, 'libSDL3.so not at CWD ${os.getwd()}'
-			return
+			assert false, '${@FN}: libSDL3.so not at "${os.getwd()}" run the test from the project root'
 		}
 		if os.getenv('DISPLAY') == '' && os.getenv('WAYLAND_DISPLAY') == '' {
-			eprintln('[SKIP] ${@FN}: no DISPLAY / WAYLAND_DISPLAY')
-			return
+			assert false, '${@FN}: no DISPLAY / WAYLAND_DISPLAY'
 		}
+
 		w_bin := build.w(name: 'w_sdl_invaders_test') or { panic(err) }
 
 		res := os.execute('"${w_bin}" -d timeout=0.5 -d result_splash=0.1 run "${c_invaders_example}"')

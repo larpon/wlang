@@ -56,12 +56,10 @@ fn main() {
 fn test_sdl_window_opens() {
 	$if linux {
 		if !os.exists('libSDL3.so') {
-			assert false, 'libSDL3.so not at CWD ${os.getwd()}'
-			return
+			assert false, '${@FN}: libSDL3.so not at "${os.getwd()}" run the test from the project root'
 		}
 		if os.getenv('DISPLAY') == '' && os.getenv('WAYLAND_DISPLAY') == '' {
-			eprintln('[SKIP] ${@FN}: no DISPLAY / WAYLAND_DISPLAY')
-			return
+			assert false, '${@FN}: no DISPLAY / WAYLAND_DISPLAY'
 		}
 		asserts.interpret_code(c_sdl_window_w_source) or { panic(err.msg()) }
 	}
