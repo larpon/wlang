@@ -462,6 +462,15 @@ pub fn (mut p Parser) decl_stmt() ast.StmtId {
 			)
 		}
 	}
+	// `no_arg :: fn a() {}`
+	if value_expr is ast.FnExpr && !value_expr.is_anonymous && value_expr.ident != ident.lexeme {
+		p.errors << p.make_w_error('fn literal named `${value_expr.ident}` is declared as `${ident.lexeme}`',
+			pos:     value_expr.pos
+			details: w.Details{
+				text: 'either remove the name or use `${ident.lexeme}` for both idents: `${ident.lexeme} :: fn ${ident.lexeme}() { ... }`'
+			}
+		)
+	}
 
 	decl_data = p.state.decl_stack.pop()
 	if p.mode != .fmt && foreign == none {

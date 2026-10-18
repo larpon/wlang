@@ -1,0 +1,5 @@
+error_named_fn_literal_ident.w:1:11: error: fn literal named `a` is declared as `no_arg`
+no_arg :: fn a() {
+          ~~
+details:
+either remove the name or use `no_arg` for both idents: `no_arg :: fn no_arg() { ... }`

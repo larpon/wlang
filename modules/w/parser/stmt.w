@@ -482,6 +482,16 @@ pub fn (p &Parser) decl_stmt() ast.StmtId {
 			)
 		}
 	}
+	// `no_arg :: fn a() {}`
+	value_expr := p.code_ast.expr(value)
+	if value_expr.kind == .fn_expr && !value_expr.data.fn_.is_anonymous && value_expr.data.fn_.value != ident.lexeme {
+		p.errors << w.make_error(.parser, 'fn literal named `${value_expr.data.fn_.value}` is declared as `${ident.lexeme}`'@error,
+			pos:     value_expr.pos
+			details: w.Details{
+				text: 'either remove the name or use `${ident.lexeme}` for both idents: `${ident.lexeme} :: fn ${ident.lexeme}() { ... }`'@error
+			}
+		)
+	}
 
 	decl_data := p.state.decl_stack.pop()
 	if !is_foreign && !p.code_ast.can_be_used_at_compile_time(value) {
