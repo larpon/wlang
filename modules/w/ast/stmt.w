@@ -123,6 +123,17 @@ pub fn (a &Ast) stmt_lookup_ident(sid StmtId, ident string, cfg LookupIdentConfi
 	return c_nothing
 }
 
+// scope_string returns the scope strings of the statements in `a.body`.
+pub fn (a &Ast) scope_string(ts &types.Types, al mem.Allocator) string {
+	b := strings.new_builder(64, al)
+	for _, id in a.body {
+		a.write_stmt_scope_string(b, ts, id)
+	}
+	out := b.clone(al)
+	b.free()
+	return out
+}
+
 // write_stmt_scope_string writes the scope string of statement `id` to `b`.
 fn (a &Ast) write_stmt_scope_string(b &strings.Builder, ts &types.Types, id StmtId) {
 	s := a.stmt(id)
