@@ -1,3 +1,4 @@
+// w:fmt off
 // TODO: vtest build: false // TODO: some w stuff
 module main
 
@@ -20,7 +21,7 @@ struct Msg {
 }
 
 fn main() {
-	args := os.args[1..]
+	// args := os.args[1..] TODO: undecided if W will ever get slicing syntax
 	if args.len > 1 {
 		println('Usage: w [source.v]')
 		exit(64)
