@@ -1,5 +1,5 @@
 // w:fmt off
-// TODO: vtest build: false // TODO: some w stuff
+// TODO: some w stuff
 module main
 
 import os

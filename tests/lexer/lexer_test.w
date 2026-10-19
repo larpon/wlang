@@ -5,11 +5,10 @@ $import w.lexer
 c_testdata_dir :: $run testdata_dir()
 
 fn testdata_dir() string {
-	a := mem.default_allocator()
-	return os.join_path(os.dir(@code.file, a), 'testdata', a)
+	return os.dir(@code.file, mem.default_allocator())
 }
 
-fn test_lexer_files() {
+fn test_lexer() {
 	arena := mem.make_arena(grow: true)
 	defer {
 		arena.free()
@@ -18,6 +17,9 @@ fn test_lexer_files() {
 	files := os.walk_ext(c_testdata_dir, '.w', allocator: a)
 	assert files.len > 0
 	for _, file in files {
+		if file.ends_with('_test.w') {
+			continue
+		}
 		// if os.file_name(file, a).starts_with('error_') {
 		// 	// println('[SKIP] "${file}"...'@(a))
 		// 	continue
