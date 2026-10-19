@@ -86,10 +86,7 @@ fn test_fixed_array_redundant_casts_removed() {
 		'x := [2]u8{init: u8(9)}': 'x := [2]u8{init: 9}'
 		'x := []u8{len: 2, init: u8(7)}': 'x := []u8{len: 2, init: 7}'
 		'x := [2][2]u8{[2]u8{u8(1),u8(2)}, [2]u8{u8(3),u8(4)}}': 'x := [2][2]u8{[2]u8{1, 2}, [2]u8{3, 4}}'
-	})
-
-	// out of range literals
-	expect_formatted(#{
+		// out of range literals
 		'x := [2]u8{u8(300), 2}': 'x := [2]u8{300, 2}'
 		'x := [2]u8{u8(-1), 2}': 'x := [2]u8{-1, 2}'
 		'x := [2]i8{i8(-129), 2}': 'x := [2]i8{-129, 2}'
@@ -101,10 +98,7 @@ fn test_typed_decl_redundant_casts_removed() {
 		'count :u8: u8(200)': 'count :u8: 200'
 		'ratio :f32: f32(1.5)': 'ratio :f32: 1.5'
 		'count :u8: u8(300)': 'count :u8: 300'
-	})
-
-	// not the declared type or not a literal
-	expect_formatted(#{
+		// not the declared type or not a literal
 		'count :u8: u32(200)': 'count :u8: u32(200)'
 		'count :u8: u8(other)': 'count :u8: u8(other)'
 		'count :u8: u8(1) + 2': 'count :u8: u8(1) + 2'
@@ -114,8 +108,8 @@ fn test_typed_decl_redundant_casts_removed() {
 }
 
 fn test_map_literal_keeps_only_the_first_pairs_casts() {
-	// `#{k: v, ...}` first pair dictates type(s)
 	expect_formatted(#{
+		// `#{k: v, ...}` first pair dictates type(s)
 		"m := #{'a': u8(1), 'b': u8(2), 'c': u8(3)}": "m := #{'a': u8(1), 'b': 2, 'c': 3}"
 		'm := #{u8(1): 5, u8(2): 6}': 'm := #{u8(1): 5, 2: 6}'
 		"m := #{'a': f32(1.5), 'b': f32(2.5)}": "m := #{'a': f32(1.5), 'b': 2.5}"

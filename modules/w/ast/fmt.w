@@ -1760,6 +1760,8 @@ fn (f &Fmt) map_init(a &Ast, e Expr) string {
 		}
 		return '${map_type}{}'@(al)
 	}
+	comment_idx := f.comment_idx
+	last_emitted_line := f.last_emitted_line
 	prev_inline := f.force_inline
 	f.force_inline = true
 	hint := map_init_kv_hint(a, e)
@@ -1779,11 +1781,21 @@ fn (f &Fmt) map_init(a &Ast, e Expr) string {
 	if f.init_inline(e.pos.index, inline) {
 		return inline
 	}
+	f.comment_idx = comment_idx
+	f.last_emitted_line = last_emitted_line
 	field_indent := c_indent.repeat(f.indent + 1, al)
 	sb := strings.new_builder(64, al)
 	sb.write_string('#{\n')
-	for _, pair in pairs {
-		sb.write_string('${field_indent}${pair}\n'@(al))
+	for i, pair in pairs {
+		key_pos := a.expr(mi.kvs[i].key).pos
+		// keep comments between pairs
+		if f.comment_idx < f.comments.len && f.comments[f.comment_idx].pos.index < key_pos.index {
+			c := f.comments[f.comment_idx]
+			gap := if f.is_source_blank_before(c.pos.index) { 2 } else { 1 }
+			f.last_emitted_line = c.pos.line - gap
+		}
+		sb.write_string(f.leading(key_pos.index, field_indent))
+		sb.write_string('${field_indent}${pair}${f.trailing(key_pos.line)}\n'@(al))
 	}
 	sb.write_string('${f.indents()}}'@(al))
 	return sb.clone(al)

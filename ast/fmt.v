@@ -1536,6 +1536,8 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 					'${map_type}{}'
 				}
 			} else {
+				comment_idx := f.comment_idx
+				last_emitted_line := f.last_emitted_line
 				prev_inline := f.force_inline
 				f.force_inline = true
 				key_hint, value_hint := map_init_kv_hint(a, e)
@@ -1555,12 +1557,23 @@ pub fn (mut f Fmt) expr(a &AST, id ExprId) string {
 				if f.init_inline(e.pos.index, inline) {
 					inline
 				} else {
+					f.comment_idx = comment_idx
+					f.last_emitted_line = last_emitted_line
 					field_indent := c_indent.repeat(f.indent + 1)
 					mut sb := strings.new_builder(64)
 					defer { unsafe { sb.free() } }
 					sb.write_string('#{\n')
-					for pair in pairs {
-						sb.write_string('${field_indent}${pair}\n')
+					for i, pair in pairs {
+						key_pos := a.expr(e.kv_exprs[i].key).pos_bug()
+						// keep comments between pairs
+						if f.comment_idx < f.comments.len
+							&& f.comments[f.comment_idx].pos.index < key_pos.index {
+							c := f.comments[f.comment_idx]
+							gap := if f.is_source_blank_before(c.pos.index) { 2 } else { 1 }
+							f.last_emitted_line = c.pos.line - gap
+						}
+						sb.write_string(f.leading(key_pos.index, field_indent))
+						sb.write_string('${field_indent}${pair}${f.trailing(key_pos.line)}\n')
 					}
 					sb.write_string('${f.indents()}}')
 					sb.str()
