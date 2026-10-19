@@ -12,14 +12,7 @@ const c_w_fmt_ignore_dir = [
 // point in time. A file may be in this list simply because it is not yet formatted - but it may also be here because
 // the formatter breaks or mis-formats the file. It is WIP and a goal to bring this list to zero so the complete repo
 // can be formatted in one go.
-const c_w_fmt_ignore_file = [
-	// Ignore format check on files that are meant to error. Also: TODO: move these to the `tests/errors` dir??
-	'tests/parser/error_block_stmt.w',
-	'tests/parser/error_decl_contain_self.w',
-	'tests/parser/error_decl_self.w',
-	'tests/parser/error_foreign_symbol_same_as_ident.w',
-	'tests/parser/error_trailing_struct_syntax_overflow.w',
-]!
+const c_w_fmt_ignore_file = []string{}
 
 fn test_repo_w_files_format_clean() {
 	w_bin := build.w(name: 'w_for_fmt_repo_tests') or { panic(err) }
