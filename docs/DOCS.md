@@ -1648,7 +1648,7 @@ Pass `-backtrace` to `wlang` to print the call stack (also for `panic`s).
 
 `_test.w` files should contain one or more `test_` functions and no `fn main`.
 Running `wlang test <dirs and files>` will then execute each `fn test_` functions *on both backends*.
-Use a `$test { ... }` block per `_test.w` file to control various options.
+Use one `$test { ... }` block per `_test.w` file to control various options.
 (`backends: c`, `os: linux`, `w_flags: -d x`, `retry: 2`, `skip: <reason>`, `compare: false`).
 
 ## Concurrency

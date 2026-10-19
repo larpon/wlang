@@ -35,6 +35,7 @@ mut:
 	fns             []TestFn
 	testsuite_begin bool
 	testsuite_end   bool
+	has_test_block  bool // has `$test {}` block
 }
 
 // is_test_file returns `true` if `path` is a file ending in `_test.w`.
@@ -188,7 +189,13 @@ fn (mut p Parser) test_attributes_stmt(start_pos w.Pos) ast.StmtId {
 	}
 	match p.mode {
 		.test {
-			parse_test_attributes(body_tok.lexeme) or {
+			if p.test_file.has_test_block {
+				return p.error_stmt('(${@FILE_LINE}) a `_test.w` file can only have one `\$test {}` block',
+					pos: start_pos
+				)
+			}
+			p.test_file.has_test_block = true
+			parse_test_block_attributes(body_tok.lexeme) or {
 				return p.error_stmt('(${@FILE_LINE}) ${err.msg()}', pos: start_pos)
 			}
 			return p.ast.make_stmt(ast.SemicolonStmt{
@@ -210,11 +217,11 @@ fn (mut p Parser) test_attributes_stmt(start_pos w.Pos) ast.StmtId {
 	}
 }
 
-// parse_test_attributes returns the `key: value` lines of a `$test {}` block body.
-pub fn parse_test_attributes(text string) !map[string]string {
+// parse_test_block_attributes returns the `key: value` lines of a `$test {}` block body.
+pub fn parse_test_block_attributes(text string) !map[string]string {
 	mut attrs := map[string]string{}
 	for line in text.split_into_lines() {
-		l := line.all_before('//').trim_space()
+		l := strip_test_block_comment(line).trim_space()
 		if l == '' {
 			continue
 		}
@@ -225,9 +232,60 @@ pub fn parse_test_attributes(text string) !map[string]string {
 		if key !in c_test_attribute_keys {
 			return error('unknown `\$test {}` key `${key}`, use one of ${c_test_attribute_keys.join(', ')}')
 		}
-		attrs[key] = l[colon + 1..].trim_space()
+		if key in attrs {
+			return error('duplicate `\$test {}` key `${key}`')
+		}
+		value := l[colon + 1..].trim_space()
+		check_test_block_attribute(key, value)!
+		attrs[key] = value
 	}
 	return attrs
+}
+
+// check_test_block_attribute checks the value of the `$test {}` key `key`.
+fn check_test_block_attribute(key string, value string) ! {
+	match key {
+		'backends' {
+			names := value.replace(',', ' ').fields()
+			if names.len == 0 {
+				return error('`\$test {}` key `backends` expects `vm`, `c` or both')
+			}
+			for name in names {
+				if name !in ['vm', 'c'] {
+					return error('unknown backend `${name}` in `\$test {}` key `backends`, use `vm`, `c` or both')
+				}
+			}
+		}
+		'retry' {
+			if value == '' || !value.contains_only('0123456789') {
+				return error('`\$test {}` key `retry` expects a non-negative integer, got `${value}`')
+			}
+		}
+		'compare' {
+			if value !in ['true', 'false'] {
+				return error('`\$test {}` key `compare` expects `true` or `false`, got `${value}`')
+			}
+		}
+		else {}
+	}
+}
+
+// strip_test_block_comment returns `line` without its `//` comment.
+fn strip_test_block_comment(line string) string {
+	mut quote := u8(0)
+	for i, c in line {
+		if quote != 0 {
+			if c == quote {
+				quote = 0
+			}
+		} else if c == `"` || c == `'` {
+			quote = c
+		} else if c == `/` && i + 1 < line.len && line[i + 1] == `/`
+			&& (i == 0 || line[i - 1] in [` `, `\t`]) {
+			return line[..i]
+		}
+	}
+	return line
 }
 
 // test_quote returns `s` as a W string literal.

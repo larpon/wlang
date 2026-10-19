@@ -5,6 +5,7 @@ $import w.ast
 $import w.lexer
 $import w.token
 $import w.types
+$import w.test.attributes
 $import mem
 
 // `.test` mode parses a `_test.w` file so `assert` can get more juicy details attached.
@@ -31,6 +32,7 @@ pub struct TestFileInfo {
 	fns             []TestFn
 	testsuite_begin bool
 	testsuite_end   bool
+	has_test_block  bool // has `$test {}` block
 }
 
 // is_test_file returns `true` if `path` is a file ending in `_test.w`.
@@ -196,7 +198,13 @@ fn (p &Parser) test_attributes_stmt(start_pos w.Pos) ast.StmtId {
 
 	p.state.depth--
 	if p.mode == .test {
-		check_test_attributes(body_tok.lexeme, p.allocator) or {
+		if p.test_file.has_test_block {
+			return p.error_stmt('(${@code.file}:${@code.line}) a `_test.w` file can only have one `\$test {}` block'@error,
+				pos: start_pos
+			)
+		}
+		p.test_file.has_test_block = true
+		attributes.check_test_block_attributes(body_tok.lexeme, p.allocator) or {
 			return p.error_stmt('(${@code.file}:${@code.line}) ${err.msg()}'@error, pos: start_pos)
 		}
 		return p.code_ast.make_stmt(ast.Stmt{
@@ -220,21 +228,6 @@ fn (p &Parser) test_attributes_stmt(start_pos w.Pos) ast.StmtId {
 			}
 		}
 	})
-}
-
-// check_test_attributes checks `key: value` lines of `$test {}` block.
-pub fn check_test_attributes(text string, al mem.Allocator) ! {
-	for _, line in text.split_into_lines(al) {
-		l := line.all_before('//', al).trim_space(al)
-		if l == '' {
-			continue
-		}
-		colon := l.index(':') or { return error('expected `key: value` in `$test {}`, got `${l}`'@error) }
-		key := l.substr(0, colon, al).trim_space(al)
-		if key != 'backends' && key != 'w_flags' && key != 'os' && key != 'retry' && key != 'skip' && key != 'compare' {
-			return error('unknown `$test {}` key `${key}`, use one of backends, w_flags, os, retry, skip, compare'@error)
-		}
-	}
 }
 
 // test_quote returns `s` as a W string literal.

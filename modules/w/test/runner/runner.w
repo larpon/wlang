@@ -5,6 +5,8 @@
 $import os
 $import mem
 $import time
+$import w.lexer
+$import w.test.attributes
 
 pub c_test_file_suffix :: '_test.w'
 pub c_script_test_file_suffix :: '_script_test.w'
@@ -38,19 +40,22 @@ pub struct JobResult {
 
 pub fn read_test_file(path string, a mem.Allocator) !TestFile {
 	src := os.read_file(path, a)!
-	block := attributes_block(src, a)
+	return parse_test_file(path, src, a)
+}
+
+// parse_test_file returns the `TestFile` of `path` with the `$test {}` attributes of its source `src`.
+pub fn parse_test_file(path string, src string, a mem.Allocator) !TestFile {
 	tf := TestFile{
 		path: path
 	}
+	block := attributes_block(src, a)
 	if block == '' {
 		return tf
 	}
+	attributes.check_test_block_attributes(block, a) or { return error('${path}: ${err.msg()}'@error) }
 	for _, line in block.split_into_lines(a) {
-		l := line.all_before('//', a).trim_space(a)
-		if l == '' {
-			continue
-		}
-		colon := l.index(':') or { return error('${path}: expected `key: value` in `$test {}`, got `${l}`'@error) }
+		l := attributes.strip_test_block_comment(line, a).trim_space(a)
+		colon := l.index(':') or { continue }
 		key := l.substr(0, colon, a).trim_space(a)
 		value := l.substr(colon + 1, int(l.len), a).trim_space(a)
 		if key == 'backends' {
@@ -65,22 +70,26 @@ pub fn read_test_file(path string, a mem.Allocator) !TestFile {
 			tf.skip = value
 		} else if key == 'compare' {
 			tf.compare = value != 'false'
-		} else {
-			return error('${path}: unknown `$test {}` key `${key}`'@error)
 		}
 	}
 	return tf
 }
 
+// attributes_block returns the body of the first `$test {}` block in `src`, found by the lexer the parser uses.
+// A source with lexer errors returns `''`, the errors are reported by the test jobs.
 fn attributes_block(src string, a mem.Allocator) string {
-	start := src.index('\x24test') or { return '' }
-	rest := src.substr(start, int(src.len), a)
-	lcbr := rest.index('{') or { return '' }
-	rcbr := rest.index('}') or { return '' }
-	if rcbr < lcbr {
+	l := lexer.make(buffer: src.bytes(a), input_id: 0, allocator: a)
+	tokens := l.lex_all()
+	if l.errors.len > 0 {
 		return ''
 	}
-	return rest.substr(lcbr + 1, rcbr, a)
+	for i := 0; i + 3 < tokens.len; i++ {
+		if tokens[i].kind == .dollar && tokens[i + 1].kind == .ident && tokens[i + 1].lexeme == 'test'
+			&& tokens[i + 2].kind == .lcbr && tokens[i + 3].kind == .string {
+			return tokens[i + 3].lexeme
+		}
+	}
+	return ''
 }
 
 pub fn list_contains(list string, name string, a mem.Allocator) bool {
@@ -133,8 +142,11 @@ pub fn quote(s string, a mem.Allocator) string {
 }
 
 pub fn command(wlang string, w_flags string, tf &TestFile, backend string, a mem.Allocator) string {
-	flags := '${w_flags} ${tf.w_flags} -b ${backend}'@(a)
-	return '${quote(wlang, a)} ${flags.fields(a).join(' ', a)} run ${quote(tf.path, a)}'@(a)
+	// the flags go to `sh` as written, so their quotes and spaces stay intact
+	global_flags := w_flags.trim_space(a)
+	file_flags := tf.w_flags.trim_space(a)
+	flags := '${global_flags} ${file_flags} -b ${backend}'@(a).trim_space(a)
+	return '${quote(wlang, a)} ${flags} run ${quote(tf.path, a)}'@(a)
 }
 
 pub fn run(cmd string, retry int, a mem.Allocator) JobResult {

@@ -574,9 +574,15 @@ pub fn (mut l Lexer) c_block() token.Token {
 			s = ''
 			continue
 		}
-		s += ch.ascii_str()
+		if !l.done() {
+			s += ch.ascii_str()
+		}
 	}
-
+	if s.trim_space() == '}' {
+		return token.make(.string, lines.join('\n'), pos)
+	}
+	l.error('(${@FILE_LINE}) block is missing a closing `}` (`}` needs to be on a separate line)',
+		pos)
 	return token.make(.string, lines.join('\n'), pos)
 }
 

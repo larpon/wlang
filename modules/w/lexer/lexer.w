@@ -557,6 +557,17 @@ pub fn (l &Lexer) c_block() token.Token {
 			line_start = l.index + 1
 		}
 	}
+	s := line_start
+	e := int(l.buffer.len)
+	for s < e && l.buffer[s].is_space() {
+		s++
+	}
+	for e > s && l.buffer[e - 1].is_space() {
+		e--
+	}
+	if !(e - s == 1 && l.buffer[s] == `}`) {
+		l.error('(${@code.file}:${@code.line}) block is missing a closing `}` (`}` needs to be on a separate line)', pos)
+	}
 	return token.make(.string, l.lexeme.clone(l.config.allocator), pos)
 }
 
