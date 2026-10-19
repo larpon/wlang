@@ -91,7 +91,7 @@ fn (ch &Checker) lexical_has(ident string) bool {
 fn (ch &Checker) touch_expr(id ast.ExprId) {
 	$if @d.dump_orphaned {
 		if id != ast.c_nothing {
-			ch.touched_exprs << id
+			ch.touched_exprs << int(id)
 		}
 	}
 }
@@ -99,7 +99,7 @@ fn (ch &Checker) touch_expr(id ast.ExprId) {
 fn (ch &Checker) touch_stmt(id ast.StmtId) {
 	$if @d.dump_orphaned {
 		if id != ast.c_nothing {
-			ch.touched_stmts << id
+			ch.touched_stmts << int(id)
 		}
 	}
 }

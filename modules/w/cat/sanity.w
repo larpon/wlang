@@ -177,20 +177,16 @@ fn (c &Cat) sanity_check_orphaned_nodes(code_ast &ast.Ast) {
 		}
 	}
 	$if @d.dump_orphaned {
-		touched_exprs := c.checker_state.touched_exprs.clone(c.allocator)
-		touched_stmts := c.checker_state.touched_stmts.clone(c.allocator)
-		touched_exprs.sort()
-		touched_stmts.sort()
 		orphaned_expr_ids := []int{@allocator: c.allocator}
 		orphaned_stmt_ids := []int{@allocator: c.allocator}
-		orphaned_exprs := collect_orphaned(touched_exprs, code_ast.exprs.len, c.allocator)
+		orphaned_exprs := collect_orphaned(c.checker_state.touched_exprs, code_ast.exprs.len, c.allocator)
 		for _, id in orphaned_exprs {
 			if code_ast.exprs[id].kind == .mark {
 				continue
 			}
 			orphaned_expr_ids << id
 		}
-		orphaned_stmts := collect_orphaned(touched_stmts, code_ast.stmts.len, c.allocator)
+		orphaned_stmts := collect_orphaned(c.checker_state.touched_stmts, code_ast.stmts.len, c.allocator)
 		for _, id in orphaned_stmts {
 			if code_ast.stmts[id].kind == .mark {
 				continue
@@ -215,15 +211,18 @@ fn (c &Cat) sanity_check_orphaned_nodes(code_ast &ast.Ast) {
 // collect_orphaned returns pool indices that does not appear in `touched` array.
 // NOTE: `touched` may contain duplicates
 fn collect_orphaned(touched []int, pool_len int, al mem.Allocator) []int {
-	orphaned := []int{@allocator: al}
-	j := 0
-	for i := 1; i < pool_len; i++ {
-		for j < touched.len && touched[j] < i {
-			j++
+	seen := []bool{len: pool_len, @allocator: al}
+	for _, id in touched {
+		if id > 0 && id < pool_len {
+			seen[id] = true
 		}
-		if j >= touched.len || touched[j] != i {
+	}
+	orphaned := []int{@allocator: al}
+	for i := 1; i < pool_len; i++ {
+		if !seen[i] {
 			orphaned << i
 		}
 	}
+	seen.free()
 	return orphaned
 }
