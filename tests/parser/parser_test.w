@@ -6,7 +6,7 @@ $import w.lexer
 $import w.parser
 $import w.types
 
-c_testdata_dir :: $run testdata_dir()
+c_testdata_dir :: $run testdata_dir() // TODO: find a (leak free!) comptime solution for these types of anchoring
 
 fn testdata_dir() string {
 	return os.dir(@code.file, mem.default_allocator())
