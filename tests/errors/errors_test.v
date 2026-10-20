@@ -178,18 +178,28 @@ fn run_cat(file string) ![]w.WError {
 	return w_errors
 }
 
-fn run_panic(w_bin string, file string) ![]w.WError {
-	res := os.execute('"${w_bin}" run "${file}"')
-	if res.exit_code == 0 {
-		return error('expected `panic` for "${file}", but program exited with code 0')
+struct PanicRun {
+	backend string
+	output  string
+}
+
+// run_panic runs `file` on each backend and returns the panic outputs.
+fn run_panic(w_bin string, file string) ![]PanicRun {
+	mut runs := []PanicRun{}
+	for backend in ['vm', 'c'] {
+		res := os.execute('"${w_bin}" -b ${backend} run "${file}"')
+		if res.exit_code == 0 {
+			return error('expected `panic` for "${file}" on the ${backend} backend, but program exited with code 0')
+		}
+		if res.output.contains('V panic:') {
+			return error('expected W panic for "${file}" on the ${backend} backend, but program produced a V panic:\n${res.output}')
+		}
+		runs << PanicRun{
+			backend: backend
+			output:  res.output
+		}
 	}
-	if res.output.contains('V panic:') {
-		return error('expected W panic for "${file}", but program produced a V panic:\n${res.output}')
-	}
-	return [w.WError{
-		area: .vm
-		text: res.output
-	}]
+	return runs
 }
 
 fn run_files(files []string) !int {
@@ -209,25 +219,18 @@ fn run_files(files []string) !int {
 		relative_path := file.all_after(tests_root_path).trim_left('/')
 		expected_error := os.read_file(expected_error_file)!
 		if relative_path.starts_with('panic') {
-			panic_errors := run_panic(w_bin_for_testing_w_panics, file) or {
+			panic_runs := run_panic(w_bin_for_testing_w_panics, file) or {
 				panic('[ERROR] expected panic: ${err.msg()}')
 			}
-			mut error_was_present := false
-			for panic_error in panic_errors {
-				error_text := panic_error.text
-				match_percent := strings.levenshtein_distance_percentage(error_text, expected_error)
+			for run in panic_runs {
+				match_percent := strings.levenshtein_distance_percentage(run.output, expected_error)
 				last_match_percent = match_percent
-				if match_percent >= pass_at {
-					eprintln('[PASS] the panic in file "${relative_path}" passed at ${match_percent}')
-					error_was_present = true
-					passes++
-					break
+				if match_percent < pass_at {
+					panic('[ERROR] expected panic output in "${relative_path}" on the ${run.backend} backend:\n${expected_error}\n---\nThe above did not match (${match_percent} < ${pass_at}) close enough to:\n${run.output}')
 				}
 			}
-			if !error_was_present {
-				list := panic_errors.map(it.text).join('\n---\n')
-				panic('[ERROR] expected panic output in "${relative_path}":\n${expected_error}\n---\nThe above was not found in, or did not match (${last_match_percent} < ${pass_at}) close enough to, any of:\n${list}')
-			}
+			eprintln('[PASS] the panic in file "${relative_path}" passed on ${panic_runs.map(it.backend).join(', ')}')
+			passes++
 		} else if relative_path.starts_with('cat') {
 			cat_errors := run_cat(file) or { panic('[ERROR] expected error: ${err.msg()}') }
 			mut error_was_present := false

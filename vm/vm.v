@@ -380,6 +380,16 @@ pub fn (mut v VM) runtime_error(msg string) {
 	}
 }
 
+// w_panic reports `msg` like W's `panic` (`--- W panic ---`, the call stack with `-backtrace`) and exits with `1`.
+fn (v &VM) w_panic(msg string) {
+	eprintln('--- W panic ---')
+	eprintln(msg)
+	if v.config.enable_backtrace {
+		eprint(v.stack_trace())
+	}
+	exit(1)
+}
+
 // stack_trace returns the call stack, without the builtin `__*` fns on top of it (`__print_backtrace`, ...).
 fn (v &VM) stack_trace() string {
 	mut trace := 'stack trace:\n'
@@ -1134,6 +1144,10 @@ pub fn (mut v VM) execute() !Result {
 				index := v.stack_pop()
 				array := v.stack_pop()
 				addr := v.array_elem_addr(array, int(bc.numeric_to_i64(index)), elem_tid) or {
+					if err.code() == c_err_code_index_out_of_range {
+						// TODO: hide behind no-bounds-check
+						v.w_panic(err.msg())
+					}
 					v.runtime_error('(${@FILE_LINE}) ${err.msg()}')
 					return .runtime_error
 				}

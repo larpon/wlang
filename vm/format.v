@@ -112,6 +112,8 @@ fn (v &VM) array_type(addr u64, type_id u16) ?(u64, int, int) {
 	}
 }
 
+const c_err_code_index_out_of_range = 1
+
 // array_elem_addr returns the address of element `index` of the `array` value `array`.
 fn (v &VM) array_elem_addr(array bc.Value, index int, elem_type_id u16) !u64 {
 	if array.is_null() {
@@ -124,7 +126,8 @@ fn (v &VM) array_elem_addr(array bc.Value, index int, elem_type_id u16) !u64 {
 	value_rt := v.memory().rt_types.get(array.type_id)
 	if value_rt.kind == .fixed_array {
 		if index < 0 || index >= int(value_rt.len) {
-			return error('fixed array index ${index} out of range 0..${value_rt.len}')
+			return error_with_code('fixed array index ${index} out of range 0..${value_rt.len}',
+				c_err_code_index_out_of_range)
 		}
 		return array.addr() + u64(index) * u64(v.elem_stride(value_rt.elem))
 	}
@@ -132,7 +135,7 @@ fn (v &VM) array_elem_addr(array bc.Value, index int, elem_type_id u16) !u64 {
 		return error('"${v.memory().rt_types.get(array.type_id).ident}" is not an array type')
 	}
 	if index < 0 || index >= len {
-		return error('array index ${index} out of range 0..${len}')
+		return error_with_code('array index ${index} out of range 0..${len}', c_err_code_index_out_of_range)
 	}
 	if data == 0 {
 		return error('array index on a null data pointer (a "${v.memory().rt_types.get(array.type_id).ident}" type with len ${len} and element size ${elem_size})')

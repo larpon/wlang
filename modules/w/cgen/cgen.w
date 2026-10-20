@@ -553,6 +553,8 @@ fn (g &Gen) run() CResult {
 	out.writeln('static inline bool w_cmp_ge_iu(int64_t a, uint64_t b) { return a < 0 ? false : (uint64_t)a >= b; }')
 	out.writeln('static inline bool w_cmp_eq_iu(int64_t a, uint64_t b) { return a < 0 ? false : (uint64_t)a == b; }')
 	out.writeln('static inline bool w_cmp_ne_iu(int64_t a, uint64_t b) { return a < 0 ? true  : (uint64_t)a != b; }')
+	// TODO: hide behind no-bounds-check?
+	out.writeln('static inline void* w_array_at(w_array a, int64_t i) { if (i < 0 || i >= a.len) { fprintf(stderr, "--- W panic ---\\narray index %lld out of range 0..%lld\\n", (long long)i, (long long)a.len); exit(1); } return (uint8_t*)a.data + i * a.elem_size; }')
 	out.writeln('')
 	out.write_string(globals_text)
 	out.writeln('')

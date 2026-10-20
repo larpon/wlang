@@ -511,8 +511,8 @@ fn (mut g Gen) gen_index(e ast.IndexExpr) string {
 
 	if base is types.Array {
 		et := g.c_ptr_type(base.value_type)
-		arrow := if g.unalias_type(left_t).is_ref() { '->' } else { '.' }
-		return '((${et})(${left})${arrow}data)[${idx}]'
+		arr := if g.unalias_type(left_t).is_ref() { '*(${left})' } else { left }
+		return '(*(${et})w_array_at(${arr}, ${idx}))'
 	}
 
 	if base is types.FixedArray {

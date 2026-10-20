@@ -570,8 +570,8 @@ fn (g &Gen) gen_index(e ast.Expr) string {
 
 	if brec.kind == .array {
 		et := g.c_ptr_type(brec.data.wrap.value_type)
-		arrow := if ts.is_ref(g.unalias_type(left_t)) { '->' } else { '.' }
-		return '((${et})(${left})${arrow}data)[${idx}]'@(al)
+		arr := if ts.is_ref(g.unalias_type(left_t)) { '*(${left})'@(al) } else { left }
+		return '(*(${et})w_array_at(${arr}, ${idx}))'@(al)
 	}
 
 	if brec.kind == .fixed_array {
