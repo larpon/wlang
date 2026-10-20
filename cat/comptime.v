@@ -703,19 +703,8 @@ fn (mut c Cat) comptime_import_module(mut code_ast ast.AST, stmt ast.CompTimeStm
 	}
 	// ... so only imports that survive comptime (`$if`) resolution should reach this point
 
-	// Detect cyclic $import using the module dependency graph.
-	// 'builtin' is excluded: include_builtin injects $import builtin into every module,
-	// so sub-modules of builtin (e.g. mem) will always reference it - not a user cycle.
-	if alias != w.c_builtin_ident {
-		c.mi_add_module_import_deps(c.facts.key.module_id(), '${w.c_global_ident}.${alias}')
-		c.module_solver.reset_traversal()
-		c.module_solver.resolve() or {
-			return error('(${@FILE_LINE}) cyclic \$import: ${err.msg()}')
-		}
-	}
-
-	// already handled under this alias
-	if alias in c.facts.modules {
+	// already handled
+	if alias == w.c_builtin_ident && alias in c.facts.modules {
 		return
 	}
 
@@ -729,18 +718,53 @@ fn (mut c Cat) comptime_import_module(mut code_ast ast.AST, stmt ast.CompTimeStm
 		return error('(${@FILE_LINE}) could not resolve path for \$import "${alias}"')
 	}
 
+	mod_key := c.module_key_for_file(module_file, alias)
+	if alias != w.c_builtin_ident {
+		c.facts.add_module_alias(ScopeKey.from_id(stmt.scope_id).module_id(), alias, mod_key)
+		if mod_key !in c.facts.all_imports {
+			c.facts.all_imports << mod_key
+		}
+	}
+
+	// Detect cyclic $import using the module dependency graph.
+	// 'builtin' is excluded: include_builtin injects $import builtin into every module,
+	// so sub-modules of builtin (e.g. mem) will always reference it - not a user cycle.
+	if mod_key != w.c_builtin_ident {
+		c.mi_add_module_import_deps(c.facts.key.module_id(), '${w.c_global_ident}.${mod_key}')
+		c.module_solver.reset_traversal()
+		c.module_solver.resolve() or {
+			return error('(${@FILE_LINE}) cyclic \$import: ${err.msg()}')
+		}
+	}
+	if mod_key in c.facts.modules {
+		return
+	}
+
 	// Check pre-parse cache
 	if cached := c.pre_parsed[module_file] {
 		$if trace_facts ? {
-			eprintln('${c.wtrace.indent('>')} cat ${@FN} using pre-parsed cached file for "${alias}" from entry point "${module_file}" ...')
+			eprintln('${c.wtrace.indent('>')} cat ${@FN} using pre-parsed cached file for "${mod_key}" from entry point "${module_file}" ...')
 		}
-		c.comptime_import_cached(cached, alias, module_file)!
+		c.comptime_import_cached(cached, mod_key, module_file)!
 		return
 	}
 
 	// Fallback: lex + parse (not in pre-parse cache)
-	mut result := c.module_import(alias, module_file)!
+	mut result := c.module_import(mod_key, module_file)!
 	c.merge_module_import(mut result, module_file)!
+}
+
+fn (mut c Cat) module_key_for_file(module_file string, alias string) string {
+	if mod_key := c.module_keys[module_file] {
+		return mod_key
+	}
+	mut mod_key := alias
+	for n := 2; mod_key in c.module_files; n++ {
+		mod_key = '${alias}_${n}'
+	}
+	c.module_keys[module_file] = mod_key
+	c.module_files[mod_key] = module_file
+	return mod_key
 }
 
 // module_import returns the result of lexing, parsing and finalizing of module `alias` in `module_file`.
@@ -1673,7 +1697,7 @@ fn (c &Cat) comptime_run_callee(code_ast &ast.AST, call_expr ast.CallExpr) !(str
 		left := code_ast.expr(callee_expr.left)
 		if left is ast.IdentExpr {
 			module_ident := left.value
-			if module_ast := c.facts.modules[module_ident] {
+			if module_ast := c.facts.module_ast_of(module_ident, ScopeKey.from_id(left.scope_id)) {
 				return callee_expr.ident, ScopeKey.from_id(module_ast.scope_id)
 			}
 			return error('(${@FILE_LINE}) module "${module_ident}" not found for compile time `\$run` call "${module_ident}.${callee_expr.ident}"')
@@ -2187,7 +2211,7 @@ fn (mut c Cat) comptime_walk_stmt(mut code_ast ast.AST, stmt_id ast.StmtId) ! {
 				left := code_ast.expr(value.left)
 				if left is ast.IdentExpr {
 					module_ident := left.value
-					if mod := c.facts.modules[module_ident] {
+					if mod := c.facts.module_ast_of(module_ident, ScopeKey.from_id(left.scope_id)) {
 						for mod_stmt_id in mod.body {
 							mod_stmt := mod.stmt(mod_stmt_id)
 							if mod_stmt is ast.DeclStmt {

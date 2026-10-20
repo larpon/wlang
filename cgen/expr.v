@@ -405,10 +405,10 @@ fn (mut g Gen) gen_member(e ast.MemberExpr) string {
 	}
 	// `module.const` (e.g. `math.pi`) and `module.fn` as a value (e.g. `term.gray`)
 	if left is ast.IdentExpr {
-		if name := g.module_member(left.value, e.ident) {
+		if name := g.module_member(left, e.ident) {
 			return name
 		}
-		if module_ast := g.facts.modules[left.value] {
+		if module_ast := g.facts.module_ast_of(left.value, ScopeKey.from_id(left.scope_id)) {
 			key := '${module_ast.scope_id}.${e.ident}'
 			if g.fn_keys[key] {
 				return g.unique_fn_c_name(key)
@@ -437,8 +437,8 @@ fn (mut g Gen) gen_member(e ast.MemberExpr) string {
 	return '(${g.gen_expr(e.left)})${arrow}${c_field(e.ident)}'
 }
 
-fn (g &Gen) module_member(mod_alias string, ident string) ?string {
-	module_ast := g.facts.modules[mod_alias] or { return none }
+fn (g &Gen) module_member(mod_ident ast.IdentExpr, ident string) ?string {
+	module_ast := g.facts.module_ast_of(mod_ident.value, ScopeKey.from_id(mod_ident.scope_id))?
 	key := ScopeKey.from_id(module_ast.scope_id)
 	obj, _ := g.facts.find_object(ident, key)
 	if obj == none {
@@ -460,7 +460,7 @@ fn (mut g Gen) module_enum_field(e ast.MemberExpr) ?string {
 	leftmost := g.a.left_most(e.left)
 	left := g.a.expr(e.left)
 	if leftmost is ast.IdentExpr && left is ast.MemberExpr {
-		module_ast := g.facts.modules[leftmost.value] or { return none }
+		module_ast := g.facts.module_ast_of(leftmost.value, ScopeKey.from_id(leftmost.scope_id))?
 		key := ScopeKey.from_id(module_ast.scope_id)
 		enum_type_name := left.ident
 		type_opt, _ := g.facts.find_type(enum_type_name, key)
@@ -1017,9 +1017,11 @@ fn (mut g Gen) member_call_key(id ast.ExprId, e ast.MemberExpr) ?string {
 	// Module level function: `mod.fn(...)`.
 	left := g.a.expr(e.left)
 	if left is ast.IdentExpr {
-		mod_cand := '${w.c_global_ident}.${left.value}.${e.ident}'
-		if g.fn_keys[mod_cand] {
-			return mod_cand
+		if module_ast := g.facts.module_ast_of(left.value, ScopeKey.from_id(left.scope_id)) {
+			mod_cand := '${module_ast.scope_id}.${e.ident}'
+			if g.fn_keys[mod_cand] {
+				return mod_cand
+			}
 		}
 	}
 	return none

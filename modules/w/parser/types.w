@@ -280,7 +280,7 @@ pub fn (p &Parser) type() types.TypeId {
 				kind: .deferred
 				data: types.TypeData{
 					named: types.NamedData{
-						scope_id:          p.facts.intern('${w.c_global_ident}.${mod_alias}'@(p.allocator))
+						scope_id:          p.module_qualified_scope_id(mod_alias)
 						ident:             ident
 						poly_args:         p.parse_opt_poly_args(p.types_reg.allocator)
 						has_module_prefix: true
@@ -316,4 +316,11 @@ pub fn (p &Parser) check_array_value_type(value_type types.TypeId, pos w.Pos) bo
 		return false
 	}
 	return true
+}
+
+fn (p &Parser) module_qualified_scope_id(mod_alias string) string {
+	if p.mode == .fmt {
+		return p.facts.intern('${w.c_global_ident}.${mod_alias}'@(p.allocator))
+	}
+	return p.facts.intern('${p.facts.cur_scope_id()}${w.c_scope_qualifier}${mod_alias}'@(p.allocator))
 }

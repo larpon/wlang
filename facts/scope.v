@@ -11,6 +11,7 @@ pub:
 	name string
 pub mut:
 	objects map[string]types.Object
+	imports map[string]string // key: `$import` alias -> module key (`global.<key>`)
 }
 
 pub fn Scope.new(name string) &Scope {
@@ -27,6 +28,9 @@ pub fn Scope.new(name string) &Scope {
 }
 
 pub fn (mut s Scope) merge(src &Scope) ! {
+	for alias, mod_key in src.imports {
+		s.imports[alias] = mod_key
+	}
 	for src_obj_id, src_object in src.objects {
 		if existing_obj := s.objects[src_obj_id] {
 			// Allow duplicate `$system_library` declarations across `$load`-ed files

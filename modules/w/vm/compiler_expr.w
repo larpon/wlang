@@ -1694,7 +1694,7 @@ or how much can be done at run time...')
 		if leftmost.kind == .ident {
 			module_alias := leftmost.data.ident.value
 			enum_type_name := left_expr.data.ident.value
-			if module_ast := c.facts().module_of(module_alias) {
+			if module_ast := c.facts().module_ast_of(module_alias, leftmost.data.ident.scope_id) {
 				module_scope_id := module_ast.scope_id
 				type_obj := c.find_type(enum_type_name, module_scope_id)
 				if type_obj > 0 {

@@ -8,6 +8,7 @@ $load './pos.w'
 $load './error.w'
 
 pub c_global_ident :: 'global'
+pub c_scope_qualifier :: ':' // Used to denote a module scope (`global.main.f:em` where `em` is a module)
 pub c_builtin_ident :: 'builtin'
 pub c_builtin_scope :: 'global.builtin'
 pub c_main_fn_ident :: 'main'

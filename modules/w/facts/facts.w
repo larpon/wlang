@@ -98,9 +98,67 @@ pub fn (f &Facts) module_alias_for(ast_scope_id string) ?string {
 	return none
 }
 
-// is_module_ident returns `true` if `ident` is a merged (imported) module alias.
-pub fn (f &Facts) is_module_ident(ident string) bool {
-	return ident != '' && ident in f.modules && f.modules[ident].alias_name == ident
+// is_module_ident returns `true` if `ident` is a module identifier in scope `scope_id`.
+pub fn (f &Facts) is_module_ident(ident string, scope_id string) bool {
+	_ := f.module_key_of(ident, scope_id) or { return false }
+	return true
+}
+
+// is_module_key returns `true` if `mod_key` is a key of a (imported) module.
+pub fn (f &Facts) is_module_key(mod_key string) bool {
+	return mod_key != '' && mod_key in f.modules && f.modules[mod_key].alias_name == mod_key
+}
+
+// module_key_of returns the key of the module `alias_name` in scope `scope_id`, or `none`.
+pub fn (f &Facts) module_key_of(alias_name string, scope_id string) ?string {
+	sid := scope_id
+	if q := sid.index(w.c_scope_qualifier) {
+		sid = w.str_view(sid, 0, q)
+	}
+	si := -1
+	for sid != '' {
+		pos := f.scope_pos[sid]
+		if pos > 0 {
+			si = pos - 1
+			break
+		}
+		sid = parent_scope_id(sid)
+	}
+	for si >= 0 {
+		s := &f.scopes[si]
+		if s.obj_pos.len > 0 {
+			oi := s.obj_pos[alias_name] - 1
+			if oi >= 0 && s.objects[oi].kind == .var_obj {
+				return none
+			}
+		}
+		if s.imports.len > 0 && alias_name in s.imports {
+			return s.imports[alias_name]
+		}
+		si = s.parent
+	}
+
+	if f.is_module_key(alias_name) {
+		return alias_name
+	}
+	return none
+}
+
+// qualified_scope_id returns the scope id of a module, or `none`.
+pub fn (f &Facts) qualified_scope_id(scope_id string) ?string {
+	q := scope_id.index(w.c_scope_qualifier) or { return scope_id }
+	module_ast := f.module_ast_of(w.str_view(scope_id, q + 1, int(scope_id.len)), w.str_view(scope_id, 0, q)) or {
+		return none
+	}
+	return module_ast.scope_id
+}
+
+// add_module_alias adds the `$import` alias `alias_name` of the module `mod_key` to the scope `scope_id`.
+pub fn (f &Facts) add_module_alias(scope_id string, alias_name string, mod_key string) {
+	si := f.scope_index(scope_id)
+	imports := f.scopes[si].imports
+	imports[f.intern_copy(alias_name)] = f.intern_copy(mod_key)
+	f.scopes[si].imports = imports
 }
 
 // Facts tracks scopes and code-wide flags
@@ -179,6 +237,7 @@ fn make_facts(types_reg &types.Types, allocator mem.Allocator, owner &Facts) &Fa
 		name:    w.c_global_ident
 		objects: []ObjectRec{cap: 16, @allocator: allocator}
 		obj_pos: #[string]int{@allocator: allocator}
+		imports: #[string]string{@allocator: allocator}
 	}
 	f.scope_pos[w.c_global_ident] = f.scopes.len
 	f.init_builtin_types()
@@ -230,6 +289,8 @@ pub fn (f &Facts) transfer_scope(src &Facts, name string) {
 	f.scopes[si].obj_pos.free()
 	f.scopes[si].objects = src.scopes[spos - 1].objects.clone(f.allocator)
 	f.scopes[si].obj_pos = src.scopes[spos - 1].obj_pos.clone(f.allocator)
+	f.scopes[si].imports.free()
+	f.scopes[si].imports = src.scopes[spos - 1].imports.clone(f.allocator)
 	f.transferred[name] = true
 }
 
@@ -287,6 +348,7 @@ pub fn (f &Facts) module_facts(parent &Facts, module_key string) ModuleFacts {
 		}
 		f.scopes[i].objects = []ObjectRec{}
 		f.scopes[i].obj_pos = #[string]int{}
+		f.scopes[i].imports = #[string]string{}
 	}
 	for mk, m in f.modules {
 		if mk == module_key {
@@ -354,12 +416,15 @@ pub fn (f &Facts) apply_module_import(d ModuleFacts, module_key string) {
 			si := f.scope_index(sc.name)
 			f.scopes[si].objects.free()
 			f.scopes[si].obj_pos.free()
+			f.scopes[si].imports.free()
 			f.scopes[si].objects = sc.objects
 			f.scopes[si].obj_pos = sc.obj_pos
+			f.scopes[si].imports = sc.imports
 			continue
 		}
 		d.scopes[i].objects.free()
 		d.scopes[i].obj_pos.free()
+		d.scopes[i].imports.free()
 	}
 	d.scopes.free()
 	d.transferred.free()
@@ -417,10 +482,13 @@ pub fn (f &Facts) merge(src &Facts, config MergeConfig) {
 		si := f.scope_index(s.name)
 		f.scopes[si].objects.free()
 		f.scopes[si].obj_pos.free()
+		f.scopes[si].imports.free()
 		f.scopes[si].objects = s.objects
 		f.scopes[si].obj_pos = s.obj_pos
+		f.scopes[si].imports = s.imports
 		src.scopes[i].objects = []ObjectRec{}
 		src.scopes[i].obj_pos = #[string]int{}
+		src.scopes[i].imports = #[string]string{}
 	}
 
 	f.solver.merge(src.solver)
@@ -467,6 +535,9 @@ fn (f &Facts) merge_scope_objects(scope_id string, src Scope) {
 	for _, obj in src.objects {
 		f.insert(scope_id, obj)
 	}
+	for alias_name, mod_key in src.imports {
+		f.add_module_alias(scope_id, alias_name, mod_key)
+	}
 }
 
 // has_c_flag returns `true` if `cf` is recorded in `f`.
@@ -485,6 +556,7 @@ pub fn (f &Facts) free() {
 	for _, s in f.scopes {
 		s.objects.free()
 		s.obj_pos.free()
+		s.imports.free()
 	}
 	f.scopes.free()
 	f.scope_pos.free()
@@ -713,6 +785,13 @@ fn has_dot(s string) bool {
 
 // find_object looks `ident` up from `scope_id` walking parent scopes towards `global`.
 pub fn (f &Facts) find_object(ident string, scope_id string, config FindConfig) ObjRef {
+	if scope_id.contains(w.c_scope_qualifier) {
+		mod_scope_id := f.qualified_scope_id(scope_id) or { return ObjRef{} }
+		return f.find_object(ident, mod_scope_id, FindConfig{
+			...config
+			module_local: true
+		})
+	}
 	sid := scope_id
 	si := -1
 	for sid != '' {
@@ -802,18 +881,9 @@ pub fn (f &Facts) module_aliases(al mem.Allocator) []string {
 	return aliases
 }
 
-// module_ast_of returns the AST of the module `alias`, `none` if it is not a module or shadowed by a variable in scope `scope_id`.
+// module_ast_of returns the AST of the module `alias_name` in scope `scope_id` (see `module_key_of`).
 pub fn (f &Facts) module_ast_of(alias_name string, scope_id string) ?&ast.Ast {
-	module_ast := f.module_of(alias_name) or { return none }
-	if f.is_ident_a_variable(alias_name, scope_id) {
-		return none
-	}
-	return module_ast
-}
-
-// is_ident_a_variable returns `true` if `ident` is a variable in scope `scope_id`.
-fn (f &Facts) is_ident_a_variable(ident string, scope_id string) bool {
-	return f.find_var(ident, scope_id) > 0
+	return f.module_of(f.module_key_of(alias_name, scope_id) or { return none })
 }
 
 // call_expr_fn_name returns the name of the fn the call `expr` calls.

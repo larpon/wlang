@@ -875,7 +875,7 @@ fn (c &Cat) check_ident_expr(code_ast &ast.Ast, expr ast.Expr) {
 	if c.facts.find_object(value, key).found() {
 		return
 	}
-	if c.facts.is_module_ident(value) {
+	if c.facts.is_module_ident(value, key) {
 		return
 	}
 	report_key := c.facts.intern('${int(expr.pos.input_id)}:${expr.pos.index}:${value}'@(c.allocator))
@@ -2569,7 +2569,7 @@ fn (c &Cat) skip_call_arg_types(code_ast &ast.Ast, expr ast.Expr, key string) bo
 	}
 	left_id := callee.data.ident.left
 	left := code_ast.expr(left_id)
-	if left.kind == .ident && c.facts.is_module_ident(left.data.ident.value) {
+	if left.kind == .ident && c.facts.is_module_ident(left.data.ident.value, left.data.ident.scope_id) {
 		return false
 	}
 	left_type := c.infer.infer_type_from_expr(code_ast, key, left_id) or { return !expr.data.call.is_receiver_injected }

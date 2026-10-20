@@ -1613,7 +1613,7 @@ pub fn (p &Parser) union_or_struct_init_expr() ast.ExprId {
 		&& p.is_type_ident(p.peek(2).lexeme) {
 		mod_ident := tok.lexeme
 		p.dotted_idents[mod_ident] = true
-		origin_scope_id = p.facts.intern('${w.c_global_ident}.${mod_ident}'@(p.allocator))
+		origin_scope_id = p.module_qualified_scope_id(mod_ident)
 		p.next() // consume `<mod>`
 		p.next() // consume `.`
 		tok = p.cur()

@@ -447,12 +447,14 @@ fn (c &Cat) bake_find_template(code_ast &ast.Ast, call ast.Expr) ?string {
 			return none
 		}
 		left := code_ast.expr(callee.data.ident.left)
-		if left.kind == .ident && c.facts.is_module_ident(left.data.ident.value) {
-			probe := '${w.c_global_ident}.${left.data.ident.value}.${callee.data.ident.value}' // scratch
-			if probe in c.decls.poly_templates {
-				return c.bake_own_probe(probe)
+		if left.kind == .ident {
+			if module_ast := c.facts.module_ast_of(left.data.ident.value, left.data.ident.scope_id) {
+				probe := '${module_ast.scope_id}.${callee.data.ident.value}' // scratch
+				if probe in c.decls.poly_templates {
+					return c.bake_own_probe(probe)
+				}
+				context.@allocator.free(probe.str)
 			}
-			context.@allocator.free(probe.str)
 		}
 		if !c.decls.has_method_poly_templates {
 			return none

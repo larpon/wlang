@@ -101,7 +101,8 @@ fn ast_scoped_ident(code_ast &ast.Ast, ident string, target_scope string, usage_
 		target_scope
 	}
 	parts := rest.split('.', code_ast.allocator)
-	current := ast_ident(code_ast, parts[0], usage_scope_id, pos)
+
+	current := ast_ident(code_ast, parts[0], w.c_global_ident, pos)
 	for j := 1; j < parts.len; j++ {
 		current = ast_member(code_ast, current, parts[j], usage_scope_id, pos)
 	}

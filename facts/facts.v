@@ -610,6 +610,13 @@ pub:
 }
 
 pub fn (f &Facts) find_object(ident string, key ScopeKey, config FindConfig) (?types.Object, &Scope) {
+	if key.scope_id.contains(w.c_scope_qualifier) {
+		mod_scope_id := f.qualified_scope_id(key.scope_id) or { return none, unsafe { nil } }
+		return f.find_object(ident, ScopeKey.from_id(mod_scope_id), FindConfig{
+			...config
+			module_local: true
+		})
+	}
 	$if trace_find_ident ? {
 		eprintln('> facts(find) locating "${ident}" from scope "${key.id()}"...')
 		defer(fn) {
@@ -1188,21 +1195,46 @@ pub fn (f &Facts) scope_id_of_user_map_method(call_key ScopeKey, map_ident strin
 	return none
 }
 
-// module_ast_of returns the AST of module `alias` in scope `key`.
+// module_ast_of returns the AST of the module `alias` in scope `key`.
 pub fn (f &Facts) module_ast_of(alias string, key ScopeKey) ?ast.AST {
-	module_ast := f.modules[alias] or { return none }
-	if f.is_ident_a_variable(alias, key) {
-		return none
-	}
-	return module_ast
+	return f.modules[f.module_key_of(alias, key)?] or { none }
 }
 
 // is_module_ident returns `true` if `alias` is a module identifier in scope `key`.
 pub fn (f &Facts) is_module_ident(alias string, key ScopeKey) bool {
-	if alias !in f.all_imports && alias !in f.modules {
-		return false
+	return f.module_key_of(alias, key) != none
+}
+
+pub fn (f &Facts) module_key_of(alias string, key ScopeKey) ?string {
+	full := key.scope_id.all_before(w.c_scope_qualifier)
+	mut end := full.len
+	for end > 0 {
+		if scope := f.scopes[full[..end]] {
+			if obj := scope.objects[alias] {
+				if obj is types.Var {
+					return none
+				}
+			}
+			if mod_key := scope.imports[alias] {
+				return mod_key
+			}
+		}
+		end = full[..end].last_index_u8(`.`)
 	}
-	return !f.is_ident_a_variable(alias, key)
+	if alias in f.modules {
+		return alias
+	}
+	return none
+}
+
+pub fn (f &Facts) qualified_scope_id(scope_id string) ?string {
+	return f.module_ast_of(scope_id.all_after(w.c_scope_qualifier), ScopeKey.from_id(scope_id.all_before(w.c_scope_qualifier)))?.scope_id
+}
+
+// add_module_alias adds the `$import` alias `alias` of the module `mod_key` to the scope `scope_id`.
+pub fn (mut f Facts) add_module_alias(scope_id string, alias string, mod_key string) {
+	mut scope := f.scope(ScopeKey.from_id(scope_id))
+	scope.imports[alias] = mod_key
 }
 
 // is_ident_a_variable returns `true` if `ident` is a variable in scope `key`.

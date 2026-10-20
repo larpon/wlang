@@ -66,7 +66,9 @@ mut:
 	comptime_stack          []ComptimeState
 	module_solver           dag.Solver // accumulates imports for cycle detection. Not saved/restored in ComptimeState intentionally.
 	pre_parsed              map[string]PreParsedFile
-	import_errors           []w.WError // module `comptime_import` import errors
+	module_keys             map[string]string // key: module file -> module key (`global.<key>`)
+	module_files            map[string]string // key: module key -> module file
+	import_errors           []w.WError        // module `comptime_import` import errors
 	checker                 Checker
 	eval                    ComptimeEval
 	layout                  target.DataLayout

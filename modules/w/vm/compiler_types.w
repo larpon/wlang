@@ -180,7 +180,7 @@ fn (c &Compiler) module_fn_type(callee ast.Expr) ?types.TypeId {
 	if left.kind != .ident {
 		return none
 	}
-	module_ast := c.facts().module_of(left.data.ident.value) or { return none }
+	module_ast := c.facts().module_ast_of(left.data.ident.value, left.data.ident.scope_id) or { return none }
 	key := module_ast.scope_id
 	found := c.find_type(callee.data.ident.value, key)
 	if found <= 0 {

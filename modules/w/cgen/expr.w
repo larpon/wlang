@@ -451,10 +451,10 @@ fn (g &Gen) gen_member(e ast.Expr) string {
 	}
 	// `module.const` (e.g. `math.pi`) and `module.fn` as a value (e.g. `term.gray`)
 	if left.kind == .ident {
-		if name := g.module_member(left.data.ident.value, ident) {
+		if name := g.module_member(left, ident) {
 			return name
 		}
-		if module_scope := g.module_scope_id(left.data.ident.value) {
+		if module_scope := g.module_scope_id(left) {
 			key := '${module_scope}.${ident}'@(al)
 			if g.fn_keys[key] {
 				return g.unique_fn_c_name(key)
@@ -483,14 +483,15 @@ fn (g &Gen) gen_member(e ast.Expr) string {
 	return '(${g.gen_expr(e.data.ident.left)})${arrow}${c_field(ident, al)}'@(al)
 }
 
-fn (g &Gen) module_member(mod_alias string, ident string) ?string {
-	module_scope := g.module_scope_id(mod_alias) or { return none }
+fn (g &Gen) module_member(mod_ident ast.Expr, ident string) ?string {
+	mod_key := g.facts.module_key_of(mod_ident.data.ident.value, mod_ident.data.ident.scope_id) or { return none }
+	module_scope := g.facts.modules[mod_key].code_ast.scope_id
 	obj := g.facts.find_object(ident, module_scope)
 	if !obj.found() {
 		return none
 	}
-	for _, m in g.facts.modules {
-		if m.alias_name != mod_alias {
+	for mk, m in g.facts.modules {
+		if mk != mod_key {
 			continue
 		}
 		for _, sid in m.code_ast.body {
@@ -511,7 +512,7 @@ fn (g &Gen) module_enum_field(e ast.Expr) ?string {
 	leftmost := g.a.expr(g.a.left_most(e.data.ident.left))
 	left := g.a.expr(e.data.ident.left)
 	if leftmost.kind == .ident && left.kind == .member {
-		key := g.module_scope_id(leftmost.data.ident.value) or { return none }
+		key := g.module_scope_id(leftmost) or { return none }
 		enum_type_name := left.data.ident.value
 		type_obj := g.facts.find_type(enum_type_name, key)
 		if type_obj > 0 {
@@ -1112,9 +1113,11 @@ fn (g &Gen) member_call_key(id ast.ExprId, e ast.Expr) ?string {
 	// Module level function: `mod.fn(...)`.
 	left := g.a.expr(e.data.ident.left)
 	if left.kind == .ident {
-		mod_cand := '${w.c_global_ident}.${left.data.ident.value}.${e.data.ident.value}'@(g.allocator)
-		if g.fn_keys[mod_cand] {
-			return mod_cand
+		if module_scope := g.module_scope_id(left) {
+			mod_cand := '${module_scope}.${e.data.ident.value}'@(g.allocator)
+			if g.fn_keys[mod_cand] {
+				return mod_cand
+			}
 		}
 	}
 	return none

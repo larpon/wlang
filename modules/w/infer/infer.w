@@ -423,10 +423,10 @@ pub fn (c &Infer) resolve_enum_member_access(code_ast &ast.Ast, expr ast.Expr, s
 		if inner_left.kind != .ident {
 			return none
 		}
-		mod_scope := '${w.c_global_ident}.${inner_left.data.ident.value}' // scratch
-		defer {
-			context.@allocator.free(mod_scope.str)
+		module_ast := c.facts.module_ast_of(inner_left.data.ident.value, inner_left.data.ident.scope_id) or {
+			return none
 		}
+		mod_scope := module_ast.scope_id
 		r := c.facts.find_in_scope(left.data.ident.value, mod_scope)
 		if !r.found() {
 			return none
@@ -470,24 +470,22 @@ fn (c &Infer) infer_member(code_ast &ast.Ast, scope_id string, expr ast.Expr) !t
 		return c.ts.add_tref(access.defined_scope_id, bare, 0)
 	}
 
-	if left.kind == .ident && c.facts.is_module_ident(left.data.ident.value) {
-		msid := 'global.${left.data.ident.value}' // scratch
-		mgt := c.facts.find_var(ident, msid)
-		if mgt > 0 {
-			out := c.facts.resolve_type(mgt, msid)
-			context.@allocator.free(msid.str)
-			return out
-		}
-		// `module.fn` as a value
-		r := c.facts.find_object(ident, msid)
-		if r.found() && c.facts.scopes[r.si].name == msid {
-			ft := c.facts.find_fn_tid(ident, msid)
-			if ft > 0 {
-				context.@allocator.free(msid.str)
-				return ft
+	if left.kind == .ident {
+		if module_ast := c.facts.module_ast_of(left.data.ident.value, scope_id) {
+			msid := module_ast.scope_id
+			mgt := c.facts.find_var(ident, msid)
+			if mgt > 0 {
+				return c.facts.resolve_type(mgt, msid)
+			}
+			// `module.fn` as a value
+			r := c.facts.find_object(ident, msid)
+			if r.found() && c.facts.scopes[r.si].name == msid {
+				ft := c.facts.find_fn_tid(ident, msid)
+				if ft > 0 {
+					return ft
+				}
 			}
 		}
-		context.@allocator.free(msid.str)
 	}
 	// `T.method` method value
 	if left.kind == .ident {
@@ -671,20 +669,18 @@ fn (c &Infer) infer_call(code_ast &ast.Ast, scope_id string, expr ast.Expr) !typ
 // infer_member_call infers a `<left>.<method>(...)` call's result.
 fn (c &Infer) infer_member_call(code_ast &ast.Ast, scope_id string, callee ast.Expr) !types.TypeId {
 	left := code_ast.expr(callee.data.ident.left)
-	if left.kind == .ident && c.facts.find_var(left.data.ident.value, scope_id) <= 0
-		&& c.facts.is_module_ident(left.data.ident.value) {
-		// `<mod>.<fn>()` / `<mod>.<Type>(x)`
-		mod_scope := 'global.${left.data.ident.value}' // scratch
-		ft := c.facts.find_fn_tid(callee.data.ident.value, mod_scope)
-		if ft > 0 {
-			out := c.fn_return_tid(ft, mod_scope)
-			context.@allocator.free(mod_scope.str)
-			return out
-		}
-		tt := c.facts.find_type(callee.data.ident.value, mod_scope)
-		context.@allocator.free(mod_scope.str)
-		if tt > 0 {
-			return tt
+	if left.kind == .ident {
+		if module_ast := c.facts.module_ast_of(left.data.ident.value, scope_id) {
+			// `<mod>.<fn>()` / `<mod>.<Type>(x)`
+			mod_scope := module_ast.scope_id
+			ft := c.facts.find_fn_tid(callee.data.ident.value, mod_scope)
+			if ft > 0 {
+				return c.fn_return_tid(ft, mod_scope)
+			}
+			tt := c.facts.find_type(callee.data.ident.value, mod_scope)
+			if tt > 0 {
+				return tt
+			}
 		}
 	}
 	// method on the receiver's type scope
@@ -863,7 +859,7 @@ pub fn (c &Infer) resolve_method_fn_type(code_ast &ast.Ast, scope_id string, cal
 		// NOTE: port: the merged module registry stands in for the host's `facts.all_imports`
 		vt := c.facts.find_var(left_expr.data.ident.value, scope_id)
 		if vt <= 0
-			&& (c.facts.is_module_ident(left_expr.data.ident.value) || left_expr.data.ident.value == w.c_builtin_ident) {
+			&& (c.facts.is_module_ident(left_expr.data.ident.value, scope_id) || left_expr.data.ident.value == w.c_builtin_ident) {
 			return none
 		}
 		if vt > 0 {

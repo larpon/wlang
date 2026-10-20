@@ -140,6 +140,8 @@ pub struct Cat {
 	facts                      &facts.Facts
 	allocator                  mem.Allocator
 	module_dirs                []string // roots searched for `modules/<path>/<name>.w`
+	module_keys                #[string]string // module file -> module key (`global.<key>`)
+	module_files               #[string]string // module key -> module file
 	module_solver              dag.Solver // the `$import` graph, for cycle detection
 }
 
@@ -190,6 +192,8 @@ pub fn make(config CatConfig) Cat {
 			body: []ast.StmtId{@allocator: config.allocator}
 		}
 		dep_locals:                 #[string]bool{@allocator: config.allocator}
+		module_keys:                #[string]string{@allocator: config.allocator}
+		module_files:               #[string]string{@allocator: config.allocator}
 	}
 
 	c.module_dirs = exe.module_roots(config.allocator)
@@ -234,6 +238,8 @@ pub fn (c &Cat) free() {
 		c.allocator.free(dir.str)
 	}
 	c.module_dirs.free()
+	c.module_keys.free()
+	c.module_files.free()
 }
 
 // free_checker_state frees the checker's own buffers.
@@ -1389,32 +1395,56 @@ fn (c &Cat) comptime_import(code_ast &ast.Ast, st ast.Stmt) {
 		return
 	}
 
-	// Detect cyclic $import using the module dependency graph.
-	// 'builtin' is excluded: include_builtin injects $import builtin into every module,
-	// so sub-modules of builtin (e.g. mem) will always reference it - not a user cycle.
-	if alias_name != w.c_builtin_ident {
-		// NOTE: port: the importer is the tree being processed, the host's `c.facts.key.module_id()`
-		dep := '${w.c_global_ident}.${alias_name}'
-		c.mi_add_module_import_deps(code_ast.scope_id, dep)
-		context.@allocator.free(dep.str)
-		c.module_solver.reset_traversal()
-		c.module_solver.resolve() or {
-			c.cat_error(code_ast, 'cyclic \$import: ${err.msg()}'@error, st.pos)
-			return
-		}
-	}
-
-	// already handled under this alias
-	if c.is_merged(alias_name) {
-		return
-	}
-
 	path := imp.data.import_.path
 	if path == '' {
 		c.cat_error(code_ast, 'could not read the `\$import` module path', st.pos)
 		return
 	}
-	c.import_module(code_ast, alias_name, path, c.input_source_file(st.pos.input_id), st.pos)
+	source_file := c.input_source_file(st.pos.input_id)
+	if alias_name == w.c_builtin_ident {
+		// already handled
+		if !c.is_merged(alias_name) {
+			c.import_module(code_ast, alias_name, path, source_file, st.pos)
+		}
+		return
+	}
+	module_file := resolve_import_path(path, source_file, c.module_dirs, c.allocator) or {
+		c.cat_error(code_ast, 'could not resolve path for `\$import` "${path}"'@error, st.pos)
+		return
+	}
+
+	mod_key := c.module_key_for_file(module_file, alias_name)
+	c.allocator.free(module_file.str)
+	c.facts.add_module_alias(c.scope_module_id(st.data.ct.scope_id), alias_name, mod_key)
+
+	// Detect cyclic $import using the module dependency graph.
+	// NOTE: port: the importer is the tree being processed, the host's `c.facts.key.module_id()`
+	dep := '${w.c_global_ident}.${mod_key}'
+	c.mi_add_module_import_deps(code_ast.scope_id, dep)
+	context.@allocator.free(dep.str)
+	c.module_solver.reset_traversal()
+	c.module_solver.resolve() or {
+		c.cat_error(code_ast, 'cyclic \$import: ${err.msg()}'@error, st.pos)
+		return
+	}
+	if c.is_merged(mod_key) {
+		return
+	}
+	c.import_module(code_ast, mod_key, path, source_file, st.pos)
+}
+
+fn (c &Cat) module_key_for_file(module_file string, alias_name string) string {
+	if module_file in c.module_keys {
+		return c.module_keys[module_file]
+	}
+	mod_key := c.facts.intern_copy(alias_name)
+	for n := 2; mod_key in c.module_files; n++ {
+		mod_key = c.facts.intern('${alias_name}_${n}'@(c.facts.allocator))
+	}
+	file := c.facts.intern_copy(module_file)
+	c.module_keys[file] = mod_key
+	c.module_files[mod_key] = file
+	return mod_key
 }
 
 // pos_file_line_col returns `<file>:<line>:<col>` of `pos`.

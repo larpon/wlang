@@ -240,8 +240,10 @@ fn (mut c Cat) collect_type_hints_call_args(mut code_ast ast.AST, expr ast.CallE
 				recv_key := ScopeKey.from_id(left.scope_id)
 				var_opt, _ := c.facts.find_var(left.value, recv_key)
 				// `mod.fn(...)` look up `fn` in the module scope
-				if var_opt == none && left.value in c.facts.modules {
-					module_ast := c.facts.modules[left.value]
+				if var_opt == none && c.facts.is_module_ident(left.value, recv_key) {
+					module_ast := c.facts.module_ast_of(left.value, recv_key) or {
+						panic('(${@FILE_LINE}) module `${left.value}` has no AST')
+					}
 					lookup_key = ScopeKey.from_id(module_ast.scope_id)
 					fn_type_opt, _ = c.facts.find_type(callee.ident, lookup_key)
 				} else {
@@ -597,10 +599,10 @@ fn (mut c Cat) rewrite_alias_calls(mut code_ast ast.AST) {
 		} else if callee is ast.MemberExpr {
 			left := code_ast.expr(callee.left)
 			if left is ast.IdentExpr {
-				if left.value in c.facts.modules {
+				if module_ast := c.facts.module_ast_of(left.value, ScopeKey.from_id(left.scope_id)) {
 					mod_alias = left.value
 					type_ident = callee.ident
-					lookup_key = ScopeKey.from_id('${w.c_global_ident}.${mod_alias}')
+					lookup_key = ScopeKey.from_id(module_ast.scope_id)
 				}
 			}
 		}

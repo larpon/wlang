@@ -189,7 +189,7 @@ pub fn (mut p Parser) type() types.Type {
 				module_id.lexeme
 			}
 			return types.Deferred{
-				scope_id:          '${w.c_global_ident}.${mod_alias}'
+				scope_id:          p.module_qualified_scope_id(mod_alias)
 				ident:             ident
 				poly_args:         p.parse_opt_poly_args()
 				has_module_prefix: true
@@ -334,4 +334,11 @@ pub fn (mut p Parser) check_array_value_type(value_type types.Type, pos w.Pos) ?
 		)
 	}
 	return none
+}
+
+fn (mut p Parser) module_qualified_scope_id(alias string) string {
+	if p.mode == .fmt {
+		return '${w.c_global_ident}.${alias}'
+	}
+	return '${p.facts.cur_scope_id()}${w.c_scope_qualifier}${alias}'
 }

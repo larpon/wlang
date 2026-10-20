@@ -598,7 +598,7 @@ fn (c &Compiler) stmt_allocates_global(module_name string, code_ast &ast.Ast, st
 			scope_id := ast.fn_scope_id(c.types_reg(), value)
 			if value.data.fn_.is_method {
 				// NOTE: port: the merged module registry stands in for the host's `facts.all_imports`
-				return c.facts().is_module_ident(module_name) || c.facts().access_table.is_method_needed(scope_id)
+				return c.facts().is_module_key(module_name) || c.facts().access_table.is_method_needed(scope_id)
 			}
 			return c.facts().solver.in_cycle(scope_id)
 		}

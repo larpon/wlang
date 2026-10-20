@@ -144,7 +144,7 @@ fn (g &Gen) infer(id ast.ExprId) types.TypeId {
 			}
 			left := g.a.expr(e.data.ident.left)
 			if left.kind == .ident {
-				if module_scope := g.module_scope_id(left.data.ident.value) {
+				if module_scope := g.module_scope_id(left) {
 					obj := g.facts.find_object(e.data.ident.value, module_scope)
 					if obj.found() {
 						ot := g.resolve_type(g.facts.object_at(obj.si, obj.oi).tid)
@@ -185,11 +185,10 @@ fn (g &Gen) infer(id ast.ExprId) types.TypeId {
 	return g.resolve_type(ts.default_type(t))
 }
 
-fn (g &Gen) module_scope_id(alias_name string) ?string {
-	if alias_name !in g.facts.modules || g.facts.modules[alias_name].alias_name == '' {
-		return none
-	}
-	return g.facts.intern_copy('${w.c_global_ident}.${alias_name}'@(g.allocator))
+// module_scope_id returns the scope id of the module the identifier `ident` refers to, or `none`.
+fn (g &Gen) module_scope_id(ident ast.Expr) ?string {
+	module_ast := g.facts.module_ast_of(ident.data.ident.value, ident.data.ident.scope_id) or { return none }
+	return module_ast.scope_id
 }
 
 fn (g &Gen) call_return_type(e ast.Expr) ?types.TypeId {
@@ -226,9 +225,11 @@ fn (g &Gen) call_return_type(e ast.Expr) ?types.TypeId {
 		if key == '' {
 			left := g.a.expr(callee.data.ident.left)
 			if left.kind == .ident {
-				mod_cand := '${w.c_global_ident}.${left.data.ident.value}.${callee.data.ident.value}'@(g.allocator)
-				if g.fn_keys[mod_cand] {
-					key = mod_cand
+				if module_scope := g.module_scope_id(left) {
+					mod_cand := '${module_scope}.${callee.data.ident.value}'@(g.allocator)
+					if g.fn_keys[mod_cand] {
+						key = mod_cand
+					}
 				}
 			}
 		}

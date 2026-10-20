@@ -80,7 +80,8 @@ fn ast_scoped_ident(mut code_ast ast.AST, ident string, target_scope string, usa
 		return ast_ident(mut code_ast, ident, usage_scope_id, pos)
 	}
 	parts := target_scope.trim_string_left('${w.c_global_ident}.').split('.')
-	mut current := ast_ident(mut code_ast, parts[0], usage_scope_id, pos)
+
+	mut current := ast_ident(mut code_ast, parts[0], w.c_global_ident, pos)
 	for j := 1; j < parts.len; j++ {
 		current = ast_member(mut code_ast, current, parts[j], usage_scope_id, pos)
 	}

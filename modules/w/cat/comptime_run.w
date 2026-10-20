@@ -210,7 +210,7 @@ fn (c &Cat) comptime_run_callee(code_ast &ast.Ast, call_id ast.ExprId) !string {
 		left := code_ast.expr(callee.data.ident.left)
 		if left.kind == .ident {
 			module_ident := left.data.ident.value
-			if c.is_merged(module_ident) {
+			if c.facts.is_module_ident(module_ident, left.data.ident.scope_id) {
 				return callee.data.ident.value
 			}
 			return error('(${@code.file}:${@code.line}) module "${module_ident}" not found for compile time `\$run` call "${module_ident}.${callee.data.ident.value}"'@error)

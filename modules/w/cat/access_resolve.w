@@ -1233,16 +1233,7 @@ fn (c &Cat) module_body_index(ident string, scope_id string) string {
 	if c.checker_state.lexical_has(ident) {
 		return ''
 	}
-	r := c.facts.find_object(ident, scope_id)
-	if r.found() && c.facts.object_at(r.si, r.oi).kind == .var_obj {
-		return ''
-	}
-	for mk, m in c.facts.modules {
-		if m.alias_name == ident {
-			return mk
-		}
-	}
-	return ''
+	return c.facts.module_key_of(ident, scope_id) or { '' }
 }
 
 // module_symbol_access returns `true` if (top level) `ident` in the module is `pub` and can be accessed from

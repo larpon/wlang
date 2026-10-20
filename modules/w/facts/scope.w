@@ -9,6 +9,7 @@ pub struct Scope {
 	objects []ObjectRec
 	// NOTE: port: `objects` is a `map[string]types.Object` in V
 	obj_pos #[string]int // object ident -> position in `objects` + 1
+	imports #[string]string // `$import` alias -> module key (`global.<key>`)
 	parent  int = -1 // pool index of the `parent_scope_id` scope, `-1` for `global`
 	is_type bool // the last segment is a type scope (`w.is_type_scope_ident_at`)
 }
@@ -140,6 +141,7 @@ pub fn (f &Facts) scope_index(path string) int {
 		name:    scope_id
 		objects: []ObjectRec{cap: 8, @allocator: f.allocator}
 		obj_pos: #[string]int{@allocator: f.allocator}
+		imports: #[string]string{@allocator: f.allocator}
 		parent:  parent
 		is_type: last_dot >= 0 && w.is_type_scope_ident_at(scope_id, last_dot + 1)
 	}

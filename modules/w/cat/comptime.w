@@ -1,7 +1,7 @@
 // Copyright(C) 2025-2026 Lars Pontoppidan. All rights reserved.
 // Use of this source code is governed by an MIT license file distributed with this software package
-$import os
 $import mem
+$import os
 $import strconv
 $import w
 $import w.ast
@@ -1284,8 +1284,9 @@ fn (c &Cat) comptime_walk_stmt(code_ast &ast.Ast, stmt_id ast.StmtId) {
 				if value.kind == .member {
 					left := code_ast.expr(value.data.ident.left)
 					if left.kind == .ident {
-						for _, m in c.facts.modules {
-							if m.alias_name == '' || m.alias_name != left.data.ident.value {
+						mod_key := c.facts.module_key_of(left.data.ident.value, left.data.ident.scope_id) or { '' }
+						for mk, m in c.facts.modules {
+							if mod_key == '' || mk != mod_key {
 								continue
 							}
 							for _, mod_stmt_id in m.code_ast.body {

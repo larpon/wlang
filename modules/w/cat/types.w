@@ -2341,17 +2341,18 @@ fn (c &Cat) resolve_call_fn_type(code_ast &ast.Ast, call ast.Expr) ?types.TypeId
 	}
 	if callee.kind == .member {
 		left := code_ast.expr(callee.data.ident.left)
-		if left.kind == .ident && c.is_merged(left.data.ident.value)
-			&& c.facts.find_var(left.data.ident.value, callee.data.ident.scope_id) <= 0 {
-			mod_scope := c.facts.intern('${w.c_global_ident}.${left.data.ident.value}'@(c.allocator))
-			t := c.facts.find_fn_tid(callee.data.ident.value, mod_scope)
-			if t > 0 {
-				ft := c.types_reg.unwrap_alias(t)
-				if c.types_reg.kind_of(ft) == .fn_type {
-					return ft
+		if left.kind == .ident {
+			if module_ast := c.facts.module_ast_of(left.data.ident.value, callee.data.ident.scope_id) {
+				mod_scope := module_ast.scope_id
+				t := c.facts.find_fn_tid(callee.data.ident.value, mod_scope)
+				if t > 0 {
+					ft := c.types_reg.unwrap_alias(t)
+					if c.types_reg.kind_of(ft) == .fn_type {
+						return ft
+					}
 				}
+				return c.find_poly_template_fn_type(callee.data.ident.value, mod_scope)
 			}
-			return c.find_poly_template_fn_type(callee.data.ident.value, mod_scope)
 		}
 		if callee.data.ident.scope_id == '' {
 			return none

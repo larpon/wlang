@@ -95,6 +95,13 @@ fn do_parse_job(job ParseJob) ParseJobResult {
 	}
 }
 
+fn (mut c Cat) parse_job_key(job ParseJob) string {
+	if job.type != .import {
+		return job.alias
+	}
+	return c.module_key_for_file(job.file_path, job.alias)
+}
+
 // parallel_pre_parse pre-parses all reachable $import/$load files in parallel,
 // populating c.pre_parsed for use by the comptime stage.
 pub fn (mut c Cat) parallel_pre_parse(tokens []token.Token, main_input w.Input) ! {
@@ -144,6 +151,7 @@ pub fn (mut c Cat) parallel_pre_parse(tokens []token.Token, main_input w.Input) 
 		seen[job.file_path] = true
 		jobs_ch <- ParseJob{
 			...job
+			alias:    c.parse_job_key(job)
 			wtrace:   c.wtrace.bump_level()
 			input_id: input_id
 		}
@@ -182,6 +190,7 @@ pub fn (mut c Cat) parallel_pre_parse(tokens []token.Token, main_input w.Input) 
 				seen[new_job.file_path] = true
 				jobs_ch <- ParseJob{
 					...new_job
+					alias:    c.parse_job_key(new_job)
 					wtrace:   c.wtrace.bump_level()
 					input_id: input_id
 				}

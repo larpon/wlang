@@ -96,7 +96,8 @@ pub fn (mut c Cat) pre_parse(tokens []token.Token, config PreParseConfig) ! {
 		if cached.facts == unsafe { nil } || cached.err != '' || cached.errors.len > 0 {
 			continue
 		}
-		module_scope_prefix := w.c_global_ident + '.' + job.alias
+		module_scope_prefix := w.c_global_ident + '.' +
+			c.module_key_for_file(job.file_path, job.alias)
 		for scope_id, scope in cached.facts.scopes {
 			if scope_id.starts_with(module_scope_prefix) && scope_id !in c.facts.scopes {
 				c.facts.scopes[scope_id] = scope

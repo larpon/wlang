@@ -721,7 +721,7 @@ fn (c &Cat) bake_find_template(code_ast &ast.AST, call ast.CallExpr) ?string {
 		}
 		left := code_ast.expr(callee.left)
 		if left is ast.IdentExpr {
-			if module_ast := c.facts.modules[left.value] {
+			if module_ast := c.facts.module_ast_of(left.value, ScopeKey.from_id(left.scope_id)) {
 				probe := '${module_ast.scope_id}.${callee.ident}'
 				if probe in c.decls.poly_templates {
 					return probe

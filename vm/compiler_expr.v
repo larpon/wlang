@@ -827,7 +827,7 @@ or how much can be done at run time...')
 				if leftmost is ast.IdentExpr {
 					module_alias := leftmost.value
 					enum_type_name := left_expr.ident
-					if module_ast := c.facts().modules[module_alias] {
+					if module_ast := c.facts().module_ast_of(module_alias, ScopeKey.from_id(leftmost.scope_id)) {
 						module_scope_key := ScopeKey.from_id(module_ast.scope_id)
 						type_opt, _ := c.facts().find_type(enum_type_name, module_scope_key)
 						if type_obj := type_opt {

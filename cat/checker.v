@@ -851,7 +851,7 @@ fn (mut c Cat) check_ident_expr(mut code_ast ast.AST, expr ast.IdentExpr) {
 	if type_opt != none {
 		return
 	}
-	if expr.value in c.facts.modules {
+	if c.facts.is_module_ident(expr.value, key) {
 		return
 	}
 	report_key := '${expr.pos.input_id}:${expr.pos.index}:${expr.value}'

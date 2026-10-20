@@ -506,7 +506,7 @@ fn (c &Cat) bake_named_poly_is_enum(rec types.TypeRec, scope_id string) bool {
 // bake_find_poly_type returns the type template fqi for `ident` looked up from
 // `scope_id` (walking parent scopes), or `none`.
 fn (c &Cat) bake_find_poly_type(ident string, scope_id string) ?string {
-	sid := scope_id
+	sid := if scope_id.contains(w.c_scope_qualifier) { c.facts.qualified_scope_id(scope_id)! } else { scope_id }
 	for {
 		probe := '${sid}.${ident}' // scratch
 		if probe in c.decls.poly_types {

@@ -668,10 +668,12 @@ fn (c &Cat) rewrite_alias_calls(code_ast &ast.Ast) {
 			lookup_scope = callee.data.ident.scope_id
 		} else if callee.kind == .member {
 			left := code_ast.expr(callee.data.ident.left)
-			if left.kind == .ident && c.is_merged(left.data.ident.value) {
-				mod_alias = left.data.ident.value
-				type_ident = callee.data.ident.value
-				lookup_scope = c.facts.intern('${w.c_global_ident}.${mod_alias}'@(c.allocator))
+			if left.kind == .ident {
+				if module_ast := c.facts.module_ast_of(left.data.ident.value, left.data.ident.scope_id) {
+					mod_alias = left.data.ident.value
+					type_ident = callee.data.ident.value
+					lookup_scope = module_ast.scope_id
+				}
 			}
 		}
 		if type_ident == '' {

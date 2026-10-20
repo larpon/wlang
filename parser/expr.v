@@ -1504,12 +1504,7 @@ pub fn (mut p Parser) union_or_struct_init_expr() ast.ExprId {
 		&& p.peek(2).kind == .ident && w.is_type_ident(p.peek(2).lexeme) {
 		mod_ident := tok.lexeme
 		p.dotted_idents[mod_ident] = true
-		origin_scope_id = '${w.c_global_ident}.${mod_ident}'
-		if p.mode != .fmt {
-			if module_ast := p.facts.modules[mod_ident] {
-				origin_scope_id = module_ast.scope_id
-			}
-		}
+		origin_scope_id = p.module_qualified_scope_id(mod_ident)
 		p.next() // consume `<mod>`
 		p.next() // consume `.`
 		tok = p.cur()

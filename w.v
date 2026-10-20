@@ -6,6 +6,7 @@ import os
 import strconv
 
 pub const c_global_ident = 'global'
+pub const c_scope_qualifier = ':' // Used to denote a module scope (`global.main.f:em` where `em` is a module)
 pub const c_builtin_ident = 'builtin'
 pub const c_builtin_scope = 'global.builtin'
 pub const c_main_fn_ident = 'main'

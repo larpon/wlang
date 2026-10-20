@@ -435,7 +435,12 @@ fn bake_subst_value_type(t types.Type, value_bindings map[string]int, src &ast.A
 
 // bake_find_poly_type returns the type template fqi for `t` (`Deferred` reference), or `none`.
 fn (c &Cat) bake_find_poly_type(t types.Deferred, key ScopeKey) ?string {
-	mut k := if t.scope_id != '' { ScopeKey.from_id(t.scope_id) } else { key }
+	scope_id := if t.scope_id.contains(w.c_scope_qualifier) {
+		c.facts.qualified_scope_id(t.scope_id)?
+	} else {
+		t.scope_id
+	}
+	mut k := if scope_id != '' { ScopeKey.from_id(scope_id) } else { key }
 	for {
 		probe := '${k.id()}.${t.ident}'
 		if probe in c.decls.poly_types {
