@@ -107,7 +107,7 @@ mut:
 	rewrite                    RewriteState
 	//
 	program_ast &ast.AST = unsafe { nil } // current program AST being finalized (for defaults/copy fallbacks)
-	baking_ast  &ast.AST = unsafe { nil } // module AST `bake_module_call_sites` is changing (`c.facts.modules` holds a stale copy of it)
+	baking_ast  &ast.AST = unsafe { nil } // module AST `bake_module_call_sites` is changing (`c.facts.modules` contains a stale copy)
 }
 
 struct MapElemTemp {

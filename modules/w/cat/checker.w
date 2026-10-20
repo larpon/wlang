@@ -2431,7 +2431,7 @@ fn (c &Cat) check_init_field_literals(code_ast &ast.Ast, expr ast.Expr) {
 	}
 }
 
-// check_init_field_aggregate_values checks for any `<Type>{<field>: <T>{...}}` aggregate value assigned to a field that holds a scalar.
+// check_init_field_aggregate_values checks for any `<Type>{<field>: <T>{...}}` aggregate value assigned to a field that contains a scalar.
 fn (c &Cat) check_init_field_aggregate_values(code_ast &ast.Ast, expr ast.Expr) {
 	scope_key := expr.data.struct_ini.origin_scope_id
 	for _, kv in expr.data.struct_ini.kvs {

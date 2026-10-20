@@ -2083,7 +2083,7 @@ fn (mut c Cat) check_init_field_literals(mut code_ast ast.AST, expr ast.UnionOrS
 	}
 }
 
-// check_init_field_aggregate_values checks for any `<Type>{<field>: <T>{...}}` aggregate value assigned to a field that holds a scalar.
+// check_init_field_aggregate_values checks for any `<Type>{<field>: <T>{...}}` aggregate value assigned to a field that contains a scalar.
 fn (mut c Cat) check_init_field_aggregate_values(mut code_ast ast.AST, expr ast.UnionOrStructInitExpr) {
 	scope_key := ScopeKey.from_id(expr.origin_scope_id)
 	for kv in expr.fields {

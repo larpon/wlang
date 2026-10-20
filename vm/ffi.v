@@ -62,9 +62,8 @@ const default_system_lib_paths = {
 	]
 }
 
-// FFIStructTypeDesc holds a cached libffi aggregate type descriptor and its
-// NULL-terminated elements array. Both must outlive any ffi.prep_cif / ffi.call
-// that uses this type.
+// FFIStructTypeDesc represents a cached libffi aggregate type descriptor and its NULL-terminated elements array.
+// NOTE: Both must outlive any ffi.prep_cif / ffi.call that uses this type.
 struct FFIStructTypeDesc {
 	ffi_type &ffi.Type = unsafe { nil } // pointer into a heap allocated C.ffi_type
 	elements []voidptr // NULL-terminated array of field ffi_type pointers

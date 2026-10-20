@@ -536,7 +536,7 @@ pub fn udp_listen(port u16) !UdpSocket {
 	return udp_bind(addr_any(port))!
 }
 
-// is_open returns `true` while the socket holds a live descriptor.
+// is_open returns `true` while the socket is open.
 pub fn (s &UdpSocket) is_open() bool {
 	return s.fd >= 0
 }

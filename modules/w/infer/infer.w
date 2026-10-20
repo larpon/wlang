@@ -286,7 +286,7 @@ pub fn (c &Infer) infer_type_of_expr(code_ast &ast.Ast, scope_id string, expr as
 			return c.ts.add_primitive(.int)
 		}
 		if expr.data.ct.ct_ident == .typeof {
-			// `ti := $typeof(T)` holds a builtin `TypeInfo` value
+			// `ti := $typeof(T)` contains a builtin `TypeInfo` value
 			return c.ts.add_tref(w.c_global_ident, w.c_typeinfo_ident, 0)
 		}
 		if expr.data.ct.ct_ident == .if {
@@ -994,7 +994,7 @@ fn (c &Infer) method_fn_tid(ident string, scope_id string) types.TypeId {
 	return obj.tid
 }
 
-// is_fn_ptr_field returns `true` if `tid` is a struct/union whose field `ident` holds a fn value.
+// is_fn_ptr_field returns `true` if `tid` is a struct/union whose field `ident` contains a fn value.
 // NOTE: port: the host's `types.Type.is_fn_ptr_field`, over a TypeId (field types resolve through facts)
 pub fn (c &Infer) is_fn_ptr_field(tid types.TypeId, ident string, scope_id string) bool {
 	resolved := c.facts.resolve_type(tid, scope_id, ptr: false, alias: true)

@@ -182,8 +182,7 @@ fn (c &Cat) bake_type_needs_instance(code_ast &ast.Ast, tid types.TypeId) bool {
 	return (rec.kind == .tref || rec.kind == .deferred) && rec.data.named.poly_args.len > 0 && !c.bake_args_have_poly(code_ast, rec.data.named.poly_args)
 }
 
-// bake_has_poly_arg_ref returns `true` if `tid` holds a closed `.<...>` reference, the host's
-// `types.Type.has_poly_arg_ref`.
+// bake_has_poly_arg_ref returns `true` if `tid` is a closed `.<...>` reference (V host's `types.Type.has_poly_arg_ref`).
 fn (c &Cat) bake_has_poly_arg_ref(code_ast &ast.Ast, tid types.TypeId) bool {
 	if tid <= 0 {
 		return false
