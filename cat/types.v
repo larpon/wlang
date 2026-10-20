@@ -1298,12 +1298,12 @@ fn (mut c Cat) refresh_deferred_var(stmt ast.DeclStmt) ! {
 		return
 	}
 	existing_type := (existing as types.Var).type
-	// `f :fn (chan int) int: ...` is `sync.Chan.<int>` until baked
-	if existing_type !is types.Deferred && !existing_type.has_poly_arg_ref() {
+	// `f :fn (chan int) int: ...` is `sync.Chan.<int>` until baked, `x :[2]mod.T: ...`
+	if !existing_type.has_deferred(deferred_only: true) && !existing_type.has_poly_arg_ref() {
 		return
 	}
 	var := c.make_var_from_type_hint(stmt)!
-	if var.type is types.Deferred || var.type.has_poly_arg_ref() {
+	if var.type.has_deferred(deferred_only: true) || var.type.has_poly_arg_ref() {
 		return
 	}
 	scope.update(stmt.ident, var) or {

@@ -2033,11 +2033,12 @@ fn (c &Cat) refresh_deferred_var(st ast.Stmt) {
 		return
 	}
 	existing := c.facts.object_at(r.si, r.oi)
-	if existing.kind != .var_obj || c.types_reg.kind_of(existing.tid) != .deferred {
+	// `x :[2]mod.T: ...` registered before `mod` is imported contains `Deferred` element type
+	if existing.kind != .var_obj || !c.types_reg.has_deferred(existing.tid, deferred_only: true) {
 		return
 	}
 	var := c.make_var_from_type_hint(st) or { return }
-	if c.types_reg.kind_of(var.tid) == .deferred {
+	if c.types_reg.has_deferred(var.tid, deferred_only: true) {
 		return
 	}
 	_ = c.facts.update(st.data.decl.scope_id, var)
