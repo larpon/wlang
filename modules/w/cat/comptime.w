@@ -1,5 +1,7 @@
 // Copyright(C) 2025-2026 Lars Pontoppidan. All rights reserved.
 // Use of this source code is governed by an MIT license file distributed with this software package
+$import os
+$import mem
 $import strconv
 $import w
 $import w.ast
@@ -86,6 +88,7 @@ c_ct_ns_backend :: 'backend'
 c_ct_ns_build :: 'build'
 c_ct_ns_code :: 'code'
 c_ct_ns_define :: 'd'
+c_ct_ns_w :: 'w'
 
 // c_ct_memory_input is what `@code.file` reports for source that came from a string.
 c_ct_memory_input :: '<memory>'
@@ -158,6 +161,9 @@ fn (c &Cat) comptime_const_expr_at(code_ast &ast.Ast, e ast.Expr) ?ast.Expr {
 	if ns == c_ct_ns_define {
 		return c.comptime_define_const(e, name)
 	}
+	if ns == c_ct_ns_w {
+		return c.comptime_w_const(code_ast, e, name)
+	}
 	code_ast.errors << w.make_error(.cat, 'unknown compile-time constant namespace `@${ns}`',
 		pos: e.pos
 	)
@@ -176,15 +182,43 @@ fn (c &Cat) comptime_code_const(code_ast &ast.Ast, e ast.Expr, name string) ?ast
 		// NOTE: the host reads the input the expression's position names, so a merged module
 		// reports its own file; the port's compiler answered the main input for every one
 		input := c.facts.get_input(e.pos.input_id) or { w.Input{} }
-		file := if input.type == .file { input.source } else { c_ct_memory_input }
-		return ct_string_lit(e.pos, file)
+		if input.type != .file {
+			return ct_string_lit(e.pos, c_ct_memory_input)
+		}
+		return ct_string_lit(e.pos, c.facts.intern(os.real_path(input.source, c.facts.allocator)))
 	}
 	if name == 'root' {
 		// `@code.root` is the absolute directory of the "main" input file
 		return ct_string_lit(e.pos, c.facts.code_root())
 	}
+	if name == 'dir' {
+		return ct_string_lit(e.pos, c.facts.code_dir(e.pos.input_id))
+	}
 	code_ast.errors << w.make_error(.cat, 'unknown `@code` constant "${name}"', pos: e.pos)
 	return none
+}
+
+// comptime_w_const returns the literal of a `@w.<name>` constant.
+fn (c &Cat) comptime_w_const(code_ast &ast.Ast, e ast.Expr, name string) ?ast.Expr {
+	if name == 'modules' {
+		root := modules_root(c.module_dirs, c.facts.allocator) or {
+			code_ast.errors << w.make_error(.cat, '`@w.modules` found no `${w.c_builtin_ident}` module'@error, pos: e.pos)
+			return none
+		}
+		return ct_string_lit(e.pos, c.facts.intern(root))
+	}
+	code_ast.errors << w.make_error(.cat, 'unknown `@w` constant "${name}"', pos: e.pos)
+	return none
+}
+
+// modules_root returns the absolute directory of the modules `$import builtin` resolves to (used for `@w.modules`).
+fn modules_root(module_dirs []string, a mem.Allocator) ?string {
+	builtin_file := resolve_import_path_from_segments(w.c_builtin_ident, module_dirs, a)!
+	builtin_dir := os.dir(builtin_file, a)
+	root := os.dir(builtin_dir, a)
+	a.free(builtin_dir.str)
+	a.free(builtin_file.str)
+	return root
 }
 
 // comptime_define_const returns the literal of a `@d.<name>` define, typed by its text.

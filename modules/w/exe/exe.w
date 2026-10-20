@@ -54,7 +54,7 @@ pub fn w(config WEXEConfig) !string {
 
 // module_roots returns the directories searched for `$import`ed modules (allocated via `a`).
 // * `<root>/modules` (where <root> is relative to `<root>/cmd/wlang`)
-// * `modules` directory *this* file resides in
+// * `@w.modules` (the `modules` directory W was compiled with)
 pub fn module_roots(a mem.Allocator) []string {
 	roots := []string{cap: 2, @allocator: a}
 	wexe := w(allocator: a) or { ''.clone(a) }
@@ -66,15 +66,8 @@ pub fn module_roots(a mem.Allocator) []string {
 		a.free(root.str)
 	}
 	a.free(wexe.str)
-	exe_dir := os.dir(@code.file, a) // `<modules>/w/exe`
-	w_dir := os.dir(exe_dir, a)
-	source_modules := os.dir(w_dir, a)
-	a.free(exe_dir.str)
-	a.free(w_dir.str)
-	if source_modules in roots {
-		a.free(source_modules.str)
-	} else {
-		roots << source_modules
+	if !(@w.modules in roots) {
+		roots << @w.modules.clone(a)
 	}
 	return roots
 }

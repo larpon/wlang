@@ -360,6 +360,17 @@ pub fn (f &Facts) code_root() string {
 	return os.getwd() // NOTE: CWD for e.g. string input programs
 }
 
+// code_dir returns the absolute directory of the input file `input_id` (same as `@code.dir`), or `code_root()`
+// if the input is not a file.
+pub fn (f &Facts) code_dir(input_id w.InputId) string {
+	if input := f.get_input(input_id) {
+		if input.type == .file {
+			return os.dir(os.real_path(input.source))
+		}
+	}
+	return f.code_root()
+}
+
 // record_c_flag records a single entry of a `$c <lib> { ... }` block.
 // `@code.root` resolves to *entry file*'s directory.
 // `@code.dir` resolves to directory of the *source file* the `$flag` is in.
@@ -370,13 +381,7 @@ pub fn (mut f Facts) record_c_flag(kind CFlagKind, lib string, text string, pos 
 	mut resolved := text
 	if text.contains('@code.') {
 		// derrive directory from the `pos` of the `$c` block
-		src_dir := if input := f.get_input(pos.input_id) {
-			if input.type == .file { os.dir(os.real_path(input.source)) } else { '' }
-		} else {
-			''
-		}
-		dir := if src_dir != '' { src_dir } else { f.code_root() }
-		resolved = text.replace('@code.root', f.code_root()).replace('@code.dir', dir)
+		resolved = text.replace('@code.root', f.code_root()).replace('@code.dir', f.code_dir(pos.input_id))
 	}
 	f.c_flags << CFlag{
 		kind: kind

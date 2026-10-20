@@ -1219,7 +1219,7 @@ fn (mut c Cat) comptime_const_expr_at(mut code_ast ast.AST, e ast.CompTimeConstE
 				}
 				'file' {
 					file := if input := facts.get_input(e.pos.input_id) {
-						if input.type == .file { input.source } else { '<memory>' }
+						if input.type == .file { os.real_path(input.source) } else { '<memory>' }
 					} else {
 						'<unknown>'
 					}
@@ -1235,6 +1235,13 @@ fn (mut c Cat) comptime_const_expr_at(mut code_ast ast.AST, e ast.CompTimeConstE
 						pos:   e.pos
 						kind:  .string
 						value: facts.code_root()
+					})
+				}
+				'dir' {
+					ast.Expr(ast.BasicLitExpr{
+						pos:   e.pos
+						kind:  .string
+						value: facts.code_dir(e.pos.input_id)
 					})
 				}
 				else {
@@ -1282,6 +1289,27 @@ fn (mut c Cat) comptime_const_expr_at(mut code_ast ast.AST, e ast.CompTimeConstE
 				})
 			}
 		}
+		'w' {
+			match e.ident {
+				'modules' {
+					root := modules_root() or {
+						code_ast.error('`@w.modules` found no `${w.c_builtin_ident}` module',
+							pos: e.pos
+						)
+						return none
+					}
+					ast.Expr(ast.BasicLitExpr{
+						pos:   e.pos
+						kind:  .string
+						value: root
+					})
+				}
+				else {
+					code_ast.error('unknown `@w` constant "${e.ident}"', pos: e.pos)
+					return none
+				}
+			}
+		}
 		else {
 			code_ast.error('unknown compile-time constant namespace `@${e.namespace}`',
 				pos: e.pos
@@ -1290,6 +1318,12 @@ fn (mut c Cat) comptime_const_expr_at(mut code_ast ast.AST, e ast.CompTimeConstE
 		}
 	}
 	return lit
+}
+
+// modules_root returns the absolute directory of the modules `$import builtin` resolves to (used for `@w.modules`).
+fn modules_root() ?string {
+	builtin_file := resolve_import_path_from_segments([w.c_builtin_ident])?
+	return os.dir(os.dir(builtin_file))
 }
 
 // comptime_resolve_const_expr_at resolves `@os.*`/`@arch.*`/`@d.*`/`@code.*` to literals.

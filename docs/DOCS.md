@@ -1302,8 +1302,11 @@ These built-in values are filled in at compile time:
 
 - `@os.linux`, `@os.windows`, `@os.macos`, ... - which OS (boolean), can be forced via `-os <name>`.
 - `@arch.amd64`, `@arch.arm64`, `@arch.arm32`, `@arch.wasm32`, ... - which CPU architecture (boolean), can be forced via `-arch <name>`.
-- `@code.line` - the current source line number.
-- `@code.root` - the directory of the main input file.
+- `@code.line` - current file source line number
+- `@code.root` - absolute directory of *main* input file, the "compile root"
+- `@code.file` - absolute path of source file where the `@code.file` is located (`<memory>` for raw code input)
+- `@code.dir` - absolute directory of source file where the `@code.dir` is located
+- `@w.modules` - absolute path of the W standard `modules` directory that is used for the compile
 - `@d.<key>` - a value you passed on the command line (see below).
 - `@build.prod` - `true` if the program is built with `-prod` (see below).
 

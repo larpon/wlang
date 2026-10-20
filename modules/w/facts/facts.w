@@ -534,21 +534,8 @@ pub fn (f &Facts) record_c_flag(kind CFlagKind, lib string, text string, pos w.P
 	resolved := text
 	if text.contains('@code.') {
 		// derrive directory from the `pos` of the `$c` block
-		src_dir := if input := f.get_input(pos.input_id) {
-			if input.type == .file {
-				rp := os.real_path(input.source, f.allocator)
-				d := os.dir(rp, f.allocator)
-				f.allocator.free(rp.str)
-				f.intern(d)
-			} else {
-				''
-			}
-		} else {
-			''
-		}
-		dir := if src_dir != '' { src_dir } else { f.code_root() }
 		with_root := text.replace('@code.root', f.code_root(), f.allocator)
-		resolved = with_root.replace('@code.dir', dir, f.allocator)
+		resolved = with_root.replace('@code.dir', f.code_dir(pos.input_id), f.allocator)
 		f.allocator.free(with_root.str)
 		f.allocator.free(text.str)
 	}
@@ -687,6 +674,20 @@ pub fn (f &Facts) code_root() string {
 	}
 	// NOTE: CWD for e.g. string input programs (W has no `os.getwd`)
 	return f.intern(os.real_path('.', f.allocator))
+}
+
+// code_dir returns the absolute directory of the input file `input_id` (same as `@code.dir`), or `code_root()`
+// if the input is not a file.
+pub fn (f &Facts) code_dir(input_id w.InputId) string {
+	if input := f.get_input(input_id) {
+		if input.type == .file {
+			rp := os.real_path(input.source, f.allocator)
+			dir := f.intern(os.dir(rp, f.allocator))
+			f.allocator.free(rp.str)
+			return dir
+		}
+	}
+	return f.code_root()
 }
 
 // FindConfig configures a `find_object` / `find_type` lookup.

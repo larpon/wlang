@@ -27,11 +27,7 @@ pub struct Config {
 }
 
 fn project_root(a mem.Allocator) string {
-	// TODO: use w.exe.???
-	build_dir := os.dir(@code.file, a) // `<root>/modules/w/build`
-	w_dir := os.dir(build_dir, a)
-	modules_dir := os.dir(w_dir, a)
-	return os.dir(modules_dir, a)
+	return os.dir(@w.modules, a)
 }
 
 // sources_key returns a hash of the path and modification time of `cmd/wlang.w` and every module W file.
