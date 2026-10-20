@@ -48,7 +48,7 @@ fn test_common() {
 		wlang:   exe.w(allocator: a) or { panic(err.msg()) }
 		w_flags: os.getenv('W_TEST_WFLAGS', a) or { ''.clone(a) }
 	}
-	for _, file in os.walk_ext(os.dir(@code.file, a), '.w', allocator: a) {
+	for _, file in os.walk_ext(@code.dir, '.w', allocator: a) {
 		if file.ends_with(runner.c_test_file_suffix) {
 			continue
 		}

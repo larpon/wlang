@@ -9,7 +9,7 @@ fn reader_cmd(mode string) string {
 	a :: context.@allocator
 	wlang :: exe.w(allocator: a) or { panic(err.msg()) }
 	backend :: $if @backend.c { 'c' } $else { 'vm' }
-	reader :: os.join_path(os.dir(@code.file, a), 'testdata', 'stdin_reader.w', a)
+	reader :: os.join_path(@code.dir, 'testdata', 'stdin_reader.w', a)
 	return '${wlang} -b ${backend} run ${reader} ${mode}'
 }
 
