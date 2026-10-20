@@ -1037,6 +1037,21 @@ pub fn index_expr(p &Parser, left ast.ExprId) ast.ExprId {
 	})
 }
 
+// is_cur_module_type returns `mod.Type` if cur token (after `&`) is considered a module type, or `''`.
+fn (p &Parser) is_cur_module_type() string {
+	n := i8(0)
+	for p.peek(n).kind == .amp {
+		n++
+	}
+	mod_tok := p.peek(n)
+	type_tok := p.peek(n + 2)
+	if mod_tok.kind == .ident && p.peek(n + 1).kind == .dot && type_tok.kind == .ident
+		&& w.is_type_ident(type_tok.lexeme) {
+		return '${mod_tok.lexeme}.${type_tok.lexeme}'@(p.allocator)
+	}
+	return ''
+}
+
 // fn_expr_starts_method_receiver returns `true` if the parser is at the start of a method receiver,
 // NOTE: Disambiguates `fn (a int) ...` (method on int) from anonymous fns like `fn (a int) int { ... }` or `fn (a int) { ... }`
 // a method *must* be followed by `<method_name>(` after ending `)`.
@@ -1119,6 +1134,11 @@ fn (p &Parser) scan_receiver_type(idx int) int {
 	// single-token base type (primitive/struct ident), optionally followed by `.<...>` type arguments
 	after_i := p.peek_over_index(1, i)
 	if p.token_at(after_i).kind == .dot {
+		mod_type_i := p.peek_over_index(1, after_i)
+		if p.token_at(mod_type_i).kind == .ident {
+			// `mod.Type` type of *another* module
+			return mod_type_i
+		}
 		lt_i := p.peek_over_index(1, after_i)
 		if p.token_at(lt_i).kind == .lt {
 			depth := 1
@@ -1176,7 +1196,16 @@ pub fn fn_expr(p &Parser) ast.ExprId {
 			)
 		}
 		receiver_type_start := p.cur().pos
+		receiver_module_type := p.is_cur_module_type()
 		receiver_type = p.type()
+		if receiver_module_type != '' {
+			mod_name := receiver_module_type.all_before('.', p.allocator)
+			p.errors << w.make_error(.parser, 'a method can not be declared on `${receiver_module_type}`, a type of the module `${mod_name}`'@error,
+				pos: receiver_type_start.extend(p.prev().pos)
+			)
+			p.allocator.free(mod_name.str)
+			p.allocator.free(receiver_module_type.str)
+		}
 		if p.types_reg.is_ref(receiver_type) {
 			receiver_base_kind := p.types_reg.kind_of(p.types_reg.with_refs(receiver_type, 0))
 			if receiver_base_kind == .array {

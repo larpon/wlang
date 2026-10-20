@@ -954,6 +954,21 @@ pub fn (mut p Parser) fn_expr() ast.ExprId {
 	return fn_expr(mut p)
 }
 
+// is_cur_module_type returns `mod.Type` if cur token (after `&`) is considered a module type, or `''`.
+fn (p &Parser) is_cur_module_type() string {
+	mut n := i8(0)
+	for p.peek(n).kind == .amp {
+		n++
+	}
+	mod_tok := p.peek(n)
+	type_tok := p.peek(n + 2)
+	if mod_tok.kind == .ident && p.peek(n + 1).kind == .dot && type_tok.kind == .ident
+		&& w.is_type_ident(type_tok.lexeme) {
+		return '${mod_tok.lexeme}.${type_tok.lexeme}'
+	}
+	return ''
+}
+
 // fn_expr_starts_method_receiver returns `true` if the parser is at the start of a method receiver,
 //
 // NOTE: Disambiguates `fn (a int) ...` (method on int) from anonymous fns like `fn (a int) int { ... }` or `fn (a int) { ... }`
@@ -1031,6 +1046,11 @@ fn (p &Parser) scan_receiver_type(idx int) (token.Token, int, bool) {
 	// single-token base type (primitive/struct ident), optionally followed by `.<...>` type arguments
 	after_tok, after_i := p.peek_over(1, i)
 	if after_tok.kind == .dot {
+		mod_type_tok, mod_type_i := p.peek_over(1, after_i)
+		if mod_type_tok.kind == .ident {
+			// `mod.Type` type of *another* module
+			return mod_type_tok, mod_type_i, true
+		}
 		lt_tok, lt_i := p.peek_over(1, after_i)
 		if lt_tok.kind == .lt {
 			mut depth := 1
@@ -1098,7 +1118,13 @@ pub fn fn_expr(mut p Parser) ast.ExprId {
 			)
 		}
 		receiver_type_start := p.cur().pos()
+		receiver_module_type := p.is_cur_module_type()
 		receiver_type = p.type()
+		if receiver_module_type != '' {
+			p.errors << p.make_w_error('a method can not be declared on `${receiver_module_type}`, a type of the module `${receiver_module_type.all_before('.')}`',
+				pos: receiver_type_start.extend(p.prev_token_skip_comments().pos())
+			)
+		}
 		if receiver_type.is_ref() && receiver_type is types.Array {
 			return p.error_expr('method receiver cannot be `&[]Type`. Arrays are always passed by reference, use `[]Type` instead',
 				pos: receiver_type_start
