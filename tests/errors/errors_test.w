@@ -2,6 +2,7 @@ $test {
 	backends: c // TODO: too slow for the VM
 }
 
+$import async
 $import mem
 $import os
 $import strings
@@ -228,7 +229,8 @@ fn error_texts(errs []w.WError, a mem.Allocator) []string {
 	return texts
 }
 
-fn run_files(files []string, w_bin_for_testing_w_panics string) !int {
+// run_files runs the `error_` files of `files` and returns how many passed.
+fn run_files(files []string, w_bin_for_testing_w_panics string) int {
 	tests_root_path := c_tests_root_path
 
 	pass_at := 95 // TODO: make these 100% when done with w.WError/w.Pos file index system
@@ -247,7 +249,7 @@ fn run_files(files []string, w_bin_for_testing_w_panics string) !int {
 
 		expected_error_file := '${file.all_before_last('.w', a)}.txt'@(a)
 		relative_path := file.all_after(tests_root_path, a).trim_left('/', a)
-		expected_error := os.read_file(expected_error_file, a)!
+		expected_error := os.read_file(expected_error_file, a) or { panic(err.msg()) }
 		if relative_path.starts_with('panic') {
 			panic_runs := run_panic(w_bin_for_testing_w_panics, file, a) or {
 				panic('[ERROR] expected panic: ${err.msg()}')
@@ -335,6 +337,16 @@ fn test_errors() ! {
 			expected++
 		}
 	}
-	passes := run_files(files, w_bin)!
+	workers := if files.len < async.nr_cpus() { files.len } else { async.nr_cpus() }
+	chunk := (files.len + workers - 1) / workers
+	threads := []thread int{@allocator: context.temp_allocator}
+	for i := 0; i < files.len; i += chunk {
+		end := if i + chunk > files.len { files.len } else { i + chunk }
+		threads << spawn run_files(files.slice_view(i, end), w_bin)
+	}
+	passes := 0
+	for _, p in threads.wait() {
+		passes += p
+	}
 	assert passes == expected
 }
