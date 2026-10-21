@@ -570,7 +570,7 @@ fn (p &Parser) string_at_marker() StringAtMarkerRetRes {
 		return StringAtMarkerRetRes{is_comptime: true}
 	}
 	p.record_error('(${@code.file}:${@code.line}) unknown string literal marker `@${nxt.lexeme}`, valid markers are ${c_string_at_markers}'@error,
-		pos: nxt.pos
+		pos: at.pos
 	)
 	return StringAtMarkerRetRes{failed: true}
 }

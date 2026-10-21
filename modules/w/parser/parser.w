@@ -325,7 +325,7 @@ pub fn (p &Parser) expect(expect token.Kind) !token.Token {
 	if expect == cur.kind {
 		return p.next()
 	}
-	return error('(${@code.file}:${@code.line}) expected "${expect}" got "${cur.kind}"'@error)
+	return error('expected "${expect}" got "${cur.kind}"'@error)
 }
 
 pub fn (p &Parser) expect_any(expects ...token.Kind) !token.Token {

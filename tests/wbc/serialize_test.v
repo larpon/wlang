@@ -153,6 +153,8 @@ const wbc_save_and_load_ignore = [
 	'tests/common/enum/import_enum_inline_call_arg.w',
 	'tests/common/enum/import_enum_has_module_value.w',
 	'tests/common/enum/import_enum_method_caller.w',
+	// imports self-hosted compiler + runs `wlang` on all `tests/errors` files...
+	'tests/errors/errors_test.w',
 ]
 
 const wbc_run_ignore = [
@@ -165,7 +167,7 @@ const wbc_run_ignore = [
 	'examples/sdl/sdl_render_rect.w',
 	'examples/sdl/sdl_window.w',
 	'examples/sdl/sdl_window_works_via_import.w',
-	// runs `wlang` on many files in `tests/common`
+	// runs `wlang` on many files in `tests/*`
 	'tests/common/common_test.w',
 	// `exit(N)` programs:
 	'tests/cmd/exit/exit_0.w',

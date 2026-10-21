@@ -1,4 +1,4 @@
-error_comptime_to_no_type_arg.w:2:10: error: (expr.v:1952) `$to` expects `$to.<T>(<ptr>)`
+error_comptime_to_no_type_arg.w:2:10: error: (expr.v:2255) `$to` expects `$to.<T>(<ptr>)`
 fn f(p &void) int {
   return $to(p)
-         ~~~
+          ~~~

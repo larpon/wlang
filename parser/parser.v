@@ -291,7 +291,7 @@ pub fn (mut p Parser) expect(expect token.Kind) !token.Token {
 	if expect == cur.kind {
 		return p.next()
 	}
-	return error('(${@FILE_LINE}) expected ".${expect}" got ".${cur.kind}"')
+	return error('expected ".${expect}" got ".${cur.kind}"')
 }
 
 pub fn (mut p Parser) expect_any(expects ...token.Kind) !token.Token {

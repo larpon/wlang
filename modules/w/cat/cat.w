@@ -1424,7 +1424,7 @@ fn (c &Cat) comptime_import(code_ast &ast.Ast, st ast.Stmt) {
 	context.@allocator.free(dep.str)
 	c.module_solver.reset_traversal()
 	c.module_solver.resolve() or {
-		c.cat_error(code_ast, 'cyclic \$import: ${err.msg()}'@error, st.pos)
+		c.cat_error(code_ast, '(${@code.file}:${@code.line}) cyclic \$import: ${err.msg()}'@error, st.pos)
 		return
 	}
 	if c.is_merged(mod_key) {

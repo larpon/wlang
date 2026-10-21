@@ -1,0 +1,340 @@
+$test {
+	backends: c // TODO: too slow for the VM
+}
+
+$import mem
+$import os
+$import strings
+$import w
+$import w.ast
+$import w.build
+$import w.cat
+$import w.errors
+$import w.facts
+$import w.lexer
+$import w.parser
+$import w.types
+
+c_tests_root_path :: @code.dir
+
+fn run_lexer(file string, a mem.Allocator) ![]w.WError {
+	input := w.Input{
+		source: file
+		type:   .file
+	}
+
+	wtrace := w.make_trace(.run_time, 1)
+	ts := types.new_types(a)
+	f := facts.new_facts(ts, a)
+	input_id := f.register_input(input)
+	input_u8 := input.to(.buffer_u8, a)!
+
+	$if @d.dump_source {
+		eprintln('> test lexer errors source code:')
+		input.dump(a)
+	}
+
+	l := lexer.make(input_id: input_id, buffer: input_u8.buffer_u8, wtrace: wtrace, allocator: a)
+	l.lex_all()
+	if l.errors.len == 0 {
+		return error('expected errors, but lexing succeeded for "${file}"'@error)
+	}
+	w_errors := []w.WError{@allocator: a}
+	for _, werr in l.errors {
+		w_errors << w.WError{
+			...werr
+			text: errors.pretty(f, werr, a)
+		}
+	}
+	return w_errors
+}
+
+fn run_parser(file string, a mem.Allocator) ![]w.WError {
+	input := w.Input{
+		source: file
+		type:   .file
+	}
+
+	wtrace := w.make_trace(.run_time, 1)
+	ts := types.new_types(a)
+	f := facts.new_facts(ts, a)
+	input_id := f.register_input(input)
+	input_u8 := input.to(.buffer_u8, a)!
+
+	$if @d.dump_source {
+		eprintln('> test parser errors source code:')
+		input.dump(a)
+	}
+
+	l := lexer.make(input_id: input_id, buffer: input_u8.buffer_u8, wtrace: wtrace, allocator: a)
+	tokens := l.lex_all()
+	if l.errors.len > 0 {
+		w_errors := ''
+		for _, werr in l.errors {
+			w_errors = '${w_errors}${errors.pretty(f, werr, a)}\n'@(a)
+		}
+		return error(w_errors.trim('\n', a))
+	}
+	code_ast := ast.new_ast(a)
+	p := parser.make(
+		wtrace:    wtrace
+		tokens:    tokens
+		code_ast:  code_ast
+		types_reg: ts
+		facts:     f
+		allocator: a
+	)
+
+	// eprintln('parsing "${file}"...')
+	p.parse()
+	$if @d.dump_ast {
+		eprintln('> test parser errors program AST:')
+		code_ast.dump(ts)
+	}
+
+	// NOTE: port: errors the parser records on the tree itself (`ast.error_at`)
+	parse_errors := []w.WError{@allocator: a}
+	for _, werr in p.errors {
+		parse_errors << werr
+	}
+	for _, werr in code_ast.errors {
+		parse_errors << werr
+	}
+	if parse_errors.len == 0 {
+		return error('expected errors, but lexing and parsing succeeded for "${file}"'@error)
+	}
+
+	w_errors := []w.WError{@allocator: a}
+	for _, werr in parse_errors {
+		w_errors << w.WError{
+			...werr
+			text: errors.pretty(f, werr, a)
+		}
+	}
+	return w_errors
+}
+
+fn run_cat(file string, a mem.Allocator) ![]w.WError {
+	input := w.Input{
+		source: file
+		type:   .file
+	}
+
+	wtrace := w.make_trace(.run_time, 1)
+	ts := types.new_types(a)
+	f := facts.new_facts(ts, a)
+	env := w.BuildEnv{}
+	f.env = &env
+	defer {
+		// `env` dies with this frame
+		f.env = nil
+	}
+	acat := cat.make(facts: f, wtrace: wtrace, types_reg: ts, allocator: a)
+
+	input_id := f.register_input(input)
+	input_u8 := input.to(.buffer_u8, a)!
+
+	$if @d.dump_source {
+		eprintln('> test cat errors source code:')
+		input.dump(a)
+	}
+
+	l := lexer.make(input_id: input_id, buffer: input_u8.buffer_u8, wtrace: wtrace, allocator: a)
+	tokens := l.lex_all()
+	if l.errors.len > 0 {
+		w_errors := ''
+		for _, werr in l.errors {
+			w_errors = '${w_errors}${errors.pretty(f, werr, a)}\n'@(a)
+		}
+		return error(w_errors.trim('\n', a))
+	}
+
+	acat.pre_parse(include_builtin: true)!
+
+	code_ast := ast.new_ast(a)
+	p := parser.make(
+		wtrace:    wtrace
+		tokens:    tokens
+		code_ast:  code_ast
+		types_reg: ts
+		facts:     f
+		allocator: a
+	)
+
+	// eprintln('parsing "${file}"...')
+	p.parse()
+	$if @d.dump_ast {
+		eprintln('> test cat errors parsed AST:')
+		code_ast.dump(ts)
+	}
+	if p.errors.len > 0 {
+		w_errors := ''
+		for _, werr in p.errors {
+			w_errors = '${w_errors}${errors.pretty(f, werr, a)}\n'@(a)
+		}
+		return error(w_errors.trim('\n', a))
+	}
+
+	acat.finalize(code_ast)
+
+	$if @d.dump_program {
+		eprintln('> test cat errors final ${code_ast.kind} AST:'@(a))
+		code_ast.dump(ts)
+	}
+
+	if code_ast.errors.len == 0 {
+		return error('expected errors, but lexing, parsing and cat succeeded for "${file}"'@error)
+	}
+	w_errors := []w.WError{@allocator: a}
+	for _, werr in code_ast.errors {
+		w_errors << w.WError{
+			...werr
+			text: errors.pretty(f, werr, a)
+		}
+	}
+	return w_errors
+}
+
+struct PanicRun {
+	backend string
+	output  string
+}
+
+// run_panic runs `file` on each backend and returns the panic outputs.
+fn run_panic(w_bin string, file string, a mem.Allocator) ![]PanicRun {
+	runs := []PanicRun{@allocator: a}
+	backends := []string{@allocator: a}
+	backends << 'vm'
+	backends << 'c'
+	for _, backend in backends {
+		res := os.execute('"${w_bin}" -b ${backend} run "${file}"'@(a), a)
+		if res.exit_code == 0 {
+			return error('expected `panic` for "${file}" on the ${backend} backend, but program exited with code 0'@error)
+		}
+		runs << PanicRun{
+			backend: backend
+			output:  res.output
+		}
+	}
+	return runs
+}
+
+// error_texts returns the `text` of each of `errs`.
+fn error_texts(errs []w.WError, a mem.Allocator) []string {
+	texts := []string{@allocator: a}
+	for _, werr in errs {
+		texts << werr.text
+	}
+	return texts
+}
+
+fn run_files(files []string, w_bin_for_testing_w_panics string) !int {
+	tests_root_path := c_tests_root_path
+
+	pass_at := 95 // TODO: make these 100% when done with w.WError/w.Pos file index system
+	last_match_percent := f32(0.0)
+	passes := 0
+	for _, file in files {
+		arena := mem.make_arena(grow: true)
+		defer {
+			arena.free()
+		}
+		a := arena.allocator()
+		if !os.file_name(file, a).starts_with('error_') {
+			// eprintln('[SKIP] "${file}"...')
+			continue
+		}
+
+		expected_error_file := '${file.all_before_last('.w', a)}.txt'@(a)
+		relative_path := file.all_after(tests_root_path, a).trim_left('/', a)
+		expected_error := os.read_file(expected_error_file, a)!
+		if relative_path.starts_with('panic') {
+			panic_runs := run_panic(w_bin_for_testing_w_panics, file, a) or {
+				panic('[ERROR] expected panic: ${err.msg()}')
+			}
+			backends := []string{@allocator: a}
+			for _, run in panic_runs {
+				match_percent := strings.levenshtein_distance_percentage(run.output, expected_error)
+				last_match_percent = match_percent
+				if match_percent < pass_at {
+					panic('[ERROR] expected panic output in "${relative_path}" on the ${run.backend} backend:\n${expected_error}\n---\nThe above did not match (${match_percent} < ${pass_at}) close enough to:\n${run.output}')
+				}
+				backends << run.backend
+			}
+			eprintln('[PASS] the panic in file "${relative_path}" passed on ${backends.join(', ', a)}'@(a))
+			passes++
+		} else if relative_path.starts_with('cat') {
+			cat_errors := run_cat(file, a) or { panic('[ERROR] expected error: ${err.msg()}') }
+			error_was_present := false
+			for _, cat_error in cat_errors {
+				error_text := cat_error.text
+				match_percent := strings.levenshtein_distance_percentage(error_text, expected_error)
+				last_match_percent = match_percent
+				if match_percent >= pass_at {
+					eprintln('[PASS] the error in file "${relative_path}" passed at ${match_percent}'@(a))
+					error_was_present = true
+					passes++
+					break
+				}
+			}
+			if !error_was_present {
+				list := error_texts(cat_errors, a).join('\n---\n', a)
+				panic('[ERROR] expected cat error in "${relative_path}":\n${expected_error}\n---\nThe above was not found in, or did not match (${last_match_percent} < ${pass_at}) close enough to, any of:\n${list}')
+			}
+		} else if relative_path.starts_with('parser') {
+			parse_errors := run_parser(file, a) or { panic('[ERROR] expected error: ${err.msg()}') }
+			error_was_present := false
+			for _, parse_error in parse_errors {
+				error_text := parse_error.text
+				match_percent := strings.levenshtein_distance_percentage(error_text, expected_error)
+				last_match_percent = match_percent
+				if match_percent >= pass_at {
+					eprintln('[PASS] the error in file "${relative_path}" passed at ${match_percent}'@(a))
+					error_was_present = true
+					passes++
+					break
+				}
+			}
+			if !error_was_present {
+				list := error_texts(parse_errors, a).join('\n---\n', a)
+				panic('[ERROR] expected parser error in "${relative_path}":\n${expected_error}\n---\nThe above was not found in, or did not match (${last_match_percent} < ${pass_at}) close enough to, any of:\n${list}')
+			}
+		} else if relative_path.starts_with('lexer') {
+			lexer_errors := run_lexer(file, a) or { panic('[ERROR] expected error: ${err.msg()}') }
+			error_was_present := false
+			for _, lexer_error in lexer_errors {
+				error_text := lexer_error.text
+				match_percent := strings.levenshtein_distance_percentage(error_text, expected_error)
+				last_match_percent = match_percent
+				if match_percent >= pass_at {
+					eprintln('[PASS] the error in file "${relative_path}" passed at ${match_percent}'@(a))
+					error_was_present = true
+					passes++
+					break
+				}
+			}
+			if !error_was_present {
+				list := error_texts(lexer_errors, a).join('\n---\n', a)
+				panic('[ERROR] expected lexer error in "${relative_path}":\n${expected_error}\n---\nThe above was not found in, or did not match (${last_match_percent} < ${pass_at}) close enough to, any of:\n${list}')
+			}
+		} else {
+			panic('[ERROR] expected test path "${relative_path}"')
+		}
+	}
+	return passes
+}
+
+fn test_errors() ! {
+	files := os.walk_ext(c_tests_root_path, '.w', allocator: context.temp_allocator)
+	assert files.len > 0
+
+	w_bin := build.w(name: 'w_for_errors_panic_tests', allocator: context.temp_allocator)!
+	expected := 0
+	for _, file in files {
+		if os.file_name(file, context.temp_allocator).starts_with('error_') {
+			expected++
+		}
+	}
+	passes := run_files(files, w_bin)!
+	assert passes == expected
+}
