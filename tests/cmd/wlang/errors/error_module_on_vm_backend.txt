@@ -1,0 +1,7 @@
+run_file failed:
+error_c_only.w:2:2: error: `error_c_only` needs the C backend, run with `-b c`
+$if @backend.vm {
+  $error('`error_c_only` needs the C backend, run with `-b c`')
+  ~~~~~~
+details:
+the module is imported by `$import './test_modules/error_c_only'` at error_module_on_vm_backend.w:1:1

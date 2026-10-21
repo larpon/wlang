@@ -10,11 +10,6 @@ $import time
 $import hash.fnv1a
 $import w.exe
 
-$if @backend.vm {
-	// TODO: this may not be necessary... check when taken in use
-	$error('`w.build` builds W with the C backend, run with `-b c` (`$test { backends: c }` in a `_test.w` file)')
-}
-
 c_outdated_after_minutes :: 15 // TODO: find some other invalidation or simply remove it?
 
 @[params]

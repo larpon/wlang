@@ -1,7 +1,3 @@
-$test {
-	backends: c // TODO: probably not needed: `w.build` is a compile error on the VM
-}
-
 $import mem
 $import os
 $import w.build

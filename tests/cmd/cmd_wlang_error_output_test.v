@@ -39,7 +39,8 @@ fn run_error_files(w_files []string, w_bin string) []string {
 fn test_cmd_error_output() {
 	w_bin := build.w(name: 'w_for_cmd_error_output_tests') or { panic(err) }
 
-	w_files := os.walk_ext(c_error_tests_path, '.w')
+	// `test_modules/` contains modules some tests import
+	w_files := os.walk_ext(c_error_tests_path, '.w').filter(!it.contains('/test_modules/'))
 	assert w_files.len > 0, 'no .w test files found in ${c_error_tests_path}'
 
 	workers := if w_files.len < runtime.nr_cpus() { w_files.len } else { runtime.nr_cpus() }

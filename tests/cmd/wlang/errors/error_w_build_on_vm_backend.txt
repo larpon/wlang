@@ -1,7 +1,0 @@
-run_file failed:
-build.w:15:2: error: `w.build` builds W with the C backend, run with `-b c` (`$test { backends: c }` in a `_test.w` file)
-  // TODO: this may not be necessary... check when taken in use
-  $error('`w.build` builds W with the C backend, run with `-b c` (`$test { backends: c }` in a `_test.w` file)')
-  ~~~~~~
-details:
-the module is imported by `$import 'w.build'` at error_w_build_on_vm_backend.w:1:1
