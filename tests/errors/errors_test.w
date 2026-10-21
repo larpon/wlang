@@ -263,7 +263,7 @@ fn run_files(files []string, w_bin_for_testing_w_panics string) int {
 				}
 				backends << run.backend
 			}
-			eprintln('[PASS] the panic in file "${relative_path}" passed on ${backends.join(', ', a)}'@(a))
+			eprintln('[OK] the panic in file "${relative_path}" passed on ${backends.join(', ', a)}'@(a))
 			passes++
 		} else if relative_path.starts_with('cat') {
 			cat_errors := run_cat(file, a) or { panic('[ERROR] expected error: ${err.msg()}') }
@@ -273,7 +273,7 @@ fn run_files(files []string, w_bin_for_testing_w_panics string) int {
 				match_percent := strings.levenshtein_distance_percentage(error_text, expected_error)
 				last_match_percent = match_percent
 				if match_percent >= pass_at {
-					eprintln('[PASS] the error in file "${relative_path}" passed at ${match_percent}'@(a))
+					eprintln('[OK] the error in file "${relative_path}" passed at ${match_percent}'@(a))
 					error_was_present = true
 					passes++
 					break
@@ -291,7 +291,7 @@ fn run_files(files []string, w_bin_for_testing_w_panics string) int {
 				match_percent := strings.levenshtein_distance_percentage(error_text, expected_error)
 				last_match_percent = match_percent
 				if match_percent >= pass_at {
-					eprintln('[PASS] the error in file "${relative_path}" passed at ${match_percent}'@(a))
+					eprintln('[OK] the error in file "${relative_path}" passed at ${match_percent}'@(a))
 					error_was_present = true
 					passes++
 					break
@@ -309,7 +309,7 @@ fn run_files(files []string, w_bin_for_testing_w_panics string) int {
 				match_percent := strings.levenshtein_distance_percentage(error_text, expected_error)
 				last_match_percent = match_percent
 				if match_percent >= pass_at {
-					eprintln('[PASS] the error in file "${relative_path}" passed at ${match_percent}'@(a))
+					eprintln('[OK] the error in file "${relative_path}" passed at ${match_percent}'@(a))
 					error_was_present = true
 					passes++
 					break
