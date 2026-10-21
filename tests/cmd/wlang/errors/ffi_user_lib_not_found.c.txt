@@ -1,0 +1,7 @@
+compilation failed:
+ffi_user_lib_not_found.w:3:1: error: C target: `$foreign` library `libfoo` is used but no C `$flag` is set for it
+
+fn non_existing_fn() $foreign libfoo
+~~
+details:
+add a `$c libfoo { ... }` block, e.g. `$c libfoo { $flag .ld -l<name> }` (link) or `$c libfoo { #include <...> }`

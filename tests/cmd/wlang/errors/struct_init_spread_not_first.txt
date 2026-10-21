@@ -1,4 +1,4 @@
-run_file failed:
+compilation failed:
 struct_init_spread_not_first.w:8:19: error: (expr.v:1213) `...` spread must be the first entry in an init expression
   st1 := St{f1: 1, f2: 'x'}
   st2 := St{f1: 2, ...st1}

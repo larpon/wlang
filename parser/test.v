@@ -251,7 +251,7 @@ fn check_test_block_attribute(key string, value string) ! {
 				return error('`\$test {}` key `backends` expects `vm`, `c` or both')
 			}
 			for name in names {
-				if name !in ['vm', 'c'] {
+				if name !in w.c_supported_backends {
 					return error('unknown backend `${name}` in `\$test {}` key `backends`, use `vm`, `c` or both')
 				}
 			}

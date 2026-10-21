@@ -24,6 +24,7 @@ pub struct Checker {
 	declared              #[string]string // key: `<fn scope id>`, value: `<input id>:<pos index>` of the declaration
 	reported_overflows    #[string]bool // key: `<input_id>:<pos index>` already reported out-of-range literals
 	reported_compares     #[string]bool // key: `<input_id>:<pos index>` already reported comparison mismatches
+	reported_operands     #[string]bool // key: `<input_id>:<pos index>` already reported operand type mismatches
 	after_rewrite         bool // `true` if rewrite stage has run on the AST being checked
 }
 
@@ -39,6 +40,7 @@ fn make_checker(allocator mem.Allocator) Checker {
 		declared:            #[string]string{@allocator: allocator}
 		reported_overflows:  #[string]bool{@allocator: allocator}
 		reported_compares:   #[string]bool{@allocator: allocator}
+		reported_operands:   #[string]bool{@allocator: allocator}
 	}
 }
 
@@ -395,6 +397,56 @@ fn (c &Cat) check_cast_from_bool(code_ast &ast.Ast, e ast.Expr) {
 	)
 }
 
+enum OperandKind {
+	boolean
+	number
+}
+
+// operand_mismatch returns type of `id` if it is not a value of `kind`, or `none`.
+fn (c &Cat) operand_mismatch(code_ast &ast.Ast, id ast.ExprId, kind OperandKind) ?types.TypeId {
+	scope_id := c.expr_scope_id(code_ast, id) or { code_ast.scope_id }
+	t := c.infer.infer_type_from_expr(code_ast, scope_id, id) or { return none }
+	operand := c.facts.resolve_type(t, scope_id, ptr: false, alias: true)
+	rec := c.types_reg.get(operand)
+	if c.types_reg.is_unresolved(operand) || c.types_reg.is_unknown(operand) || rec.kind == .poly_param
+		|| rec.kind == .poly_value {
+		return none
+	}
+	if rec.kind == .primitive && rec.refs == 0 {
+		prim := rec.data.prim.prim
+		ok := match kind {
+			.boolean { prim == .bool || prim == .untyped_bool }
+			.number { types.prim_is_number(prim) }
+		}
+		if ok {
+			return none
+		}
+	}
+	return operand
+}
+
+// check_operand checks that `id` is a value of `kind`. Error is prefixed with `what`.
+fn (c &Cat) check_operand(code_ast &ast.Ast, id ast.ExprId, kind OperandKind, what string, pos w.Pos) {
+	operand := c.operand_mismatch(code_ast, id, kind) or { return }
+	key := c.facts.intern('${int(pos.input_id)}:${pos.index}'@(c.allocator))
+	if key in c.checker_state.reported_operands {
+		return
+	}
+	c.checker_state.reported_operands[key] = true
+	want := if kind == .boolean { 'a `bool`' } else { 'a number' }
+	code_ast.errors << w.make_error(.cat, '${what} must be ${want}, not `${c.types_reg.ident(operand)}`'@error,
+		pos: pos
+	)
+}
+
+// check_if_cond checks that `if` condition `id` is a `bool`.
+fn (c &Cat) check_if_cond(code_ast &ast.Ast, id ast.ExprId) {
+	if id == ast.c_nothing {
+		return
+	}
+	c.check_operand(code_ast, id, .boolean, 'the `if` condition', code_ast.expr(id).pos)
+}
+
 fn (c &Cat) cast_targets_bool(tid types.TypeId) bool {
 	rec := c.types_reg.get(c.types_reg.with_refs(tid, 0))
 	return rec.kind == .primitive && rec.data.prim.prim == .bool
@@ -624,8 +676,17 @@ fn (c &Cat) check_expr(code_ast &ast.Ast, expr_id ast.ExprId) {
 					)
 				}
 			}
+			errors_before := code_ast.errors.len
 			if !skip_recurse {
 				c.check_expr(code_ast, e.data.prefix.right)
+			}
+
+			if code_ast.errors.len == errors_before {
+				if e.data.prefix.operator.kind == .not {
+					c.check_operand(code_ast, e.data.prefix.right, .boolean, 'the operand of `!`', e.pos)
+				} else if e.data.prefix.operator.kind == .dash {
+					c.check_operand(code_ast, e.data.prefix.right, .number, 'the operand of `-`', e.pos)
+				}
 			}
 		}
 		.if_expr {
@@ -646,7 +707,11 @@ fn (c &Cat) check_expr(code_ast &ast.Ast, expr_id ast.ExprId) {
 				c.check_match(code_ast, e)
 			}
 			c.check_expr(code_ast, e.data.if_.match_expr)
+			cond_errors := code_ast.errors.len
 			c.check_expr(code_ast, e.data.if_.cond)
+			if e.data.if_.match_expr == ast.c_nothing && e.data.if_.unwrap_ident == '' && code_ast.errors.len == cond_errors {
+				c.check_if_cond(code_ast, e.data.if_.cond)
+			}
 			if e.data.if_.unwrap_ident != '' {
 				c.checker_state.lexical_push()
 				c.checker_state.lexical_add(e.data.if_.unwrap_ident)
@@ -659,7 +724,11 @@ fn (c &Cat) check_expr(code_ast &ast.Ast, expr_id ast.ExprId) {
 				for _, sid in elseif.prelude {
 					c.check_stmt(code_ast, sid)
 				}
+				elseif_errors := code_ast.errors.len
 				c.check_expr(code_ast, elseif.cond)
+				if e.data.if_.match_expr == ast.c_nothing && code_ast.errors.len == elseif_errors {
+					c.check_if_cond(code_ast, elseif.cond)
+				}
 				c.check_stmt(code_ast, elseif.body)
 			}
 			c.check_stmt(code_ast, e.data.if_.else_id)
@@ -765,6 +834,7 @@ fn (c &Cat) check_expr(code_ast &ast.Ast, expr_id ast.ExprId) {
 		}
 		.member {
 			c.check_member_expr(code_ast, e)
+			c.check_call_result_member(code_ast, e)
 			c.check_expr(code_ast, e.data.ident.left)
 		}
 		.group {
@@ -994,6 +1064,26 @@ fn (c &Cat) check_member_expr(code_ast &ast.Ast, expr ast.Expr) {
 		}
 	}
 	c.check_enum_field_access(code_ast, expr)
+}
+
+// check_call_result_member checks that the call of `<call>.<ident>` `expr` returns a value.
+fn (c &Cat) check_call_result_member(code_ast &ast.Ast, expr ast.Expr) {
+	call := code_ast.expr(expr.data.ident.left)
+	if call.kind != .call {
+		return
+	}
+	fn_type := c.resolve_call_fn_type(code_ast, call) or { return }
+	if c.types_reg.get(fn_type).data.fnt.return_type != types.c_tid_nothing {
+		return
+	}
+	key := c.facts.intern('${int(expr.pos.input_id)}:${expr.pos.index}'@(c.allocator))
+	if key in c.checker_state.reported_operands {
+		return
+	}
+	c.checker_state.reported_operands[key] = true
+	code_ast.errors << w.make_error(.cat, 'can not access `${expr.data.ident.value}` since `${c.facts.call_expr_fn_name(code_ast, call)}` does not return a value'@error,
+		pos: expr.pos
+	)
 }
 
 fn (c &Cat) check_fn_params_count(code_ast &ast.Ast, fe ast.Expr) {

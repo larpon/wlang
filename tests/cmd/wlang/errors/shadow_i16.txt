@@ -1,4 +1,4 @@
-run_file failed:
+compilation failed:
 shadow_i16.w:1:1: error: (stmt.v:177) shadowing of built-in types like `i16` is not allowed
 i16 := 5
 ~~~

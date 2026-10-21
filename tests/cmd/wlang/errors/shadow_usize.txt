@@ -1,4 +1,4 @@
-run_file failed:
+compilation failed:
 shadow_usize.w:1:1: error: (stmt.v:177) shadowing of built-in types like `usize` is not allowed
 usize := 5
 ~~~~~

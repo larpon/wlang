@@ -1529,6 +1529,15 @@ fn (mut c Cat) comptime_rewrite_missing_define_at(mut code_ast ast.AST, expr_id 
 	}
 }
 
+// TODO: is reporting this a waste of CPU cycles?
+fn (mut c Cat) check_missing_defines(mut code_ast ast.AST) {
+	for e in code_ast.exprs {
+		if e is ast.ErrorExpr && e.value.origin == c_missing_define_error_origin {
+			code_ast.errors << w.make_error(.cat, e.value.text, pos: e.pos)
+		}
+	}
+}
+
 // comptime_if_eval_condition evaluates a compile-time `$if` expression's condition and returns the (boolean) result.
 // comptime_if_eval_condition use `c.eval.body` for any "local" stmts that should be prepended to the final list of statements executed.
 fn (mut c Cat) comptime_if_eval_condition(mut code_ast ast.AST, cond ast.ExprId) ?bool {

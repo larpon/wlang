@@ -1,0 +1,3 @@
+error_prefix_minus_on_non_number.w:1:6: error: the operand of `-` must be a number, not `untyped bool`
+b := -(1 > 2) == true
+     ~

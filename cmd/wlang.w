@@ -475,7 +475,7 @@ fn main() {
 					has_comptime_backend: has_comptime_backend
 					allocator:            al
 				) or {
-					eprintln('backend ${opt.backend} failed:\n${err.msg()}')
+					eprintln('${w.c_compilation_failed}\n${err.msg()}')
 					exit(1)
 				}
 				return
@@ -509,7 +509,7 @@ fn main() {
 			has_comptime_backend: has_comptime_backend
 			allocator:            al
 		) or {
-			eprintln('run_file failed:\n${err.msg()}')
+			eprintln('${w.c_compilation_failed}\n${err.msg()}')
 			exit(1)
 		}
 	} else {
@@ -565,7 +565,7 @@ fn main() {
 					has_comptime_backend: has_comptime_backend
 					allocator:            al
 				) or {
-					eprintln('backend ${opt.backend} failed:\n${err.msg()}')
+					eprintln('${w.c_compilation_failed}\n${err.msg()}')
 					exit(1)
 				}
 				return
@@ -599,7 +599,7 @@ fn main() {
 			has_comptime_backend: has_comptime_backend
 			allocator:            al
 		) or {
-			eprintln('run_code failed:\n${err.msg()}')
+			eprintln('${w.c_compilation_failed}\n${err.msg()}')
 			exit(1)
 		}
 	}
@@ -941,7 +941,7 @@ fn run_repl(opt Options, al mem.Allocator) ! {
 			defines:     defines
 			allocator:   al
 		) or {
-			eprintln('run failed:\n${err.msg()}')
+			eprintln('${w.c_compilation_failed}\n${err.msg()}')
 			continue
 		}
 		source << line.trim_space(al)

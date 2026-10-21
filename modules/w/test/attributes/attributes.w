@@ -3,6 +3,7 @@
 
 // attributes checks the `key: value` lines of a `$test { ... }` block
 $import mem
+$import w
 
 // check_test_block_attributes checks the `key: value` lines of a `$test {}` block body.
 pub fn check_test_block_attributes(text string, al mem.Allocator) ! {
@@ -33,7 +34,7 @@ fn check_test_block_attribute(key string, value string, al mem.Allocator) ! {
 			return error('`$test {}` key `backends` expects `vm`, `c` or both'@error)
 		}
 		for _, name in names {
-			if name != 'vm' && name != 'c' {
+			if name !in w.c_supported_backends {
 				return error('unknown backend `${name}` in `$test {}` key `backends`, use `vm`, `c` or both'@error)
 			}
 		}

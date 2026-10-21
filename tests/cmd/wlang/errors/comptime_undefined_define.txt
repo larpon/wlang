@@ -1,4 +1,4 @@
-run_file failed:
+compilation failed:
 comptime_undefined_define.w:2:10: error: undefined compile-time define `@d.missing` (pass `-d missing` or `-d missing=value`)
 fn main() {
   println(@d.missing)

@@ -1,4 +1,4 @@
-run_file failed:
+compilation failed:
 alias_method_shadow_attr_no_method.w:4:1: error: `@[shadow]` method `foo` on alias `MyInt` shadows no `int.foo` method
 @[shadow]
 fn (m MyInt) foo() int {

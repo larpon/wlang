@@ -1,4 +1,4 @@
-run_file failed:
+compilation failed:
 array_init_bad_key.w:2:8: error: array initializer does not accept `foo:` key, use `len`, `cap`, `init` or `@allocator`
 fn main() {
   a := []int{foo: 3}

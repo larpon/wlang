@@ -1,4 +1,4 @@
-run_file failed:
+compilation failed:
 cast_overflow_u32_over.w:1:6: error: constant `4294967296` overflows `u32`
 a :: u32(4294967296)
      ~~~~~~~~~~~~~~~

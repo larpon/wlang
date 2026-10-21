@@ -4,6 +4,7 @@ $import mem
 $import os
 $import runtime
 $import time
+$import w
 $import w.test.runner
 $import w.cli
 $import w.exe
@@ -214,7 +215,7 @@ fn main() {
 		if skips[fi] != '' {
 			continue
 		}
-		for bi, backend in runner.c_backend_names {
+		for bi, backend in w.c_supported_backends {
 			if backend in backends && tf.runs_on(backend, a) {
 				file_jobs[fi * 2 + bi] = s.jobs.len
 				s.jobs << Job{
@@ -268,7 +269,7 @@ fn main() {
 		ok := true
 		ran := []bool{len: 2, @allocator: a}
 		details := []string{@allocator: a}
-		for bi, backend in runner.c_backend_names {
+		for bi, backend in w.c_supported_backends {
 			j := file_jobs[fi * 2 + bi]
 			if j < 0 {
 				continue

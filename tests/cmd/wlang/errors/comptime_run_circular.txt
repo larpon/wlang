@@ -1,4 +1,4 @@
-run_file failed:
+compilation failed:
 comptime_run_circular.w:14:7: error: (comptime_run.w:53) compile time `$run` function "f" depend on constant "c" it produces
 
 c :: $run f()

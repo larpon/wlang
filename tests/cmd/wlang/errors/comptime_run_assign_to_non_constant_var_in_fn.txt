@@ -1,4 +1,4 @@
-run_file failed:
+compilation failed:
 comptime_run_assign_to_non_constant_var_in_fn.w:6:3: error: can not assign compile time value to runtime variable, use `::` for declaring constants
 fn bad_fn() {
   clicked := $run trigger_fn()

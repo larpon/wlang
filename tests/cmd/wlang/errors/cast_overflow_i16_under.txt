@@ -1,4 +1,4 @@
-run_file failed:
+compilation failed:
 cast_overflow_i16_under.w:1:6: error: constant `-32769` overflows `i16`
 a :: i16(-32769)
      ~~~~~~~~~~~

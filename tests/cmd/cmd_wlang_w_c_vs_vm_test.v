@@ -41,8 +41,6 @@ const c_walker_dirs = [
 const c_w2_known_diff = [
 	// closure(s) in C:
 	'tests/cmd/wlang/println_fn_typed_var_call.w',
-	// Invalid W, not expected to transpile to C
-	'tests/cmd/wlang/errors/assert_non_bool.w',
 	// Works but prints OS thread ids which differ between each run/backend
 	'examples/introduction/09_threads.w',
 	// Prints what `$if @backend.vm` selects, which differs per backend by design

@@ -1,0 +1,3 @@
+error_prefix_not_on_non_bool.w:1:7: error: the operand of `!` must be a `bool`, not `untyped int`
+a := !!5
+      ~

@@ -1,4 +1,4 @@
-run_file failed:
+compilation failed:
 method_typo.w:11:9: error: type `Point` has no field or method `aera`
   p := Point{x: 5}
   z := p.aera()

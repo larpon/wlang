@@ -1,4 +1,4 @@
-run_file failed:
+compilation failed:
 shadow_u32.w:1:1: error: (stmt.v:177) shadowing of built-in types like `u32` is not allowed
 u32 := 5
 ~~~

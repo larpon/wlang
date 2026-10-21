@@ -1213,8 +1213,7 @@ fn (c &Cat) bake_copy_scopes(code_ast &ast.Ast, op string, np string, binds #[st
 }
 
 // subst_poly_tid returns `tid` with its `$T`/`$N` parameters replaced per `binds`.
-// A named type whose ident is a bound parameter substitutes too (a template names its bound
-// type both `$T` and `T`, like `fn give(v $T) !T`).
+// A named type whose ident is a bound parameter substitutes too (a template point at type both `$T` and `T`, like `fn give(v $T) !T`).
 fn (c &Cat) subst_poly_tid(code_ast &ast.Ast, tid types.TypeId, binds #[string]types.TypeId) types.TypeId {
 	if tid <= 0 || binds.len == 0 {
 		return tid

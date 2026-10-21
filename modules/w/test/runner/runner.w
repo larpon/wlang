@@ -11,8 +11,6 @@ $import w.test.attributes
 pub c_test_file_suffix :: '_test.w'
 pub c_script_test_file_suffix :: '_script_test.w'
 
-pub c_backend_names :: ['vm', 'c']
-
 pub struct TestFile {
 	path     string
 	backends string // `$test { backends: ... }`, space or comma separated, `''` for all

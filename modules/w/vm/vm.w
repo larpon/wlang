@@ -143,8 +143,7 @@ fn (v &VM) store_value(addr u64, type_id u16, value bytecode.Value) {
 	v.memory().store_value(addr, type_id, value)
 }
 
-// RunResult is the execution outcome (V names this enum `Result`; the port renames it -
-// `os.Result` collides in the C backends).
+// TODO: name it Result
 pub enum RunResult {
 	ok
 	compile_error

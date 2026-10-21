@@ -1,4 +1,4 @@
-run_file failed:
+compilation failed:
 cast_overflow_u16_over.w:1:6: error: constant `65536` overflows `u16`
 a :: u16(65536)
      ~~~~~~~~~~

@@ -1,4 +1,4 @@
-run_file failed:
+compilation failed:
 pointer_index_member_access.w:6:13: error: member access on pointer index is not supported; `ptr[i]` returns a byte, not a struct
   ptr[0] = 65
   x := ptr[0].something

@@ -1,4 +1,4 @@
-run_file failed:
+compilation failed:
 for_in_range_with_key.w:1:5: error: index variable is not allowed with range `for`
 for i, x in 0..5 {
     ~

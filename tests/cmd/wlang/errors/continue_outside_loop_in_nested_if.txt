@@ -1,4 +1,4 @@
-run_file failed:
+compilation failed:
 continue_outside_loop_in_nested_if.w:4:4: error: `continue` statement is not inside a loop
     if true {
       continue

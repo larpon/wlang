@@ -1,4 +1,4 @@
-run_file failed:
+compilation failed:
 cast_overflow_u8_over.w:1:6: error: constant `256` overflows `u8`
 a :: u8(256)
      ~~~~~~~

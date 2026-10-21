@@ -1,3 +1,4 @@
-run_file failed:
-<memory>:0:0: error: (vm.v:940) expected bool operand, got "1" (int)
-
+compilation failed:
+assert_non_bool.w:1:8: error: the `assert` condition must be a `bool`, not `untyped int`
+assert 1
+       ~

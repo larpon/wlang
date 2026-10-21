@@ -5,6 +5,7 @@ $test {
 $import os
 $import mem
 $import runtime
+$import w
 $import w.test.runner
 $import w.exe
 
@@ -52,7 +53,7 @@ fn test_common() {
 		if file.ends_with(runner.c_test_file_suffix) {
 			continue
 		}
-		for _, backend in runner.c_backend_names {
+		for _, backend in w.c_supported_backends {
 			s.jobs << Job{
 				tf:      runner.TestFile{
 					// TODO: `wlang fmt` is odd with `tf:       ...` above??

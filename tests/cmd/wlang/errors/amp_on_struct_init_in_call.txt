@@ -1,4 +1,4 @@
-run_file failed:
+compilation failed:
 amp_on_struct_init_in_call.w:10:7: error: "&" only supported on identifiers
 fn main() {
   show(&SumRecord{sum: 5})

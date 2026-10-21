@@ -47,6 +47,7 @@ fn (c &Cat) rewrite_assert(code_ast &ast.Ast, stmt_id ast.StmtId, config Rewrite
 	body := []ast.StmtId{@allocator: code_ast.allocator}
 	values := []ast.ExprId{@allocator: code_ast.allocator}
 	cond := code_ast.expr(a.expr)
+	c.check_operand(code_ast, a.expr, .boolean, 'the `assert` condition', cond.pos)
 	op := cond.data.infix.operator.kind
 	operand_tids := []types.TypeId{@allocator: al}
 	defer {

@@ -1,4 +1,4 @@
-run_file failed:
+compilation failed:
 shadow_f32.w:1:1: error: (stmt.v:177) shadowing of built-in types like `f32` is not allowed
 f32 := 1.0
 ~~~

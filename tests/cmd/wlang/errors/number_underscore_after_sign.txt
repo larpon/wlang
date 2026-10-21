@@ -1,4 +1,4 @@
-run_file failed:
+compilation failed:
 number_underscore_after_sign.w:1:6: error: "_" cannot follow "-" in number literal: "1e-_6"
 x := 1e-_6
      ~

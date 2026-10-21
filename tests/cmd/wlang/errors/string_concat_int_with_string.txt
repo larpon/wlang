@@ -1,4 +1,4 @@
-run_file failed:
+compilation failed:
 string_concat_int_with_string.w:2:12: error: string concatenation with `+` is not allowed. Use string interpolation instead via `"${x}${y}"`
 fn main() {
   println(1 + ' is the count')

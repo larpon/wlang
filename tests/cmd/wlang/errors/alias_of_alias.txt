@@ -1,4 +1,4 @@
-run_file failed:
+compilation failed:
 alias_of_alias.w:2:1: error: alias `Bytes` is an alias for `Buf`. Aliases of aliases is not allowed
 alias Buf = []u8
 alias Bytes = Buf

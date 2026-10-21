@@ -69,7 +69,6 @@ fn normalize_error(line string) string {
 }
 
 // first_error_line returns the first line of `output` that is not empty and not the driver's
-// `<what> failed:` line both compilers print before the errors (`run_file failed:`).
 fn first_error_line(output string) string {
 	for line in output.split_into_lines() {
 		trimmed := line.trim_space()

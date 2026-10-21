@@ -149,7 +149,7 @@ pub fn (c &Infer) infer_type_of_expr(code_ast &ast.Ast, scope_id string, expr as
 		if expr.data.struct_ini.value == w.c_builtin_string_ident {
 			return c.ts.tid_string()
 		}
-		// a `.<...>` init names its instance. The host bakes the declaration in the CAT, so
+		// a `.<...>` init. The host bakes the declaration in the CAT, so
 		// its init is plain by that point; the port keeps the composed reference (the host's
 		// `&Struct{}` arm keeps `poly_args` the same way)
 		if expr.data.struct_ini.poly_args.len > 0 {

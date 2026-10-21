@@ -333,7 +333,7 @@ fn (c &Cat) collect_type_refs_expr(code_ast &ast.Ast, id ast.ExprId, key string,
 			c.collect_type_refs_expr(code_ast, e.data.group.left, key, referenced)
 		}
 		.comptime_expr {
-			// NOTE: port: a `$sizeof(<T>)` the CAT leaves for `cgen` names its type in `poly_args`
+			// NOTE: port: a `$sizeof(<T>)` the CAT leaves for `cgen` type in `poly_args`
 			for _, pa in e.data.ct.poly_args {
 				c.add_type_ref(pa, key, referenced)
 			}

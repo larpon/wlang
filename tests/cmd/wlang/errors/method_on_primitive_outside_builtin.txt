@@ -1,4 +1,4 @@
-run_file failed:
+compilation failed:
 method_on_primitive_outside_builtin.w:1:1: error: methods on primitive type `int` are only allowed in the `builtin` module
 fn (n int) doubled() int {
 ~~

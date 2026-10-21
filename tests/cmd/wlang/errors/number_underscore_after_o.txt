@@ -1,4 +1,4 @@
-run_file failed:
+compilation failed:
 number_underscore_after_o.w:1:6: error: "_" cannot follow "o" in number literal: "0o_17"
 x := 0o_17
      ~

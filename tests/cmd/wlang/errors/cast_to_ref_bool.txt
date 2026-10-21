@@ -1,4 +1,4 @@
-run_file failed:
+compilation failed:
 cast_to_ref_bool.w:2:6: error: cast to `&bool` is not allowed. Use `x != 0` instead
 x := 1
 p :: &bool(x)

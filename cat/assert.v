@@ -49,6 +49,7 @@ fn (mut c Cat) rewrite_assert(mut code_ast ast.AST, stmt_id ast.StmtId, stmt ast
 	mut body := []ast.StmtId{}
 	mut values := []ast.ExprId{}
 	cond := code_ast.expr(stmt.expr)
+	c.check_operand(mut code_ast, stmt.expr, .boolean, 'the `assert` condition', cond.pos_bug())
 	mut operand_types := []types.Type{}
 	if cond is ast.InfixExpr && cond.operator.kind in [.eq, .ne, .lt, .gt, .le, .ge] {
 		for operand in [cond.left, cond.right] {

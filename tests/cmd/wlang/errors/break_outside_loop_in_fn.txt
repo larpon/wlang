@@ -1,4 +1,4 @@
-run_file failed:
+compilation failed:
 break_outside_loop_in_fn.w:2:2: error: `break` statement is not inside a loop
 fn main() {
   break

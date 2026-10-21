@@ -1,4 +1,4 @@
-run_file failed:
+compilation failed:
 const_assign_top_level.w:2:3: error: cannot assign to constant `a` (declared with `::`)
 a :: 1
 a = 2

@@ -1,0 +1,3 @@
+error_if_cond_non_bool_if_expr.w:1:4: error: the `if` condition must be a `bool`, not `untyped int`
+if ((if false { 10 } else { 20 })) {
+   ~

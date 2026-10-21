@@ -2,40 +2,61 @@ $test {
 	compare: false // `[OK]` lines comes out unordered due to threading, output from *pair* .w/.txt files *is checked*
 }
 
+$import mem
 $import os
 $import runtime
 $import strings
+$import w
 $import w.build
 
 c_error_tests_path :: '${@code.dir}/wlang/errors'
 
 c_pass_at :: 95.0
 
+c_vm_only_files :: [1]string{
+	'error_module_on_vm_backend.w', // `$if @backend.vm { $error(...) }`
+}
+
+// resolve_match_file returns the `.<backend>.txt` of `w_file` if it exists, `.txt` otherwise.
+fn resolve_match_file(w_file string, backend string, a mem.Allocator) string {
+	base := w_file.all_before_last('.w', a)
+	backend_file := '${base}.${backend}.txt'@(a)
+	if os.is_file(backend_file, a) {
+		return backend_file
+	}
+	return '${base}.txt'@(a)
+}
+
 fn run_error_files(w_files []string, w_bin string) []string {
 	a := context.temp_allocator
 	errs := []string{@allocator: a}
 	for _, w_file in w_files {
-		expected_file := '${w_file.all_before_last('.w', a)}.txt'@(a)
-		if !os.is_file(expected_file, a) {
-			panic('${os.file_name(w_file, a)}: missing .txt file')
-		}
-		expected := os.read_file(expected_file, a) or {
-			panic('${os.file_name(w_file, a)}: failed to read .txt file: ${err.msg()}')
-		}
+		name := os.file_name(w_file, a)
+		for _, backend in w.c_supported_backends {
+			if backend == 'c' && name in c_vm_only_files {
+				continue
+			}
+			expected_file := resolve_match_file(w_file, backend, a)
+			if !os.is_file(expected_file, a) {
+				panic('${name}: missing .txt file')
+			}
+			expected := os.read_file(expected_file, a) or {
+				panic('${name}: failed to read .txt file: ${err.msg()}')
+			}
 
-		// TODO: run on C backend too
-		cmd := '"${w_bin}" run "${w_file}"'@(a)
-		res := os.execute(cmd, a)
-		if res.exit_code == 0 {
-			panic('${os.file_name(w_file, a)}: expected non-zero exit code but got 0\n${res.output}')
-		}
+			cmd := '"${w_bin}" -b ${backend} run "${w_file}"'@(a)
+			res := os.execute(cmd, a)
+			if res.exit_code == 0 {
+				panic('${name}: expected non-zero exit code on the ${backend} backend but got 0\n${res.output}')
+			}
 
-		actual := res.output
-		match_percent := strings.levenshtein_distance_percentage(actual, expected)
-		if match_percent >= c_pass_at {
-			eprintln('[OK] ${os.file_name(w_file, a)} passed at ${match_percent}'@(a))
-		} else {
-			errs << 'command: `${cmd}`:\n${os.file_name(w_file, a)}: did not match (${match_percent} < ${c_pass_at}):\n  expected: ${expected.trim_space(a)}\n  actual:   ${actual.trim_space(a)}'@(a)
+			actual := res.output
+			match_percent := strings.levenshtein_distance_percentage(actual, expected)
+			if match_percent >= c_pass_at {
+				eprintln('[OK] ${name} (${backend}) passed at ${match_percent}'@(a))
+			} else {
+				errs << 'command: `${cmd}`:\n${name}: did not match (${match_percent} < ${c_pass_at}):\n  expected: ${expected.trim_space(a)}\n  actual:   ${actual.trim_space(a)}'@(a)
+			}
 		}
 	}
 	return errs

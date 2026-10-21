@@ -376,7 +376,7 @@ fn main() {
 					prod:             opt.prod
 					comptime_backend: comptime_backend
 				) or {
-					eprintln('backend ${opt.backend} failed:\n${err.msg()}')
+					eprintln('${w.c_compilation_failed}\n${err.msg()}')
 					exit(1)
 				}
 				return
@@ -405,7 +405,7 @@ fn main() {
 			prod:             opt.prod
 			comptime_backend: comptime_backend
 		) or {
-			eprintln('run_file failed:\n${err.msg()}')
+			eprintln('${w.c_compilation_failed}\n${err.msg()}')
 			exit(1)
 		}
 	} else {
@@ -455,7 +455,7 @@ fn main() {
 					prod:             opt.prod
 					comptime_backend: comptime_backend
 				) or {
-					eprintln('backend ${opt.backend} failed:\n${err.msg()}')
+					eprintln('${w.c_compilation_failed}\n${err.msg()}')
 					exit(1)
 				}
 				return
@@ -484,7 +484,7 @@ fn main() {
 			prod:             opt.prod
 			comptime_backend: comptime_backend
 		) or {
-			eprintln('run_code failed:\n${err.msg()}')
+			eprintln('${w.c_compilation_failed}\n${err.msg()}')
 			exit(1)
 		}
 	}
@@ -525,7 +525,7 @@ fn run_repl(opt Options) ! {
 			prod:        opt.prod
 			defines:     defines
 		) or {
-			eprintln('run failed:\n${err.msg()}')
+			eprintln('${w.c_compilation_failed}\n${err.msg()}')
 			continue
 		}
 		source << line.trim_space()

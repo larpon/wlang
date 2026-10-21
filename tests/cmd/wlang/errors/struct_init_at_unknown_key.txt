@@ -1,4 +1,4 @@
-run_file failed:
+compilation failed:
 struct_init_at_unknown_key.w:6:20: error: unknown `@foo:` init field, only `@allocator:` is supported
 fn main() {
   p := &Point{x: 1, @foo: 2}

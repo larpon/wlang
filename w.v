@@ -574,6 +574,10 @@ pub enum Backend {
 	c  // C99 transpiler (cgen)
 }
 
+pub const c_supported_backends = ['vm', 'c']!
+
+pub const c_compilation_failed = 'compilation failed:'
+
 pub struct BuildEnv {
 pub mut:
 	backend Backend

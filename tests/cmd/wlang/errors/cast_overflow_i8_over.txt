@@ -1,4 +1,4 @@
-run_file failed:
+compilation failed:
 cast_overflow_i8_over.w:1:6: error: constant `128` overflows `i8`
 a :: i8(128)
      ~~~~~~~

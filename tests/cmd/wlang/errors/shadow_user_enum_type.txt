@@ -1,4 +1,4 @@
-run_file failed:
+compilation failed:
 shadow_user_enum_type.w:7:3: error: shadowing of existing type `MyEnum` is not allowed
 fn main() {
   MyEnum := 42

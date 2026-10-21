@@ -401,6 +401,10 @@ pub enum Backend {
 	c // C99 transpiler (cgen)
 }
 
+pub c_supported_backends :[2]string: ['vm', 'c']
+
+pub c_compilation_failed :: 'compilation failed:'
+
 pub struct BuildEnv {
 	backend Backend
 	prod    bool

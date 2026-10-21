@@ -1,4 +1,4 @@
-run_file failed:
+compilation failed:
 error_c_only.w:2:2: error: `error_c_only` needs the C backend, run with `-b c`
 $if @backend.vm {
   $error('`error_c_only` needs the C backend, run with `-b c`')

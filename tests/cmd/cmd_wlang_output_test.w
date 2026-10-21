@@ -2,12 +2,18 @@ $test {
 	compare: false // `[OK]` lines comes out unordered due to threading, output from *pair* .w/.txt files *is checked*
 }
 
+$import mem
 $import os
 $import runtime
+$import w
 $import w.build
 
 c_tests_path :: '${@code.dir}/wlang'
 c_tests_cmd_path :: @code.dir
+
+c_vm_only_files :: [1]string{
+	'println_fn_typed_var_call.w', // TODO: closures are not yet supported by C backend
+}
 
 fn test_no_stray_w_files_in_cmd_root() {
 	// Currently no test runners pick-up files in `tests/cmd/`, so we error to have higher "hit rate"...
@@ -24,31 +30,46 @@ fn test_no_stray_w_files_in_cmd_root() {
 	assert stray.len == 0, 'stray .w file(s) directly in "tests/cmd/". Move them into tests/cmd/wlang/: ${stray}'
 }
 
+// resolve_match_file returns the `.<backend>.txt` of `w_file` if it exists, `.txt` otherwise.
+fn resolve_match_file(w_file string, backend string, a mem.Allocator) string {
+	base := w_file.all_before_last('.w', a)
+	backend_file := '${base}.${backend}.txt'@(a)
+	if os.is_file(backend_file, a) {
+		return backend_file
+	}
+	return '${base}.txt'@(a)
+}
+
 fn run_output_files(w_files []string, w_bin string) []string {
 	a := context.temp_allocator
 	errs := []string{@allocator: a}
 	for _, w_file in w_files {
-		expected_file := '${w_file.all_before_last('.w', a)}.txt'@(a)
-		if !os.is_file(expected_file, a) {
-			panic('${os.file_name(w_file, a)}: missing .txt file')
-		}
-		expected := os.read_file(expected_file, a) or {
-			panic('${os.file_name(w_file, a)}: failed to read .txt file: ${err.msg()}')
-		}
+		name := os.file_name(w_file, a)
+		for _, backend in w.c_supported_backends {
+			if backend == 'c' && name in c_vm_only_files {
+				continue
+			}
+			expected_file := resolve_match_file(w_file, backend, a)
+			if !os.is_file(expected_file, a) {
+				panic('${name}: missing .txt file')
+			}
+			expected := os.read_file(expected_file, a) or {
+				panic('${name}: failed to read .txt file: ${err.msg()}')
+			}
 
-		// TODO: run on C backend too
-		cmd := '"${w_bin}" run "${w_file}"'@(a)
-		res := os.execute(cmd, a)
-		if res.exit_code != 0 {
-			panic('${os.file_name(w_file, a)}: exit code ${res.exit_code}\n${res.output}')
-		}
+			cmd := '"${w_bin}" -b ${backend} run "${w_file}"'@(a)
+			res := os.execute(cmd, a)
+			if res.exit_code != 0 {
+				panic('${name}: exit code ${res.exit_code} on the ${backend} backend\n${res.output}')
+			}
 
-		actual := res.output
-		if actual != expected {
-			errs << 'command: `${cmd}`:\n${os.file_name(w_file, a)}:\n  expected: ${expected.trim_space(a)}\n  actual:   ${actual.trim_space(a)}'@(a)
-			continue
+			actual := res.output
+			if actual != expected {
+				errs << 'command: `${cmd}`:\n${name}:\n  expected: ${expected.trim_space(a)}\n  actual:   ${actual.trim_space(a)}'@(a)
+				continue
+			}
+			eprintln('[OK] ${name} (${backend})'@(a))
 		}
-		eprintln('[OK] ${os.file_name(w_file, a)}'@(a))
 	}
 	return errs
 }

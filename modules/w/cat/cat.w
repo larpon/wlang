@@ -256,6 +256,7 @@ fn (c &Cat) free_checker_state() {
 	c.checker_state.reported_same_named.free()
 	c.checker_state.reported_overflows.free()
 	c.checker_state.reported_compares.free()
+	c.checker_state.reported_operands.free()
 	c.checker_state.loop_labels.free()
 }
 
@@ -473,6 +474,13 @@ pub fn (c &Cat) finalize(code_ast &ast.Ast, config FinalizeConfig) {
 		c.reachable = #[string]bool{@allocator: c.allocator}
 	}
 
+	if stage_has(config.stages, .comptime) {
+		c.check_missing_defines(code_ast)
+		if code_ast.has_errors() {
+			return
+		}
+	}
+
 	$if !@build.prod {
 		// TODO:add no_sanity_checks to see if there's a test speed up
 		if stage_has(config.stages, .sanity_checks) {
@@ -608,7 +616,7 @@ fn (c &Cat) fill_union_or_struct_init_defaults(code_ast &ast.Ast) {
 			continue
 		}
 		if expr.data.struct_ini.poly_args.len > 0 {
-			// the init is filled once it names its instance
+			// the init is filled once its instance is resolved
 			// NOTE: port: the host's `find_type` never answers for a `.<$T>` type template the parser registers
 			continue
 		}

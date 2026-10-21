@@ -1,6 +1,5 @@
-run_file failed:
-comptime_error_if_true.w:5:4: error: debug mode triggers a compile error
+compilation failed:
+comptime_error_if_true.w:5:3: error: debug mode triggers a compile error
   $if debug {
     $error('debug mode triggers a compile error')
-   ~~~~~
-
+    ~~~~~~

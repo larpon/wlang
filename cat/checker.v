@@ -29,6 +29,7 @@ mut:
 	reported_casts      map[string]bool   // key: `<input_id>:<pos index>` already reported (unnecessary) casts (guards against polymorphic repeats)
 	reported_overflows  map[string]bool   // key: `<input_id>:<pos index>` already reported out-of-range literals (guards against polymorphic repeats)
 	reported_compares   map[string]bool   // key: `<input_id>:<pos index>` already reported comparison mismatches
+	reported_operands   map[string]bool   // key: `<input_id>:<pos index>` already reported operand type mismatches
 	reported_same_named map[string]bool   // key: `<input_id>:<pos index>` already reported same name type mismatches (rewrites revisit exprs)
 	declared            map[string]string // key: `<fn scope id>`, value: `<input id>:<pos index>` of the declaration
 	//
@@ -398,6 +399,54 @@ fn (mut c Cat) check_cast_from_bool(mut code_ast ast.AST, expr ast.CastExpr) {
 	}
 }
 
+enum OperandKind {
+	boolean
+	number
+}
+
+// operand_mismatch returns type of `id` if it is not a value of `kind`, or `none`.
+fn (c &Cat) operand_mismatch(code_ast &ast.AST, id ast.ExprId, kind OperandKind) ?types.Type {
+	key := ScopeKey.from_id(c.expr_scope_id(code_ast, id) or { code_ast.scope_id })
+	t := c.infer_type_from_expr(code_ast, key, code_ast.expr(id)) or { return none }
+	operand := c.facts.resolve_type(t, key, ptr: false, alias: true)
+	if operand.is_unresolved() || operand.is_unknown() || operand is types.PolyParam
+		|| operand is types.PolyValue {
+		return none
+	}
+	if operand is types.Primitive && operand.refs == 0 {
+		ok := match kind {
+			.boolean { w.is_bool_kind(operand.type) }
+			.number { w.is_number_kind(operand.type) }
+		}
+		if ok {
+			return none
+		}
+	}
+	return operand
+}
+
+// check_operand checks that `id` is a value of `kind`. Error is prefixed with `what`.
+fn (mut c Cat) check_operand(mut code_ast ast.AST, id ast.ExprId, kind OperandKind, what string, pos w.Pos) {
+	operand := c.operand_mismatch(code_ast, id, kind) or { return }
+	reported_key := '${pos.input_id}:${pos.index}'
+	if reported_key in c.checker.reported_operands {
+		return
+	}
+	c.checker.reported_operands[reported_key] = true
+	want := if kind == .boolean { 'a `bool`' } else { 'a number' }
+	code_ast.errors << w.make_error(.cat, '${what} must be ${want}, not `${operand.ident(ptr: true)}`',
+		pos: pos
+	)
+}
+
+// check_if_cond checks that `if` condition `id` is a `bool`.
+fn (mut c Cat) check_if_cond(mut code_ast ast.AST, id ast.ExprId) {
+	if id == ast.c_nothing {
+		return
+	}
+	c.check_operand(mut code_ast, id, .boolean, 'the `if` condition', code_ast.expr(id).pos_bug())
+}
+
 fn cast_targets_bool(t types.Type) bool {
 	if t is types.Primitive {
 		return t.type == .bool
@@ -619,8 +668,19 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr_id ast.ExprId) {
 					)
 				}
 			}
+			errors_before := code_ast.errors.len
 			if !skip_recurse {
 				c.check_expr(mut code_ast, expr.right)
+			}
+
+			if code_ast.errors.len == errors_before {
+				if expr.operator.kind == .not {
+					c.check_operand(mut code_ast, expr.right, .boolean, 'the operand of `!`',
+						expr.pos)
+				} else if expr.operator.kind == .dash {
+					c.check_operand(mut code_ast, expr.right, .number, 'the operand of `-`',
+						expr.pos)
+				}
 			}
 		}
 		ast.IfExpr {
@@ -640,7 +700,11 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr_id ast.ExprId) {
 				c.check_match(mut code_ast, expr)
 			}
 			c.check_expr(mut code_ast, expr.match_expr)
+			cond_errors := code_ast.errors.len
 			c.check_expr(mut code_ast, expr.cond)
+			if !expr.is_match() && expr.unwrap_ident == '' && code_ast.errors.len == cond_errors {
+				c.check_if_cond(mut code_ast, expr.cond)
+			}
 			if expr.unwrap_ident != '' {
 				c.checker.lexical_push()
 				c.checker.lexical_add(expr.unwrap_ident)
@@ -653,7 +717,11 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr_id ast.ExprId) {
 				for sid in elseif.prelude {
 					c.check_stmt(mut code_ast, sid)
 				}
+				elseif_errors := code_ast.errors.len
 				c.check_expr(mut code_ast, elseif.cond)
+				if !expr.is_match() && code_ast.errors.len == elseif_errors {
+					c.check_if_cond(mut code_ast, elseif.cond)
+				}
 				c.check_stmt(mut code_ast, elseif.body)
 			}
 			c.check_stmt(mut code_ast, expr.else)
@@ -744,6 +812,7 @@ fn (mut c Cat) check_expr(mut code_ast ast.AST, expr_id ast.ExprId) {
 		}
 		ast.MemberExpr {
 			c.check_member_expr(mut code_ast, expr)
+			c.check_call_result_member(mut code_ast, expr)
 			c.check_expr(mut code_ast, expr.left)
 		}
 		ast.GroupExpr {
@@ -1146,6 +1215,27 @@ fn (c &Cat) check_member_expr(mut code_ast ast.AST, expr ast.MemberExpr) {
 		}
 	}
 	c.check_enum_field_access(mut code_ast, expr)
+}
+
+// check_call_result_member checks that the call of `<call>.<ident>` `expr` returns a value.
+fn (mut c Cat) check_call_result_member(mut code_ast ast.AST, expr ast.MemberExpr) {
+	call := code_ast.expr(expr.left)
+	if call !is ast.CallExpr {
+		return
+	}
+	fn_type := c.resolve_call_fn_type(code_ast, call as ast.CallExpr) or { return }
+	if fn_type.return_type.present {
+		return
+	}
+	reported_key := '${expr.pos.input_id}:${expr.pos.index}'
+	if reported_key in c.checker.reported_operands {
+		return
+	}
+	c.checker.reported_operands[reported_key] = true
+	code_ast.errors << w.make_error(.cat, 'can not access `${expr.ident}` since `${c.facts.call_expr_fn_name(code_ast,
+		call as ast.CallExpr)}` does not return a value',
+		pos: expr.pos
+	)
 }
 
 // check_enum_field_access errors when member `expr` accesses a field on an enum type and that field is not declared on the enum.

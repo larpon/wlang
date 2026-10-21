@@ -1,4 +1,4 @@
-run_file failed:
+compilation failed:
 shadow_merged_code_fn.w:10:2: error: shadowing of existing type `add_1` (declared in `<memory>:2:5`) is not allowed
 fn main() {
   add_1 := 3

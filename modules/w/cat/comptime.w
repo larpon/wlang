@@ -356,10 +356,8 @@ fn (c &Cat) comptime_resolve_const_expr_at(code_ast &ast.Ast, expr_id ast.ExprId
 	}
 }
 
-// comptime_rewrite_missing_define_at reads an undefined `@d.<name>` of a `$if` condition as
-// `false` - the host does the same, through the `missing_define` origin its
-// `comptime_define_const` leaves on an `ErrorExpr`. Everywhere else the node stands and a
-// backend reports it.
+// comptime_rewrite_missing_define_at rewrites a missing `@d.*` define `ErrorExpr` at `expr_id`.
+// FIXME: A missing `@d.*` define currently relies on a hack `ErrorExpr` that gets turned into `false`...
 fn (c &Cat) comptime_rewrite_missing_define_at(code_ast &ast.Ast, expr_id ast.ExprId) {
 	if expr_id == ast.c_nothing {
 		return
@@ -367,6 +365,17 @@ fn (c &Cat) comptime_rewrite_missing_define_at(code_ast &ast.Ast, expr_id ast.Ex
 	resolved := code_ast.expr(expr_id)
 	if resolved.kind == .error_expr && resolved.data.err.origin == c_missing_define_error_origin {
 		code_ast.set_expr(expr_id, ct_bool_lit(resolved.pos, false))
+	}
+}
+
+// TODO: is reporting this a waste of CPU cycles?
+fn (c &Cat) check_missing_defines(code_ast &ast.Ast) {
+	n := code_ast.exprs.len
+	for i := ast.ExprId(1); i < n; i++ {
+		e := code_ast.exprs[i]
+		if e.kind == .error_expr && e.data.err.origin == c_missing_define_error_origin {
+			code_ast.errors << w.make_error(.cat, e.data.err.text, pos: e.pos)
+		}
 	}
 }
 

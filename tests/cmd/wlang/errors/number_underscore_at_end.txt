@@ -1,4 +1,4 @@
-run_file failed:
+compilation failed:
 number_underscore_at_end.w:1:6: error: number literal cannot end with "_": "0xff_"
 x := 0xff_
      ~

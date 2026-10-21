@@ -1,4 +1,4 @@
-run_file failed:
+compilation failed:
 cast_overflow_int_under.w:1:6: error: constant `-2147483649` overflows `int`
 a :: int(-2147483649)
      ~~~~~~~~~~~~~~~~

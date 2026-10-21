@@ -203,7 +203,6 @@ const wbc_compile_fail_expected = [
 
 const wbc_run_error_expected = [
 	// Intentional runtime error output tests:
-	'tests/cmd/wlang/errors/assert_non_bool.w',
 	'tests/cmd/wlang/errors/ffi_user_lib_not_found.w',
 	// Parser that exercise invalid W constructs
 	'tests/parser/struct_instance_method_call_as_var.w',

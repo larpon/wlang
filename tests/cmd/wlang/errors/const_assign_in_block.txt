@@ -1,4 +1,4 @@
-run_file failed:
+compilation failed:
 const_assign_in_block.w:5:5: error: cannot assign to constant `b` (declared with `::`)
   {
     b = 2

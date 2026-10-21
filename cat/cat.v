@@ -417,6 +417,13 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 		c.reachable = map[string]bool{}
 	}
 
+	if config.stages.has(.comptime) {
+		c.check_missing_defines(mut code_ast)
+		if code_ast.has_errors() {
+			return
+		}
+	}
+
 	// $if dump_final ? {
 	// 	eprintln('> cat final ${code_ast.type} AST:')
 	// 	code_ast.dump()

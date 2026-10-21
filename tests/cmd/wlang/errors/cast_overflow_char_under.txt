@@ -1,4 +1,4 @@
-run_file failed:
+compilation failed:
 cast_overflow_char_under.w:1:6: error: constant `-1` overflows `char`
 a :: char(-1)
      ~~~~~~~~
