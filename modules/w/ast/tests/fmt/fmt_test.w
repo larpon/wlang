@@ -8,6 +8,12 @@ $load './fmt_test_helpers.w'
 // 	backends: c // TODO: technically no reason to run tests more than once?? For now it adds little extra run time ~4 seconds VM and 0.5 seconds for C
 // }
 
+// NOTE: this file does not live in `<root>/tests/fmt/` since all *.w files in that dir is expected to have a *.txt
+// pair file. `tests/cmd/cmd_wlang_fmt_output_test.v` also expects that.
+// So placing this test in the folder would force us to have exceptions for it in these places
+// This test excercise the formatter *programatically* whereas cmd_wlang_fmt_output_test excercise the CLI interface
+// for the formatter.
+
 c_testdata_dir :: '${@w.modules}/../tests/fmt'
 
 c_wfmt_off_header :: '// w:fmt off'
