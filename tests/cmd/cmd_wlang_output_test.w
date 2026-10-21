@@ -36,6 +36,7 @@ fn run_output_files(w_files []string, w_bin string) []string {
 			panic('${os.file_name(w_file, a)}: failed to read .txt file: ${err.msg()}')
 		}
 
+		// TODO: run on C backend too
 		cmd := '"${w_bin}" run "${w_file}"'@(a)
 		res := os.execute(cmd, a)
 		if res.exit_code != 0 {
