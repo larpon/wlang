@@ -92,3 +92,5 @@ pub fn repeat(c u8, n int, a mem.Allocator) string {
 		len: u32(n)
 	}
 }
+
+$load './similarity.w'
