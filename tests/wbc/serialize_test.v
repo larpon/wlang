@@ -155,6 +155,8 @@ const wbc_save_and_load_ignore = [
 	'tests/common/enum/import_enum_method_caller.w',
 	// imports self-hosted compiler + runs `wlang` on all `tests/errors` files...
 	'tests/errors/errors_test.w',
+	// builds `wlang` and runs it on every `tests/cmd/exit` program
+	'tests/cmd/cmd_wlang_exit_code_test.w',
 ]
 
 const wbc_run_ignore = [

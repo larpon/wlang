@@ -7,8 +7,9 @@ const c_tests_cmd_path = os.real_path(os.join_path(@VMODROOT, 'tests', 'cmd'))
 
 fn test_no_stray_w_files_in_cmd_root() {
 	cmd_dir := c_tests_cmd_path
+	// `_test.w` files are test runners, not programs
 	stray := (os.ls(cmd_dir) or { panic(err) }).filter(it.ends_with('.w')
-		&& os.is_file(os.join_path(cmd_dir, it)))
+		&& !it.ends_with('_test.w') && os.is_file(os.join_path(cmd_dir, it)))
 	assert stray.len == 0, 'stray .w file(s) directly in "tests/cmd/". Move them into tests/cmd/wlang/: ${stray}'
 }
 
