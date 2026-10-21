@@ -2,6 +2,7 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 $import ffi
 $import dl
+$import os
 $import w.types
 $import w.bytecode
 $import encoding.binary
@@ -55,13 +56,26 @@ pub fn (f &FFI) shutdown() {
 	}
 }
 
+c_dl_open_issue_msg :: 'could not open dynamic library'
+
 // user_lib_paths returns a list of paths to places `<lib>` in `$library <lib>` could be found.
+// Paths are allocated via `allocator`.
 fn user_lib_paths(lib string, allocator mem.Allocator) []string {
-	paths := []string{cap: 2, @allocator: allocator}
-	paths << lib
-	if int(lib.len) > 2 && lib.at(0) == u8(46) && lib.at(1) == u8(47) {
-		paths << lib.substr(2, int(lib.len), allocator)
+	paths := []string{cap: 3, @allocator: allocator}
+	if os.is_abs_path(lib) {
+		paths << lib.clone(allocator)
+		return paths
 	}
+	wd := os.getwd(allocator)
+	root := os.dir(@w.modules, allocator)
+	defer {
+		allocator.free(wd.str)
+		allocator.free(root.str)
+	}
+	base := os.base(lib, allocator)
+	paths << os.join_path(wd, lib, allocator)
+	paths << os.join_path(root, base, allocator)
+	paths << base
 	return paths
 }
 
@@ -94,10 +108,19 @@ fn (f &FFI) ensure_lib_access(foreign types.Foreign) ! {
 		}
 		return error('(${@code.file}:${@code.line}) FFI loader could not load system dynamic library "${lib}"'@error)
 	}
+	// NOTE: user library opens on *first* symbol lookup (`open_user_lib`)
+}
+
+// open_user_lib opens the user library `foreign`, if not opened already.
+fn (f &FFI) open_user_lib(foreign types.Foreign) ! {
+	lib := foreign.lib
+	if lib in f.user_libs {
+		return
+	}
 	paths := user_lib_paths(lib, f.allocator)
 	defer {
-		if paths.len > 1 {
-			f.allocator.free(paths[1].str)
+		for _, p in paths {
+			f.allocator.free(p.str)
 		}
 		paths.free()
 	}
@@ -108,15 +131,14 @@ fn (f &FFI) ensure_lib_access(foreign types.Foreign) ! {
 			return
 		}
 	}
-	open_err := dl.dlerror(f.allocator)
-	defer {
-		f.allocator.free(open_err.str)
-	}
-	f.open_user_lib_via_resolver(foreign, foreign.symbol, paths, open_err)!
+	f.open_user_lib_via_resolver(foreign, foreign.symbol, paths, c_dl_open_issue_msg)!
 }
 
 fn (f &FFI) resolve_sym(ffi_sym &bytecode.FFISymbol) !&void {
 	f.ensure_lib_access(ffi_sym.foreign)!
+	if !ffi_sym.foreign.is_system {
+		f.open_user_lib(ffi_sym.foreign)!
+	}
 	lib := ffi_sym.foreign.lib
 	handle := if ffi_sym.foreign.is_system {
 		f.system_libs[lib]
@@ -175,13 +197,11 @@ fn (f &FFI) open_user_lib_via_resolver(foreign types.Foreign, sym_name string, o
 	}
 	h := dl.open(alt, dl.c_rtld_lazy)
 	if h == nil {
-		dl_err := dl.dlerror(f.allocator)
 		new_searched := new_paths.join("', '", f.allocator)
 		defer {
-			f.allocator.free(dl_err.str)
 			f.allocator.free(new_searched.str)
 		}
-		return error('(${@code.file}:${@code.line}) FFI loader could not load "${sym_name}" from ${foreign.lib}: ${dl_err}.\nUsually this is because the library could not be found. The following list of locations was searched: [\'${new_searched}\']'@error)
+		return error('(${@code.file}:${@code.line}) FFI loader could not load "${sym_name}" from ${foreign.lib}: ${c_dl_open_issue_msg}.\nUsually this is because the library could not be found. The following list of locations was searched: [\'${new_searched}\']'@error)
 	}
 	f.user_libs[foreign.lib] = u64(h)
 }
@@ -210,7 +230,7 @@ fn primitive_ffi_type_ref(prim types.Prim) !&void {
 		else { '' }
 	}
 	if symbol == '' {
-		return error('(${@code.file}:${@code.line}) primitive type "${prim}" has no libffi type ref'@error)
+		return error('(${@code.file}:${@code.line}) primitive type "${prim.str().trim_string_left('.')}" has no libffi type ref'@error)
 	}
 	t := ffi.type_ref(symbol)
 	if t == nil {

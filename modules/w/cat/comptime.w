@@ -334,7 +334,7 @@ fn (c &Cat) comptime_resolve_const_expr_at(code_ast &ast.Ast, expr_id ast.ExprId
 		if left.kind != .basic_lit || right.kind != .basic_lit {
 			return
 		}
-		res := c.comptime_eval_lit_infix(code_ast, left, expr.data.infix.operator, right) or { return }
+		res := c.comptime_eval_lit_infix(code_ast, expr.pos, left, expr.data.infix.operator, right) or { return }
 		code_ast.set_expr(expr_id, res)
 		return
 	}
@@ -374,8 +374,8 @@ fn (c &Cat) comptime_rewrite_missing_define_at(code_ast &ast.Ast, expr_id ast.Ex
 c_missing_define_error_origin :: 'cat.comptime.missing_define'
 
 // comptime_eval_lit_infix returns the literal `left <op> right` evaluates to, or `none` when
-// the operation is left to the runtime.
-fn (c &Cat) comptime_eval_lit_infix(code_ast &ast.Ast, left ast.Expr, op token.Token, right ast.Expr) ?ast.Expr {
+// the operation is left to the runtime. Errors are reported at `pos`
+fn (c &Cat) comptime_eval_lit_infix(code_ast &ast.Ast, pos w.Pos, left ast.Expr, op token.Token, right ast.Expr) ?ast.Expr {
 	k := op.kind
 	is_cmp := k == .eq || k == .ne || k == .lt || k == .le || k == .gt || k == .ge
 	if !is_cmp && k != .and && k != .or {
@@ -386,7 +386,7 @@ fn (c &Cat) comptime_eval_lit_infix(code_ast &ast.Ast, left ast.Expr, op token.T
 	if k == .and || k == .or {
 		if lk != .bool || rk != .bool {
 			code_ast.errors << w.make_error(.cat, '`${op.lexeme}` in a `\$if` condition needs `bool` operands, got a ${lk} (`${left.data.lit.value}`) and a ${rk} (`${right.data.lit.value}`)',
-				pos: left.pos
+				pos: pos
 			)
 			return none
 		}
@@ -400,7 +400,7 @@ fn (c &Cat) comptime_eval_lit_infix(code_ast &ast.Ast, left ast.Expr, op token.T
 	numeric := l_num && r_num
 	if !numeric && lk != rk {
 		code_ast.errors << w.make_error(.cat, 'a `\$if` condition can not compare a ${ct_lit_kind_name(lk)} (`${left.data.lit.value}`) to a ${ct_lit_kind_name(rk)} (`${right.data.lit.value}`). NOTE: a missing `-d` define evaluates to `false`. A define may be unset. Check `\$if @d.<define> { ... }`',
-			pos: left.pos
+			pos: pos
 		)
 		return none
 	}
@@ -422,7 +422,7 @@ fn (c &Cat) comptime_eval_lit_infix(code_ast &ast.Ast, left ast.Expr, op token.T
 	}
 	if k != .eq && k != .ne {
 		code_ast.errors << w.make_error(.cat, '${lk}s (`${left.data.lit.value}`, `${right.data.lit.value}`) can not be compared using `${op.lexeme}` in a `\$if` condition',
-			pos: left.pos
+			pos: pos
 		)
 		return none
 	}
@@ -731,6 +731,9 @@ fn (c &Cat) comptime_if_eval_condition(code_ast &ast.Ast, cond ast.ExprId, scope
 	// Resolve `@os.*`, `@arch.*`, `@d.*`, `@code.*`, etc. and evaluate literal subexpressions.
 	c.comptime_rewrite_missing_define_at(code_ast, cond)
 	c.comptime_resolve_const_expr_at(code_ast, cond)
+	if code_ast.has_errors() {
+		return none
+	}
 
 	cond_expr := code_ast.expr(cond)
 	// Bare identifiers in `$if` must resolve to a `::` known constant.

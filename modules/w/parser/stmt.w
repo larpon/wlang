@@ -1275,6 +1275,9 @@ pub fn (p &Parser) fn_decl() ast.StmtId {
 
 	fn_expr_resolved := p.code_ast.expr(fn_expr_id)
 	if fn_expr_resolved.kind != .fn_expr {
+		if fn_expr_resolved.kind == .error_expr {
+			return p.code_ast.make_stmt(ast.Stmt{kind: .error_stmt, pos: fn_expr_resolved.pos})
+		}
 		return p.error_stmt('(${@code.file}:${@code.line}) expected `fn_expr` but got `${fn_expr_resolved.kind}`'@error,
 			pos: start_pos
 		)

@@ -90,7 +90,7 @@ pub fn primary_expr(p &Parser) ast.ExprId {
 			return p.map_init_expr()
 		}
 		else {
-			return p.error_expr('(${@code.file}:${@code.line}) no match for primary expression for Kind.${tok.kind} (${tok.lexeme}).'@error,
+			return p.error_expr('(${@code.file}:${@code.line}) no match for primary expression for Kind${tok.kind} (${tok.lexeme}).'@error,
 				pos: tok.pos
 			)
 		}
@@ -115,7 +115,7 @@ pub fn (p &Parser) expr(bp token.Precedence) ast.ExprId {
 			)
 		}
 
-		return p.error_expr('(${@code.file}:${@code.line}) no (Prefix/NUD) lookup for Kind.${tok.kind} (${tok.lexeme})'@error,
+		return p.error_expr('(${@code.file}:${@code.line}) no (Prefix/NUD) lookup for Kind${tok.kind} (${tok.lexeme})'@error,
 			pos: tok.pos
 		)
 	}

@@ -354,8 +354,9 @@ fn ffi_symbols_equal(x &FFISymbol, y &FFISymbol) bool {
 	return x.name == y.name && x.foreign.symbol == y.foreign.symbol && x.foreign.is_getter == y.foreign.is_getter
 }
 
+// type_name returns `v` name stripped for any leading `.`.
 pub fn (v Value) type_name() string {
-	return '${v.type}'
+	return v.type.str().trim_string_left('.')
 }
 
 // ParamCopy represents "pass-by-value"

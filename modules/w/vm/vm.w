@@ -734,7 +734,7 @@ pub fn (v &VM) execute() !RunResult {
 				}
 			}
 			.code_end, .loop_end {
-				v.runtime_error('(${@code.file}:${@code.line}) unexpected .${instruction} instruction, it should always be patched at compile time'@error)
+				v.runtime_error('(${@code.file}:${@code.line}) unexpected ${instruction} instruction, it should always be patched at compile time'@error)
 				return RunResult.runtime_error
 			}
 			.nil {
@@ -777,7 +777,8 @@ pub fn (v &VM) execute() !RunResult {
 				} else {
 					// Only numbers add here, string building goes through `__str_concat` in W.
 					if !a.is_numeric() || !b.is_numeric() {
-						v.runtime_error('(${@code.file}:${@code.line}) operands must both be numbers, got "${a.literal()} ${instruction} ${b.literal()}" (${a.type_name()} ${instruction} ${b.type_name()})'@error)
+						op := instruction.str().trim_string_left('.')
+						v.runtime_error('(${@code.file}:${@code.line}) operands must both be numbers, got "${a.literal()} ${op} ${b.literal()}" (${a.type_name()} ${op} ${b.type_name()})'@error)
 						return RunResult.runtime_error
 					}
 					match instruction {
