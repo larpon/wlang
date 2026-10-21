@@ -78,7 +78,7 @@ pub struct MapElemTemp {
 	scope_id  string
 }
 
-// ComptimeEval holds the statements a `$if` expression branch runs before its value.
+// ComptimeEval contains statements a `$if` expression branch.
 pub struct ComptimeEval {
 	body []ast.StmtId
 }

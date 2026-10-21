@@ -223,7 +223,7 @@ fn (mut c Cat) add_type_ref(unresolved types.Type, key ScopeKey, mut referenced 
 		}
 		types.OptionType, types.ResultType {
 			c.add_type_ref(base.value_type, key, mut referenced)
-			// an option/result value holds the `IError` of a failed call
+			// an option/result value contains the `IError` of a failed call
 			referenced['${w.c_global_ident}.${w.c_builtin_ierror_ident}'] = true
 			return
 		}

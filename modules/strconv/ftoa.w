@@ -40,7 +40,7 @@ pub struct Uint128 {
 	hi u64
 }
 
-// Mul64 holds the 128-bit product of a 64x64 multiply.
+// Mul64 represents a 128-bit product of a 64x64 multiply.
 pub struct Mul64 {
 	hi u64
 	lo u64

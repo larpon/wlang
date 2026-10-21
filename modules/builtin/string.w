@@ -149,7 +149,7 @@ pub fn (s string) index_u8(c u8) int {
 	return int(u64(p) - u64(s.str))
 }
 
-// contains_u8 returns `true` if `s` holds the byte `c`.
+// contains_u8 returns `true` if `s` contains byte `c`.
 pub fn (s string) contains_u8(c u8) bool {
 	return s.index_u8(c) >= 0
 }

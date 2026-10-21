@@ -1161,7 +1161,7 @@ fn (c &Cat) module_array_str_elems(decl_ast &ast.Ast, scope_id string) []string 
 	return elems
 }
 
-// StrContainerTypes holds the container types `str()` methods are generated for, keyed by receiver ident.
+// StrContainerTypes contains container types generated for `str()` methods. (map keys = receiver ident).
 // NOTE: port: W has no tuples (the host returns the three maps)
 struct StrContainerTypes {
 	maps   #[string]types.TypeId
