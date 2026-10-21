@@ -19,9 +19,6 @@ fn (c &Cat) eval_const_int(code_ast &ast.Ast, expr_id ast.ExprId) ?i64 {
 	}
 	e := code_ast.expr(expr_id)
 	if e.kind == .group || (e.kind == .cast_expr && e.data.group.is_generated) {
-		// `(<expr>)`, and the cast the `$run` fold wraps its literal in. A *written* cast is not
-		// looked through: its type is what the overflow check reads, so `u64(9223372036854775807)`
-		// must not read back as an `int` constant
 		return c.eval_const_int(code_ast, e.data.group.left)
 	}
 	if e.kind == .prefix && e.data.prefix.operator.kind == .dash {

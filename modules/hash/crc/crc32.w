@@ -4,7 +4,7 @@ $import mem
 
 $load './crc32_table.w'
 
-// Polynomials with least significant bit first, which is what the below algorithm expects
+// Polynomials with least significant bit first
 
 // c_poly_ieee is CRC-32/ISO-HDLC, used by ZIP, gzip, PNG and Ethernet
 pub c_poly_ieee :: u32(0xEDB88320)

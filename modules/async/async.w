@@ -275,7 +275,7 @@ pub fn (t Thread.<$T>) id() ThreadId {
 	return ThreadId(u64(t.h))
 }
 
-// VoidThread is what `spawn <call>` evaluates to when the called function returns nothing/void.
+// VoidThread is the handle of a `spawn <call>` if called function returns nothing/void.
 //
 // It is of type `thread` in W source:
 //

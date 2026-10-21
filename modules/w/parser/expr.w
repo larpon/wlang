@@ -2206,8 +2206,6 @@ pub fn comp_time_expr(p &Parser) ast.ExprId {
 
 	// $if in expression position: `x :: $if flag { a } $else { b }`
 	if ident == w.c_keyword_if_ident {
-		// the guard of `cat/comptime_run.w comptime_run_if_conditions`; nothing decrements it,
-		// the compiler is what folds a `$if` expression away
 		p.facts.stats.comptime.if_expr++
 		inner := p.comptime_if_expr(true)
 		return p.code_ast.make_expr(ast.Expr{

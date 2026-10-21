@@ -1,9 +1,5 @@
 // Copyright(C) 2026 Lars Pontoppidan. All rights reserved.
 // Use of this source code is governed by an MIT license file distributed with this software package
-// The declaration set a compile time unit reaches. Port of `cat/comptime_reach.v`.
-// A `$run` call, or a `$if` condition, only needs the top level declarations it actually
-// touches - copying the whole body per evaluation is what made a CAT side `$if` condition
-// runner exhaust the compiler's arena.
 $import w
 $import w.ast
 $import w.types

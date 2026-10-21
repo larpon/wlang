@@ -173,7 +173,7 @@ fn (mut c Cat) check_declared_literals(mut code_ast ast.AST) {
 		} else if expr is ast.MapInitExpr {
 			key_hint, value_hint := ast.map_init_kv_hint(code_ast, expr)
 			for j, kv in expr.kv_exprs {
-				// the first pair is what states the key/value types
+				// first pair determine is key/value types
 				if j == 0 {
 					continue
 				}

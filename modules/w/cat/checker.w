@@ -2101,7 +2101,7 @@ fn (c &Cat) check_declared_literals(code_ast &ast.Ast) {
 		} else if expr.kind == .map_init {
 			kv_hint := ast.map_init_kv_hint(code_ast, expr)
 			for j, kv in expr.data.map_ini.kvs {
-				// the first pair is what states the key/value types
+				// first pair determines key/value types
 				if j == 0 {
 					continue
 				}
