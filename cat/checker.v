@@ -1178,7 +1178,7 @@ fn (c &Cat) check_fn_params_count(mut code_ast ast.AST, expr ast.FnExpr) {
 	if user_params <= w.c_max_fn_parameters {
 		return
 	}
-	code_ast.errors << w.make_error(.cat, 'function `${expr.ident}` declares ${user_params} parameters; the maximum is ${w.c_max_fn_parameters}',
+	code_ast.errors << w.make_error(.cat, 'function `${expr.ident}` declares ${user_params} parameters. Maximum is ${w.c_max_fn_parameters}',
 		pos:     expr.pos
 		details: w.Details{
 			text: 'group related parameters into a struct and pass that instead'
