@@ -633,6 +633,9 @@ $load './expr.w'
 $load './stmt.w'
 $load './fmt.w'
 $load './fmt_cast.w'
+$if @d.dump_ast || @d.dump_program {
+	$load './dump.w'
+}
 
 pub fn is_simple_init_expr(code_ast &Ast, id ExprId) bool {
 	e := code_ast.expr(id)
