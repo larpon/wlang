@@ -8,11 +8,13 @@ import w.ast
 import w.types
 
 struct SpawnTarget {
-	c_name      string // C function to call
-	fn_type     types.FnType
-	param_types []string // C types of arguments (in call order)
-	ret_type    string   // C type of value the call returns (`void` = none)
-	fn_key      string   // W fn key behind `c_name`
+	c_name       string // C function to call
+	fn_type      types.FnType
+	param_types  []string     // C types of arguments (in call order)
+	param_wtypes []types.Type // declared W types of the parameters, `void` for an argument without one
+	by_ref       []bool       // the parameter is a value `array`/`map` passed by reference
+	ret_type     string       // C type of value the call returns (`void` = none)
+	fn_key       string       // W fn key behind `c_name`
 }
 
 fn (mut g Gen) gen_spawn(e ast.CallExpr) string {
@@ -49,7 +51,7 @@ fn (mut g Gen) gen_spawn(e ast.CallExpr) string {
 	// wrapper
 	mut call_args := [c_ctx_var]
 	for i, _ in target.param_types {
-		call_args << 'a->a${i}'
+		call_args << if target.by_ref[i] { '&a->a${i}' } else { 'a->a${i}' }
 	}
 	callee := if by_value { 'a->fn' } else { target.c_name }
 	mut fb := strings.new_builder(256)
@@ -122,41 +124,60 @@ fn (mut g Gen) gen_spawn(e ast.CallExpr) string {
 }
 
 fn (mut g Gen) spawn_target(e ast.CallExpr) ?SpawnTarget {
+	mut wtypes := []types.Type{cap: e.args.len}
+	mut by_ref := []bool{cap: e.args.len}
+	mut c_name := ''
+	mut fn_type := types.FnType{}
+	mut ret_type := c_ty_void
 	key := g.spawn_callee_key(e)
 	if key != '' {
 		fe := g.find_fn(key)?
-		mut param_types := []string{cap: e.args.len}
+		c_name = g.unique_fn_c_name(key)
+		if rt := fe.return_type.get() {
+			ret_type = g.c_type(rt)
+		}
 		for i, _ in e.args {
-			param_types << if i < fe.params.len {
-				g.c_type(g.effective_param_type(fe, i))
-			} else {
-				'${c_ty_void}*'
+			if i >= fe.params.len {
+				wtypes << types.Void{}
+				by_ref << false
+				continue
 			}
+			p := fe.params[i]
+			wtypes << p.type
+			// NOTE: foreign fns and variadics take the type as declared
+			by_ref << (!fe.foreign.present && !p.is_variadic && g.passes_by_ref(p.type))
 		}
-		return SpawnTarget{
-			c_name:      g.unique_fn_c_name(key)
-			fn_key:      key
-			param_types: param_types
-			ret_type:    if rt := fe.return_type.get() { g.c_type(rt) } else { c_ty_void }
+	} else {
+		ft := g.resolve_type(g.infer(e.callee)).unwrap_alias()
+		if ft !is types.FnType {
+			return none
+		}
+		fn_type = ft as types.FnType
+		if rt := fn_type.return_type.get() {
+			ret_type = g.c_type(rt)
+		}
+		for i, _ in e.args {
+			if i >= fn_type.params.len || fn_type.params[i].is_variadic {
+				wtypes << types.Void{}
+				by_ref << false
+				continue
+			}
+			wtypes << fn_type.params[i].type
+			by_ref << g.passes_by_ref(fn_type.params[i].type)
 		}
 	}
-	ft := g.resolve_type(g.infer(e.callee)).unwrap_alias()
-	if ft !is types.FnType {
-		return none
-	}
-	fn_type := ft as types.FnType
 	mut param_types := []string{cap: e.args.len}
-	for i, _ in e.args {
-		param_types << if i < fn_type.params.len {
-			g.c_type(g.promote_ref_param_type(fn_type.params[i].type))
-		} else {
-			'${c_ty_void}*'
-		}
+	for t in wtypes {
+		param_types << if t is types.Void { '${c_ty_void}*' } else { g.c_type(t) }
 	}
 	return SpawnTarget{
-		fn_type:     fn_type
-		param_types: param_types
-		ret_type:    if rt := fn_type.return_type.get() { g.c_type(rt) } else { c_ty_void }
+		c_name:       c_name
+		fn_type:      fn_type
+		param_types:  param_types
+		param_wtypes: wtypes
+		by_ref:       by_ref
+		ret_type:     ret_type
+		fn_key:       key
 	}
 }
 
@@ -171,17 +192,13 @@ fn (mut g Gen) spawn_callee_key(e ast.CallExpr) string {
 	return ''
 }
 
+// spawn_arg returns the C value of argument `i` as the thread's argument struct holds it.
 fn (mut g Gen) spawn_arg(target SpawnTarget, i int, arg ast.ExprId) string {
-	if target.fn_key != '' {
-		if fe := g.find_fn(target.fn_key) {
-			if i < fe.params.len {
-				return g.coerce_arg(arg, g.effective_param_type(fe, i))
-			}
-		}
-	} else if i < target.fn_type.params.len && !target.fn_type.params[i].is_variadic {
-		return g.coerce_arg(arg, g.promote_ref_param_type(target.fn_type.params[i].type))
+	t := target.param_wtypes[i]
+	if t is types.Void {
+		return g.gen_expr(arg)
 	}
-	return g.gen_expr(arg)
+	return g.coerce_arg(arg, t)
 }
 
 fn (mut g Gen) gen_discarded_spawn(mut b strings.Builder, e ast.CallExpr) {

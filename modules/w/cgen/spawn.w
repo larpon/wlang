@@ -6,11 +6,13 @@ $import w.ast
 $import w.types
 
 struct SpawnTarget {
-	c_name      string // C function to call
-	fn_type     types.TypeId
-	param_types []string // C types of arguments (in call order)
-	ret_type    string // C type of value the call returns (`void` = none)
-	fn_key      string // W fn key behind `c_name`
+	c_name       string // C function to call
+	fn_type      types.TypeId
+	param_types  []string // C types of arguments (in call order)
+	param_wtypes []types.TypeId // declared W types of the parameters, `c_tid_nothing` for an argument without one
+	by_ref       []bool // the parameter is a value `array`/`map` passed by reference
+	ret_type     string // C type of value the call returns (`void` = none)
+	fn_key       string // W fn key behind `c_name`
 }
 
 fn (g &Gen) gen_spawn(e ast.Expr) string {
@@ -53,7 +55,7 @@ fn (g &Gen) gen_spawn(e ast.Expr) string {
 	call_args := strings.new_builder(64, al)
 	call_args.write_string(c_ctx_var)
 	for i, _ in target.param_types {
-		call_args.write_string(', a->a${i}')
+		call_args.write_string(if target.by_ref[i] { ', &a->a${i}' } else { ', a->a${i}' })
 	}
 	callee := if by_value { 'a->fn' } else { target.c_name }
 	fb := strings.new_builder(256, al)
@@ -131,49 +133,62 @@ fn (g &Gen) gen_spawn(e ast.Expr) string {
 fn (g &Gen) spawn_target(e ast.Expr) ?SpawnTarget {
 	al := g.allocator
 	ts := g.types_reg
+	n := e.data.call.exprs.len
+	wtypes := []types.TypeId{cap: n, @allocator: al}
+	by_ref := []bool{cap: n, @allocator: al}
+	c_name := ''
+	fn_type := types.c_tid_nothing
+	ret_type := c_ty_void
 	key := g.spawn_callee_key(e)
 	if key != '' {
 		fe := g.find_fn(key) or { return none }
-		param_types := []string{cap: e.data.call.exprs.len, @allocator: al}
+		c_name = g.unique_fn_c_name(key)
+		if fe.data.fn_.return_tid != types.c_tid_nothing {
+			ret_type = g.c_type(fe.data.fn_.return_tid)
+		}
 		for i, _ in e.data.call.exprs {
-			param_types << if i < fe.data.fn_.params.len {
-				g.c_type(g.effective_param_type(fe, i))
-			} else {
-				'${c_ty_void}*'
+			if i >= fe.data.fn_.params.len {
+				wtypes << types.c_tid_nothing
+				by_ref << false
+				continue
 			}
+			p := fe.data.fn_.params[i]
+			wtypes << p.tid
+			// NOTE: foreign fns and variadics take the type as declared
+			by_ref << (fe.data.fn_.foreign_lib == '' && !p.is_variadic && g.passes_by_ref(p.tid))
 		}
-		return SpawnTarget{
-			c_name:      g.unique_fn_c_name(key)
-			fn_key:      key
-			param_types: param_types
-			ret_type:    if fe.data.fn_.return_tid != types.c_tid_nothing {
-				g.c_type(fe.data.fn_.return_tid)
-			} else {
-				c_ty_void
+	} else {
+		ft := ts.unwrap_alias(g.resolve_type(g.infer(e.data.call.left)))
+		frec := ts.get(ft)
+		if frec.kind != .fn_type {
+			return none
+		}
+		fn_type = ft
+		if frec.data.fnt.return_type != types.c_tid_nothing {
+			ret_type = g.c_type(frec.data.fnt.return_type)
+		}
+		for i, _ in e.data.call.exprs {
+			if i >= frec.data.fnt.params.len || frec.data.fnt.params[i].is_variadic {
+				wtypes << types.c_tid_nothing
+				by_ref << false
+				continue
 			}
+			wtypes << frec.data.fnt.params[i].tid
+			by_ref << g.passes_by_ref(frec.data.fnt.params[i].tid)
 		}
 	}
-	ft := ts.unwrap_alias(g.resolve_type(g.infer(e.data.call.left)))
-	frec := ts.get(ft)
-	if frec.kind != .fn_type {
-		return none
-	}
-	param_types := []string{cap: e.data.call.exprs.len, @allocator: al}
-	for i, _ in e.data.call.exprs {
-		param_types << if i < frec.data.fnt.params.len {
-			g.c_type(g.promote_ref_param_type(frec.data.fnt.params[i].tid))
-		} else {
-			'${c_ty_void}*'
-		}
+	param_types := []string{cap: n, @allocator: al}
+	for _, t in wtypes {
+		param_types << if t == types.c_tid_nothing { '${c_ty_void}*'@(al) } else { g.c_type(t) }
 	}
 	return SpawnTarget{
-		fn_type:     ft
-		param_types: param_types
-		ret_type:    if frec.data.fnt.return_type != types.c_tid_nothing {
-			g.c_type(frec.data.fnt.return_type)
-		} else {
-			c_ty_void
-		}
+		c_name:       c_name
+		fn_type:      fn_type
+		param_types:  param_types
+		param_wtypes: wtypes
+		by_ref:       by_ref
+		ret_type:     ret_type
+		fn_key:       key
 	}
 }
 
@@ -188,20 +203,13 @@ fn (g &Gen) spawn_callee_key(e ast.Expr) string {
 	return ''
 }
 
+// spawn_arg returns the C value of argument `i` as the thread's argument struct holds it.
 fn (g &Gen) spawn_arg(target SpawnTarget, i int, arg ast.ExprId) string {
-	if target.fn_key != '' {
-		if fe := g.find_fn(target.fn_key) {
-			if i < fe.data.fn_.params.len {
-				return g.coerce_arg(arg, g.effective_param_type(fe, i))
-			}
-		}
-	} else {
-		frec := g.types_reg.get(target.fn_type)
-		if i < frec.data.fnt.params.len && !frec.data.fnt.params[i].is_variadic {
-			return g.coerce_arg(arg, g.promote_ref_param_type(frec.data.fnt.params[i].tid))
-		}
+	t := target.param_wtypes[i]
+	if t == types.c_tid_nothing {
+		return g.gen_expr(arg)
 	}
-	return g.gen_expr(arg)
+	return g.coerce_arg(arg, t)
 }
 
 fn (g &Gen) gen_discarded_spawn(b &strings.Builder, e ast.Expr) {

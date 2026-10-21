@@ -254,13 +254,18 @@ fn (g &Gen) effective_param_type(fe ast.Expr, i int) types.TypeId {
 	return g.promote_ref_param_type(p.tid)
 }
 
-// promote_ref_param_type returns `t` as a reference when `t` is a value `array`/`map`.
-fn (g &Gen) promote_ref_param_type(t types.TypeId) types.TypeId {
+// passes_by_ref returns `true` if a parameter of type `t` is passed by reference, a value `array`/`map`.
+fn (g &Gen) passes_by_ref(t types.TypeId) bool {
 	ts := g.types_reg
 	rt := g.resolve_type(t)
 	base := ts.get(ts.unwrap_alias(rt))
-	if !ts.is_ref(rt) && (base.kind == .map_type || base.kind == .array) {
-		return ts.ref_up(rt)
+	return !ts.is_ref(rt) && (base.kind == .map_type || base.kind == .array)
+}
+
+// promote_ref_param_type returns `t` as a reference if `t` is a value `array`/`map`.
+fn (g &Gen) promote_ref_param_type(t types.TypeId) types.TypeId {
+	if g.passes_by_ref(t) {
+		return g.types_reg.ref_up(g.resolve_type(t))
 	}
 	return t
 }
