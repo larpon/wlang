@@ -1,6 +1,5 @@
 run_file failed:
 redeclare_type_as_different_variant.w:3:1: error: cannot redefine "Color" in scope "global.main" as Enum; already registered as Struct
 
-
 enum Color {
 ~~~~

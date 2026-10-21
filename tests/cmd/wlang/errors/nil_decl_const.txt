@@ -2,4 +2,3 @@ run_file failed:
 nil_decl_const.w:1:1: error: declaring a variable `nil` without a type is not allowed. Use `var :&<type>: nil` instead
 x :: nil
 ~~~~~~~~
-

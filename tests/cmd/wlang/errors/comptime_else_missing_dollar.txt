@@ -3,4 +3,3 @@ comptime_else_missing_dollar.w:6:5: error: unexpected `else` after `$if` body, d
     println('a')
   } else {
     ~~~~
-

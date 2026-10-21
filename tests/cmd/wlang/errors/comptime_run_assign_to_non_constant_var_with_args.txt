@@ -1,7 +1,5 @@
 run_file failed:
 comptime_run_assign_to_non_constant_var_with_args.w:5:1: error: can not assign compile time value to runtime variable, use `::` for declaring constants
 
-
 result := $run add(1, 2)
 ~~~~~~~~~~~~~~~~~~~~~~~
-

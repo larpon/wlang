@@ -1,7 +1,6 @@
 run_file failed:
 alias_method_shadows_wrapped.w:11:1: error: method `tag` on alias `MyAlias` shadows method `Inner.tag`. Shadowing is not allowed
 
-
 fn (a MyAlias) tag() int {
 ~~
 details:
