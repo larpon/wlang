@@ -90,7 +90,7 @@ c_ct_ns_code :: 'code'
 c_ct_ns_define :: 'd'
 c_ct_ns_w :: 'w'
 
-// c_ct_memory_input is what `@code.file` reports for source that came from a string.
+// c_ct_memory_input used by e,g, `@code.file` and `@code.file_abs` for "raw" source not read from a file
 c_ct_memory_input :: '<memory>'
 
 // comptime_const_expr resolves every `@namespace.ident` compile time constant in `code_ast` to
@@ -178,7 +178,7 @@ fn (c &Cat) comptime_code_const(code_ast &ast.Ast, e ast.Expr, name string) ?ast
 	if name == 'column' {
 		return ct_int_lit(e.pos, c.facts.intern('${e.pos.col}'@(c.allocator)))
 	}
-	if name == 'file' {
+	if name == 'file_abs' {
 		// NOTE: the host reads the input the expression's position names, so a merged module
 		// reports its own file; the port's compiler answered the main input for every one
 		input := c.facts.get_input(e.pos.input_id) or { w.Input{} }
@@ -186,6 +186,13 @@ fn (c &Cat) comptime_code_const(code_ast &ast.Ast, e ast.Expr, name string) ?ast
 			return ct_string_lit(e.pos, c_ct_memory_input)
 		}
 		return ct_string_lit(e.pos, c.facts.intern(os.real_path(input.source, c.facts.allocator)))
+	}
+	if name == 'file' {
+		input := c.facts.get_input(e.pos.input_id) or { w.Input{} }
+		if input.type != .file {
+			return ct_string_lit(e.pos, c_ct_memory_input)
+		}
+		return ct_string_lit(e.pos, c.facts.intern(os.file_name(input.source, c.facts.allocator)))
 	}
 	if name == 'root' {
 		// `@code.root` is the absolute directory of the "main" input file

@@ -142,9 +142,7 @@ pub fn (mut c Cat) comptime_top_level(mut code_ast ast.AST) ! {
 						// .import results in a module AST added to internal `facts.modules`
 						c.comptime_import(mut code_ast, stmt) or {
 							if err.msg() != c_import_errors_reported {
-								code_ast.error('(${@FILE_LINE}) ${err.msg()}',
-									pos: stmt.pos
-								)
+								code_ast.error(err.msg(), pos: stmt.pos)
 							}
 							return
 						}
@@ -1241,7 +1239,7 @@ fn (mut c Cat) comptime_const_expr_at(mut code_ast ast.AST, e ast.CompTimeConstE
 						value: '${e.pos.col}'
 					})
 				}
-				'file' {
+				'file_abs' {
 					file := if input := facts.get_input(e.pos.input_id) {
 						if input.type == .file { os.real_path(input.source) } else { '<memory>' }
 					} else {
@@ -1251,6 +1249,18 @@ fn (mut c Cat) comptime_const_expr_at(mut code_ast ast.AST, e ast.CompTimeConstE
 						pos:   e.pos
 						kind:  .string
 						value: file
+					})
+				}
+				'file' {
+					file_name := if input := facts.get_input(e.pos.input_id) {
+						if input.type == .file { os.file_name(input.source) } else { '<memory>' }
+					} else {
+						'<unknown>'
+					}
+					ast.Expr(ast.BasicLitExpr{
+						pos:   e.pos
+						kind:  .string
+						value: file_name
 					})
 				}
 				'root' {
