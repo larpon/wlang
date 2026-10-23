@@ -637,7 +637,7 @@ pub max :: 100
 
 `pub` goes before `fn`, `struct`, `union`, `enum`, `alias` and `::` / `:=` declarations
 (and after `@[...]` attributes, if any).
-Within a module everything is visible regardless of `pub`.
+Within a module everything is `pub`.
 `pub` only controls access from *other* modules.
 
 Accessing a symbol with no `pub` from another module is a compile error:
