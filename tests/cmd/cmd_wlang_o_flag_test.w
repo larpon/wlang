@@ -1,0 +1,123 @@
+// Copyright(C) 2025-2026 Lars Pontoppidan. All rights reserved.
+// Use of this source code is governed by an MIT license file distributed with this software package
+$import mem
+$import os
+$import w.build
+
+fn work_dir(a mem.Allocator) string {
+	// NOTE: PID to keep VM and C run separate
+	return os.join_path(os.temp_dir(a), 'w_o_flag_test_${os.getpid()}'@(a), a)
+}
+
+fn testsuite_begin() {
+	os.mkdir_all(work_dir(context.temp_allocator), allocator: context.temp_allocator) or { panic(err.msg()) }
+}
+
+fn testsuite_end() {
+	os.rmdir_all(work_dir(context.temp_allocator), context.temp_allocator) or {}
+}
+
+fn write_prog(name string, a mem.Allocator) string {
+	prog := os.join_path(work_dir(a), name, a)
+	os.write_file(prog, 'fn main() {\n\tprintln("hi from -o")\n}\n', a) or { panic(err.msg()) }
+	return prog
+}
+
+fn test_o_c_source_implies_c_backend() {
+	a := context.temp_allocator
+	w_bin := build.w(name: 'w_o_flag_test', allocator: a) or { panic(err.msg()) }
+	prog := write_prog('c_src.w', a)
+	out := os.join_path(work_dir(a), 'c_src.c', a)
+
+	res := os.execute('"${w_bin}" -o "${out}" "${prog}"'@(a), a)
+	assert res.exit_code == 0, 'expected success for -o ${out}, got:\n${res.output}'
+	assert os.is_file(out, a), 'expected C source at ${out}'
+	source := os.read_file(out, a) or { panic(err.msg()) }
+	assert source.contains('#include'), 'expected C source, got:\n${source}'
+
+	res_run := os.execute('"${w_bin}" -o "${out}" run "${prog}"'@(a), a)
+	assert res_run.exit_code != 0, 'expected failure for -o *.c together with run'
+}
+
+fn test_o_c_backend_executable() {
+	a := context.temp_allocator
+	w_bin := build.w(name: 'w_o_flag_test', allocator: a) or { panic(err.msg()) }
+	prog := write_prog('exe.w', a)
+	out := os.join_path(work_dir(a), 'exe', a)
+
+	res := os.execute('"${w_bin}" -b c -o "${out}" "${prog}"'@(a), a)
+	assert res.exit_code == 0, 'expected success for -b c -o ${out}, got:\n${res.output}'
+	assert os.is_executable(out, a), 'expected executable at ${out}'
+	exe_res := os.execute('"${out}"'@(a), a)
+	assert exe_res.exit_code == 0, 'built executable failed:\n${exe_res.output}'
+	assert exe_res.output.contains('hi from -o'), 'unexpected output:\n${exe_res.output}'
+
+	out_run := os.join_path(work_dir(a), 'exe_run', a)
+	res_run := os.execute('"${w_bin}" -b c -o "${out_run}" run "${prog}"'@(a), a)
+	assert res_run.exit_code == 0, 'expected success, got:\n${res_run.output}'
+	assert res_run.output.contains('hi from -o'), 'unexpected output:\n${res_run.output}'
+	assert os.is_executable(out_run, a), 'expected executable to be kept at ${out_run}'
+}
+
+fn test_o_vm_backend_bytecode() {
+	a := context.temp_allocator
+	w_bin := build.w(name: 'w_o_flag_test', allocator: a) or { panic(err.msg()) }
+	prog := write_prog('bc.w', a)
+
+	out_bare := os.join_path(work_dir(a), 'bc_bare', a)
+	res_bare := os.execute('"${w_bin}" -o "${out_bare}" "${prog}"'@(a), a)
+	assert res_bare.exit_code == 0, 'expected success, got:\n${res_bare.output}'
+	assert os.is_executable(out_bare, a), 'expected an executable at ${out_bare}'
+	bare_res := os.execute('"${out_bare}"'@(a), a)
+	assert bare_res.output.contains('hi from -o'), 'unexpected output:\n${bare_res.output}'
+
+	out_wbc := os.join_path(work_dir(a), 'bc_explicit.wbc', a)
+	res_wbc := os.execute('"${w_bin}" -o "${out_wbc}" "${prog}"'@(a), a)
+	assert res_wbc.exit_code == 0, 'expected success, got:\n${res_wbc.output}'
+	assert os.is_file(out_wbc, a), 'expected bytecode at ${out_wbc}'
+	load_res := os.execute('"${w_bin}" -load-bc "${out_wbc}"'@(a), a)
+	assert load_res.exit_code == 0, 'load-bc failed:\n${load_res.output}'
+	assert load_res.output.contains('hi from -o'), 'unexpected output:\n${load_res.output}'
+
+	out_run := os.join_path(work_dir(a), 'bc_run.wbc', a)
+	res_run := os.execute('"${w_bin}" -o "${out_run}" run "${prog}"'@(a), a)
+	assert res_run.exit_code == 0, 'expected success, got:\n${res_run.output}'
+	assert res_run.output.contains('hi from -o'), 'unexpected output:\n${res_run.output}'
+	assert os.is_file(out_run, a), 'expected bytecode to be kept at ${out_run}'
+}
+
+fn test_o_directory_infers_name() {
+	a := context.temp_allocator
+	w_bin := build.w(name: 'w_o_flag_test', allocator: a) or { panic(err.msg()) }
+	prog := write_prog('dir_infer.w', a)
+	out_dir := os.join_path(work_dir(a), 'outdir', a)
+	os.mkdir_all(out_dir, allocator: a) or { panic(err.msg()) }
+	inferred := os.join_path(out_dir, 'dir_infer', a)
+
+	res_bc := os.execute('"${w_bin}" -o "${out_dir}" "${prog}"'@(a), a)
+	assert res_bc.exit_code == 0, 'expected success, got:\n${res_bc.output}'
+	assert os.is_executable(inferred, a), 'expected an executable at ${inferred}'
+
+	res_exe := os.execute('"${w_bin}" -b c -o "${out_dir}${os.c_path_separator}" run "${prog}"'@(a), a)
+	assert res_exe.exit_code == 0, 'expected success, got:\n${res_exe.output}'
+	assert res_exe.output.contains('hi from -o'), 'unexpected output:\n${res_exe.output}'
+	assert os.is_executable(inferred, a), 'expected executable at ${inferred}'
+
+	missing := os.join_path(work_dir(a), 'no_such_dir', a)
+	res_missing := os.execute('"${w_bin}" -o "${missing}${os.c_path_separator}" "${prog}"'@(a), a)
+	assert res_missing.exit_code != 0, 'expected failure for a missing output directory'
+	assert res_missing.output.contains('does not exist'), 'unexpected error:\n${res_missing.output}'
+}
+
+fn test_o_flag_conflicts() {
+	a := context.temp_allocator
+	w_bin := build.w(name: 'w_o_flag_test', allocator: a) or { panic(err.msg()) }
+	prog := write_prog('conflict.w', a)
+	out := os.join_path(work_dir(a), 'conflict.wbc', a)
+
+	res := os.execute('"${w_bin}" -o "${out}" -save-bc "${out}" "${prog}"'@(a), a)
+	assert res.exit_code == 64, 'expected usage error for -o with -save-bc, got:\n${res.output}'
+
+	res_no_input := os.execute('"${w_bin}" -o "${out}"'@(a), a)
+	assert res_no_input.exit_code == 64, 'expected usage error for -o without input, got:\n${res_no_input.output}'
+}
