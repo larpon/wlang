@@ -24,6 +24,10 @@ fn (c &Cat) call_option_result(code_ast &ast.AST, call ast.CallExpr) ?types.Type
 	return none
 }
 
+fn (c &Cat) call_fn_type_unresolved(code_ast &ast.AST, call ast.CallExpr) bool {
+	return call.scope_id != '' && c.resolve_call_fn_type(code_ast, call) == none
+}
+
 // get_call_return_type returns the return type of `call`.
 // TODO: this should have a `ignore_opt_and_res: bool` if needed for other return_type checks.
 fn (c &Cat) get_call_return_type(code_ast &ast.AST, call ast.CallExpr) ?types.Type {
@@ -296,8 +300,13 @@ fn (mut c Cat) mark_passthrough_return(mut code_ast ast.AST, eid ast.ExprId, ret
 	code_ast.set_expr(eid, new_call)
 }
 
+@[params]
+struct CheckOptionResultConfig {
+	defer_unresolved bool
+}
+
 // check_option_result checks that every option/result return value is handled.
-fn (mut c Cat) check_option_result(mut code_ast ast.AST) {
+fn (mut c Cat) check_option_result(mut code_ast ast.AST, config CheckOptionResultConfig) {
 	$if time_cat ? || time_all ? {
 		mut sw := time.new_stopwatch()
 		defer(fn) {
@@ -316,7 +325,7 @@ fn (mut c Cat) check_option_result(mut code_ast ast.AST) {
 				} else if expr.or_block != ast.c_nothing {
 					if c.call_option_result(code_ast, expr) != none {
 						handled[u32(i)] = true
-					} else {
+					} else if !(config.defer_unresolved && c.call_fn_type_unresolved(code_ast, expr)) {
 						code_ast.errors << w.make_error(.cat, '`or { }` can only be used on a call returning an option (`?`) or result (`!`)',
 							pos: expr.pos
 						)
@@ -347,6 +356,9 @@ fn (mut c Cat) check_option_result(mut code_ast ast.AST) {
 						if c.map_type_of(code_ast, cond.left) != none {
 							needs_option_error = false
 						}
+					}
+					if needs_option_error && config.defer_unresolved && cond is ast.CallExpr {
+						needs_option_error = !c.call_fn_type_unresolved(code_ast, cond)
 					}
 					if needs_option_error {
 						code_ast.errors << w.make_error(.cat, '`if ${expr.unwrap_ident} := <expr> { }` requires a call returning an option (`?`)',

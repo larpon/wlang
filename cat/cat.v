@@ -384,7 +384,16 @@ pub fn (mut c Cat) finalize(mut code_ast ast.AST, config FinalizeConfig) ! {
 	}
 
 	if config.stages.has(.option_result) {
-		c.check_option_result(mut code_ast)
+		c.check_option_result(mut code_ast, defer_unresolved: code_ast.type == .module)
+		if code_ast.type == .program {
+			for alias, _ in c.facts.modules {
+				mut mod_ast := c.facts.modules[alias] or { continue }
+				c.check_option_result(mut mod_ast)
+				code_ast.errors << mod_ast.errors
+				mod_ast.errors = []
+				c.facts.modules[alias] = mod_ast
+			}
+		}
 		if code_ast.has_errors() {
 			return
 		}

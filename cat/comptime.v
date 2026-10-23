@@ -345,6 +345,7 @@ fn (mut c Cat) comptime_import_cached(cached PreParsedFile, alias string, module
 		}
 	}
 	facts.key = cached.facts.key
+	facts.code.merge(cached.facts.code)
 	facts.stats.add(cached.facts.stats)
 	facts.solver.merge(cached.facts.solver) or {}
 
