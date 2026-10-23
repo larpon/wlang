@@ -10,7 +10,13 @@ $import w.types
 fn (p &Parser) make_fixed_array_type(size_expr ast.ExprId, value_type types.TypeId) types.TypeId {
 	expr := p.code_ast.expr(size_expr)
 	if expr.kind == .basic_lit && expr.data.lit.lit_kind == .integer {
-		return p.types_reg.add_fixed_array(value_type, expr.data.lit.value.int(), ast.c_nothing)
+		len := expr.data.lit.value.int()
+		if len <= 0 {
+			return p.error_type('fixed array size must be greater than zero, got `${expr.data.lit.value}`'@error,
+				pos: expr.pos
+			)
+		}
+		return p.types_reg.add_fixed_array(value_type, len, ast.c_nothing)
 	}
 	return p.types_reg.add_fixed_array(value_type, -1, size_expr)
 }

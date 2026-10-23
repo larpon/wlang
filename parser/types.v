@@ -11,9 +11,15 @@ import w.token
 fn (mut p Parser) make_fixed_array_type(size_expr ast.ExprId, value_type types.Type) types.Type {
 	expr := p.ast.expr(size_expr)
 	if expr is ast.BasicLitExpr && expr.kind == .integer {
+		len := expr.value.int()
+		if len <= 0 {
+			return p.error_type('fixed array size must be greater than zero, got `${expr.value}`',
+				pos: expr.pos
+			)
+		}
 		return types.FixedArray{
 			value_type: value_type
-			len:        expr.value.int()
+			len:        len
 		}
 	}
 	return types.FixedArray{

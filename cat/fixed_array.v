@@ -310,7 +310,9 @@ fn (c &Cat) resolve_fixed_array_sizes_in_type(code_ast &ast.AST, t types.Type, k
 			mut len := t.len
 			if len < 0 && t.len_expr != 0 {
 				if v := c.eval_const_int(code_ast, ast.ExprId(t.len_expr), key) {
-					len = int(v)
+					if v > 0 {
+						len = int(v)
+					}
 				}
 			}
 			types.Type(types.FixedArray{
@@ -352,7 +354,9 @@ fn (c &Cat) resolve_fixed_array_lens_in_type(code_ast &ast.AST, t types.Type, ke
 			mut len := t.len
 			if len < 0 && t.len_expr != 0 {
 				if v := c.eval_const_int(code_ast, ast.ExprId(t.len_expr), key) {
-					len = int(v)
+					if v > 0 {
+						len = int(v)
+					}
 				}
 			}
 			types.Type(types.FixedArray{
@@ -390,13 +394,13 @@ fn (mut c Cat) check_fixed_array_lengths(mut code_ast ast.AST) {
 	for i in 1 .. code_ast.stmts.len {
 		stmt := code_ast.stmts[i]
 		if stmt is ast.DeclStmt {
-			if has_unresolved_fixed_len(stmt.type_hint) {
-				c.error_fixed_array_len(mut code_ast, stmt.pos, mut reported)
+			if len_expr := unresolved_fixed_len_expr(stmt.type_hint) {
+				c.error_fixed_array_len(mut code_ast, stmt.pos, len_expr, mut reported)
 			}
 		} else if stmt is ast.UnionOrStructDeclStmt {
 			for field in stmt.fields {
-				if has_unresolved_fixed_len(field.type) {
-					c.error_fixed_array_len(mut code_ast, field.pos, mut reported)
+				if len_expr := unresolved_fixed_len_expr(field.type) {
+					c.error_fixed_array_len(mut code_ast, field.pos, len_expr, mut reported)
 				}
 			}
 		}
@@ -404,23 +408,34 @@ fn (mut c Cat) check_fixed_array_lengths(mut code_ast ast.AST) {
 	for i in 1 .. code_ast.exprs.len {
 		expr := code_ast.exprs[i]
 		if expr is ast.ArrayInitExpr {
-			if expr.is_fixed && has_unresolved_fixed_len(expr.type) {
+			if !expr.is_fixed {
+				continue
+			}
+			if len_expr := unresolved_fixed_len_expr(expr.type) {
 				if expr.pos.line == 0 && reported.len > 0 {
 					continue // a generated init of a declaration that is reported above
 				}
-				c.error_fixed_array_len(mut code_ast, expr.pos, mut reported)
+				c.error_fixed_array_len(mut code_ast, expr.pos, len_expr, mut reported)
 			}
 		}
 	}
 }
 
-// error_fixed_array_len reports an unresolved fixed-size array length at `pos` (once per line).
-fn (mut c Cat) error_fixed_array_len(mut code_ast ast.AST, pos w.Pos, mut reported map[string]bool) {
+// error_fixed_array_len reports the unresolved fixed-size array length `len_expr` at `pos` (once per line).
+fn (mut c Cat) error_fixed_array_len(mut code_ast ast.AST, pos w.Pos, len_expr u32, mut reported map[string]bool) {
 	key := '${pos.input_id}:${pos.line}'
 	if key in reported {
 		return
 	}
 	reported[key] = true
+	if len_expr != 0 {
+		if v := c.eval_const_int(code_ast, ast.ExprId(len_expr), ScopeKey.from_id(code_ast.scope_id)) {
+			code_ast.errors << w.make_error(.cat, 'fixed array size must be greater than zero, got `${v}`',
+				pos: pos
+			)
+			return
+		}
+	}
 	code_ast.errors << w.make_error(.cat, 'fixed-size array length is not a compile time constant',
 		pos:     pos
 		details: w.Details{
@@ -429,13 +444,26 @@ fn (mut c Cat) error_fixed_array_len(mut code_ast ast.AST, pos w.Pos, mut report
 	)
 }
 
-// has_unresolved_fixed_len returns `true` if `t` contain a fixed-size array with unresolved length.
-fn has_unresolved_fixed_len(t types.Type) bool {
+// unresolved_fixed_len_expr returns the length expression of the first fixed-size array in `t` with an unresolved
+// length, or `none` if every length in `t` is resolved.
+fn unresolved_fixed_len_expr(t types.Type) ?u32 {
 	return match t {
-		types.FixedArray { t.len < 0 || has_unresolved_fixed_len(t.value_type) }
-		types.Array { has_unresolved_fixed_len(t.value_type) }
-		types.Alias { has_unresolved_fixed_len(t.target_type) }
-		else { false }
+		types.FixedArray {
+			if t.len < 0 {
+				t.len_expr
+			} else {
+				unresolved_fixed_len_expr(t.value_type)
+			}
+		}
+		types.Array {
+			unresolved_fixed_len_expr(t.value_type)
+		}
+		types.Alias {
+			unresolved_fixed_len_expr(t.target_type)
+		}
+		else {
+			none
+		}
 	}
 }
 

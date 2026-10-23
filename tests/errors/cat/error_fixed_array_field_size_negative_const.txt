@@ -1,0 +1,4 @@
+error_fixed_array_field_size_negative_const.w:4:2: error: fixed array size must be greater than zero, got `-1`
+struct Sized {
+  f [c_n]int
+  ~

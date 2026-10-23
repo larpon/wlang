@@ -1,0 +1,4 @@
+error_fixed_array_size_zero_const.w:4:7: error: fixed array size must be greater than zero, got `0`
+fn main() {
+  a := [c_n]int{}
+       ~

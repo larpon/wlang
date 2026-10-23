@@ -177,7 +177,7 @@ fn (c &Cat) resolved_fixed_array_len(code_ast &ast.Ast, rec types.TypeRec) int {
 	}
 	if rec.data.fa.len_expr != ast.c_nothing {
 		if v := c.eval_const_int(code_ast, rec.data.fa.len_expr) {
-			if v >= 0 {
+			if v > 0 {
 				return int(v)
 			}
 		}
@@ -508,13 +508,13 @@ fn (c &Cat) check_fixed_array_lengths(code_ast &ast.Ast) {
 	for i := 1; i < code_ast.stmts.len; i++ {
 		st := code_ast.stmts[i]
 		if st.kind == .decl {
-			if c.has_unresolved_fixed_len(st.data.decl.type_hint_tid) {
-				c.error_fixed_array_len(code_ast, st.pos, reported)
+			if len_expr := c.unresolved_fixed_len_expr(st.data.decl.type_hint_tid) {
+				c.error_fixed_array_len(code_ast, st.pos, len_expr, reported)
 			}
 		} else if st.kind == .struct_decl {
 			for _, field in st.data.struct_decl.struct_fields {
-				if c.has_unresolved_fixed_len(field.tid) {
-					c.error_fixed_array_len(code_ast, field.pos, reported)
+				if len_expr := c.unresolved_fixed_len_expr(field.tid) {
+					c.error_fixed_array_len(code_ast, field.pos, len_expr, reported)
 				}
 			}
 		}
@@ -522,22 +522,34 @@ fn (c &Cat) check_fixed_array_lengths(code_ast &ast.Ast) {
 	for i := 1; i < code_ast.exprs.len; i++ {
 		expr := code_ast.exprs[i]
 		if expr.kind == .array_init {
-			if expr.data.array_ini.is_fixed && c.has_unresolved_fixed_len(expr.data.array_ini.tid) {
+			if !expr.data.array_ini.is_fixed {
+				continue
+			}
+			if len_expr := c.unresolved_fixed_len_expr(expr.data.array_ini.tid) {
 				if expr.pos.line == 0 && reported.len > 0 {
 					continue // a generated init of a declaration that is reported above
 				}
-				c.error_fixed_array_len(code_ast, expr.pos, reported)
+				c.error_fixed_array_len(code_ast, expr.pos, len_expr, reported)
 			}
 		}
 	}
 }
 
-fn (c &Cat) error_fixed_array_len(code_ast &ast.Ast, pos w.Pos, reported #[string]bool) {
+// error_fixed_array_len reports the unresolved fixed-size array length `len_expr` at `pos` (once per line).
+fn (c &Cat) error_fixed_array_len(code_ast &ast.Ast, pos w.Pos, len_expr ast.ExprId, reported #[string]bool) {
 	key := c.facts.intern('${int(pos.input_id)}:${pos.line}'@(c.allocator))
 	if key in reported {
 		return
 	}
 	reported[key] = true
+	if len_expr != ast.c_nothing {
+		if v := c.eval_const_int(code_ast, len_expr) {
+			code_ast.errors << w.make_error(.cat, 'fixed array size must be greater than zero, got `${v}`',
+				pos: pos
+			)
+			return
+		}
+	}
 	code_ast.errors << w.make_error(.cat, 'fixed-size array length is not a compile time constant',
 		pos:     pos
 		details: w.Details{
@@ -546,18 +558,24 @@ fn (c &Cat) error_fixed_array_len(code_ast &ast.Ast, pos w.Pos, reported #[strin
 	)
 }
 
-// has_unresolved_fixed_len returns `true` if `t` contain a fixed-size array with unresolved length.
-fn (c &Cat) has_unresolved_fixed_len(t types.TypeId) bool {
+// unresolved_fixed_len_expr returns the length expression of the first fixed-size array in `t` with an unresolved
+// length, or `none` if every length in `t` is resolved.
+fn (c &Cat) unresolved_fixed_len_expr(t types.TypeId) ?ast.ExprId {
 	if t <= 0 {
-		return false
+		return none
 	}
 	rec := c.types_reg.get(t)
-	return match rec.kind {
-		.fixed_array { rec.data.fa.len < 0 || c.has_unresolved_fixed_len(rec.data.fa.value_type) }
-		.array { c.has_unresolved_fixed_len(rec.data.wrap.value_type) }
-		.alias_type { c.has_unresolved_fixed_len(rec.data.al.value_type) }
-		else { false }
+	if rec.kind == .fixed_array {
+		if rec.data.fa.len < 0 {
+			return rec.data.fa.len_expr
+		}
+		return c.unresolved_fixed_len_expr(rec.data.fa.value_type)!
+	} else if rec.kind == .array {
+		return c.unresolved_fixed_len_expr(rec.data.wrap.value_type)!
+	} else if rec.kind == .alias_type {
+		return c.unresolved_fixed_len_expr(rec.data.al.value_type)!
 	}
+	return none
 }
 
 // check_fixed_array_index_bounds reports a CAT error for constant out-of-bounds access.
