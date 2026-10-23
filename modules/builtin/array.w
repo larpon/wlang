@@ -142,19 +142,30 @@ fn (a &array) __push(val &void) {
 // NOTE: Used as desugar call in CAT for `arr[i] = val`.
 // TODO: should not be public
 fn (a &array) __set(i int, val &void) {
-	if i < 0 || i >= a.len {
-		// TODO: hide behind no-bounds-check
-		panic('array.__set: index out of range')
+	$if !@d.no_bounds_checking {
+		if i < 0 || i >= a.len {
+			panic('array.__set: index out of range')
+		}
 	}
 	__array_set_unsafe(a, i, val)
+}
+
+// __fixed_index returns `i` if it is an index of a `[len]T`, it panics otherwise.
+// NOTE: Used as desugar call in CAT for `f[i]` of a fixed array `f` (`rewrite_fixed_array_indexes`).
+fn __fixed_index(i i64, len i64) i64 {
+	if i < 0 || i >= len {
+		panic('fixed array index ${i} out of range 0..${len}')
+	}
+	return i
 }
 
 // insert inserts a value in the array at index `i` and increases
 // the index of subsequent elements by 1.
 pub fn (a &array) insert(i int, val &void) {
-	if i < 0 || i > a.len {
-		// TODO: hide behind no-bounds-check
-		panic('array.insert: index out of range')
+	$if !@d.no_bounds_checking {
+		if i < 0 || i > a.len {
+			panic('array.insert: index out of range')
+		}
 	}
 	__array_ensure_cap(a, a.len + 1)
 	if i < a.len {
@@ -166,9 +177,10 @@ pub fn (a &array) insert(i int, val &void) {
 
 // delete removes the element at index `i` and shifts subsequent elements left.
 pub fn (a &array) delete(i int) {
-	if i < 0 || i >= a.len {
-		// TODO: hide behind no-bounds-check
-		panic('array.delete: index out of range')
+	$if !@d.no_bounds_checking {
+		if i < 0 || i >= a.len {
+			panic('array.delete: index out of range')
+		}
 	}
 	if i < a.len - 1 {
 		mem.memmove(__array_get_unsafe(a, i), __array_get_unsafe(a, i + 1), isize(a.len - i - 1) * isize(a.elem_size))
@@ -178,9 +190,10 @@ pub fn (a &array) delete(i int) {
 
 // delete_many removes `size` elements starting at index `i` and shifts subsequent elements left.
 pub fn (a &array) delete_many(i int, size int) {
-	if i < 0 || size < 0 || i + size > a.len {
-		// TODO: hide behind no-bounds-check
-		panic('array.delete_many: index out of range')
+	$if !@d.no_bounds_checking {
+		if i < 0 || size < 0 || i + size > a.len {
+			panic('array.delete_many: index out of range')
+		}
 	}
 	if i + size < a.len {
 		mem.memmove(__array_get_unsafe(a, i), __array_get_unsafe(a, i + size), isize(a.len - i - size) * isize(a.elem_size))
@@ -190,9 +203,10 @@ pub fn (a &array) delete_many(i int, size int) {
 
 // pop removes and returns the last element of the array.
 pub fn (a &array) pop() &void {
-	if a.len == 0 {
-		// TODO: hide behind no-bounds-check
-		panic('array.pop: array is empty')
+	$if !@d.no_bounds_checking {
+		if a.len == 0 {
+			panic('array.pop: array is empty')
+		}
 	}
 	a.len = a.len - 1
 	return __array_get_unsafe(a, a.len)
@@ -259,9 +273,10 @@ pub fn (a &array) clone(al mem.Allocator) array {
 // TODO: make sure it is never mutated via `<<`/`insert` or `free()` ...
 // NOTE: needs compiler/CAT help for typing the return `[]T` (`cat/infer.v`) not as `array`...
 pub fn (a &array) slice_view(from int, to int) array {
-	if from < 0 || to < from || to > a.len {
-		// TODO: hide behind no-bounds-check
-		panic('array.slice_view: index out of range')
+	$if !@d.no_bounds_checking {
+		if from < 0 || to < from || to > a.len {
+			panic('array.slice_view: index out of range')
+		}
 	}
 	return array{
 		data:      if to > from { __array_get_unsafe(a, from) } else { nil }

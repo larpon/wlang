@@ -68,6 +68,7 @@ mut:
 	arch             string
 	comptime_backend string
 	prod             bool
+	no_bounds        bool
 	version          bool
 }
 
@@ -87,6 +88,7 @@ const c_flags = [
 	cli.Flag{'comptime-backend', '', .value, 'backend running `\$run` code, `vm` or `c`'},
 	cli.Flag{'prod', '', .toggle, 'optimized build without asserts'},
 	cli.Flag{'backtrace', '', .toggle, 'print a backtrace on panics and failed asserts'},
+	cli.Flag{'no-bounds-checking', '', .toggle, 'build without array, fixed array and other bounds checks'},
 	cli.Flag{'dump', '', .toggle, 'dump the compiled bytecode'},
 	cli.Flag{'no-parallel', '', .toggle, 'compile without threads'},
 	cli.Flag{'save-bc', '', .value, 'save the compiled bytecode to the path'},
@@ -111,6 +113,7 @@ fn (mut o Options) set(name string, value string) {
 		'comptime-backend' { o.comptime_backend = value }
 		'prod' { o.prod = true }
 		'backtrace' { o.backtrace = true }
+		'no-bounds-checking' { o.no_bounds = true }
 		'dump' { o.dump = true }
 		'no-parallel' { o.no_parallel = true }
 		'save-bc' { o.save_bc = value }
@@ -252,6 +255,9 @@ fn main() {
 	mut defines := parse_defines(opt.define)
 	if opt.backtrace {
 		defines[w.c_backtrace_define] = 'true'
+	}
+	if opt.no_bounds {
+		defines[w.c_no_bounds_checking_define] = 'true'
 	}
 	if opt.os != '' {
 		if opt.os !in cgen.target_oses {

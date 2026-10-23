@@ -1371,13 +1371,24 @@ fn (mut c Compiler) index_expr(expr ast.IndexExpr) {
 		// `&[]T` through the pointer
 		c.emit_op_short(.load, base_rt.elem)
 	}
+	checked := c.bounds_checking()
+	if through_array && !checked {
+		array_tid := if base_rt.kind == .ptr { base_rt.elem } else { base_tid }
+		data_tid := c.emit_field_addr(array_tid, w.c_array_data_field, expr.pos)
+		c.emit_op_short(.load, data_tid)
+	}
 	c.expr(expr.index)
-	if through_array {
+	if through_array && checked {
 		c.emit_op_short(.array_index, elem)
 	} else {
 		c.emit_op_u32(.elem, c.elem_stride(elem))
 	}
 	c.emit_op_short(.load, elem)
+}
+
+// bounds_checking returns `true` unless the build has `-no-bounds-checking`.
+fn (mut c Compiler) bounds_checking() bool {
+	return !c.facts().env.has_define(w.c_no_bounds_checking_define)
 }
 
 fn (mut c Compiler) compile_top_level_fn(code_ast &ast.AST, value ast.ExprId) {

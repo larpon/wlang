@@ -90,50 +90,59 @@ pub fn (a &Ast) make_stmt(s Stmt) StmtId {
 }
 
 pub fn (a &Ast) expr(id ExprId) Expr {
-	if id >= a.exprs.len {
-		panic('Ast.expr: ExprId out of range')
+	$if !@d.no_bounds_checking {
+		if id >= a.exprs.len {
+			panic('Ast.expr: ExprId out of range')
+		}
 	}
 	return a.exprs[id]
 }
 
 pub fn (a &Ast) stmt(id StmtId) Stmt {
-	if id >= a.stmts.len {
-		panic('Ast.stmt: StmtId out of range')
+	$if !@d.no_bounds_checking {
+		if id >= a.stmts.len {
+			panic('Ast.stmt: StmtId out of range')
+		}
 	}
 	return a.stmts[id]
 }
 
 // expr_kind returns the kind of expression `id` without copying the node.
 pub fn (a &Ast) expr_kind(id ExprId) ExprKind {
-	if id >= a.exprs.len {
-		// TODO: hide behind no-bounds-check
-		panic('Ast.expr_kind: ExprId out of range')
+	$if !@d.no_bounds_checking {
+		if id >= a.exprs.len {
+			panic('Ast.expr_kind: ExprId out of range')
+		}
 	}
 	return a.exprs[id].kind
 }
 
 // stmt_kind returns the kind of statement `id` without copying the node.
 pub fn (a &Ast) stmt_kind(id StmtId) StmtKind {
-	if id >= a.stmts.len {
-		// TODO: hide behind no-bounds-check
-		panic('Ast.stmt_kind: StmtId out of range')
+	$if !@d.no_bounds_checking {
+		if id >= a.stmts.len {
+			panic('Ast.stmt_kind: StmtId out of range')
+		}
 	}
 	return a.stmts[id].kind
 }
 
 // expr_ref returns a reference to expression `id`, valid until the next node is added.
 pub fn (a &Ast) expr_ref(id ExprId) &Expr {
-	if id >= a.exprs.len {
-		// TODO: hide behind no-bounds-check
-		panic('Ast.expr_ref: ExprId out of range')
+	$if !@d.no_bounds_checking {
+		if id >= a.exprs.len {
+			panic('Ast.expr_ref: ExprId out of range')
+		}
 	}
 	return &a.exprs[id]
 }
 
 // stmt_ref returns a reference to statement `id`, valid until the next node is added.
 pub fn (a &Ast) stmt_ref(id StmtId) &Stmt {
-	if id >= a.stmts.len {
-		panic('Ast.stmt_ref: StmtId out of range')
+	$if !@d.no_bounds_checking {
+		if id >= a.stmts.len {
+			panic('Ast.stmt_ref: StmtId out of range')
+		}
 	}
 	return &a.stmts[id]
 }

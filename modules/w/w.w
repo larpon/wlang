@@ -20,6 +20,7 @@ pub c_program_args_fn_ident :: '__program_args' // builtin fn the CAT sets to re
 pub c_target_os_define :: '__w_os' // `-d` key containing value of `-os <target>`
 pub c_target_arch_define :: '__w_arch' // `-d` key containing value of `-arch <target>`
 pub c_backtrace_define :: '__w_backtrace' // `-d` key set by `-backtrace`
+pub c_no_bounds_checking_define :: 'no_bounds_checking' // `-d` key set by `-no-bounds-checking`
 pub c_assert_failed_fn :: '__assert_failed' // builtin fn handling failed `assert`s (`cat/assert.v`)
 pub c_print_backtrace_fn :: 'w_print_backtrace' // C (`cgen`) / VM (intercepted) fn for printing call stack
 pub c_os_linux :: 'linux' // `@os.linux`, `-os linux`
@@ -293,6 +294,7 @@ pub c_allocator_field :: c_at_allocator_key // `context.@allocator` field ident
 pub c_spread_init_key :: '...' // `T{...src, f: v}` struct init spread
 
 pub c_builtin_heap_alloc_fn :: '__heap_alloc' // builtin for allocating a type on the heap (`&T{...}`)
+pub c_builtin_fixed_index_fn :: '__fixed_index' // builtin checking a fixed array index (`cat/fixed_array.w`)
 
 pub c_array_init_key :: 'init'
 pub c_array_cap_field :: 'cap'

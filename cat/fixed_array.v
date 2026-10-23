@@ -467,15 +467,15 @@ fn unresolved_fixed_len_expr(t types.Type) ?u32 {
 	}
 }
 
-// check_fixed_array_index_bounds reports a CAT error for constant out-of-bounds access.
-pub fn (c &Cat) check_fixed_array_index_bounds(mut code_ast ast.AST, expr ast.IndexExpr) {
+// indexed_fixed_array returns the `[N]T` (also through a `&[N]T`) `expr` indexes and the scope of its left side.
+fn (c &Cat) indexed_fixed_array(code_ast &ast.AST, expr ast.IndexExpr) ?(types.FixedArray, ScopeKey) {
 	left_expr := code_ast.expr(expr.left)
 	key := if left_expr is ast.IdentExpr {
 		ScopeKey.from_id(left_expr.scope_id)
 	} else {
 		ScopeKey.from_id(code_ast.scope_id)
 	}
-	left_type := c.infer_type_from_expr(code_ast, key, left_expr) or { return }
+	left_type := c.infer_type_from_expr(code_ast, key, left_expr) or { return none }
 	resolved := c.facts.resolve_type(left_type, key, ptr: false, alias: true)
 	fa := if resolved is types.FixedArray {
 		resolved
@@ -484,20 +484,67 @@ pub fn (c &Cat) check_fixed_array_index_bounds(mut code_ast ast.AST, expr ast.In
 		if inner is types.FixedArray {
 			inner
 		} else {
-			return
+			return none
 		}
 	} else {
-		return
+		return none
 	}
 	if fa.len < 0 {
-		return
+		return none
 	}
+	return fa, key
+}
+
+// check_fixed_array_index_bounds reports a CAT error for constant out-of-bounds access.
+pub fn (c &Cat) check_fixed_array_index_bounds(mut code_ast ast.AST, expr ast.IndexExpr) {
+	fa, key := c.indexed_fixed_array(code_ast, expr) or { return }
 	idx := c.eval_const_int(code_ast, expr.index, key) or { return }
 	if idx < 0 || idx >= fa.len {
 		code_ast.errors << w.make_error(.cat, 'fixed-size array index ${idx} out of bounds for `${fa.ident()}`',
 			pos: expr.pos
 		)
 	}
+}
+
+// rewrite_fixed_array_indexes rewrites `f[i]` of a `[N]T` (or `&[N]T`) with a non constant `i` into
+// `f[__fixed_index(i64(i), N)]`, which panics if `i` is out of range. A constant `i` is checked by the checker.
+fn (mut c Cat) rewrite_fixed_array_indexes(mut code_ast ast.AST) {
+	if c.facts.env.has_define(w.c_no_bounds_checking_define) {
+		return
+	}
+	n := code_ast.exprs.len
+	for i := 1; i < n; i++ {
+		expr := code_ast.exprs[i]
+		if expr !is ast.IndexExpr {
+			continue
+		}
+		idx := expr as ast.IndexExpr
+		if idx.or_block != ast.c_nothing || c.is_fixed_index_call(code_ast, idx.index) {
+			continue
+		}
+		fa, key := c.indexed_fixed_array(code_ast, idx) or { continue }
+		if _ := c.eval_const_int(code_ast, idx.index, key) {
+			continue
+		}
+		i64_index := ast_cast(mut code_ast, types.primitive(.i64), idx.index, idx.pos)
+		len_lit := ast_literal(mut code_ast, .integer, '${fa.len}', idx.pos)
+		mut checked := idx
+		checked.index = ast_fn_call(mut code_ast, w.c_builtin_fixed_index_fn, [
+			i64_index,
+			len_lit,
+		], key.id(), idx.pos)
+		code_ast.set_expr(ast.ExprId(u32(i)), checked)
+	}
+}
+
+// is_fixed_index_call returns `true` if `id` is a `__fixed_index(...)` call (`rewrite_fixed_array_indexes`).
+fn (c &Cat) is_fixed_index_call(code_ast &ast.AST, id ast.ExprId) bool {
+	call := code_ast.expr(id)
+	if call is ast.CallExpr {
+		callee := code_ast.expr(call.callee)
+		return callee is ast.IdentExpr && callee.value == w.c_builtin_fixed_index_fn
+	}
+	return false
 }
 
 // eval_const_int evaluates a compile-time integer-valued expression in `code_ast`.

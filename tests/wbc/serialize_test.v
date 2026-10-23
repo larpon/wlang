@@ -230,6 +230,10 @@ const wbc_compile_defines = {
 	'tests/leak/leak_sdl_gameplay.w':                {
 		'auto_quit': '0.2'
 	}
+	// `\$test { w_flags: -no-bounds-checking }`:
+	'tests/common/no_bounds_checking_test.w':        {
+		'no_bounds_checking': 'true'
+	}
 	'examples/sdl/sdl_demoscene.w':                  {
 		'auto_quit': '0.2'
 	}

@@ -71,10 +71,11 @@ struct Options {
 	arch             string
 	comptime_backend string
 	prod             bool
+	no_bounds        bool
 	version          bool
 }
 
-c_flags :: [19]cli.Flag{
+c_flags :: [20]cli.Flag{
 	cli.Flag{name: 'help', short: 'h', kind: .toggle, help: 'show this help'},
 	cli.Flag{name: 'version', short: 'v', kind: .toggle, help: 'show the version'},
 	cli.Flag{name: 'interpret', short: 'e', kind: .toggle, help: 'the input is W code, not a file'},
@@ -90,6 +91,7 @@ c_flags :: [19]cli.Flag{
 	cli.Flag{name: 'comptime-backend', short: '', kind: .value, help: 'backend running `\$run` code, `vm` or `c`'},
 	cli.Flag{name: 'prod', short: '', kind: .toggle, help: 'optimized build without asserts'},
 	cli.Flag{name: 'backtrace', short: '', kind: .toggle, help: 'print a backtrace on panics and failed asserts'},
+	cli.Flag{name: 'no-bounds-checking', short: '', kind: .toggle, help: 'build without array, fixed array and other bounds checks'},
 	cli.Flag{name: 'dump', short: '', kind: .toggle, help: 'dump the compiled bytecode'},
 	cli.Flag{name: 'no-parallel', short: '', kind: .toggle, help: 'compile without threads'},
 	cli.Flag{name: 'save-bc', short: '', kind: .value, help: 'save the compiled bytecode to the path'},
@@ -128,6 +130,8 @@ fn (o &Options) set(name string, value string) {
 		o.prod = true
 	} else if name == 'backtrace' {
 		o.backtrace = true
+	} else if name == 'no-bounds-checking' {
+		o.no_bounds = true
 	} else if name == 'dump' {
 		o.dump = true
 	} else if name == 'no-parallel' {
@@ -330,6 +334,9 @@ fn main() {
 	defines := parse_defines(opt.define, al)
 	if opt.backtrace {
 		defines[w.c_backtrace_define] = 'true'
+	}
+	if opt.no_bounds {
+		defines[w.c_no_bounds_checking_define] = 'true'
 	}
 	if opt.os != '' {
 		names := []string{cap: cgen.target_oses.len, @allocator: al}

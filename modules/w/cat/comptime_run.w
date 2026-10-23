@@ -356,6 +356,7 @@ fn (c &Cat) comptime_rewrite_passes(code_ast &ast.Ast) {
 	c.rewrite_state.is_comptime_compile = true
 	c.rewrite_enum_value_exprs(code_ast)
 	c.rewrite_index_or_exprs(code_ast)
+	c.rewrite_fixed_array_indexes(code_ast)
 	c.rewrite_in_array_exprs(code_ast)
 	c.rewrite_alias_calls(code_ast)
 	c.rewrite_option_result_returns(code_ast)

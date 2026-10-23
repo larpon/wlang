@@ -2463,6 +2463,7 @@ fn (c &Cat) rewrite_ast_passes(code_ast &ast.Ast) {
 
 	// OPTIMIZE: it must be possible to join some of these passes so only one loop is needed...
 	c.rewrite_index_or_exprs(code_ast)
+	c.rewrite_fixed_array_indexes(code_ast)
 	c.rewrite_in_array_exprs(code_ast)
 	c.rewrite_enum_value_exprs(code_ast)
 	c.rewrite_alias_calls(code_ast)

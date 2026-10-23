@@ -19,6 +19,7 @@ pub const c_program_args_fn_ident = '__program_args' // builtin fn the CAT sets 
 pub const c_target_os_define = '__w_os' // `-d` key containing value of `-os <target>`
 pub const c_target_arch_define = '__w_arch' // `-d` key containing value of `-arch <target>`
 pub const c_backtrace_define = '__w_backtrace' // `-d` key set by `-backtrace`
+pub const c_no_bounds_checking_define = 'no_bounds_checking' // `-d` key set by `-no-bounds-checking`
 pub const c_assert_failed_fn = '__assert_failed' // builtin fn handling failed `assert`s (`cat/assert.v`)
 pub const c_print_backtrace_fn = 'w_print_backtrace' // C (`cgen`) / VM (intercepted) fn for printing call stack
 pub const c_os_linux = 'linux' // `@os.linux`, `-os linux`
@@ -197,6 +198,7 @@ pub const c_temp_allocator_field = 'temp_allocator' // `context.temp_allocator` 
 pub const c_error_allocator_field = 'error_allocator' // `context.error_allocator` field ident
 
 pub const c_builtin_heap_alloc_fn = '__heap_alloc' // builtin for allocating a type on the heap (`&T{...}`)
+pub const c_builtin_fixed_index_fn = '__fixed_index' // builtin checking a fixed array index (`cat/fixed_array.v`)
 
 pub enum MemOp as u8 {
 	none

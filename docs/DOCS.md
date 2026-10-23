@@ -82,6 +82,9 @@ cmd/wlang -d key=value run path/to/file.w
 # Do a production build. Optimized C, `assert` statements removed...
 cmd/wlang -prod -o path/to/binary path/to/file.w
 
+# Build without array and fixed array bounds checks
+cmd/wlang -no-bounds-checking -o path/to/binary path/to/file.w
+
 # Add flags to the C build
 cmd/wlang -cflags -I/opt/include -ldflags -lm -b c run path/to/file.w
 ```

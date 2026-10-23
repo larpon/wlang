@@ -2251,6 +2251,7 @@ fn (mut c Cat) rewrite_ast_passes(mut code_ast ast.AST) {
 	}
 	// OPTIMIZE: it must be possible to join some of these passes so only one loop is needed?...
 	c.rewrite_index_or_exprs(mut code_ast)
+	c.rewrite_fixed_array_indexes(mut code_ast)
 	c.rewrite_in_array_exprs(mut code_ast)
 	c.rewrite_enum_value_exprs(mut code_ast)
 	c.rewrite_alias_calls(mut code_ast)

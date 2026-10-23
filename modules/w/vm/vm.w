@@ -967,7 +967,6 @@ pub fn (v &VM) execute() !RunResult {
 				arr := v.stack_pop()
 				addr := v.array_elem_addr(arr, int(bytecode.numeric_to_i64(index)), elem_tid) or {
 					if err.code == c_err_code_index_out_of_range {
-						// TODO: hide behind no-bounds-check
 						v.w_panic(err.msg())
 					}
 					v.runtime_error('(${@code.file}:${@code.line}) ${err.msg()}'@error)

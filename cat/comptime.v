@@ -1962,6 +1962,7 @@ fn (mut c Cat) comptime_rewrite_passes(mut code_ast ast.AST) {
 	c.rewrite.is_comptime_compile = true
 	c.rewrite_enum_value_exprs(mut code_ast)
 	c.rewrite_index_or_exprs(mut code_ast)
+	c.rewrite_fixed_array_indexes(mut code_ast)
 	c.rewrite_in_array_exprs(mut code_ast)
 	c.rewrite_alias_calls(mut code_ast)
 	c.rewrite_option_result_returns(mut code_ast)

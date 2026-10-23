@@ -12,13 +12,13 @@ pub struct string {
 
 pub fn (s string) substr(start int, end int, a mem.Allocator) string {
 	s_len := int(s.len)
-	if start < 0 || start > s_len {
-		// TODO: hide behind no-bounds-check
-		panic('string.substr: start index out of range')
-	}
-	if end < start || end > s_len {
-		// TODO: hide behind no-bounds-check
-		panic('string.substr: end index out of range')
+	$if !@d.no_bounds_checking {
+		if start < 0 || start > s_len {
+			panic('string.substr: start index out of range')
+		}
+		if end < start || end > s_len {
+			panic('string.substr: end index out of range')
+		}
 	}
 	slen := end - start
 	alloc :: __pick_allocator(a, context.@allocator)
@@ -45,8 +45,10 @@ pub fn cstring_to_wstring(p &u8, a mem.Allocator) string {
 
 // at returns the byte at index `i`.
 pub fn (s string) at(i int) u8 {
-	if i < 0 || i >= int(s.len) {
-		panic('string.at: index out of range')
+	$if !@d.no_bounds_checking {
+		if i < 0 || i >= int(s.len) {
+			panic('string.at: index out of range')
+		}
 	}
 	return s.str[i]
 }
