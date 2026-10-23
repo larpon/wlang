@@ -165,3 +165,9 @@ pub fn run(cmd string, retry int, a mem.Allocator) JobResult {
 	}
 	return r
 }
+
+// report_period returns `W_TEST_REPORT_RUNNING_PERIOD_MS` (default 5 minutes) as `time.Duration` a value of `0` disables reporting.
+pub fn report_period(a mem.Allocator) time.Duration {
+	ms := os.getenv('W_TEST_REPORT_RUNNING_PERIOD_MS', a) or { '300000'.clone(a) }
+	return time.Duration(i64(ms.replace('_', '', a).int()) * i64(time.millisecond))
+}

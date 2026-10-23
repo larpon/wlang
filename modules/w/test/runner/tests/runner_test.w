@@ -1,3 +1,5 @@
+$import os
+$import time
 $import w.test.runner
 
 fn test_block_in_comment_is_skipped() ! {
@@ -60,4 +62,14 @@ fn test_command_without_flags() {
 		path: 'x_test.w'
 	}
 	assert runner.command('wlang', '', &tf, 'vm', context.temp_allocator) == "'wlang' -b vm run 'x_test.w'"
+}
+
+fn test_report_period() {
+	a := context.temp_allocator
+	os.setenv('W_TEST_REPORT_RUNNING_PERIOD_MS', '1_500', true)
+	assert i64(runner.report_period(a)) == 1500 * i64(time.millisecond)
+	os.setenv('W_TEST_REPORT_RUNNING_PERIOD_MS', '0', true)
+	assert i64(runner.report_period(a)) == 0
+	os.unsetenv('W_TEST_REPORT_RUNNING_PERIOD_MS')
+	assert i64(runner.report_period(a)) == 5 * 60 * 1000 * i64(time.millisecond)
 }

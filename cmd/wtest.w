@@ -85,18 +85,81 @@ struct Session {
 	w_flags string
 }
 
-fn worker(s &Session, todo chan int, done chan int) {
+fn worker(s &Session, todo chan int, started chan int, done chan int) {
 	for {
 		i := <-todo or { -1 }
 		if i < 0 {
 			break
 		}
+		started <- i
 		job := s.jobs[i]
 		tf := s.files[job.file]
 		a := mem.default_allocator()
 		s.results[i] = runner.run(runner.command(s.wlang, s.w_flags, &tf, job.backend, a), tf.retry, a)
 		done <- i
 	}
+}
+
+struct Monitor {
+	started chan int
+	done    chan int
+	starts  []i64 // `0` if not started, `-1` if done, else start timestamp (`sw` started + 1)
+	period  time.Duration
+	next    time.Duration
+	reports int
+	sw      time.StopWatch
+	njobs   int
+	nfiles  int
+}
+
+fn (m &Monitor) wait_done(s &Session, a mem.Allocator) int {
+	if m.period <= 0 {
+		return <-m.done
+	}
+	for {
+		ji := -1
+		wait := m.next - m.sw.elapsed()
+		select {
+			i := <-m.started {
+				if m.starts[i] == 0 {
+					m.starts[i] = i64(m.sw.elapsed()) + 1
+				}
+			}
+			i := <-m.done {
+				m.starts[i] = -1
+				ji = i
+			}
+			wait {
+				m.report(s, a)
+			}
+		}
+		if ji >= 0 {
+			return ji
+		}
+	}
+	return -1
+}
+
+fn (m &Monitor) report(s &Session, a mem.Allocator) {
+	m.reports++
+	m.next = m.next + m.period
+	now := m.sw.elapsed()
+	running := []int{@allocator: a}
+	for i, start in m.starts {
+		if start > 0 {
+			running << i
+		}
+	}
+	lines := []string{@allocator: a}
+	lines << ''
+	lines << '       >>>>> ${time.now().format_ss_micro(a)} | period ${m.reports:2} | started: ${now.string(a):10} ago | w_jobs: ${m.njobs} | _test.w files: ${m.nfiles:5} | R: ${running.len:3}'@(a)
+	for k, i in running {
+		job := s.jobs[i]
+		ago := time.Duration(i64(now) - (m.starts[i] - 1)).string(a)
+		lines << '       >>>>>   running ${k + 1:2}/${running.len:-2}, ${job.backend:-2}, started: ${ago:10} ago, `${s.files[job.file].path}`'@(a)
+	}
+	lines << '\n'
+	eprint(lines.join('\n', a))
 }
 
 fn pad(s string, n int, a mem.Allocator) string {
@@ -241,13 +304,25 @@ fn main() {
 	sw := time.new_stopwatch()
 	println(pad('---- Testing... '@(a), 100, a).replace(' ', '-', a).replace('-Testing...-', ' Testing... ', a))
 	todo := chan int{cap: s.jobs.len}
+	started := chan int{cap: s.jobs.len}
 	done := chan int{cap: s.jobs.len}
+	period := runner.report_period(a)
+	m := Monitor{
+		started: started
+		done:    done
+		starts:  []i64{len: s.jobs.len, @allocator: a}
+		period:  period
+		next:    period
+		sw:      time.new_stopwatch()
+		njobs:   w_jobs
+		nfiles:  s.files.len
+	}
 	for i in 0..s.jobs.len {
 		todo <- i
 	}
 	todo.close()
 	for _ in 0..w_jobs {
-		spawn worker(&s, todo, done)
+		spawn worker(&s, todo, started, done)
 	}
 
 	reproduce := []string{@allocator: a}
@@ -268,7 +343,7 @@ fn main() {
 		}
 	}
 	for _ in 0..s.jobs.len {
-		ji := <-done
+		ji := m.wait_done(&s, a)
 		fi := s.jobs[ji].file
 		pending[fi]--
 		if pending[fi] > 0 {
