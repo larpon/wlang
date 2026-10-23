@@ -161,6 +161,8 @@ const wbc_save_and_load_ignore = [
 	'tests/cmd/cmd_wlang_output_test.w',
 	// builds `wlang` and run on all programs in `tests/cmd/wlang/errors`
 	'tests/cmd/cmd_wlang_error_output_test.w',
+	// builds `wlang` and runs it with different flags
+	'tests/cmd/cmd_wlang_flag_test.w',
 ]
 
 const wbc_run_ignore = [
