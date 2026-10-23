@@ -312,6 +312,22 @@ fn (c &Cat) collect_type_hints(code_ast &ast.Ast, hints #[int]types.TypeId) {
 	for _, st in code_ast.stmts {
 		if st.kind == .decl {
 			c.collect_type_hints_decl(code_ast, st, hints)
+		} else if st.kind == .struct_decl {
+			c.collect_type_hints_field_defaults(code_ast, st, hints)
+		}
+	}
+}
+
+// collect_type_hints_field_defaults collects the enum types of fields with a default into `hints`.
+fn (c &Cat) collect_type_hints_field_defaults(code_ast &ast.Ast, st ast.Stmt, hints #[int]types.TypeId) {
+	scope_id := st.data.struct_decl.scope_id
+	for _, field in st.data.struct_decl.struct_fields {
+		if field.default_id == ast.c_nothing || field.tid <= 0 || c.types_reg.is_unknown(field.tid) {
+			continue
+		}
+		resolved := c.facts.resolve_type(field.tid, scope_id, ptr: false)
+		if c.types_reg.kind_of(resolved) == .enum_type {
+			c.hint_enum_result_expr(code_ast, field.default_id, resolved, hints)
 		}
 	}
 }

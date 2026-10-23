@@ -204,6 +204,22 @@ fn (mut c Cat) collect_type_hints(mut code_ast ast.AST, mut hints map[u32]types.
 	for stmt in code_ast.stmts {
 		if stmt is ast.DeclStmt {
 			c.collect_type_hints_decl(mut code_ast, stmt, mut hints)
+		} else if stmt is ast.UnionOrStructDeclStmt {
+			c.collect_type_hints_field_defaults(code_ast, stmt, mut hints)
+		}
+	}
+}
+
+// collect_type_hints_field_defaults collects the enum types of fields with a default into `hints`.
+fn (mut c Cat) collect_type_hints_field_defaults(code_ast &ast.AST, stmt ast.UnionOrStructDeclStmt, mut hints map[u32]types.Enum) {
+	key := ScopeKey.from_id(stmt.scope_id)
+	for field in stmt.fields {
+		if field.default == ast.c_nothing {
+			continue
+		}
+		resolved := c.facts.resolve_type(c.resolve_type(field.type, key), key)
+		if resolved is types.Enum {
+			c.hint_enum_result_expr(code_ast, field.default, resolved, mut hints)
 		}
 	}
 }
