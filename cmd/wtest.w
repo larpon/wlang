@@ -3,6 +3,7 @@
 $import mem
 $import os
 $import runtime
+$import term
 $import time
 $import w
 $import w.test.runner
@@ -113,6 +114,15 @@ fn progress(n int, total int, a mem.Allocator) string {
 		n_s = '${' '.repeat(int(total_s.len) - int(n_s.len), a)}${n_s}'@(a)
 	}
 	return '[${n_s}/${total_s}]'@(a)
+}
+
+// count_label returns `<n> <label>`, bold and colored by `color` if `n` is not `0`.
+fn count_label(n int, label string, color term.ColorFn, a mem.Allocator) string {
+	s := '${n} ${label}'@(a)
+	if n == 0 {
+		return s
+	}
+	return term.colorize(term.bold, term.colorize(color, s, a), a)
 }
 
 fn cell(backend string, r &runner.JobResult, ran bool, a mem.Allocator) string {
@@ -254,7 +264,7 @@ fn main() {
 		skipped++
 		reason := if skips[fi] != '' { skips[fi] } else { 'backends: ${tf.backends}'@(a) }
 		if !opt.silent {
-			println(' SKIP  ${progress(n, s.files.len, a)} ${pad('', 36, a)}${tf.kind()} ${tf.path}   (${reason})'@(a))
+			println('${term.colorize(term.bright_yellow, ' SKIP ', a)}${progress(n, s.files.len, a)} ${pad('', 36, a)}${tf.kind()} ${tf.path}   (${reason})'@(a))
 		}
 	}
 	for _ in 0..s.jobs.len {
@@ -297,7 +307,7 @@ fn main() {
 		empty := runner.JobResult{}
 		vm_r := if vm_j >= 0 { s.results[vm_j] } else { empty }
 		c_r := if c_j >= 0 { s.results[c_j] } else { empty }
-		status := if ok { ' OK   ' } else { ' FAIL ' }
+		status := if ok { term.colorize(term.green, ' OK   ', a) } else { term.failed(' FAIL ', a) }
 		if ok {
 			passed++
 		} else {
@@ -315,11 +325,17 @@ fn main() {
 	}
 	println('-'.repeat(100, a))
 	for i, cmd in reproduce {
-		println('To reproduce failure ${i + 1} run:    ${cmd}'@(a))
+		println('${term.failed('To reproduce failure ${i + 1} run:'@(a), a)}    ${cmd}'@(a))
 	}
 	total := passed + failed + skipped
 	ms := sw.elapsed().milliseconds()
-	println('Summary for all W _test.w files: ${failed} failed, ${passed} passed, ${skipped} skipped, ${total} total. Elapsed time: ${ms} ms, on ${w_jobs} jobs.'@(a))
+	summary := term.colorize(term.bold, 'Summary for ${term.colorize(term.gray, 'all W _test.w files', a)}:'@(a), a)
+	failed_s := count_label(failed, 'failed', term.red, a)
+	passed_s := count_label(passed, 'passed', term.green, a)
+	skipped_s := count_label(skipped, 'skipped', term.yellow, a)
+	elapsed := term.colorize(term.bold, 'Elapsed time:', a)
+	jobs_s := term.colorize(term.bold, '${w_jobs}'@(a), a)
+	println('${summary} ${failed_s}, ${passed_s}, ${skipped_s}, ${total} total. ${elapsed} ${ms} ms, on ${jobs_s} jobs.'@(a))
 	if failed > 0 {
 		exit(1)
 	}
