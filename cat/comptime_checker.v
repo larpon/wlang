@@ -432,7 +432,7 @@ fn (mut c Cat) check_return_stmt(mut code_ast ast.AST, stmt ast.ReturnStmt) {
 	}
 	actual_raw := c.infer_type(code_ast, expr) or { return }
 	key := ScopeKey.from_id(code_ast.scope_id)
-	expected := c.facts.resolve_type(expected_raw, key, ptr: false, alias: true)
+	expected := c.facts.resolve_type(c.resolve_type(expected_raw, key), key, ptr: false, alias: true)
 	actual := c.facts.resolve_type(actual_raw, key, ptr: false, alias: true)
 	// `?T`/`!T` (option/result) function accepts a returned value of its inner type `T`
 	target := match expected {

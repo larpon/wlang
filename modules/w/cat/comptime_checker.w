@@ -249,7 +249,7 @@ fn (c &Cat) check_return_stmt(code_ast &ast.Ast, st ast.Stmt) {
 		return
 	}
 	key := c.checker_state.current_fn_scope_id
-	expected := c.facts.resolve_type(expected_raw, key, ptr: false, alias: true)
+	expected := c.facts.resolve_type(c.infer.resolve_type(expected_raw, key), key, ptr: false, alias: true)
 	if c.types_reg.kind_of(c.types_reg.with_refs(expected, 0)) == .void_type {
 		return
 	}
