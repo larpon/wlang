@@ -155,6 +155,8 @@ const wbc_save_and_load_ignore = [
 	'tests/common/enum/import_enum_method_caller.w',
 	// imports self-hosted compiler + runs `wlang` on all `tests/errors` files...
 	'tests/errors/errors_test.w',
+	// imports the self-hosted compiler, `code.compile` of it takes many GB without the GC
+	'tests/types/types_cast_expr_facts_test.w',
 	// builds `wlang` and run on all programs in `tests/cmd/exit`
 	'tests/cmd/cmd_wlang_exit_code_test.w',
 	// builds `wlang` and run on all programs in `tests/cmd/wlang`
