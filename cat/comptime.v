@@ -1139,6 +1139,17 @@ fn (mut c Cat) comptime_const_expr(mut code_ast ast.AST) ! {
 	}
 }
 
+// comptime_const_expr_range resolves the `@namespace.ident` constants of the pool expressions `first..`
+fn (mut c Cat) comptime_const_expr_range(mut code_ast ast.AST, first int) {
+	for i := first; i < code_ast.exprs.len; i++ {
+		e := code_ast.exprs[i]
+		if e is ast.CompTimeConstExpr {
+			c.facts.stats.comptime.const_expr--
+			code_ast.exprs[i] = c.comptime_const_expr_at(mut code_ast, e) or { continue }
+		}
+	}
+}
+
 // comptime_const_expr_at resolves a `@namespace.ident` compile time constant to its literal expression.
 // comptime_const_expr_at returns `none` for `@unknown` (and writes an AST error).
 fn (mut c Cat) comptime_const_expr_at(mut code_ast ast.AST, e ast.CompTimeConstExpr) ?ast.Expr {

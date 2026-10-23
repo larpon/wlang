@@ -1067,10 +1067,12 @@ fn bake_sanitize_type_ident(ident string) string {
 // It also substitutes the types, registers the new fn and inserts the DeclStmt into the body.
 // bake_instantiate returns the "detached" `$modify` block id (or c_nothing) and any `BakeError`
 fn (mut c Cat) bake_instantiate(mut code_ast ast.AST, tmpl PolyTemplate, mangled string, bindings map[string]types.Type, tinfos map[string]TInfo, pos w.Pos) !(ast.StmtId, BakeError) {
+	first_expr := code_ast.exprs.len
 	new_id := code_ast.copy_stmt_from(&tmpl.src, tmpl.decl_id)
 	// Account for the sugar/comptime nodes the copy brought along
 	inst_stats := stats(&code_ast, ast.Node(new_id))
 	c.facts.stats.add(inst_stats)
+	c.comptime_const_expr_range(mut code_ast, first_expr)
 	if inst_stats.desugar.heap_init_expr > 0 {
 		// `&T{...}` in the instance desugars to `__heap_alloc` which needs `context.@allocator`...
 		c.facts.code.has_context = true
