@@ -167,6 +167,8 @@ const wbc_save_and_load_ignore = [
 	'tests/cmd/cmd_wlang_flag_test.w',
 	// builds `wlang` and runs it on `$foreign` / `$flag` programs
 	'tests/cmd/cmd_wlang_ffi_flag_test.w',
+	// builds `wlang` and runs `wlang fmt` on all `.w` files
+	'tests/cmd/cmd_wlang_fmt_test.w',
 ]
 
 const wbc_run_ignore = [
