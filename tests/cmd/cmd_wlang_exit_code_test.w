@@ -1,5 +1,6 @@
 $import os
 $import w.build
+$import w.util.jobs
 
 c_exit_tests_path :: '${@code.dir}/exit'
 
@@ -36,11 +37,16 @@ fn test_cmd_exit_codes() {
 		output:    'before exit\n'
 	}
 
-	errs := []string{@allocator: a}
+	cmds := []string{@allocator: a}
 	for _, t in tests {
 		w_file := os.join_path(c_exit_tests_path, t.file, a)
-		cmd := '"${w_bin}" run "${w_file}"'@(a)
-		res := os.execute(cmd, a)
+		cmds << '"${w_bin}" run "${w_file}"'@(a)
+	}
+	results := jobs.execute(cmds, allocator: a)
+
+	errs := []string{@allocator: a}
+	for i, t in tests {
+		res := results[i]
 		actual := res.output
 		if res.exit_code != t.exit_code {
 			errs << '${t.file}: expected exit code ${t.exit_code}, got ${res.exit_code}\n  output: ${actual.trim_space(a)}'@(a)

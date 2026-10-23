@@ -1,12 +1,8 @@
-$test {
-	compare: false // `[OK]` lines comes out unordered due to threading, output from *pair* .w/.txt files *is checked*
-}
-
 $import mem
 $import os
-$import runtime
 $import w
 $import w.build
+$import w.util.jobs
 
 c_tests_path :: '${@code.dir}/wlang'
 c_tests_cmd_path :: @code.dir
@@ -40,38 +36,11 @@ fn resolve_match_file(w_file string, backend string, a mem.Allocator) string {
 	return '${base}.txt'@(a)
 }
 
-fn run_output_files(w_files []string, w_bin string) []string {
-	a := context.temp_allocator
-	errs := []string{@allocator: a}
-	for _, w_file in w_files {
-		name := os.file_name(w_file, a)
-		for _, backend in w.c_supported_backends {
-			if backend == 'c' && name in c_vm_only_files {
-				continue
-			}
-			expected_file := resolve_match_file(w_file, backend, a)
-			if !os.is_file(expected_file, a) {
-				panic('${name}: missing .txt file')
-			}
-			expected := os.read_file(expected_file, a) or {
-				panic('${name}: failed to read .txt file: ${err.msg()}')
-			}
-
-			cmd := '"${w_bin}" -b ${backend} run "${w_file}"'@(a)
-			res := os.execute(cmd, a)
-			if res.exit_code != 0 {
-				panic('${name}: exit code ${res.exit_code} on the ${backend} backend\n${res.output}')
-			}
-
-			actual := res.output
-			if actual != expected {
-				errs << 'command: `${cmd}`:\n${name}:\n  expected: ${expected.trim_space(a)}\n  actual:   ${actual.trim_space(a)}'@(a)
-				continue
-			}
-			eprintln('[OK] ${name} (${backend})'@(a))
-		}
-	}
-	return errs
+struct OutputRun {
+	name     string
+	backend  string
+	expected string
+	cmd      string
 }
 
 fn test_cmd_output() {
@@ -90,18 +59,44 @@ fn test_cmd_output() {
 	}
 	assert w_files.len > 0, 'no .w test files found in ${c_tests_path}'
 
-	workers := if w_files.len < runtime.nr_cpus() { w_files.len } else { runtime.nr_cpus() }
-	chunk := (w_files.len + workers - 1) / workers
-	threads := []thread []string{@allocator: a}
-	for i := 0; i < w_files.len; i += chunk {
-		end := if i + chunk > w_files.len { w_files.len } else { i + chunk }
-		threads << spawn run_output_files(w_files.slice_view(i, end), w_bin)
-	}
-	errs := []string{@allocator: a}
-	for _, result in threads.wait() {
-		for _, e in result {
-			errs << e
+	runs := []OutputRun{@allocator: a}
+	cmds := []string{@allocator: a}
+	for _, w_file in w_files {
+		name := os.file_name(w_file, a)
+		for _, backend in w.c_supported_backends {
+			if backend == 'c' && name in c_vm_only_files {
+				continue
+			}
+			expected_file := resolve_match_file(w_file, backend, a)
+			if !os.is_file(expected_file, a) {
+				panic('${name}: missing .txt file')
+			}
+			expected := os.read_file(expected_file, a) or {
+				panic('${name}: failed to read .txt file: ${err.msg()}')
+			}
+			cmd := '"${w_bin}" -b ${backend} run "${w_file}"'@(a)
+			runs << OutputRun{
+				name:     name
+				backend:  backend
+				expected: expected
+				cmd:      cmd
+			}
+			cmds << cmd
 		}
+	}
+	results := jobs.execute(cmds, allocator: a)
+
+	errs := []string{@allocator: a}
+	for i, run in runs {
+		res := results[i]
+		if res.exit_code != 0 {
+			panic('${run.name}: exit code ${res.exit_code} on the ${run.backend} backend\n${res.output}')
+		}
+		if res.output != run.expected {
+			errs << 'command: `${run.cmd}`:\n${run.name}:\n  expected: ${run.expected.trim_space(a)}\n  actual:   ${res.output.trim_space(a)}'@(a)
+			continue
+		}
+		eprintln('[OK] ${run.name} (${run.backend})'@(a))
 	}
 
 	if errs.len > 0 {
