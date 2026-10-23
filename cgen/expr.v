@@ -185,6 +185,9 @@ fn str_cmp_c(op string, left string, right string) ?string {
 }
 
 fn (mut g Gen) gen_infix(e ast.InfixExpr) string {
+	if e.operator.lexeme in ['&&', '||']! {
+		return g.gen_logical_operand(g.gen_expr(e.left), e)
+	}
 	op := c_binop(e.operator.lexeme)
 	left := g.gen_expr(e.left)
 	right := g.gen_expr(e.right)
@@ -224,6 +227,29 @@ fn (mut g Gen) gen_infix(e ast.InfixExpr) string {
 		return '((${narrow})(${left} ${op} ${right}))'
 	}
 	return '(${left} ${op} ${right})'
+}
+
+// gen_logical_operand returns `left && right` / `left || right` of `e`.
+fn (mut g Gen) gen_logical_operand(left string, e ast.InfixExpr) string {
+	op := c_binop(e.operator.lexeme)
+	mut pb := strings.new_builder(128)
+	g.flush_pending(mut pb)
+	right := g.gen_expr(e.right)
+	if g.pending.len == 0 {
+		g.pending.write_string(pb.str())
+		return '(${left} ${op} ${right})'
+	}
+	tmp := g.new_tmp()
+	g.line(mut pb, '${c_ty_bool} ${tmp} = ${left};')
+	cond := if e.operator.lexeme == '&&' { tmp } else { '!${tmp}' }
+	g.line(mut pb, 'if (${cond}) {')
+	g.flush_pending(mut pb)
+	g.indent++
+	g.line(mut pb, '${tmp} = ${right};')
+	g.indent--
+	g.line(mut pb, '}')
+	g.pending.write_string(pb.str())
+	return tmp
 }
 
 fn (mut g Gen) narrow_int_c_type(op string, lt types.Type, rt types.Type) ?string {

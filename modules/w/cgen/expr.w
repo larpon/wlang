@@ -235,10 +235,34 @@ fn (g &Gen) gen_logical_chain(e ast.Expr) string {
 	result := g.gen_expr(expr_ids[expr_ids.len - 1].data.infix.left)
 	for i := expr_ids.len - 1; i >= 0; i-- {
 		node := expr_ids[i]
-		result = '(${result} ${c_binop(node.data.infix.operator.lexeme)} ${g.gen_expr(node.data.infix.right)})'@(al)
+		result = g.gen_logical_operand(result, node)
 	}
 	expr_ids.free()
 	return result
+}
+
+// gen_logical_operand returns `left && right` / `left || right` of `e`.
+fn (g &Gen) gen_logical_operand(left string, node ast.Expr) string {
+	al := g.allocator
+	op := c_binop(node.data.infix.operator.lexeme)
+	pb := strings.new_builder(128, al)
+	g.flush_pending(pb)
+	right := g.gen_expr(node.data.infix.right)
+	if g.pending.len == 0 {
+		g.pending.write_bytes(pb)
+		return '(${left} ${op} ${right})'@(al)
+	}
+	tmp_name := g.new_tmp()
+	g.line(pb, '${c_ty_bool} ${tmp_name} = ${left};')
+	cond := if node.data.infix.operator.kind == .and { tmp_name } else { '!${tmp_name}'@(al) }
+	g.line(pb, 'if (${cond}) {')
+	g.flush_pending(pb)
+	g.indent++
+	g.line(pb, '${tmp_name} = ${right};')
+	g.indent--
+	g.line(pb, '}')
+	g.pending.write_bytes(pb)
+	return tmp_name
 }
 
 fn (g &Gen) narrow_int_c_type(op string, lt types.TypeId, rt types.TypeId) ?string {
