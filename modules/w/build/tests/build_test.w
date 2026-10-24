@@ -59,7 +59,7 @@ fn test_w_no_cache() {
 		arena.free()
 	}
 	a := arena.allocator()
-	dir := os.join_path(os.temp_dir(a), 'w_build_test_no_cache_${os.getpid()}'@(a), a)
+	dir := os.join_path(os.w_tmp_dir(a), 'w_build_test_no_cache_${os.getpid()}'@(a), a)
 	os.mkdir_all(dir, allocator: a) or { panic(err.msg()) }
 	defer {
 		os.rmdir_all(dir, a) or {}

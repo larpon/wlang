@@ -6,7 +6,7 @@ $import w.build
 
 fn work_dir(a mem.Allocator) string {
 	// NOTE: PID to keep VM and C run separate
-	return os.join_path(os.temp_dir(a), 'w_o_flag_test_${os.getpid()}'@(a), a)
+	return os.join_path(os.w_tmp_dir(a), 'w_o_flag_test_${os.getpid()}'@(a), a)
 }
 
 fn testsuite_begin() {

@@ -15,7 +15,7 @@ fn reader_cmd(mode string) string {
 
 fn test_read_stdin() {
 	a :: context.@allocator
-	tmp :: os.temp_dir(a)
+	tmp :: os.w_tmp_dir(a)
 	backend :: $if @backend.c { 'c' } $else { 'vm' }
 	in_path :: os.join_path(tmp, 'w_os_stdin_urandom_test_${backend}_in.bin', a)
 	out_path :: os.join_path(tmp, 'w_os_stdin_urandom_test_${backend}_out.bin', a)

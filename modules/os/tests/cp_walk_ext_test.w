@@ -1,7 +1,7 @@
 $import os
 
 fn tmp_root() string {
-	return os.join_path_single(os.temp_dir(), 'w_os_cp_walk_ext_test_${os.getpid()}')
+	return os.join_path_single(os.w_tmp_dir(), 'w_os_cp_walk_ext_test_${os.getpid()}')
 }
 
 fn testsuite_begin() {

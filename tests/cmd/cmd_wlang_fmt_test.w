@@ -46,7 +46,7 @@ fn test_repo_w_files_format_clean() {
 	repo_root := os.real_path(os.join_path(@code.dir, '..', '..', a), a)
 
 	// NOTE: use PID to keep parallel runs separate
-	dir := os.join_path(os.temp_dir(a), 'w_fmt_repo_scan_${os.getpid()}'@(a), a)
+	dir := os.join_path(os.w_tmp_dir(a), 'w_fmt_repo_scan_${os.getpid()}'@(a), a)
 	os.mkdir_all(dir, allocator: a) or { panic(err.msg()) }
 	defer {
 		os.rmdir_all(dir, a) or {}
