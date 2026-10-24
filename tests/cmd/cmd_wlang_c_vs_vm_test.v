@@ -16,6 +16,9 @@ const c_walker_dirs = [
 	os.join_path(c_project_root, 'modules', 'flag', 'tests'),
 ]
 
+// NOTE: when porting to pure W _test.w this should only traverse non-_test.w files since
+// wtest compares C/VM + output already the rest should be same as here maybe even add more modules/.../tests/ here ...
+
 // TODO: bring this list down...
 const c_w_c_vs_vm_ignore_file = [
 	// closure(s) in C:
