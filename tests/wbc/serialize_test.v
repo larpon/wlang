@@ -171,6 +171,8 @@ const wbc_save_and_load_ignore = [
 	'tests/cmd/cmd_wlang_o_flag_test.w',
 	// builds `wlang` and runs `wlang fmt` on all `.w` files
 	'tests/cmd/cmd_wlang_fmt_test.w',
+	// import self-hosted compiler + running `.wbc` streams on the VM
+	'tests/iostream/iostream_test.w',
 ]
 
 const wbc_run_ignore = [
