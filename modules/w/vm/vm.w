@@ -152,22 +152,26 @@ pub enum RunResult {
 }
 
 pub fn make(config Config) VM {
+	al := __pick_allocator(config.allocator, context.@allocator)
 	if config.enable_backtrace {
 		assert config.facts != nil
 	}
 	memory_ptr := if config.memory != nil {
 		config.memory
 	} else {
-		new_memory(config.types_reg, config.allocator)
+		new_memory(config.types_reg, al)
 	}
 	v := VM{
-		config:     config
+		config:     Config{
+			...config
+			allocator: al
+		}
 		memory_ptr: memory_ptr
-		globals:    []bytecode.Value{cap: 65536, len: 65536, @allocator: config.allocator}
-		errors:     []w.WError{@allocator: config.allocator}
-		free_pool:  []bytecode.FreeSlot{cap: 64, @allocator: config.allocator}
-		output:     []string{@allocator: config.allocator}
-		ffi:        make_ffi(config.allocator, config.ffi_user_lib_resolver)
+		globals:    []bytecode.Value{cap: 65536, len: 65536, @allocator: al}
+		errors:     []w.WError{@allocator: al}
+		free_pool:  []bytecode.FreeSlot{cap: 64, @allocator: al}
+		output:     []string{@allocator: al}
+		ffi:        make_ffi(al, config.ffi_user_lib_resolver)
 	}
 	v.data = &u8(mem.calloc(usize(c_data_stack_size), usize(1)))
 	v.data_size = u32(c_data_stack_size)

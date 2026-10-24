@@ -53,6 +53,7 @@ pub fn interpret(config Config) !InterpretRetRes {
 			eprintln('* code interpret took ${sw.elapsed().debug().all_after('ion: ')}')
 		}
 	}
+	al := __pick_allocator(config.allocator, context.@allocator)
 	compiled := compile(config)!
 	vm_config := vm.Config{
 		...config.vm_config
@@ -60,7 +61,7 @@ pub fn interpret(config Config) !InterpretRetRes {
 		facts:     compiled.facts
 		memory:    compiled.memory
 		types_reg: compiled.types_reg
-		allocator: config.allocator
+		allocator: al
 	}
 	v := vm.make(vm_config)
 	v.init()
@@ -97,7 +98,7 @@ pub fn compile(config Config) !CompileRetRes {
 	$if @d.code_what_time {
 		eprintln('--- COMPILE TIME ---')
 	}
-	al := config.allocator
+	al := __pick_allocator(config.allocator, context.@allocator)
 	wtrace := w.make_trace(.compile_time, 1)
 	code_ast := ast.new_ast(al)
 	ts := types.new_types(al)
@@ -224,7 +225,7 @@ pub fn transpile_c(config Config) !cgen.CResult {
 		return transpile_c_pass(config, nil)
 	}
 	// NOTE: compile time code runs on host system. So currently the host OS executes instead of target OS... Not sure this can really be different?
-	al := config.allocator
+	al := __pick_allocator(config.allocator, context.@allocator)
 	exec_results := cat.new_comptime_exec_results(al)
 	defer {
 		exec_results.free()
@@ -250,7 +251,7 @@ pub fn transpile_c(config Config) !cgen.CResult {
 
 // transpile_c_pass transpiles `config.input` to C, `record` records or replays compile time results if set.
 fn transpile_c_pass(config Config, exec_results &cat.ComptimeExecResults) !cgen.CResult {
-	al := config.allocator
+	al := __pick_allocator(config.allocator, context.@allocator)
 	wtrace := w.make_trace(.compile_time, 1)
 	code_ast := ast.new_ast(al)
 	ts := types.new_types(al)
@@ -327,8 +328,9 @@ fn transpile_c_pass(config Config, exec_results &cat.ComptimeExecResults) !cgen.
 
 // to_wbc compiles `config.input` and returns the program serialized as `.wbc` bytes.
 pub fn to_wbc(config Config) !wbc.WByteCode {
+	al := __pick_allocator(config.allocator, context.@allocator)
 	compiled := compile(config)!
-	bytes := wbc.save(compiled.closure, compiled.facts.code.has_context, compiled.memory, config.allocator)!
+	bytes := wbc.save(compiled.closure, compiled.facts.code.has_context, compiled.memory, al)!
 	compiled.free()
 	return bytes
 }
@@ -337,7 +339,7 @@ pub fn to_wbc(config Config) !wbc.WByteCode {
 // NOTE: The Memory used by the loaded constants is owned by the returned VM.
 // NOTE: port: W has no tuples
 pub fn load_wbc(buf wbc.WByteCode, vm_config vm.Config) !LoadRetRes {
-	al := vm_config.allocator
+	al := __pick_allocator(vm_config.allocator, context.@allocator)
 	ts := types.new_types(al)
 	memory := vm.new_memory(ts, al)
 	loaded := wbc.load(buf, memory, al)!
@@ -368,15 +370,16 @@ pub fn run_wbc(buf wbc.WByteCode, vm_config vm.Config) !RunLoadedRetRes {
 
 // save_to_stream compiles `config.input` and writes the resulting `.wbc` bytes to `s`.
 pub fn save_to_stream(config Config, s &iostream.IOStream) ! {
+	al := __pick_allocator(config.allocator, context.@allocator)
 	compiled := compile(config)!
-	wbc.save_stream(compiled.closure, compiled.facts.code.has_context, compiled.memory, s, config.allocator)!
+	wbc.save_stream(compiled.closure, compiled.facts.code.has_context, compiled.memory, s, al)!
 	compiled.free()
 }
 
 // load_from_stream load a `.wbc` byte stream from `s` and returns a VM and a Closure ready to execute.
 // NOTE: port: W has no tuples
 pub fn load_from_stream(s &iostream.IOStream, vm_config vm.Config) !LoadRetRes {
-	al := vm_config.allocator
+	al := __pick_allocator(vm_config.allocator, context.@allocator)
 	ts := types.new_types(al)
 	memory := vm.new_memory(ts, al)
 	loaded := wbc.load_stream(s, memory, al)!
