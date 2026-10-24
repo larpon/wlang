@@ -344,6 +344,16 @@ pub fn write_bytes(path string, bytes []u8, a mem.Allocator) ! {
 	write_full_buffer(fp, bytes.data, usize(bytes.len), alloc)!
 }
 
+// write_file_array writes the data in `buffer` to a file in `path`.
+pub fn write_file_array(path string, buffer []$T, a mem.Allocator) ! {
+	alloc :: __pick_allocator(a, context.@allocator)
+	fp :: vfopen(path, 'wb', alloc)!
+	defer {
+		fclose(fp)
+	}
+	write_full_buffer(fp, buffer.data, usize(buffer.len * buffer.elem_size), alloc)!
+}
+
 // read_lines reads the file in `path` into an array of lines.
 pub fn read_lines(path string, a mem.Allocator) ![]string {
 	alloc :: __pick_allocator(a, context.@allocator)
