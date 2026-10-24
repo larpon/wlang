@@ -209,7 +209,7 @@ fn gen_v_wrapper(embeds []Embed) string {
 		b.writeln('\t\tffi_user_lib_resolver: resolver')
 	}
 	b.writeln('\t}')
-	b.writeln('\t_, mut v := code.run_loaded(bc, cfg) or {')
+	b.writeln('\t_, mut v := code.run_bytecode(bc, cfg) or {')
 	b.writeln('\t\teprintln(err.msg())')
 	b.writeln('\t\texit(1)')
 	b.writeln('\t}')

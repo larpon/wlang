@@ -323,8 +323,8 @@ pub fn load(buf WByteCode, vm_config vm.Config) !(vm.VM, Closure) {
 	return v, loaded.closure
 }
 
-// run_loaded executes the `.wbc` byte buffer `buf`.
-pub fn run_loaded(buf WByteCode, vm_config vm.Config) !(vm.Result, vm.VM) {
+// run_bytecode executes the `.wbc` byte buffer `buf`.
+pub fn run_bytecode(buf WByteCode, vm_config vm.Config) !(vm.Result, vm.VM) {
 	mut v, closure := load(buf, vm_config)!
 	v.stack_push(v.closure_value(closure))
 	v.call(closure, 0) or {

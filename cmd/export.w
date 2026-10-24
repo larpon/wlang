@@ -246,7 +246,7 @@ fn gen_w_wrapper(embeds []Embed, work_dir string, al mem.Allocator) string {
 	b.writeln('\t\tallocator: al')
 	b.writeln('\t}')
 	// NOTE: port: W has no tuples, `ran.loaded` holds the VM
-	b.writeln('\tran := code.run_loaded(bc, cfg) or {')
+	b.writeln('\tran := code.run_bytecode(bc, cfg) or {')
 	b.writeln('\t\teprintln(err.msg())')
 	b.writeln('\t\texit(1)')
 	b.writeln('\t\treturn')

@@ -359,11 +359,11 @@ pub fn load(buf wbc.WByteCode, vm_config vm.Config) !LoadRetRes {
 	}
 }
 
-// run_loaded executes the `.wbc` byte buffer `buf`.
+// run_bytecode executes the `.wbc` byte buffer `buf`.
 // NOTE: port: W has no tuples
-pub fn run_loaded(buf wbc.WByteCode, vm_config vm.Config) !RunLoadedRetRes {
+pub fn run_bytecode(buf wbc.WByteCode, vm_config vm.Config) !RunLoadedRetRes {
 	l := load(buf, vm_config)!
-	return run_loaded_program(l)
+	return run_bytecode_program(l)
 }
 
 // save_to_stream compiles `config.input` and writes the resulting `.wbc` bytes to `s`.
@@ -402,7 +402,7 @@ pub fn load_from_stream(s &iostream.IOStream, vm_config vm.Config) !LoadRetRes {
 // NOTE: port: W has no tuples
 pub fn run_from_stream(s &iostream.IOStream, vm_config vm.Config) !RunLoadedRetRes {
 	l := load_from_stream(s, vm_config)!
-	return run_loaded_program(l)
+	return run_bytecode_program(l)
 }
 
 pub struct CompileRetRes {
@@ -484,8 +484,8 @@ pub struct RunLoadedRetRes {
 }
 
 // NOTE: port: W has no tuples
-// NOTE: port: the part `run_loaded` and `run_from_stream` share, the host repeats it
-fn run_loaded_program(l LoadRetRes) !RunLoadedRetRes {
+// NOTE: port: the part `run_bytecode` and `run_from_stream` share, the host repeats it
+fn run_bytecode_program(l LoadRetRes) !RunLoadedRetRes {
 	v := &l.vm
 	v.stack_push(v.closure_value(l.closure))
 	v.call(&l.closure, 0) or {
