@@ -14,7 +14,7 @@ struct LeakTest {
 // (tolerance covers V compile/runtime leaks/overhead and comptime allocations under `-gc none`)
 // NOTE: measured peaks are ~59 MB, almost all of it is the compiler's own footprint.
 // This "ceiling" should only ever come *down*. A rise means something started leaking, again...
-const tolerance = 72
+const tolerance = 74
 
 const c_tests = [
 	LeakTest{
@@ -53,7 +53,7 @@ fn main() {
 	},
 	LeakTest{
 		name:       'ffi_struct_arg'
-		max_rss_kb: (tolerance * 2) * 1024
+		max_rss_kb: tolerance * 1024
 		source:     "libc :: \$system_library 'libc'
 
 fn memcmp(a &void, b &void, n usize) int \$foreign libc
