@@ -1,0 +1,167 @@
+// Copyright(C) 2025-2026 Lars Pontoppidan. All rights reserved.
+// Use of this source code is governed by an MIT license file distributed with this software package
+
+// Test for running through as many `.w` files as possible in `tests/` and `examples/`
+// and for each file run it on the W software VM either directly and/or through `.wbc` bytes + compare their output.
+//
+// To avoid exhausting process memory we use a helper `testdata/wbc_run.w` so we can spawn multiple OS processes.
+$test {
+	backends: c // TODO: too slow for the VM
+}
+
+$import mem
+$import os
+$import w.exe
+$import w.util.jobs
+
+c_dirs :: [2]string{'tests', 'examples'}
+
+// NOTE: we skip some files primarily due to this test being about the W software VM + VM bytecode format.
+// So in general, programs/files that import and build W programatically is currently too much/slow for the VM itself
+// to build ("VM building VM"-situations)
+
+c_skip :: [3]string{
+	'tests/errors/errors_test.w', // imports compiler/parts + run `wlang` on all `tests/errors` files
+	'tests/types/types_cast_expr_facts_test.w', // imports compiler/parts
+	'tests/iostream/iostream_test.w', // imports compiler/parts + run `.wbc` streams via VM
+}
+
+c_skip_prefixes :: [3]string{
+	'tests/wbc/', // skips this test to avoid infinite recursion...
+	'tests/cmd/cmd_', // tests that build `wlang` or the W commands and run them
+	'tests/c/', // C backend only programs (real OS threads)
+}
+
+// c_exit_code_only checks exit codes only because output differs (memory addresses, thread ids, timings, etc.)
+c_exit_code_only :: [6]string{
+	'tests/common/memory_malloc.w',
+	'tests/common/memory_malloc_and_free.w',
+	'tests/common/memory_malloc_and_free_in_main_test.w',
+	'tests/common/memory_malloc_sleep_free.w',
+	'tests/common/pointer_deref_triple_pointer_type_in_fn_test.w',
+	'examples/introduction/09_threads.w',
+}
+
+// c_compile_only for files that should only be compiled, saved and loaded - but NOT run
+c_compile_only :: [3]string{
+	// infinite loops
+	'tests/parser/for_infinite_stmt.w',
+	'tests/parser/for_infinite_stmt_2.w',
+	// run `wlang` on many files in `tests/*`
+	'tests/common/common_test.w',
+}
+
+struct FileDefines {
+	file    string
+	defines string // `name=value` arguments of `wbc_run`
+}
+
+// c_defines are the compile-time defines of a file, mostly to make it end quickly.
+c_defines :: [9]FileDefines{
+	FileDefines{file: 'examples/sdl/sdl_brick_breaker.w', defines: 'auto_quit=0.2'},
+	FileDefines{file: 'examples/sdl/sdl_compile_time_invaders.w', defines: 'timeout=0.2 result_splash=0.1'},
+	FileDefines{file: 'examples/sdl/sdl_comptime_click_game_result.w', defines: 'deadline=0.2'},
+	FileDefines{file: 'examples/sdl/sdl_demoscene.w', defines: 'auto_quit=0.2'},
+	FileDefines{file: 'examples/sdl/sdl_indexed_sprite.w', defines: 'auto_quit=0.2'},
+	FileDefines{file: 'examples/sdl/sdl_crypt.w', defines: 'auto_quit=0.2'},
+	FileDefines{file: 'examples/sdl/sdl_neon_warp.w', defines: 'auto_quit=0.2'},
+	FileDefines{file: 'tests/leak/leak_sdl_gameplay.w', defines: 'auto_quit=0.2'},
+	// `$test { w_flags: -no-bounds-checking }`
+	FileDefines{file: 'tests/common/no_bounds_checking_test.w', defines: 'no_bounds_checking=true'},
+}
+
+struct FileRuns {
+	file   string
+	direct string // command running `file` directly
+	wbc    string // command running `file` through `.wbc` bytes
+}
+
+fn is_skipped(rel string) bool {
+	if os.file_name(rel, context.temp_allocator).starts_with('error_') || rel in c_skip {
+		return true
+	}
+	for _, prefix in c_skip_prefixes {
+		if rel.starts_with(prefix) {
+			return true
+		}
+	}
+	return false
+}
+
+fn defines_of(rel string) string {
+	for _, fd in c_defines {
+		if fd.file == rel {
+			return fd.defines
+		}
+	}
+	return ''
+}
+
+fn build_wbc_run(root string, a mem.Allocator) string {
+	w_exe := exe.w(allocator: a) or { panic(err.msg()) }
+	src := os.join_path(root, 'tests', 'wbc', 'testdata', 'wbc_run.w', a)
+	// NOTE: PID to keep parallel runs separate
+	bin := os.join_path(os.w_tmp_dir(a), 'wbc_run_${os.getpid()}'@(a), a)
+	res := os.execute('"${w_exe}" -b c -o "${bin}" "${src}"'@(a), a)
+	assert res.exit_code == 0, 'building ${src} failed:\n${res.output}'
+	return bin
+}
+
+fn file_runs(bin string, root string, rel string, a mem.Allocator) FileRuns {
+	compile_only := rel in c_compile_only
+	run_mode := if compile_only { 'compile' } else { 'direct' }
+	wbc_mode := if compile_only { 'load' } else { 'wbc' }
+	file := os.join_path(root, rel, a)
+	defines := defines_of(rel)
+	return FileRuns{
+		file:   rel
+		direct: '"${bin}" ${run_mode} "${file}" ${defines}'@(a)
+		wbc:    '"${bin}" ${wbc_mode} "${file}" ${defines}'@(a)
+	}
+}
+
+// check returns the differences between the direct and `.wbc` results of `runs`.
+fn check(runs []FileRuns, a mem.Allocator) []string {
+	cmds := []string{@allocator: a}
+	for _, t in runs {
+		cmds << t.direct
+		cmds << t.wbc
+	}
+	results := jobs.execute(cmds, allocator: a)
+	errs := []string{@allocator: a}
+	for i, t in runs {
+		direct := results[i * 2]
+		wbc := results[i * 2 + 1]
+		if direct.exit_code != wbc.exit_code || (t.file !in c_exit_code_only && direct.output != wbc.output) {
+			errs << '${t.file}:\n  direct (exit ${direct.exit_code}): `${t.direct}`\n${direct.output}\n  wbc (exit ${wbc.exit_code}): `${t.wbc}`\n${wbc.output}'@(a)
+		}
+	}
+	return errs
+}
+
+fn test_wbc_all_w_files() {
+	a := context.temp_allocator
+	root := os.dir(@w.modules, a)
+	bin := build_wbc_run(root, a)
+	defer {
+		os.rm(bin, a) or {}
+	}
+
+	runs := []FileRuns{@allocator: a}
+	for _, dir in c_dirs {
+		for _, file in os.walk_ext(os.join_path(root, dir, a), '.w', allocator: a) {
+			rel := file.substr(int(root.len) + 1, int(file.len), a)
+			if is_skipped(rel) {
+				continue
+			}
+			runs << file_runs(bin, root, rel, a)
+		}
+	}
+	assert runs.len > 0
+
+	errs := check(runs, a)
+	for _, e in errs {
+		eprintln('[ERROR] ${e}'@(a))
+	}
+	assert errs.len == 0, '${errs.len} of ${runs.len} file(s) differ between direct and `.wbc` runs'
+}
