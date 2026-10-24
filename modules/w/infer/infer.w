@@ -740,6 +740,10 @@ fn (c &Infer) infer_member_call(code_ast &ast.Ast, scope_id string, callee ast.E
 			return c.fn_return_tid(fresolved, scope_id)
 		}
 	}
+	// implicit `.str()` of all types except `string`
+	if callee.data.ident.value == w.c_str_method && c.ts.kind_of(resolved) != .string_type {
+		return c.ts.tid_string()
+	}
 	return error('(${@code.file}:${@code.line}) cannot infer return type of method ".${callee.data.ident.value}"'@error)
 }
 

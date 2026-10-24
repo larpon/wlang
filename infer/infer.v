@@ -407,6 +407,12 @@ pub fn (c &Infer) infer_type_from_expr(code_ast &ast.AST, key ScopeKey, expr ast
 						return c.resolve_type(rt, key).unwrap_option_result()
 					}
 				}
+				// implicit `.str()` of all types except `string`
+				if callee.ident == w.c_str_method && c.facts.resolve_type(recv_type, key,
+					alias: true
+				) !is types.String {
+					return types.c_type_string
+				}
 			}
 			callee_type := c.infer_type_from_expr(code_ast, key, callee) or { types.c_type_unknown }
 			// unwrap (possible) `alias X = fn(...)`
