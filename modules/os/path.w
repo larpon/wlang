@@ -3,14 +3,6 @@
 $import mem
 $import time
 
-// Win32 kernel32 for `GetLongPathNameW`
-kernel32 :: $system_library 'kernel32'
-$c kernel32 {
-	#define WIN32_LEAN_AND_MEAN
-	#include <windows.h>
-	$flag .ld -lkernel32
-}
-
 // Unix (libc)
 fn c_access(path &char, mode int) int $foreign libc 'access'
 
@@ -511,6 +503,134 @@ fn __win_volume_len(path string) int {
 		}
 	}
 	return 0
+}
+
+// __is_slash returns `true` if `b` is a path separator, `/` and on Windows also `\`.
+fn __is_slash(b u8) bool {
+	$if @os.windows {
+		return b == c_slash || b == c_backslash
+	}
+	return b == c_slash
+}
+
+// __is_curr_dir_ref returns `true` if the 3 bytes are a reference to the current directory (`.`), `-1` is no byte.
+fn __is_curr_dir_ref(byte_one int, byte_two int, byte_three int) bool {
+	if byte_two != int(c_dot) {
+		return false
+	}
+	return (byte_one < 0 || __is_slash(u8(byte_one))) && (byte_three < 0 || __is_slash(u8(byte_three)))
+}
+
+// __clean_path returns `path` without repeated separators, references to the current directory (`.`) and
+// a trailing separator, with forward slashes turned into back slashes on Windows.
+fn __clean_path(path string, a mem.Allocator) string {
+	n :: int(path.len)
+	buf := []u8{cap: n, @allocator: a}
+	i := 0
+	for i < n {
+		curr :: path.str[i]
+		back :: if i > 0 { int(path.str[i - 1]) } else { -1 }
+		peek :: if i + 1 < n { int(path.str[i + 1]) } else { -1 }
+		// skip the separator if the last byte was a separator
+		if back != -1 && __is_slash(u8(back)) && __is_slash(curr) {
+			i++
+			continue
+		}
+		// skip a reference to the current directory, and the separator after it
+		if __is_curr_dir_ref(back, int(curr), peek) {
+			if peek != -1 && __is_slash(u8(peek)) {
+				i++
+			}
+			i++
+			continue
+		}
+		$if @os.windows {
+			if curr == c_slash {
+				buf << c_backslash
+				i++
+				continue
+			}
+		}
+		buf << curr
+		i++
+	}
+	end := buf.len
+	if end > 1 && __is_slash(buf[end - 1]) {
+		end--
+	}
+	return buf.slice_view(0, end).bytestr(a)
+}
+
+// norm_path returns `path` normalized: backlinks (`..`) resolved, forward slashes turned into back slashes on
+// Windows and references to the current directory (`.`), repeated and trailing separators removed.
+pub fn norm_path(path string, a mem.Allocator) string {
+	alloc :: __pick_allocator(a, context.@allocator)
+	if path.len == 0 {
+		return '.'.clone(alloc)
+	}
+	arena := mem.make_arena(grow: true)
+	defer {
+		arena.free()
+	}
+	t := arena.allocator()
+	rooted :: is_abs_path(path)
+	volume_len :: __win_volume_len(path)
+	volume := path.substr(0, volume_len, t)
+	if volume_len != 0 && volume.contains('/') {
+		volume = volume.replace('/', c_path_separator, t)
+	}
+	cpath :: __clean_path(path.substr(volume_len, int(path.len), t), t)
+	if cpath.len == 0 && volume_len == 0 {
+		return '.'.clone(alloc)
+	}
+	spath :: cpath.split(c_path_separator, t)
+	if '..' !in spath {
+		return '${volume}${cpath}'@(alloc)
+	}
+	// resolve backlinks (..), the kept parts are collected last to first
+	kept := []string{cap: spath.len, @allocator: t}
+	backlink_count := 0
+	for i := spath.len - 1; i >= 0; i-- {
+		part := spath[i]
+		if part.len == 0 {
+			continue
+		}
+		if part == '..' {
+			backlink_count++
+			continue
+		}
+		if backlink_count != 0 {
+			backlink_count--
+			continue
+		}
+		kept << part
+	}
+	new_path := []string{cap: kept.len, @allocator: t}
+	for i := kept.len - 1; i >= 0; i-- {
+		new_path << kept[i]
+	}
+	res := if rooted { c_path_separator } else { '' }
+	// append backlink(s) to the path if backtracking is not possible and the path is not rooted
+	if backlink_count != 0 && !rooted {
+		for i in 0..backlink_count {
+			res = '${res}..'@(t)
+			if new_path.len == 0 && i == backlink_count - 1 {
+				break
+			}
+			res = '${res}${c_path_separator}'@(t)
+		}
+	}
+	res = '${res}${new_path.join(c_path_separator, t)}'@(t)
+	if res.len == 0 {
+		if volume_len != 0 {
+			return volume.clone(alloc)
+		}
+		if !rooted {
+			return '.'.clone(alloc)
+		}
+		return c_path_separator.clone(alloc)
+	}
+	return '${volume}${res}'@(alloc)
 }
 
 // MkdirParams is the config for `mkdir` / `mkdir_all`. Being `@[params]`, both `mode` and the

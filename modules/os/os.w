@@ -13,6 +13,14 @@ $c crt {
 	#include <io.h>
 }
 
+// Win32 kernel32 for `GetLongPathNameW` and environment strings
+kernel32 :: $system_library 'kernel32'
+$c kernel32 {
+	#define WIN32_LEAN_AND_MEAN
+	#include <windows.h>
+	$flag .ld -lkernel32
+}
+
 // Get stdout, stderr constants, dynamically
 __stdout_glibc :&void: $foreign libc 'stdout'
 __stderr_glibc :&void: $foreign libc 'stderr'
