@@ -157,6 +157,8 @@ const wbc_save_and_load_ignore = [
 	'tests/errors/errors_test.w',
 	// imports the self-hosted compiler, `code.compile` of it takes many GB without the GC
 	'tests/types/types_cast_expr_facts_test.w',
+	// import self-hosted compiler + running `.wbc` streams on the VM
+	'tests/iostream/iostream_test.w',
 	// builds `wlang` and run on all programs in `tests/cmd/exit`
 	'tests/cmd/cmd_wlang_exit_code_test.w',
 	// builds `wlang` and run on all programs in `tests/cmd/wlang`
@@ -171,8 +173,8 @@ const wbc_save_and_load_ignore = [
 	'tests/cmd/cmd_wlang_o_flag_test.w',
 	// builds `wlang` and runs `wlang fmt` on all `.w` files
 	'tests/cmd/cmd_wlang_fmt_test.w',
-	// import self-hosted compiler + running `.wbc` streams on the VM
-	'tests/iostream/iostream_test.w',
+	// builds the W commands in `cmd/` and runs them
+	'tests/cmd/cmd_build_test.w',
 ]
 
 const wbc_run_ignore = [

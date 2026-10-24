@@ -15,7 +15,7 @@ c_outdated_after_minutes :: 15 // TODO: find some other invalidation or simply r
 @[params]
 pub struct Config {
 	name       string // name of the executable (if not cached)
-	output_dir string // existing directory / `<temp dir>/w_build` if empty
+	output_dir string // existing directory / `<w tmp dir>/w_build` if empty
 	wflags     []string // `wlang` build flags e.g. `['-d', 'dump_orphaned']`
 	cache      bool = true
 	allocator  mem.Allocator
@@ -68,7 +68,7 @@ pub fn w(config Config) !string {
 	// NOTE: the default out dir is *not* removed by `wlang test`
 	out_dir := config.output_dir
 	if out_dir == '' {
-		out_dir = os.join_path(os.temp_dir(t), 'w_build', t)
+		out_dir = os.join_path(os.w_tmp_dir(t), 'w_build', t)
 		os.mkdir_all(out_dir, allocator: t)!
 	} else if !os.is_dir(out_dir, t) {
 		return error('`w.build.w` requires `output_dir` to be an existing directory, got: "${config.output_dir}"'@error)
