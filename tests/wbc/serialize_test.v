@@ -71,8 +71,8 @@ fn run_via_wbc(id string, src string) !(vm.Result, string) {
 		source: tmpfile
 		type:   .file
 	}
-	bytes := code.save(input: w_in, parallel: false, vm_config: vm.Config{})!
-	mut r, mut v := code.run_bytecode(bytes, vm.Config{})!
+	bytes := code.to_wbc(input: w_in, parallel: false, vm_config: vm.Config{})!
+	mut r, mut v := code.run_wbc(bytes, vm.Config{})!
 	// The formatted string text borrows the string bytes from the W VM (`VM.shutdown` frees that mem, so we keep a copy)
 	last := v.format_value(v.stack_last_popped()).clone()
 	v.shutdown()
@@ -354,10 +354,10 @@ fn process_wbc_file(job FileJob) FileResult {
 		}
 	}
 	expects_run_error := rel in wbc_run_error_expected
-	res, mut v := code.run_bytecode(bytes, vm.Config{
+	res, mut v := code.run_wbc(bytes, vm.Config{
 		// std: w.Std.err
 	}) or {
-		// run_bytecode itself errored (host-level: load/top-level call failure).
+		// run_wbc itself errored (host-level: load/top-level call failure).
 		if expects_run_error {
 			return FileResult{
 				rel:                rel

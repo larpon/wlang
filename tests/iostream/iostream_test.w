@@ -37,7 +37,7 @@ fn save_to_buf(src string, a mem.Allocator) []u8 {
 	defer {
 		os.rm(path, a) or {}
 	}
-	return code.save(
+	return code.to_wbc(
 		input:     w.Input{
 			source: path
 			type:   .file

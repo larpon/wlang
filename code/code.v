@@ -297,17 +297,17 @@ fn transpile_c_pass(config Config, exec_results &cat.ComptimeExecResults) !cgen.
 	return cgen.transpile(mut code_ast, facts)
 }
 
-// save compiles `config.input` and returns the program serialized as `.wbc` bytes.
-pub fn save(config Config) !WByteCode {
+// to_wbc compiles `config.input` and returns the program serialized as `.wbc` bytes.
+pub fn to_wbc(config Config) !WByteCode {
 	closure, facts, mut memory := compile(config)!
 	bytes := wbc.save(closure, facts.code.has_context, memory)!
 	memory.shutdown()
 	return bytes
 }
 
-// load loads a `.wbc` byte buffer and returns a VM ready to run.
+// load_wbc loads a `.wbc` byte buffer and returns a VM ready to run.
 // NOTE: The Memory used by the loaded constants is owned by the returned VM.
-pub fn load(buf WByteCode, vm_config vm.Config) !(vm.VM, Closure) {
+pub fn load_wbc(buf WByteCode, vm_config vm.Config) !(vm.VM, Closure) {
 	mut memory := &vm.Memory{}
 	loaded := wbc.load(buf, mut memory)!
 	mut facts := Facts.new()
@@ -323,9 +323,9 @@ pub fn load(buf WByteCode, vm_config vm.Config) !(vm.VM, Closure) {
 	return v, loaded.closure
 }
 
-// run_bytecode executes the `.wbc` byte buffer `buf`.
-pub fn run_bytecode(buf WByteCode, vm_config vm.Config) !(vm.Result, vm.VM) {
-	mut v, closure := load(buf, vm_config)!
+// run_wbc executes the `.wbc` byte buffer `buf`.
+pub fn run_wbc(buf WByteCode, vm_config vm.Config) !(vm.Result, vm.VM) {
+	mut v, closure := load_wbc(buf, vm_config)!
 	v.stack_push(v.closure_value(closure))
 	v.call(closure, 0) or {
 		v.shutdown()
