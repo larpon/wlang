@@ -208,6 +208,13 @@ pub c_path_separator :: $if @os.windows {
 	'/'
 }
 
+// null_device is the platform file device for discarding reads and writes
+pub null_device :: $if @os.windows {
+	'NUL'
+} $else {
+	'/dev/null'
+}
+
 // `real_path` buffer sizes
 c_max_path_len :: 4096
 c_max_path_buffer_size :: $if @os.windows {
