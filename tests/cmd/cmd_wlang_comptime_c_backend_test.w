@@ -1,12 +1,10 @@
 // Copyright(C) 2026 Lars Pontoppidan. All rights reserved.
 // Use of this source code is governed by an MIT license file distributed with this software package
-import os
-import w.build
-
-const c_tests_path = os.real_path(os.join_path(@VMODROOT, 'tests'))
+$import os
+$import w.build
 
 // programs utilizing `$run`/`$if`/`$modify` that should compile with the *C* comptime backend without falling back to VM comptime backend.
-const c_no_fallback_files = [
+c_no_fallback_files :: [57]string{
 	'common/compile_time_assert_run_const_in_main_test.w',
 	'common/compile_time_const_as_arg_with_main_test.w',
 	'common/compile_time_expr_run_inside_main_test.w',
@@ -65,24 +63,26 @@ const c_no_fallback_files = [
 	'cmd/wlang/programs/comptime_run_os_execute.w',
 	'cmd/wlang/programs/comptime_run_params_struct.w',
 	'cmd/wlang/programs/struct_init_default_values.w',
-]
+}
 
 fn test_comptime_c_backend_no_vm_fallback() {
-	w_bin := build.w(name: 'w_for_comptime_c_backend_test') or { panic(err) }
-	mut errs := []string{}
-	for file in c_no_fallback_files {
-		path := os.join_path(c_tests_path, file)
-		assert os.is_file(path), '${file} is missing'
-		res := os.execute('"${w_bin}" -b c run "${path}" 2>&1')
+	a := context.temp_allocator
+	w_bin := build.w(name: 'w_for_comptime_c_backend_test', allocator: a) or { panic(err.msg()) }
+	tests_path := os.real_path(os.join_path(os.dir(@w.modules, a), 'tests', a), a)
+	errs := []string{@allocator: a}
+	for _, file in c_no_fallback_files {
+		path := os.join_path(tests_path, file, a)
+		assert os.is_file(path, a), '${file} is missing'
+		res := os.execute('"${w_bin}" -b c run "${path}" 2>&1'@(a), a)
 		if res.exit_code != 0 {
-			errs << '${file}: exit code ${res.exit_code}\n${res.output}'
+			errs << '${file}: exit code ${res.exit_code}\n${res.output}'@(a)
 			continue
 		}
 		if res.output.contains('falling back to VM comptime backend') {
-			errs << '${file}: the C comptime backend fell back to the VM:\n${res.output}'
+			errs << '${file}: the C comptime backend fell back to the VM:\n${res.output}'@(a)
 			continue
 		}
-		eprintln('[OK] ${file}')
+		eprintln('[OK] ${file}'@(a))
 	}
-	assert errs.len == 0, errs.join('\n')
+	assert errs.len == 0, errs.join('\n', a)
 }
