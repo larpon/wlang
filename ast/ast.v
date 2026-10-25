@@ -974,6 +974,182 @@ pub fn (mut a AST) copy_stmt_from(src &AST, src_id StmtId) StmtId {
 	}
 }
 
+// collect_idents_in_expr appends the id of every `IdentExpr` of `id` (+ children) to `out`.
+pub fn (a &AST) collect_idents_in_expr(id ExprId, mut out []ExprId) {
+	if id == c_nothing {
+		return
+	}
+	expr := a.expr(id)
+	match expr {
+		IdentExpr {
+			out << id
+		}
+		ErrorExpr, NilExpr, BasicLitExpr, ContextExpr, EnumValueExpr, CompTimeConstExpr, MarkExpr {}
+		ChanExpr {
+			for b in expr.branches {
+				a.collect_idents_in_expr(b.left, mut out)
+				a.collect_idents_in_expr(b.expr, mut out)
+				a.collect_idents_in_stmt(b.body, mut out)
+			}
+			a.collect_idents_in_expr(expr.cap, mut out)
+			a.collect_idents_in_expr(expr.left, mut out)
+			a.collect_idents_in_expr(expr.right, mut out)
+			a.collect_idents_in_stmt(expr.or_block, mut out)
+		}
+		StringInterLitExpr {
+			for eid in expr.expr_ids {
+				a.collect_idents_in_expr(eid, mut out)
+			}
+			a.collect_idents_in_expr(expr.at_expr, mut out)
+		}
+		UnionOrStructInitExpr {
+			for kv in expr.fields {
+				a.collect_idents_in_expr(kv.key, mut out)
+				a.collect_idents_in_expr(kv.value, mut out)
+			}
+		}
+		ArrayInitExpr {
+			for eid in expr.exprs {
+				a.collect_idents_in_expr(eid, mut out)
+			}
+			a.collect_idents_in_expr(expr.init, mut out)
+			a.collect_idents_in_expr(expr.cap, mut out)
+			a.collect_idents_in_expr(expr.len, mut out)
+			a.collect_idents_in_expr(expr.allocator, mut out)
+		}
+		MapInitExpr {
+			for kv in expr.kv_exprs {
+				a.collect_idents_in_expr(kv.key, mut out)
+				a.collect_idents_in_expr(kv.value, mut out)
+			}
+			a.collect_idents_in_expr(expr.allocator, mut out)
+		}
+		InfixExpr {
+			a.collect_idents_in_expr(expr.left, mut out)
+			a.collect_idents_in_expr(expr.right, mut out)
+		}
+		AssignExpr {
+			a.collect_idents_in_expr(expr.left, mut out)
+			a.collect_idents_in_expr(expr.right, mut out)
+		}
+		PrefixExpr {
+			a.collect_idents_in_expr(expr.right, mut out)
+		}
+		CallExpr {
+			a.collect_idents_in_expr(expr.callee, mut out)
+			for arg_id in expr.args {
+				a.collect_idents_in_expr(arg_id, mut out)
+			}
+			a.collect_idents_in_stmt(expr.or_block, mut out)
+		}
+		IndexExpr {
+			a.collect_idents_in_expr(expr.left, mut out)
+			a.collect_idents_in_expr(expr.index, mut out)
+			a.collect_idents_in_stmt(expr.or_block, mut out)
+		}
+		MemberExpr {
+			a.collect_idents_in_expr(expr.left, mut out)
+			a.collect_idents_in_expr(expr.dyn_ident, mut out)
+		}
+		GroupExpr {
+			a.collect_idents_in_expr(expr.expr, mut out)
+		}
+		CompTimeExpr {
+			a.collect_idents_in_expr(expr.expr, mut out)
+		}
+		CastExpr {
+			a.collect_idents_in_expr(expr.expr, mut out)
+		}
+		FnExpr {
+			a.collect_idents_in_stmt(expr.body, mut out)
+			a.collect_idents_in_stmt(expr.modify_body, mut out)
+		}
+		IfExpr {
+			for elif in expr.elseif {
+				for sid in elif.prelude {
+					a.collect_idents_in_stmt(sid, mut out)
+				}
+				a.collect_idents_in_expr(elif.cond, mut out)
+				a.collect_idents_in_stmt(elif.body, mut out)
+			}
+			a.collect_idents_in_expr(expr.match_expr, mut out)
+			a.collect_idents_in_expr(expr.cond, mut out)
+			a.collect_idents_in_stmt(expr.body, mut out)
+			a.collect_idents_in_stmt(expr.else, mut out)
+		}
+	}
+}
+
+// collect_idents_in_stmt appends the id of every `IdentExpr` of `id` (+ children) to `out`.
+pub fn (a &AST) collect_idents_in_stmt(id StmtId, mut out []ExprId) {
+	if id == c_nothing {
+		return
+	}
+	stmt := a.stmt(id)
+	match stmt {
+		ErrorStmt, BreakStmt, ContinueStmt, SemicolonStmt, AliasDeclStmt, CBlockStmt, ImportStmt,
+		MarkStmt {}
+		AssertStmt {
+			a.collect_idents_in_expr(stmt.expr, mut out)
+			a.collect_idents_in_expr(stmt.message, mut out)
+		}
+		PrintStmt {
+			a.collect_idents_in_expr(stmt.expr, mut out)
+		}
+		ExprStmt {
+			a.collect_idents_in_expr(stmt.expr, mut out)
+		}
+		ReturnStmt {
+			a.collect_idents_in_expr(stmt.expr, mut out)
+		}
+		BlockStmt {
+			for child_id in stmt.body {
+				a.collect_idents_in_stmt(child_id, mut out)
+			}
+		}
+		DeclStmt {
+			a.collect_idents_in_expr(stmt.value, mut out)
+		}
+		ForStmt {
+			a.collect_idents_in_stmt(stmt.init, mut out)
+			for sid in stmt.prelude {
+				a.collect_idents_in_stmt(sid, mut out)
+			}
+			a.collect_idents_in_expr(stmt.cond, mut out)
+			a.collect_idents_in_expr(stmt.incr, mut out)
+			a.collect_idents_in_stmt(stmt.body, mut out)
+		}
+		UnionOrStructDeclStmt {
+			for field in stmt.fields {
+				a.collect_idents_in_expr(field.default, mut out)
+				for attr in field.attributes {
+					a.collect_idents_in_expr(attr.value, mut out)
+				}
+			}
+			for attr in stmt.attributes {
+				a.collect_idents_in_expr(attr.value, mut out)
+			}
+		}
+		EnumDeclStmt {
+			for field in stmt.fields {
+				a.collect_idents_in_expr(field.value, mut out)
+			}
+			for attr in stmt.attributes {
+				a.collect_idents_in_expr(attr.value, mut out)
+			}
+		}
+		CompTimeStmt {
+			a.collect_idents_in_stmt(stmt.stmt, mut out)
+		}
+		ContextPushStmt {
+			a.collect_idents_in_stmt(stmt.body, mut out)
+		}
+		DeferStmt {
+			a.collect_idents_in_stmt(stmt.body, mut out)
+		}
+	}
+}
+
 pub fn is_simple_init_expr(code_ast &AST, id ExprId) bool {
 	e := code_ast.expr(id)
 	return match e {

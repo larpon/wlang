@@ -6,6 +6,7 @@ module cat
 import w
 import w.ast
 import w.facts as _ { ScopeKey }
+import w.token
 import w.types
 
 $if time_cat ? || time_all ? {
@@ -17,8 +18,26 @@ const c_defer_ret_prefix = '__w_defer_ret_'
 
 struct DeferEntry {
 mut:
-	flag string
-	body ast.StmtId
+	flag                string
+	body                ast.StmtId
+	is_flag_counting    bool
+	captures            []DeferCapture
+	is_update_capturing bool
+	cursor              string
+	capture             DeferCapture
+}
+
+struct DeferCapture {
+	ident            string
+	run_values_ident string
+	run_value_ident  string
+	type             types.Type
+	decl_scope       string
+}
+
+struct DeferLoop {
+	label string
+	frame int
 }
 
 // NOTE: currently used for both `defer {}`, some `or {}` and some `!` handling, so name is sligtly misleading
@@ -29,6 +48,9 @@ mut:
 	return_type ?types.Type
 
 	frames            [][]DeferEntry
+	frame_scopes      []string
+	frame_preambles   [][]ast.StmtId
+	loops             []DeferLoop
 	fn_preamble       []ast.StmtId
 	returned_declared bool // `true` if `$returned` variable is declared
 	emitted_defers    map[ast.StmtId]bool
@@ -48,7 +70,7 @@ fn (mut c Cat) rewrite_defer_stmts(mut code_ast ast.AST) {
 		cat:         unsafe { &c }
 		fn_scope_id: code_ast.scope_id
 	}
-	top_walker.push_frame()
+	top_walker.push_frame(code_ast.scope_id)
 	mut top_body := top_walker.rewrite_body(mut code_ast, code_ast.body)
 	top_walker.close_function_frame(mut code_ast, mut &top_body, w.Pos{})
 	code_ast.body = top_walker.prepend_preamble(top_body)
@@ -76,7 +98,7 @@ fn (mut c Cat) rewrite_fn_body(mut code_ast ast.AST, body_stmt_id ast.StmtId, re
 		fn_scope_id: block.scope_id
 		return_type: return_type
 	}
-	walker.push_frame()
+	walker.push_frame(block.scope_id)
 	mut new_body := walker.rewrite_body(mut code_ast, block.body)
 	walker.close_function_frame(mut code_ast, mut &new_body, block.pos)
 	new_body = walker.prepend_preamble(new_body)
@@ -89,11 +111,15 @@ fn (mut c Cat) rewrite_fn_body(mut code_ast ast.AST, body_stmt_id ast.StmtId, re
 	})
 }
 
-fn (mut dw DeferWalker) push_frame() {
+fn (mut dw DeferWalker) push_frame(scope_id string) {
+	dw.frame_scopes << scope_id
+	dw.frame_preambles << []ast.StmtId{}
 	dw.frames << []DeferEntry{}
 }
 
 fn (mut dw DeferWalker) pop_frame() []DeferEntry {
+	dw.frame_scopes.pop()
+	dw.frame_preambles.pop()
 	return dw.frames.pop()
 }
 
@@ -116,8 +142,19 @@ fn (mut dw DeferWalker) rewrite_body(mut code_ast ast.AST, body []ast.StmtId) []
 				out << stmt_id
 			}
 			ast.ForStmt {
+				dw.loops << DeferLoop{
+					label: stmt.label
+					frame: dw.frames.len
+				}
 				dw.rewrite_branch(mut code_ast, stmt.body)
+				dw.loops.pop()
 				out << stmt_id
+			}
+			ast.BreakStmt {
+				out << dw.expand_loop_exit(mut code_ast, stmt_id, stmt.label, stmt.pos)
+			}
+			ast.ContinueStmt {
+				out << dw.expand_loop_exit(mut code_ast, stmt_id, stmt.label, stmt.pos)
 			}
 			ast.ContextPushStmt {
 				dw.rewrite_branch(mut code_ast, stmt.body)
@@ -278,6 +315,14 @@ fn (dw &DeferWalker) total_defers() int {
 fn (mut dw DeferWalker) register_defer(mut code_ast ast.AST, stmt ast.DeferStmt, mut out []ast.StmtId) {
 	flag_ident := '${c_defer_flag_prefix}${dw.cat.temp_id(code_ast)}'
 	dw.cat.facts.stats.defer.defer_stmt--
+
+	if stmt.mode == .function {
+		captures := dw.defer_captures(mut code_ast, flag_ident, stmt.body)
+		if dw.loops.len > 0 || captures.len > 0 {
+			dw.register_counted_defer(mut code_ast, stmt, flag_ident, captures, mut out)
+			return
+		}
+	}
 	dw.register_bool_var(flag_ident)
 
 	if stmt.mode == .function {
@@ -297,6 +342,126 @@ fn (mut dw DeferWalker) register_defer(mut code_ast ast.AST, stmt ast.DeferStmt,
 	if stmt.uses_returned {
 		dw.declare_returned_var(mut code_ast, stmt.pos)
 	}
+}
+
+// defer_captures returns the nested scope variables the `defer(fn)` body `body_id` use.
+fn (mut dw DeferWalker) defer_captures(mut code_ast ast.AST, flag_ident string, body_id ast.StmtId) []DeferCapture {
+	body := code_ast.stmt(body_id)
+	body_scope := if body is ast.BlockStmt { body.scope_id } else { dw.fn_scope_id }
+	mut ids := []ast.ExprId{}
+	code_ast.collect_idents_in_stmt(body_id, mut ids)
+	mut captures := []DeferCapture{}
+	for id in ids {
+		ident := code_ast.expr(id) as ast.IdentExpr
+		var_opt, scope := dw.cat.facts.find_var(ident.value, ScopeKey.from_id(ident.scope_id))
+		var := var_opt or { continue }
+		if scope == unsafe { nil } {
+			continue
+		}
+		decl_scope := scope.name
+		if !decl_scope.starts_with('${dw.fn_scope_id}.') || decl_scope == body_scope
+			|| decl_scope.starts_with('${body_scope}.') {
+			continue
+		}
+		mut ci := captures.len - 1
+		for ci >= 0 && !(captures[ci].ident == ident.value && captures[ci].decl_scope == decl_scope) {
+			ci--
+		}
+		if ci < 0 {
+			captures << DeferCapture{
+				ident:            ident.value
+				run_values_ident: '${flag_ident}_${ident.value}'
+				run_value_ident:  '${flag_ident}_${ident.value}_v'
+				type:             var.type
+				decl_scope:       decl_scope
+			}
+			ci = captures.len - 1
+		}
+		mut renamed := ident // NOTE: W does not allow shadowing `ident`
+		renamed.value = captures[ci].run_value_ident
+		code_ast.set_expr(id, renamed)
+	}
+	return captures
+}
+
+fn (mut dw DeferWalker) register_counted_defer(mut code_ast ast.AST, stmt ast.DeferStmt, flag_ident string, captures []DeferCapture, mut out []ast.StmtId) {
+	pos := stmt.pos
+	mut scope := dw.cat.facts.scope(ScopeKey.from_id(dw.fn_scope_id))
+	scope.insert_var(flag_ident, types.Type(types.primitive(.int))) or {
+		panic('(${@FILE_LINE}) ${err.msg()}')
+	}
+	dw.fn_preamble << ast_decl(mut code_ast, flag_ident, ast_literal(mut code_ast, .integer,
+		'0', pos), dw.fn_scope_id, pos)
+	for capture in captures {
+		scope.insert_var(capture.run_values_ident, types.Type(types.Array{ value_type: capture.type })) or {
+			panic('(${@FILE_LINE}) ${err.msg()}')
+		}
+		scope.insert_var(capture.run_value_ident, capture.type) or {
+			panic('(${@FILE_LINE}) ${err.msg()}')
+		}
+		dw.fn_preamble << dw.counted_stmt(code_ast, ast_decl(mut code_ast, capture.run_values_ident,
+			code_ast.make_expr(ast.ArrayInitExpr{
+			pos:  pos
+			type: capture.type // NOTE: `ArrayInitExpr.type` is the element type
+		}), dw.fn_scope_id, pos))
+		push := ast_infix(mut code_ast, ast_ident(mut code_ast, capture.run_values_ident,
+			dw.fn_scope_id, pos), token.make(.left_shift, '<<', pos), ast_ident(mut code_ast,
+			capture.ident, dw.site_scope_id(code_ast, stmt), pos), pos)
+		out << dw.counted_stmt(code_ast, ast_expr_stmt(mut code_ast, push, pos))
+	}
+	out << ast_increment(mut code_ast, flag_ident, dw.fn_scope_id, pos)
+	for capture in captures {
+		dw.register_capture_update(mut code_ast, flag_ident, capture, pos)
+	}
+	// NOTE: `defer(fn)` cleanup happens in function frame (see `register_defer`)
+	dw.frames[0] << DeferEntry{
+		flag:             flag_ident
+		body:             stmt.body
+		is_flag_counting: true
+		captures:         captures
+	}
+	if stmt.uses_returned {
+		dw.declare_returned_var(mut code_ast, pos)
+	}
+}
+
+// counted_stmt is for adding sugar nodes of generated `id`s.
+fn (mut dw DeferWalker) counted_stmt(code_ast &ast.AST, id ast.StmtId) ast.StmtId {
+	dw.cat.facts.stats.add(stats_stmt(code_ast, code_ast.stmt(id)))
+	return id
+}
+
+fn (mut dw DeferWalker) register_capture_update(mut code_ast ast.AST, flag_ident string, capture DeferCapture, pos w.Pos) {
+	mut fi := dw.frame_scopes.len - 1
+	for fi > 0 && dw.frame_scopes[fi] != capture.decl_scope {
+		fi--
+	}
+	if fi == 0 {
+		panic('(${@FILE_LINE}) no frame for the scope "${capture.decl_scope}" of `${capture.ident}`')
+	}
+	cursor := '${capture.run_values_ident}_from'
+	mut scope := dw.cat.facts.scope(ScopeKey.from_id(capture.decl_scope))
+	scope.insert_var(cursor, types.Type(types.primitive(.int))) or {
+		panic('(${@FILE_LINE}) ${err.msg()}')
+	}
+	dw.frame_preambles[fi] << ast_decl(mut code_ast, cursor, ast_ident(mut code_ast, flag_ident,
+		dw.fn_scope_id, pos), capture.decl_scope, pos)
+	// update at the end of frame `fi`
+	dw.frames[fi] << DeferEntry{
+		flag:                flag_ident
+		is_update_capturing: true
+		cursor:              cursor
+		capture:             capture
+	}
+}
+
+// site_scope_id returns the scope of the `defer` statement `stmt`.
+fn (dw &DeferWalker) site_scope_id(code_ast &ast.AST, stmt ast.DeferStmt) string {
+	body := code_ast.stmt(stmt.body)
+	if body is ast.BlockStmt {
+		return body.scope_id.all_before_last('.')
+	}
+	return dw.fn_scope_id
 }
 
 // declare_returned_var declares the `$returned` variable in the function preamble.
@@ -388,11 +553,45 @@ fn (mut dw DeferWalker) expand_return(mut code_ast ast.AST, stmt ast.ReturnStmt)
 	})
 }
 
+// expand_loop_exit returns the `break` / `continue` `stmt_id` *after* frame cleanups.
+fn (mut dw DeferWalker) expand_loop_exit(mut code_ast ast.AST, stmt_id ast.StmtId, label string, pos w.Pos) ast.StmtId {
+	mut frame := -1
+	for i := dw.loops.len - 1; i >= 0; i-- {
+		if label == '' || dw.loops[i].label == label {
+			frame = dw.loops[i].frame
+			break
+		}
+	}
+	if frame < 0 {
+		return stmt_id
+	}
+	mut block_body := []ast.StmtId{cap: 4}
+	for fi := dw.frames.len - 1; fi >= frame; fi-- {
+		dw.append_cleanups(mut code_ast, mut block_body, dw.frames[fi], pos)
+	}
+	if block_body.len == 0 {
+		return stmt_id
+	}
+	block_body << stmt_id
+	return code_ast.make_stmt(ast.BlockStmt{
+		pos:       pos
+		body:      block_body
+		is_scoped: false
+		scope_id:  dw.fn_scope_id
+	})
+}
+
 fn (mut dw DeferWalker) rewrite_scoped_block(mut code_ast ast.AST, stmt_id ast.StmtId, block ast.BlockStmt) {
-	dw.push_frame()
+	dw.push_frame(block.scope_id)
 	mut inner := dw.rewrite_body(mut code_ast, block.body)
+	preamble := dw.frame_preambles.last().clone()
 	entries := dw.pop_frame()
 	dw.append_cleanups(mut code_ast, mut &inner, entries, block.pos)
+	if preamble.len > 0 {
+		mut with_preamble := preamble.clone()
+		with_preamble << inner
+		inner = with_preamble.clone()
+	}
 	code_ast.set_stmt(stmt_id, ast.BlockStmt{
 		pos:       block.pos
 		body:      inner
@@ -425,16 +624,14 @@ fn (mut dw DeferWalker) rewrite_if_expr(mut code_ast ast.AST, expr ast.IfExpr) {
 fn (mut dw DeferWalker) append_all_cleanups(mut code_ast ast.AST, mut body []ast.StmtId, pos w.Pos) {
 	for fi := dw.frames.len - 1; fi >= 0; fi-- {
 		for ei := dw.frames[fi].len - 1; ei >= 0; ei-- {
-			entry := dw.frames[fi][ei]
-			body << dw.make_cleanup_if(mut code_ast, entry.flag, entry.body, pos)
+			body << dw.make_cleanup(mut code_ast, dw.frames[fi][ei], pos)
 		}
 	}
 }
 
 fn (mut dw DeferWalker) append_cleanups(mut code_ast ast.AST, mut body []ast.StmtId, entries []DeferEntry, pos w.Pos) {
 	for i := entries.len - 1; i >= 0; i-- {
-		entry := entries[i]
-		body << dw.make_cleanup_if(mut code_ast, entry.flag, entry.body, pos)
+		body << dw.make_cleanup(mut code_ast, entries[i], pos)
 	}
 }
 
@@ -464,6 +661,87 @@ fn (mut dw DeferWalker) make_flag_set_true(mut code_ast ast.AST, ident string, p
 	return ast_expr_stmt(mut code_ast, ast_assign(mut code_ast, left, right, pos), pos)
 }
 
+// make_cleanup returns the cleanup of `entry`.
+fn (mut dw DeferWalker) make_cleanup(mut code_ast ast.AST, entry DeferEntry, pos w.Pos) ast.StmtId {
+	if entry.is_update_capturing {
+		return dw.make_capture_update(mut code_ast, entry, pos)
+	}
+	if !entry.is_flag_counting {
+		return dw.make_cleanup_if(mut code_ast, entry.flag, entry.body, pos)
+	}
+	// NOTE: one run of the body per count, each run reads its values from the `run_values_ident` arrays
+	body_id := dw.cleanup_body(mut code_ast, entry.body)
+	mut run := []ast.StmtId{cap: entry.captures.len + 1}
+	for capture in entry.captures {
+		value := ast_index(mut code_ast, ast_ident(mut code_ast, capture.run_values_ident,
+			dw.fn_scope_id, pos), ast_ident(mut code_ast, entry.flag, dw.fn_scope_id,
+			pos), pos)
+		run << dw.counted_stmt(code_ast, ast_decl_typed(mut code_ast, capture.run_value_ident,
+			value, capture.type, dw.fn_scope_id, pos))
+	}
+	run << body_id
+	body_stmt := code_ast.stmt(entry.body)
+	run_scope := if body_stmt is ast.BlockStmt { body_stmt.scope_id } else { dw.fn_scope_id }
+	loop_body := code_ast.make_stmt(ast.BlockStmt{
+		pos:       pos
+		body:      [
+			ast_decrement(mut code_ast, entry.flag, dw.fn_scope_id, pos),
+			code_ast.make_stmt(ast.BlockStmt{
+				pos:       pos
+				body:      run
+				is_scoped: true
+				scope_id:  run_scope
+			}),
+		]
+		is_scoped: false
+		scope_id:  dw.fn_scope_id
+	})
+	cond := ast_infix(mut code_ast, ast_ident(mut code_ast, entry.flag, dw.fn_scope_id,
+		pos), token.make(.gt, '>', pos), ast_literal(mut code_ast, .integer, '0', pos),
+		pos)
+	mut cleanup := [
+		code_ast.make_stmt(ast.ForStmt{
+			pos:   pos
+			cond:  cond
+			body:  loop_body
+			style: .while
+		}),
+	]
+	for capture in entry.captures {
+		cleanup << dw.counted_stmt(code_ast, ast_expr_stmt(mut code_ast, ast_method_call(mut code_ast,
+			capture.run_values_ident, 'free', [], dw.fn_scope_id, pos), pos))
+	}
+	return code_ast.make_stmt(ast.BlockStmt{
+		pos:       pos
+		body:      cleanup
+		is_scoped: false
+		scope_id:  dw.fn_scope_id
+	})
+}
+
+fn (mut dw DeferWalker) make_capture_update(mut code_ast ast.AST, entry DeferEntry, pos w.Pos) ast.StmtId {
+	scope_id := entry.capture.decl_scope
+	slot := ast_index(mut code_ast, ast_ident(mut code_ast, entry.capture.run_values_ident,
+		dw.fn_scope_id, pos), ast_ident(mut code_ast, entry.cursor, scope_id, pos), pos)
+	set := dw.counted_stmt(code_ast, ast_expr_stmt(mut code_ast, ast_assign(mut code_ast,
+		slot, ast_ident(mut code_ast, entry.capture.ident, scope_id, pos), pos), pos))
+	next := ast_increment(mut code_ast, entry.cursor, scope_id, pos)
+	cond := ast_infix(mut code_ast, ast_ident(mut code_ast, entry.cursor, scope_id, pos),
+		token.make(.lt, '<', pos), ast_ident(mut code_ast, entry.flag, dw.fn_scope_id,
+		pos), pos)
+	return code_ast.make_stmt(ast.ForStmt{
+		pos:   pos
+		cond:  cond
+		body:  code_ast.make_stmt(ast.BlockStmt{
+			pos:       pos
+			body:      [set, next]
+			is_scoped: false
+			scope_id:  scope_id
+		})
+		style: .while
+	})
+}
+
 fn (mut dw DeferWalker) make_cleanup_if(mut code_ast ast.AST, flag_ident string, body_stmt_id ast.StmtId, pos w.Pos) ast.StmtId {
 	cond := ast_ident(mut code_ast, flag_ident, dw.fn_scope_id, pos)
 	if_expr := code_ast.make_expr(ast.IfExpr{
@@ -480,6 +758,9 @@ fn (mut dw DeferWalker) make_cleanup_if(mut code_ast ast.AST, flag_ident string,
 	})
 }
 
+// cleanup_body returns the defer body `body_stmt_id` for one cleanup: the body itself the first
+// time, a copy for every other exit path. Each exit runs the body, and the later rewrites
+// (e.g. the `arr.pop()` desugar) rewrite nodes in place, so no two cleanups may share one.
 fn (mut dw DeferWalker) cleanup_body(mut code_ast ast.AST, body_stmt_id ast.StmtId) ast.StmtId {
 	if body_stmt_id !in dw.emitted_defers {
 		dw.emitted_defers[body_stmt_id] = true

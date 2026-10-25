@@ -767,7 +767,14 @@ outer: for i in 0..3 {
 ### defer
 
 A `defer` block execute at the end of the current scope block, including early `return`.
-Inside loops a `defer` runs at end of every iteration. A `defer(fn)` block executes on function exit.
+Inside loops `defer`s run at the end of every iteration (including if `break`ed or `continue`d).
+
+`defer(fn)` blocks executes on function return/exit - if used in loops, defers stack up and execute in reverse order
+on function return/exit.
+
+Variables in `defer` blocks, inside inner scopes (e.g. in loops) contains the value the variable had at the point
+in time of the end of the iteration scope.
+
 Multiple `defer`s run in *reverse* order (LIFO / last in first out).
 
 ```w
@@ -784,6 +791,14 @@ fn timed() {
     defer(fn) { println('timed took ${sw.elapsed()}') }
   }
   println('body')
+}
+```
+
+```w
+fn close_all(files []&File) {
+  for f in files {
+    defer(fn) { f.close() } // closes every file at function exit, the last file first
+  }
 }
 ```
 

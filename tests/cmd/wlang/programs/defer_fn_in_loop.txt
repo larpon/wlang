@@ -3,4 +3,6 @@ iter 1
 iter 2
 return value: 3
 fn defer fired
+fn defer fired
+fn defer fired
 after fn, returned: 3

@@ -134,7 +134,36 @@ fn ast_assign(mut code_ast ast.AST, left ast.ExprId, right ast.ExprId, pos w.Pos
 	})
 }
 
+fn ast_infix(mut code_ast ast.AST, left ast.ExprId, operator token.Token, right ast.ExprId, pos w.Pos) ast.ExprId {
+	return code_ast.make_expr(ast.InfixExpr{
+		pos:      pos
+		left:     left
+		operator: operator
+		right:    right
+	})
+}
+
 // Statements
+
+// ast_increment builds `ident = ident + 1`.
+fn ast_increment(mut code_ast ast.AST, ident string, scope_id string, pos w.Pos) ast.StmtId {
+	return ast_assign_ident_op_one(mut code_ast, ident, token.make(.plus, '+', pos), scope_id,
+		pos)
+}
+
+// ast_decrement builds `ident = ident - 1`.
+fn ast_decrement(mut code_ast ast.AST, ident string, scope_id string, pos w.Pos) ast.StmtId {
+	return ast_assign_ident_op_one(mut code_ast, ident, token.make(.dash, '-', pos), scope_id,
+		pos)
+}
+
+// ast_assign_ident_op_one builds `ident = ident <operator> 1`.
+fn ast_assign_ident_op_one(mut code_ast ast.AST, ident string, operator token.Token, scope_id string, pos w.Pos) ast.StmtId {
+	step := ast_infix(mut code_ast, ast_ident(mut code_ast, ident, scope_id, pos), operator,
+		ast_literal(mut code_ast, .integer, '1', pos), pos)
+	left := ast_ident(mut code_ast, ident, scope_id, pos)
+	return ast_expr_stmt(mut code_ast, ast_assign(mut code_ast, left, step, pos), pos)
+}
 
 fn ast_decl(mut code_ast ast.AST, ident string, value ast.ExprId, scope_id string, pos w.Pos) ast.StmtId {
 	return code_ast.make_stmt(ast.DeclStmt{
