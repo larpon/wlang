@@ -1,6 +1,7 @@
 // Copyright(C) 2025-2026 Lars Pontoppidan. All rights reserved.
 // Use of this source code is governed by an MIT license file distributed with this software package
 $import mem
+$import os
 $import strings
 $import w
 $import w.ast
@@ -412,6 +413,14 @@ fn (v &VM) stack_trace() string {
 	for i := top; i >= 0; i-- {
 		frame := v.frames[i]
 		if frame.closure.fun.name == '' || frame.closure.fun.name == w.c_program_fn_ident {
+			if v.config.facts != nil {
+				if input := v.config.facts.get_input(frame.cur_source) {
+					if input.type == .file {
+						bt.write_string('in file ${os.file_name(input.source, context.temp_allocator)}:${frame.cur_line}\n'@temp)
+						continue
+					}
+				}
+			}
 			bt.write_string('[line ${frame.cur_line}] in script\n'@temp)
 		} else {
 			bt.write_string('[line ${frame.cur_line}] in ${frame.closure.fun.name}()\n'@temp)
