@@ -28,7 +28,7 @@ c_define_cases :: [
 	DefineCase{name: 'string value', defines: ['-d', 'name=hello'], code: 'println(@d.name)', expected: 'hello\n'},
 	DefineCase{name: 'string value with spaces', defines: ['-d', 'greeting=hello world'], code: 'println(@d.greeting)', expected: 'hello world\n'},
 	DefineCase{name: 'multiple defines', defines: ['-d', 'a=1', '-d', 'b=2'], code: 'println(@d.a + @d.b)', expected: '3\n'},
-	DefineCase{name: 'bool in comptime if condition', defines: ['-d', 'debug'], code: "$if @d.debug { println('debug on') }", expected: 'debug on\n'},
+	DefineCase{name: 'bool in comptime if condition', defines: ['-d', 'debug'], code: '$if @d.debug { println("debug on") }', expected: 'debug on\n'},
 ]
 
 // Cases that use $if/$else with bare identifiers need -e with single-quoted
@@ -70,7 +70,7 @@ fn run_cases(w_bin string, cases []DefineCase, use_e_flag bool, a mem.Allocator)
 		for _, d in case.defines {
 			args << '"${d}"'@(a)
 		}
-		args << if use_e_flag { "-e '${case.code}'"@(a) } else { 'run "${case.code}"'@(a) }
+		args << if use_e_flag { "-e '${case.code}'"@(a) } else { "run '${case.code}'"@(a) }
 		cmds << args.join(' ', a)
 	}
 	results := jobs.execute(cmds, allocator: a)
