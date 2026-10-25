@@ -524,10 +524,21 @@ pub fn (v &VM) execute() !RunResult {
 
 	// NOTE: the V host uses two `goto` labels here; W has no `goto`, so the dispatch is a
 	// `for` loop - `continue` is V's `goto dispatch`, `return .unknown` is `goto dispatch_end`
+	$if @d.debug_execution && @d.debug_frame {
+		println('=== (FRAME) fn ${frame.closure.fun.name}() ==='@temp)
+	}
 	for frame.ip < frame.closure.fun.chunk.code.len {
 		// frame.ip++ // NOTE: this is done in frame.read_X functions
 
 		// NOTE: VM GC is triggered only at `.call` and `.loop`/`.jump` (not every instruction)
+		$if @d.debug_execution && @d.debug_stack {
+			eprint('        |<')
+			v.debug_print_stack()
+			eprintln('')
+		}
+		$if @d.debug_execution && @d.debug_frame {
+			disassemble_instruction(&frame.closure.fun.chunk, frame.ip)
+		}
 		instruction := bytecode.OpCode(frame.read_byte())
 		match instruction {
 			.spawn {
@@ -535,6 +546,9 @@ pub fn (v &VM) execute() !RunResult {
 				thread_tid := frame.read_type_id()
 				arg_count := frame.read_byte()
 				callee := v.stack_peek(arg_count)!
+				$if @d.debug_execution {
+					eprintln('${v.instruction_header(frame, instruction)} ${callee.debug()} (run at the `spawn`)'@temp)
+				}
 				res := v.call_value(callee, int(arg_count), u64(0)) or {
 					v.runtime_error('(${@code.file}:${@code.line}) error calling `spawn`ed function: ${err.msg()}'@error)
 					return RunResult.runtime_error
@@ -556,6 +570,9 @@ pub fn (v &VM) execute() !RunResult {
 					u64(0)
 				}
 				fv := v.stack_peek(arg_count)!
+				$if @d.debug_execution {
+					eprintln('${v.instruction_header(frame, instruction)} ${fv.debug()}'@temp)
+				}
 				res := v.call_value(fv, int(arg_count), ret_dest) or {
 					v.runtime_error('(${@code.file}:${@code.line}) error calling function: ${err.msg()}'@error)
 					return RunResult.runtime_error
@@ -573,6 +590,9 @@ pub fn (v &VM) execute() !RunResult {
 				} else {
 					v.stack_ip = frame.bp - 1
 					v.stack_push(bytecode.c_nil_value) // void functions (call_expr) leaves a NIL on the stack like every other expr
+					$if @d.debug_execution {
+						eprintln('${v.instruction_header(frame, instruction)} stack ip = ${frame.bp - 1}, stack << NIL'@temp)
+					}
 				}
 				return RunResult.ok
 			}
@@ -582,6 +602,9 @@ pub fn (v &VM) execute() !RunResult {
 				frame = v.frame_pop()
 				v.data_ip += ra.kept
 				v.stack_ip = frame.bp - 1
+				$if @d.debug_execution {
+					eprintln('${v.instruction_header(frame, instruction)} stack ip = ${frame.bp - 1}, stack << ${ra.value.debug()}'@temp)
+				}
 				v.stack_push(ra.value)
 				return RunResult.unknown
 			}
@@ -591,6 +614,9 @@ pub fn (v &VM) execute() !RunResult {
 				frame = v.frame_pop()
 				v.data_ip += ra.kept
 				v.stack_ip = frame.bp - 1
+				$if @d.debug_execution {
+					eprintln('${v.instruction_header(frame, instruction)} (option/result) stack ip = ${frame.bp - 1}, stack << ${ra.value.debug()}'@temp)
+				}
 				v.stack_push(ra.value)
 				return RunResult.unknown
 			}
@@ -598,6 +624,9 @@ pub fn (v &VM) execute() !RunResult {
 				v.opt_res_active = true
 				frame = v.frame_pop()
 				v.stack_ip = frame.bp - 1
+				$if @d.debug_execution {
+					eprintln('${v.instruction_header(frame, instruction)} (none) stack ip = ${frame.bp - 1}, stack << NIL'@temp)
+				}
 				v.stack_push(bytecode.c_nil_value)
 				return RunResult.unknown
 			}
@@ -606,14 +635,23 @@ pub fn (v &VM) execute() !RunResult {
 				frame = v.frame_pop()
 				v.data_ip += ra.kept
 				v.stack_ip = frame.bp - 1
+				$if @d.debug_execution {
+					eprintln('${v.instruction_header(frame, instruction)} (propagate option/result=${v.opt_res_active}) stack ip = ${frame.bp - 1}, stack << ${ra.value.debug()}'@temp)
+				}
 				v.stack_push(ra.value)
 				return RunResult.unknown
 			}
 			.clear_opt_res {
 				v.opt_res_active = false
+				$if @d.debug_execution {
+					eprintln('${v.instruction_header(frame, instruction)} option/result cleared'@temp)
+				}
 			}
 			.jump_if_no_opt_res {
 				address := frame.read_u32()
+				$if @d.debug_execution {
+					eprintln('${v.instruction_header(frame, instruction)} option/result=${v.opt_res_active} -> ${address:04}'@temp)
+				}
 				if !v.opt_res_active {
 					frame.ip = int(address)
 				}
@@ -659,6 +697,9 @@ pub fn (v &VM) execute() !RunResult {
 					}
 				}
 				value := v.closure_value(closure_fn)
+				$if @d.debug_execution {
+					eprintln('${v.instruction_header(frame, instruction)} stack << ${value.debug()}'@temp)
+				}
 				v.stack_push(value)
 			}
 			.call_ffi {
@@ -685,6 +726,13 @@ pub fn (v &VM) execute() !RunResult {
 					for i := int(arg_count) - 1; i >= 0; i-- {
 						v.ffi_args[i] = v.stack_pop()
 					}
+					$if @d.debug_execution {
+						args := []string{@allocator: context.temp_allocator}
+						for i in 0..int(arg_count) {
+							args << v.ffi_args[i].debug()
+						}
+						eprintln('${v.instruction_header(frame, instruction)} ${ffi_fn.name} (${args})'@temp)
+					}
 
 					ffi_value := v.ffi.call(v.memory(), ffi_fn, &v.ffi_args, int(arg_count), ret_dest) or {
 						v.runtime_error('(${@code.file}:${@code.line}) error calling FFI function "${ffi_fn.name}": ${err.msg()}'@error)
@@ -700,6 +748,9 @@ pub fn (v &VM) execute() !RunResult {
 					v.runtime_error('(${@code.file}:${@code.line}) error making a C callback of ${callee.debug()}: ${err.msg()}'@error)
 					return RunResult.runtime_error
 				}
+				$if @d.debug_execution {
+					eprintln('${v.instruction_header(frame, instruction)} ${callee.debug()} -> C fn ${code}'@temp)
+				}
 				v.stack_push(bytecode.pointer_value(u64(code), v.memory().ptr_type_id(.unknown)))
 			}
 			.read_ffi_var {
@@ -708,11 +759,17 @@ pub fn (v &VM) execute() !RunResult {
 					v.runtime_error('(${@code.file}:${@code.line}) error reading FFI variable "${ffi_sym.name}": ${err.msg()}'@error)
 					return RunResult.runtime_error
 				}
+				$if @d.debug_execution {
+					eprintln('${v.instruction_header(frame, instruction)} ${ffi_sym.name} -> ${read.debug()}'@temp)
+				}
 				v.stack_push(read)
 			}
 			.write_ffi_var {
 				ffi_sym := v.read_ffi_sym(frame) or { return RunResult.runtime_error }
 				val_to_write := v.stack_pop()
+				$if @d.debug_execution {
+					eprintln('${v.instruction_header(frame, instruction)} ${ffi_sym.name} <- ${val_to_write.debug()}'@temp)
+				}
 				v.ffi.write_var(v.memory(), ffi_sym, val_to_write) or {
 					v.runtime_error('(${@code.file}:${@code.line}) error writing FFI variable "${ffi_sym.name}": ${err.msg()}'@error)
 					return RunResult.runtime_error
@@ -720,11 +777,17 @@ pub fn (v &VM) execute() !RunResult {
 			}
 			.jump, .loop {
 				address := frame.read_u32()
+				$if @d.debug_execution {
+					eprintln('${v.instruction_header(frame, instruction)} frame.ip = ${address:04}'@temp)
+				}
 				frame.ip = int(address)
 			}
 			.jump_if_false, .jump_if_true {
 				index := int(frame.read_u32())
 				a := v.stack_peek(u8(0))!
+				$if @d.debug_execution {
+					eprintln('${v.instruction_header(frame, instruction)} frame.ip = ${index}'@temp)
+				}
 				if a.kind() != .bool {
 					v.runtime_error('(${@code.file}:${@code.line}) expected bool operand, got ${a.type_name()} "${a.literal()}"'@error)
 					return RunResult.runtime_error
@@ -737,15 +800,24 @@ pub fn (v &VM) execute() !RunResult {
 				}
 			}
 			.code_end, .loop_end {
+				$if @d.debug_execution {
+					eprintln('${v.instruction_header(frame, instruction)}'@temp)
+				}
 				v.runtime_error('(${@code.file}:${@code.line}) unexpected ${instruction} instruction, it should always be patched at compile time'@error)
 				return RunResult.runtime_error
 			}
 			.nil {
+				$if @d.debug_execution {
+					eprintln('${v.instruction_header(frame, instruction)} stack << NIL'@temp)
+				}
 				v.stack_push(bytecode.c_nil_value)
 			}
 			.print {
 				kind := ast.PrintKind(frame.read_byte())
 				value := v.stack_pop()
+				$if @d.debug_execution {
+					eprintln('${v.instruction_header(frame, instruction)} ${value.debug()}'@temp)
+				}
 				text := v.format_value(value)
 				if v.config.capture {
 					v.output << text
@@ -760,6 +832,9 @@ pub fn (v &VM) execute() !RunResult {
 			}
 			.constant {
 				value := frame.read_constant()
+				$if @d.debug_execution {
+					eprintln('${v.instruction_header(frame, instruction)} stack << ${value.debug()}'@temp)
+				}
 				v.stack_push(value)
 			}
 			.add, .subtract, .multiply, .divide {
@@ -772,6 +847,10 @@ pub fn (v &VM) execute() !RunResult {
 						v.memory().value_add(a, b)
 					} else {
 						a.subtract(b)
+					}
+					$if @d.debug_execution {
+						op := if instruction == .add { '+' } else { '-' }
+						eprintln('${v.instruction_header(frame, instruction)} stack << ${result.debug()} (${a.debug()} ${op} ${b.debug()})'@temp)
 					}
 					v.stack_push(result)
 				} else if instruction == .add && (v.is_string(a) || v.is_string(b)) {
@@ -786,15 +865,27 @@ pub fn (v &VM) execute() !RunResult {
 					}
 					match instruction {
 						.add {
+							$if @d.debug_execution {
+								eprintln('${v.instruction_header(frame, instruction)} stack << ${v.memory().value_add(a, b).debug()} (${a.debug()} + ${b.debug()})'@temp)
+							}
 							v.stack_push(v.memory().value_add(a, b))
 						}
 						.subtract {
+							$if @d.debug_execution {
+								eprintln('${v.instruction_header(frame, instruction)} stack << ${a.subtract(b).debug()} (${a.debug()} - ${b.debug()})'@temp)
+							}
 							v.stack_push(a.subtract(b))
 						}
 						.multiply {
+							$if @d.debug_execution {
+								eprintln('${v.instruction_header(frame, instruction)} stack << ${a.multiply(b).debug()} (${a.debug()} * ${b.debug()})'@temp)
+							}
 							v.stack_push(a.multiply(b))
 						}
 						.divide {
+							$if @d.debug_execution {
+								eprintln('${v.instruction_header(frame, instruction)} stack << ${a.divide(b).debug()} (${a.debug()} / ${b.debug()})'@temp)
+							}
 							v.stack_push(a.divide(b))
 						}
 						else {
@@ -827,12 +918,19 @@ pub fn (v &VM) execute() !RunResult {
 					}
 					else { panic('unexpected instruction "${instruction}"') }
 				}
+				$if @d.debug_execution {
+					top := v.stack_peek(u8(0)) or { bytecode.c_nil_value }
+					eprintln('${v.instruction_header(frame, instruction)} stack << ${top.debug()} (${a.debug()} ${instruction} ${b.debug()})'@temp)
+				}
 			}
 			.bit_not {
 				a := v.stack_pop()
 				if a.kind() != .number {
 					v.runtime_error('(${@code.file}:${@code.line}) operand must be a number for bitwise NOT'@error)
 					return RunResult.runtime_error
+				}
+				$if @d.debug_execution {
+					eprintln('${v.instruction_header(frame, instruction)} stack << ${a.bit_not().debug()} (~${a.debug()})'@temp)
 				}
 				v.stack_push(a.bit_not())
 			}
@@ -842,6 +940,9 @@ pub fn (v &VM) execute() !RunResult {
 					v.runtime_error('(${@code.file}:${@code.line}) expected bool operand, got "${a.literal()}" (${a.type_name()})'@error)
 					return RunResult.runtime_error
 				}
+				$if @d.debug_execution {
+					eprintln('${v.instruction_header(frame, instruction)} stack << ${a.not().debug()} (!${a.debug()})'@temp)
+				}
 				v.stack_push(a.not())
 			}
 			.negate {
@@ -849,18 +950,30 @@ pub fn (v &VM) execute() !RunResult {
 					v.runtime_error('(${@code.file}:${@code.line}) operand must be a number got "!${v.stack_peek(u8(0))!.literal()}"'@error) // location is really the instruction *before* this...
 					return RunResult.runtime_error
 				}
+				$if @d.debug_execution {
+					eprintln('${v.instruction_header(frame, instruction)} stack << ${v.stack_peek(u8(0))!.negate().debug()}'@temp)
+				}
 				v.stack_push(v.stack_pop().negate())
 			}
 			.true {
+				$if @d.debug_execution {
+					eprintln('${v.instruction_header(frame, instruction)} stack << true'@temp)
+				}
 				v.stack_push(true)
 			}
 			.false {
+				$if @d.debug_execution {
+					eprintln('${v.instruction_header(frame, instruction)} stack << false'@temp)
+				}
 				v.stack_push(false)
 			}
 			.eq {
 				b := v.stack_pop()
 				a := v.stack_pop()
 				result := v.values_equal(a, b)
+				$if @d.debug_execution {
+					eprintln('${v.instruction_header(frame, instruction)} stack << ${result} (${a.debug()} == ${b.debug()})'@temp)
+				}
 				v.stack_push(result)
 			}
 			.lt, .le, .gt, .ge {
@@ -876,6 +989,9 @@ pub fn (v &VM) execute() !RunResult {
 						.ge { res >= 0 }
 						else { panic('(${@code.file}:${@code.line}) unexpected ordering OpCode "${instruction}"') }
 					}
+					$if @d.debug_execution {
+						eprintln('${v.instruction_header(frame, instruction)} stack << ${result} (${a.debug()} ${lexeme} ${b.debug()})'@temp)
+					}
 					v.stack_push(bytecode.value_of_bool(result))
 				} else if !a.is_comparable_number() || !b.is_comparable_number() {
 					// TODO: figure out if we should allow different types?
@@ -890,15 +1006,24 @@ pub fn (v &VM) execute() !RunResult {
 						.ge { a.ge(b) }
 						else { panic('(${@code.file}:${@code.line}) unexpected ordering OpCode "${instruction}"') }
 					}
+					$if @d.debug_execution {
+						eprintln('${v.instruction_header(frame, instruction)} stack << ${result.debug()} (${a.debug()} ${lexeme} ${b.debug()})'@temp)
+					}
 					v.stack_push(result)
 				}
 			}
 			.pop {
+				$if @d.debug_execution {
+					eprintln('${v.instruction_header(frame, instruction)} stack -> ${v.stack_peek(u8(0))!.debug()}'@temp)
+				}
 				v.stack_pop()
 			}
 			.get_global {
 				index := int(frame.read_short())
 				value := v.globals[index]
+				$if @d.debug_execution {
+					eprintln('${v.instruction_header(frame, instruction)} stack << ${value.debug()}'@temp)
+				}
 				v.stack_push(value)
 			}
 			.set_global {
@@ -906,11 +1031,23 @@ pub fn (v &VM) execute() !RunResult {
 				v.mark_global_written(index)
 				value := v.stack_pop()
 				v.globals[index] = value
+				$if @d.debug_execution {
+					eprint('${v.instruction_header(frame, instruction)}'@temp)
+					for i in 0..index + 1 {
+						eprint('[ ${i}: '@temp)
+						eprint(v.globals[i].debug())
+						eprint(' ]')
+					}
+					eprintln('')
+				}
 			}
 			.get_local {
 				slot := frame.read_short()
 				stack_index := frame.bp + int(slot)
 				local := v.stack[stack_index]
+				$if @d.debug_execution {
+					eprintln('${v.instruction_header(frame, instruction)} stack << ${local.debug()} <- stack[${frame.bp}+${slot}=${stack_index}]'@temp)
+				}
 				if stack_index >= v.stack_ip {
 					eprintln('WARNING .${instruction} invalid stack access ${stack_index} >= ${v.stack_ip}')
 				}
@@ -920,6 +1057,9 @@ pub fn (v &VM) execute() !RunResult {
 				slot := frame.read_short()
 				local := v.stack_pop()
 				stack_index := frame.bp + int(slot)
+				$if @d.debug_execution {
+					eprintln('${v.instruction_header(frame, instruction)} stack[${frame.bp}+${slot}=${stack_index}] = ${local.debug()}'@temp)
+				}
 				if stack_index > v.stack_ip {
 					eprintln('WARNING .${instruction} invalid stack access ${stack_index} > ${v.stack_ip}')
 				}
@@ -928,6 +1068,9 @@ pub fn (v &VM) execute() !RunResult {
 			.frame_addr {
 				offset := frame.read_u32()
 				addr := v.frame_data_addr(frame, offset)
+				$if @d.debug_execution {
+					eprintln('${v.instruction_header(frame, instruction)} &frame.data[${offset}] -> 0x${addr.hex()}'@temp)
+				}
 				v.stack_push(bytecode.pointer_value(addr, u16(bytecode.c_rt_none)))
 			}
 			.global_addr {
@@ -937,6 +1080,9 @@ pub fn (v &VM) execute() !RunResult {
 					return RunResult.runtime_error
 				}
 				addr := u64(v.globals_data) + u64(offset)
+				$if @d.debug_execution {
+					eprintln('${v.instruction_header(frame, instruction)} &globals_data[${offset}] -> 0x${addr.hex()}'@temp)
+				}
 				v.stack_push(bytecode.pointer_value(addr, u16(bytecode.c_rt_none)))
 			}
 			.sret_addr {
@@ -986,6 +1132,9 @@ pub fn (v &VM) execute() !RunResult {
 					return RunResult.runtime_error
 				}
 				value := v.load_value(addr.addr(), type_id)
+				$if @d.debug_execution {
+					eprintln('${v.instruction_header(frame, instruction)} stack << ${value.debug()} <- 0x${addr.addr().hex()}'@temp)
+				}
 				v.stack_push(value)
 			}
 			.store {
@@ -995,6 +1144,9 @@ pub fn (v &VM) execute() !RunResult {
 				if addr.is_null() {
 					v.runtime_error('(${@code.file}:${@code.line}) can not write through a null pointer in "${frame.closure.fun.name}" at ip ${frame.ip} (dbp=${frame.dbp} data_size=${frame.closure.fun.data_size} value=${value.debug()})'@error)
 					return RunResult.runtime_error
+				}
+				$if @d.debug_execution {
+					eprintln('${v.instruction_header(frame, instruction)} 0x${addr.addr().hex()} = ${value.debug()}'@temp)
 				}
 				v.store_value(addr.addr(), type_id, value)
 			}
@@ -1027,14 +1179,23 @@ pub fn (v &VM) execute() !RunResult {
 					panic('could not get free value at index ${int(free_index)} (count: ${int(cl.free_count)})')
 				}
 				val := v.free_pool[cl.free_index].values[free_index]
+				$if @d.debug_execution {
+					eprintln('${v.instruction_header(frame, instruction)} stack << ${val}'@temp)
+				}
 				v.stack_push(val)
 			}
 			.current_closure {
 				cur := v.current_frame()
 				value := v.closure_value(cur.closure)
+				$if @d.debug_execution {
+					eprintln('${v.instruction_header(frame, instruction)} stack << ${value.debug()}'@temp)
+				}
 				v.stack_push(value)
 			}
 			.get_context {
+				$if @d.debug_execution {
+					eprintln('${v.instruction_header(frame, instruction)} stack << context'@temp)
+				}
 				v.stack_push(frame.context)
 			}
 			.context_push {
@@ -1046,6 +1207,9 @@ pub fn (v &VM) execute() !RunResult {
 				} else {
 					frame.context_stack << frame.context
 				}
+				$if @d.debug_execution {
+					eprintln('${v.instruction_header(frame, instruction)} saved context (depth: ${frame.context_stack.len})'@temp)
+				}
 			}
 			.context_pop {
 				_ = frame.read_u32()
@@ -1055,6 +1219,9 @@ pub fn (v &VM) execute() !RunResult {
 					copy_aggregate(frame.context.addr(), saved.addr(), v.memory().rt_types.size_of(saved.type_id))
 				} else {
 					frame.context = saved
+				}
+				$if @d.debug_execution {
+					eprintln('${v.instruction_header(frame, instruction)} restored context (depth: ${frame.context_stack.len})'@temp)
 				}
 			}
 			.context_init_end {
@@ -1081,25 +1248,40 @@ pub fn (v &VM) execute() !RunResult {
 				if raw.type == .ptr || raw.type == .agg {
 					if is_ref {
 						ptr := bytecode.pointer_value(raw.addr(), v.memory().ptr_type_id(target))
+						$if @d.debug_execution {
+							eprintln('${v.instruction_header(frame, instruction)} stack << ${ptr.debug()} (&${target.str().trim_string_left('.')})'@temp)
+						}
 						v.stack_push(ptr)
 						continue
 					}
 					addr_val := bytecode.value_of(u64(raw.addr())).cast_to(target)
+					$if @d.debug_execution {
+						eprintln('${v.instruction_header(frame, instruction)} stack << ${addr_val.debug()} (${target.str().trim_string_left('.')} from an address)'@temp)
+					}
 					v.stack_push(addr_val)
 					continue
 				}
 				if raw.type == .nil && is_ref {
 					ptr := bytecode.pointer_value(u64(0), v.memory().ptr_type_id(target))
+					$if @d.debug_execution {
+						eprintln('${v.instruction_header(frame, instruction)} stack << ${ptr.debug()} (&${target.str().trim_string_left('.')} nil pointer)'@temp)
+					}
 					v.stack_push(ptr)
 					continue
 				}
 				if is_ref && raw.is_integer() {
 					ptr := bytecode.pointer_value(bytecode.numeric_to_u64(raw), v.memory().ptr_type_id(target))
+					$if @d.debug_execution {
+						eprintln('${v.instruction_header(frame, instruction)} stack << ${ptr.debug()} (&${target.str().trim_string_left('.')} from a ${raw.type_name()} address)'@temp)
+					}
 					v.stack_push(ptr)
 					continue
 				}
 				if is_ref && (raw.type == .closure || raw.type == .fn) {
 					ptr := bytecode.pointer_value(raw.addr(), v.memory().ptr_type_id(target))
+					$if @d.debug_execution {
+						eprintln('${v.instruction_header(frame, instruction)} stack << ${ptr.debug()} (&${target.str().trim_string_left('.')} from ${raw.type_name()})'@temp)
+					}
 					v.stack_push(ptr)
 					continue
 				}
@@ -1110,17 +1292,37 @@ pub fn (v &VM) execute() !RunResult {
 					return RunResult.runtime_error
 				}
 				casted := val.cast_to(target)
+				$if @d.debug_execution {
+					eprintln('${v.instruction_header(frame, instruction)} stack << ${casted.debug()} (${target.str().trim_string_left('.')} from ${val.debug()})'@temp)
+				}
 				v.stack_push(casted)
 			}
 			.reinterpret {
 				target := types.Prim(frame.read_byte())
 				raw := v.stack_pop()
 				reintp_ptr := raw.reinterpret_to(target)
+				$if @d.debug_execution {
+					eprintln('${v.instruction_header(frame, instruction)} stack << ${reintp_ptr.debug()} (${target.str().trim_string_left('.')} reinterpret from ${raw.type_name()})'@temp)
+				}
 				v.stack_push(reintp_ptr)
 			}
 		}
+		$if @d.debug_execution && @d.debug_stack {
+			eprint('        |>')
+			v.debug_print_stack()
+			eprintln('\n        |')
+		}
 	}
 	return RunResult.unknown
+}
+
+// debug_print_stack prints the values on the stack to stderr, one line, for the `debug_stack` trace.
+fn (v &VM) debug_print_stack() {
+	for i in 0..v.stack_ip {
+		eprint('[ ')
+		eprint(v.stack[i].literal().replace('\n', ' ', context.temp_allocator))
+		eprint(' ]')
+	}
 }
 
 pub fn (v &VM) stack_dump() {
@@ -1279,7 +1481,7 @@ fn (v &VM) instruction_header(frame &Frame, instruction bytecode.OpCode) string 
 		.compile_time { 'CT' }
 	}
 	indent := ' '.repeat(int(v.config.wtrace.level))
-	return '${indent}${frame.ip - iss:04} ${comp_or_run_time} | ${iss} (${int(instruction):02}).${instruction}'
+	return '${indent}${frame.ip - iss:04} ${comp_or_run_time} | ${iss} (${int(instruction):02})${instruction}'
 }
 
 struct ReturnAggregateRetRes {
