@@ -49,7 +49,7 @@ fn test_cmd_output() {
 
 	errors_path := os.join_path(c_tests_path, 'errors', a)
 	errors_backtrace_path := os.join_path(c_tests_path, 'errors_backtrace', a)
-	// `defines/` tests need specific `-d` flags to run, see `cmd_wlang_defines_test.v`.
+	// `defines/` tests need specific `-d` flags to run, see `cmd_wlang_defines_test.w`.
 	defines_path := os.join_path(c_tests_path, 'defines', a)
 	w_files := []string{@allocator: a}
 	for _, f in os.walk_ext(c_tests_path, '.w', allocator: a) {

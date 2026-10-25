@@ -73,6 +73,7 @@ should be fixed in `fmt`.
 
 ## Next up TODO
 
+* fix formatting of `cmd_wlang_defines_test.w` (long struct cases)
 * fix `tests/errors/parser/error_trailing_struct_syntax_overflow.txt` LOL
 * verify that `w_flags: ...` works in `ffi_libc_typedef_struct_ptr_arg_linux_test.w` ...
 * add `wlang.w` option to view all `-d` that a program has (maybe categorized if some are in builtin / modules etc.??)

@@ -1,4 +1,4 @@
-// Run with `-d trace_allocators` (see `cmd_wlang_defines_test.v`).
+// Run with `-d trace_allocators` (see `cmd_wlang_defines_test.w`).
 // TODO: run as a `_test.w` with `$test { w_flags: ... }`?
 $import mem
 
