@@ -122,9 +122,9 @@ fn (s &State) kaccak_p_1600_24() {
 	b := [5][5]Lane{}
 	for round_index in 0..24 {
 		// theta
-		// C[x] = A[x,0] xor A[x,1] xor A[x,2] xor A[x,3] xor A[x,4],   for x in 0…4
-		// D[x] = C[x-1] xor rot(C[x+1],1),                             for x in 0…4
-		// A[x,y] = A[x,y] xor D[x],                           for (x,y) in (0…4,0…4)
+		// C[x] = A[x,0] xor A[x,1] xor A[x,2] xor A[x,3] xor A[x,4],   for x in 0...4
+		// D[x] = C[x-1] xor rot(C[x+1],1),                             for x in 0...4
+		// A[x,y] = A[x,y] xor D[x],                           for (x,y) in (0...4,0...4)
 		c0 := s.a[0][0] ^ s.a[0][1] ^ s.a[0][2] ^ s.a[0][3] ^ s.a[0][4]
 		c1 := s.a[1][0] ^ s.a[1][1] ^ s.a[1][2] ^ s.a[1][3] ^ s.a[1][4]
 		c2 := s.a[2][0] ^ s.a[2][1] ^ s.a[2][2] ^ s.a[2][3] ^ s.a[2][4]
@@ -146,7 +146,7 @@ fn (s &State) kaccak_p_1600_24() {
 		// w:fmt on
 
 		// rho and pi
-		// B[y,2*x+3*y] = rot(A[x,y], r[x,y]),                 for (x,y) in (0…4,0…4)
+		// B[y,2*x+3*y] = rot(A[x,y], r[x,y]),                 for (x,y) in (0...4,0...4)
 		b[0][0] = s.a[0][0]
 		b[0][1] = bits.rotate_left_64(s.a[3][0], 28)
 		b[0][2] = bits.rotate_left_64(s.a[1][0], 1)
@@ -178,7 +178,7 @@ fn (s &State) kaccak_p_1600_24() {
 		b[4][4] = bits.rotate_left_64(s.a[1][4], 2)
 
 		// chi
-		// A[x,y] = B[x,y] xor ((not B[x+1,y]) and B[x+2,y]),  for (x,y) in (0…4,0…4)
+		// A[x,y] = B[x,y] xor ((not B[x+1,y]) and B[x+2,y]),  for (x,y) in (0...4,0...4)
 		for y in 0..5 {
 			s.a[0][y] = b[0][y] ^ (~b[1][y] & b[2][y])
 			s.a[1][y] = b[1][y] ^ (~b[2][y] & b[3][y])
