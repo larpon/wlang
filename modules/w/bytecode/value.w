@@ -661,7 +661,7 @@ pub fn (v Value) literal() string {
 }
 
 pub fn (v Value) debug() string {
-	return '${v.type}:${v.literal()}'
+	return '${v.type_name()}:${v.literal()}'
 }
 
 pub fn (v Value) not() Value {
