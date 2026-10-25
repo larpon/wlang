@@ -18,6 +18,8 @@ pub fn start(file string) {
 	__test_file = file
 	if only := os.getenv('W_TEST_ONLY_FN', mem.default_allocator()) {
 		__test_only_fn = only
+		// NOTE: W_TEST_ONLY_FN is only for this test/file. Unset it so any tests, runned by this test, does not inherit
+		os.unsetenv('W_TEST_ONLY_FN')
 	}
 }
 
