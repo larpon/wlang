@@ -21,9 +21,9 @@ pub struct TestFile {
 	compare  bool = true // `$test { compare: false }` skips the VM and C output comparison
 }
 
-// kind returns `[script ]` for a `_script_test.w` file, else `[program]`.
+// kind returns `[script]` for a `_script_test.w` file, else `[unit  ]`.
 pub fn (tf &TestFile) kind() string {
-	return if tf.path.ends_with(c_script_test_file_suffix) { '[script ]' } else { '[program]' }
+	return if tf.path.ends_with(c_script_test_file_suffix) { '[script]' } else { '[unit  ]' }
 }
 
 // JobResult is the outcome of running a test file on one backend.
