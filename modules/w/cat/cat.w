@@ -1309,7 +1309,7 @@ fn (c &Cat) comptime_load_code(code_ast &ast.Ast, st ast.Stmt, variant LoadOrCod
 	// $code <...>
 	if variant == .code {
 		return c.lex_parse_and_merge(code_ast, w.Input{source: src_expr.data.lit.value, type: .code},
-			reset_key:       c.facts.cur_scope_id()
+			reset_key:       st.data.ct.scope_id
 			label:           '`\$code`'
 			filter_comptime: true
 		)
@@ -1322,7 +1322,7 @@ fn (c &Cat) comptime_load_code(code_ast &ast.Ast, st ast.Stmt, variant LoadOrCod
 	}
 	label := '`\$load` "${code_file_path}"'@(c.allocator)
 	loaded := c.lex_parse_and_merge(code_ast, w.Input{source: code_file_path, type: .file},
-		reset_key:       c.facts.cur_scope_id()
+		reset_key:       st.data.ct.scope_id
 		label:           label
 		filter_comptime: true
 	)
