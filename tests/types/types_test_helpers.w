@@ -72,10 +72,11 @@ fn expect_types(source string, checks []TypeCheck) {
 		assert ref.found(), '`${check.ident}` not found from `${check.scope_id}` in `${source}`'
 		assert f.scopes[ref.si].name == check.expected_decl_scope_id, '`${check.ident}` in `${source}`'
 		obj := f.object_at(ref.si, ref.oi)
+		tid := f.object_tid(ref, facts.FindConfig{}) // resolve var `tref`
 		assert obj.kind == check.expected_kind, '`${check.ident}` in `${source}`'
-		assert compiled.types_reg.ident(obj.tid) == check.expected_type_ident, '`${check.ident}` in `${source}`'
+		assert compiled.types_reg.ident(tid) == check.expected_type_ident, '`${check.ident}` in `${source}`'
 		if check.expected_type_desc != '' {
-			assert type_desc(compiled.types_reg, obj.tid) == check.expected_type_desc, '`${check.ident}` in `${source}`'
+			assert type_desc(compiled.types_reg, tid) == check.expected_type_desc, '`${check.ident}` in `${source}`'
 		}
 		if check.expected_kind == facts.ObjKind.var_obj {
 			assert obj.hints == check.expected_hints, '`${check.ident}` in `${source}`'

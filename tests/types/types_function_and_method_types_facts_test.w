@@ -23,13 +23,12 @@ fn test_fn_type_expr_pointer_return() {
 }
 
 fn test_fn_type_alias() {
-	// NOTE: CAT keeps var alias type as `tref` to the alias
 	expect_types('alias FnCbType = fn(&int) f32', [
 		TypeCheck{ident: 'FnCbType', expected_kind: .type_obj, expected_type_ident: 'FnCbType', expected_type_desc: 'alias FnCbType = fn (&int) f32'},
 	])
 	expect_types('alias FnCbType = fn(&int) f32; cb :FnCbType: nil', [
 		TypeCheck{ident: 'FnCbType', expected_kind: .type_obj, expected_type_ident: 'FnCbType', expected_type_desc: 'alias FnCbType = fn (&int) f32'},
-		TypeCheck{ident: 'cb', expected_type_ident: 'FnCbType', expected_hints: .const, expected_type_desc: 'tref(global.main.FnCbType)'},
+		TypeCheck{ident: 'cb', expected_type_ident: 'FnCbType', expected_hints: .const, expected_type_desc: 'alias FnCbType = fn (&int) f32'},
 	])
 	expect_types('alias FnCbType = fn(&int) f32; struct St { cb FnCbType }', [
 		TypeCheck{ident: 'FnCbType', expected_kind: .type_obj, expected_type_ident: 'FnCbType', expected_type_desc: 'alias FnCbType = fn (&int) f32'},
