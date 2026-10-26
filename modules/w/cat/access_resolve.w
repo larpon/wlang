@@ -386,9 +386,11 @@ fn (c &Cat) prune_unreachable_decls(code_ast &ast.Ast, body []ast.StmtId) []ast.
 		if st.kind == .decl {
 			value := code_ast.expr(st.data.decl.value)
 			if value.kind == .fn_expr {
-				if ast.fn_scope_id(c.types_reg, value) !in c.reachable {
-					// NOTE: the host also marks the fn `.unused` in facts (`Facts.mark`), the port has
-					// no usage marks
+				fn_scope_id := ast.fn_scope_id(c.types_reg, value)
+				if fn_scope_id !in c.reachable {
+					if value.data.fn_.is_method {
+						c.facts.remove_unused_method(fn_scope_id, value.data.fn_.value)
+					}
 					code_ast.delete_stmt(stmt_id)
 					continue
 				}

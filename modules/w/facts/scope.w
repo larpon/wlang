@@ -198,6 +198,17 @@ pub fn (f &Facts) remove_from_scope(scope_id string, ident string) bool {
 	return true
 }
 
+// remove_unused_method removes the method `ident` from its struct scope and its own scope `method_scope_id`.
+// NOTE: port: the host's `Facts.mark(.unused)` of a method. The pool entry stays, only lookups lose it
+pub fn (f &Facts) remove_unused_method(method_scope_id string, ident string) {
+	last_dot := last_dot_index(method_scope_id)
+	if last_dot < 0 {
+		panic('(${@code.file}:${@code.line}) method scope "${method_scope_id}" has no struct scope')
+	}
+	f.remove_from_scope(w.str_view(method_scope_id, 0, last_dot), ident)
+	f.scope_pos.delete(method_scope_id)
+}
+
 // ObjRef locates an object in the scope pool; `si < 0` means "not found"
 pub struct ObjRef {
 	si int = -1 // scope pool index
