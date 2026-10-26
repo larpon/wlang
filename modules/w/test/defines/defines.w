@@ -2,6 +2,7 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 
 // Often used compile-time defines tests for making programs exit, exit earlier
+$import mem
 
 pub struct FileDefines {
 	root_relative_path string
@@ -22,12 +23,27 @@ pub c_faster_exits :: [9]FileDefines{
 	FileDefines{root_relative_path: 'tests/common/no_bounds_checking_test.w', defines: 'no_bounds_checking=true'},
 }
 
+@[params]
+pub struct FasterExitsParams {
+	as_d_flags bool // `-d name=value` flags instead of `name=value` defines
+	allocator  mem.Allocator
+}
+
 // faster_exits returns the `c_faster_exits` defines of `root_relative_path` or `''` if it has none.
-pub fn faster_exits(root_relative_path string) string {
+pub fn faster_exits(root_relative_path string, params FasterExitsParams) string {
+	a :: __pick_allocator(params.allocator, context.@allocator)
 	for _, fd in c_faster_exits {
-		if fd.root_relative_path == root_relative_path {
+		if fd.root_relative_path != root_relative_path {
+			continue
+		}
+		if !params.as_d_flags {
 			return fd.defines
 		}
+		flags := []string{@allocator: a}
+		for _, define in fd.defines.fields(a) {
+			flags << '-d ${define}'@(a)
+		}
+		return flags.join(' ', a)
 	}
 	return ''
 }
