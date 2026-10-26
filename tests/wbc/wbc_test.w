@@ -21,10 +21,11 @@ c_dirs :: [2]string{'tests', 'examples'}
 // So in general, programs/files that import and build W programatically is currently too much/slow for the VM itself
 // to build ("VM building VM"-situations)
 
-c_skip :: [3]string{
-	'tests/errors/errors_test.w', // imports compiler/parts + run `wlang` on all `tests/errors` files
-	'tests/types/types_cast_expr_facts_test.w', // imports compiler/parts
-	'tests/iostream/iostream_test.w', // imports compiler/parts + run `.wbc` streams via VM
+c_skip :: [4]string{
+	'tests/errors/errors_test.w', // imports/loads compiler/parts + run `wlang` on all `tests/errors` files
+	'tests/types/types_cast_expr_facts_test.w', // imports/loads compiler/parts
+	'tests/types/types_string_type_facts_test.w', // imports/loads compiler/parts
+	'tests/iostream/iostream_test.w', // imports/loads compiler/parts + run `.wbc` streams via VM
 }
 
 c_skip_prefixes :: [3]string{
