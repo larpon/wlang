@@ -642,6 +642,7 @@ $load './expr.w'
 $load './stmt.w'
 $load './fmt.w'
 $load './fmt_cast.w'
+$load './walk.w'
 $if @d.dump_ast || @d.dump_program {
 	$load './dump.w'
 }

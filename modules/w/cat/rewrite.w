@@ -842,6 +842,7 @@ fn (c &Cat) rewrite_array_exprs(code_ast &ast.Ast) {
 fn (c &Cat) rewrite_array_stmts(code_ast &ast.Ast, body []ast.StmtId, elem_size int) []ast.StmtId {
 	new_body := []ast.StmtId{cap: body.len, @allocator: code_ast.allocator}
 	for _, stmt_id in body {
+		c.rewrite_array_in_fn_literals(code_ast, stmt_id, elem_size)
 		stmt := code_ast.stmt(stmt_id)
 		if stmt.kind == .decl {
 			c.rewrite_array_decl_stmt(code_ast, new_body, stmt_id, stmt, elem_size)
@@ -917,6 +918,19 @@ fn (c &Cat) rewrite_array_stmts(code_ast &ast.Ast, body []ast.StmtId, elem_size 
 }
 
 // rewrite_array_block rewrites the statements of the block statement `body_stmt_id` in place.
+// rewrite_array_in_fn_literals rewrites the bodies of the fn literals in the expressions of `stmt_id`.
+fn (c &Cat) rewrite_array_in_fn_literals(code_ast &ast.Ast, stmt_id ast.StmtId, elem_size int) {
+	exprs := code_ast.stmt_exprs(stmt_id, c.allocator)
+	for _, expr_id in exprs {
+		fns := code_ast.fn_literals_in(expr_id, c.allocator)
+		for _, fn_id in fns {
+			c.rewrite_array_block(code_ast, code_ast.expr(fn_id).data.fn_.body, elem_size)
+		}
+		fns.free()
+	}
+	exprs.free()
+}
+
 fn (c &Cat) rewrite_array_block(code_ast &ast.Ast, body_stmt_id ast.StmtId, elem_size int) {
 	if body_stmt_id == ast.c_nothing {
 		return
@@ -948,8 +962,6 @@ fn (c &Cat) rewrite_array_decl_stmt(code_ast &ast.Ast, new_body []ast.StmtId, st
 	}
 	expr := code_ast.expr(stmt.data.decl.value)
 	if expr.kind == .fn_expr {
-		// Recurse into function bodies
-		c.rewrite_array_block(code_ast, expr.data.fn_.body, elem_size)
 		new_body << stmt_id
 		return
 	}
@@ -1995,7 +2007,7 @@ fn (c &Cat) make_for_in_array_stmts(code_ast &ast.Ast, out []ast.StmtId, stmt as
 	})
 }
 
-// rewrite_heap_struct_inits desugars every `&Type{...}` a statement holds directly.
+// rewrite_heap_struct_inits desugars every child `&Type{...}` of a statement.
 // NOTE: the host re-runs `fill_union_or_struct_init_defaults` if the desugar injected an
 // `Allocator{}` init here; the port's backends fill an init's declared field defaults
 // themselves (`emit_zero_value` / `fill_struct_init_defaults_cb`), so there is nothing to

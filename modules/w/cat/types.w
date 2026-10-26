@@ -472,7 +472,7 @@ fn (c &Cat) inject_method_receivers_in_expr(code_ast &ast.Ast, expr_id ast.ExprI
 			c.inject_method_receivers_in_block(code_ast, expr.data.if_.else_id)
 		}
 		.fn_expr {
-			// NOTE: port: `f(fn () { ... })` is walked here, the host reaches it via `register_anon_fns_in_expr`
+			// NOTE: port: `f(fn () { ... })` is walked here, the host reaches it via `register_fn_literals_in_stmt`
 			c.inject_method_receivers_in_block(code_ast, expr.data.fn_.body)
 		}
 		else {}
@@ -1581,6 +1581,7 @@ fn (c &Cat) resolve_types_stmts(code_ast &ast.Ast, body []ast.StmtId, scope_id s
 }
 
 fn (c &Cat) resolve_types_stmt(code_ast &ast.Ast, sid ast.StmtId, scope_id string) {
+	c.register_fn_literals_in_stmt(code_ast, sid, scope_id)
 	st := code_ast.stmt(sid)
 	if st.kind == .decl {
 		if st.data.decl.value == ast.c_nothing {
@@ -1608,10 +1609,6 @@ fn (c &Cat) resolve_types_stmt(code_ast &ast.Ast, sid ast.StmtId, scope_id strin
 				c.resolve_types_if(code_ast, inner, st.data.decl.scope_id)
 			}
 		}
-		// `r := f(fn (a int) { ... })`
-		if ve.kind == .call {
-			c.register_anon_fns_in_expr(code_ast, st.data.decl.value, st.data.decl.scope_id)
-		}
 		c.resolve_types_in_or_blocks(code_ast, st.data.decl.value, st.data.decl.scope_id)
 		c.refresh_deferred_var(st)
 		c.register_decl_var(code_ast, st) or {
@@ -1635,21 +1632,14 @@ fn (c &Cat) resolve_types_stmt(code_ast &ast.Ast, sid ast.StmtId, scope_id strin
 		return
 	}
 	if st.kind == .expr_stmt {
-		c.register_anon_fns_in_expr(code_ast, st.data.es.expr, scope_id)
 		c.resolve_types_in_or_blocks(code_ast, st.data.es.expr, scope_id)
 		return
 	}
 	if st.kind == .return_stmt {
-		if code_ast.expr(st.data.es.expr).kind == .call {
-			c.register_anon_fns_in_expr(code_ast, st.data.es.expr, scope_id)
-		}
 		c.resolve_types_in_or_blocks(code_ast, st.data.es.expr, scope_id)
 		return
 	}
 	if st.kind == .print_stmt {
-		if code_ast.expr(st.data.print.expr).kind == .call {
-			c.register_anon_fns_in_expr(code_ast, st.data.print.expr, scope_id)
-		}
 		c.resolve_types_in_or_blocks(code_ast, st.data.print.expr, scope_id)
 		return
 	}
@@ -1992,33 +1982,27 @@ fn (c &Cat) fn_body_scope_id(code_ast &ast.Ast, fe ast.Expr) string {
 	return ast.fn_scope_id(c.types_reg, fe)
 }
 
-// register_anon_fns_in_expr registers anonymous `fn` literals found in `expr_id` (e.g. `f(fn (a int) { ... })`).
-fn (c &Cat) register_anon_fns_in_expr(code_ast &ast.Ast, expr_id ast.ExprId, scope_id string) {
-	if expr_id == ast.c_nothing {
-		return
-	}
-	e := code_ast.expr(expr_id)
-	match e.kind {
-		.fn_expr {
+// register_fn_literals_in_stmt registers the parameters and body types of the fn literals in the expressions of
+// `sid` (e.g. `f(fn (a int) { ... })`). A declared fn (`f := fn () { ... }`) is registered with the fn bodies.
+fn (c &Cat) register_fn_literals_in_stmt(code_ast &ast.Ast, sid ast.StmtId, scope_id string) {
+	st := code_ast.stmt(sid)
+	exprs := code_ast.stmt_exprs(sid, c.allocator)
+	for _, expr_id in exprs {
+		fns := code_ast.fn_literals_in(expr_id, c.allocator)
+		for _, fn_id in fns {
+			if st.kind == .decl && fn_id == st.data.decl.value {
+				continue
+			}
+			e := code_ast.expr(fn_id)
 			body_scope := c.fn_body_scope_id(code_ast, e)
 			for _, parameter in e.data.fn_.params {
 				c.upsert_var(body_scope, parameter.ident, c.infer.resolve_type(parameter.tid, scope_id)) or {}
 			}
 			c.resolve_types_block(code_ast, e.data.fn_.body, body_scope)
 		}
-		.call {
-			c.register_anon_fns_in_expr(code_ast, e.data.call.left, scope_id)
-			for _, arg in e.data.call.exprs {
-				c.register_anon_fns_in_expr(code_ast, arg, scope_id)
-			}
-		}
-		.assign {
-			if code_ast.expr(e.data.infix.right).kind == .call {
-				c.register_anon_fns_in_expr(code_ast, e.data.infix.right, scope_id)
-			}
-		}
-		else {}
+		fns.free()
 	}
+	exprs.free()
 }
 
 // refresh_deferred_var refreshes a `Var` that was previously registered as `Deferred`.

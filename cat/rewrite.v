@@ -764,24 +764,13 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 	mut new_body := []ast.StmtId{cap: body.len}
 
 	for stmt_id in body {
+		c.rewrite_array_in_fn_literals(mut code_ast, stmt_id, elem_size)
 		stmt := code_ast.stmt(stmt_id)
 
 		match stmt {
 			ast.DeclStmt {
 				expr := code_ast.expr(stmt.value)
 				if expr is ast.FnExpr {
-					// Recurse into function bodies
-					if expr.body != ast.c_nothing {
-						fn_body_stmt := code_ast.stmt(expr.body)
-						if fn_body_stmt is ast.BlockStmt {
-							mut fn_body := fn_body_stmt.body.clone()
-							c.rewrite_array_stmts(mut code_ast, mut fn_body, elem_size)
-							code_ast.set_stmt(expr.body, ast.BlockStmt{
-								...fn_body_stmt
-								body: fn_body
-							})
-						}
-					}
 					new_body << stmt_id
 				} else if expr is ast.ArrayInitExpr {
 					if expr.is_fixed {
@@ -1057,6 +1046,27 @@ fn (mut c Cat) rewrite_array_stmts(mut code_ast ast.AST, mut body []ast.StmtId, 
 	}
 	body.clear()
 	body << new_body
+}
+
+// rewrite_array_in_fn_literals rewrites the bodies of the fn literals in the expressions of `stmt_id`.
+fn (mut c Cat) rewrite_array_in_fn_literals(mut code_ast ast.AST, stmt_id ast.StmtId, elem_size int) {
+	for expr_id in code_ast.stmt_exprs(stmt_id) {
+		for fn_id in code_ast.fn_literals_in(expr_id) {
+			fe := code_ast.expr(fn_id) as ast.FnExpr
+			if fe.body == ast.c_nothing {
+				continue
+			}
+			fn_body_stmt := code_ast.stmt(fe.body)
+			if fn_body_stmt is ast.BlockStmt {
+				mut fn_body := fn_body_stmt.body.clone()
+				c.rewrite_array_stmts(mut code_ast, mut fn_body, elem_size)
+				code_ast.set_stmt(fe.body, ast.BlockStmt{
+					...fn_body_stmt
+					body: fn_body
+				})
+			}
+		}
+	}
 }
 
 // rewrite_array_in_if_expr recurses into the `if/else if/else` branches of `expr` so that `arr[i] = val`, `arr << val` etc.
