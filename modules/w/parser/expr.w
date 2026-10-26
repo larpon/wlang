@@ -279,10 +279,35 @@ pub fn comptime_const_expr(p &Parser) ast.ExprId {
 	}
 
 	ident_tok := p.cur()
-	p.expect(.ident) or {
-		return p.error_expr('expected identifier after `@${namespace}.`'@error,
-			pos: p.cur().pos
-		)
+	// `fn` is a keyword but we support `@code.fn`
+	if ident_tok.kind == .key_fn {
+		p.next()
+	} else {
+		p.expect(.ident) or {
+			return p.error_expr('expected identifier after `@${namespace}.`'@error,
+				pos: p.cur().pos
+			)
+		}
+	}
+
+	if p.mode != .fmt && namespace == 'code' && ident_tok.lexeme == 'fn' {
+		fn_name := if p.state.fn_frames.len > 0 {
+			p.state.fn_frames[p.state.fn_frames.len - 1].name
+		} else {
+			w.c_main_fn_ident
+		}
+		return p.code_ast.make_expr(ast.Expr{
+			kind: .basic_lit
+			pos:  start_pos.extend(ident_tok.pos)
+			data: ast.ExprData{
+				lit: ast.BasicLitData{
+					lit_kind: .string
+					value:    fn_name
+					raw:      fn_name
+					hints:    w.Hints.all
+				}
+			}
+		})
 	}
 
 	p.facts.stats.comptime.const_expr++

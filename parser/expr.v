@@ -276,12 +276,32 @@ pub fn comptime_const_expr(mut p Parser) ast.ExprId {
 	}
 
 	ident_tok := p.cur()
-	p.expect(.ident) or {
-		return p.error_expr('expected identifier after `@${namespace}.`',
-			pos: p.cur().pos()
-		)
+	// `fn` is a keyword but we support `@code.fn`
+	if ident_tok.kind == .key_fn {
+		p.next()
+	} else {
+		p.expect(.ident) or {
+			return p.error_expr('expected identifier after `@${namespace}.`',
+				pos: p.cur().pos()
+			)
+		}
 	}
 	ident := ident_tok.lexeme
+
+	if p.mode != .fmt && namespace == 'code' && ident == 'fn' {
+		fn_name := if p.state.fn_frames.len > 0 {
+			p.state.fn_frames.last().name
+		} else {
+			w.c_main_fn_ident
+		}
+		return p.ast.make_expr(ast.BasicLitExpr{
+			pos:   start_pos.extend(ident_tok.pos())
+			kind:  .string
+			raw:   fn_name
+			value: fn_name
+			hints: .const | .compile_time_const
+		})
+	}
 
 	if p.mode != .fmt {
 		p.facts.stats.comptime.const_expr++
