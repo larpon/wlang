@@ -652,100 +652,19 @@ pub fn (a &Ast) collect_idents_in_expr(id ExprId, out []ExprId) {
 	if id == c_nothing {
 		return
 	}
-	e := a.expr(id)
-	match e.kind {
-		.error_expr, .nil_lit, .basic_lit, .comptime_const, .context_expr, .mark {
-			// no child ids
-		}
-		.string_inter {
-			a.collect_idents_in_expr(e.data.sinter.at_expr, out)
-			for _, eid in e.data.sinter.exprs {
-				a.collect_idents_in_expr(eid, out)
-			}
-		}
-		.struct_init {
-			for _, kv in e.data.struct_ini.kvs {
-				a.collect_idents_in_expr(kv.key, out)
-				a.collect_idents_in_expr(kv.value, out)
-			}
-		}
-		.array_init {
-			a.collect_idents_in_expr(e.data.array_ini.init_id, out)
-			a.collect_idents_in_expr(e.data.array_ini.cap_id, out)
-			a.collect_idents_in_expr(e.data.array_ini.len_id, out)
-			a.collect_idents_in_expr(e.data.array_ini.alloc_id, out)
-			for _, eid in e.data.array_ini.exprs {
-				a.collect_idents_in_expr(eid, out)
-			}
-		}
-		.map_init {
-			a.collect_idents_in_expr(e.data.map_ini.alloc_id, out)
-			for _, kv in e.data.map_ini.kvs {
-				a.collect_idents_in_expr(kv.key, out)
-				a.collect_idents_in_expr(kv.value, out)
-			}
-		}
-		.ident, .member, .enum_value {
-			if e.kind == .ident {
-				out << id
-			}
-			a.collect_idents_in_expr(e.data.ident.left, out)
-			a.collect_idents_in_expr(e.data.ident.dyn_ident, out)
-		}
-		.infix, .assign {
-			a.collect_idents_in_expr(e.data.infix.left, out)
-			a.collect_idents_in_expr(e.data.infix.right, out)
-		}
-		.prefix {
-			a.collect_idents_in_expr(e.data.prefix.right, out)
-		}
-		.fn_expr {
-			a.collect_idents_in_stmt(e.data.fn_.body, out)
-			a.collect_idents_in_stmt(e.data.fn_.modify_body, out)
-		}
-		.chan_expr {
-			a.collect_idents_in_expr(e.data.chan_.cap_id, out)
-			a.collect_idents_in_expr(e.data.chan_.left, out)
-			a.collect_idents_in_expr(e.data.chan_.right, out)
-			a.collect_idents_in_stmt(e.data.chan_.or_block, out)
-			for _, b in e.data.chan_.branches {
-				a.collect_idents_in_expr(b.left, out)
-				a.collect_idents_in_expr(b.expr, out)
-				a.collect_idents_in_stmt(b.body, out)
-			}
-		}
-		.call {
-			a.collect_idents_in_expr(e.data.call.left, out)
-			a.collect_idents_in_stmt(e.data.call.or_block, out)
-			for _, eid in e.data.call.exprs {
-				a.collect_idents_in_expr(eid, out)
-			}
-		}
-		.index {
-			a.collect_idents_in_expr(e.data.index.left, out)
-			a.collect_idents_in_expr(e.data.index.right, out)
-			a.collect_idents_in_stmt(e.data.index.or_block, out)
-		}
-		.group, .cast_expr {
-			a.collect_idents_in_expr(e.data.group.left, out)
-		}
-		.comptime_expr {
-			a.collect_idents_in_expr(e.data.ct.left, out)
-		}
-		.if_expr {
-			a.collect_idents_in_expr(e.data.if_.match_expr, out)
-			a.collect_idents_in_expr(e.data.if_.cond, out)
-			a.collect_idents_in_stmt(e.data.if_.body, out)
-			a.collect_idents_in_stmt(e.data.if_.else_id, out)
-			for _, el in e.data.if_.elseif {
-				for _, sid in el.prelude {
-					a.collect_idents_in_stmt(sid, out)
-				}
-				a.collect_idents_in_expr(el.cond, out)
-				a.collect_idents_in_stmt(el.body, out)
-			}
-		}
+	if a.expr(id).kind == .ident {
+		out << id
 	}
+	children := a.child_exprs(id, context.@allocator)
+	for _, child in children {
+		a.collect_idents_in_expr(child, out)
+	}
+	children.free()
+	stmts := a.child_stmts(id, context.@allocator)
+	for _, sid in stmts {
+		a.collect_idents_in_stmt(sid, out)
+	}
+	stmts.free()
 }
 
 // collect_idents_in_stmt appends the id of every `.ident` expression of `id` (+ children) to `out`.
@@ -753,61 +672,16 @@ pub fn (a &Ast) collect_idents_in_stmt(id StmtId, out []ExprId) {
 	if id == c_nothing {
 		return
 	}
-	s := a.stmt(id)
-	match s.kind {
-		.error_stmt, .break_stmt, .continue_stmt, .semicolon, .alias_decl, .import_stmt, .mark, .c_block {
-			// no child ids
-		}
-		.assert_stmt, .expr_stmt, .return_stmt {
-			a.collect_idents_in_expr(s.data.es.expr, out)
-			a.collect_idents_in_expr(s.data.es.message, out)
-		}
-		.print_stmt {
-			a.collect_idents_in_expr(s.data.print.expr, out)
-		}
-		.block {
-			for _, sid in s.data.block.body {
-				a.collect_idents_in_stmt(sid, out)
-			}
-		}
-		.decl {
-			a.collect_idents_in_expr(s.data.decl.value, out)
-		}
-		.for_stmt {
-			a.collect_idents_in_stmt(s.data.for_.init, out)
-			a.collect_idents_in_expr(s.data.for_.cond, out)
-			a.collect_idents_in_expr(s.data.for_.incr, out)
-			a.collect_idents_in_stmt(s.data.for_.stmt_body, out)
-			for _, sid in s.data.for_.prelude {
-				a.collect_idents_in_stmt(sid, out)
-			}
-		}
-		.struct_decl {
-			for _, f in s.data.struct_decl.struct_fields {
-				a.collect_idents_in_expr(f.default_id, out)
-				for _, attr in f.attributes {
-					a.collect_idents_in_expr(attr.value, out)
-				}
-			}
-			for _, attr in s.data.struct_decl.attributes {
-				a.collect_idents_in_expr(attr.value, out)
-			}
-		}
-		.enum_decl {
-			for _, f in s.data.enum_decl.enum_fields {
-				a.collect_idents_in_expr(f.value_id, out)
-			}
-			for _, attr in s.data.enum_decl.attributes {
-				a.collect_idents_in_expr(attr.value, out)
-			}
-		}
-		.comptime_stmt {
-			a.collect_idents_in_stmt(s.data.ct.stmt_body, out)
-		}
-		.context_push, .defer_stmt {
-			a.collect_idents_in_stmt(s.data.defer_.stmt_body, out)
-		}
+	exprs := a.stmt_exprs(id, context.@allocator)
+	for _, eid in exprs {
+		a.collect_idents_in_expr(eid, out)
 	}
+	exprs.free()
+	stmts := a.stmt_stmts(id, context.@allocator)
+	for _, sid in stmts {
+		a.collect_idents_in_stmt(sid, out)
+	}
+	stmts.free()
 }
 
 pub fn is_simple_init_expr(code_ast &Ast, id ExprId) bool {

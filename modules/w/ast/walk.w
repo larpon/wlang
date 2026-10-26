@@ -117,15 +117,96 @@ pub fn (a &Ast) stmt_exprs(id StmtId, al mem.Allocator) []ExprId {
 		.struct_decl {
 			for _, f in s.data.struct_decl.struct_fields {
 				ids << f.default_id
+				for _, attr in f.attributes {
+					ids << attr.value
+				}
+			}
+			for _, attr in s.data.struct_decl.attributes {
+				ids << attr.value
 			}
 		}
 		.enum_decl {
 			for _, f in s.data.enum_decl.enum_fields {
 				ids << f.value_id
 			}
+			for _, attr in s.data.enum_decl.attributes {
+				ids << attr.value
+			}
 		}
 	}
 	return drop_nothing(ids)
+}
+
+// child_stmts returns the child statements of `id`.
+pub fn (a &Ast) child_stmts(id ExprId, al mem.Allocator) []StmtId {
+	alloc :: __pick_allocator(al, context.@allocator)
+	ids := []StmtId{cap: 4, @allocator: alloc}
+	if id == c_nothing {
+		return ids
+	}
+	e := a.expr(id)
+	match e.kind {
+		.error_expr, .nil_lit, .basic_lit, .ident, .context_expr, .enum_value, .comptime_const, .mark, .string_inter, .struct_init, .array_init, .map_init, .infix, .assign, .prefix, .member, .group, .cast_expr, .comptime_expr {}
+		.fn_expr {
+			ids << e.data.fn_.body
+			ids << e.data.fn_.modify_body
+		}
+		.call {
+			ids << e.data.call.or_block
+		}
+		.index {
+			ids << e.data.index.or_block
+		}
+		.if_expr {
+			ids << e.data.if_.body
+			for _, ei in e.data.if_.elseif {
+				for _, sid in ei.prelude {
+					ids << sid
+				}
+				ids << ei.body
+			}
+			ids << e.data.if_.else_id
+		}
+		.chan_expr {
+			ids << e.data.chan_.or_block
+			for _, b in e.data.chan_.branches {
+				ids << b.body
+			}
+		}
+	}
+	return drop_nothing_stmts(ids)
+}
+
+// stmt_stmts returns the statements of `id`.
+pub fn (a &Ast) stmt_stmts(id StmtId, al mem.Allocator) []StmtId {
+	alloc :: __pick_allocator(al, context.@allocator)
+	ids := []StmtId{cap: 4, @allocator: alloc}
+	if id == c_nothing {
+		return ids
+	}
+	s := a.stmt(id)
+	match s.kind {
+		.error_stmt, .assert_stmt, .print_stmt, .expr_stmt, .decl, .break_stmt, .continue_stmt, .return_stmt, .struct_decl, .enum_decl, .alias_decl, .semicolon, .c_block, .import_stmt, .mark {}
+		.block {
+			for _, sid in s.data.block.body {
+				ids << sid
+			}
+		}
+		.for_stmt {
+			ids << s.data.for_.init
+			for _, sid in s.data.for_.prelude {
+				ids << sid
+			}
+			ids << s.data.for_.stmt_body
+		}
+		.comptime_stmt {
+			ids << s.data.ct.stmt_body
+		}
+		.context_push, .defer_stmt {
+			ids << s.data.defer_.stmt_body
+		}
+	}
+	return drop_nothing_stmts(ids)
 }
 
 // fn_literals_in returns the fn literals in `id`.
@@ -153,7 +234,22 @@ pub fn (a &Ast) fn_literals_in(id ExprId, al mem.Allocator) []ExprId {
 	return found
 }
 
-// drop_nothing removes the `c_nothing` entries of `ids` return it.
+// drop_nothing_stmts removes the `c_nothing` entries of `ids`.
+fn drop_nothing_stmts(ids []StmtId) []StmtId {
+	kept := 0
+	for i := 0; i < ids.len; i++ {
+		if ids[i] != c_nothing {
+			ids[kept] = ids[i]
+			kept++
+		}
+	}
+	for ids.len > kept {
+		ids.pop()
+	}
+	return ids
+}
+
+// drop_nothing removes the `c_nothing` entries of `ids`.
 fn drop_nothing(ids []ExprId) []ExprId {
 	kept := 0
 	for i := 0; i < ids.len; i++ {

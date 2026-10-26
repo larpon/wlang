@@ -121,12 +121,92 @@ pub fn (a &AST) stmt_exprs(id StmtId) []ExprId {
 		UnionOrStructDeclStmt {
 			for f in s.fields {
 				ids << f.default
+				for attr in f.attributes {
+					ids << attr.value
+				}
+			}
+			for attr in s.attributes {
+				ids << attr.value
 			}
 		}
 		EnumDeclStmt {
 			for f in s.fields {
 				ids << f.value
 			}
+			for attr in s.attributes {
+				ids << attr.value
+			}
+		}
+	}
+	return ids.filter(it != c_nothing)
+}
+
+// child_stmts returns the child statements of `id`.
+pub fn (a &AST) child_stmts(id ExprId) []StmtId {
+	if id == c_nothing {
+		return []
+	}
+	mut ids := []StmtId{}
+	e := a.expr(id)
+	match e {
+		ErrorExpr, NilExpr, BasicLitExpr, IdentExpr, ContextExpr, EnumValueExpr, CompTimeConstExpr,
+		MarkExpr, StringInterLitExpr, UnionOrStructInitExpr, ArrayInitExpr, MapInitExpr, InfixExpr,
+		PrefixExpr, AssignExpr, MemberExpr, GroupExpr, CompTimeExpr, CastExpr {}
+		FnExpr {
+			ids << e.body
+			ids << e.modify_body
+		}
+		CallExpr {
+			ids << e.or_block
+		}
+		IndexExpr {
+			ids << e.or_block
+		}
+		IfExpr {
+			ids << e.body
+			for ei in e.elseif {
+				ids << ei.prelude
+				ids << ei.body
+			}
+			ids << e.else
+		}
+		ChanExpr {
+			ids << e.or_block
+			for b in e.branches {
+				ids << b.body
+			}
+		}
+	}
+	return ids.filter(it != c_nothing)
+}
+
+// stmt_stmts returns the statements of `id`.
+pub fn (a &AST) stmt_stmts(id StmtId) []StmtId {
+	if id == c_nothing {
+		return []
+	}
+	mut ids := []StmtId{}
+	s := a.stmt(id)
+	match s {
+		ErrorStmt, AssertStmt, PrintStmt, ExprStmt, DeclStmt, BreakStmt, ContinueStmt, ReturnStmt,
+		UnionOrStructDeclStmt, EnumDeclStmt, AliasDeclStmt, SemicolonStmt, CBlockStmt, ImportStmt,
+		MarkStmt {}
+		BlockStmt {
+			ids << s.body
+		}
+		ForStmt {
+			ids << s.init
+			ids << s.prelude
+			ids << s.body
+		}
+		CompTimeStmt {
+			ids << s.stmt
+		}
+		ContextPushStmt {
+			ids << s.body
+		}
+		DeferStmt {
+			ids << s.body
 		}
 	}
 	return ids.filter(it != c_nothing)
