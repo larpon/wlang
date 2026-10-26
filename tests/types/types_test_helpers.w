@@ -42,7 +42,8 @@ fn type_desc(ts &types.Types, id types.TypeId) string {
 		params := ''
 		for i, p in rec.data.fnt.params {
 			sep := if i > 0 { ', ' } else { '' }
-			params = '${params}${sep}${p.ident} ${type_desc(ts, p.tid)}'@temp
+			name := if p.ident != '' { '${p.ident} '@temp } else { '' }
+			params = '${params}${sep}${name}${type_desc(ts, p.tid)}'@temp
 		}
 		if rec.data.fnt.return_type == types.c_tid_nothing || ts.is_void(rec.data.fnt.return_type) {
 			return '${refs}fn (${params})'@temp

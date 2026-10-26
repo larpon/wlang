@@ -26,7 +26,7 @@ fn test_alias_ref_to_primitive_target_types() {
 }
 
 fn test_alias_ref_to_primitive_var_keeps_alias_identity() {
-	// NOTE: the self-hosted CAT keeps a var's alias type as a `tref` to the alias, the V CAT resolves it to the alias
+	// NOTE: CAT keeps var alias type as a `tref` to the alias
 	expect_types('alias RefU8 = &u8; w :RefU8: nil', [
 		TypeCheck{ident: 'RefU8', expected_kind: .type_obj, expected_type_ident: 'RefU8', expected_type_desc: 'alias RefU8 = &u8'},
 		TypeCheck{ident: 'w', expected_type_ident: 'RefU8', expected_hints: .const, expected_type_desc: 'tref(global.main.RefU8)'},
