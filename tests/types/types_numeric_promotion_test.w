@@ -32,7 +32,7 @@ fn promotes(ts &types.Types, source types.Prim, source_refs int, target types.Pr
 }
 
 fn test_numeric_promotion_matches_v() {
-	ts := types.new_types(context.@allocator)
+	ts := types.new_types()
 	defer {
 		ts.free()
 	}
@@ -51,7 +51,7 @@ fn test_numeric_promotion_matches_v() {
 }
 
 fn test_untyped_int_fills_any_numeric_slot() {
-	ts := types.new_types(context.@allocator)
+	ts := types.new_types()
 	defer {
 		ts.free()
 	}
@@ -61,7 +61,7 @@ fn test_untyped_int_fills_any_numeric_slot() {
 }
 
 fn test_untyped_float_only_fills_float_slots() {
-	ts := types.new_types(context.@allocator)
+	ts := types.new_types()
 	defer {
 		ts.free()
 	}
@@ -73,7 +73,7 @@ fn test_untyped_float_only_fills_float_slots() {
 }
 
 fn test_bool_does_not_promote_either_way() {
-	ts := types.new_types(context.@allocator)
+	ts := types.new_types()
 	defer {
 		ts.free()
 	}
@@ -89,7 +89,7 @@ fn test_bool_does_not_promote_either_way() {
 }
 
 fn test_untyped_rune_promotes_to_nothing() {
-	ts := types.new_types(context.@allocator)
+	ts := types.new_types()
 	defer {
 		ts.free()
 	}
@@ -99,7 +99,7 @@ fn test_untyped_rune_promotes_to_nothing() {
 }
 
 fn test_pointers_do_not_promote() {
-	ts := types.new_types(context.@allocator)
+	ts := types.new_types()
 	defer {
 		ts.free()
 	}
