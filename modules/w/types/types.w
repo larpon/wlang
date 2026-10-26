@@ -336,7 +336,8 @@ pub struct Types {
 
 // new_types returns a heap allocated `Types` registry with the common
 // singleton types pre-registered (see the `tid_*` methods).
-pub fn new_types(allocator mem.Allocator) &Types {
+pub fn new_types(a mem.Allocator) &Types {
+	allocator :: __pick_allocator(a, context.@allocator)
 	ts := &Types{
 		recs:           []TypeRec{cap: 64, @allocator: allocator}
 		interned:       []string{cap: 32, @allocator: allocator}
