@@ -76,7 +76,8 @@ pub struct RtTypeTable {
 	allocator     mem.Allocator
 }
 
-pub fn make_rt_type_table(types_reg &types.Types, allocator mem.Allocator) RtTypeTable {
+pub fn make_rt_type_table(types_reg &types.Types, a mem.Allocator) RtTypeTable {
+	allocator :: __pick_allocator(a, context.@allocator)
 	rtt := RtTypeTable{
 		by_key:    #[string]u16{@allocator: allocator}
 		types:     []RtType{cap: 64, @allocator: allocator}
