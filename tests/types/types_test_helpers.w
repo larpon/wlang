@@ -3,6 +3,7 @@ $import mem
 $import w
 $import w.code
 $import w.facts
+$import w.types
 
 c_types_arena_cap :: u64(64 * 1024 * 1024)
 c_main_scope_id :: '${w.c_global_ident}.${w.c_main_fn_ident}'
@@ -14,6 +15,41 @@ struct TypeCheck {
 	expected_type_ident    string
 	expected_hints         w.Hints = .all // checked for vars only
 	expected_decl_scope_id string = c_main_scope_id
+	expected_type_desc     string // not checked if empty
+}
+
+// type_desc returns `id` as W source.
+fn type_desc(ts &types.Types, id types.TypeId) string {
+	rec := ts.get(id)
+	refs := ''
+	for _ in 0..rec.refs {
+		refs = '${refs}&'@temp
+	}
+	if rec.kind == .alias_type {
+		return '${refs}alias ${rec.data.al.ident} = ${type_desc(ts, rec.data.al.value_type)}'@temp
+	}
+	if rec.kind == .tref {
+		return '${refs}tref(${rec.data.named.scope_id}.${rec.data.named.ident})'@temp
+	}
+	if rec.kind == .struct_type {
+		fields := ''
+		for _, f in rec.data.st.fields {
+			fields = '${fields} ${f.ident} ${type_desc(ts, f.tid)}'@temp
+		}
+		return '${refs}struct ${rec.data.st.scope_id}.${rec.data.st.ident} {${fields} }'@temp
+	}
+	if rec.kind == .fn_type {
+		params := ''
+		for i, p in rec.data.fnt.params {
+			sep := if i > 0 { ', ' } else { '' }
+			params = '${params}${sep}${p.ident} ${type_desc(ts, p.tid)}'@temp
+		}
+		if rec.data.fnt.return_type == types.c_tid_nothing || ts.is_void(rec.data.fnt.return_type) {
+			return '${refs}fn (${params})'@temp
+		}
+		return '${refs}fn (${params}) ${type_desc(ts, rec.data.fnt.return_type)}'@temp
+	}
+	return ts.ident(id)
 }
 
 // expect_types compiles `source` and asserts every check in `checks`.
@@ -37,6 +73,9 @@ fn expect_types(source string, checks []TypeCheck) {
 		obj := f.object_at(ref.si, ref.oi)
 		assert obj.kind == check.expected_kind, '`${check.ident}` in `${source}`'
 		assert compiled.types_reg.ident(obj.tid) == check.expected_type_ident, '`${check.ident}` in `${source}`'
+		if check.expected_type_desc != '' {
+			assert type_desc(compiled.types_reg, obj.tid) == check.expected_type_desc, '`${check.ident}` in `${source}`'
+		}
 		if check.expected_kind == facts.ObjKind.var_obj {
 			assert obj.hints == check.expected_hints, '`${check.ident}` in `${source}`'
 		}
