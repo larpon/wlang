@@ -28,15 +28,17 @@ fn type_desc(ts &types.Types, id types.TypeId) string {
 	if rec.kind == .alias_type {
 		return '${refs}alias ${rec.data.al.ident} = ${type_desc(ts, rec.data.al.value_type)}'@temp
 	}
-	if rec.kind == .tref {
-		return '${refs}tref(${rec.data.named.scope_id}.${rec.data.named.ident})'@temp
+	if rec.kind == .tref || rec.kind == .deferred {
+		kind := if rec.kind == .tref { 'tref' } else { 'deferred' }
+		return '${refs}${kind}(${rec.data.named.scope_id}.${rec.data.named.ident})'@temp
 	}
-	if rec.kind == .struct_type {
+	if rec.kind == .struct_type || rec.kind == .union_type {
+		keyword := if rec.kind == .struct_type { 'struct' } else { 'union' }
 		fields := ''
 		for _, f in rec.data.st.fields {
 			fields = '${fields} ${f.ident} ${type_desc(ts, f.tid)}'@temp
 		}
-		return '${refs}struct ${rec.data.st.scope_id}.${rec.data.st.ident} {${fields} }'@temp
+		return '${refs}${keyword} ${rec.data.st.scope_id}.${rec.data.st.ident} {${fields} }'@temp
 	}
 	if rec.kind == .fn_type {
 		params := ''

@@ -13,12 +13,12 @@ fn struct_type(ts &types.Types, ident string, scope_id string, fields []types.Ty
 	})
 }
 
-// point_type returns `struct Point { x u8 y i64 }` declared in `scope_id`.
-fn point_type(ts &types.Types, scope_id string) types.TypeId {
+// point_type returns `struct Point { x u8 y i64 }` declared in `global`.
+fn point_type(ts &types.Types) types.TypeId {
 	fields := []types.TypeField{@allocator: ts.allocator}
 	fields << types.TypeField{ident: 'x', tid: ts.add_primitive(.u8)}
 	fields << types.TypeField{ident: 'y', tid: ts.add_primitive(.i64)}
-	return struct_type(ts, 'Point', scope_id, fields)
+	return struct_type(ts, 'Point', w.c_global_ident, fields)
 }
 
 // new_table returns a runtime type table over `ts` with the `host_64` layout.
@@ -59,7 +59,7 @@ fn test_struct_fields_carry_c_abi_offsets() {
 		t.free()
 		ts.free()
 	}
-	id := t.register_type(point_type(ts, w.c_global_ident))
+	id := t.register_type(point_type(ts))
 	rt := t.get(id)
 	assert rt.kind == .struct
 	assert rt.ident == 'Point'
@@ -80,8 +80,11 @@ fn test_struct_identity_is_per_declaring_scope() {
 		t.free()
 		ts.free()
 	}
-	local := t.register_type(point_type(ts, w.c_global_ident))
-	other := t.register_type(point_type(ts, '${w.c_global_ident}.othermod'@temp))
+	local := t.register_type(point_type(ts))
+	other_fields := []types.TypeField{@allocator: ts.allocator}
+	other_fields << types.TypeField{ident: 'x', tid: ts.add_primitive(.u8)}
+	other_fields << types.TypeField{ident: 'y', tid: ts.add_primitive(.i64)}
+	other := t.register_type(struct_type(ts, 'Point', '${w.c_global_ident}.othermod'@temp, other_fields))
 	assert local != other, 'a same named type from another module must be its own runtime type'
 }
 
@@ -109,7 +112,7 @@ fn test_fixed_array_stride() {
 		t.free()
 		ts.free()
 	}
-	rt := t.get(t.register_type(ts.add_fixed_array(point_type(ts, w.c_global_ident), 4, 0)))
+	rt := t.get(t.register_type(ts.add_fixed_array(point_type(ts), 4, 0)))
 	assert rt.kind == .fixed_array
 	assert rt.len == 4
 	assert rt.size == 4 * 16
@@ -167,7 +170,7 @@ fn test_array_value_is_the_builtin_type() {
 	fields << types.TypeField{ident: 'cap', tid: ts.add_primitive(.int)}
 	array_type := struct_type(ts, w.c_builtin_array_ident, w.c_global_ident, fields)
 	t.set_builtin_types(array_type, array_type)
-	rt := t.get(t.register_type(ts.add_array(point_type(ts, w.c_global_ident))))
+	rt := t.get(t.register_type(ts.add_array(point_type(ts))))
 	assert rt.kind == .array
 	assert rt.size == u32(t.layout.array_size), 'a `[]T` value is the builtin `array` type'
 	assert t.get(rt.elem).ident == 'Point'
