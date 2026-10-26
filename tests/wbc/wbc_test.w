@@ -12,6 +12,7 @@ $test {
 $import mem
 $import os
 $import w.exe
+$import w.test.defines
 $import w.util.jobs
 
 c_dirs :: [2]string{'tests', 'examples'}
@@ -51,25 +52,6 @@ c_compile_only :: [3]string{
 	'tests/common/common_test.w',
 }
 
-struct FileDefines {
-	file    string
-	defines string // `name=value` arguments of `wbc_run`
-}
-
-// c_defines are the compile-time defines of a file, mostly to make it end quickly.
-c_defines :: [9]FileDefines{
-	FileDefines{file: 'examples/sdl/sdl_brick_breaker.w', defines: 'auto_quit=0.2'},
-	FileDefines{file: 'examples/sdl/sdl_compile_time_invaders.w', defines: 'timeout=0.2 result_splash=0.1'},
-	FileDefines{file: 'examples/sdl/sdl_comptime_click_game_result.w', defines: 'deadline=0.2'},
-	FileDefines{file: 'examples/sdl/sdl_demoscene.w', defines: 'auto_quit=0.2'},
-	FileDefines{file: 'examples/sdl/sdl_indexed_sprite.w', defines: 'auto_quit=0.2'},
-	FileDefines{file: 'examples/sdl/sdl_crypt.w', defines: 'auto_quit=0.2'},
-	FileDefines{file: 'examples/sdl/sdl_neon_warp.w', defines: 'auto_quit=0.2'},
-	FileDefines{file: 'tests/leak/leak_sdl_gameplay.w', defines: 'auto_quit=0.2'},
-	// `$test { w_flags: -no-bounds-checking }`
-	FileDefines{file: 'tests/common/no_bounds_checking_test.w', defines: 'no_bounds_checking=true'},
-}
-
 struct FileRuns {
 	file   string
 	direct string // command running `file` directly
@@ -88,15 +70,6 @@ fn is_skipped(rel string) bool {
 	return false
 }
 
-fn defines_of(rel string) string {
-	for _, fd in c_defines {
-		if fd.file == rel {
-			return fd.defines
-		}
-	}
-	return ''
-}
-
 fn build_wbc_run(root string, a mem.Allocator) string {
 	w_exe := exe.w(allocator: a) or { panic(err.msg()) }
 	src := os.join_path(root, 'tests', 'wbc', 'testdata', 'wbc_run.w', a)
@@ -112,11 +85,11 @@ fn file_runs(bin string, root string, rel string, a mem.Allocator) FileRuns {
 	run_mode := if compile_only { 'compile' } else { 'direct' }
 	wbc_mode := if compile_only { 'load' } else { 'wbc' }
 	file := os.join_path(root, rel, a)
-	defines := defines_of(rel)
+	file_defines := defines.faster_exits(rel)
 	return FileRuns{
 		file:   rel
-		direct: '"${bin}" ${run_mode} "${file}" ${defines}'@(a)
-		wbc:    '"${bin}" ${wbc_mode} "${file}" ${defines}'@(a)
+		direct: '"${bin}" ${run_mode} "${file}" ${file_defines}'@(a)
+		wbc:    '"${bin}" ${wbc_mode} "${file}" ${file_defines}'@(a)
 	}
 }
 
