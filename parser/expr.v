@@ -1080,6 +1080,7 @@ pub fn fn_expr(mut p Parser) ast.ExprId {
 		unsafe {} // BUG: fixes (TS?) syntax highlighting :(
 	}
 	start_pos := p.cur().pos()
+	fn_token_index := p.index
 	p.expect(.key_fn) or {
 		return p.error_expr('(${@FILE_LINE}) error parsing start of function declaration statement ${err.msg()}',
 			pos: start_pos
@@ -1197,7 +1198,8 @@ pub fn fn_expr(mut p Parser) ast.ExprId {
 		name
 	} else {
 		is_anonymous = true
-		if decl_data.ident == '' || decl_data.ident == scope_def_id.all_after_last('.') {
+		if decl_data.ident == '' || decl_data.ident == scope_def_id.all_after_last('.')
+			|| decl_data.value_token_index != fn_token_index {
 			p.state.anonymous++
 			'anon_${p.state.anonymous}'
 		} else {

@@ -77,8 +77,9 @@ pub struct Config {
 }
 
 pub struct DeclData {
-	ident string
-	hints w.Hints
+	ident             string
+	hints             w.Hints
+	value_token_index int = -1 // token index of the declared value
 }
 
 pub struct State {

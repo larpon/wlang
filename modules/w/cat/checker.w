@@ -2039,7 +2039,7 @@ fn (c &Cat) check_branch_ends_with_expr(code_ast &ast.Ast, body_id ast.StmtId, p
 		}
 		last_id := body.data.block.body[body.data.block.body.len - 1]
 		last := code_ast.stmt(last_id)
-		if last.kind != .expr_stmt && !stmt_ends_with_return(code_ast, last) {
+		if last.kind != .expr_stmt && !stmt_is_terminating(code_ast, last) {
 			code_ast.errors << w.make_error(.cat, '`if` expression branch must end with an expression that produces a value',
 				pos: pos
 			)
@@ -2047,15 +2047,15 @@ fn (c &Cat) check_branch_ends_with_expr(code_ast &ast.Ast, body_id ast.StmtId, p
 	}
 }
 
-// stmt_ends_with_return returns `true` if `stmt` is a `return`, or a block ending in one.
-fn stmt_ends_with_return(code_ast &ast.Ast, st ast.Stmt) bool {
-	if st.kind == .return_stmt {
+// stmt_is_terminating returns `true` if `stmt` is a `return`, `break`, `continue` or a block ending with one of `return`, `break` or `continue`.
+fn stmt_is_terminating(code_ast &ast.Ast, st ast.Stmt) bool {
+	if st.kind == .return_stmt || st.kind == .break_stmt || st.kind == .continue_stmt {
 		return true
 	}
 	if st.kind == .block {
 		if st.data.block.body.len > 0 {
 			last_id := st.data.block.body[st.data.block.body.len - 1]
-			return stmt_ends_with_return(code_ast, code_ast.stmt(last_id))
+			return stmt_is_terminating(code_ast, code_ast.stmt(last_id))
 		}
 	}
 	return false

@@ -2093,7 +2093,7 @@ fn (c &Cat) check_branch_ends_with_expr(mut code_ast ast.AST, body_id ast.StmtId
 			return
 		}
 		last := code_ast.stmt(body.body.last())
-		if last !is ast.ExprStmt && !stmt_ends_with_return(code_ast, last) {
+		if last !is ast.ExprStmt && !stmt_is_terminating(code_ast, last) {
 			code_ast.errors << w.make_error(.cat, '`if` expression branch must end with an expression that produces a value',
 				pos: pos
 			)
@@ -2101,14 +2101,14 @@ fn (c &Cat) check_branch_ends_with_expr(mut code_ast ast.AST, body_id ast.StmtId
 	}
 }
 
-// stmt_ends_with_return returns `true` if `stmt` is a `return`, or a block ending in one.
-fn stmt_ends_with_return(code_ast &ast.AST, stmt ast.Stmt) bool {
-	if stmt is ast.ReturnStmt {
+// stmt_is_terminating returns `true` if `stmt` is a `return`, `break`, `continue` or a block ending with one of `return`, `break` or `continue`.
+fn stmt_is_terminating(code_ast &ast.AST, stmt ast.Stmt) bool {
+	if stmt is ast.ReturnStmt || stmt is ast.BreakStmt || stmt is ast.ContinueStmt {
 		return true
 	}
 	if stmt is ast.BlockStmt {
 		if stmt.body.len > 0 {
-			return stmt_ends_with_return(code_ast, code_ast.stmt(stmt.body.last()))
+			return stmt_is_terminating(code_ast, code_ast.stmt(stmt.body.last()))
 		}
 	}
 	return false

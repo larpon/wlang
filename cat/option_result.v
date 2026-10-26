@@ -449,7 +449,7 @@ fn (mut c Cat) check_or_block_value(mut code_ast ast.AST, or_block_id ast.StmtId
 			// Control flow leaves the or block body
 		}
 		ast.BlockStmt {
-			if !stmt_ends_with_return(code_ast, last) {
+			if !stmt_is_terminating(code_ast, last) {
 				code_ast.errors << w.make_error(.cat, 'this `or { }` block must end with a value of type `${expected.ident()}`, a `return`, or `panic(...)`',
 					pos: bs.pos
 				)

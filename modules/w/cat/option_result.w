@@ -651,7 +651,7 @@ fn (c &Cat) check_or_block_value(code_ast &ast.Ast, or_block_id ast.StmtId, valu
 		return
 	}
 	if last.kind == .block {
-		if !stmt_ends_with_return(code_ast, last) {
+		if !stmt_is_terminating(code_ast, last) {
 			code_ast.errors << w.make_error(.cat, 'this `or { }` block must end with a value of type `${c.types_reg.ident(expected)}`, a `return`, or `panic(...)`',
 				pos: block.pos
 			)

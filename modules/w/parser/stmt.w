@@ -484,6 +484,7 @@ pub fn (p &Parser) decl_stmt() ast.StmtId {
 		}
 	}
 
+	p.state.decl_stack[p.state.decl_stack.len - 1].value_token_index = p.index
 	value := if is_foreign { ast.c_nothing } else { p.expr(.lowest) }
 
 	// TODO: move to a CAT check step or via the top level graph solver... ?

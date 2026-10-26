@@ -1162,6 +1162,7 @@ fn (p &Parser) scan_receiver_type(idx int) int {
 // fn_expr parses code like `fn <(r Receiver)> <ident>(<parameter,>?) <{block stmt}>`
 pub fn fn_expr(p &Parser) ast.ExprId {
 	start_pos := p.cur().pos
+	fn_token_index := p.index
 	p.expect(.key_fn) or {
 		return p.error_expr('(${@code.file}:${@code.line}) error parsing start of function declaration statement ${err.msg()}'@error,
 			pos: start_pos
@@ -1284,7 +1285,7 @@ pub fn fn_expr(p &Parser) ast.ExprId {
 	} else {
 		is_anonymous = true
 		def_last := scope_def_id.all_after_last('.', p.allocator)
-		named_by_decl := decl_data.ident != '' && decl_data.ident != def_last
+		named_by_decl := decl_data.ident != '' && decl_data.ident != def_last && decl_data.value_token_index == fn_token_index
 		p.allocator.free(def_last.str)
 		if !named_by_decl {
 			p.state.anonymous++

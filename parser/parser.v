@@ -62,8 +62,9 @@ pub:
 
 pub struct DeclData {
 pub mut:
-	ident string
-	hints w.Hints = w.Hints.zero()
+	ident             string
+	hints             w.Hints = w.Hints.zero()
+	value_token_index int     = -1 // token index of the declared value
 }
 
 pub struct State {
