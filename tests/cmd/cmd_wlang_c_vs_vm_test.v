@@ -39,7 +39,7 @@ const c_w_c_vs_vm_ignore_file = [
 fn c_skip(rel string) bool {
 	base := os.base(rel)
 	// NOTE: `tests/c/` is C backend only (e.g. real OS threads).
-	// W's VM support the syntax but executes synchronously. See `tests/c/c_test.v`
+	// W's VM support the syntax but executes synchronously. See `tests/c/c_test.w`
 	// TODO: some SDL examples run and then exit automatically
 	return base.starts_with('error_') || rel.starts_with('tests/c/') || rel.contains('sdl')
 		|| rel.contains('infinite') || base.ends_with('_test.w')

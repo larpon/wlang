@@ -2,7 +2,7 @@ $import async.sync
 $import os
 $import time
 
-// TODO: retry: 3 (like `$test { retry: 3 }`, `tests/c/c_test.v` has no retries)
+// TODO: retry: 3 (like `$test { retry: 3 }`, `tests/c/c_test.w` has no retries)
 
 // ATTENTION! Do not use this file as an example!
 // For that, please look at `channel_select_2_test.v` or `channel_select_3_test.v`
