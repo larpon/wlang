@@ -5,6 +5,10 @@
 // Requires libSDL3.so at project root.
 // $import sdl
 libsdl :: $library './libSDL3.so'
+$c libsdl {
+	#include <SDL3/SDL.h>
+	$flag .ld -lSDL3
+}
 
 // @[noinit; typedef]
 struct SDL_Window {} // opaque type
