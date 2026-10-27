@@ -7,6 +7,7 @@ $load './calendar.w'
 libc :: $system_library 'libc'
 $c libc {
 	#include <time.h>
+	#include <errno.h>
 	$flag .ld -lc
 }
 

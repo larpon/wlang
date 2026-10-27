@@ -272,20 +272,14 @@ fn transpile_with(code_ast &ast.Ast, code_facts &facts.Facts, config TranspileCo
 
 fn (g &Gen) run() CResult {
 	al := g.allocator
-	// TODO: get these from `$c { ... }` scopes ...
+	// headers for C code `cgen` itself emits
 	g.prologue.writeln('#include <stdint.h>')
 	g.prologue.writeln('#include <stdbool.h>')
 	g.prologue.writeln('#include <stddef.h>')
 	g.prologue.writeln('#include <stdio.h>')
 	g.prologue.writeln('#include <stdlib.h>')
 	g.prologue.writeln('#include <string.h>')
-	g.prologue.writeln('#include <unistd.h>')
-	g.prologue.writeln('#include <fcntl.h>')
 	g.prologue.writeln('#define W_STR(s, n) ((w_string){ .str = (uint8_t*)(s), .len = (n) })') // W string literal
-	$if !@os.windows {
-		g.prologue.writeln('#include <sys/stat.h>') // stat/lstat prototypes
-		g.prologue.writeln('#include <errno.h>') // errno / __errno_location prototype
-	}
 	if g.facts.env.has_define(w.c_backtrace_define) {
 		g.prologue.writeln(c_print_backtrace_c)
 	}

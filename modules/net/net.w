@@ -6,6 +6,7 @@ $import mem
 
 libc :: $system_library 'libc'
 $c libc {
+	#include <errno.h>
 	$flag .ld -lc
 }
 

@@ -3,6 +3,12 @@
 libc :: $system_library 'libc'
 $c libc {
 	#define _FILE_OFFSET_BITS 64
+	#include <unistd.h>
+	#include <fcntl.h>
+	#ifndef _WIN32
+	#include <sys/stat.h>
+	#include <errno.h>
+	#endif
 	$flag .ld -lc
 }
 

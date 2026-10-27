@@ -3,6 +3,9 @@
 //
 // errno.w demo the `$foreign <lib> fn '<getter>'` syntax.
 libc :: $system_library 'libc'
+$c libc {
+	#include <errno.h>
+}
 
 $if @os.linux {
 	errno :int: $foreign libc fn '__errno_location'
