@@ -674,11 +674,24 @@ struct CollectFlagsRetRes {
 	ldflags []string
 }
 
+fn c_directive(text string, al mem.Allocator) string {
+	if !text.starts_with('#') {
+		return ''
+	}
+	rest := text.substr(1, int(text.len), al).trim_space(al)
+	end := 0
+	for end < int(rest.len) && rest.at(end) >= `a` && rest.at(end) <= `z` {
+		end++
+	}
+	return rest.substr(0, end, al)
+}
+
 // NOTE: port: W has no tuples
 fn (g &Gen) collect_flags() CollectFlagsRetRes {
 	al := g.allocator
 	cflags := []string{@allocator: al}
 	ldflags := []string{@allocator: al}
+	cond_depth := 0 // nesting of `#if`/`#ifdef`/`#ifndef` in the `$c` lines
 	for _, f in g.facts.c_flags {
 		if f.lib !in g.used_foreign_libs {
 			continue
@@ -700,7 +713,13 @@ fn (g &Gen) collect_flags() CollectFlagsRetRes {
 				}
 			}
 			.line {
-				if text.starts_with('#define') {
+				directive := c_directive(text, al)
+				if directive == 'if' || directive == 'ifdef' || directive == 'ifndef' {
+					cond_depth++
+				} else if directive == 'endif' {
+					cond_depth--
+				}
+				if directive == 'define' && cond_depth == 0 {
 					g.defines_b.writeln(text)
 				} else {
 					g.prologue.writeln(text) // #include / raw C line

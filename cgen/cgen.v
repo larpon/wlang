@@ -532,9 +532,22 @@ fn is_c_ident_char(c u8) bool {
 	return c.is_alnum() || c == `_`
 }
 
+fn c_directive(text string) string {
+	if !text.starts_with('#') {
+		return ''
+	}
+	rest := text[1..].trim_space()
+	mut end := 0
+	for end < rest.len && rest[end] >= `a` && rest[end] <= `z` {
+		end++
+	}
+	return rest[..end]
+}
+
 fn (mut g Gen) collect_flags() ([]string, []string) {
 	mut cflags := []string{}
 	mut ldflags := []string{}
+	mut cond_depth := 0 // nesting of `#if`/`#ifdef`/`#ifndef` in the `$c` lines
 	for f in g.facts.c_flags {
 		if f.lib !in g.used_foreign_libs {
 			continue
@@ -548,7 +561,13 @@ fn (mut g Gen) collect_flags() ([]string, []string) {
 				ldflags << text.split(' ').filter(it.trim_space() != '')
 			}
 			.line {
-				if text.starts_with('#define') {
+				directive := c_directive(text)
+				if directive in ['if', 'ifdef', 'ifndef'] {
+					cond_depth++
+				} else if directive == 'endif' {
+					cond_depth--
+				}
+				if directive == 'define' && cond_depth == 0 {
 					g.defines_b.writeln(text)
 				} else {
 					g.prologue.writeln(text) // #include / raw C line
