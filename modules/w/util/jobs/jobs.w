@@ -16,10 +16,14 @@ struct Session {
 }
 
 fn worker(s &Session, todo chan int, done chan int) {
+	wjobsverbose_env :: os.getenv('W_JOBS_VERBOSE', context.temp_allocator) or { ''.clone(context.temp_allocator) }
 	for {
 		i := <-todo or { -1 }
 		if i < 0 {
 			break
+		}
+		if wjobsverbose_env != '' {
+			eprintln('[INFO] running `${s.cmds[i]}`'@temp)
 		}
 		s.results[i] = os.execute(s.cmds[i], context.temp_allocator)
 		done <- i
