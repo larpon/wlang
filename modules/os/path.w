@@ -23,7 +23,7 @@ fn c_stat(path &char, buf &void) int $foreign libc 'stat'
 fn c_lstat(path &char, buf &void) int $foreign libc 'lstat'
 
 // c_syscall_path_buf is `syscall(nr, path, buf)`, used for `stat64`/`lstat64` on 32-bit Linux. Old glibc (< 2.33)
-// exports no `stat` symbol for the VM, and the C backend's `-D_FILE_OFFSET_BITS=64` layout must match the VM's.
+// exports no `stat` symbol for the VM, and the C backend's `_FILE_OFFSET_BITS` (`os.w`) layout must match the VM's.
 fn c_syscall_path_buf(nr isize, path &char, buf &void) isize $foreign libc 'syscall'
 
 // `SYS_stat64`/`SYS_lstat64` (the same on 32-bit ARM EABI and i386)
@@ -65,7 +65,7 @@ fn c_opendir(path &char) &void $foreign libc 'opendir'
 fn c_readdir(dir &void) &void $foreign libc 'readdir'
 
 // c_readdir64 is the VM's `readdir` on 32-bit Linux: the C backend's `readdir` is `readdir64`
-// (`-D_FILE_OFFSET_BITS=64` and `<dirent.h>`), and both have to read the same `struct dirent64` layout.
+// (`_FILE_OFFSET_BITS` and `<dirent.h>`), and both have to read the same `struct dirent64` layout.
 fn c_readdir64(dir &void) &void $foreign libc 'readdir64'
 
 // __readdir returns the next `struct dirent` (`struct dirent64` on 32-bit Linux) of `dir`, or `nil`.

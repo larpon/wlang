@@ -2,7 +2,7 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 libc :: $system_library 'libc'
 $c libc {
-	$flag .c -D_FILE_OFFSET_BITS=64
+	#define _FILE_OFFSET_BITS 64
 	$flag .ld -lc
 }
 

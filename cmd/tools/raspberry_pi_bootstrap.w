@@ -140,7 +140,7 @@ cmd_build() {
 	git log --oneline -1
 	gunzip -c "$WORK/wlang_linux_arm32.c.gz" > /tmp/wlang_linux_arm32.c || exit 1
 	# `cmd/wlang` beside `cmd/wtest.w`, where `wlang test` looks for it
-	time gcc -std=gnu11 $OPT -w -D_FILE_OFFSET_BITS=64 /tmp/wlang_linux_arm32.c -o cmd/wlang \
+	time gcc -std=gnu11 $OPT -w /tmp/wlang_linux_arm32.c -o cmd/wlang \
 		-L/usr/local/lib -lffi -ldl -lm -lpthread || exit 1
 	rm -f /tmp/wlang_linux_arm32.c
 	cat > /tmp/pi_test_w.w <<\EOF

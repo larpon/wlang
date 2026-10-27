@@ -18,7 +18,7 @@ fn c_fseeko(stream &void, offset i64, whence int) int $foreign libc 'fseeko'
 fn c_ftello(stream &void) i64 $foreign libc 'ftello'
 
 // The VM's `fseeko`/`ftello` on 32-bit Linux, where `off_t` is 32 bit. The C backend gets the 64 bit ones
-// from `-D_FILE_OFFSET_BITS=64` and `<stdio.h>`.
+// from `_FILE_OFFSET_BITS` (`os.w`) and `<stdio.h>`.
 fn c_fseeko64(stream &void, offset i64, whence int) int $foreign libc 'fseeko64'
 
 fn c_ftello64(stream &void) i64 $foreign libc 'ftello64'
