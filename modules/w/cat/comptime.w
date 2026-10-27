@@ -408,7 +408,7 @@ fn (c &Cat) comptime_eval_lit_infix(code_ast &ast.Ast, pos w.Pos, left ast.Expr,
 	r_num := rk == .integer || rk == .float
 	numeric := l_num && r_num
 	if !numeric && lk != rk {
-		code_ast.errors << w.make_error(.cat, 'a `\$if` condition can not compare a ${ct_lit_kind_name(lk)} (`${left.data.lit.value}`) to a ${ct_lit_kind_name(rk)} (`${right.data.lit.value}`). NOTE: a missing `-d` define evaluates to `false`. A define may be unset. Check `\$if @d.<define> { ... }`',
+		code_ast.errors << w.make_error(.cat, '(${@code.file}:${@code.line}) a `\$if` condition can not compare a ${ct_lit_kind_name(lk)} (`${left.data.lit.value}`) to a ${ct_lit_kind_name(rk)} (`${right.data.lit.value}`). NOTE: a missing `-d` define evaluates to `false`. A define may be unset. Check `\$if @d.<define> { ... }`',
 			pos: pos
 		)
 		return none

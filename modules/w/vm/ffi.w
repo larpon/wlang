@@ -74,7 +74,12 @@ fn user_lib_paths(lib string, allocator mem.Allocator) []string {
 	}
 	base := os.base(lib, allocator)
 	paths << os.join_path(wd, lib, allocator)
-	paths << os.join_path(root, base, allocator)
+	root_path := os.join_path(root, base, allocator)
+	if root_path in paths {
+		allocator.free(root_path.str)
+	} else {
+		paths << root_path
+	}
 	paths << base
 	return paths
 }

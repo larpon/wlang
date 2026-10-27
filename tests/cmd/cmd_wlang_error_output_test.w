@@ -9,6 +9,8 @@ c_error_tests_path :: '${@code.dir}/wlang/errors'
 
 c_pass_at :: 95.0
 
+c_root_placeholder :: '@ROOT@'
+
 c_vm_only_files :: [1]string{
 	'error_module_on_vm_backend.w', // `$if @backend.vm { $error(...) }`
 }
@@ -34,6 +36,8 @@ fn test_cmd_error_output() {
 	a := context.temp_allocator
 	w_bin := build.w(name: 'w_for_cmd_error_output_tests', allocator: a) or { panic(err.msg()) }
 
+	root := os.real_path(os.dir(@w.modules, a), a)
+
 	// `test_modules/` holds the modules the tests import.
 	w_files := []string{@allocator: a}
 	for _, f in os.walk_ext(c_error_tests_path, '.w', allocator: a) {
@@ -58,7 +62,7 @@ fn test_cmd_error_output() {
 			expected := os.read_file(expected_file, a) or {
 				panic('${name}: failed to read .txt file: ${err.msg()}')
 			}
-			cmd := '"${w_bin}" -b ${backend} run "${w_file}"'@(a)
+			cmd := 'cd "${root}" && "${w_bin}" -b ${backend} run "${w_file}"'@(a)
 			runs << ErrorRun{
 				name:     name
 				backend:  backend
@@ -76,11 +80,12 @@ fn test_cmd_error_output() {
 		if res.exit_code == 0 {
 			panic('${run.name}: expected non-zero exit code on the ${run.backend} backend but got 0\n${res.output}')
 		}
-		match_percent := strings.levenshtein_distance_percentage(res.output, run.expected)
+		output := res.output.replace(root, c_root_placeholder, a)
+		match_percent := strings.levenshtein_distance_percentage(output, run.expected)
 		if match_percent >= c_pass_at {
 			eprintln('[OK] ${run.name} (${run.backend}) passed at ${match_percent}'@(a))
 		} else {
-			errs << 'command: `${run.cmd}`:\n${run.name}: did not match (${match_percent} < ${c_pass_at}):\n  expected: ${run.expected.trim_space(a)}\n  actual:   ${res.output.trim_space(a)}'@(a)
+			errs << 'command: `${run.cmd}`:\n${run.name}: did not match (${match_percent} < ${c_pass_at}):\n  expected: ${run.expected.trim_space(a)}\n  actual:   ${output.trim_space(a)}'@(a)
 		}
 	}
 

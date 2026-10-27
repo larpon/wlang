@@ -514,7 +514,7 @@ fn (c &Cat) comptime_result_type(t types.TypeId, scope_id string) !types.TypeId 
 	rec := ts.get(rt)
 	if rec.kind == .primitive {
 		if rec.refs > 0 {
-			return error('(${@code.file}:${@code.line}) a reference to "${ts.ident(rt)}"'@error)
+			return error('(${@code.file}:${@code.line}) a reference to "${ts.bare_ident(rt)}"'@error)
 		}
 		prim := rec.data.prim.prim
 		if prim != .bool && prim != .untyped_bool && !types.prim_is_float_kind(prim) && !types.prim_is_integer_kind(prim) {
@@ -522,18 +522,18 @@ fn (c &Cat) comptime_result_type(t types.TypeId, scope_id string) !types.TypeId 
 		}
 	} else if rec.kind == .string_type {
 		if rec.refs > 0 {
-			return error('(${@code.file}:${@code.line}) a reference to "${ts.ident(rt)}"'@error)
+			return error('(${@code.file}:${@code.line}) a reference to "${ts.bare_ident(rt)}"'@error)
 		}
 	} else if rec.kind == .fixed_array {
 		if rec.refs > 0 {
-			return error('(${@code.file}:${@code.line}) a reference to "${ts.ident(rt)}"'@error)
+			return error('(${@code.file}:${@code.line}) a reference to "${ts.bare_ident(rt)}"'@error)
 		}
 		c.comptime_result_type(rec.data.fa.value_type, scope_id) or {
 			return error('(${@code.file}:${@code.line}) element type of "${ts.ident(rt)}": ${err.msg()}'@error)
 		}
 	} else if rec.kind == .struct_type {
 		if rec.refs > 0 {
-			return error('(${@code.file}:${@code.line}) a reference to "${ts.ident(rt)}"'@error)
+			return error('(${@code.file}:${@code.line}) a reference to "${ts.bare_ident(rt)}"'@error)
 		}
 		if rec.data.st.is_foreign {
 			return error('(${@code.file}:${@code.line}) "${ts.ident(rt)}" is a `@[foreign]` C type'@error)
