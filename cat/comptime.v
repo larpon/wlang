@@ -1677,10 +1677,18 @@ fn (mut c Cat) comptime_load_code(mut code_ast ast.AST, stmt ast.CompTimeStmt, v
 		return error('(${@FILE_LINE}) `${directive}` argument "${str_expr.value}" is not a constant string')
 	}
 
+	loaded := c.comptime_load_or_code(mut code_ast, stmt, variant, str_expr.value)!
+	// for `spawn`, `thread` or `chan` in loaded code...
+	c.inject_async_import(mut code_ast)
+	return loaded
+}
+
+// comptime_load_or_code returns the `ast.Stmt` nodes parsed from the `$load` file or `$code` source string `value`.
+fn (mut c Cat) comptime_load_or_code(mut code_ast ast.AST, stmt ast.CompTimeStmt, variant LoadOrCode, value string) ![]ast.StmtId {
 	// $code <...>
 	if variant == .code {
 		return c.lex_parse_and_merge(mut code_ast, w.Input{
-			source: str_expr.value
+			source: value
 			type:   .code
 		},
 			reset_key:       c.facts.key
@@ -1695,8 +1703,8 @@ fn (mut c Cat) comptime_load_code(mut code_ast ast.AST, stmt ast.CompTimeStmt, v
 	} else {
 		''
 	}
-	code_file_path := resolve_load_path(str_expr.value, source_file) or {
-		return error('(${@FILE_LINE}) Expected to find file "${str_expr.value}" for `\$load` statement')
+	code_file_path := resolve_load_path(value, source_file) or {
+		return error('(${@FILE_LINE}) Expected to find file "${value}" for `\$load` statement')
 	}
 
 	// Check pre-parse cache

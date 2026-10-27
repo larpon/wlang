@@ -1296,7 +1296,6 @@ enum LoadOrCode {
 // comptime_load_code returns the `ast.Stmt` nodes parsed from a `$load` file or a `$code`
 // source string (see `merge_loaded`).
 fn (c &Cat) comptime_load_code(code_ast &ast.Ast, st ast.Stmt, variant LoadOrCode) []ast.StmtId {
-	source_file := c.input_source_file(st.pos.input_id)
 	inner := code_ast.stmt(st.data.ct.stmt_body)
 	src_expr := code_ast.expr(inner.data.es.expr)
 	if src_expr.kind != .basic_lit || src_expr.data.lit.lit_kind != .string
@@ -1305,10 +1304,19 @@ fn (c &Cat) comptime_load_code(code_ast &ast.Ast, st ast.Stmt, variant LoadOrCod
 		c.cat_error(code_ast, '`${directive}` argument is not a constant string'@error, st.pos)
 		return []int{@allocator: c.allocator}
 	}
+	loaded := c.comptime_load_or_code(code_ast, st, variant, src_expr.data.lit.value)
+	// for `spawn`, `thread` or `chan` in loaded code...
+	c.inject_async_import(code_ast)
+	return loaded
+}
+
+// comptime_load_or_code returns the `ast.Stmt` nodes parsed from the `$load` file or `$code` source string `value`.
+fn (c &Cat) comptime_load_or_code(code_ast &ast.Ast, st ast.Stmt, variant LoadOrCode, value string) []ast.StmtId {
+	source_file := c.input_source_file(st.pos.input_id)
 
 	// $code <...>
 	if variant == .code {
-		return c.lex_parse_and_merge(code_ast, w.Input{source: src_expr.data.lit.value, type: .code},
+		return c.lex_parse_and_merge(code_ast, w.Input{source: value, type: .code},
 			reset_key:       st.data.ct.scope_id
 			label:           '`\$code`'
 			filter_comptime: true
@@ -1316,8 +1324,8 @@ fn (c &Cat) comptime_load_code(code_ast &ast.Ast, st ast.Stmt, variant LoadOrCod
 	}
 
 	// $load <...>
-	code_file_path := resolve_load_path(src_expr.data.lit.value, source_file, c.allocator) or {
-		c.cat_error(code_ast, 'Expected to find file "${src_expr.data.lit.value}" for `\$load` statement'@error, st.pos)
+	code_file_path := resolve_load_path(value, source_file, c.allocator) or {
+		c.cat_error(code_ast, 'Expected to find file "${value}" for `\$load` statement'@error, st.pos)
 		return []int{@allocator: c.allocator}
 	}
 	label := '`\$load` "${code_file_path}"'@(c.allocator)

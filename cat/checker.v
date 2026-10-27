@@ -1817,7 +1817,22 @@ fn (c &Cat) check_array_index_assign(mut code_ast ast.AST, expr ast.AssignExpr) 
 					expected := v.type.value_type
 					right := code_ast.expr(expr.right)
 					actual := c.infer_type(code_ast, right) or { return }
-					if !actual.can_be_assigned_to(expected) && !actual.can_be_promoted_to(expected) {
+					if actual.can_be_assigned_to(expected) || actual.can_be_promoted_to(expected) {
+						return
+					}
+					key := ScopeKey.from_id(target.scope_id)
+					res_actual := c.facts.resolve_type(actual, key,
+						nested: true
+						alias:  true
+						ptr:    false
+					)
+					res_expected := c.facts.resolve_type(expected, key,
+						nested: true
+						alias:  true
+						ptr:    false
+					)
+					if !res_actual.can_be_assigned_to(res_expected)
+						&& !res_actual.can_be_promoted_to(res_expected) {
 						code_ast.errors << w.make_error(.cat, 'cannot assign value of type `${actual.ident()}` to array element of type `${expected.ident()}`',
 							pos: expr.pos
 						)
