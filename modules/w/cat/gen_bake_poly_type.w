@@ -704,6 +704,10 @@ fn (c &Cat) bake_instantiate_poly_type_in(code_ast &ast.Ast, agg &PolyType, mang
 	if agg.is_pub {
 		c.mi_set_pub_decl(c.facts.intern('${agg.scope_id}.${mangled}'@(c.allocator)), true)
 	}
+	// resolve instance (field) types in template scope
+	ids := [new_id]
+	c.resolve_types_in(code_ast, ids, agg.scope_id)
+	ids.free()
 }
 
 // bake_register_struct_type_object mirrors the parser's `register_struct_type_object`.
