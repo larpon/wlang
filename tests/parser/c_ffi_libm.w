@@ -1,5 +1,6 @@
 libm :: $system_library 'libm' // TODO: could also be: `libm :: 'libm' @[system_library]` e.g. a tag??
 $c libm {
+	#include <math.h>
 	$flag .ld -lm
 }
 

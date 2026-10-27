@@ -1,5 +1,6 @@
 libm :: $system_library 'libm'
 $c libm {
+	#include <math.h>
 	$flag .ld -lm
 }
 

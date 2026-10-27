@@ -2,6 +2,7 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 libm :: $system_library 'libm'
 $c libm {
+	#include <math.h>
 	$flag .ld -lm
 }
 

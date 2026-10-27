@@ -281,7 +281,6 @@ fn (g &Gen) run() CResult {
 	g.prologue.writeln('#include <string.h>')
 	g.prologue.writeln('#include <unistd.h>')
 	g.prologue.writeln('#include <fcntl.h>')
-	g.prologue.writeln('#include <math.h>')
 	g.prologue.writeln('#define W_STR(s, n) ((w_string){ .str = (uint8_t*)(s), .len = (n) })') // W string literal
 	$if !@os.windows {
 		g.prologue.writeln('#include <sys/stat.h>') // stat/lstat prototypes
