@@ -188,8 +188,4 @@ Go implementation https://github.com/smtucker/natpunch
 
 ## Bugs
 
-Running 2 full test-suites in parallel (2 terminal sessions) can sometimes collide if started in rapid succession:
-Terminal/tab 1: `VFLAGS="-gc none" v test .`
-Terminal/tab 2: `v test .`
-
-The workaround is to start them some amount of seconds apart...
+... :)
