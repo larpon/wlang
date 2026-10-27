@@ -1,4 +1,4 @@
-error_map_reference_key.w:3:7: error: (rewrite_map.v:740) map keys of reference type ("&int") are not supported
+error_map_reference_key.w:3:7: error: (rewrite_map.w:1628) map keys of reference type ("&int") are not supported
   x := 1
   m := #{
        ~

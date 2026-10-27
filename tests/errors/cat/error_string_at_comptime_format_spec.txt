@@ -1,4 +1,4 @@
-error_string_at_comptime_format_spec.w:4:7: error: (gen_str.v:183) compile time `${...}` only supports literals and `::` constants
+error_string_at_comptime_format_spec.w:4:7: error: (gen_str.w:223) compile time `${...}` only supports literals and `::` constants
 fn main() {
   s := '${n:5d}'@comptime
        ~~~~~~~~~

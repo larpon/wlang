@@ -1,4 +1,4 @@
-error_block_stmt.w:2:1: error: (stmt.v:351) could not find end of block statement
+error_block_stmt.w:2:1: error: (stmt.w:374) could not find end of block statement
 w :: 42
 {
 ~

@@ -1,3 +1,3 @@
-error_test_block_unterminated.w:1:7: error: (lexer.v:584) block is missing a closing `}` (`}` needs to be on a separate line)
+error_test_block_unterminated.w:1:7: error: (lexer.w:569) block is missing a closing `}` (`}` needs to be on a separate line)
 $test {
       ~

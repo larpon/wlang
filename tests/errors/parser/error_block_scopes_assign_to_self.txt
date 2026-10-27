@@ -1,4 +1,4 @@
-error_block_scopes_assign_to_self.w:5:5: error: (stmt.v:267) can not declare "c" since it contains itself as a value
+error_block_scopes_assign_to_self.w:5:5: error: (stmt.w:497) can not declare "c" since it contains itself as a value
   {
     c := c + 3 // error
     ~~~~~~

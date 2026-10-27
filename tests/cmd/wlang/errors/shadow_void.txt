@@ -1,4 +1,4 @@
 compilation failed:
-shadow_void.w:1:1: error: (stmt.v:172) shadowing of built-in types like `void` is not allowed
+shadow_void.w:1:1: error: (stmt.w:391) shadowing of built-in types like `void` is not allowed
 void := 0
 ~~~~

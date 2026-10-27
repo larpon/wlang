@@ -1,3 +1,3 @@
-error_map_empty_literal_index.w:1:6: error: (expr.v:1967) initialization of empty maps are not allowed. Use #[<type>]<type>{} instead
+error_map_empty_literal_index.w:1:6: error: (expr.w:2137) initialization of empty maps are not allowed. Use #[<type>]<type>{} instead
 x := #{}[0]
      ~~~

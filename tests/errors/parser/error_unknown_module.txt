@@ -1,4 +1,4 @@
-error_unknown_module.w:2:9: error: (types.v:179) unknown module "mem", did you `$import mem`?
+error_unknown_module.w:2:9: error: (types.w:298) unknown module "mem", did you `$import mem`?
 // module `.` type without `$import mem`
 fn f(al mem.Allocator) {
         ~~~

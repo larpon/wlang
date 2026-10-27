@@ -1,4 +1,4 @@
 compilation failed:
-shadow_isize.w:1:1: error: (stmt.v:177) shadowing of built-in types like `isize` is not allowed
+shadow_isize.w:1:1: error: (stmt.w:391) shadowing of built-in types like `isize` is not allowed
 isize := 5
 ~~~~~

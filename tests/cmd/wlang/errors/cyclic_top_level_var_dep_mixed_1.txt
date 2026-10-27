@@ -1,5 +1,5 @@
 compilation failed:
-cyclic_top_level_var_dep_mixed_1.w:2:1: error: (types.v:239) circular dependency in "global.main" is not allowed
+cyclic_top_level_var_dep_mixed_1.w:2:1: error: (types.w:1383) circular dependency in "global.main" is not allowed
 good :: 42
 tl_a :: tl_b
 ~~~~

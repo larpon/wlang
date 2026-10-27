@@ -1,4 +1,4 @@
-error_comptime_to_value_type_arg.w:2:10: error: (expr.v:2268) `$to` expects a type argument, not a value
+error_comptime_to_value_type_arg.w:2:10: error: (expr.w:2439) `$to` expects a type argument, not a value
 fn f(p &void) int {
   return $to.<4>(p)
           ~~~~~~~

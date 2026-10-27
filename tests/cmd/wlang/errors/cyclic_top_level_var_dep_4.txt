@@ -1,4 +1,4 @@
 compilation failed:
-cyclic_top_level_var_dep_4.w:1:1: error: (types.v:239) circular dependency in "global.main" is not allowed
+cyclic_top_level_var_dep_4.w:1:1: error: (types.w:1383) circular dependency in "global.main" is not allowed
 tl_a :: tl_b
 ~~~~

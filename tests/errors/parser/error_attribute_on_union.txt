@@ -1,3 +1,3 @@
-error_attribute_on_union.w:1:1: error: (stmt.v:31) `@[params]` is only valid on `struct` declarations, not `union`
+error_attribute_on_union.w:1:1: error: (stmt.w:67) `@[params]` is only valid on `struct` declarations, not `union`
 @[params]
 ~

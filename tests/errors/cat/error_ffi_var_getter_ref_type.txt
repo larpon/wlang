@@ -1,4 +1,4 @@
-error_ffi_var_getter_ref_type.w:2:1: error: (types.v:1477) `$foreign libc fn '__errno_location'` for "errno": getter vars must be a non-reference primitive type, got "&int"
+error_ffi_var_getter_ref_type.w:2:1: error: (types.w:2166) `$foreign libc fn '__errno_location'` for "errno": getter vars must be a non-reference primitive type, got "&int"
 libc :: $system_library 'libc'
 errno :&int: $foreign libc fn '__errno_location'
 ~~~~~

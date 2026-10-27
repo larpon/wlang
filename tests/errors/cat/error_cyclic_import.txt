@@ -1,4 +1,4 @@
-cycle_b.w:1:1: error: (comptime.v:734) cyclic $import: circular dependency detected at: global.cycle_a
+cycle_b.w:1:1: error: (cat.w:1445) cyclic $import: circular dependency detected at: global.cycle_a
 $import '../cycle_a' as cycle_a
 ~~~~~~~
 details:
