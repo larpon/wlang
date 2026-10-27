@@ -44,10 +44,11 @@ c_skip :: [20]string{
 	'tests/unused/unused_test.w', // imports/loads compiler/parts
 }
 
-c_skip_prefixes :: [3]string{
+c_skip_prefixes :: [4]string{
 	'tests/wbc/', // skips this test to avoid infinite recursion...
 	'tests/cmd/cmd_', // tests that build `wlang` or the W commands and run them
 	'tests/c/', // C backend only programs (real OS threads)
+	'tests/wtest/', // builds `wlang` and runs `wlang test`
 }
 
 // c_exit_code_only checks exit codes only because output differs (memory addresses, thread ids, timings, etc.)
