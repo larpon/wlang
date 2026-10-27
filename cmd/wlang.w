@@ -215,7 +215,8 @@ Flags (also read from `W_FLAGS`, a repeated flag takes the last value):', flag_t
 fn test_cmd(cl &Cli, al mem.Allocator) ! {
 	wlang := exe.w(allocator: al)!
 
-	cmd_dirs := [os.dir(wlang, al), os.join_path(os.getwd(al), 'cmd', al), @code.root]
+	root := exe.root(allocator: al) or { os.getwd(al) }
+	cmd_dirs := [os.dir(wlang, al), os.join_path(os.getwd(al), 'cmd', al), os.join_path(root, 'cmd', al)]
 	cmd_dir := ''
 	for _, d in cmd_dirs {
 		if os.is_file(os.join_path(d, 'wtest.w', al), al) {
@@ -224,7 +225,7 @@ fn test_cmd(cl &Cli, al mem.Allocator) ! {
 		}
 	}
 	if cmd_dir == '' {
-		return error('`wtest.w` not found beside `wlang`, in `./cmd` or in `${@code.root}`'@error)
+		return error('`wtest.w` not found beside `wlang`, in `./cmd` or in `${root}/cmd`'@error)
 	}
 	wtest_src := os.join_path(cmd_dir, 'wtest.w', al)
 	wtest := os.join_path(cmd_dir, 'wtest', al)
@@ -303,6 +304,7 @@ fn main() {
 	// `wlang` is *the* W executable. Setting it here allows for child processes to locate it via `W_EXE`
 	// TODO: this is not as straightforward as first thought. Maybe `exe.w` should be different?
 	exe.w(setenv: true, allocator: al) or { panic(err.msg()) }
+	exe.root(setenv: true, allocator: al) or { '' }
 
 	cl := parse_cli(arguments(al), 1, al) or {
 		eprintln(err.msg())

@@ -9,13 +9,9 @@ c_wlang_name :: $if @os.windows { 'wlang.exe' } $else { 'wlang' }
 
 @[params]
 pub struct WEXEConfig {
-	setenv    bool // `true` == set the `W_EXE` env var after W executable has been located
+	setenv    bool // `true` == set the `W_EXE` (`w`) or `W_ROOT` (`root`) env var after it has been located
 	allocator mem.Allocator
 }
-
-// TODO: use a `W_ROOT` env var for all of this - wlang.w should have a special way to register it.
-// For external tools, not part of W, wanting to find the W executable (which should be able to have *any* name!)
-// ... How do we solve this? There's no other way than to rely on the OS / env vars?
 
 // w returns the path of a W executable, or an error if none is found.
 // Priorities are:
@@ -53,22 +49,43 @@ pub fn w(config WEXEConfig) !string {
 	return found
 }
 
-// module_roots returns the directories searched for `$import`ed modules (allocated via `a`).
-// * `<root>/modules` (where <root> is relative to `<root>/cmd/wlang`)
-// * `@w.modules` (the `modules` directory W was compiled with)
-pub fn module_roots(a mem.Allocator) []string {
-	roots := []string{cap: 2, @allocator: a}
-	wexe := w(allocator: a) or { ''.clone(a) }
-	if wexe != '' {
-		cmd_dir := os.dir(wexe, a)
-		root := os.dir(cmd_dir, a)
-		roots << os.join_path(root, 'modules', a)
-		a.free(cmd_dir.str)
-		a.free(root.str)
+// root returns the W root directory, or an error if none is found.
+// The root directory is the directory containing `modules/` and `cmd/`.
+// Priorities are:
+// * `W_ROOT` (if set, `wlang` registers itself with `setenv: true`)
+// * parent of the directory of the executable starting the process - if it has `modules/builtin`
+pub fn root(config WEXEConfig) !string {
+	a :: __pick_allocator(config.allocator, context.@allocator)
+	env := os.getenv('W_ROOT', a) or { ''.clone(a) }
+	if env != '' {
+		return env
 	}
+	a.free(env.str)
+	path := os.executable(a)
+	wexe := os.real_path(path, a)
+	dir := os.dir(wexe, a)
+	r := os.dir(dir, a)
+	builtin := os.join_path(r, 'modules', 'builtin', a)
+	is_root := os.is_dir(builtin, a)
+	a.free(path.str)
 	a.free(wexe.str)
-	if !(@w.modules in roots) {
-		roots << @w.modules.clone(a)
+	a.free(dir.str)
+	a.free(builtin.str)
+	if !is_root {
+		a.free(r.str)
+		return error('no W root found, set `W_ROOT` to the directory holding `modules/`'@error)
 	}
+	if config.setenv {
+		os.setenv('W_ROOT', r, true)
+	}
+	return r
+}
+
+// module_roots returns directories searched for `$import`ed modules (allocated via `a`), `<root>/modules`.
+pub fn module_roots(a mem.Allocator) []string {
+	roots := []string{cap: 1, @allocator: a}
+	r := root(allocator: a) or { return roots }
+	roots << os.join_path(r, 'modules', a)
+	a.free(r.str)
 	return roots
 }

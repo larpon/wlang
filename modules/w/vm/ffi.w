@@ -7,6 +7,7 @@ $import w.types
 $import w.bytecode
 $import encoding.binary
 $import mem
+$import w.exe
 
 // FFIStructTypeDesc represents a cached libffi aggregate type descriptor and its NULL-terminated elements array.
 // NOTE: Both must outlive any ffi.prep_cif / ffi.call that uses this type.
@@ -67,7 +68,7 @@ fn user_lib_paths(lib string, allocator mem.Allocator) []string {
 		return paths
 	}
 	wd := os.getwd(allocator)
-	root := os.dir(@w.modules, allocator)
+	root := exe.root(allocator: allocator) or { wd.clone(allocator) }
 	defer {
 		allocator.free(wd.str)
 		allocator.free(root.str)

@@ -9,7 +9,7 @@ const c_wlang_name = $if windows { 'wlang.exe' } $else { 'wlang' }
 @[params]
 pub struct WEXEConfig {
 pub:
-	setenv bool // `true` == set the `W_EXE` env var after W executable has been located
+	setenv bool // `true` == set the `W_EXE` (`w`) or `W_ROOT` (`root`) env var after it has been located
 }
 
 // w returns the path of a W executable, or an error if none is found.
@@ -35,13 +35,28 @@ pub fn w(config WEXEConfig) !string {
 	return os.find_abs_path_of_executable(c_wlang_name) or { error('no W executable found') }
 }
 
-// module_roots returns the directories searched for `$import`ed modules.
-// * `<root>/modules` (where <root> is relative to `<root>/cmd/wlang`)
-pub fn module_roots() []string {
-	mut roots := []string{}
-	if wexe := w() {
-		roots << os.join_path(os.dir(os.dir(wexe)), 'modules')
+// root returns the W root directory, or an error if none is found.
+// The root directory is the directory containing `modules/` and `cmd/`.
+// Priorities are:
+// * `W_ROOT` (if set, `wlang` registers itself with `setenv: true`)
+// * parent of the directory of the executable starting the process - if it has `modules/builtin`
+pub fn root(config WEXEConfig) !string {
+	env := os.getenv('W_ROOT')
+	if env != '' {
+		return env
 	}
-	roots << os.join_path(@VMODROOT, 'modules') // TODO: this should not be in selfhosted W
-	return roots
+	r := os.dir(os.dir(os.real_path(os.executable())))
+	if !os.is_dir(os.join_path(r, 'modules', 'builtin')) {
+		return error('no W root found, set `W_ROOT` to the directory holding `modules/`')
+	}
+	if config.setenv {
+		os.setenv('W_ROOT', r, true)
+	}
+	return r
+}
+
+// module_roots returns the directories searched for `$import`ed modules, `<root>/modules`.
+pub fn module_roots() []string {
+	r := root() or { return [] }
+	return [os.join_path(r, 'modules')]
 }

@@ -165,8 +165,9 @@ Flags (also read from `W_FLAGS`, a repeated flag takes the last value):',
 fn test_cmd(cl Cli) ! {
 	wlang := exe.w()!
 
+	root := exe.root() or { os.getwd() }
 	cmd_dirs := [os.dir(wlang), os.join_path(os.getwd(), 'cmd'),
-		os.join_path(@VMODROOT, 'cmd')]
+		os.join_path(root, 'cmd')]
 	cmd_dir := cmd_dirs.filter(os.is_file(os.join_path(it, 'wtest.w')))[0] or {
 		return error('`wtest.w` not found in any of ${cmd_dirs}')
 	}
@@ -213,6 +214,7 @@ fn main() {
 	// `wlang` is *the* W executable. Setting it here allows for child processes to locate it via `W_EXE`
 	// TODO: this is not as straightforward as first thought. Maybe `exe.w` should be different?
 	exe.w(setenv: true) or { panic(err) }
+	exe.root(setenv: true) or {}
 	cl := parse_cli(arguments()[1..]) or {
 		eprintln(err.msg())
 		exit(exit_code_cli_usage_error)
