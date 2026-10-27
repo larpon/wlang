@@ -18,5 +18,5 @@ fn main() {
 	r := loop_defer()
 	print('after fn, returned: ')
 	println(r)
-	// Note: r == 3 (snapshot before defer mutated x to 103).
+	// NOTE: r == 3 (snapshot before defer mutated x to 103).
 }

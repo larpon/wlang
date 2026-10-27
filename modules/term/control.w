@@ -90,7 +90,7 @@ pub fn erase_del_clear() {
 // `0`: current cursor position to the end of the line.
 // `1`: current cursor position to the beginning of the line.
 // `2`: clears the entire line.
-// Note: Cursor position does not change.
+// NOTE: Cursor position does not change.
 pub fn erase_line(t string) {
 	print('\x1b[${t}K'@temp)
 	flush_stdout()

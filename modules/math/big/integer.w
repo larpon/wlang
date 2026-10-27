@@ -483,7 +483,7 @@ pub fn (dividend Integer) div(divisor Integer) Integer {
 //
 // WARNING: this method will panic if `divisor == 0`. For a modular division method that
 // returns a Result refer to `mod_checked`.
-// Note: in V, `assert big.integer_from_i64(-10) % big.integer_from_i64(7) == big.integer_from_i64(-3)` passes.
+// NOTE: in V, `assert big.integer_from_i64(-10) % big.integer_from_i64(7) == big.integer_from_i64(-3)` passes.
 // In other words, the result is negative 3, and is NOT positive 4.
 // NOTE: W has no `%` operator method, `mod` is V's `%`
 pub fn (dividend Integer) mod(divisor Integer) Integer {
@@ -755,7 +755,7 @@ pub fn (a &Integer) set_bit(i u32, value bool) {
 
 // bitwise_or returns the "bitwise or" of the integers `|a|` and `|b|`.
 //
-// Note: both operands are treated as absolute values.
+// NOTE: both operands are treated as absolute values.
 pub fn (a Integer) bitwise_or(b Integer) Integer {
 	result := []u64{len: imax(a.digits.len, b.digits.len)}
 	bitwise_or_digit_array(a.digits, b.digits, result)
@@ -767,7 +767,7 @@ pub fn (a Integer) bitwise_or(b Integer) Integer {
 
 // bitwise_and returns the "bitwise and" of the integers `|a|` and `|b|`.
 //
-// Note: both operands are treated as absolute values.
+// NOTE: both operands are treated as absolute values.
 pub fn (a Integer) bitwise_and(b Integer) Integer {
 	result := []u64{len: imax(a.digits.len, b.digits.len)}
 	bitwise_and_digit_array(a.digits, b.digits, result)
@@ -779,7 +779,7 @@ pub fn (a Integer) bitwise_and(b Integer) Integer {
 
 // bitwise_not returns the "bitwise not" of the integer `|a|`.
 //
-// Note: the integer is treated as an absolute value.
+// NOTE: the integer is treated as an absolute value.
 pub fn (a Integer) bitwise_not() Integer {
 	result := []u64{len: a.digits.len}
 	bitwise_not_digit_array(a.digits, result)
@@ -791,7 +791,7 @@ pub fn (a Integer) bitwise_not() Integer {
 
 // bitwise_com returns "bitwise complement" of integer `a`.
 //
-// Note: this function consider the sign of the input.
+// NOTE: this function consider the sign of the input.
 pub fn (a Integer) bitwise_com() Integer {
 	return if a.signum == -1 {
 		a.abs().minus(one_int)
@@ -802,7 +802,7 @@ pub fn (a Integer) bitwise_com() Integer {
 
 // bitwise_xor returns the "bitwise exclusive or" of the integers `|a|` and `|b|`.
 //
-// Note: both operands are treated as absolute values.
+// NOTE: both operands are treated as absolute values.
 pub fn (a Integer) bitwise_xor(b Integer) Integer {
 	result := []u64{len: imax(a.digits.len, b.digits.len)}
 	bitwise_xor_digit_array(a.digits, b.digits, result)

@@ -106,7 +106,7 @@ pub fn set_rng(rng &PRNG) {
 }
 
 // seed sets the given array of `u32` values as the seed for the `default_rng`.
-// Note: the default_rng is already seeded with a *time dependent value*,
+// NOTE: the default_rng is already seeded with a *time dependent value*,
 // so if you just need some randomness, for a game/simulation, and you do not need
 // reproducibility, just use it, without calling rand.seed() to do explicit seeding.
 // The default_rng is an instance of WyRandRNG which takes 2 u32 values.
@@ -412,7 +412,7 @@ pub fn (rng &$T) f64_in_range(min f64, max f64) !f64 {
 
 // ulid generates an unique lexicographically sortable identifier.
 // See https://github.com/ulid/spec .
-// Note: ULIDs can leak timing information, if you make them public, because
+// NOTE: ULIDs can leak timing information, if you make them public, because
 // you can infer the rate at which some resource is being created, like
 // users or business transactions.
 // (https://news.ycombinator.com/item?id=14526173)
@@ -754,7 +754,7 @@ ascii_chars :: '!"#$%&\'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ\\^_`
 
 // ulid generates an unique lexicographically sortable identifier.
 // See https://github.com/ulid/spec .
-// Note: ULIDs can leak timing information, if you make them public, because
+// NOTE: ULIDs can leak timing information, if you make them public, because
 // you can infer the rate at which some resource is being created, like
 // users or business transactions.
 // (https://news.ycombinator.com/item?id=14526173)

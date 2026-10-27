@@ -13,7 +13,7 @@ import term
 // chmod 755 .git/hooks/pre-commit
 // ```
 //
-// Note: you can use this command:
+// NOTE: you can use this command:
 // `git config --bool --add hooks.stopCommitOfNonVfmtedVFiles true`
 // ... to make it just *prevent* the committing of unformatted .v files,
 // i.e. stop the committing, if they are not, but *without modifying them*

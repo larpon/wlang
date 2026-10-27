@@ -550,7 +550,7 @@ pub fn (sem &Semaphore) timed_wait(timeout time.Duration) bool {
 }
 
 // destroy frees the resources associated with the Semaphore instance.
-// Note: the semaphore instance itself is not freed.
+// NOTE: the semaphore instance itself is not freed.
 pub fn (sem &Semaphore) destroy() {
 	$if @os.macos {
 		should_be_zero(c_pthread_cond_destroy(&sem.cond))

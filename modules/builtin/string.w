@@ -696,7 +696,7 @@ pub fn (s string) bool() bool {
 }
 
 // match_glob matches the string, with a Unix shell-style wildcard pattern.
-// Note: wildcard patterns are NOT the same as regular expressions.
+// NOTE: wildcard patterns are NOT the same as regular expressions.
 //   They are much simpler, and do not allow backtracking, captures, etc.
 //   The special characters used in shell-style wildcards are:
 // `*` - matches everything

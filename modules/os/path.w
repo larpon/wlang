@@ -1179,7 +1179,7 @@ fn xdg_home_folder(ename string, lpath string, a mem.Allocator) string {
 // `$XDG_CACHE_HOME` defines the base directory relative to which user specific
 // non-essential data files should be stored. If `$XDG_CACHE_HOME` is either not set
 // or empty, a default equal to `$HOME/.cache` should be used.
-// Note: This function ensures that the returned directory exists and panics if directory creation fails.
+// NOTE: This function ensures that the returned directory exists and panics if directory creation fails.
 pub fn cache_dir(a mem.Allocator) string {
 	return xdg_home_folder('XDG_CACHE_HOME', '.cache', a)
 }
@@ -1190,7 +1190,7 @@ pub fn cache_dir(a mem.Allocator) string {
 // This directory is defined by the environment variable `$XDG_DATA_HOME`.
 // If `$XDG_DATA_HOME` is either not set or empty, a default equal to
 // `$HOME/.local/share` should be used.
-// Note: This function ensures that the returned directory exists and panics if directory creation fails.
+// NOTE: This function ensures that the returned directory exists and panics if directory creation fails.
 pub fn data_dir(a mem.Allocator) string {
 	return xdg_home_folder('XDG_DATA_HOME', '.local/share', a)
 }
@@ -1205,7 +1205,7 @@ pub fn data_dir(a mem.Allocator) string {
 // It may contain:
 // * actions history (logs, history, recently used files, ...)
 // * current state of the application that can be reused on a restart (view, layout, open files, undo history, ...)
-// Note: This function ensures that the returned directory exists and panics if directory creation fails.
+// NOTE: This function ensures that the returned directory exists and panics if directory creation fails.
 pub fn state_dir(a mem.Allocator) string {
 	return xdg_home_folder('XDG_STATE_HOME', '.local/state', a)
 }
@@ -1214,7 +1214,7 @@ pub fn state_dir(a mem.Allocator) string {
 // It is compatible with distributions, following the XDG spec from https://specifications.freedesktop.org/basedir-spec/latest/ :
 // > User-specific executable files may be stored in `$HOME/.local/bin`.
 // > Distributions should ensure this directory shows up in the UNIX $PATH environment variable, at an appropriate place.
-// Note: This function ensures that the returned directory exists and panics if directory creation fails.
+// NOTE: This function ensures that the returned directory exists and panics if directory creation fails.
 pub fn local_bin_dir(a mem.Allocator) string {
 	return xdg_home_folder('LOCAL_BIN_DIR', '.local/bin', a) // provides a way to test by setting an env variable
 }

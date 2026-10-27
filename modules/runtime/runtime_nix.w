@@ -56,7 +56,7 @@ pub fn total_memory() !usize {
 }
 
 // free_memory returns free physical memory found on the system.
-// Note: implementation available only on Linux and
+// NOTE: implementation available only on Linux and
 // Windows. Otherwise, returns 'free_memory: not implemented'.
 pub fn free_memory() !usize {
 	return free_memory_impl()!
