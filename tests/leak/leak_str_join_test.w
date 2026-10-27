@@ -24,6 +24,8 @@ c_examples :: [13]string{
 	'leak_str_inter_print',
 }
 
+c_default_allocator_label :: 'w-default'
+
 // asan_errors returns the errors of the ASan (`-b c`) run `asan` of the example `name`.
 fn asan_errors(name string, asan os.Result, a mem.Allocator) []string {
 	errs := []string{@allocator: a}
@@ -37,8 +39,43 @@ fn asan_errors(name string, asan os.Result, a mem.Allocator) []string {
 	return errs
 }
 
-// test_str_join_no_leak tests interpolation and `join()` do not leak: the `-b c` binary under
-// AddressSanitizer/LeakSanitizer reports zero leaked bytes.
+fn vm_errors(name string, vm os.Result, traced os.Result, a mem.Allocator) []string {
+	errs := []string{@allocator: a}
+	if vm.exit_code != 0 || !vm.output.contains('ok') {
+		errs << '${name}: VM run failed (exit ${vm.exit_code}):\n${vm.output}'@(a)
+	} else {
+		eprintln('[OK] ${name}: VM run clean'@(a))
+	}
+
+	if traced.exit_code != 0 {
+		errs << '${name}: `-d trace_allocators` VM run failed (exit ${traced.exit_code}):\n${traced.output}'@(a)
+		return errs
+	}
+	allocs := 0
+	frees := 0
+	for _, line in traced.output.split_into_lines(a) {
+		if !line.starts_with('${c_default_allocator_label} '@(a)) {
+			continue
+		}
+		if line.contains(' alloc ') {
+			allocs++
+		} else if line.contains(' free ') {
+			frees++
+		}
+	}
+	if allocs != frees {
+		errs << '${name}: VM leaked: ${allocs} default allocator allocation(s), ${frees} free(s)'@(a)
+	} else {
+		eprintln('[OK] ${name}: VM ${allocs} default allocation(s), all freed'@(a))
+	}
+	return errs
+}
+
+// test_str_join_no_leak tests interpolation and `join()` do not leak:
+//   1. the `-b c` binary under AddressSanitizer/LeakSanitizer reports zero leaked bytes,
+//   2. the same program runs to completion on the VM, and
+//   3. every default allocator allocation done via the VM is freed again
+// NOTE: this is not about testing if the VM lifecycle (init/run/shutdown) *itself* leaks
 fn test_str_join_no_leak() {
 	a := context.temp_allocator
 	if !test.asan_available() {
@@ -51,12 +88,17 @@ fn test_str_join_no_leak() {
 	for _, name in c_examples {
 		w_file := os.join_path(@code.dir, '${name}.w'@(a), a)
 		cmds << '"${w_bin}" -cc \'gcc -fsanitize=address,leak -g\' -b c run "${w_file}"'@(a)
+		cmds << '"${w_bin}" run "${w_file}"'@(a)
+		cmds << '"${w_bin}" -d trace_allocators run "${w_file}"'@(a)
 	}
 	results := jobs.execute(cmds, allocator: a)
 
 	errs := []string{@allocator: a}
 	for i, name in c_examples {
-		for _, e in asan_errors(name, results[i], a) {
+		for _, e in asan_errors(name, results[i * 3], a) {
+			errs << e
+		}
+		for _, e in vm_errors(name, results[i * 3 + 1], results[i * 3 + 2], a) {
 			errs << e
 		}
 	}
