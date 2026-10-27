@@ -88,6 +88,33 @@ pub fn assert_fail_exit(line int, fn_name string, src string, left string, right
 	exit(1)
 }
 
+// require_display returns an error if no display (monitor) is available, e.g. for tests that open windows.
+pub fn require_display() ! {
+	if !display_available() {
+		return error('no display available (`DISPLAY` / `WAYLAND_DISPLAY` are not set)'@error)
+	}
+}
+
+// display_available returns `true` if at least one display (monitor) is available.
+fn display_available() bool {
+	$if @os.windows || @os.macos {
+		// TODO: count the monitors (e.g. `GetSystemMetrics(SM_CMONITORS)` on Windows), assumes one for now
+		return true
+	} $else {
+		// X11 / Wayland
+		a := mem.default_allocator()
+		for _, key in [2]string{'DISPLAY', 'WAYLAND_DISPLAY'} {
+			value := os.getenv(key, a) or { continue }
+			is_set := value != ''
+			a.free(value.str)
+			if is_set {
+				return true
+			}
+		}
+		return false
+	}
+}
+
 // finish `eprintln`s failed `test_` fns and exits with `1`.
 pub fn finish() {
 	if __test_failed_fns > 0 {

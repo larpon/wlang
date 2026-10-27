@@ -1,10 +1,14 @@
 // Copyright(C) 2025-2026 Lars Pontoppidan. All rights reserved.
 // Use of this source code is governed by an MIT license file distributed with this software package
-import os
-import w
-import w.asserts
+$test {
+	os: linux
+	backends: c // TODO: too slow for the VM
+}
 
-const c_sdl_window_w_source = "
+$import w
+$import w.code
+
+c_sdl_window_w_source :: "
 libsdl :: \$library './libSDL3.so'
 
 struct SDL_Window {}
@@ -53,14 +57,27 @@ fn main() {
 }
 "
 
-fn test_sdl_window_opens() {
-	$if linux {
-		if !os.exists('libSDL3.so') {
-			assert false, '${@FN}: libSDL3.so not at "${os.getwd()}" run the test from the project root'
+// interpret_code runs `source` through the full W pipeline on the VM (V's `asserts.interpret_code`).
+fn interpret_code(source string) ! {
+	res := code.interpret(
+		input:     w.Input{
+			source: source
+			type:   .code
 		}
-		if os.getenv('DISPLAY') == '' && os.getenv('WAYLAND_DISPLAY') == '' {
-			assert false, '${@FN}: no DISPLAY / WAYLAND_DISPLAY'
-		}
-		asserts.interpret_code(c_sdl_window_w_source) or { panic(err.msg()) }
+		allocator: context.@allocator
+	) or { return error('code interpret failed: ${err.msg()}'@error) }
+	defer {
+		res.shutdown()
 	}
+	if res.vm.errors.len > 0 {
+		return error(res.vm.errors[0].text)
+	}
+	if res.result != .ok {
+		return error('interpretation of code did not run OK, it returned ${res.result}'@error)
+	}
+}
+
+fn test_sdl_window_opens() ! {
+	test.require_display()!
+	interpret_code(c_sdl_window_w_source) or { panic(err.msg()) }
 }

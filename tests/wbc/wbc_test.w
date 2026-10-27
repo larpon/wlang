@@ -21,7 +21,7 @@ c_dirs :: [2]string{'tests', 'examples'}
 // So in general, programs/files that import and build W programatically is currently too much/slow for the VM itself
 // to build ("VM building VM"-situations)
 
-c_skip :: [15]string{
+c_skip :: [17]string{
 	'tests/cat/comptime_backend_c_test.w', // imports/loads compiler/parts + run `testdata/comptime_backend_run.w`
 	'tests/cat/testdata/comptime_backend_run.w', // imports/loads compiler/parts
 	'tests/common/compile_filter_test.w', // imports/loads compiler/parts
@@ -36,6 +36,8 @@ c_skip :: [15]string{
 	'tests/types/types_struct_types_facts_test.w', // imports/loads compiler/parts
 	'tests/types/types_top_level_reverse_order_var_ref_chain_facts_test.w', // imports/loads compiler/parts
 	'tests/iostream/iostream_test.w', // imports/loads compiler/parts + run `.wbc` streams via VM
+	'tests/sdl/sdl_invaders_linux_test.w', // runs `wlang` on an SDL example (opens a window)
+	'tests/sdl/sdl_window_open_linux_test.w', // imports/loads compiler/parts + opens an SDL window
 	'tests/unused/unused_test.w', // imports/loads compiler/parts
 }
 
