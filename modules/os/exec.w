@@ -28,6 +28,12 @@ fn c_execvp(file &char, argv &&char) int $foreign libc 'execvp'
 
 fn crt_execvp(file &char, argv &&char) int $foreign crt '_execvp'
 
+fn c_execve(path &char, argv &&char, envp &&char) int $foreign libc 'execve'
+
+fn crt_execve(path &char, argv &&char, envp &&char) int $foreign crt '_execve'
+
+fn c_fork() int $foreign libc 'fork'
+
 // Result has exit code and output of an `execute`d command
 pub struct Result {
 	exit_code int
@@ -121,6 +127,114 @@ fn __wait_exit_code(status int) int {
 		return (status & c_wait_exit_mask) >> c_wait_exit_shift
 	}
 	return status & c_wait_signal_mask
+}
+
+// c_wait_stopped is the low 7 bits of a POSIX `wait` status of a stopped process (`WIFSTOPPED`).
+c_wait_stopped :: 0x7f
+
+// PosixWait4ToExitStatusRetRes is the exit code (or signal) of a POSIX `wait` status, and if it is a signal.
+struct PosixWait4ToExitStatusRetRes {
+	ret         int
+	is_signaled bool
+}
+
+fn posix_wait4_to_exit_status(waitret int) PosixWait4ToExitStatusRetRes {
+	$if @os.windows {
+		return PosixWait4ToExitStatusRetRes{
+			ret:         waitret
+			is_signaled: false
+		}
+	} $else {
+		ret := 0
+		is_signaled := true
+		// (see man system, man 2 waitpid: C macro WEXITSTATUS section)
+		signal :: waitret & c_wait_signal_mask
+		if signal == 0 {
+			// `WIFEXITED`, `WEXITSTATUS`
+			ret = (waitret & c_wait_exit_mask) >> c_wait_exit_shift
+			is_signaled = false
+		} else if signal != c_wait_stopped {
+			// `WIFSIGNALED`, `WTERMSIG`
+			ret = signal
+			is_signaled = true
+		}
+		return PosixWait4ToExitStatusRetRes{
+			ret:         ret
+			is_signaled: is_signaled
+		}
+	}
+}
+
+// sigint_to_signal_name will translate `si` signal integer code to it's string code representation.
+pub fn sigint_to_signal_name(si int) string {
+	// POSIX signals:
+	match si {
+		1 { return 'SIGHUP' }
+		2 { return 'SIGINT' }
+		3 { return 'SIGQUIT' }
+		4 { return 'SIGILL' }
+		6 { return 'SIGABRT' }
+		8 { return 'SIGFPE' }
+		9 { return 'SIGKILL' }
+		11 { return 'SIGSEGV' }
+		13 { return 'SIGPIPE' }
+		14 { return 'SIGALRM' }
+		15 { return 'SIGTERM' }
+		else {}
+	}
+	$if @os.linux {
+		// From `man 7 signal` on linux:
+		match si {
+			10 {
+				// TODO: dependent on platform
+				// works only on x86/ARM/most others
+				// , 30, 16
+				return 'SIGUSR1'
+			}
+			12 { // , 31, 17
+				return 'SIGUSR2'
+			}
+			17 { // , 20, 18
+				return 'SIGCHLD'
+			}
+			18 { // , 19, 25
+				return 'SIGCONT'
+			}
+			19 { // , 17, 23
+				return 'SIGSTOP'
+			}
+			20 { // , 18, 24
+				return 'SIGTSTP'
+			}
+			21 { // , 26
+				return 'SIGTTIN'
+			}
+			22 { // , 27
+				return 'SIGTTOU'
+			}
+			5 {
+				// /////////////////////////////
+				return 'SIGTRAP'
+			}
+			7 {
+				return 'SIGBUS'
+			}
+			else {}
+		}
+	}
+	return 'unknown'
+}
+
+// fork forks the current system process and return the pid of the fork.
+pub fn fork() int {
+	pid := -1
+	$if !@os.windows {
+		pid = c_fork()
+	}
+	$if @os.windows {
+		panic('os.fork is not supported on Windows, use os.new_process to start a child process') // TODO
+	}
+	return pid
 }
 
 // __exec_cmd_rejected returns `true` for a `cmd` that is considered "unsafe" on the current platform.
@@ -223,4 +337,40 @@ pub fn execvp(cmdpath string, cmdargs []string, a mem.Allocator) ! {
 	}
 	// `_execvp` on Windows returns the exit code of the child
 	exit(res)
+}
+
+// execve loads and executes a new child process *in place* of the current process.
+// The child process executable is located in `cmdpath`.
+// The arguments, that will be passed to it are in `cmdargs`.
+// You can pass environment variables to through `envs`.
+// NOTE: this function will NOT return when successful, since the child process will take control over execution.
+pub fn execve(cmdpath string, cmdargs []string, envs []string, a mem.Allocator) ! {
+	alloc :: __pick_allocator(a, context.@allocator)
+	cargv := []&char{cap: cmdargs.len + 2, @allocator: alloc}
+	cenvs := []&char{cap: envs.len + 1, @allocator: alloc}
+	defer {
+		cargv.free()
+		cenvs.free()
+	}
+	cargv << &char(cmdpath.str)
+	for i in 0..cmdargs.len {
+		cargv << &char(cmdargs[i].str)
+	}
+	for i in 0..envs.len {
+		cenvs << &char(envs[i].str)
+	}
+	cargv << &char(nil)
+	cenvs << &char(nil)
+	res := 0
+	$if @os.windows {
+		res = crt_execve(&char(cmdpath.str), &&char(cargv.data), &&char(cenvs.data))
+	} $else {
+		res = c_execve(&char(cmdpath.str), &&char(cargv.data), &&char(cenvs.data))
+	}
+
+	// NOTE: normally execve does not return at all. If it returns, then something went wrong...
+	if res == -1 {
+		cerror :: *errno_ptr()
+		return error(posix_get_error_msg(cerror, context.error_allocator), code: cerror)
+	}
 }

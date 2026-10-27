@@ -92,3 +92,9 @@ $load './stdin.w'
 
 // `os.temp_dir`, `os.w_tmp_dir`, `os.is_dir`, `os.mkdir`, `os.real_path`, `os.join_path_single`, ...
 $load './path.w'
+
+// `os.fd_close`, `os.fd_write`, `os.fd_slurp`, `os.fd_read_string`, `os.fd_is_pending`
+$load './fd.w'
+
+// `os.Process`, `os.new_process`
+$load './process.w'

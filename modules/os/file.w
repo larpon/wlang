@@ -91,6 +91,61 @@ pub fn posix_get_error_msg(code int, a mem.Allocator) string {
 	return cstring_to_wstring(&u8(p), alloc)
 }
 
+$if @os.windows {
+	fn FormatMessageW(flags u32, source &void, message_id u32, language_id u32, buffer &void, size u32, arguments &void) u32 $foreign kernel32
+
+	fn LocalFree(mem &void) &void $foreign kernel32
+}
+
+// Ref - https://docs.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-formatmessage
+c_format_message_allocate_buffer :: 0x00000100
+c_format_message_argument_array :: 0x00002000
+c_format_message_from_hmodule :: 0x00000800
+c_format_message_from_string :: 0x00000400
+c_format_message_from_system :: 0x00001000
+c_format_message_ignore_inserts :: 0x00000200
+
+// Ref - winnt.h
+c_sublang_neutral :: 0x00
+c_sublang_default :: 0x01
+c_lang_neutral :: c_sublang_neutral
+
+// Ref - https://docs.microsoft.com/en-us/windows/win32/debug/system-error-codes--12000-15999-
+c_max_error_code :: 15841
+
+// ptr_win_get_error_msg return string (voidptr)
+// representation of error, only for windows.
+fn ptr_win_get_error_msg(code u32) &void {
+	buf := &void(nil)
+	// Check for code overflow
+	if code > u32(c_max_error_code) {
+		return buf
+	}
+	$if @os.windows {
+		FormatMessageW(u32(c_format_message_allocate_buffer | c_format_message_from_system | c_format_message_ignore_inserts), nil, code, 0, &buf, 0, nil)
+	}
+	return buf
+}
+
+// get_error_msg return error code representation in string (allocated via `a`).
+pub fn get_error_msg(code int, a mem.Allocator) string {
+	alloc :: __pick_allocator(a, context.@allocator)
+	$if @os.windows {
+		if code < 0 { // skip negative
+			return ''
+		}
+		ptr_text := ptr_win_get_error_msg(u32(code))
+		if ptr_text == nil { // compare with null
+			return ''
+		}
+		msg := string_from_wide(&u16(ptr_text), alloc)
+		LocalFree(ptr_text)
+		return msg
+	} $else {
+		return posix_get_error_msg(code, alloc)
+	}
+}
+
 // vfopen returns an opened C file (`FILE *`) for `path` in `mode`, or an error on failure.
 pub fn vfopen(path string, mode string, a mem.Allocator) !&void {
 	if path == '' {

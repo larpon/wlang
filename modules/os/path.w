@@ -44,6 +44,8 @@ fn c_close(fd int) int $foreign libc 'close'
 
 fn c_chmod(path &char, mode u32) int $foreign libc 'chmod'
 
+fn c_chdir(path &char) int $foreign libc 'chdir'
+
 $if @os.macos {
 	fn proc_pidpath(pid int, buf &void, size u32) int $foreign libc
 }
@@ -104,6 +106,8 @@ fn _wrename(old_path &u16, new_path &u16) int $foreign crt
 fn _wstat64(path &u16, buf &void) int $foreign crt
 
 fn _wgetcwd(buf &u16, size int) &u16 $foreign crt
+
+fn _wchdir(path &u16) int $foreign crt
 
 $if @os.windows {
 	fn GetLongPathNameW(short &u16, long &u16, len u32) u32 $foreign kernel32
@@ -423,6 +427,19 @@ pub fn getwd(a mem.Allocator) string {
 	return res
 }
 
+// chdir changes the current working directory to the new directory in `path`.
+pub fn chdir(path string) ! {
+	ret :: $if @os.windows {
+		_wchdir(path.to_wide(allocator: context.temp_allocator))
+	} $else {
+		c_chdir(&char(path.str))
+	}
+	if ret == -1 {
+		cerror :: *errno_ptr()
+		return error(posix_get_error_msg(cerror, context.error_allocator), code: cerror)
+	}
+}
+
 // wd_at_startup is the working directory of the process at startup.
 pub wd_at_startup :: getwd(mem.default_allocator())
 
@@ -435,6 +452,28 @@ pub fn is_abs_path(path string) bool {
 		return __is_unc_path(path) || __is_drive_rooted(path) || __is_normal_path(path)
 	}
 	return path.str[0] == c_slash
+}
+
+// abs_path joins the current working directory with the given `path` (if the `path` is relative), and returns the absolute path representation (allocated via `a`).
+pub fn abs_path(path string, a mem.Allocator) string {
+	alloc :: __pick_allocator(a, context.@allocator)
+	arena := mem.make_arena(grow: true)
+	defer {
+		arena.free()
+	}
+	t := arena.allocator()
+	wd :: getwd(t)
+	if path.len == 0 {
+		return wd.clone(alloc)
+	}
+	npath :: norm_path(path, t)
+	if npath == '.' {
+		return wd.clone(alloc)
+	}
+	if !is_abs_path(npath) {
+		return norm_path('${wd}${c_path_separator}${npath}'@(t), alloc)
+	}
+	return npath.clone(alloc)
 }
 
 // __has_drive_letter returns `true` if `path` starts with a drive letter and a colon (`C:`).

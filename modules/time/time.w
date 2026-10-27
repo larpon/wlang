@@ -29,6 +29,49 @@ fn c_clock_gettime(clk int, ts &timespec) int $foreign libc 'clock_gettime'
 
 fn c_nanosleep(req &timespec, rem &timespec) int $foreign libc 'nanosleep'
 
+// kernel32 for the Windows clocks and `Sleep`, MinGW's `clock_gettime` and `nanosleep` need `libwinpthread-1.dll`
+kernel32 :: $system_library 'kernel32'
+$c kernel32 {
+	#define WIN32_LEAN_AND_MEAN
+	#include <windows.h>
+	$flag .ld -lkernel32
+}
+
+$if @os.windows {
+	fn QueryPerformanceCounter(count &u64) int $foreign kernel32
+
+	fn QueryPerformanceFrequency(frequency &u64) int $foreign kernel32
+
+	fn GetSystemTimeAsFileTime(file_time &u64) $foreign kernel32
+
+	fn Sleep(milliseconds u32) $foreign kernel32
+}
+
+// c_filetime_unix_epoch is the 1970-01-01 UTC unix epoch in 100 nanosecond `FILETIME` intervals since 1601-01-01.
+c_filetime_unix_epoch :: u64(116444736000000000)
+
+// __clock_gettime fills `ts` with the time of the clock `clk` (C's `clock_gettime`).
+fn __clock_gettime(clk int, ts &timespec) {
+	$if @os.windows {
+		if clk == c_clock_monotonic {
+			counter := u64(0)
+			frequency := u64(0)
+			QueryPerformanceCounter(&counter)
+			QueryPerformanceFrequency(&frequency)
+			ts.tv_sec = i64(counter / frequency)
+			ts.tv_nsec = i64((counter % frequency) * 1000000000 / frequency)
+		} else {
+			file_time := u64(0)
+			GetSystemTimeAsFileTime(&file_time)
+			intervals :: file_time - c_filetime_unix_epoch
+			ts.tv_sec = i64(intervals / 10000000)
+			ts.tv_nsec = i64((intervals % 10000000) * 100)
+		}
+	} $else {
+		c_clock_gettime(clk, ts)
+	}
+}
+
 // c_eintr is POSIX `EINTR`: a call was interrupted by a signal before it finished.
 c_eintr :: 4
 
@@ -189,6 +232,10 @@ pub fn sleep(duration Duration) {
 	if n <= 0 {
 		return
 	}
+	$if @os.windows {
+		Sleep(u32(n / millisecond))
+		return
+	}
 	req := timespec{
 		tv_sec:  isize(n / second)
 		tv_nsec: isize(n % second)
@@ -205,7 +252,7 @@ pub fn sleep(duration Duration) {
 // sys_mono_now returns a monotonically increasing time in nanoseconds.
 pub fn sys_mono_now() u64 {
 	ts := timespec{}
-	c_clock_gettime(c_clock_monotonic, &ts)
+	__clock_gettime(c_clock_monotonic, &ts)
 	return u64(ts.tv_sec) * 1000000000 + u64(ts.tv_nsec)
 }
 
@@ -273,7 +320,7 @@ c_clock_realtime :: 0
 // return absolute timespec for now()+d
 pub fn (d Duration) timespec() timespec {
 	ts := timespec{}
-	c_clock_gettime(c_clock_realtime, &ts)
+	__clock_gettime(c_clock_realtime, &ts)
 	d_sec := d / second
 	d_nsec := d % second
 	ts.tv_sec += isize(d_sec)
@@ -300,7 +347,7 @@ pub struct Time {
 // now returns the current UTC `Time`.
 pub fn now() Time {
 	ts := timespec{}
-	c_clock_gettime(c_clock_realtime, &ts)
+	__clock_gettime(c_clock_realtime, &ts)
 	return unix_nanosecond(ts.tv_sec, int(ts.tv_nsec))
 }
 
