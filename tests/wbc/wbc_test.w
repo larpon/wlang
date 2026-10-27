@@ -21,7 +21,9 @@ c_dirs :: [2]string{'tests', 'examples'}
 // So in general, programs/files that import and build W programatically is currently too much/slow for the VM itself
 // to build ("VM building VM"-situations)
 
-c_skip :: [13]string{
+c_skip :: [15]string{
+	'tests/cat/comptime_backend_c_test.w', // imports/loads compiler/parts + run `testdata/comptime_backend_run.w`
+	'tests/cat/testdata/comptime_backend_run.w', // imports/loads compiler/parts
 	'tests/common/compile_filter_test.w', // imports/loads compiler/parts
 	'tests/errors/errors_test.w', // imports/loads compiler/parts + run `wlang` on all `tests/errors` files
 	'tests/types/types_alias_ref_types_facts_test.w', // imports/loads compiler/parts
