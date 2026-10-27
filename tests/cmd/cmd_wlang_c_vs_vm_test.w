@@ -45,6 +45,15 @@ c_w_c_vs_vm_ignore_file :: [19]string{
 	'tests/cat/testdata/comptime_backend_run.w',
 }
 
+fn testsuite_begin() {
+	// TODO: figure out if better solutions for this exists.
+	// Make the dogfight asset cache warm VM and C runs of `examples/dogfight` print the same...
+	a := context.temp_allocator
+	w_bin := exe.w(allocator: a) or { panic(err.msg()) }
+	dogfight := os.join_path(os.dir(@w.modules, a), 'examples', 'dogfight', 'dogfight.w', a)
+	os.execute('"${w_bin}" -b c run "${dogfight}"'@(a), a)
+}
+
 fn c_skip(rel string) bool {
 	base := os.file_name(rel, context.temp_allocator)
 	// NOTE: `tests/c/` is C backend only (e.g. real OS threads).
