@@ -95,7 +95,8 @@ fn make_excerpt(source []u8, pos w.Pos, a mem.Allocator) string {
 				free_str(pad, a)
 				pad = grown
 			}
-			tildes := '~'.repeat(int(pos.len), a)
+			underline_len := if index + int(pos.len) > index_of_eol { index_of_eol - index } else { int(pos.len) }
+			tildes := '~'.repeat(underline_len, a)
 			grown := '${excerpt}${excerpt_mid}\n${pad}${tildes}'@(a)
 			free_str(excerpt, a)
 			excerpt = grown

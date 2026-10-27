@@ -78,7 +78,12 @@ fn make_excerpt(source []u8, pos w.Pos) string {
 			for i := index_of_eol_above; i < index; i++ {
 				pad += if source[i] == `\t` { c_render_tab_as } else { ' ' }
 			}
-			excerpt_underline := pad + '~'.repeat(pos.len)
+			underline_len := if index + pos.len > index_of_eol {
+				index_of_eol - index
+			} else {
+				pos.len
+			}
+			excerpt_underline := pad + '~'.repeat(underline_len)
 			excerpt += '\n' + excerpt_underline
 		}
 		if excerpt_after.len > 0 {

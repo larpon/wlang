@@ -1,6 +1,6 @@
 error_foreign_enum_pub.w:8:5: error: `@[foreign]` enum `ClockId` can not be `pub`
 @[foreign: libc]
 pub enum ClockId {
-    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    ~~~~~~~~~~~~~~
 details:
 Expose the C type through an alias instead, for example: `pub alias <Name> = ClockId`
