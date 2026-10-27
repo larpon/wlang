@@ -1,4 +1,4 @@
-error_offsetof_not_member.w:2:11: error: (comptime.v:2196) `$offsetof` expects `<TypeIdent>.<field>`, got w.ast.BasicLitExpr
+error_offsetof_not_member.w:2:11: error: (comptime.w:1641) `$offsetof` expects `<TypeIdent>.<field>`, got w.ast.BasicLitExpr
 fn main() {
   println($offsetof(42))
-          ~~~~~~~~
+           ~~~~~~~~

@@ -1,9 +1,9 @@
 compilation failed:
-struct_init_spread_not_first.w:8:19: error: (expr.v:1213) `...` spread must be the first entry in an init expression
+struct_init_spread_not_first.w:8:19: error: (expr.w:1701) `...` spread must be the first entry in an init expression
   st1 := St{f1: 1, f2: 'x'}
   st2 := St{f1: 2, ...st1}
-                  ~~~
-struct_init_spread_not_first.w:10:1: error: (expr.v:120) no (Prefix/NUD) lookup for Kind.rcbr (})
+                   ~~~
+struct_init_spread_not_first.w:10:1: error: (expr.w:118) no (Prefix/NUD) lookup for Kind.rcbr (})
   assert st2.f1 == 2
 }
 ~
