@@ -1293,7 +1293,7 @@ fn (g &Gen) find_type_scope(ident string) string {
 	return w.c_global_ident
 }
 
-// find_fn_data returns the data of fn `key`, from the tree that declares it.
+// find_fn_data returns the data of fn `key`, from the AST that declared it.
 fn (g &Gen) find_fn_data(key string) ?&ast.FnExprData {
 	if fd := g.fn_defs[key] {
 		a := g.all_asts[fd.ai]

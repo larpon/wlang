@@ -1551,7 +1551,7 @@ fn (c &Cat) c_builtin_struct_for(tid types.TypeId) types.TypeId {
 fn (c &Cat) c_concrete_field_type(ftid types.TypeId, scope_id string) types.TypeId {
 	// NOTE: the host resolves nested types up front (`resolve_type(nested: true)` rebuilds
 	// the whole tree); the port resolves on demand, so every field resolves here, in the
-	// scope that declares it - a named type that reaches `DataLayout.size_of` unresolved panics
+	// scope that declare it - a named type that reaches `DataLayout.size_of` unresolved panics
 	resolved := c.resolve_field_type_anywhere(ftid, scope_id)
 	rec := c.types_reg.get(resolved)
 	if rec.refs > 0 {

@@ -653,7 +653,7 @@ c := mem.__heap_alloc(...) // ERROR: `mem.__heap_alloc` is private to module `me
 Three rules to know:
 
 - **`$foreign` declarations can never be `pub`.** A foreign (C) binding must stay inside the
-  module that declares it. It can, however, be wrapped in a W function that is exported instead.
+  module that declare it. It can, however, be wrapped in a W function that is exported instead.
 - **`@[foreign]` structs, unions and enums can never be `pub`.** in modules.
   Instead export an `alias` to it to the C type:
 

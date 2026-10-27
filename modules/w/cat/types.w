@@ -1004,6 +1004,11 @@ fn (c &Cat) check_alias_method_shadow(code_ast &ast.Ast, st ast.Stmt, scope_id s
 		return true
 	}
 	for si := 0; si < c.facts.scopes.len; si++ {
+		// types are declared at the top level only (`global`, `global.main`, `global.<module>`)
+		parent := c.facts.scopes[si].parent
+		if parent >= 0 && c.facts.scopes[parent].parent >= 0 {
+			continue
+		}
 		for oi := 0; oi < c.facts.scopes[si].objects.len; oi++ {
 			obj := &c.facts.scopes[si].objects[oi]
 			if obj.kind != .type_obj || obj.tid <= 0 {
@@ -1706,9 +1711,6 @@ fn (c &Cat) resolve_types_for_in_vars(code_ast &ast.Ast, st ast.Stmt, scope_id s
 	}
 }
 
-// find_struct_decl returns the declaration of struct/union type `tid`, or `none`.
-// NOTE: the host searches the program AST and then every module AST; the port merges the
-// modules into one tree, so it searches the program body and the merged module bodies.
 // infer_array_elem_type returns the element TypeId of the array init `e`, reporting the
 // element type errors the host reports here (`cat/types.v`).
 // NOTE: the port's parser records the ARRAY type on the `[]T{...}` form and the element type
@@ -1761,32 +1763,33 @@ fn (c &Cat) infer_array_elem_type(code_ast &ast.Ast, e ast.Expr, scope_id string
 	return elem
 }
 
-// find_struct_decl returns the declaration of struct/union `tid`, from the tree that declares it.
+// find_struct_decl returns the declaration of struct/union type `tid`, or `none`.
+// NOTE: port: the host searches the program AST and then every module AST
 fn (c &Cat) find_struct_decl(code_ast &ast.Ast, tid types.TypeId) ?&ast.StructDeclData {
 	rec := c.types_reg.get(tid)
 	if rec.kind != .struct_type && rec.kind != .union_type {
 		return none
 	}
+	if code_ast.scope_id == rec.data.st.scope_id {
+		return struct_decl_in(code_ast, rec)
+	}
+	for _, m in c.facts.modules {
+		if m.code_ast.scope_id == rec.data.st.scope_id {
+			return struct_decl_in(m.code_ast, rec)
+		}
+	}
+	return none
+}
+
+// struct_decl_in returns the top level declaration of the struct/union record `rec` in `code_ast`.
+fn struct_decl_in(code_ast &ast.Ast, rec types.TypeRec) ?&ast.StructDeclData {
 	for _, sid in code_ast.body {
 		if code_ast.stmt_kind(sid) != .struct_decl {
 			continue
 		}
-		st := code_ast.stmt_ref(sid)
-		if code_ast.struct_decl_data(*st).ident == rec.data.st.ident
-			&& code_ast.struct_decl_data(*st).scope_id == rec.data.st.scope_id {
-			return code_ast.struct_decl_data(*st)
-		}
-	}
-	for _, m in c.facts.modules {
-		for _, sid in m.code_ast.body {
-			if m.code_ast.stmt_kind(sid) != .struct_decl {
-				continue
-			}
-			st := m.code_ast.stmt_ref(sid)
-			if m.code_ast.struct_decl_data(*st).ident == rec.data.st.ident
-				&& m.code_ast.struct_decl_data(*st).scope_id == rec.data.st.scope_id {
-				return m.code_ast.struct_decl_data(*st)
-			}
+		sd := code_ast.struct_decl_data(code_ast.stmt(sid))
+		if sd.ident == rec.data.st.ident && sd.scope_id == rec.data.st.scope_id {
+			return sd
 		}
 	}
 	return none
