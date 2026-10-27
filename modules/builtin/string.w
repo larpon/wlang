@@ -242,6 +242,26 @@ pub fn (s string) all_before_last(sub string, a mem.Allocator) string {
 	return s.substr(0, pos, a)
 }
 
+// find_between returns the string found between `start` string and `end` string (allocated via `a`).
+// Example: assert 'hey [man] how you doin'.find_between('[', ']') == 'man'
+pub fn (s string) find_between(start string, end string, a mem.Allocator) string {
+	alloc :: __pick_allocator(a, context.@allocator)
+	start_pos :: s.__index(start)
+	if start_pos == -1 {
+		return ''.clone(alloc)
+	}
+	// First get everything to the right of 'start'
+	val :: s.substr(start_pos + int(start.len), int(s.len), alloc)
+	end_pos :: val.__index(end)
+	if end_pos == -1 {
+		alloc.free(val.str)
+		return ''.clone(alloc)
+	}
+	res :: val.substr(0, end_pos, alloc)
+	alloc.free(val.str)
+	return res
+}
+
 // all_after returns the contents after `sub` in the string.
 // If the substring is not found, it returns the full input string.
 // Example: assert '23:34:45.234'.all_after('.') == '234'

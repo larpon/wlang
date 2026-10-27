@@ -37,6 +37,13 @@ fn test_all_before_last() {
 	assert s.all_before_last('') == s
 }
 
+fn test_between() {
+	s := 'hello [man] how you doing'
+	assert s.find_between('[', ']') == 'man'
+	assert s.find_between('[', 'A') == ''
+	assert s.find_between('A', ']') == ''
+}
+
 fn test_all_after() {
 	s :: 'fn hello'
 	assert s.all_after('fn ') == 'hello'
