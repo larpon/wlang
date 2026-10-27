@@ -622,7 +622,7 @@ fn (c &Cat) rewrite_fixed_array_indexes(code_ast &ast.Ast) {
 		}
 		pos := expr.pos
 		i64_index := ast_cast(code_ast, c.types_reg.add_primitive(.i64), expr.data.index.right, pos)
-		len_lit := ast_literal(code_ast, .integer, '${c.types_reg.get(fa_tid).data.fa.len}'@(c.allocator), pos)
+		len_lit := ast_literal(code_ast, .integer, '${c.types_reg.get(fa_tid).data.fa.len}'@(code_ast.allocator), pos)
 		args := []ast.ExprId{cap: 2, @allocator: code_ast.allocator}
 		args << i64_index
 		args << len_lit

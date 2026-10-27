@@ -87,14 +87,17 @@ fn (c &Cat) rewrite_defer_stmts(code_ast &ast.Ast) {
 // new_defer_walker returns a walker for the fn scope `fn_scope_id`.
 fn (c &Cat) new_defer_walker(fn_scope_id string, return_type types.TypeId) &DeferWalker {
 	return &DeferWalker{
-		cat:            c
-		fn_scope_id:    fn_scope_id
-		return_type:    return_type
-		entries:        []DeferEntry{@allocator: c.allocator}
-		frame_starts:   []int{@allocator: c.allocator}
-		fn_preamble:    []ast.StmtId{@allocator: c.allocator}
-		emitted_bodies: #[ast.StmtId]bool{@allocator: c.allocator}
-		@allocator:     c.allocator
+		cat:             c
+		fn_scope_id:     fn_scope_id
+		return_type:     return_type
+		entries:         []DeferEntry{@allocator: c.allocator}
+		frame_starts:    []int{@allocator: c.allocator}
+		frame_scopes:    []string{@allocator: c.allocator}
+		frame_preambles: [][]ast.StmtId{@allocator: c.allocator}
+		loops:           []DeferLoop{@allocator: c.allocator}
+		fn_preamble:     []ast.StmtId{@allocator: c.allocator}
+		emitted_bodies:  #[ast.StmtId]bool{@allocator: c.allocator}
+		@allocator:      c.allocator
 	}
 }
 
@@ -102,6 +105,12 @@ fn (c &Cat) new_defer_walker(fn_scope_id string, return_type types.TypeId) &Defe
 fn (dw &DeferWalker) free() {
 	dw.entries.free()
 	dw.frame_starts.free()
+	dw.frame_scopes.free()
+	for _, preamble in dw.frame_preambles {
+		preamble.free()
+	}
+	dw.frame_preambles.free()
+	dw.loops.free()
 	dw.fn_preamble.free()
 	dw.emitted_bodies.free()
 	dw.cat.allocator.free(dw)
@@ -129,6 +138,7 @@ fn (c &Cat) rewrite_fn_body(code_ast &ast.Ast, body_stmt_id ast.StmtId, return_t
 			}
 		}
 	})
+	old_body.free()
 	walker.free()
 }
 
@@ -671,6 +681,7 @@ fn (dw &DeferWalker) rewrite_scoped_block(code_ast &ast.Ast, stmt_id ast.StmtId,
 			}
 		}
 	})
+	old_body.free()
 }
 
 fn (dw &DeferWalker) rewrite_branch(code_ast &ast.Ast, branch_stmt_id ast.StmtId) {

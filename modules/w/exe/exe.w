@@ -46,6 +46,7 @@ pub fn w(config WEXEConfig) !string {
 	}
 	a.free(sibling.str)
 	found := os.find_abs_path_of_executable(c_wlang_name, a) or {
+		a.free(wexe.str)
 		return error('no W executable found'@error)
 	}
 	a.free(wexe.str)
