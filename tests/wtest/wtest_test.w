@@ -6,11 +6,29 @@ $import mem
 $import os
 $import w.build
 
-fn build_w_for_wtest(a mem.Allocator) string {
-	return build.w(name: 'w_for_wtest', allocator: a) or { panic(err.msg()) }
+fn w_dir(a mem.Allocator) string {
+	return tmp_dir('wtest_w', a)
 }
 
-// run_w runs `w_bin` with `args` without `W_EXE` set, which allows the tests to use their own `w_for_wtest`.
+fn testsuite_begin() {
+	a := context.temp_allocator
+	w_bin := build.w(name: 'w_for_wtest', allocator: a) or { panic(err.msg()) }
+	dir := w_dir(a)
+	os.mkdir_all(dir, allocator: a) or { panic(err.msg()) }
+	os.cp(w_bin, os.join_path(dir, 'wlang', a), allocator: a) or { panic(err.msg()) }
+	wtest_src := os.join_path(os.dir(@w.modules, a), 'cmd', 'wtest.w', a)
+	os.cp(wtest_src, os.join_path(dir, 'wtest.w', a), allocator: a) or { panic(err.msg()) }
+}
+
+fn testsuite_end() {
+	os.rmdir_all(w_dir(context.temp_allocator), context.temp_allocator) or {}
+}
+
+fn wlang_bin(a mem.Allocator) string {
+	return os.join_path(w_dir(a), 'wlang', a)
+}
+
+// run_w runs `w_bin` with `args` without `W_EXE` set, which allows the tests to use their own `wlang`.
 fn run_w(w_bin string, args string, a mem.Allocator) os.Result {
 	w_exe := os.getenv('W_EXE', a) or { '' }
 	os.unsetenv('W_EXE')
@@ -28,7 +46,7 @@ fn tmp_dir(name string, a mem.Allocator) string {
 
 fn test_wlang_test_reports_failures() {
 	a := context.temp_allocator
-	w_bin := build_w_for_wtest(a)
+	w_bin := wlang_bin(a)
 	tmp := tmp_dir('wtest_failing', a)
 	os.mkdir_all(tmp, allocator: a) or { panic(err.msg()) }
 	defer {
@@ -50,7 +68,7 @@ fn test_wlang_test_reports_failures() {
 
 fn test_wlang_test_reports_script_failures() {
 	a := context.temp_allocator
-	w_bin := build_w_for_wtest(a)
+	w_bin := wlang_bin(a)
 	tmp := tmp_dir('wtest_failing_script', a)
 	os.mkdir_all(tmp, allocator: a) or { panic(err.msg()) }
 	defer {
@@ -73,7 +91,7 @@ fn test_wlang_test_reports_script_failures() {
 
 fn test_wlang_test_rejects_main() {
 	a := context.temp_allocator
-	w_bin := build_w_for_wtest(a)
+	w_bin := wlang_bin(a)
 	tmp := tmp_dir('wtest_main', a)
 	os.mkdir_all(tmp, allocator: a) or { panic(err.msg()) }
 	defer {
@@ -88,7 +106,7 @@ fn test_wlang_test_rejects_main() {
 
 fn test_wlang_test_enforces_script_test_naming() {
 	a := context.temp_allocator
-	w_bin := build_w_for_wtest(a)
+	w_bin := wlang_bin(a)
 	tmp := tmp_dir('wtest_script_naming', a)
 	os.mkdir_all(tmp, allocator: a) or { panic(err.msg()) }
 	defer {
@@ -109,7 +127,7 @@ fn test_wlang_test_enforces_script_test_naming() {
 
 fn test_wlang_test_checks_test_attributes() {
 	a := context.temp_allocator
-	w_bin := build_w_for_wtest(a)
+	w_bin := wlang_bin(a)
 	tmp := tmp_dir('wtest_test_attributes', a)
 	os.mkdir_all(tmp, allocator: a) or { panic(err.msg()) }
 	defer {
