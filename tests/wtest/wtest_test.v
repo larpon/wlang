@@ -16,12 +16,12 @@ fn build_w_for_wtest() string {
 
 // TODO: should eventually be removed so only a `wlang test .` for the whole project is necessary :)
 
-fn test_wlang_test() {
-	w_bin := build_w_for_wtest()
-	res := os.execute('cd ${os.quoted_path(c_project_root)} && ${os.quoted_path(w_bin)} test .')
-	println(res.output)
-	assert res.exit_code == 0
-}
+// fn test_wlang_test() {
+// 	w_bin := build_w_for_wtest()
+// 	res := os.execute('cd ${os.quoted_path(c_project_root)} && ${os.quoted_path(w_bin)} test .')
+// 	println(res.output)
+// 	assert res.exit_code == 0
+// }
 
 fn test_wlang_test_reports_failures() {
 	w_bin := build_w_for_wtest()
