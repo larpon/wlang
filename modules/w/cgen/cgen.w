@@ -131,7 +131,7 @@ pub struct Gen {
 	typedef_types       #[string]bool // type idents marked `@[typedef]` (emit a C typedef from W fields, keep the C name)
 	foreign_c_names     #[string]string // `@[foreign]` type ident -> `struct X`, or `X` with `@[typedef]`
 	clashing_type_names #[string]bool // struct/union/enum/alias type names declared in more than one scope (same name, different module)
-	clash_c_names       #[string]string // "<name>|<scope_id>" -> scope C name (e.g. w_global_mem_Allocator)
+	clash_c_names       #[string]string // "<name>|<scope_id>" -> scope C name (e.g. w_g_mem_Allocator)
 	fn_c_names          #[string]string // fn scope id -> unique C name
 	fn_c_keys           #[string]string // C fn name -> fn scope id
 	local_types         #[string]types.TypeId // ident -> type for locals/params in the current function (CAT does not always type desugared temps)
@@ -282,6 +282,7 @@ fn (g &Gen) run() CResult {
 	g.prologue.writeln('#include <unistd.h>')
 	g.prologue.writeln('#include <fcntl.h>')
 	g.prologue.writeln('#include <math.h>')
+	g.prologue.writeln('#define W_STR(s, n) ((w_string){ .str = (uint8_t*)(s), .len = (n) })') // W string literal
 	$if !@os.windows {
 		g.prologue.writeln('#include <sys/stat.h>') // stat/lstat prototypes
 		g.prologue.writeln('#include <errno.h>') // errno / __errno_location prototype

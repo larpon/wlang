@@ -137,7 +137,7 @@ fn (g &Gen) gen_basic_lit(e ast.Expr) string {
 
 fn (g &Gen) gen_string_value(value string) string {
 	lit := c_string_literal(value, g.allocator)
-	return '((${c_ty_string}){ .str = (${c_ty_u8}*)${lit}, .len = ${value.len} })'@(g.allocator)
+	return 'W_STR(${lit}, ${value.len})'@(g.allocator)
 }
 
 fn (g &Gen) gen_ident(e ast.Expr) string {

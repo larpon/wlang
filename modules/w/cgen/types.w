@@ -295,7 +295,12 @@ fn mangle(prefix string, s_in string, al mem.Allocator) string {
 	}
 	out := strings.new_builder(int(s.len) + int(prefix.len), al)
 	out.write_string(prefix)
-	for i := 0; i < int(s.len); i++ {
+	start := 0
+	if s.starts_with('global.') {
+		out.write_byte(`g`)
+		start = 6
+	}
+	for i := start; i < int(s.len); i++ {
 		c := s.at(i)
 		if (c >= `a` && c <= `z`) || (c >= `A` && c <= `Z`) || (c >= `0` && c <= `9`) || c == `_` {
 			out.write_byte(c)

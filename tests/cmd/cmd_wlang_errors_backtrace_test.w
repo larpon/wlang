@@ -55,6 +55,6 @@ fn test_cmd_errors_backtrace_c() {
 		res := os.execute('"${w_bin}" -backtrace -b c run "${os.join_path(c_backtrace_tests_path, name, a)}"'@(a), a)
 		assert res.exit_code != 0
 		assert res.output.contains(expected), res.output
-		assert res.output.contains('wf_global_main_foo'), res.output
+		assert res.output.contains('wf_g_main_foo'), res.output
 	}
 }

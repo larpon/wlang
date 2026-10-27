@@ -140,7 +140,7 @@ fn (mut g Gen) gen_basic_lit(e ast.BasicLitExpr) string {
 
 fn (mut g Gen) gen_string_value(value string) string {
 	lit, n := c_string_literal(value)
-	return '((${c_ty_string}){ .str = (${c_ty_u8}*)${lit}, .len = ${n} })'
+	return 'W_STR(${lit}, ${n})'
 }
 
 fn (mut g Gen) gen_ident(e ast.IdentExpr) string {

@@ -234,7 +234,12 @@ fn mangle(prefix string, s_in string) string {
 	for c in prefix {
 		out << c
 	}
-	for c in s {
+	mut start := 0
+	if s.starts_with('global.') {
+		out << `g`
+		start = 6
+	}
+	for c in s[start..] {
 		if (c >= `a` && c <= `z`) || (c >= `A` && c <= `Z`) || (c >= `0` && c <= `9`) || c == `_` {
 			out << c
 		} else {
