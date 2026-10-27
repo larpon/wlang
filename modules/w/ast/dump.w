@@ -104,7 +104,7 @@ fn (a &Ast) dump_stmt(ts &types.Types, id StmtId, depth int, label string, al me
 			eprintln('${ind}}'@(al))
 		}
 		.for_stmt {
-			f := stmt.data.for_
+			f := stmt.data.for
 			match f.style {
 				.for {
 					eprintln('${ind}${label}ForStmt{'@(al))
@@ -167,8 +167,8 @@ fn (a &Ast) dump_stmt(ts &types.Types, id StmtId, depth int, label string, al me
 		}
 		.struct_decl {
 			eprintln('${ind}${label}UnionOrStructDeclStmt{'@(al))
-			eprintln('${ind}    ident: \'${stmt.data.struct_decl.ident}\''@(al))
-			for _, field in stmt.data.struct_decl.struct_fields {
+			eprintln('${ind}    ident: \'${a.struct_decl_data(stmt).ident}\''@(al))
+			for _, field in a.struct_decl_data(stmt).struct_fields {
 				eprintln('${ind}    StructField{'@(al))
 				eprintln('${ind}        ident: \'${field.ident}\''@(al))
 				eprintln('${ind}        type: \'${ts.ident(field.tid)}\''@(al))
@@ -181,9 +181,9 @@ fn (a &Ast) dump_stmt(ts &types.Types, id StmtId, depth int, label string, al me
 		}
 		.enum_decl {
 			eprintln('${ind}${label}EnumDeclStmt{'@(al))
-			eprintln('${ind}    ident: \'${stmt.data.enum_decl.ident}\''@(al))
-			eprintln('${ind}    as_type: \'${types.prim_name(stmt.data.enum_decl.as_prim)}\''@(al))
-			for _, field in stmt.data.enum_decl.enum_fields {
+			eprintln('${ind}    ident: \'${a.enum_decl_data(stmt).ident}\''@(al))
+			eprintln('${ind}    as_type: \'${types.prim_name(a.enum_decl_data(stmt).as_prim)}\''@(al))
+			for _, field in a.enum_decl_data(stmt).enum_fields {
 				eprintln('${ind}    EnumField{'@(al))
 				eprintln('${ind}        ident: \'${field.ident}\''@(al))
 				if field.value_id != c_nothing {
@@ -213,21 +213,21 @@ fn (a &Ast) dump_stmt(ts &types.Types, id StmtId, depth int, label string, al me
 		}
 		.import_stmt {
 			eprintln('${ind}${label}ImportStmt{'@(al))
-			eprintln('${ind}    alias: \'${stmt.data.import_.alias_name}\''@(al))
-			eprintln('${ind}    source: ${stmt.data.import_.source_string(al)}'@(al))
+			eprintln('${ind}    alias: \'${stmt.data.import.alias_name}\''@(al))
+			eprintln('${ind}    source: ${stmt.data.import.source_string(al)}'@(al))
 			eprintln('${ind}}'@(al))
 		}
 		.context_push {
 			eprintln('${ind}${label}ContextPushStmt{'@(al))
-			a.dump_stmt(ts, stmt.data.defer_.stmt_body, depth + 1, 'body: ', al)
+			a.dump_stmt(ts, stmt.data.defer.stmt_body, depth + 1, 'body: ', al)
 			eprintln('${ind}}'@(al))
 		}
 		.defer_stmt {
 			// NOTE: port: the host's `DeferMode` is the `defer_fn_mode` flag
-			mode := if stmt.data.defer_.defer_fn_mode { 'function' } else { 'scoped' }
+			mode := if stmt.data.defer.defer_fn_mode { 'function' } else { 'scoped' }
 			eprintln('${ind}${label}DeferStmt{'@(al))
 			eprintln('${ind}    mode: .${mode}'@(al))
-			a.dump_stmt(ts, stmt.data.defer_.stmt_body, depth + 1, 'body: ', al)
+			a.dump_stmt(ts, stmt.data.defer.stmt_body, depth + 1, 'body: ', al)
 			eprintln('${ind}}'@(al))
 		}
 		.mark {
@@ -268,9 +268,9 @@ fn (a &Ast) dump_expr(ts &types.Types, id ExprId, depth int, label string, al me
 		}
 		.string_inter {
 			eprintln('${ind}${label}StringInterLitExpr{'@(al))
-			eprintln('${ind}    values:   [${dump_strs(expr.data.sinter.strs, al)}]'@(al))
-			eprintln('${ind}    expr_ids: ${dump_ids(expr.data.sinter.exprs, al)}'@(al))
-			eprintln('${ind}    fmts:     [${dump_strs(expr.data.sinter.fmts, al)}]'@(al))
+			eprintln('${ind}    values:   [${dump_strs(a.sinter_data(expr).strs, al)}]'@(al))
+			eprintln('${ind}    expr_ids: ${dump_ids(a.sinter_data(expr).exprs, al)}'@(al))
+			eprintln('${ind}    fmts:     [${dump_strs(a.sinter_data(expr).fmts, al)}]'@(al))
 			eprintln('${ind}}'@(al))
 		}
 		.ident {
@@ -398,7 +398,7 @@ fn (a &Ast) dump_expr(ts &types.Types, id ExprId, depth int, label string, al me
 			eprintln('${ind}}'@(al))
 		}
 		.fn_expr {
-			f := expr.data.fn_
+			f := a.fn_data(expr)
 			eprintln('${ind}${label}FnExpr{'@(al))
 			if f.value != '' {
 				eprintln('${ind}    ident: \'${f.value}\''@(al))
@@ -447,7 +447,7 @@ fn (a &Ast) dump_expr(ts &types.Types, id ExprId, depth int, label string, al me
 			eprintln('${ind}}'@(al))
 		}
 		.if_expr {
-			ie := expr.data.if_
+			ie := expr.data.if
 			eprintln('${ind}${label}IfExpr{'@(al))
 			if ie.match_expr != c_nothing {
 				a.dump_expr(ts, ie.match_expr, depth + 1, 'match_expr: ', al)
@@ -469,7 +469,7 @@ fn (a &Ast) dump_expr(ts &types.Types, id ExprId, depth int, label string, al me
 			eprintln('${ind}}'@(al))
 		}
 		.chan_expr {
-			eprintln('${ind}${label}ChanExpr{ kind: ${expr.data.chan_.chan_kind} }'@(al))
+			eprintln('${ind}${label}ChanExpr{ kind: ${expr.data.chan.chan_kind} }'@(al))
 		}
 		.mark {
 			eprintln('${ind}${label}MarkExpr{ kind: .${mark_kind_name(expr.data.mark.mark_kind)} }'@(al))

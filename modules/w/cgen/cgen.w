@@ -308,7 +308,7 @@ fn (g &Gen) run() CResult {
 					g.add_global_c_name('${stmt.data.decl.scope_id}.${stmt.data.decl.ident}'@(al))
 				}
 				if val.kind == .fn_expr {
-					key := ast.fn_scope_id(g.types_reg, val)
+					key := ast.fn_scope_id(g.types_reg, g.a.fn_data(val))
 					g.fn_keys[key] = true
 					g.fn_defs[key] = FnDef{
 						ai: idx
@@ -316,7 +316,7 @@ fn (g &Gen) run() CResult {
 					}
 				}
 			} else if stmt.kind == .enum_decl {
-				ed := stmt.data.enum_decl
+				ed := g.a.enum_decl_data(stmt)
 				if ed.ident !in g.type_scopes {
 					g.type_scopes[ed.ident] = ed.scope_id
 				}
@@ -337,7 +337,7 @@ fn (g &Gen) run() CResult {
 					}
 				}
 			} else if stmt.kind == .struct_decl {
-				sd := stmt.data.struct_decl
+				sd := g.a.struct_decl_data(stmt)
 				if sd.ident !in g.type_scopes {
 					g.type_scopes[sd.ident] = sd.scope_id
 				}
@@ -375,23 +375,13 @@ fn (g &Gen) run() CResult {
 		g.set_ai(idx)
 		for eid := ast.ExprId(1); eid < ai.exprs.len; eid++ {
 			e := ai.expr(eid)
-			if e.kind != .fn_expr || e.data.fn_.is_method {
+			if e.kind != .fn_expr || ai.fn_data(e).is_method {
 				continue
 			}
-			fe := e
-			if e.data.fn_.is_anonymous && e.data.fn_.value == '' {
-				fe = ast.Expr{
-					...e
-					data: ast.ExprData{
-						fn_: ast.FnExprData{
-							...e.data.fn_
-							value: '_anon_${eid}'@(ai.allocator)
-						}
-					}
-				}
-				ai.set_expr(eid, fe)
+			if ai.fn_data(e).is_anonymous && ai.fn_data(e).value == '' {
+				ai.fn_data(e).value = '_anon_${eid}'@(ai.allocator)
 			}
-			key := ast.fn_scope_id(g.types_reg, fe)
+			key := ast.fn_scope_id(g.types_reg, ai.fn_data(e))
 			if key in g.fn_keys {
 				continue
 			}
@@ -418,7 +408,7 @@ fn (g &Gen) run() CResult {
 		for _, sid in ai.body {
 			stmt := g.a.stmt(sid)
 			if stmt.kind == .struct_decl {
-				sd := stmt.data.struct_decl
+				sd := g.a.struct_decl_data(stmt)
 				if g.foreign_types[sd.ident] {
 					continue
 				}
@@ -615,7 +605,7 @@ fn (g &Gen) emit_referenced_nested_fns(code string) EmitReferencedNestedFnsRetRe
 	}
 	by_c_name := #[string][]int{@allocator: al}
 	for i, fd in pending_fns {
-		name := g.unique_fn_c_name(ast.fn_scope_id(g.types_reg, g.all_asts[fd.ai].expr(fd.fe)))
+		name := g.unique_fn_c_name(ast.fn_scope_id(g.types_reg, g.all_asts[fd.ai].fn_data(g.all_asts[fd.ai].expr(fd.fe))))
 		list := by_c_name[name] or { []int{@allocator: al} }
 		list << i
 		by_c_name[name] = list

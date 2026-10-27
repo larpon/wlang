@@ -25,27 +25,27 @@ fn main() {
 	assert a1.body.len == 2
 	sd := a1.stmt(a1.body[0])
 	assert sd.kind == .struct_decl
-	assert sd.data.struct_decl.ident == 'Opts'
-	assert !sd.data.struct_decl.is_union
-	assert sd.data.struct_decl.struct_fields.len == 3
-	assert sd.data.struct_decl.struct_fields[0].ident == 'width'
-	assert sd.data.struct_decl.struct_fields[0].default_id != ast.c_nothing
-	assert sd.data.struct_decl.struct_fields[1].default_id == ast.c_nothing
-	assert !sd.data.struct_decl.attributes.is_empty()
-	assert sd.data.struct_decl.attributes.has('params')
-	assert sd.data.struct_decl.attributes[0].ident == 'params'
+	assert a1.struct_decl_data(sd).ident == 'Opts'
+	assert !a1.struct_decl_data(sd).is_union
+	assert a1.struct_decl_data(sd).struct_fields.len == 3
+	assert a1.struct_decl_data(sd).struct_fields[0].ident == 'width'
+	assert a1.struct_decl_data(sd).struct_fields[0].default_id != ast.c_nothing
+	assert a1.struct_decl_data(sd).struct_fields[1].default_id == ast.c_nothing
+	assert !a1.struct_decl_data(sd).attributes.is_empty()
+	assert a1.struct_decl_data(sd).attributes.has('params')
+	assert a1.struct_decl_data(sd).attributes[0].ident == 'params'
 	ud := a1.stmt(a1.body[1])
-	assert ud.data.struct_decl.is_union
-	assert ud.data.struct_decl.struct_fields.len == 2
+	assert a1.struct_decl_data(ud).is_union
+	assert a1.struct_decl_data(ud).struct_fields.len == 2
 
 	a2 := parse_prog('enum Size as u32 {\n\tsmall = 1\n\tmedium\n\tbig = 500\n}', al)
 	ed := a2.stmt(a2.body[0])
 	assert ed.kind == .enum_decl
-	assert ed.data.enum_decl.ident == 'Size'
-	assert ed.data.enum_decl.as_prim == .u32
-	assert ed.data.enum_decl.enum_fields.len == 3
-	assert ed.data.enum_decl.enum_fields[0].value_id != ast.c_nothing
-	assert ed.data.enum_decl.enum_fields[1].value_id == ast.c_nothing
+	assert a2.enum_decl_data(ed).ident == 'Size'
+	assert a2.enum_decl_data(ed).as_prim == .u32
+	assert a2.enum_decl_data(ed).enum_fields.len == 3
+	assert a2.enum_decl_data(ed).enum_fields[0].value_id != ast.c_nothing
+	assert a2.enum_decl_data(ed).enum_fields[1].value_id == ast.c_nothing
 
 	a3 := parse_prog('alias Builder = []u8', al)
 	ad := a3.stmt(a3.body[0])
@@ -82,34 +82,34 @@ fn main() {
 	a7 := parse_prog("n := match s {\n\t'one' { 1 }\n\t'two' { 2 }\n\telse { 0 }\n}", al)
 	nv := a7.expr(a7.stmt(a7.body[0]).data.decl.value)
 	assert nv.kind == .if_expr
-	assert nv.data.if_.match_expr != ast.c_nothing
-	assert nv.data.if_.elseif.len == 1
-	assert nv.data.if_.else_id != ast.c_nothing
-	fc := a7.expr(nv.data.if_.cond)
+	assert nv.data.if.match_expr != ast.c_nothing
+	assert nv.data.if.elseif.len == 1
+	assert nv.data.if.else_id != ast.c_nothing
+	fc := a7.expr(nv.data.if.cond)
 	assert fc.kind == .infix
 	assert fc.data.infix.operator.kind == .eq
 
 	a8 := parse_prog('cb := fn (a int) int {\n\treturn a\n}\ncl := fn [x, y] () int {\n\treturn x + y\n}', al)
 	fn8 := a8.expr(a8.stmt(a8.body[0]).data.decl.value)
 	assert fn8.kind == .fn_expr
-	assert fn8.data.fn_.is_anonymous
-	assert !fn8.data.fn_.is_method
-	assert fn8.data.fn_.params.len == 1
+	assert a8.fn_data(fn8).is_anonymous
+	assert !a8.fn_data(fn8).is_method
+	assert a8.fn_data(fn8).params.len == 1
 	cl8 := a8.expr(a8.stmt(a8.body[1]).data.decl.value)
-	assert cl8.data.fn_.is_anonymous
-	assert cl8.data.fn_.captures.len == 2
+	assert a8.fn_data(cl8).is_anonymous
+	assert a8.fn_data(cl8).captures.len == 2
 
 	a9 := parse_prog('struct Pt {\n\tx int\n}\n\nfn (p &Pt) get() int {\n\treturn p.x\n}', al)
 	m9 := a9.expr(a9.stmt(a9.body[1]).data.decl.value)
-	assert m9.data.fn_.is_method
-	assert !m9.data.fn_.is_anonymous
-	assert m9.data.fn_.params.len == 1
+	assert a9.fn_data(m9).is_method
+	assert !a9.fn_data(m9).is_anonymous
+	assert a9.fn_data(m9).params.len == 1
 
 	a10 := parse_prog('struct Pt {\n\tx int\n}\n\nfn (a &Pt) == (b &Pt) bool {\n\treturn a.x == b.x\n}', al)
 	m10 := a10.expr(a10.stmt(a10.body[1]).data.decl.value)
-	assert m10.data.fn_.is_method
-	assert m10.data.fn_.value == '=='
-	assert m10.data.fn_.params.len == 2
+	assert a10.fn_data(m10).is_method
+	assert a10.fn_data(m10).value == '=='
+	assert a10.fn_data(m10).params.len == 2
 
 	a11 := parse_prog('fn boot() int {\n\treturn 24\n}()', al)
 	s11 := a11.stmt(a11.body[0])

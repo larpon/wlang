@@ -77,8 +77,9 @@ fn (c &Cat) rewrite_defer_stmts(code_ast &ast.Ast) {
 			continue
 		}
 		value := code_ast.expr(stmt.data.decl.value)
-		if value.kind == .fn_expr && value.data.fn_.foreign_lib == '' && value.data.fn_.body != ast.c_nothing {
-			c.rewrite_fn_body(code_ast, value.data.fn_.body, value.data.fn_.return_tid)
+		if value.kind == .fn_expr && code_ast.fn_data(value).foreign_lib == ''
+			&& code_ast.fn_data(value).body != ast.c_nothing {
+			c.rewrite_fn_body(code_ast, code_ast.fn_data(value).body, code_ast.fn_data(value).return_tid)
 		}
 	}
 }
@@ -173,10 +174,10 @@ fn (dw &DeferWalker) rewrite_body(code_ast &ast.Ast, body []ast.StmtId) []ast.St
 		}
 		if stmt.kind == .for_stmt {
 			dw.loops << DeferLoop{
-				label: stmt.data.for_.label
+				label: stmt.data.for.label
 				frame: dw.frame_starts.len
 			}
-			dw.rewrite_branch(code_ast, stmt.data.for_.stmt_body)
+			dw.rewrite_branch(code_ast, stmt.data.for.stmt_body)
 			_ = dw.loops.pop()
 			out << stmt_id
 			continue
@@ -186,7 +187,7 @@ fn (dw &DeferWalker) rewrite_body(code_ast &ast.Ast, body []ast.StmtId) []ast.St
 			continue
 		}
 		if stmt.kind == .context_push {
-			dw.rewrite_branch(code_ast, stmt.data.defer_.stmt_body)
+			dw.rewrite_branch(code_ast, stmt.data.defer.stmt_body)
 			out << stmt_id
 			continue
 		}
@@ -215,9 +216,9 @@ fn (dw &DeferWalker) walk_stmt_exprs(code_ast &ast.Ast, stmt_id ast.StmtId) {
 		return
 	}
 	if stmt.kind == .for_stmt {
-		dw.walk_stmt_exprs(code_ast, stmt.data.for_.init)
-		dw.walk_expr(code_ast, stmt.data.for_.cond)
-		dw.walk_expr(code_ast, stmt.data.for_.incr)
+		dw.walk_stmt_exprs(code_ast, stmt.data.for.init)
+		dw.walk_expr(code_ast, stmt.data.for.cond)
+		dw.walk_expr(code_ast, stmt.data.for.incr)
 	}
 }
 
@@ -289,14 +290,14 @@ fn (dw &DeferWalker) walk_expr(code_ast &ast.Ast, expr_id ast.ExprId) {
 		return
 	}
 	if expr.kind == .string_inter {
-		for _, e in expr.data.sinter.exprs {
+		for _, e in code_ast.sinter_data(expr).exprs {
 			dw.walk_expr(code_ast, e)
 		}
 		return
 	}
 	if expr.kind == .if_expr {
-		dw.walk_expr(code_ast, expr.data.if_.match_expr)
-		dw.walk_expr(code_ast, expr.data.if_.cond)
+		dw.walk_expr(code_ast, expr.data.if.match_expr)
+		dw.walk_expr(code_ast, expr.data.if.cond)
 		dw.rewrite_if_expr(code_ast, expr)
 	}
 }
@@ -355,8 +356,8 @@ fn (dw &DeferWalker) register_defer(code_ast &ast.Ast, stmt ast.Stmt, out []ast.
 
 	dw.cat.facts.stats.defer.defer_stmt--
 
-	if stmt.data.defer_.defer_fn_mode {
-		captures := dw.defer_captures(code_ast, flag_ident, stmt.data.defer_.stmt_body)
+	if stmt.data.defer.defer_fn_mode {
+		captures := dw.defer_captures(code_ast, flag_ident, stmt.data.defer.stmt_body)
 		if dw.loops.len > 0 || captures.len > 0 {
 			dw.register_counted_defer(code_ast, stmt, flag_ident, captures, out)
 			return
@@ -364,7 +365,7 @@ fn (dw &DeferWalker) register_defer(code_ast &ast.Ast, stmt ast.Stmt, out []ast.
 	}
 	dw.register_bool_var(flag_ident)
 
-	if stmt.data.defer_.defer_fn_mode {
+	if stmt.data.defer.defer_fn_mode {
 		// a `defer(fn)` cleanup belongs to the function frame, which is frame 0 - it goes in
 		// at the end of that frame, and every frame after it starts one entry later
 		at := if dw.frame_starts.len > 1 {
@@ -374,19 +375,19 @@ fn (dw &DeferWalker) register_defer(code_ast &ast.Ast, stmt ast.Stmt, out []ast.
 		}
 		dw.entries.insert(at, DeferEntry{
 			flag: flag_ident
-			body: stmt.data.defer_.stmt_body
+			body: stmt.data.defer.stmt_body
 		})
 		dw.shift_frame_starts()
 		dw.fn_preamble << dw.make_flag_decl(code_ast, flag_ident, stmt.pos)
 	} else {
 		dw.entries << DeferEntry{
 			flag: flag_ident
-			body: stmt.data.defer_.stmt_body
+			body: stmt.data.defer.stmt_body
 		}
 		out << dw.make_flag_decl(code_ast, flag_ident, stmt.pos)
 	}
 	out << dw.make_flag_set_true(code_ast, flag_ident, stmt.pos)
-	if stmt.data.defer_.uses_returned {
+	if stmt.data.defer.uses_returned {
 		dw.declare_returned_var(code_ast, stmt.pos)
 	}
 }
@@ -453,7 +454,7 @@ fn (dw &DeferWalker) register_counted_defer(code_ast &ast.Ast, stmt ast.Stmt, fl
 	int_tid := dw.cat.types_reg.add_primitive(.int)
 	dw.cat.upsert_var(dw.fn_scope_id, flag_ident, int_tid) or { panic('(${@code.file}:${@code.line}) ${err.msg()}') }
 	dw.fn_preamble << ast_decl_typed(code_ast, flag_ident, ast_literal(code_ast, .integer, '0', pos), int_tid, dw.fn_scope_id, pos)
-	body_scope := dw.stmt_scope_id(code_ast, stmt.data.defer_.stmt_body)
+	body_scope := dw.stmt_scope_id(code_ast, stmt.data.defer.stmt_body)
 	site_scope := body_scope.all_before_last('.')
 	for _, capture in captures {
 		run_values_tid := dw.cat.types_reg.add_array(capture.tid)
@@ -489,12 +490,12 @@ fn (dw &DeferWalker) register_counted_defer(code_ast &ast.Ast, stmt ast.Stmt, fl
 	}
 	dw.entries.insert(at, DeferEntry{
 		flag:             flag_ident
-		body:             stmt.data.defer_.stmt_body
+		body:             stmt.data.defer.stmt_body
 		is_flag_counting: true
 		captures:         captures
 	})
 	dw.shift_frame_starts()
-	if stmt.data.defer_.uses_returned {
+	if stmt.data.defer.uses_returned {
 		dw.declare_returned_var(code_ast, pos)
 	}
 }
@@ -684,12 +685,12 @@ fn (dw &DeferWalker) rewrite_branch(code_ast &ast.Ast, branch_stmt_id ast.StmtId
 }
 
 fn (dw &DeferWalker) rewrite_if_expr(code_ast &ast.Ast, expr ast.Expr) {
-	dw.rewrite_branch(code_ast, expr.data.if_.body)
-	for _, elseif in expr.data.if_.elseif {
+	dw.rewrite_branch(code_ast, expr.data.if.body)
+	for _, elseif in expr.data.if.elseif {
 		dw.rewrite_branch(code_ast, elseif.body)
 	}
-	if expr.data.if_.else_id != ast.c_nothing {
-		dw.rewrite_branch(code_ast, expr.data.if_.else_id)
+	if expr.data.if.else_id != ast.c_nothing {
+		dw.rewrite_branch(code_ast, expr.data.if.else_id)
 	}
 }
 
@@ -769,7 +770,7 @@ fn (dw &DeferWalker) make_cleanup(code_ast &ast.Ast, entry DeferEntry, pos w.Pos
 		kind: .for_stmt
 		pos:  pos
 		data: ast.StmtData{
-			for_: ast.ForData{
+			for: ast.ForData{
 				cond:      cond
 				stmt_body: loop_block
 				style:     .while
@@ -808,7 +809,7 @@ fn (dw &DeferWalker) make_capture_update(code_ast &ast.Ast, entry DeferEntry, po
 		kind: .for_stmt
 		pos:  pos
 		data: ast.StmtData{
-			for_: ast.ForData{
+			for: ast.ForData{
 				cond:      cond
 				stmt_body: loop_block
 				style:     .while
@@ -823,7 +824,7 @@ fn (dw &DeferWalker) make_cleanup_if(code_ast &ast.Ast, flag_ident string, body_
 		kind: .if_expr
 		pos:  pos
 		data: ast.ExprData{
-			if_: ast.IfExprData{
+			if: ast.IfExprData{
 				is_expr:    false
 				match_expr: ast.c_nothing
 				cond:       cond

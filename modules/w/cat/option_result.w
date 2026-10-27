@@ -79,7 +79,7 @@ fn (c &Cat) setup_option_result_scopes(code_ast &ast.Ast) {
 			continue
 		}
 		if expr.kind == .if_expr {
-			if expr.data.if_.unwrap_ident != '' {
+			if expr.data.if.unwrap_ident != '' {
 				c.bind_if_unwrap(code_ast, expr)
 			}
 		}
@@ -116,14 +116,14 @@ fn (c &Cat) bind_or_block_err(code_ast &ast.Ast, or_block_id ast.StmtId) {
 }
 
 fn (c &Cat) bind_if_unwrap(code_ast &ast.Ast, if_expr ast.Expr) {
-	if if_expr.data.if_.unwrap_ident == '' || if_expr.data.if_.unwrap_ident == w.c_ignore_ident {
+	if if_expr.data.if.unwrap_ident == '' || if_expr.data.if.unwrap_ident == w.c_ignore_ident {
 		return
 	}
-	body := code_ast.stmt(if_expr.data.if_.body)
+	body := code_ast.stmt(if_expr.data.if.body)
 	if body.kind != .block {
 		return
 	}
-	cond := code_ast.expr(if_expr.data.if_.cond)
+	cond := code_ast.expr(if_expr.data.if.cond)
 	if cond.kind != .call {
 		return
 	}
@@ -133,18 +133,18 @@ fn (c &Cat) bind_if_unwrap(code_ast &ast.Ast, if_expr ast.Expr) {
 	}
 	ort := c.call_option_result(code_ast, cond) or { return }
 	value_type := c.types_reg.unwrap_option_result(ort)
-	r := c.facts.find_in_scope(if_expr.data.if_.unwrap_ident, body_scope_id)
+	r := c.facts.find_in_scope(if_expr.data.if.unwrap_ident, body_scope_id)
 	if r.found() {
 		existing := c.facts.object_at(r.si, r.oi)
 		if existing.tid > 0 && c.types_reg.ident(existing.tid) == c.types_reg.ident(value_type) {
 			return
 		}
 	}
-	c.upsert_var(body_scope_id, if_expr.data.if_.unwrap_ident, value_type) or {
-		code_ast.errors << w.make_error(.cat, 'could not bind unwrap variable `${if_expr.data.if_.unwrap_ident}`: ${err.msg()}',
+	c.upsert_var(body_scope_id, if_expr.data.if.unwrap_ident, value_type) or {
+		code_ast.errors << w.make_error(.cat, 'could not bind unwrap variable `${if_expr.data.if.unwrap_ident}`: ${err.msg()}',
 			pos:     if_expr.pos
 			details: w.Details{
-				text: '`${if_expr.data.if_.unwrap_ident}` is already declared in this `if` block'
+				text: '`${if_expr.data.if.unwrap_ident}` is already declared in this `if` block'
 			}
 		)
 	}
@@ -165,7 +165,7 @@ fn (c &Cat) rewrite_option_result_returns(code_ast &ast.Ast) {
 		if expr.kind != .fn_expr {
 			continue
 		}
-		rt := expr.data.fn_.return_tid
+		rt := code_ast.fn_data(expr).return_tid
 		if rt <= 0 {
 			continue
 		}
@@ -173,7 +173,7 @@ fn (c &Cat) rewrite_option_result_returns(code_ast &ast.Ast) {
 		if kind != .option && kind != .result {
 			continue
 		}
-		c.mark_passthrough_return_stmt(code_ast, expr.data.fn_.body, rt)
+		c.mark_passthrough_return_stmt(code_ast, code_ast.fn_data(expr).body, rt)
 	}
 }
 
@@ -197,14 +197,14 @@ fn (c &Cat) mark_passthrough_return_stmt(code_ast &ast.Ast, sid ast.StmtId, ret_
 		return
 	}
 	if stmt.kind == .for_stmt {
-		c.mark_passthrough_return_stmt(code_ast, stmt.data.for_.init, ret_type)
-		c.mark_passthrough_return_stmt(code_ast, stmt.data.for_.stmt_body, ret_type)
-		c.mark_passthrough_return_expr(code_ast, stmt.data.for_.cond, ret_type)
-		c.mark_passthrough_return_expr(code_ast, stmt.data.for_.incr, ret_type)
+		c.mark_passthrough_return_stmt(code_ast, stmt.data.for.init, ret_type)
+		c.mark_passthrough_return_stmt(code_ast, stmt.data.for.stmt_body, ret_type)
+		c.mark_passthrough_return_expr(code_ast, stmt.data.for.cond, ret_type)
+		c.mark_passthrough_return_expr(code_ast, stmt.data.for.incr, ret_type)
 		return
 	}
 	if stmt.kind == .defer_stmt || stmt.kind == .context_push {
-		c.mark_passthrough_return_stmt(code_ast, stmt.data.defer_.stmt_body, ret_type)
+		c.mark_passthrough_return_stmt(code_ast, stmt.data.defer.stmt_body, ret_type)
 		return
 	}
 	if stmt.kind == .expr_stmt {
@@ -222,11 +222,11 @@ fn (c &Cat) mark_passthrough_return_expr(code_ast &ast.Ast, eid ast.ExprId, ret_
 	}
 	expr := code_ast.expr(eid)
 	if expr.kind == .if_expr {
-		c.mark_passthrough_return_stmt(code_ast, expr.data.if_.body, ret_type)
-		for _, el in expr.data.if_.elseif {
+		c.mark_passthrough_return_stmt(code_ast, expr.data.if.body, ret_type)
+		for _, el in expr.data.if.elseif {
 			c.mark_passthrough_return_stmt(code_ast, el.body, ret_type)
 		}
-		c.mark_passthrough_return_stmt(code_ast, expr.data.if_.else_id, ret_type)
+		c.mark_passthrough_return_stmt(code_ast, expr.data.if.else_id, ret_type)
 		return
 	}
 	if expr.kind == .assign {
@@ -244,13 +244,13 @@ fn move_return_into_if_else_branches(code_ast &ast.Ast, sid ast.StmtId, stmt ast
 	if expr.kind != .if_expr {
 		return false
 	}
-	expr.data.if_.is_expr = false
+	expr.data.if.is_expr = false
 	code_ast.set_expr(eid, expr)
-	return_branch_value(code_ast, expr.data.if_.body)
-	for _, el in expr.data.if_.elseif {
+	return_branch_value(code_ast, expr.data.if.body)
+	for _, el in expr.data.if.elseif {
 		return_branch_value(code_ast, el.body)
 	}
-	return_branch_value(code_ast, expr.data.if_.else_id)
+	return_branch_value(code_ast, expr.data.if.else_id)
 	code_ast.set_stmt(sid, ast.Stmt{
 		kind: .expr_stmt
 		pos:  stmt.pos
@@ -374,19 +374,19 @@ fn (c &Cat) check_option_result(code_ast &ast.Ast) {
 			}
 			continue
 		}
-		if expr.kind != .if_expr || expr.data.if_.unwrap_ident == '' {
+		if expr.kind != .if_expr || expr.data.if.unwrap_ident == '' {
 			continue
 		}
-		cond := code_ast.expr(expr.data.if_.cond)
+		cond := code_ast.expr(expr.data.if.cond)
 		needs_option_error := true
 		if cond.kind == .call {
 			ort := c.call_option_result(code_ast, cond) or { 0 }
 			if ort > 0 {
-				handled[expr.data.if_.cond] = true
+				handled[expr.data.if.cond] = true
 				needs_option_error = false
 				// `if x := <call> { }` unwraps an option (`?`) only, results/errors must always be handled explicitly in W
 				if c.types_reg.kind_of(ort) != .option {
-					code_ast.errors << w.make_error(.cat, '`if ${expr.data.if_.unwrap_ident} := <call> { }` can only be used with an option (`?`)',
+					code_ast.errors << w.make_error(.cat, '`if ${expr.data.if.unwrap_ident} := <call> { }` can only be used with an option (`?`)',
 						pos:     expr.pos
 						details: w.Details{
 							text: 'a result (`!`) must be handled with `or { }` or propagated with `!`'
@@ -409,7 +409,7 @@ fn (c &Cat) check_option_result(code_ast &ast.Ast) {
 			}
 		}
 		if needs_option_error {
-			code_ast.errors << w.make_error(.cat, '`if ${expr.data.if_.unwrap_ident} := <expr> { }` requires a call returning an option (`?`)',
+			code_ast.errors << w.make_error(.cat, '`if ${expr.data.if.unwrap_ident} := <expr> { }` requires a call returning an option (`?`)',
 				pos: expr.pos
 			)
 		}
@@ -465,14 +465,14 @@ fn (c &Cat) check_option_result_stmt(code_ast &ast.Ast, sid ast.StmtId, ret_type
 		return
 	}
 	if stmt.kind == .for_stmt {
-		c.check_option_result_stmt(code_ast, stmt.data.for_.init, ret_type, handled)
-		c.check_option_result_stmt(code_ast, stmt.data.for_.stmt_body, ret_type, handled)
-		c.check_option_result_expr(code_ast, stmt.data.for_.cond, ret_type, handled)
-		c.check_option_result_expr(code_ast, stmt.data.for_.incr, ret_type, handled)
+		c.check_option_result_stmt(code_ast, stmt.data.for.init, ret_type, handled)
+		c.check_option_result_stmt(code_ast, stmt.data.for.stmt_body, ret_type, handled)
+		c.check_option_result_expr(code_ast, stmt.data.for.cond, ret_type, handled)
+		c.check_option_result_expr(code_ast, stmt.data.for.incr, ret_type, handled)
 		return
 	}
 	if stmt.kind == .defer_stmt || stmt.kind == .context_push {
-		c.check_option_result_stmt(code_ast, stmt.data.defer_.stmt_body, ret_type, handled)
+		c.check_option_result_stmt(code_ast, stmt.data.defer.stmt_body, ret_type, handled)
 		return
 	}
 	if stmt.kind == .expr_stmt || stmt.kind == .print_stmt {
@@ -504,16 +504,16 @@ fn (c &Cat) check_option_result_expr(code_ast &ast.Ast, eid ast.ExprId, ret_type
 		return
 	}
 	if expr.kind == .fn_expr {
-		c.check_option_result_stmt(code_ast, expr.data.fn_.body, expr.data.fn_.return_tid, handled)
+		c.check_option_result_stmt(code_ast, code_ast.fn_data(expr).body, code_ast.fn_data(expr).return_tid, handled)
 		return
 	}
 	if expr.kind == .if_expr {
-		c.check_option_result_expr(code_ast, expr.data.if_.cond, ret_type, handled)
-		c.check_option_result_stmt(code_ast, expr.data.if_.body, ret_type, handled)
-		for _, el in expr.data.if_.elseif {
+		c.check_option_result_expr(code_ast, expr.data.if.cond, ret_type, handled)
+		c.check_option_result_stmt(code_ast, expr.data.if.body, ret_type, handled)
+		for _, el in expr.data.if.elseif {
 			c.check_option_result_stmt(code_ast, el.body, ret_type, handled)
 		}
-		c.check_option_result_stmt(code_ast, expr.data.if_.else_id, ret_type, handled)
+		c.check_option_result_stmt(code_ast, expr.data.if.else_id, ret_type, handled)
 		return
 	}
 	if expr.kind == .infix || expr.kind == .assign {

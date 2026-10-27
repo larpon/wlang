@@ -42,18 +42,18 @@ fn (c &Cat) extract_poly_type(code_ast &ast.Ast, stmt_id ast.StmtId, ident strin
 	orig_stmt := code_ast.stmt(stmt_id)
 	if orig_stmt.kind == .struct_decl {
 		copied := t_ast.stmt(decl_id)
-		fields := copied.data.struct_decl.struct_fields.clone(t_ast.allocator)
+		fields := t_ast.struct_decl_data(copied).struct_fields.clone(t_ast.allocator)
 		for j := 0; j < fields.len; j++ {
 			f := fields[j]
-			f.tid = c.remap_len_exprs(orig_stmt.data.struct_decl.struct_fields[j].tid, code_ast, t_ast)
+			f.tid = c.remap_len_exprs(code_ast.struct_decl_data(orig_stmt).struct_fields[j].tid, code_ast, t_ast)
 			fields[j] = f
 		}
-		copied.data.struct_decl.struct_fields = fields
+		t_ast.struct_decl_data(copied).struct_fields = fields
 		t_ast.set_stmt(decl_id, copied)
 	}
 	// the views are into `t_ast`, the template's own tree (the declaration in `code_ast` is deleted below)
 	decl := t_ast.stmt(decl_id)
-	own_poly_params := if is_enum { decl.data.enum_decl.poly_params } else { decl.data.struct_decl.poly_params }
+	own_poly_params := if is_enum { t_ast.enum_decl_data(decl).poly_params } else { t_ast.struct_decl_data(decl).poly_params }
 	poly_type := &PolyType{
 		ident:       ident
 		scope_id:    scope_id
@@ -281,7 +281,7 @@ fn (c &Cat) bake_rewrite_stmt_types(code_ast &ast.Ast, id ast.StmtId) !bool {
 		}
 		.struct_decl {
 			any_changed := false
-			for _, f in st.data.struct_decl.struct_fields {
+			for _, f in code_ast.struct_decl_data(st).struct_fields {
 				// NOTE: port: the field's `TypeRec` is baked in place, the field keeps its tid
 				if c.bake_has_poly_arg_ref(code_ast, f.tid) && !c.bake_type_or_defer(code_ast, f.tid, f.pos, key)! {
 					any_changed = true
@@ -313,13 +313,13 @@ fn (c &Cat) bake_rewrite_expr_types(code_ast &ast.Ast, id ast.ExprId) !bool {
 		.fn_expr {
 			// NOTE: port: the `TypeRec`s are baked in place, the params keep their tids
 			any_changed := false
-			for _, prm in e.data.fn_.params {
+			for _, prm in code_ast.fn_data(e).params {
 				if c.bake_has_poly_arg_ref(code_ast, prm.tid) && !c.bake_type_or_defer(code_ast, prm.tid, e.pos, key)! {
 					any_changed = true
 				}
 			}
-			if c.bake_has_poly_arg_ref(code_ast, e.data.fn_.return_tid)
-				&& !c.bake_type_or_defer(code_ast, e.data.fn_.return_tid, e.pos, key)! {
+			if c.bake_has_poly_arg_ref(code_ast, code_ast.fn_data(e).return_tid)
+				&& !c.bake_type_or_defer(code_ast, code_ast.fn_data(e).return_tid, e.pos, key)! {
 				any_changed = true
 			}
 			return any_changed
@@ -673,10 +673,10 @@ fn (c &Cat) bake_instantiate_poly_type_in(code_ast &ast.Ast, agg &PolyType, mang
 	c.facts.stats.add(stats_stmt(code_ast, code_ast.stmt(new_id)))
 	st := code_ast.stmt(new_id)
 	if st.kind == .struct_decl {
-		st.data.struct_decl.ident = mangled
-		st.data.struct_decl.poly_params = []ast.PolyParamDecl{@allocator: code_ast.allocator}
-		new_fields := []ast.StructField{cap: st.data.struct_decl.struct_fields.len, @allocator: code_ast.allocator}
-		for _, f in st.data.struct_decl.struct_fields {
+		code_ast.struct_decl_data(st).ident = mangled
+		code_ast.struct_decl_data(st).poly_params = []ast.PolyParamDecl{@allocator: code_ast.allocator}
+		new_fields := []ast.StructField{cap: code_ast.struct_decl_data(st).struct_fields.len, @allocator: code_ast.allocator}
+		for _, f in code_ast.struct_decl_data(st).struct_fields {
 			valued := c.bake_subst_value_type(f.tid, binds, agg.src)
 			substituted := c.subst_poly_tid(code_ast, valued, binds)
 			ftid := c.bake_type_instance(code_ast, substituted, f.pos, agg.scope_id)!
@@ -689,14 +689,14 @@ fn (c &Cat) bake_instantiate_poly_type_in(code_ast &ast.Ast, agg &PolyType, mang
 				attributes: f.attributes
 			}
 		}
-		st.data.struct_decl.struct_fields = new_fields
+		code_ast.struct_decl_data(st).struct_fields = new_fields
 		code_ast.set_stmt(new_id, st)
 		c.bake_register_struct_type_object(agg.scope_id, mangled, agg.is_union, new_fields)
 	} else if st.kind == .enum_decl {
-		st.data.enum_decl.ident = mangled
-		st.data.enum_decl.poly_params = []ast.PolyParamDecl{@allocator: code_ast.allocator}
+		code_ast.enum_decl_data(st).ident = mangled
+		code_ast.enum_decl_data(st).poly_params = []ast.PolyParamDecl{@allocator: code_ast.allocator}
 		code_ast.set_stmt(new_id, st)
-		c.bake_register_enum_type_object(code_ast, agg.scope_id, mangled, st.data.enum_decl.as_prim, st.data.enum_decl.enum_fields)
+		c.bake_register_enum_type_object(code_ast, agg.scope_id, mangled, code_ast.enum_decl_data(st).as_prim, code_ast.enum_decl_data(st).enum_fields)
 	} else {
 		return error('(${@code.file}:${@code.line}) unexpected polymorphic type declaration kind'@error)
 	}

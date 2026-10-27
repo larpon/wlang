@@ -144,7 +144,7 @@ fn (c &Cat) rewrite_index_or_expr(code_ast &ast.Ast, id ast.ExprId, idx ast.Expr
 		kind: .if_expr
 		pos:  pos
 		data: ast.ExprData{
-			if_: ast.IfExprData{
+			if: ast.IfExprData{
 				is_expr: true
 				cond:    cond
 				body:    body

@@ -124,12 +124,12 @@ fn main() {
 	fun := code_ast.make_expr(ast.Expr{
 		kind: .fn_expr
 		data: ast.ExprData{
-			fn_: ast.FnExprData{value: 'add', params: params}
+			fn: code_ast.add_fn_data(ast.FnExprData{value: 'add', params: params})
 		}
 	})
 	fe := code_ast.expr(fun)
-	assert fe.data.fn_.params.len == 2
-	assert fe.data.fn_.params[1].ident == 'b'
+	assert code_ast.fn_data(fe).params.len == 2
+	assert code_ast.fn_data(fe).params[1].ident == 'b'
 
 	// errors
 	assert !code_ast.has_errors()

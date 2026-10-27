@@ -38,15 +38,15 @@ fn compile_w_source(src string, a mem.Allocator) !code.CompileRetRes {
 // fn_fqn returns the full scope ident of the fn declaration `st` of `kind`, or `none` if it is the other kind.
 fn fn_fqn(r &code.CompileRetRes, st ast.Stmt, fe ast.Expr, kind DeclKind) ?string {
 	if kind == .function {
-		if fe.data.fn_.is_method {
+		if r.code_ast.fn_data(fe).is_method {
 			return none
 		}
 		return '${st.data.decl.scope_id}.${st.data.decl.ident}'@temp
 	}
-	if !fe.data.fn_.is_method {
+	if !r.code_ast.fn_data(fe).is_method {
 		return none
 	}
-	return ast.fn_scope_id(r.types_reg, fe)
+	return ast.fn_scope_id(r.types_reg, r.code_ast.fn_data(fe))
 }
 
 // body_has_decl returns `true` if the program body declares the fn or method `fqn`.
@@ -81,7 +81,7 @@ fn module_has_struct(r &code.CompileRetRes, ident string) bool {
 	for _, mod in r.facts.modules {
 		for _, sid in mod.code_ast.body {
 			st := mod.code_ast.stmt(sid)
-			if st.kind == .struct_decl && st.data.struct_decl.ident == ident {
+			if st.kind == .struct_decl && mod.code_ast.struct_decl_data(st).ident == ident {
 				return true
 			}
 		}

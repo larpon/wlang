@@ -28,21 +28,21 @@ pub enum StmtKind {
 	mark // see `MarkKind`, e.g. `.deleted`
 }
 
-// StmtData is the tagged-union payload of a `Stmt`; `Stmt.kind` selects the live member.
+// StmtData is the tagged-union data of a `Stmt`; `Stmt.kind` selects the live member.
 pub union StmtData {
 	es          ExprStmtData // assert_stmt, expr_stmt, return_stmt
 	print       PrintData // print_stmt
 	block       BlockData // block
 	decl        DeclData // decl
-	for_        ForData // for_stmt
+	for         ForData // for_stmt
 	scoperef    ScopeRefData // break_stmt, continue_stmt
-	struct_decl StructDeclData // struct_decl
-	enum_decl   EnumDeclData // enum_decl
+	struct_decl StructDeclDataId // struct_decl, `Ast.struct_decl_data`
+	enum_decl   EnumDeclDataId // enum_decl, `Ast.enum_decl_data`
 	alias_decl  AliasDeclData // alias_decl
 	ct          ComptimeStmtData // comptime_stmt
 	cblock      CBlockData // c_block
-	import_     ImportData // import_stmt
-	defer_      DeferData // context_push, defer_stmt
+	import      ImportData // import_stmt
+	defer       DeferData // context_push, defer_stmt
 	mark        StmtMarkData // mark
 }
 
@@ -94,31 +94,31 @@ pub fn (a &Ast) stmt_lookup_ident(sid StmtId, ident string, cfg LookupIdentConfi
 		return a.expr_lookup_ident(s.data.decl.value, ident, cfg)
 	}
 	if s.kind == .for_stmt {
-		found := a.stmt_lookup_ident(s.data.for_.init, ident, cfg)
+		found := a.stmt_lookup_ident(s.data.for.init, ident, cfg)
 		if found != c_nothing {
 			return found
 		}
-		for _, pid in s.data.for_.prelude {
+		for _, pid in s.data.for.prelude {
 			pfound := a.stmt_lookup_ident(pid, ident, cfg)
 			if pfound != c_nothing {
 				return pfound
 			}
 		}
-		cond_found := a.expr_lookup_ident(s.data.for_.cond, ident, cfg)
+		cond_found := a.expr_lookup_ident(s.data.for.cond, ident, cfg)
 		if cond_found != c_nothing {
 			return cond_found
 		}
-		incr_found := a.expr_lookup_ident(s.data.for_.incr, ident, cfg)
+		incr_found := a.expr_lookup_ident(s.data.for.incr, ident, cfg)
 		if incr_found != c_nothing {
 			return incr_found
 		}
-		return a.stmt_lookup_ident(s.data.for_.stmt_body, ident, cfg)
+		return a.stmt_lookup_ident(s.data.for.stmt_body, ident, cfg)
 	}
 	if s.kind == .return_stmt {
 		return a.expr_lookup_ident(s.data.es.expr, ident, cfg)
 	}
 	if s.kind == .defer_stmt || s.kind == .context_push {
-		return a.stmt_lookup_ident(s.data.defer_.stmt_body, ident, cfg)
+		return a.stmt_lookup_ident(s.data.defer.stmt_body, ident, cfg)
 	}
 	return c_nothing
 }
@@ -176,7 +176,7 @@ fn (a &Ast) write_stmt_scope_string(b &strings.Builder, ts &types.Types, id Stmt
 		}
 		.decl {
 			value := a.expr(s.data.decl.value)
-			if value.kind == .fn_expr && !value.data.fn_.is_anonymous {
+			if value.kind == .fn_expr && !a.fn_data(value).is_anonymous {
 				// `fn a() {}`
 				a.write_expr_scope_string(b, ts, s.data.decl.value)
 			} else {
@@ -200,9 +200,9 @@ fn (a &Ast) write_stmt_scope_string(b &strings.Builder, ts &types.Types, id Stmt
 		}
 		.struct_decl {
 			b.write_string('TODO ')
-			b.write_string(if s.data.struct_decl.is_union { w.c_keyword_union_ident } else { w.c_keyword_struct_ident })
+			b.write_string(if a.struct_decl_data(s).is_union { w.c_keyword_union_ident } else { w.c_keyword_struct_ident })
 			b.write_string(' ')
-			b.write_string(s.data.struct_decl.ident)
+			b.write_string(a.struct_decl_data(s).ident)
 		}
 		.enum_decl {
 			b.write_string('TODO EnumDeclStmt')
@@ -234,26 +234,26 @@ fn (a &Ast) write_stmt_scope_string(b &strings.Builder, ts &types.Types, id Stmt
 		}
 		.import_stmt {
 			b.write_string('\$import ')
-			src := s.data.import_.source_string(a.allocator)
+			src := s.data.import.source_string(a.allocator)
 			b.write_string(src)
-			if s.data.import_.is_file_path {
+			if s.data.import.is_file_path {
 				a.allocator.free(src.str)
 			}
 			b.write_string(' as ')
-			b.write_string(s.data.import_.alias_name)
+			b.write_string(s.data.import.alias_name)
 		}
 		.context_push {
 			b.write_string('push_context { ')
-			a.write_stmt_scope_string(b, ts, s.data.defer_.stmt_body)
+			a.write_stmt_scope_string(b, ts, s.data.defer.stmt_body)
 			b.write_string(' }')
 		}
 		.defer_stmt {
-			b.write_string(if s.data.defer_.defer_fn_mode {
+			b.write_string(if s.data.defer.defer_fn_mode {
 				'defer(fn) { '
 			} else {
 				'defer { '
 			})
-			a.write_stmt_scope_string(b, ts, s.data.defer_.stmt_body)
+			a.write_stmt_scope_string(b, ts, s.data.defer.stmt_body)
 			b.write_string(' }')
 		}
 		.mark {
@@ -266,7 +266,7 @@ fn (a &Ast) write_stmt_scope_string(b &strings.Builder, ts &types.Types, id Stmt
 
 // write_for_scope_string writes the scope string of `for` statement `s` to `b`.
 fn (a &Ast) write_for_scope_string(b &strings.Builder, ts &types.Types, s Stmt) {
-	f := s.data.for_
+	f := s.data.for
 	match f.style {
 		.for_in_range {
 			b.write_string('for ')
@@ -451,7 +451,7 @@ pub struct StructDeclData {
 }
 
 // NOTE: port: the host's `UnionOrStructDeclStmt.type()` returns it by value, the port registers it in `ts`
-pub fn struct_decl_type(ts &types.Types, sds StructDeclData) types.TypeId {
+pub fn struct_decl_type(ts &types.Types, sds &StructDeclData) types.TypeId {
 	fields := []types.TypeField{cap: sds.struct_fields.len, @allocator: ts.allocator}
 	for _, field in sds.struct_fields {
 		fields << types.TypeField{

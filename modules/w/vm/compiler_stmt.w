@@ -35,7 +35,7 @@ pub fn (c &Compiler) stmt(id ast.StmtId) {
 			// Assignments should be stack-neutral (set ops pop their value); skip the pop to avoid leaks.
 			// IfExpr in statement position (is_expr == false) is already stack-neutral.
 			if expr.kind == .assign {} else if expr.kind == .if_expr {
-				if expr.data.if_.is_expr {
+				if expr.data.if.is_expr {
 					c.emit_op(.pop)
 				}
 			} else {
@@ -133,7 +133,7 @@ pub fn (c &Compiler) decl_stmt(stmt ast.Stmt) {
 
 	// FFI function declarations `fn X(...) $foreign lib` does not produce a closure
 	if value_expr.kind == .fn_expr {
-		if value_expr.data.fn_.foreign_lib != '' {
+		if c.ast.fn_data(value_expr).foreign_lib != '' {
 			return
 		}
 	}
@@ -144,8 +144,8 @@ pub fn (c &Compiler) decl_stmt(stmt ast.Stmt) {
 	}
 
 	// NOTE: methods and module fns are keyed by full scope id to allow fn, methods in program/module scopes to coexist
-	symbol_ident := if value_expr.kind == .fn_expr && (value_expr.data.fn_.is_method || c.ast.kind == .module) {
-		ast.fn_scope_id(c.types_reg(), value_expr)
+	symbol_ident := if value_expr.kind == .fn_expr && (c.ast.fn_data(value_expr).is_method || c.ast.kind == .module) {
+		ast.fn_scope_id(c.types_reg(), c.ast.fn_data(value_expr))
 	} else {
 		stmt.data.decl.ident
 	}
@@ -196,13 +196,13 @@ pub fn (c &Compiler) decl_stmt(stmt ast.Stmt) {
 }
 
 pub fn (c &Compiler) union_or_struct_decl_stmt(stmt ast.Stmt) {
-	scope := if stmt.data.struct_decl.is_union { Scope.union } else { Scope.struct }
-	c.define_var(stmt.data.struct_decl.ident, scope: scope, has_scope: true, is_const: true)
+	scope := if c.ast.struct_decl_data(stmt).is_union { Scope.union } else { Scope.struct }
+	c.define_var(c.ast.struct_decl_data(stmt).ident, scope: scope, has_scope: true, is_const: true)
 	// NOTE: field names are not symbols
 }
 
 pub fn (c &Compiler) enum_decl_stmt(stmt ast.Stmt) {
-	c.define_var(stmt.data.enum_decl.ident, scope: .enum, has_scope: true, is_const: true)
+	c.define_var(c.ast.enum_decl_data(stmt).ident, scope: .enum, has_scope: true, is_const: true)
 }
 
 pub fn (c &Compiler) alias_decl_stmt(stmt ast.Stmt) {
@@ -212,7 +212,7 @@ pub fn (c &Compiler) alias_decl_stmt(stmt ast.Stmt) {
 pub fn (c &Compiler) context_push_stmt(stmt ast.Stmt) {
 	save_offset := c.alloc_frame_data_for(c.context_type_id())
 	c.emit_op_u32(.context_push, save_offset)
-	c.stmt(stmt.data.defer_.stmt_body)
+	c.stmt(stmt.data.defer.stmt_body)
 	c.emit_op_u32(.context_pop, save_offset)
 }
 
@@ -262,9 +262,9 @@ pub fn (c &Compiler) for_stmt(stmt ast.Stmt) {
 		// Find any placeholder instructions (which will be .loop_end in the bytecode) and replace them with real jumps.
 		// These are typically emitted by `break` statements.
 		c.patch_ends(.loop_end, patch_from)
-		c.patch_label_jumps(stmt.data.for_.label, false, c.code_end())
+		c.patch_label_jumps(stmt.data.for.label, false, c.code_end())
 	}
-	match stmt.data.for_.style {
+	match stmt.data.for.style {
 		.for {
 			c.for_stmt_classic(stmt)
 		}
@@ -283,20 +283,20 @@ pub fn (c &Compiler) for_stmt(stmt ast.Stmt) {
 }
 
 fn (c &Compiler) for_stmt_in_range(stmt ast.Stmt) {
-	if stmt.data.for_.cond == ast.c_nothing {
+	if stmt.data.for.cond == ast.c_nothing {
 		c.error('(${@code.file}:${@code.line}) for in range missing start expression'@error, pos: stmt.pos)
 		return
 	}
-	start := stmt.data.for_.cond
+	start := stmt.data.for.cond
 
-	if stmt.data.for_.incr == ast.c_nothing {
+	if stmt.data.for.incr == ast.c_nothing {
 		c.error('(${@code.file}:${@code.line}) for in range missing end expression'@error, pos: stmt.pos)
 		return
 	}
-	end := stmt.data.for_.incr
+	end := stmt.data.for.incr
 
 	c.expr(start)
-	symbol := c.define_var(stmt.data.for_.ident, is_const: false)
+	symbol := c.define_var(stmt.data.for.ident, is_const: false)
 	if symbol.scope == .global {
 		c.emit_op_short(.set_global, u16(symbol.index))
 	} else {
@@ -305,7 +305,7 @@ fn (c &Compiler) for_stmt_in_range(stmt ast.Stmt) {
 
 	loop_start_pos := c.code_end()
 
-	for _, prelude_stmt in stmt.data.for_.prelude {
+	for _, prelude_stmt in stmt.data.for.prelude {
 		c.stmt(prelude_stmt)
 	}
 
@@ -317,9 +317,9 @@ fn (c &Compiler) for_stmt_in_range(stmt ast.Stmt) {
 	c.emit_op(.pop) // eat condition bool
 
 	continues_from := c.continues.len
-	c.stmt(stmt.data.for_.stmt_body)
+	c.stmt(stmt.data.for.stmt_body)
 	c.patch_jumps_to(c.continues, continues_from, c.code_end())
-	c.patch_label_jumps(stmt.data.for_.label, true, c.code_end())
+	c.patch_label_jumps(stmt.data.for.label, true, c.code_end())
 
 	// increment n = n + 1
 	c.load_symbol(symbol)
@@ -342,13 +342,13 @@ fn (c &Compiler) for_stmt_in_range(stmt ast.Stmt) {
 fn (c &Compiler) for_stmt_while(stmt ast.Stmt) {
 	loop_start_pos := c.code_end()
 
-	for _, prelude_stmt in stmt.data.for_.prelude {
+	for _, prelude_stmt in stmt.data.for.prelude {
 		c.stmt(prelude_stmt)
 	}
 
 	exit_jump := -1
-	if stmt.data.for_.cond != ast.c_nothing {
-		c.expr(stmt.data.for_.cond) // initializer or while-condition
+	if stmt.data.for.cond != ast.c_nothing {
+		c.expr(stmt.data.for.cond) // initializer or while-condition
 		// if c.is_last_op(.pop) {
 		// 	c.remove_last_op()
 		// }
@@ -361,9 +361,9 @@ fn (c &Compiler) for_stmt_while(stmt ast.Stmt) {
 		return
 	}
 	continues_from := c.continues.len
-	c.stmt(stmt.data.for_.stmt_body)
+	c.stmt(stmt.data.for.stmt_body)
 	c.patch_jumps_to(c.continues, continues_from, c.code_end())
-	c.patch_label_jumps(stmt.data.for_.label, true, c.code_end())
+	c.patch_label_jumps(stmt.data.for.label, true, c.code_end())
 
 	c.emit_loop(loop_start_pos)
 
@@ -373,35 +373,35 @@ fn (c &Compiler) for_stmt_while(stmt ast.Stmt) {
 
 fn (c &Compiler) for_stmt_classic(stmt ast.Stmt) {
 	// initializer
-	if stmt.data.for_.init != ast.c_nothing {
-		c.stmt(stmt.data.for_.init)
+	if stmt.data.for.init != ast.c_nothing {
+		c.stmt(stmt.data.for.init)
 	}
 
 	loop_start_pos := c.code_end()
 
-	for _, prelude_stmt in stmt.data.for_.prelude {
+	for _, prelude_stmt in stmt.data.for.prelude {
 		c.stmt(prelude_stmt)
 	}
 
 	// for exit / condition
 	exit_jump := -1
-	if stmt.data.for_.cond != ast.c_nothing {
-		c.expr(stmt.data.for_.cond)
+	if stmt.data.for.cond != ast.c_nothing {
+		c.expr(stmt.data.for.cond)
 		// Jump out of the loop if the condition is false.
 		exit_jump = c.emit_jump(.jump_if_false)
 		c.emit_op(.pop) // eat condition result left on the stack.
 	}
 
 	continues_from := c.continues.len
-	c.stmt(stmt.data.for_.stmt_body)
+	c.stmt(stmt.data.for.stmt_body)
 	c.patch_jumps_to(c.continues, continues_from, c.code_end())
-	c.patch_label_jumps(stmt.data.for_.label, true, c.code_end())
+	c.patch_label_jumps(stmt.data.for.label, true, c.code_end())
 
 	// increment
-	if stmt.data.for_.incr != ast.c_nothing {
-		c.expr(stmt.data.for_.incr)
+	if stmt.data.for.incr != ast.c_nothing {
+		c.expr(stmt.data.for.incr)
 		// Assignments should be stack neutral
-		if c.ast.expr(stmt.data.for_.incr).kind != .assign {
+		if c.ast.expr(stmt.data.for.incr).kind != .assign {
 			c.emit_op(.pop) // eat increment result left on the stack.
 		}
 	}

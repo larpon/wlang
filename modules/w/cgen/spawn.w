@@ -141,21 +141,21 @@ fn (g &Gen) spawn_target(e ast.Expr) ?SpawnTarget {
 	ret_type := c_ty_void
 	key := g.spawn_callee_key(e)
 	if key != '' {
-		fe := g.find_fn(key) or { return none }
+		fe := g.find_fn_data(key) or { return none }
 		c_name = g.unique_fn_c_name(key)
-		if fe.data.fn_.return_tid != types.c_tid_nothing {
-			ret_type = g.c_type(fe.data.fn_.return_tid)
+		if fe.return_tid != types.c_tid_nothing {
+			ret_type = g.c_type(fe.return_tid)
 		}
 		for i, _ in e.data.call.exprs {
-			if i >= fe.data.fn_.params.len {
+			if i >= fe.params.len {
 				wtypes << types.c_tid_nothing
 				by_ref << false
 				continue
 			}
-			p := fe.data.fn_.params[i]
+			p := fe.params[i]
 			wtypes << p.tid
 			// NOTE: foreign fns and variadics take the type as declared
-			by_ref << (fe.data.fn_.foreign_lib == '' && !p.is_variadic && g.passes_by_ref(p.tid))
+			by_ref << (fe.foreign_lib == '' && !p.is_variadic && g.passes_by_ref(p.tid))
 		}
 	} else {
 		ft := ts.unwrap_alias(g.resolve_type(g.infer(e.data.call.left)))

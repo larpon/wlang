@@ -57,12 +57,12 @@ fn raw_has_single_quote(raw string) bool {
 }
 
 // inter_part returns literal part `i` of `e` (prioritizing `raw` if available).
-fn (f &Fmt) inter_part(e Expr, i int) string {
-	if i < e.data.sinter.raws.len {
-		return e.data.sinter.raws[i]
+fn (f &Fmt) inter_part(sd &StringInterData, i int) string {
+	if i < sd.raws.len {
+		return sd.raws[i]
 	}
-	d := if int(e.data.sinter.delim.len) > 0 { e.data.sinter.delim.str[0] } else { u8(`'`) }
-	value := if i < e.data.sinter.strs.len { e.data.sinter.strs[i] } else { '' }
+	d := if int(sd.delim.len) > 0 { sd.delim.str[0] } else { u8(`'`) }
+	value := if i < sd.strs.len { sd.strs[i] } else { '' }
 	return f.escape_string_value(value, d)
 }
 
@@ -308,11 +308,11 @@ fn (f &Fmt) stmt_start_index(a &Ast, id StmtId) int {
 	stmt := a.stmt(id)
 	has_attributes := false
 	if stmt.kind == .struct_decl {
-		has_attributes = !stmt.data.struct_decl.attributes.is_empty()
+		has_attributes = !a.struct_decl_data(stmt).attributes.is_empty()
 	} else if stmt.kind == .decl {
 		value := a.expr(stmt.data.decl.value)
 		if value.kind == .fn_expr {
-			has_attributes = !value.data.fn_.attributes.is_empty()
+			has_attributes = !a.fn_data(value).attributes.is_empty()
 		}
 	}
 	if has_attributes {
@@ -329,8 +329,8 @@ fn (f &Fmt) stmt_start_index(a &Ast, id StmtId) int {
 	}
 	is_pub := match stmt.kind {
 		.decl { stmt.data.decl.is_pub }
-		.struct_decl { stmt.data.struct_decl.is_pub }
-		.enum_decl { stmt.data.enum_decl.is_pub }
+		.struct_decl { a.struct_decl_data(stmt).is_pub }
+		.enum_decl { a.enum_decl_data(stmt).is_pub }
 		.alias_decl { stmt.data.alias_decl.is_pub }
 		else { false }
 	}
@@ -345,19 +345,19 @@ fn (f &Fmt) stmt_end_line(a &Ast, id StmtId) int {
 	end := stmt.pos.index + stmt.pos.len
 	if stmt.kind == .decl {
 		value := a.expr(stmt.data.decl.value)
-		if value.kind == .fn_expr && value.data.fn_.foreign_lib == '' {
-			end = f.block_end(a, value.data.fn_.body, end)
+		if value.kind == .fn_expr && a.fn_data(value).foreign_lib == '' {
+			end = f.block_end(a, a.fn_data(value).body, end)
 		}
 	} else if stmt.kind == .for_stmt {
-		end = f.block_end(a, stmt.data.for_.stmt_body, end)
+		end = f.block_end(a, stmt.data.for.stmt_body, end)
 	} else if stmt.kind == .expr_stmt {
 		expr := a.expr(stmt.data.es.expr)
 		if expr.kind == .if_expr {
-			block := expr.data.if_.body
-			if expr.data.if_.else_id != c_nothing {
-				block = expr.data.if_.else_id
-			} else if expr.data.if_.elseif.len > 0 {
-				block = expr.data.if_.elseif[expr.data.if_.elseif.len - 1].body
+			block := expr.data.if.body
+			if expr.data.if.else_id != c_nothing {
+				block = expr.data.if.else_id
+			} else if expr.data.if.elseif.len > 0 {
+				block = expr.data.if.elseif[expr.data.if.elseif.len - 1].body
 			}
 			end = f.block_end(a, block, end)
 		}
@@ -728,7 +728,7 @@ fn (f &Fmt) quoted_end(start int) int {
 // for_header returns the `for ...` part (without the body block) for a `ForStmt`.
 fn (f &Fmt) for_header(a &Ast, stmt Stmt) string {
 	al := f.allocator
-	fd := stmt.data.for_
+	fd := stmt.data.for
 	match fd.style {
 		.for_in_range {
 			return 'for ${fd.ident} in ${f.expr(a, fd.cond)}..${f.expr(a, fd.incr)}'@(al)
@@ -913,7 +913,7 @@ fn is_block_decl(a &Ast, stmt Stmt) bool {
 		return false
 	}
 	value := a.expr(stmt.data.decl.value)
-	return value.kind == .fn_expr && value.data.fn_.foreign_lib == ''
+	return value.kind == .fn_expr && a.fn_data(value).foreign_lib == ''
 }
 
 // print_kind_name returns the builtin a `PrintStmt` calls.
@@ -1019,8 +1019,8 @@ pub fn (f &Fmt) walk(a &Ast, id StmtId) string {
 		}
 		.for_stmt {
 			header := f.for_header(a, stmt)
-			label := if stmt.data.for_.label != '' { '${stmt.data.for_.label}: '@(al) } else { '' }
-			sb.write_string('${indents}${label}${header} ${f.braced_body(a, stmt.data.for_.stmt_body, indents)}\n'@(al))
+			label := if stmt.data.for.label != '' { '${stmt.data.for.label}: '@(al) } else { '' }
+			sb.write_string('${indents}${label}${header} ${f.braced_body(a, stmt.data.for.stmt_body, indents)}\n'@(al))
 		}
 		.expr_stmt {
 			f.col = int(indents.len)
@@ -1043,7 +1043,7 @@ pub fn (f &Fmt) walk(a &Ast, id StmtId) string {
 			sb.write_string('${indents}continue${label}${f.trailing(stmt.pos.line)}\n'@(al))
 		}
 		.struct_decl {
-			sd := stmt.data.struct_decl
+			sd := a.struct_decl_data(stmt)
 			fields := strings.new_builder(128, al)
 			f.indent++
 			indents = f.indents()
@@ -1098,7 +1098,7 @@ pub fn (f &Fmt) walk(a &Ast, id StmtId) string {
 			sb.write_string('${attr}${indents}${pub_str}${keyword} ${sd.ident}${tps} ${open_close}${f.trailing(closing_line)}\n'@(al))
 		}
 		.enum_decl {
-			ed := stmt.data.enum_decl
+			ed := a.enum_decl_data(stmt)
 			fields := strings.new_builder(128, al)
 			f.indent++
 			indents = f.indents()
@@ -1179,20 +1179,20 @@ pub fn (f &Fmt) walk(a &Ast, id StmtId) string {
 			}
 		}
 		.import_stmt {
-			src := stmt.data.import_.source_string(al)
+			src := stmt.data.import.source_string(al)
 			// `$import x.y` alias applies to the last segment so `as y` is redundant
-			if src.all_after_last('.', al) == stmt.data.import_.alias_name {
+			if src.all_after_last('.', al) == stmt.data.import.alias_name {
 				sb.write_string('${indents}\$import ${src}${f.trailing(stmt.pos.line)}\n'@(al))
 			} else {
-				sb.write_string('${indents}\$import ${src} as ${stmt.data.import_.alias_name}${f.trailing(stmt.pos.line)}\n'@(al))
+				sb.write_string('${indents}\$import ${src} as ${stmt.data.import.alias_name}${f.trailing(stmt.pos.line)}\n'@(al))
 			}
 		}
 		.context_push {
-			sb.write_string('${indents}push_context ${f.walk(a, stmt.data.defer_.stmt_body).trim_left(' \t', al)}'@(al))
+			sb.write_string('${indents}push_context ${f.walk(a, stmt.data.defer.stmt_body).trim_left(' \t', al)}'@(al))
 		}
 		.defer_stmt {
-			mode_suffix := if stmt.data.defer_.defer_fn_mode { '(fn)' } else { '' }
-			sb.write_string('${indents}defer${mode_suffix} ${f.walk(a, stmt.data.defer_.stmt_body).trim_left(' \t', al)}'@(al))
+			mode_suffix := if stmt.data.defer.defer_fn_mode { '(fn)' } else { '' }
+			sb.write_string('${indents}defer${mode_suffix} ${f.walk(a, stmt.data.defer.stmt_body).trim_left(' \t', al)}'@(al))
 		}
 		.mark {
 			if stmt.data.mark.mark_kind != .deleted {
@@ -1206,7 +1206,7 @@ pub fn (f &Fmt) walk(a &Ast, id StmtId) string {
 // comptime_if formats `e` as a `$if` / `$else $if` / `$else`.
 fn (f &Fmt) comptime_if(a &Ast, e Expr) string {
 	al := f.allocator
-	ie := e.data.if_
+	ie := e.data.if
 	cond_str := if ie.unwrap_ident != '' {
 		'${ie.unwrap_ident} := ${f.expr(a, ie.cond)}'@(al)
 	} else {
@@ -1397,12 +1397,12 @@ pub fn (f &Fmt) expr(a &Ast, id ExprId) string {
 			}
 		}
 		.string_inter {
-			si := e.data.sinter
-			s := '${si.delim}${f.inter_part(e, 0)}'@(al)
+			si := a.sinter_data(e)
+			s := '${si.delim}${f.inter_part(a.sinter_data(e), 0)}'@(al)
 			for i, expr_id in si.exprs {
 				fmt_spec := if i < si.fmts.len { si.fmts[i] } else { '' }
 				colon := if fmt_spec != '' { ':${fmt_spec}'@(al) } else { '' }
-				s = '${s}\${${f.expr(a, expr_id)}${colon}}${f.inter_part(e, i + 1)}'@(al)
+				s = '${s}\${${f.expr(a, expr_id)}${colon}}${f.inter_part(a.sinter_data(e), i + 1)}'@(al)
 			}
 			s = '${s}${si.delim}'@(al)
 			// postfix `@`
@@ -1537,7 +1537,7 @@ pub fn (f &Fmt) expr(a &Ast, id ExprId) string {
 // chan_expr formats `chan T{cap: <n>}`, `<-ch`, `ch <- x` and `select { ... }`.
 fn (f &Fmt) chan_expr(a &Ast, e Expr) string {
 	al := f.allocator
-	ce := e.data.chan_
+	ce := e.data.chan
 	or_str := if ce.or_block != c_nothing {
 		f.or_str(a, ce.or_block)
 	} else if ce.propagate {
@@ -1845,7 +1845,7 @@ fn (f &Fmt) call(a &Ast, e Expr) string {
 // fn_expr formats a fn, the `FnExpr` arm of the host's `expr`.
 fn (f &Fmt) fn_expr(a &Ast, e Expr) string {
 	al := f.allocator
-	fe := e.data.fn_
+	fe := a.fn_data(e)
 	receiver := ''
 	if fe.is_method && fe.params.len > 0 {
 		recv := fe.params[0]
@@ -1959,7 +1959,7 @@ fn (f &Fmt) fn_expr(a &Ast, e Expr) string {
 // if_expr formats an `if` / `match`, the `IfExpr` arm of the host's `expr`.
 fn (f &Fmt) if_expr(a &Ast, e Expr) string {
 	al := f.allocator
-	ie := e.data.if_
+	ie := e.data.if
 	indents := f.indents()
 	sb := strings.new_builder(128, al)
 	if ie.match_expr != c_nothing {

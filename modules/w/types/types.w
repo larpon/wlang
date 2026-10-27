@@ -201,16 +201,16 @@ pub struct ParamRec {
 	is_variadic bool
 }
 
-// The `TypeData` payload variants below. Each carries only the fields its `kind`
+// The `TypeData` variants below. Each carries only the fields its `kind`
 // needs; `TypeRec.kind` selects the live member. `refs` is common to every kind
 // (any type can be a reference) so it stays on `TypeRec`.
 
-// PrimData is the `primitive` payload.
+// PrimData is the data of a `primitive`.
 pub struct PrimData {
 	prim Prim
 }
 
-// NamedData is the tref/deferred/poly_param payload: a name and its definition scope.
+// NamedData is the data of a tref/deferred/poly_param: a name and its definition scope.
 pub struct NamedData {
 	ident             string
 	scope_id          string
@@ -218,13 +218,13 @@ pub struct NamedData {
 	has_module_prefix bool
 }
 
-// PolyValueData is the poly_value payload: a `.<4, int>` compile-time value argument.
+// PolyValueData is the data of a poly_value: a `.<4, int>` compile-time value argument.
 pub struct PolyValueData {
 	value int
 	expr  u32 // ast ExprId, 0 = literal `value`
 }
 
-// StructData is the struct_type/union_type payload.
+// StructData is the data of a struct_type/union_type.
 pub struct StructData {
 	ident      string
 	scope_id   string
@@ -232,7 +232,7 @@ pub struct StructData {
 	is_foreign bool // `@[foreign]` C type
 }
 
-// EnumData is the enum_type payload.
+// EnumData is the data of an enum_type.
 pub struct EnumData {
 	ident       string
 	scope_id    string
@@ -240,31 +240,31 @@ pub struct EnumData {
 	as_prim     Prim = .int // backing primitive
 }
 
-// AliasData is the alias_type payload: the alias name and its target TypeId.
+// AliasData is the data of an alias_type: the alias name and its target TypeId.
 pub struct AliasData {
 	ident      string
 	value_type TypeId
 }
 
-// WrapData is the array/option/result payload: one wrapped value TypeId.
+// WrapData is the data of an array/option/result: one wrapped value TypeId.
 pub struct WrapData {
 	value_type TypeId
 }
 
-// FixedArrayData is the fixed_array payload.
+// FixedArrayData is the data of a fixed_array.
 pub struct FixedArrayData {
 	value_type TypeId
 	len        int // -1 = unresolved
 	len_expr   u32 // ast ExprId of the length expression
 }
 
-// MapData is the map_type payload.
+// MapData is the data of a map_type.
 pub struct MapData {
 	key_type   TypeId
 	value_type TypeId
 }
 
-// FnData is the fn_type payload.
+// FnData is the data of a fn_type.
 pub struct FnData {
 	params      []ParamRec
 	return_type TypeId // 0 = none ("void")
@@ -272,7 +272,7 @@ pub struct FnData {
 	foreign     Foreign
 }
 
-// FFIData is the ffi_lib payload.
+// FFIData is the data of an ffi_lib.
 pub struct FFIData {
 	ident    string
 	ffi_user bool // `true` = user-supplied path library
@@ -287,13 +287,13 @@ pub struct Foreign {
 	is_system bool // `true` for `$system_library` bindings
 }
 
-// ErrData is the err payload: the error message (carried in `ident`).
+// ErrData is the data of an err: the error message (carried in `ident`).
 pub struct ErrData {
 	ident string
 }
 
-// TypeData is the tagged-union payload of a `TypeRec`; `TypeRec.kind` selects the
-// live member. Kinds with no payload (nil/void/string/rune) leave it defaulted.
+// TypeData is the tagged-union data of a `TypeRec`; `TypeRec.kind` selects the
+// live member. Kinds with no data (nil/void/string/rune) leave it defaulted.
 pub union TypeData {
 	prim  PrimData // primitive
 	named NamedData // tref, deferred, poly_param
@@ -310,7 +310,7 @@ pub union TypeData {
 }
 
 // TypeRec is one type record: a `kind` tag, the common `&` depth `refs`, and a
-// `TypeData` union payload selected by `kind`.
+// `TypeData` union data selected by `kind`.
 pub struct TypeRec {
 	kind TypeKind
 	refs int // `&` depth: `T` = 0, `&T` = 1, ...
@@ -325,7 +325,7 @@ pub struct Types {
 	// interned scalar records: `add_primitive`/`with_refs` are called per inference and per
 	// executed cast, and appending a fresh record every time balloons the registry
 	prim_tids      [256]TypeId // `<prim>` with `&` depth 0..3, indexed `prim * 4 + refs` (0 = unset)
-	small_tids     [96]TypeId // payload-free kinds with `&` depth 0..3, indexed `kind * 4 + refs`
+	small_tids     [96]TypeId // data-free kinds with `&` depth 0..3, indexed `kind * 4 + refs`
 	// the other kinds' `with_refs` variants, key `id * 4 + refs`; `set` clears it, a variant
 	// copies the record it was made from
 	ref_tids       #[int]TypeId
@@ -482,7 +482,7 @@ pub fn (ts &Types) get(id TypeId) TypeRec {
 	return ts.recs[id]
 }
 
-// rec_ref returns a reference to the record for `id`, valid until the next record is added.
+// rec_ref returns a reference to the record for `id`.
 fn (ts &Types) rec_ref(id TypeId) &TypeRec {
 	if id < 0 || id >= ts.recs.len {
 		panic('Types.rec_ref: TypeId out of range id=${id} len=${ts.recs.len}')
@@ -1143,7 +1143,7 @@ pub fn (ts &Types) bare_ident(id TypeId) string {
 	if rec.kind == .ffi_lib {
 		return ts.intern('ffi_lib(${rec.data.ffi.ident})'@(ts.base_allocator))
 	}
-	// The named kinds each carry their name in their own payload variant.
+	// The named kinds each carry their name in their own data variant.
 	if rec.kind == .tref || rec.kind == .deferred {
 		return rec.data.named.ident
 	}

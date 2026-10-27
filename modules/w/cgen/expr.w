@@ -57,7 +57,7 @@ fn (g &Gen) gen_expr(id ast.ExprId) string {
 			g.gen_fixed_array_init(e)
 		}
 		.fn_expr {
-			g.unique_fn_c_name(ast.fn_scope_id(g.types_reg, e))
+			g.unique_fn_c_name(ast.fn_scope_id(g.types_reg, g.a.fn_data(e)))
 		}
 		.comptime_expr {
 			g.gen_comptime_expr(e)
@@ -356,7 +356,7 @@ fn (g &Gen) str_method_key(id ast.ExprId) ?string {
 fn (g &Gen) stringify(id ast.ExprId) string {
 	al := g.allocator
 	if key := g.str_method_key(id) {
-		if fe := g.find_fn(key) {
+		if fe := g.find_fn_data(key) {
 			recv := g.coerce_arg(id, g.effective_param_type(fe, 0))
 			return '${g.unique_fn_c_name(key)}(${c_ctx_var}, ${recv}, ${c_ctx_var}->${c_field(w.c_allocator_field, al)})'@(al)
 		}
@@ -442,10 +442,9 @@ fn (g &Gen) gen_prefix(e ast.Expr) string {
 		enum_t := ts.unwrap_alias(t)
 		if ts.kind_of(enum_t) == .enum_type && ts.get(enum_t).refs == 0 {
 			erec := ts.get(enum_t)
-			decl := g.enum_decl_in(erec.data.en.ident, erec.data.en.scope_id) or {
+			ed := g.enum_decl_in(erec.data.en.ident, erec.data.en.scope_id) or {
 				panic('(${@code.file}:${@code.line}) no declaration of enum "${erec.data.en.ident}" in "${erec.data.en.scope_id}"')
 			}
-			ed := decl.data.enum_decl
 			if ed.enum_fields.len == 0 {
 				panic('(${@code.file}:${@code.line}) enum "${ed.ident}" has no fields to allocate with `&`')
 			}
@@ -692,8 +691,8 @@ fn (g &Gen) gen_type_default(t_in types.TypeId) string {
 				saved := g.ai
 				g.set_ai(found.ai)
 				parts := strings.new_builder(64, al)
-				decl := g.a.stmt(found.sid)
-				for i, f in decl.data.struct_decl.struct_fields {
+				sd := g.a.struct_decl_data(g.a.stmt(found.sid))
+				for i, f in sd.struct_fields {
 					v := if f.default_id != ast.c_nothing {
 						g.gen_expr(f.default_id)
 					} else {
@@ -705,7 +704,7 @@ fn (g &Gen) gen_type_default(t_in types.TypeId) string {
 					parts.write_string('.${c_field(f.ident, al)} = ${v}')
 				}
 				g.set_ai(saved)
-				if decl.data.struct_decl.struct_fields.len == 0 {
+				if sd.struct_fields.len == 0 {
 					return '((${g.clash_safe_c_name(brec.data.st.ident, base)}){0})'@(al)
 				}
 				return '((${g.clash_safe_c_name(brec.data.st.ident, base)}){ ${parts.clone(al)} })'@(al)
@@ -737,8 +736,8 @@ fn (g &Gen) find_struct_or_union_type(ident string, t types.TypeId) ?FindStructO
 		g.set_ai(i)
 		for _, sid in ai.body {
 			stmt := g.a.stmt(sid)
-			if stmt.kind == .struct_decl && stmt.data.struct_decl.ident == ident {
-				if name_clashes && stmt.data.struct_decl.scope_id != want_scope {
+			if stmt.kind == .struct_decl && g.a.struct_decl_data(stmt).ident == ident {
+				if name_clashes && g.a.struct_decl_data(stmt).scope_id != want_scope {
 					continue
 				}
 				return FindStructOrUnionTypeRetRes{
@@ -794,7 +793,7 @@ fn (g &Gen) gen_struct_init(e ast.Expr) string {
 
 fn (g &Gen) gen_if_expr(e ast.Expr) string {
 	al := g.allocator
-	ie := e.data.if_
+	ie := e.data.if
 	// Ternary form for simple `if cond { a } else { b }` expressions
 	if ie.match_expr == ast.c_nothing && ie.unwrap_ident == '' && ie.elseif.len == 0 && ie.else_id != ast.c_nothing {
 		if a := g.single_block_expr(ie.body) {
@@ -861,7 +860,7 @@ fn (g &Gen) expr_has_or_unwrap(id ast.ExprId) bool {
 			return g.expr_has_or_unwrap(e.data.ident.left)
 		}
 		.string_inter {
-			for _, x in e.data.sinter.exprs {
+			for _, x in g.a.sinter_data(e).exprs {
 				if g.expr_has_or_unwrap(x) {
 					return true
 				}
@@ -901,15 +900,15 @@ fn (g &Gen) last_block_expr(body_id ast.StmtId) ?ast.ExprId {
 }
 
 fn (g &Gen) infer_if_result(e ast.Expr) types.TypeId {
-	if t := g.branch_result_type(e.data.if_.body) {
+	if t := g.branch_result_type(e.data.if.body) {
 		return t
 	}
-	for _, elif in e.data.if_.elseif {
+	for _, elif in e.data.if.elseif {
 		if t := g.branch_result_type(elif.body) {
 			return t
 		}
 	}
-	if t := g.branch_result_type(e.data.if_.else_id) {
+	if t := g.branch_result_type(e.data.if.else_id) {
 		return t
 	}
 	return g.types_reg.tid_unknown()
@@ -1002,8 +1001,8 @@ fn (g &Gen) check_member_call_field(e ast.Expr) {
 fn (g &Gen) emit_resolved_call(key string, arg_ids []ast.ExprId) string {
 	al := g.allocator
 	ts := g.types_reg
-	fe := g.find_fn(key) or { return '0 /* unresolved fn ${key} */'@(al) }
-	f := fe.data.fn_
+	fe := g.find_fn_data(key) or { return '0 /* unresolved fn ${key} */'@(al) }
+	f := fe
 	name := g.unique_fn_c_name(key)
 	cast := ''
 	from_header := false
@@ -1113,11 +1112,11 @@ fn (g &Gen) is_addressable_arg(arg ast.ExprId) bool {
 
 fn (g &Gen) foreign_symbol(ident string, scope_id string) ?string {
 	key := g.resolve_fn_key(ident, scope_id) or { return none }
-	fe := g.find_fn(key) or { return none }
-	if fe.data.fn_.foreign_lib == '' {
+	fe := g.find_fn_data(key) or { return none }
+	if fe.foreign_lib == '' {
 		return none
 	}
-	return if fe.data.fn_.foreign_symbol != '' { fe.data.fn_.foreign_symbol } else { fe.data.fn_.value }
+	return if fe.foreign_symbol != '' { fe.foreign_symbol } else { fe.value }
 }
 
 fn (g &Gen) member_call_key(id ast.ExprId, e ast.Expr) ?string {
@@ -1294,9 +1293,11 @@ fn (g &Gen) find_type_scope(ident string) string {
 	return w.c_global_ident
 }
 
-fn (g &Gen) find_fn(key string) ?ast.Expr {
+// find_fn_data returns the data of fn `key`, from the tree that declares it.
+fn (g &Gen) find_fn_data(key string) ?&ast.FnExprData {
 	if fd := g.fn_defs[key] {
-		return g.all_asts[fd.ai].expr(fd.fe)
+		a := g.all_asts[fd.ai]
+		return a.fn_data(a.expr(fd.fe))
 	}
 	return none
 }

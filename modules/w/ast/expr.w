@@ -33,10 +33,10 @@ pub enum ExprKind {
 	chan_expr // `chan T{}`, `<-ch`, `ch <- x`, `select { ... }` (`.fmt` parser mode only)
 }
 
-// ExprData is the tagged-union payload of an `Expr`; `Expr.kind` selects the live member.
+// ExprData is the tagged-union data of an `Expr`; `Expr.kind` selects the live member.
 pub union ExprData {
 	lit        BasicLitData // basic_lit
-	sinter     StringInterData // string_inter
+	sinter     SinterDataId // string_inter, `Ast.sinter_data`
 	struct_ini StructInitData // struct_init
 	array_ini  ArrayInitData // array_init
 	map_ini    MapInitData // map_init
@@ -46,13 +46,13 @@ pub union ExprData {
 	call       CallData // call
 	index      IndexData // index
 	group      GroupData // group, cast_expr
-	fn_        FnExprData // fn_expr
+	fn         FnDataId // fn_expr, `Ast.fn_data`
 	ct         ComptimeExprData // comptime_expr
 	ct_const   ComptimeConstData // comptime_const
-	if_        IfExprData // if_expr
+	if         IfExprData // if_expr
 	mark       MarkData // mark
 	err        ErrorData // error_expr
-	chan_      ChanData // chan_expr
+	chan       ChanData // chan_expr
 }
 
 pub struct Expr {
@@ -160,13 +160,13 @@ pub fn (a &Ast) expr_lookup_ident(id ExprId, ident string, cfg LookupIdentConfig
 		return c_nothing
 	}
 	if e.kind == .string_inter {
-		for _, expr_id in e.data.sinter.exprs {
+		for _, expr_id in a.sinter_data(e).exprs {
 			found := a.expr_lookup_ident(expr_id, ident, cfg)
 			if found != c_nothing {
 				return found
 			}
 		}
-		return a.expr_lookup_ident(e.data.sinter.at_expr, ident, cfg)
+		return a.expr_lookup_ident(a.sinter_data(e).at_expr, ident, cfg)
 	}
 	if e.kind == .infix || e.kind == .assign {
 		found := a.expr_lookup_ident(e.data.infix.left, ident, cfg)
@@ -209,10 +209,10 @@ pub fn (a &Ast) expr_lookup_ident(id ExprId, ident string, cfg LookupIdentConfig
 		return a.expr_lookup_ident(e.data.group.left, ident, cfg)
 	}
 	if e.kind == .fn_expr {
-		if !cfg.ignore_decls && e.data.fn_.value == ident {
+		if !cfg.ignore_decls && a.fn_data(e).value == ident {
 			return id
 		}
-		return a.stmt_lookup_ident(e.data.fn_.body, ident, cfg)
+		return a.stmt_lookup_ident(a.fn_data(e).body, ident, cfg)
 	}
 	if e.kind == .struct_init {
 		for _, kv in e.data.struct_ini.kvs {
@@ -246,15 +246,15 @@ pub fn (a &Ast) expr_lookup_ident(id ExprId, ident string, cfg LookupIdentConfig
 		return c_nothing
 	}
 	if e.kind == .if_expr {
-		found := a.expr_lookup_ident(e.data.if_.cond, ident, cfg)
+		found := a.expr_lookup_ident(e.data.if.cond, ident, cfg)
 		if found != c_nothing {
 			return found
 		}
-		bfound := a.stmt_lookup_ident(e.data.if_.body, ident, cfg)
+		bfound := a.stmt_lookup_ident(e.data.if.body, ident, cfg)
 		if bfound != c_nothing {
 			return bfound
 		}
-		for _, ei in e.data.if_.elseif {
+		for _, ei in e.data.if.elseif {
 			cfound := a.expr_lookup_ident(ei.cond, ident, cfg)
 			if cfound != c_nothing {
 				return cfound
@@ -264,7 +264,7 @@ pub fn (a &Ast) expr_lookup_ident(id ExprId, ident string, cfg LookupIdentConfig
 				return ebfound
 			}
 		}
-		return a.stmt_lookup_ident(e.data.if_.else_id, ident, cfg)
+		return a.stmt_lookup_ident(e.data.if.else_id, ident, cfg)
 	}
 	if e.kind == .comptime_expr {
 		return a.expr_lookup_ident(e.data.ct.left, ident, cfg)
@@ -310,19 +310,19 @@ fn (a &Ast) write_expr_scope_string(b &strings.Builder, ts &types.Types, id Expr
 			}
 		}
 		.string_inter {
-			b.write_string(e.data.sinter.delim)
-			if e.data.sinter.strs.len > 0 {
-				b.write_string(e.data.sinter.strs[0])
+			b.write_string(a.sinter_data(e).delim)
+			if a.sinter_data(e).strs.len > 0 {
+				b.write_string(a.sinter_data(e).strs[0])
 			}
-			for i, expr_id in e.data.sinter.exprs {
+			for i, expr_id in a.sinter_data(e).exprs {
 				b.write_string('\${')
 				a.write_expr_scope_string(b, ts, expr_id)
 				b.write_string('}')
-				if i + 1 < e.data.sinter.strs.len {
-					b.write_string(e.data.sinter.strs[i + 1])
+				if i + 1 < a.sinter_data(e).strs.len {
+					b.write_string(a.sinter_data(e).strs[i + 1])
 				}
 			}
-			b.write_string(e.data.sinter.delim)
+			b.write_string(a.sinter_data(e).delim)
 		}
 		.struct_init {
 			b.write_string(e.data.struct_ini.value)
@@ -408,7 +408,7 @@ fn (a &Ast) write_expr_scope_string(b &strings.Builder, ts &types.Types, id Expr
 			b.write_string(')')
 		}
 		.fn_expr {
-			f := e.data.fn_
+			f := a.fn_data(e)
 			b.write_string('fn')
 			if f.is_method {
 				b.write_string(' (')
@@ -486,42 +486,42 @@ fn (a &Ast) write_expr_scope_string(b &strings.Builder, ts &types.Types, id Expr
 			b.write_string(')')
 		}
 		.if_expr {
-			if e.data.if_.match_expr != c_nothing {
+			if e.data.if.match_expr != c_nothing {
 				b.write_string('match (')
-				a.write_expr_scope_string(b, ts, e.data.if_.match_expr)
+				a.write_expr_scope_string(b, ts, e.data.if.match_expr)
 				b.write_string(') { ')
-				a.write_expr_scope_string(b, ts, e.data.if_.cond)
+				a.write_expr_scope_string(b, ts, e.data.if.cond)
 				b.write_string(' { ')
-				a.write_stmt_scope_string(b, ts, e.data.if_.body)
+				a.write_stmt_scope_string(b, ts, e.data.if.body)
 				b.write_string(' } ')
-				for _, elif in e.data.if_.elseif {
+				for _, elif in e.data.if.elseif {
 					a.write_expr_scope_string(b, ts, elif.cond)
 					b.write_string(' { ')
 					a.write_stmt_scope_string(b, ts, elif.body)
 					b.write_string(' } ')
 				}
-				if e.data.if_.else_id != c_nothing {
+				if e.data.if.else_id != c_nothing {
 					b.write_string('else { ')
-					a.write_stmt_scope_string(b, ts, e.data.if_.else_id)
+					a.write_stmt_scope_string(b, ts, e.data.if.else_id)
 					b.write_string(' }')
 				}
 				b.write_string('}')
 			} else {
 				b.write_string('if (')
-				a.write_expr_scope_string(b, ts, e.data.if_.cond)
+				a.write_expr_scope_string(b, ts, e.data.if.cond)
 				b.write_string(') { ')
-				a.write_stmt_scope_string(b, ts, e.data.if_.body)
+				a.write_stmt_scope_string(b, ts, e.data.if.body)
 				b.write_string(' } ')
-				for _, elif in e.data.if_.elseif {
+				for _, elif in e.data.if.elseif {
 					b.write_string('else if (')
 					a.write_expr_scope_string(b, ts, elif.cond)
 					b.write_string(') { ')
 					a.write_stmt_scope_string(b, ts, elif.body)
 					b.write_string(' } ')
 				}
-				if e.data.if_.else_id != c_nothing {
+				if e.data.if.else_id != c_nothing {
 					b.write_string('else { ')
-					a.write_stmt_scope_string(b, ts, e.data.if_.else_id)
+					a.write_stmt_scope_string(b, ts, e.data.if.else_id)
 					b.write_string(' }')
 				}
 			}
@@ -839,18 +839,18 @@ pub struct FnExprData {
 // fn_scope_id returns the fn's own scope id, `<scope>.<Receiver>.<ident>` for methods. A `&`
 // primitive/void receiver keeps its `&` depth (`&u8`), like the host's `method_receiver_ident`.
 // NOTE: port: the host's `FnExpr.scope_id()` (with `scope_type_key`)
-pub fn fn_scope_id(ts &types.Types, fe Expr) string {
-	if fe.data.fn_.is_method && fe.data.fn_.params.len > 0 {
-		tid := fe.data.fn_.params[0].tid
+pub fn fn_scope_id(ts &types.Types, fd &FnExprData) string {
+	if fd.is_method && fd.params.len > 0 {
+		tid := fd.params[0].tid
 		rec := ts.get(tid)
 		recv_ident := if rec.refs > 0 && (rec.kind == .primitive || rec.kind == .void_type || rec.kind == .nil_type) {
 			ts.ident(tid)
 		} else {
 			instance_key_ident(ts, ts.with_refs(tid, 0))
 		}
-		return ts.intern('${fe.data.fn_.scope_id}.${recv_ident}.${fe.data.fn_.value}'@(ts.base_allocator))
+		return ts.intern('${fd.scope_id}.${recv_ident}.${fd.value}'@(ts.base_allocator))
 	}
-	return ts.intern('${fe.data.fn_.scope_id}.${fe.data.fn_.value}'@(ts.base_allocator))
+	return ts.intern('${fd.scope_id}.${fd.value}'@(ts.base_allocator))
 }
 
 // instance_key_ident composes `Box.<int>` from a `.<...>` instance receiver reference -
@@ -885,16 +885,16 @@ pub fn instance_key_ident(ts &types.Types, tid types.TypeId) string {
 
 // fn_expr_type returns the fn type of the fn expression `fe`.
 // NOTE: port: the host's `FnExpr.type()` returns it by value, the port registers it in `ts`
-pub fn fn_expr_type(ts &types.Types, fe Expr) types.TypeId {
-	params := []types.ParamRec{cap: fe.data.fn_.params.len, @allocator: ts.allocator}
-	for _, p in fe.data.fn_.params {
+pub fn fn_expr_type(ts &types.Types, fd &FnExprData) types.TypeId {
+	params := []types.ParamRec{cap: fd.params.len, @allocator: ts.allocator}
+	for _, p in fd.params {
 		params << types.ParamRec{
 			ident:       p.ident
 			tid:         p.tid
 			is_variadic: p.is_variadic
 		}
 	}
-	return ts.add_fn(params, fe.data.fn_.return_tid, 0)
+	return ts.add_fn(params, fd.return_tid, 0)
 }
 
 pub struct FnParam {

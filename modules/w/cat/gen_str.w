@@ -215,7 +215,7 @@ fn (c &Cat) rewrite_string_inter(code_ast &ast.Ast) {
 		if expr.kind != .string_inter {
 			continue
 		}
-		if expr.data.sinter.is_comptime {
+		if code_ast.sinter_data(expr).is_comptime {
 			if c.comptime_string_inter_to_lit(code_ast, i, expr) {
 				continue
 			}
@@ -228,8 +228,8 @@ fn (c &Cat) rewrite_string_inter(code_ast &ast.Ast) {
 		}
 		c.facts.stats.desugar.string_inter_expr--
 		did_rewrite = true
-		scope_id := if expr.data.sinter.scope_id != '' {
-			expr.data.sinter.scope_id
+		scope_id := if code_ast.sinter_data(expr).scope_id != '' {
+			code_ast.sinter_data(expr).scope_id
 		} else {
 			code_ast.scope_id
 		}
@@ -239,11 +239,11 @@ fn (c &Cat) rewrite_string_inter(code_ast &ast.Ast) {
 		// <- allocates, `__str_join_and_free` frees)
 		to_free := []int{@allocator: c.allocator}
 		pending := strings.new_builder(64, c.allocator)
-		if expr.data.sinter.strs.len > 0 {
-			pending.write_string(expr.data.sinter.strs[0])
+		if code_ast.sinter_data(expr).strs.len > 0 {
+			pending.write_string(code_ast.sinter_data(expr).strs[0])
 		}
-		for j, part_id in expr.data.sinter.exprs {
-			spec := if j < int(expr.data.sinter.fmts.len) { expr.data.sinter.fmts[j] } else { '' }
+		for j, part_id in code_ast.sinter_data(expr).exprs {
+			spec := if j < int(code_ast.sinter_data(expr).fmts.len) { code_ast.sinter_data(expr).fmts[j] } else { '' }
 			if spec != '' {
 				if pending.len > 0 {
 					parts << ast_literal(code_ast, .string, pending.clone(code_ast.allocator), expr.pos)
@@ -275,8 +275,8 @@ fn (c &Cat) rewrite_string_inter(code_ast &ast.Ast) {
 					}
 				}
 			}
-			if j + 1 < int(expr.data.sinter.strs.len) {
-				pending.write_string(expr.data.sinter.strs[j + 1])
+			if j + 1 < int(code_ast.sinter_data(expr).strs.len) {
+				pending.write_string(code_ast.sinter_data(expr).strs[j + 1])
 			}
 		}
 		if pending.len > 0 || parts.len == 0 {
@@ -284,10 +284,10 @@ fn (c &Cat) rewrite_string_inter(code_ast &ast.Ast) {
 		}
 		pending.free()
 		// `@(<allocator>)` use joins to ensure the allocation is via `<allocator>`
-		acc := if parts.len == 1 && expr.data.sinter.at_expr == ast.c_nothing {
+		acc := if parts.len == 1 && code_ast.sinter_data(expr).at_expr == ast.c_nothing {
 			parts[0]
 		} else {
-			c.make_str_join(code_ast, parts, to_free, expr.data.sinter.at_expr, scope_id, expr.pos)
+			c.make_str_join(code_ast, parts, to_free, code_ast.sinter_data(expr).at_expr, scope_id, expr.pos)
 		}
 		if acc != i {
 			code_ast.set_expr(i, code_ast.expr(acc))
@@ -419,10 +419,10 @@ fn (c &Cat) comptime_resolve_string_inter(code_ast &ast.Ast, sil ast.Expr) ?stri
 	defer {
 		const_strs.free()
 	}
-	text := if sil.data.sinter.strs.len > 0 { sil.data.sinter.strs[0] } else { '' }
+	text := if code_ast.sinter_data(sil).strs.len > 0 { code_ast.sinter_data(sil).strs[0] } else { '' }
 	owned := false
-	for j, part_id in sil.data.sinter.exprs {
-		if j < sil.data.sinter.fmts.len && sil.data.sinter.fmts[j] != '' {
+	for j, part_id in code_ast.sinter_data(sil).exprs {
+		if j < code_ast.sinter_data(sil).fmts.len && code_ast.sinter_data(sil).fmts[j] != '' {
 			if owned {
 				c.allocator.free(text.str)
 			}
@@ -434,7 +434,7 @@ fn (c &Cat) comptime_resolve_string_inter(code_ast &ast.Ast, sil ast.Expr) ?stri
 			}
 			return none
 		}
-		tail := if j + 1 < sil.data.sinter.strs.len { sil.data.sinter.strs[j + 1] } else { '' }
+		tail := if j + 1 < code_ast.sinter_data(sil).strs.len { code_ast.sinter_data(sil).strs[j + 1] } else { '' }
 		next := '${text}${part}${tail}'@(c.allocator)
 		if owned {
 			c.allocator.free(text.str)
@@ -461,7 +461,7 @@ fn (c &Cat) comptime_string_inter_to_lit(code_ast &ast.Ast, id ast.ExprId, sil a
 			lit: ast.BasicLitData{
 				lit_kind: .string
 				value:    text
-				delim:    sil.data.sinter.delim
+				delim:    code_ast.sinter_data(sil).delim
 			}
 		}
 	})
@@ -482,7 +482,7 @@ fn (c &Cat) comptime_marked_string_inters_to_lits(code_ast &ast.Ast) {
 	original_len := code_ast.exprs.len
 	for i := ast.ExprId(1); i < original_len; i++ {
 		expr := code_ast.exprs[i]
-		if expr.kind != .string_inter || !expr.data.sinter.is_comptime {
+		if expr.kind != .string_inter || !code_ast.sinter_data(expr).is_comptime {
 			continue
 		}
 		c.comptime_string_inter_to_lit(code_ast, i, expr)
@@ -746,12 +746,12 @@ fn (c &Cat) check_custom_str_methods_in(code_ast &ast.Ast, decl_ast &ast.Ast) {
 		if value.kind != .fn_expr {
 			continue
 		}
-		if !value.data.fn_.is_method || value.data.fn_.value != w.c_str_method {
+		if !decl_ast.fn_data(value).is_method || decl_ast.fn_data(value).value != w.c_str_method {
 			continue
 		}
 		// params[0] is the receiver and the last param must be a `mem.Allocator`.
-		np := value.data.fn_.params.len
-		ok := np >= 2 && c.types_reg.bare_ident(c.types_reg.unwrap_alias(value.data.fn_.params[np - 1].tid)) == w.c_allocator_ident
+		np := decl_ast.fn_data(value).params.len
+		ok := np >= 2 && c.types_reg.bare_ident(c.types_reg.unwrap_alias(decl_ast.fn_data(value).params[np - 1].tid)) == w.c_allocator_ident
 		if !ok {
 			c.error_type(code_ast, '(${@code.file}:${@code.line}) `str` method must take a `${w.c_mem_allocator}` as its last argument'@error,
 				pos: value.pos
@@ -759,7 +759,7 @@ fn (c &Cat) check_custom_str_methods_in(code_ast &ast.Ast, decl_ast &ast.Ast) {
 			continue
 		}
 		if np > 0 {
-			c.user_str_idents[c.types_reg.bare_ident(value.data.fn_.params[0].tid)] = true
+			c.user_str_idents[c.types_reg.bare_ident(decl_ast.fn_data(value).params[0].tid)] = true
 		}
 	}
 }
@@ -945,9 +945,9 @@ fn (c &Cat) collect_str_demanded(code_ast &ast.Ast) #[string]bool {
 	for _, sid in code_ast.body {
 		stmt := code_ast.stmt(sid)
 		if stmt.kind == .struct_decl {
-			demanded[stmt.data.struct_decl.ident] = true
+			demanded[code_ast.struct_decl_data(stmt).ident] = true
 		} else if stmt.kind == .enum_decl {
-			demanded[stmt.data.enum_decl.ident] = true
+			demanded[code_ast.enum_decl_data(stmt).ident] = true
 		}
 	}
 	c.collect_str_demand(code_ast, true, demanded)
@@ -1012,7 +1012,7 @@ fn (c &Cat) template_demands_typeinfo_str(code_ast &ast.Ast) bool {
 			continue
 		}
 		if e.kind == .string_inter {
-			for _, part in e.data.sinter.exprs {
+			for _, part in code_ast.sinter_data(e).exprs {
 				if c.is_typeof_value(code_ast, part, typeof_idents) {
 					return true
 				}
@@ -1070,8 +1070,8 @@ fn (c &Cat) collect_str_demand(code_ast &ast.Ast, with_inits bool, demanded #[st
 			continue
 		}
 		if e.kind == .string_inter {
-			for _, part in e.data.sinter.exprs {
-				c.add_str_demand(code_ast, part, e.data.sinter.scope_id, demanded)
+			for _, part in code_ast.sinter_data(e).exprs {
+				c.add_str_demand(code_ast, part, code_ast.sinter_data(e).scope_id, demanded)
 			}
 		}
 	}
@@ -1114,10 +1114,10 @@ fn (c &Cat) expand_str_demand(code_ast &ast.Ast, decl_ast &ast.Ast, scope_id str
 		if stmt.kind != .struct_decl {
 			continue
 		}
-		if stmt.data.struct_decl.ident !in demanded {
+		if decl_ast.struct_decl_data(stmt).ident !in demanded {
 			continue
 		}
-		for _, f in stmt.data.struct_decl.struct_fields {
+		for _, f in decl_ast.struct_decl_data(stmt).struct_fields {
 			if c.types_reg.is_ref(f.tid) {
 				continue
 			}
@@ -1135,13 +1135,13 @@ fn (c &Cat) module_array_str_elems(decl_ast &ast.Ast, scope_id string) []string 
 		if stmt.kind != .struct_decl {
 			continue
 		}
-		if w.is_builtin_type_ident(stmt.data.struct_decl.ident) {
+		if w.is_builtin_type_ident(decl_ast.struct_decl_data(stmt).ident) {
 			continue
 		}
-		if stmt.data.struct_decl.ident !in c.str_demanded {
+		if decl_ast.struct_decl_data(stmt).ident !in c.str_demanded {
 			continue
 		}
-		for _, f in stmt.data.struct_decl.struct_fields {
+		for _, f in decl_ast.struct_decl_data(stmt).struct_fields {
 			resolved := c.types_reg.unwrap_alias(c.facts.resolve_type(f.tid, scope_id))
 			if c.types_reg.kind_of(resolved) != .array {
 				continue
@@ -1193,10 +1193,11 @@ fn (c &Cat) module_container_str_types(code_ast &ast.Ast, decl_ast &ast.Ast, sco
 		if stmt.kind != .struct_decl {
 			continue
 		}
-		if w.is_builtin_type_ident(stmt.data.struct_decl.ident) || stmt.data.struct_decl.ident !in c.str_demanded {
+		if w.is_builtin_type_ident(decl_ast.struct_decl_data(stmt).ident)
+			|| decl_ast.struct_decl_data(stmt).ident !in c.str_demanded {
 			continue
 		}
-		for _, f in stmt.data.struct_decl.struct_fields {
+		for _, f in decl_ast.struct_decl_data(stmt).struct_fields {
 			resolved := c.facts.resolve_type(f.tid, scope_id, ptr: false, alias: true)
 			c.register_container_str(code_ast, resolved, scope_id, &ct)
 		}
@@ -1380,8 +1381,8 @@ fn (c &Cat) mark_comptime_only(code_ast &ast.Ast, ids []ast.StmtId) {
 		if value.kind != .fn_expr {
 			continue
 		}
-		if value.data.fn_.is_method && value.data.fn_.params.len > 0 {
-			c.comptime_only_strs[c.types_reg.bare_ident(value.data.fn_.params[0].tid)] = true
+		if code_ast.fn_data(value).is_method && code_ast.fn_data(value).params.len > 0 {
+			c.comptime_only_strs[c.types_reg.bare_ident(code_ast.fn_data(value).params[0].tid)] = true
 		} else {
 			c.comptime_only_fns[c.facts.intern_copy(stmt.data.decl.ident)] = true
 		}
@@ -1393,32 +1394,32 @@ fn (c &Cat) gen_decls_str(bld &strings.Builder, decl_ast &ast.Ast, scope_id stri
 	for _, sid in decl_ast.body {
 		stmt := decl_ast.stmt(sid)
 		if stmt.kind == .struct_decl {
-			if stmt.data.struct_decl.ident !in c.str_demanded {
+			if decl_ast.struct_decl_data(stmt).ident !in c.str_demanded {
 				continue
 			}
 			// `@[foreign]` / `@[typedef]` = external C types
 			// TODO: generate W `str()` for them also from what we see in W...
-			is_c_type := stmt.data.struct_decl.attributes.has(w.c_attr_foreign) || stmt.data.struct_decl.attributes.has(w.c_attr_typedef)
+			is_c_type := decl_ast.struct_decl_data(stmt).attributes.has(w.c_attr_foreign) || decl_ast.struct_decl_data(stmt).attributes.has(w.c_attr_typedef)
 
 			// `any` is a builtin type ident, but just a struct...
-			is_plain := !w.is_builtin_type_ident(stmt.data.struct_decl.ident) || stmt.data.struct_decl.ident == w.c_builtin_any_ident
+			is_plain := !w.is_builtin_type_ident(decl_ast.struct_decl_data(stmt).ident) || decl_ast.struct_decl_data(stmt).ident == w.c_builtin_any_ident
 			if is_plain && !is_c_type {
-				c.gen_struct_str(bld, stmt.data.struct_decl.ident, stmt.data.struct_decl.struct_fields, scope_id, stmt.data.struct_decl.is_union)
-				c.gen_value_array_str(bld, stmt.data.struct_decl.ident, scope_id)
+				c.gen_struct_str(bld, decl_ast.struct_decl_data(stmt).ident, decl_ast.struct_decl_data(stmt).struct_fields, scope_id, decl_ast.struct_decl_data(stmt).is_union)
+				c.gen_value_array_str(bld, decl_ast.struct_decl_data(stmt).ident, scope_id)
 
-				if !stmt.data.struct_decl.attributes.has(w.c_attr_params) {
-					c.gen_ptr_struct_str(bld, stmt.data.struct_decl.ident, stmt.data.struct_decl.struct_fields, scope_id, stmt.data.struct_decl.is_union)
-					c.gen_ptr_array_str(bld, stmt.data.struct_decl.ident, scope_id)
+				if !decl_ast.struct_decl_data(stmt).attributes.has(w.c_attr_params) {
+					c.gen_ptr_struct_str(bld, decl_ast.struct_decl_data(stmt).ident, decl_ast.struct_decl_data(stmt).struct_fields, scope_id, decl_ast.struct_decl_data(stmt).is_union)
+					c.gen_ptr_array_str(bld, decl_ast.struct_decl_data(stmt).ident, scope_id)
 				}
 			}
 			continue
 		}
 		if stmt.kind == .enum_decl {
-			if stmt.data.enum_decl.ident !in c.str_demanded {
+			if decl_ast.enum_decl_data(stmt).ident !in c.str_demanded {
 				continue
 			}
-			c.gen_enum_str(bld, stmt.data.enum_decl.ident, stmt.data.enum_decl.enum_fields, scope_id)
-			c.gen_value_array_str(bld, stmt.data.enum_decl.ident, scope_id)
+			c.gen_enum_str(bld, decl_ast.enum_decl_data(stmt).ident, decl_ast.enum_decl_data(stmt).enum_fields, scope_id)
+			c.gen_value_array_str(bld, decl_ast.enum_decl_data(stmt).ident, scope_id)
 		}
 	}
 }
@@ -1732,7 +1733,7 @@ fn (c &Cat) collect_str_convert_exprs(code_ast &ast.Ast) []ast.ExprId {
 	for i := ast.ExprId(1); i < code_ast.exprs.len; i = i + 1 {
 		e := code_ast.expr(i)
 		if e.kind == .string_inter {
-			for _, id in e.data.sinter.exprs {
+			for _, id in code_ast.sinter_data(e).exprs {
 				out << id
 			}
 			continue
@@ -1763,10 +1764,10 @@ fn (c &Cat) collect_container_str_types(code_ast &ast.Ast, scope_id string) StrC
 	convert_ids.free()
 	for _, sid in code_ast.body {
 		stmt := code_ast.stmt(sid)
-		if stmt.kind != .struct_decl || stmt.data.struct_decl.ident !in c.str_demanded {
+		if stmt.kind != .struct_decl || code_ast.struct_decl_data(stmt).ident !in c.str_demanded {
 			continue
 		}
-		for _, f in stmt.data.struct_decl.struct_fields {
+		for _, f in code_ast.struct_decl_data(stmt).struct_fields {
 			c.register_container_str(code_ast, c.facts.resolve_type(f.tid, scope_id, ptr: false, alias: true), scope_id, &ct)
 		}
 	}

@@ -151,15 +151,15 @@ fn (p &Parser) register_used_imports() {
 	for _, stmt_id in p.import_stmt_ids {
 		st := p.code_ast.stmt(stmt_id)
 		if st.kind == .import_stmt {
-			if st.data.import_.alias_name in p.dotted_idents {
+			if st.data.import.alias_name in p.dotted_idents {
 				p.code_ast.set_stmt(stmt_id, ast.Stmt{
 					kind: st.kind
 					pos:  st.pos
 					data: ast.StmtData{
-						import_: ast.ImportData{
-							path:          st.data.import_.path
-							is_file_path:  st.data.import_.is_file_path
-							alias_name:    st.data.import_.alias_name
+						import: ast.ImportData{
+							path:          st.data.import.path
+							is_file_path:  st.data.import.is_file_path
+							alias_name:    st.data.import.alias_name
 							is_referenced: true
 						}
 					}

@@ -7,6 +7,11 @@ $import w
 
 pub alias ExprId = u32 // represents indicies in Ast.exprs
 pub alias StmtId = u32 // represents indicies in Ast.stmts
+// NOTE: port: the large node data live in pools of their own, so `Expr`/`Stmt` stay small
+pub alias FnDataId = u32 // represents indicies in Ast.fn_datas
+pub alias SinterDataId = u32 // represents indicies in Ast.sinter_datas
+pub alias StructDeclDataId = u32 // represents indicies in Ast.struct_decl_datas
+pub alias EnumDeclDataId = u32 // represents indicies in Ast.enum_decl_datas
 
 // Sentinel value for "no child" / absent optional
 pub c_nothing :: u32(0)
@@ -17,20 +22,25 @@ pub enum AstType {
 }
 
 pub struct Ast {
-	kind           AstType
-	body           []StmtId
-	errors         []w.WError
-	scope_id       string
+	kind              AstType
+	body              []StmtId
+	errors            []w.WError
+	scope_id          string
 	// node "pools" - index 0 is reserved (sentinel)
-	exprs          []Expr
-	stmts          []Stmt
+	exprs             []Expr
+	stmts             []Stmt
+	// data "pools" of the `.fn_expr`/`.string_inter` exprs and `.struct_decl`/`.enum_decl` stmts, index 0 is reserved
+	fn_datas          []FnExprData
+	sinter_datas      []StringInterData
+	struct_decl_datas []StructDeclData
+	enum_decl_datas   []EnumDeclData
 
-	comments       []Comment // In source order
-	stmt_end_lines #[StmtId]int // (`.fmt`) line of statement's last token
-	arena          mem.Arena // for arrays and strings of nodes
+	comments          []Comment // In source order
+	stmt_end_lines    #[StmtId]int // (`.fmt`) line of statement's last token
+	arena             mem.Arena // for arrays and strings of nodes
 
-	allocator      mem.Allocator
-	base_allocator mem.Allocator // for node pools, `arena` and `Ast`
+	allocator         mem.Allocator
+	base_allocator    mem.Allocator // for node pools, `arena` and `Ast`
 }
 
 // stmt_end_line returns the source line of the last token of statement `id`, or `default_line` if it is not known.
@@ -41,19 +51,27 @@ pub fn (a &Ast) stmt_end_line(id StmtId, default_line int) int {
 // new_ast returns a heap allocated `Ast` with sentinel error nodes at index 0.
 pub fn new_ast(allocator mem.Allocator) &Ast {
 	a := &Ast{
-		body:           []StmtId{cap: 32, @allocator: allocator}
-		comments:       []Comment{@allocator: allocator}
-		stmt_end_lines: #[StmtId]int{@allocator: allocator}
-		errors:         []w.WError{@allocator: allocator}
-		exprs:          []Expr{cap: 128, @allocator: allocator}
-		stmts:          []Stmt{cap: 64, @allocator: allocator}
-		arena:          mem.make_arena(cap: 65536, grow: true, allocator: allocator)
-		base_allocator: allocator
-		@allocator:     allocator
+		body:              []StmtId{cap: 32, @allocator: allocator}
+		comments:          []Comment{@allocator: allocator}
+		stmt_end_lines:    #[StmtId]int{@allocator: allocator}
+		errors:            []w.WError{@allocator: allocator}
+		exprs:             []Expr{cap: 128, @allocator: allocator}
+		stmts:             []Stmt{cap: 64, @allocator: allocator}
+		fn_datas:          []FnExprData{cap: 16, @allocator: allocator}
+		sinter_datas:      []StringInterData{cap: 16, @allocator: allocator}
+		struct_decl_datas: []StructDeclData{cap: 8, @allocator: allocator}
+		enum_decl_datas:   []EnumDeclData{cap: 8, @allocator: allocator}
+		arena:             mem.make_arena(cap: 65536, grow: true, allocator: allocator)
+		base_allocator:    allocator
+		@allocator:        allocator
 	}
 	a.allocator = a.arena.allocator()
 	a.exprs << Expr{kind: .error_expr}
 	a.stmts << Stmt{kind: .error_stmt}
+	a.fn_datas << FnExprData{}
+	a.sinter_datas << StringInterData{}
+	a.struct_decl_datas << StructDeclData{}
+	a.enum_decl_datas << EnumDeclData{}
 	return a
 }
 
@@ -63,6 +81,10 @@ pub fn (a &Ast) free() {
 	a.stmt_end_lines.free()
 	a.exprs.free()
 	a.stmts.free()
+	a.fn_datas.free()
+	a.sinter_datas.free()
+	a.struct_decl_datas.free()
+	a.enum_decl_datas.free()
 	a.body.free()
 	a.errors.free()
 	a.arena.free()
@@ -127,7 +149,7 @@ pub fn (a &Ast) stmt_kind(id StmtId) StmtKind {
 	return a.stmts[id].kind
 }
 
-// expr_ref returns a reference to expression `id`, valid until the next node is added.
+// expr_ref returns a reference to expression `id`.
 pub fn (a &Ast) expr_ref(id ExprId) &Expr {
 	$if !@d.no_bounds_checking {
 		if id >= a.exprs.len {
@@ -137,7 +159,7 @@ pub fn (a &Ast) expr_ref(id ExprId) &Expr {
 	return &a.exprs[id]
 }
 
-// stmt_ref returns a reference to statement `id`, valid until the next node is added.
+// stmt_ref returns a reference to statement `id`.
 pub fn (a &Ast) stmt_ref(id StmtId) &Stmt {
 	$if !@d.no_bounds_checking {
 		if id >= a.stmts.len {
@@ -145,6 +167,70 @@ pub fn (a &Ast) stmt_ref(id StmtId) &Stmt {
 		}
 	}
 	return &a.stmts[id]
+}
+
+// fn_data returns a reference to the data of `.fn_expr` `e`.
+pub fn (a &Ast) fn_data(e Expr) &FnExprData {
+	$if !@d.no_bounds_checking {
+		if e.kind != .fn_expr || e.data.fn == c_nothing || e.data.fn >= a.fn_datas.len {
+			panic('Ast.fn_data: not a fn expression of this tree')
+		}
+	}
+	return &a.fn_datas[e.data.fn]
+}
+
+// sinter_data returns a reference to the data of `.string_inter` `e`.
+pub fn (a &Ast) sinter_data(e Expr) &StringInterData {
+	$if !@d.no_bounds_checking {
+		if e.kind != .string_inter || e.data.sinter == c_nothing || e.data.sinter >= a.sinter_datas.len {
+			panic('Ast.sinter_data: not a string interpolation of this tree')
+		}
+	}
+	return &a.sinter_datas[e.data.sinter]
+}
+
+// struct_decl_data returns a reference to the data of `.struct_decl` `s`.
+pub fn (a &Ast) struct_decl_data(s Stmt) &StructDeclData {
+	$if !@d.no_bounds_checking {
+		if s.kind != .struct_decl || s.data.struct_decl == c_nothing || s.data.struct_decl >= a.struct_decl_datas.len {
+			panic('Ast.struct_decl_data: not a struct declaration of this tree')
+		}
+	}
+	return &a.struct_decl_datas[s.data.struct_decl]
+}
+
+// enum_decl_data returns a reference to the data of `.enum_decl` `s`.
+pub fn (a &Ast) enum_decl_data(s Stmt) &EnumDeclData {
+	$if !@d.no_bounds_checking {
+		if s.kind != .enum_decl || s.data.enum_decl == c_nothing || s.data.enum_decl >= a.enum_decl_datas.len {
+			panic('Ast.enum_decl_data: not an enum declaration of this tree')
+		}
+	}
+	return &a.enum_decl_datas[s.data.enum_decl]
+}
+
+// add_fn_data adds the fn data `d` and returns its id.
+pub fn (a &Ast) add_fn_data(d FnExprData) FnDataId {
+	a.fn_datas << d
+	return FnDataId(a.fn_datas.len - 1)
+}
+
+// add_sinter_data adds the string interpolation data `d` and returns its id.
+pub fn (a &Ast) add_sinter_data(d StringInterData) SinterDataId {
+	a.sinter_datas << d
+	return SinterDataId(a.sinter_datas.len - 1)
+}
+
+// add_struct_decl_data adds the struct declaration data `d` and returns its id.
+pub fn (a &Ast) add_struct_decl_data(d StructDeclData) StructDeclDataId {
+	a.struct_decl_datas << d
+	return StructDeclDataId(a.struct_decl_datas.len - 1)
+}
+
+// add_enum_decl_data adds the enum declaration data `d` and returns its id.
+pub fn (a &Ast) add_enum_decl_data(d EnumDeclData) EnumDeclDataId {
+	a.enum_decl_datas << d
+	return EnumDeclDataId(a.enum_decl_datas.len - 1)
 }
 
 pub fn (a &Ast) set_expr(id ExprId, e Expr) {
@@ -186,10 +272,10 @@ pub fn (a &Ast) delete_expr(id ExprId) {
 	match expr.kind {
 		.error_expr, .nil_lit, .basic_lit, .ident, .context_expr, .enum_value, .comptime_const, .mark {}
 		.string_inter {
-			for _, eid in expr.data.sinter.exprs {
+			for _, eid in a.sinter_data(expr).exprs {
 				a.delete_expr(eid)
 			}
-			a.delete_expr(expr.data.sinter.at_expr)
+			a.delete_expr(a.sinter_data(expr).at_expr)
 		}
 		.struct_init {
 			for _, kv in expr.data.struct_ini.kvs {
@@ -239,28 +325,28 @@ pub fn (a &Ast) delete_expr(id ExprId) {
 			a.delete_expr(expr.data.ct.left)
 		}
 		.fn_expr {
-			a.delete_stmt(expr.data.fn_.body)
-			a.delete_stmt(expr.data.fn_.modify_body)
+			a.delete_stmt(a.fn_data(expr).body)
+			a.delete_stmt(a.fn_data(expr).modify_body)
 		}
 		.if_expr {
-			a.delete_expr(expr.data.if_.match_expr)
-			a.delete_expr(expr.data.if_.cond)
-			a.delete_stmt(expr.data.if_.body)
-			for _, elif in expr.data.if_.elseif {
+			a.delete_expr(expr.data.if.match_expr)
+			a.delete_expr(expr.data.if.cond)
+			a.delete_stmt(expr.data.if.body)
+			for _, elif in expr.data.if.elseif {
 				for _, sid in elif.prelude {
 					a.delete_stmt(sid)
 				}
 				a.delete_expr(elif.cond)
 				a.delete_stmt(elif.body)
 			}
-			a.delete_stmt(expr.data.if_.else_id)
+			a.delete_stmt(expr.data.if.else_id)
 		}
 		.chan_expr {
-			a.delete_expr(expr.data.chan_.cap_id)
-			a.delete_expr(expr.data.chan_.left)
-			a.delete_expr(expr.data.chan_.right)
-			a.delete_stmt(expr.data.chan_.or_block)
-			for _, b in expr.data.chan_.branches {
+			a.delete_expr(expr.data.chan.cap_id)
+			a.delete_expr(expr.data.chan.left)
+			a.delete_expr(expr.data.chan.right)
+			a.delete_stmt(expr.data.chan.or_block)
+			for _, b in expr.data.chan.branches {
 				a.delete_expr(b.left)
 				a.delete_expr(b.expr)
 				a.delete_stmt(b.body)
@@ -303,21 +389,21 @@ pub fn (a &Ast) delete_stmt(id StmtId) {
 			a.delete_expr(stmt.data.decl.value)
 		}
 		.for_stmt {
-			a.delete_stmt(stmt.data.for_.init)
-			for _, sid in stmt.data.for_.prelude {
+			a.delete_stmt(stmt.data.for.init)
+			for _, sid in stmt.data.for.prelude {
 				a.delete_stmt(sid)
 			}
-			a.delete_expr(stmt.data.for_.cond)
-			a.delete_expr(stmt.data.for_.incr)
-			a.delete_stmt(stmt.data.for_.stmt_body)
+			a.delete_expr(stmt.data.for.cond)
+			a.delete_expr(stmt.data.for.incr)
+			a.delete_stmt(stmt.data.for.stmt_body)
 		}
 		.struct_decl {
-			for _, field in stmt.data.struct_decl.struct_fields {
+			for _, field in a.struct_decl_data(stmt).struct_fields {
 				a.delete_expr(field.default_id)
 			}
 		}
 		.enum_decl {
-			for _, field in stmt.data.enum_decl.enum_fields {
+			for _, field in a.enum_decl_data(stmt).enum_fields {
 				a.delete_expr(field.value_id)
 			}
 		}
@@ -325,7 +411,7 @@ pub fn (a &Ast) delete_stmt(id StmtId) {
 			a.delete_stmt(stmt.data.ct.stmt_body)
 		}
 		.context_push, .defer_stmt {
-			a.delete_stmt(stmt.data.defer_.stmt_body)
+			a.delete_stmt(stmt.data.defer.stmt_body)
 		}
 	}
 	a.set_stmt(id, Stmt{
@@ -468,11 +554,16 @@ pub fn (a &Ast) copy_expr_from(src &Ast, src_id ExprId) ExprId {
 			// no child ids
 		}
 		.string_inter {
-			ne.data.sinter.at_expr = a.copy_expr_from(src, e.data.sinter.at_expr)
-			ne.data.sinter.exprs = a.copy_expr_arr_from(src, e.data.sinter.exprs)
-			ne.data.sinter.strs = e.data.sinter.strs.clone(a.allocator)
-			ne.data.sinter.raws = e.data.sinter.raws.clone(a.allocator)
-			ne.data.sinter.fmts = e.data.sinter.fmts.clone(a.allocator)
+			d := *src.sinter_data(e)
+			d.at_expr = a.copy_expr_from(src, d.at_expr)
+			d.exprs = a.copy_expr_arr_from(src, d.exprs)
+			d.strs = d.strs.clone(a.allocator)
+			d.raws = d.raws.clone(a.allocator)
+			d.fmts = d.fmts.clone(a.allocator)
+			if src != a {
+				a.own_sinter_strings(&d)
+			}
+			ne.data.sinter = a.add_sinter_data(d)
 		}
 		.struct_init {
 			ne.data.struct_ini.kvs = a.copy_kvs_from(src, e.data.struct_ini.kvs)
@@ -501,20 +592,25 @@ pub fn (a &Ast) copy_expr_from(src &Ast, src_id ExprId) ExprId {
 			ne.data.prefix.right = a.copy_expr_from(src, e.data.prefix.right)
 		}
 		.fn_expr {
-			ne.data.fn_.body = a.copy_stmt_from(src, e.data.fn_.body)
-			ne.data.fn_.modify_body = a.copy_stmt_from(src, e.data.fn_.modify_body)
-			ne.data.fn_.params = e.data.fn_.params.clone(a.allocator)
-			ne.data.fn_.captures = e.data.fn_.captures.clone(a.allocator)
-			ne.data.fn_.poly_params = e.data.fn_.poly_params.clone(a.allocator)
-			ne.data.fn_.attributes = a.copy_attrs_from(src, e.data.fn_.attributes)
+			d := *src.fn_data(e)
+			d.body = a.copy_stmt_from(src, d.body)
+			d.modify_body = a.copy_stmt_from(src, d.modify_body)
+			d.params = d.params.clone(a.allocator)
+			d.captures = d.captures.clone(a.allocator)
+			d.poly_params = d.poly_params.clone(a.allocator)
+			d.attributes = a.copy_attrs_from(src, d.attributes)
+			if src != a {
+				a.own_fn_strings(&d)
+			}
+			ne.data.fn = a.add_fn_data(d)
 		}
 		.chan_expr {
-			ne.data.chan_.cap_id = a.copy_expr_from(src, e.data.chan_.cap_id)
-			ne.data.chan_.left = a.copy_expr_from(src, e.data.chan_.left)
-			ne.data.chan_.right = a.copy_expr_from(src, e.data.chan_.right)
-			ne.data.chan_.or_block = a.copy_stmt_from(src, e.data.chan_.or_block)
-			branches := []SelectBranch{cap: e.data.chan_.branches.len, @allocator: a.allocator}
-			for _, b in e.data.chan_.branches {
+			ne.data.chan.cap_id = a.copy_expr_from(src, e.data.chan.cap_id)
+			ne.data.chan.left = a.copy_expr_from(src, e.data.chan.left)
+			ne.data.chan.right = a.copy_expr_from(src, e.data.chan.right)
+			ne.data.chan.or_block = a.copy_stmt_from(src, e.data.chan.or_block)
+			branches := []SelectBranch{cap: e.data.chan.branches.len, @allocator: a.allocator}
+			for _, b in e.data.chan.branches {
 				branches << SelectBranch{
 					pos:   b.pos
 					kind:  b.kind
@@ -524,7 +620,7 @@ pub fn (a &Ast) copy_expr_from(src &Ast, src_id ExprId) ExprId {
 					body:  a.copy_stmt_from(src, b.body)
 				}
 			}
-			ne.data.chan_.branches = branches
+			ne.data.chan.branches = branches
 		}
 		.call {
 			ne.data.call.left = a.copy_expr_from(src, e.data.call.left)
@@ -553,11 +649,11 @@ pub fn (a &Ast) copy_expr_from(src &Ast, src_id ExprId) ExprId {
 			ne.data.ct.poly_args = e.data.ct.poly_args.clone(a.allocator)
 		}
 		.if_expr {
-			ne.data.if_.match_expr = a.copy_expr_from(src, e.data.if_.match_expr)
-			ne.data.if_.cond = a.copy_expr_from(src, e.data.if_.cond)
-			ne.data.if_.body = a.copy_stmt_from(src, e.data.if_.body)
-			ne.data.if_.else_id = a.copy_stmt_from(src, e.data.if_.else_id)
-			ne.data.if_.elseif = a.copy_elseifs_from(src, e.data.if_.elseif)
+			ne.data.if.match_expr = a.copy_expr_from(src, e.data.if.match_expr)
+			ne.data.if.cond = a.copy_expr_from(src, e.data.if.cond)
+			ne.data.if.body = a.copy_stmt_from(src, e.data.if.body)
+			ne.data.if.else_id = a.copy_stmt_from(src, e.data.if.else_id)
+			ne.data.if.elseif = a.copy_elseifs_from(src, e.data.if.elseif)
 		}
 	}
 	if src != a {
@@ -598,27 +694,37 @@ pub fn (a &Ast) copy_stmt_from(src &Ast, src_id StmtId) StmtId {
 			ns.data.decl.value = a.copy_expr_from(src, s.data.decl.value)
 		}
 		.for_stmt {
-			ns.data.for_.init = a.copy_stmt_from(src, s.data.for_.init)
-			ns.data.for_.cond = a.copy_expr_from(src, s.data.for_.cond)
-			ns.data.for_.incr = a.copy_expr_from(src, s.data.for_.incr)
-			ns.data.for_.stmt_body = a.copy_stmt_from(src, s.data.for_.stmt_body)
-			ns.data.for_.prelude = a.copy_stmt_arr_from(src, s.data.for_.prelude)
+			ns.data.for.init = a.copy_stmt_from(src, s.data.for.init)
+			ns.data.for.cond = a.copy_expr_from(src, s.data.for.cond)
+			ns.data.for.incr = a.copy_expr_from(src, s.data.for.incr)
+			ns.data.for.stmt_body = a.copy_stmt_from(src, s.data.for.stmt_body)
+			ns.data.for.prelude = a.copy_stmt_arr_from(src, s.data.for.prelude)
 		}
 		.struct_decl {
-			ns.data.struct_decl.struct_fields = a.copy_fields_from(src, s.data.struct_decl.struct_fields)
-			ns.data.struct_decl.attributes = a.copy_attrs_from(src, s.data.struct_decl.attributes)
-			ns.data.struct_decl.poly_params = s.data.struct_decl.poly_params.clone(a.allocator)
+			d := *src.struct_decl_data(s)
+			d.struct_fields = a.copy_fields_from(src, d.struct_fields)
+			d.attributes = a.copy_attrs_from(src, d.attributes)
+			d.poly_params = d.poly_params.clone(a.allocator)
+			if src != a {
+				a.own_struct_decl_strings(&d)
+			}
+			ns.data.struct_decl = a.add_struct_decl_data(d)
 		}
 		.enum_decl {
-			ns.data.enum_decl.enum_fields = a.copy_enum_fields_from(src, s.data.enum_decl.enum_fields)
-			ns.data.enum_decl.poly_params = s.data.enum_decl.poly_params.clone(a.allocator)
-			ns.data.enum_decl.attributes = a.copy_attrs_from(src, s.data.enum_decl.attributes)
+			d := *src.enum_decl_data(s)
+			d.enum_fields = a.copy_enum_fields_from(src, d.enum_fields)
+			d.poly_params = d.poly_params.clone(a.allocator)
+			d.attributes = a.copy_attrs_from(src, d.attributes)
+			if src != a {
+				a.own_enum_decl_strings(&d)
+			}
+			ns.data.enum_decl = a.add_enum_decl_data(d)
 		}
 		.comptime_stmt {
 			ns.data.ct.stmt_body = a.copy_stmt_from(src, s.data.ct.stmt_body)
 		}
 		.context_push, .defer_stmt {
-			ns.data.defer_.stmt_body = a.copy_stmt_from(src, s.data.defer_.stmt_body)
+			ns.data.defer.stmt_body = a.copy_stmt_from(src, s.data.defer.stmt_body)
 		}
 	}
 	if src != a {

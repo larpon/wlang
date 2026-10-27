@@ -461,7 +461,7 @@ pub fn (p &Parser) string_expr() ast.ExprId {
 			kind: .string_inter
 			pos:  tok.pos
 			data: ast.ExprData{
-				sinter: ast.StringInterData{
+				sinter: p.code_ast.add_sinter_data(ast.StringInterData{
 					delim:       delim
 					scope_id:    p.facts.cur_scope_id()
 					at_expr:     marker.at_expr
@@ -472,7 +472,7 @@ pub fn (p &Parser) string_expr() ast.ExprId {
 					raws:        raws
 					exprs:       expr_ids
 					fmts:        parts.fmts
-				}
+				})
 			}
 		})
 	}
@@ -490,7 +490,7 @@ pub fn (p &Parser) string_expr() ast.ExprId {
 			kind: .string_inter
 			pos:  tok.pos
 			data: ast.ExprData{
-				sinter: ast.StringInterData{
+				sinter: p.code_ast.add_sinter_data(ast.StringInterData{
 					delim:       delim
 					scope_id:    p.facts.cur_scope_id()
 					at_expr:     marker.at_expr
@@ -499,7 +499,7 @@ pub fn (p &Parser) string_expr() ast.ExprId {
 					is_error:    marker.is_error
 					strs:        strs
 					raws:        raws
-				}
+				})
 			}
 		})
 	}
@@ -1506,7 +1506,7 @@ pub fn fn_expr(p &Parser) ast.ExprId {
 			kind: .fn_expr
 			pos:  start_pos
 			data: ast.ExprData{
-				fn_: ast.FnExprData{
+				fn: p.code_ast.add_fn_data(ast.FnExprData{
 					value:          ident
 					scope_id:       scope_def_id
 					body:           foreign_body
@@ -1517,7 +1517,7 @@ pub fn fn_expr(p &Parser) ast.ExprId {
 					foreign_symbol: foreign_symbol
 					params:         parameters
 					captures:       captures
-				}
+				})
 			}
 		})
 	}
@@ -1538,7 +1538,7 @@ pub fn fn_expr(p &Parser) ast.ExprId {
 		kind: .fn_expr
 		pos:  start_pos
 		data: ast.ExprData{
-			fn_: ast.FnExprData{
+			fn: p.code_ast.add_fn_data(ast.FnExprData{
 				value:        ident
 				scope_id:     scope_def_id
 				body:         body
@@ -1549,7 +1549,7 @@ pub fn fn_expr(p &Parser) ast.ExprId {
 				captures:     captures
 				modify_body:  modify_body
 				poly_params:  poly_params
-			}
+			})
 		}
 	})
 }

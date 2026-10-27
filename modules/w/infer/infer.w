@@ -268,11 +268,11 @@ pub fn (c &Infer) infer_type_of_expr(code_ast &ast.Ast, scope_id string, expr as
 		return error('(${@code.file}:${@code.line}) builtin "${w.c_builtin_context_ident}" type not found'@error)
 	}
 	if expr.kind == .fn_expr {
-		params := []types.ParamRec{cap: expr.data.fn_.params.len, @allocator: c.ts.allocator}
-		for _, prm in expr.data.fn_.params {
+		params := []types.ParamRec{cap: code_ast.fn_data(expr).params.len, @allocator: c.ts.allocator}
+		for _, prm in code_ast.fn_data(expr).params {
 			params << types.ParamRec{ident: prm.ident, tid: prm.tid, is_variadic: prm.is_variadic}
 		}
-		return c.ts.add_fn(params, expr.data.fn_.return_tid, 0)
+		return c.ts.add_fn(params, code_ast.fn_data(expr).return_tid, 0)
 	}
 	if expr.kind == .comptime_expr {
 		if expr.data.ct.ct_ident == .run {
@@ -294,15 +294,15 @@ pub fn (c &Infer) infer_type_of_expr(code_ast &ast.Ast, scope_id string, expr as
 			// types answers for the chain
 			inner := code_ast.expr(expr.data.ct.left)
 			if inner.kind == .if_expr {
-				if t := c.infer_branch_result_type(code_ast, scope_id, inner.data.if_.body) {
+				if t := c.infer_branch_result_type(code_ast, scope_id, inner.data.if.body) {
 					return t
 				}
-				for _, ei in inner.data.if_.elseif {
+				for _, ei in inner.data.if.elseif {
 					if t := c.infer_branch_result_type(code_ast, scope_id, ei.body) {
 						return t
 					}
 				}
-				if t := c.infer_branch_result_type(code_ast, scope_id, inner.data.if_.else_id) {
+				if t := c.infer_branch_result_type(code_ast, scope_id, inner.data.if.else_id) {
 					return t
 				}
 			}
@@ -310,16 +310,16 @@ pub fn (c &Infer) infer_type_of_expr(code_ast &ast.Ast, scope_id string, expr as
 		return error('(${@code.file}:${@code.line}) type inference for comptime expression is not implemented'@error)
 	}
 	if expr.kind == .if_expr {
-		if t := c.infer_branch_result_type(code_ast, scope_id, expr.data.if_.body) {
+		if t := c.infer_branch_result_type(code_ast, scope_id, expr.data.if.body) {
 			return t
 		}
-		for _, ei in expr.data.if_.elseif {
+		for _, ei in expr.data.if.elseif {
 			if t := c.infer_branch_result_type(code_ast, scope_id, ei.body) {
 				return t
 			}
 		}
-		if expr.data.if_.else_id != ast.c_nothing {
-			if t := c.infer_branch_result_type(code_ast, scope_id, expr.data.if_.else_id) {
+		if expr.data.if.else_id != ast.c_nothing {
+			if t := c.infer_branch_result_type(code_ast, scope_id, expr.data.if.else_id) {
 				return t
 			}
 		}
@@ -837,16 +837,16 @@ pub fn (c &Infer) infer_branch_result_type(code_ast &ast.Ast, scope_id string, b
 		if inner_expr.kind != .if_expr {
 			panic('(${@code.file}:${@code.line}) malformed comptime `$if` inner')
 		}
-		if t := c.infer_branch_result_type(code_ast, scope_id, inner_expr.data.if_.body) {
+		if t := c.infer_branch_result_type(code_ast, scope_id, inner_expr.data.if.body) {
 			return t
 		}
-		for _, ei in inner_expr.data.if_.elseif {
+		for _, ei in inner_expr.data.if.elseif {
 			if t := c.infer_branch_result_type(code_ast, scope_id, ei.body) {
 				return t
 			}
 		}
-		if inner_expr.data.if_.else_id != ast.c_nothing {
-			if t := c.infer_branch_result_type(code_ast, scope_id, inner_expr.data.if_.else_id) {
+		if inner_expr.data.if.else_id != ast.c_nothing {
+			if t := c.infer_branch_result_type(code_ast, scope_id, inner_expr.data.if.else_id) {
 				return t
 			}
 		}

@@ -82,9 +82,9 @@ fn (c &Cat) comptime_reachable_body(code_ast &ast.Ast, run_call_expr_id ast.Expr
 		refs.free()
 		stmt := code_ast.stmt(sid)
 		ident := if stmt.kind == .struct_decl {
-			stmt.data.struct_decl.ident
+			code_ast.struct_decl_data(stmt).ident
 		} else if stmt.kind == .enum_decl {
-			stmt.data.enum_decl.ident
+			code_ast.enum_decl_data(stmt).ident
 		} else if stmt.kind == .alias_decl {
 			stmt.data.alias_decl.ident
 		} else {
@@ -236,12 +236,12 @@ fn (c &Cat) comptime_reach_index_body(code_ast &ast.Ast) ReachIndex {
 				continue
 			}
 			value := code_ast.expr(st.data.decl.value)
-			if value.kind == .fn_expr && value.data.fn_.is_method {
-				if value.data.fn_.params.len > 0 {
-					recv := c.comptime_reach_receiver_ident(value.data.fn_.params[0].tid)
+			if value.kind == .fn_expr && code_ast.fn_data(value).is_method {
+				if code_ast.fn_data(value).params.len > 0 {
+					recv := c.comptime_reach_receiver_ident(code_ast.fn_data(value).params[0].tid)
 					c.reach_index_append(index.methods, recv, sid)
 				}
-				c.reach_index_append(index.by_name, value.data.fn_.value, sid)
+				c.reach_index_append(index.by_name, code_ast.fn_data(value).value, sid)
 				continue
 			}
 			if st.data.decl.ident !in index.decls {
@@ -250,14 +250,14 @@ fn (c &Cat) comptime_reach_index_body(code_ast &ast.Ast) ReachIndex {
 			continue
 		}
 		if st.kind == .struct_decl {
-			if st.data.struct_decl.ident !in index.types {
-				index.types[st.data.struct_decl.ident] = sid
+			if code_ast.struct_decl_data(st).ident !in index.types {
+				index.types[code_ast.struct_decl_data(st).ident] = sid
 			}
 			continue
 		}
 		if st.kind == .enum_decl {
-			if st.data.enum_decl.ident !in index.types {
-				index.types[st.data.enum_decl.ident] = sid
+			if code_ast.enum_decl_data(st).ident !in index.types {
+				index.types[code_ast.enum_decl_data(st).ident] = sid
 			}
 			continue
 		}
@@ -346,30 +346,30 @@ fn (c &Cat) comptime_reach_stmt(code_ast &ast.Ast, sid ast.StmtId, refs &ReachRe
 		return
 	}
 	if st.kind == .for_stmt {
-		c.comptime_reach_stmt(code_ast, st.data.for_.init, refs)
-		for _, s in st.data.for_.prelude {
+		c.comptime_reach_stmt(code_ast, st.data.for.init, refs)
+		for _, s in st.data.for.prelude {
 			c.comptime_reach_stmt(code_ast, s, refs)
 		}
-		if st.data.for_.ident != '' {
-			refs.locals[st.data.for_.ident] = true
+		if st.data.for.ident != '' {
+			refs.locals[st.data.for.ident] = true
 		}
-		if st.data.for_.key_ident != '' {
-			refs.locals[st.data.for_.key_ident] = true
+		if st.data.for.key_ident != '' {
+			refs.locals[st.data.for.key_ident] = true
 		}
-		c.comptime_reach_expr(code_ast, st.data.for_.cond, refs)
-		c.comptime_reach_expr(code_ast, st.data.for_.incr, refs)
-		c.comptime_reach_stmt(code_ast, st.data.for_.stmt_body, refs)
+		c.comptime_reach_expr(code_ast, st.data.for.cond, refs)
+		c.comptime_reach_expr(code_ast, st.data.for.incr, refs)
+		c.comptime_reach_stmt(code_ast, st.data.for.stmt_body, refs)
 		return
 	}
 	if st.kind == .struct_decl {
-		for _, field in st.data.struct_decl.struct_fields {
+		for _, field in code_ast.struct_decl_data(st).struct_fields {
 			c.comptime_reach_type(code_ast, field.tid, refs)
 			c.comptime_reach_expr(code_ast, field.default_id, refs)
 		}
 		return
 	}
 	if st.kind == .enum_decl {
-		for _, field in st.data.enum_decl.enum_fields {
+		for _, field in code_ast.enum_decl_data(st).enum_fields {
 			c.comptime_reach_expr(code_ast, field.value_id, refs)
 		}
 		return
@@ -383,7 +383,7 @@ fn (c &Cat) comptime_reach_stmt(code_ast &ast.Ast, sid ast.StmtId, refs &ReachRe
 		return
 	}
 	if st.kind == .context_push || st.kind == .defer_stmt {
-		c.comptime_reach_stmt(code_ast, st.data.defer_.stmt_body, refs)
+		c.comptime_reach_stmt(code_ast, st.data.defer.stmt_body, refs)
 		return
 	}
 	// error_stmt, break_stmt, continue_stmt, semicolon, c_block, import_stmt, mark: nothing
@@ -396,10 +396,10 @@ fn (c &Cat) comptime_reach_expr(code_ast &ast.Ast, eid ast.ExprId, refs &ReachRe
 	}
 	e := code_ast.expr(eid)
 	if e.kind == .string_inter {
-		for _, id in e.data.sinter.exprs {
+		for _, id in code_ast.sinter_data(e).exprs {
 			c.comptime_reach_expr(code_ast, id, refs)
 		}
-		c.comptime_reach_expr(code_ast, e.data.sinter.at_expr, refs)
+		c.comptime_reach_expr(code_ast, code_ast.sinter_data(e).at_expr, refs)
 		return
 	}
 	if e.kind == .struct_init {
@@ -478,16 +478,16 @@ fn (c &Cat) comptime_reach_expr(code_ast &ast.Ast, eid ast.ExprId, refs &ReachRe
 		return
 	}
 	if e.kind == .fn_expr {
-		for _, param in e.data.fn_.params {
+		for _, param in code_ast.fn_data(e).params {
 			refs.locals[param.ident] = true
 			c.comptime_reach_type(code_ast, param.tid, refs)
 		}
-		c.comptime_reach_type(code_ast, e.data.fn_.return_tid, refs)
-		if e.data.fn_.foreign_lib != '' {
-			refs.idents[e.data.fn_.foreign_lib] = true
+		c.comptime_reach_type(code_ast, code_ast.fn_data(e).return_tid, refs)
+		if code_ast.fn_data(e).foreign_lib != '' {
+			refs.idents[code_ast.fn_data(e).foreign_lib] = true
 		}
-		c.comptime_reach_stmt(code_ast, e.data.fn_.modify_body, refs)
-		c.comptime_reach_stmt(code_ast, e.data.fn_.body, refs)
+		c.comptime_reach_stmt(code_ast, code_ast.fn_data(e).modify_body, refs)
+		c.comptime_reach_stmt(code_ast, code_ast.fn_data(e).body, refs)
 		return
 	}
 	if e.kind == .comptime_expr {
@@ -498,20 +498,20 @@ fn (c &Cat) comptime_reach_expr(code_ast &ast.Ast, eid ast.ExprId, refs &ReachRe
 		return
 	}
 	if e.kind == .if_expr {
-		c.comptime_reach_expr(code_ast, e.data.if_.match_expr, refs)
-		if e.data.if_.unwrap_ident != '' {
-			refs.locals[e.data.if_.unwrap_ident] = true
+		c.comptime_reach_expr(code_ast, e.data.if.match_expr, refs)
+		if e.data.if.unwrap_ident != '' {
+			refs.locals[e.data.if.unwrap_ident] = true
 		}
-		c.comptime_reach_expr(code_ast, e.data.if_.cond, refs)
-		c.comptime_reach_stmt(code_ast, e.data.if_.body, refs)
-		for _, ei in e.data.if_.elseif {
+		c.comptime_reach_expr(code_ast, e.data.if.cond, refs)
+		c.comptime_reach_stmt(code_ast, e.data.if.body, refs)
+		for _, ei in e.data.if.elseif {
 			for _, s in ei.prelude {
 				c.comptime_reach_stmt(code_ast, s, refs)
 			}
 			c.comptime_reach_expr(code_ast, ei.cond, refs)
 			c.comptime_reach_stmt(code_ast, ei.body, refs)
 		}
-		c.comptime_reach_stmt(code_ast, e.data.if_.else_id, refs)
+		c.comptime_reach_stmt(code_ast, e.data.if.else_id, refs)
 		return
 	}
 	// error_expr, nil_lit, basic_lit, context_expr, enum_value, comptime_const, mark: nothing
@@ -621,12 +621,12 @@ fn (c &Cat) comptime_reachable_module_fns(run_ast &ast.Ast) #[string][]bool {
 			if st.kind == .decl {
 				value := mod_ast.expr(st.data.decl.value)
 				if value.kind == .fn_expr {
-					if value.data.fn_.is_method {
-						if value.data.fn_.params.len > 0 {
+					if mod_ast.fn_data(value).is_method {
+						if mod_ast.fn_data(value).params.len > 0 {
 							index.methods << ModuleReachMethod{
 								sid:  sid
-								name: value.data.fn_.value
-								recv: reach_base_ident(c.comptime_reach_receiver_ident(value.data.fn_.params[0].tid))
+								name: mod_ast.fn_data(value).value
+								recv: reach_base_ident(c.comptime_reach_receiver_ident(mod_ast.fn_data(value).params[0].tid))
 							}
 						}
 					} else {
@@ -634,9 +634,9 @@ fn (c &Cat) comptime_reachable_module_fns(run_ast &ast.Ast) #[string][]bool {
 					}
 				}
 			} else if st.kind == .struct_decl {
-				index.types[st.data.struct_decl.ident] = sid
+				index.types[mod_ast.struct_decl_data(st).ident] = sid
 			} else if st.kind == .enum_decl {
-				index.types[st.data.enum_decl.ident] = sid
+				index.types[mod_ast.enum_decl_data(st).ident] = sid
 			} else if st.kind == .alias_decl {
 				index.types[st.data.alias_decl.ident] = sid
 			}

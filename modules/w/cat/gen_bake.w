@@ -117,15 +117,15 @@ fn (c &Cat) collect_poly_idents(tid types.TypeId, idents []string) []string {
 // sig_poly_idents returns the distinct `$T` param names of `fe`'s signature, in
 // declaration order (parameters first, then the return type) - the host's
 // `bake_poly_param_order`.
-fn (c &Cat) sig_poly_idents(fe ast.Expr) []string {
+fn (c &Cat) sig_poly_idents(fd &ast.FnExprData) []string {
 	idents := []string{cap: 4, @allocator: c.allocator}
-	for _, pp in fe.data.fn_.poly_params {
+	for _, pp in fd.poly_params {
 		idents << pp.ident
 	}
-	for _, prm in fe.data.fn_.params {
+	for _, prm in fd.params {
 		idents = c.collect_poly_idents(prm.tid, idents)
 	}
-	return c.collect_poly_idents(fe.data.fn_.return_tid, idents)
+	return c.collect_poly_idents(fd.return_tid, idents)
 }
 
 // poly_receiver_ident returns the receiver ident a method template registers under, or
@@ -151,9 +151,9 @@ fn (c &Cat) poly_receiver_ident(tid types.TypeId) ?string {
 }
 
 // poly_template_method_fqi returns the fqi a method template registers under.
-fn (c &Cat) poly_template_method_fqi(fe ast.Expr, scope_id string) string {
-	recv_ident := c.poly_receiver_ident(fe.data.fn_.params[0].tid) or { '$' }
-	return c.facts.intern('${scope_id}.${recv_ident}.${fe.data.fn_.value}'@(c.allocator))
+fn (c &Cat) poly_template_method_fqi(fd &ast.FnExprData, scope_id string) string {
+	recv_ident := c.poly_receiver_ident(fd.params[0].tid) or { '$' }
+	return c.facts.intern('${scope_id}.${recv_ident}.${fd.value}'@(c.allocator))
 }
 
 // bake_call_receiver_ident returns the template ident a receiver type's method templates
@@ -194,11 +194,11 @@ fn (c &Cat) collect_poly_templates(code_ast &ast.Ast) {
 		is_template := false
 		if st.kind == .decl && st.data.decl.value != ast.c_nothing {
 			ve := code_ast.expr(st.data.decl.value)
-			if ve.kind == .fn_expr && c.fn_expr_is_poly_template(ve) {
+			if ve.kind == .fn_expr && c.fn_expr_is_poly_template(code_ast.fn_data(ve)) {
 				is_template = true
 				extracted = true
-				fqi := if ve.data.fn_.is_method && ve.data.fn_.params.len > 0 {
-					c.poly_template_method_fqi(ve, st.data.decl.scope_id)
+				fqi := if code_ast.fn_data(ve).is_method && code_ast.fn_data(ve).params.len > 0 {
+					c.poly_template_method_fqi(code_ast.fn_data(ve), st.data.decl.scope_id)
 				} else {
 					c.facts.intern('${st.data.decl.scope_id}.${st.data.decl.ident}'@(c.allocator))
 				}
@@ -215,24 +215,24 @@ fn (c &Cat) collect_poly_templates(code_ast &ast.Ast) {
 					origin_id:   code_ast.scope_id
 					body_index:  new_body.len
 					is_pub:      st.data.decl.is_pub
-					is_method:   ve.data.fn_.is_method
+					is_method:   code_ast.fn_data(ve).is_method
 					demands_str: c.template_demands_typeinfo_str(t_ast)
 					src:         t_ast
 					decl_id:     decl_id
 					baked:       #[string]string{@allocator: c.allocator}
 					@allocator:  c.allocator
 				}
-				c.mi_add_poly_template(fqi, template, st.data.decl.ident, ve.data.fn_.value, ve.data.fn_.is_method)
+				c.mi_add_poly_template(fqi, template, st.data.decl.ident, code_ast.fn_data(ve).value, code_ast.fn_data(ve).is_method)
 				c.comptime_delete_stmt(code_ast, sid)
 			}
-		} else if st.kind == .struct_decl && st.data.struct_decl.poly_params.len > 0 {
+		} else if st.kind == .struct_decl && code_ast.struct_decl_data(st).poly_params.len > 0 {
 			is_template = true
 			extracted = true
-			c.extract_poly_type(code_ast, sid, st.data.struct_decl.ident, st.data.struct_decl.scope_id, st.data.struct_decl.is_pub, st.data.struct_decl.is_union, false, new_body.len, st.pos)
-		} else if st.kind == .enum_decl && st.data.enum_decl.poly_params.len > 0 {
+			c.extract_poly_type(code_ast, sid, code_ast.struct_decl_data(st).ident, code_ast.struct_decl_data(st).scope_id, code_ast.struct_decl_data(st).is_pub, code_ast.struct_decl_data(st).is_union, false, new_body.len, st.pos)
+		} else if st.kind == .enum_decl && code_ast.enum_decl_data(st).poly_params.len > 0 {
 			is_template = true
 			extracted = true
-			c.extract_poly_type(code_ast, sid, st.data.enum_decl.ident, st.data.enum_decl.scope_id, st.data.enum_decl.is_pub, false, true, new_body.len, st.pos)
+			c.extract_poly_type(code_ast, sid, code_ast.enum_decl_data(st).ident, code_ast.enum_decl_data(st).scope_id, code_ast.enum_decl_data(st).is_pub, false, true, new_body.len, st.pos)
 		}
 		if !is_template {
 			new_body << sid
@@ -546,10 +546,10 @@ fn (c &Cat) bake_call_receiver_type(code_ast &ast.Ast, call ast.Expr, callee ast
 fn (c &Cat) bake_receiver_matches(code_ast &ast.Ast, call ast.Expr, fqi string) bool {
 	tmpl := c.decls.poly_templates[fqi] or { return false }
 	fe := tmpl.src.expr(tmpl.src.stmt(tmpl.decl_id).data.decl.value)
-	if fe.data.fn_.params.len == 0 {
+	if tmpl.src.fn_data(fe).params.len == 0 {
 		return false
 	}
-	recv_param := fe.data.fn_.params[0].tid
+	recv_param := tmpl.src.fn_data(fe).params[0].tid
 	if !c.cat_tid_has_poly(recv_param) {
 		return true
 	}
@@ -680,7 +680,7 @@ fn (c &Cat) bake_call_site(code_ast &ast.Ast, call_id ast.ExprId, call ast.Expr,
 	} else {
 		code_ast.scope_id
 	}
-	order := c.sig_poly_idents(fe)
+	order := c.sig_poly_idents(tmpl.src.fn_data(fe))
 	binds := #[string]types.TypeId{@allocator: c.allocator}
 	defer {
 		order.free()
@@ -715,14 +715,14 @@ fn (c &Cat) bake_call_site(code_ast &ast.Ast, call_id ast.ExprId, call ast.Expr,
 	for _, a in call.data.call.exprs {
 		args << a
 	}
-	param_order := []int{cap: fe.data.fn_.params.len, @allocator: c.allocator}
+	param_order := []int{cap: tmpl.src.fn_data(fe).params.len, @allocator: c.allocator}
 	literal_order := []int{@allocator: c.allocator}
 	defer {
 		args.free()
 		param_order.free()
 		literal_order.free()
 	}
-	for pi, prm in fe.data.fn_.params {
+	for pi, prm in tmpl.src.fn_data(fe).params {
 		if pi >= args.len {
 			break
 		}
@@ -736,7 +736,7 @@ fn (c &Cat) bake_call_site(code_ast &ast.Ast, call_id ast.ExprId, call ast.Expr,
 		param_order << li
 	}
 	for _, pi in param_order {
-		prm := fe.data.fn_.params[pi]
+		prm := tmpl.src.fn_data(fe).params[pi]
 		if !c.cat_tid_has_poly(prm.tid) {
 			continue
 		}
@@ -791,12 +791,12 @@ fn (c &Cat) bake_call_site(code_ast &ast.Ast, call_id ast.ExprId, call ast.Expr,
 
 	// NOTE: `$modify` may statically reassign type parameters before the body is baked
 	error_msg := ''
-	if fe.data.fn_.modify_body != ast.c_nothing {
-		c.bake_apply_modify_reassignments(tmpl.src, fe.data.fn_.modify_body, binds, scope_id)
+	if tmpl.src.fn_data(fe).modify_body != ast.c_nothing {
+		c.bake_apply_modify_reassignments(tmpl.src, tmpl.src.fn_data(fe).modify_body, binds, scope_id)
 	}
 
 	if tmpl.is_method {
-		recv_subst := c.subst_poly_tid(code_ast, fe.data.fn_.params[0].tid, binds)
+		recv_subst := c.subst_poly_tid(code_ast, tmpl.src.fn_data(fe).params[0].tid, binds)
 		// a `Thread.<$T>` receiver substitutes to `Thread.<int>`: bake its instance first
 		recv_bound := c.bake_type_instance(code_ast, recv_subst, call.pos, tmpl.scope_id) or {
 			c.cat_error(code_ast, err.msg(), call.pos)
@@ -1016,11 +1016,11 @@ fn (c &Cat) bake_type_key(tid types.TypeId) string {
 
 // bake_body_segment returns the scope segment the parser entered for `fe`'s body
 // (`<ident>`, methods `<Receiver>.<ident>` - see `parser/expr.w`).
-fn (c &Cat) bake_body_segment(fe ast.Expr, ident string) string {
-	if !fe.data.fn_.is_method || fe.data.fn_.params.len == 0 {
+fn (c &Cat) bake_body_segment(fd &ast.FnExprData, ident string) string {
+	if !fd.is_method || fd.params.len == 0 {
 		return ident
 	}
-	receiver_type := fe.data.fn_.params[0].tid
+	receiver_type := fd.params[0].tid
 	rrec := c.types_reg.get(receiver_type)
 	recv_ident := if rrec.refs > 0 && (rrec.kind == .primitive || rrec.kind == .void_type || rrec.kind == .nil_type) {
 		c.types_reg.ident(receiver_type)
@@ -1061,12 +1061,12 @@ fn (c &Cat) bake_instantiate_in(code_ast &ast.Ast, tmpl &PolyTemplate, mangled s
 	decl := code_ast.stmt(new_id)
 	fe_id := decl.data.decl.value
 	fe := code_ast.expr(fe_id)
-	parent := fe.data.fn_.scope_id
-	old_segment := c.bake_body_segment(fe, tmpl.ident)
+	parent := code_ast.fn_data(fe).scope_id
+	old_segment := c.bake_body_segment(code_ast.fn_data(fe), tmpl.ident)
 
-	modify_id := fe.data.fn_.modify_body
-	fe.data.fn_.modify_body = ast.c_nothing
-	fe.data.fn_.value = mangled
+	modify_id := code_ast.fn_data(fe).modify_body
+	code_ast.fn_data(fe).modify_body = ast.c_nothing
+	code_ast.fn_data(fe).value = mangled
 	code_ast.set_expr(fe_id, fe)
 	decl.data.decl.ident = mangled
 	code_ast.set_stmt(new_id, decl)
@@ -1087,7 +1087,7 @@ fn (c &Cat) bake_instantiate_in(code_ast &ast.Ast, tmpl &PolyTemplate, mangled s
 		pos:     pos
 	}
 	errors_before := code_ast.errors.len
-	c.bake_resolve_comptime_stmt(code_ast, fe.data.fn_.body, tinfos)
+	c.bake_resolve_comptime_stmt(code_ast, code_ast.fn_data(fe).body, tinfos)
 	if code_ast.errors.len > errors_before {
 		if modify_id == ast.c_nothing {
 			return BakeInstantiateRetRes{}
@@ -1109,8 +1109,8 @@ fn (c &Cat) bake_instantiate_in(code_ast &ast.Ast, tmpl &PolyTemplate, mangled s
 	// `.<...>` type references in the signature (the host's `bake_type_instance`)
 	c.subst_poly_in_expr(code_ast, fe_id, binds)
 	fe = code_ast.expr(fe_id)
-	new_params := []ast.FnParam{cap: fe.data.fn_.params.len, @allocator: code_ast.allocator}
-	for _, prm in fe.data.fn_.params {
+	new_params := []ast.FnParam{cap: code_ast.fn_data(fe).params.len, @allocator: code_ast.allocator}
+	for _, prm in code_ast.fn_data(fe).params {
 		ptid := c.bake_type_instance(code_ast, prm.tid, pos, tmpl.scope_id) or {
 			c.cat_error(code_ast, err.msg(), pos)
 			prm.tid
@@ -1122,16 +1122,16 @@ fn (c &Cat) bake_instantiate_in(code_ast &ast.Ast, tmpl &PolyTemplate, mangled s
 			is_variadic: prm.is_variadic
 		}
 	}
-	fe.data.fn_.params = new_params
+	code_ast.fn_data(fe).params = new_params
 
-	fe.data.fn_.poly_params = []ast.PolyParamDecl{@allocator: code_ast.allocator}
-	fe.data.fn_.return_tid = c.bake_type_instance(code_ast, fe.data.fn_.return_tid, pos, tmpl.scope_id) or {
+	code_ast.fn_data(fe).poly_params = []ast.PolyParamDecl{@allocator: code_ast.allocator}
+	code_ast.fn_data(fe).return_tid = c.bake_type_instance(code_ast, code_ast.fn_data(fe).return_tid, pos, tmpl.scope_id) or {
 		c.cat_error(code_ast, err.msg(), pos)
-		fe.data.fn_.return_tid
+		code_ast.fn_data(fe).return_tid
 	}
 	code_ast.set_expr(fe_id, fe)
 
-	new_segment := c.bake_body_segment(fe, mangled)
+	new_segment := c.bake_body_segment(code_ast.fn_data(fe), mangled)
 	op := c.facts.intern('${parent}.${old_segment}'@(c.allocator))
 	np := c.facts.intern('${parent}.${new_segment}'@(c.allocator))
 	c.bake_copy_scopes(code_ast, op, np, binds)
@@ -1448,9 +1448,9 @@ fn (c &Cat) subst_poly_in_expr(code_ast &ast.Ast, id ast.ExprId, binds #[string]
 	e := code_ast.expr(id)
 	match e.kind {
 		.fn_expr {
-			e.data.fn_.return_tid = c.subst_poly_tid(code_ast, e.data.fn_.return_tid, binds)
-			new_params := []ast.FnParam{cap: e.data.fn_.params.len, @allocator: code_ast.allocator}
-			for _, prm in e.data.fn_.params {
+			code_ast.fn_data(e).return_tid = c.subst_poly_tid(code_ast, code_ast.fn_data(e).return_tid, binds)
+			new_params := []ast.FnParam{cap: code_ast.fn_data(e).params.len, @allocator: code_ast.allocator}
+			for _, prm in code_ast.fn_data(e).params {
 				new_params << ast.FnParam{
 					pos:         prm.pos
 					ident:       prm.ident
@@ -1458,9 +1458,9 @@ fn (c &Cat) subst_poly_in_expr(code_ast &ast.Ast, id ast.ExprId, binds #[string]
 					is_variadic: prm.is_variadic
 				}
 			}
-			e.data.fn_.params = new_params
+			code_ast.fn_data(e).params = new_params
 			code_ast.set_expr(id, e)
-			c.subst_poly_in_stmt(code_ast, e.data.fn_.body, binds)
+			c.subst_poly_in_stmt(code_ast, code_ast.fn_data(e).body, binds)
 		}
 		.group, .cast_expr {
 			e.data.group.tid = c.subst_poly_tid(code_ast, e.data.group.tid, binds)
@@ -1572,8 +1572,8 @@ fn (c &Cat) subst_poly_in_expr(code_ast &ast.Ast, id ast.ExprId, binds #[string]
 			c.subst_poly_in_expr(code_ast, e.data.ct.left, binds)
 		}
 		.string_inter {
-			c.subst_poly_in_expr(code_ast, e.data.sinter.at_expr, binds)
-			for _, x in e.data.sinter.exprs {
+			c.subst_poly_in_expr(code_ast, code_ast.sinter_data(e).at_expr, binds)
+			for _, x in code_ast.sinter_data(e).exprs {
 				c.subst_poly_in_expr(code_ast, x, binds)
 			}
 		}
@@ -1601,11 +1601,11 @@ fn (c &Cat) subst_poly_in_expr(code_ast &ast.Ast, id ast.ExprId, binds #[string]
 			c.subst_poly_in_stmt(code_ast, e.data.index.or_block, binds)
 		}
 		.if_expr {
-			c.subst_poly_in_expr(code_ast, e.data.if_.match_expr, binds)
-			c.subst_poly_in_expr(code_ast, e.data.if_.cond, binds)
-			c.subst_poly_in_stmt(code_ast, e.data.if_.body, binds)
-			c.subst_poly_in_stmt(code_ast, e.data.if_.else_id, binds)
-			for _, el in e.data.if_.elseif {
+			c.subst_poly_in_expr(code_ast, e.data.if.match_expr, binds)
+			c.subst_poly_in_expr(code_ast, e.data.if.cond, binds)
+			c.subst_poly_in_stmt(code_ast, e.data.if.body, binds)
+			c.subst_poly_in_stmt(code_ast, e.data.if.else_id, binds)
+			for _, el in e.data.if.elseif {
 				c.subst_poly_in_expr(code_ast, el.cond, binds)
 				c.subst_poly_in_stmt(code_ast, el.body, binds)
 				for _, sid in el.prelude {
@@ -1642,11 +1642,11 @@ fn (c &Cat) subst_poly_in_stmt(code_ast &ast.Ast, id ast.StmtId, binds #[string]
 			c.subst_poly_in_expr(code_ast, s.data.decl.value, binds)
 		}
 		.for_stmt {
-			c.subst_poly_in_stmt(code_ast, s.data.for_.init, binds)
-			c.subst_poly_in_expr(code_ast, s.data.for_.cond, binds)
-			c.subst_poly_in_expr(code_ast, s.data.for_.incr, binds)
-			c.subst_poly_in_stmt(code_ast, s.data.for_.stmt_body, binds)
-			for _, sid in s.data.for_.prelude {
+			c.subst_poly_in_stmt(code_ast, s.data.for.init, binds)
+			c.subst_poly_in_expr(code_ast, s.data.for.cond, binds)
+			c.subst_poly_in_expr(code_ast, s.data.for.incr, binds)
+			c.subst_poly_in_stmt(code_ast, s.data.for.stmt_body, binds)
+			for _, sid in s.data.for.prelude {
 				c.subst_poly_in_stmt(code_ast, sid, binds)
 			}
 		}
@@ -1654,7 +1654,7 @@ fn (c &Cat) subst_poly_in_stmt(code_ast &ast.Ast, id ast.StmtId, binds #[string]
 			c.subst_poly_in_stmt(code_ast, s.data.ct.stmt_body, binds)
 		}
 		.context_push, .defer_stmt {
-			c.subst_poly_in_stmt(code_ast, s.data.defer_.stmt_body, binds)
+			c.subst_poly_in_stmt(code_ast, s.data.defer.stmt_body, binds)
 		}
 		else {}
 	}
@@ -1687,9 +1687,9 @@ fn (c &Cat) bake_remap_scope_in_expr(code_ast &ast.Ast, id ast.ExprId, op string
 			c.bake_remap_scope_in_expr(code_ast, e.data.ident.dyn_ident, op, np)
 		}
 		.fn_expr {
-			e.data.fn_.scope_id = c.remap_sid(e.data.fn_.scope_id, op, np)
+			code_ast.fn_data(e).scope_id = c.remap_sid(code_ast.fn_data(e).scope_id, op, np)
 			code_ast.set_expr(id, e)
-			c.bake_remap_scope_in_stmt(code_ast, e.data.fn_.body, op, np)
+			c.bake_remap_scope_in_stmt(code_ast, code_ast.fn_data(e).body, op, np)
 		}
 		.call {
 			e.data.call.scope_id = c.remap_sid(e.data.call.scope_id, op, np)
@@ -1701,10 +1701,10 @@ fn (c &Cat) bake_remap_scope_in_expr(code_ast &ast.Ast, id ast.ExprId, op string
 			}
 		}
 		.string_inter {
-			e.data.sinter.scope_id = c.remap_sid(e.data.sinter.scope_id, op, np)
+			code_ast.sinter_data(e).scope_id = c.remap_sid(code_ast.sinter_data(e).scope_id, op, np)
 			code_ast.set_expr(id, e)
-			c.bake_remap_scope_in_expr(code_ast, e.data.sinter.at_expr, op, np)
-			for _, x in e.data.sinter.exprs {
+			c.bake_remap_scope_in_expr(code_ast, code_ast.sinter_data(e).at_expr, op, np)
+			for _, x in code_ast.sinter_data(e).exprs {
 				c.bake_remap_scope_in_expr(code_ast, x, op, np)
 			}
 		}
@@ -1751,11 +1751,11 @@ fn (c &Cat) bake_remap_scope_in_expr(code_ast &ast.Ast, id ast.ExprId, op string
 			c.bake_remap_scope_in_expr(code_ast, e.data.ct.left, op, np)
 		}
 		.if_expr {
-			c.bake_remap_scope_in_expr(code_ast, e.data.if_.match_expr, op, np)
-			c.bake_remap_scope_in_expr(code_ast, e.data.if_.cond, op, np)
-			c.bake_remap_scope_in_stmt(code_ast, e.data.if_.body, op, np)
-			c.bake_remap_scope_in_stmt(code_ast, e.data.if_.else_id, op, np)
-			for _, el in e.data.if_.elseif {
+			c.bake_remap_scope_in_expr(code_ast, e.data.if.match_expr, op, np)
+			c.bake_remap_scope_in_expr(code_ast, e.data.if.cond, op, np)
+			c.bake_remap_scope_in_stmt(code_ast, e.data.if.body, op, np)
+			c.bake_remap_scope_in_stmt(code_ast, e.data.if.else_id, op, np)
+			for _, el in e.data.if.elseif {
 				c.bake_remap_scope_in_expr(code_ast, el.cond, op, np)
 				c.bake_remap_scope_in_stmt(code_ast, el.body, op, np)
 				for _, sid in el.prelude {
@@ -1798,11 +1798,11 @@ fn (c &Cat) bake_remap_scope_in_stmt(code_ast &ast.Ast, id ast.StmtId, op string
 			c.bake_remap_scope_in_expr(code_ast, s.data.decl.value, op, np)
 		}
 		.for_stmt {
-			c.bake_remap_scope_in_stmt(code_ast, s.data.for_.init, op, np)
-			c.bake_remap_scope_in_expr(code_ast, s.data.for_.cond, op, np)
-			c.bake_remap_scope_in_expr(code_ast, s.data.for_.incr, op, np)
-			c.bake_remap_scope_in_stmt(code_ast, s.data.for_.stmt_body, op, np)
-			for _, sid in s.data.for_.prelude {
+			c.bake_remap_scope_in_stmt(code_ast, s.data.for.init, op, np)
+			c.bake_remap_scope_in_expr(code_ast, s.data.for.cond, op, np)
+			c.bake_remap_scope_in_expr(code_ast, s.data.for.incr, op, np)
+			c.bake_remap_scope_in_stmt(code_ast, s.data.for.stmt_body, op, np)
+			for _, sid in s.data.for.prelude {
 				c.bake_remap_scope_in_stmt(code_ast, sid, op, np)
 			}
 		}
@@ -1816,7 +1816,7 @@ fn (c &Cat) bake_remap_scope_in_stmt(code_ast &ast.Ast, id ast.StmtId, op string
 			c.bake_remap_scope_in_stmt(code_ast, s.data.ct.stmt_body, op, np)
 		}
 		.context_push, .defer_stmt {
-			c.bake_remap_scope_in_stmt(code_ast, s.data.defer_.stmt_body, op, np)
+			c.bake_remap_scope_in_stmt(code_ast, s.data.defer.stmt_body, op, np)
 		}
 		else {}
 	}
@@ -1888,13 +1888,13 @@ fn (c &Cat) bake_resolve_comptime_stmt(code_ast &ast.Ast, id ast.StmtId, tinfos 
 			c.bake_resolve_comptime_expr(code_ast, s.data.print.expr, tinfos)
 		}
 		.for_stmt {
-			c.bake_resolve_comptime_stmt(code_ast, s.data.for_.init, tinfos)
-			c.bake_resolve_comptime_expr(code_ast, s.data.for_.cond, tinfos)
-			c.bake_resolve_comptime_expr(code_ast, s.data.for_.incr, tinfos)
-			c.bake_resolve_comptime_stmt(code_ast, s.data.for_.stmt_body, tinfos)
+			c.bake_resolve_comptime_stmt(code_ast, s.data.for.init, tinfos)
+			c.bake_resolve_comptime_expr(code_ast, s.data.for.cond, tinfos)
+			c.bake_resolve_comptime_expr(code_ast, s.data.for.incr, tinfos)
+			c.bake_resolve_comptime_stmt(code_ast, s.data.for.stmt_body, tinfos)
 		}
 		.context_push, .defer_stmt {
-			c.bake_resolve_comptime_stmt(code_ast, s.data.defer_.stmt_body, tinfos)
+			c.bake_resolve_comptime_stmt(code_ast, s.data.defer.stmt_body, tinfos)
 		}
 		.comptime_stmt {
 			if s.data.ct.ct_ident == .for {
@@ -1917,7 +1917,7 @@ fn (c &Cat) bake_resolve_comptime_for(code_ast &ast.Ast, ct_id ast.StmtId, ct as
 		c.cat_error(code_ast, '`\$for` expects a for-in statement, got ${ast.stmt_type_name(for_any.kind)}'@error, ct.pos)
 		return
 	}
-	iter := code_ast.expr(for_any.data.for_.cond)
+	iter := code_ast.expr(for_any.data.for.cond)
 	if iter.kind != .member {
 		c.cat_error(code_ast, '`\$for` expects `\$typeof(<T>).fields`/`.variants`/`.methods` as its iterable'@error, ct.pos)
 		return
@@ -1984,8 +1984,8 @@ fn (c &Cat) bake_resolve_comptime_if(code_ast &ast.Ast, ct_id ast.StmtId, ct ast
 		c.cat_error(code_ast, '`\$if` expects an if statement, got ${ast.expr_type_name(if_any.kind)}'@error, ct.pos)
 		return
 	}
-	c.bake_eval_cond(code_ast, if_any.data.if_.cond, tinfos)
-	for _, ei in if_any.data.if_.elseif {
+	c.bake_eval_cond(code_ast, if_any.data.if.cond, tinfos)
+	for _, ei in if_any.data.if.elseif {
 		c.bake_eval_cond(code_ast, ei.cond, tinfos)
 	}
 	if code_ast.has_errors() {
@@ -2329,19 +2329,19 @@ fn (c &Cat) bake_resolve_comptime_expr(code_ast &ast.Ast, id ast.ExprId, tinfos 
 			c.bake_resolve_comptime_stmt(code_ast, e.data.index.or_block, tinfos)
 		}
 		.if_expr {
-			c.bake_resolve_comptime_expr(code_ast, e.data.if_.cond, tinfos)
-			c.bake_resolve_comptime_stmt(code_ast, e.data.if_.body, tinfos)
-			for _, el in e.data.if_.elseif {
+			c.bake_resolve_comptime_expr(code_ast, e.data.if.cond, tinfos)
+			c.bake_resolve_comptime_stmt(code_ast, e.data.if.body, tinfos)
+			for _, el in e.data.if.elseif {
 				c.bake_resolve_comptime_expr(code_ast, el.cond, tinfos)
 				c.bake_resolve_comptime_stmt(code_ast, el.body, tinfos)
 			}
-			c.bake_resolve_comptime_stmt(code_ast, e.data.if_.else_id, tinfos)
+			c.bake_resolve_comptime_stmt(code_ast, e.data.if.else_id, tinfos)
 		}
 		.string_inter {
-			for _, x in e.data.sinter.exprs {
+			for _, x in code_ast.sinter_data(e).exprs {
 				c.bake_resolve_comptime_expr(code_ast, x, tinfos)
 			}
-			c.bake_resolve_comptime_expr(code_ast, e.data.sinter.at_expr, tinfos)
+			c.bake_resolve_comptime_expr(code_ast, code_ast.sinter_data(e).at_expr, tinfos)
 		}
 		.struct_init {
 			for _, kv in e.data.struct_ini.kvs {
@@ -2365,7 +2365,7 @@ fn (c &Cat) bake_resolve_comptime_expr(code_ast &ast.Ast, id ast.ExprId, tinfos 
 			c.bake_resolve_comptime_expr(code_ast, e.data.map_ini.alloc_id, tinfos)
 		}
 		.fn_expr {
-			c.bake_resolve_comptime_stmt(code_ast, e.data.fn_.body, tinfos)
+			c.bake_resolve_comptime_stmt(code_ast, code_ast.fn_data(e).body, tinfos)
 		}
 		else {}
 	}
@@ -2472,14 +2472,14 @@ fn (c &Cat) bake_strip_modify_errors(code_ast &ast.Ast, stmt_id ast.StmtId, msg_
 	} else if st.kind == .expr_stmt {
 		e := code_ast.expr(st.data.es.expr)
 		if e.kind == .if_expr {
-			error_msg = c.bake_strip_modify_errors(code_ast, e.data.if_.body, error_msg)
-			for _, elif in e.data.if_.elseif {
+			error_msg = c.bake_strip_modify_errors(code_ast, e.data.if.body, error_msg)
+			for _, elif in e.data.if.elseif {
 				error_msg = c.bake_strip_modify_errors(code_ast, elif.body, error_msg)
 			}
-			error_msg = c.bake_strip_modify_errors(code_ast, e.data.if_.else_id, error_msg)
+			error_msg = c.bake_strip_modify_errors(code_ast, e.data.if.else_id, error_msg)
 		}
 	} else if st.kind == .for_stmt {
-		error_msg = c.bake_strip_modify_errors(code_ast, st.data.for_.stmt_body, error_msg)
+		error_msg = c.bake_strip_modify_errors(code_ast, st.data.for.stmt_body, error_msg)
 	}
 	return error_msg
 }
@@ -2525,12 +2525,12 @@ fn (c &Cat) bake_eval_modify(code_ast &ast.Ast, pm PendingModify) {
 		kind: .fn_expr
 		pos:  pm.err.pos
 		data: ast.ExprData{
-			fn_: ast.FnExprData{
+			fn: code_ast.add_fn_data(ast.FnExprData{
 				value:      fn_ident
 				scope_id:   code_ast.scope_id
 				body:       pm.modify_body
 				return_tid: c.types_reg.add_primitive(.bool)
-			}
+			})
 		}
 	})
 	decl_id := code_ast.make_stmt(ast.Stmt{

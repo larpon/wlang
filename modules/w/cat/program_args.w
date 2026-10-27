@@ -15,7 +15,7 @@ fn (c &Cat) set_program_args() {
 			continue
 		}
 		fn_expr := builtin_ast.expr(st.data.decl.value)
-		block := builtin_ast.stmt(fn_expr.data.fn_.body)
+		block := builtin_ast.stmt(builtin_ast.fn_data(fn_expr).body)
 		ret := builtin_ast.stmt(block.data.block.body[0])
 		lit := builtin_ast.expr_ref(ret.data.es.expr)
 		lit.data.lit.value = value

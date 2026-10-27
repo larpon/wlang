@@ -74,8 +74,8 @@ fn (g &Gen) collect_clashing_type_names() {
 		for _, sid in ai.body {
 			stmt := g.a.stmt(sid)
 			ident := match stmt.kind {
-				.struct_decl { stmt.data.struct_decl.ident }
-				.enum_decl { stmt.data.enum_decl.ident }
+				.struct_decl { g.a.struct_decl_data(stmt).ident }
+				.enum_decl { g.a.enum_decl_data(stmt).ident }
 				.alias_decl { stmt.data.alias_decl.ident }
 				else { '' }
 			}
@@ -83,8 +83,8 @@ fn (g &Gen) collect_clashing_type_names() {
 				continue
 			}
 			scope_id := match stmt.kind {
-				.struct_decl { stmt.data.struct_decl.scope_id }
-				.enum_decl { stmt.data.enum_decl.scope_id }
+				.struct_decl { g.a.struct_decl_data(stmt).scope_id }
+				.enum_decl { g.a.enum_decl_data(stmt).scope_id }
 				else { stmt.data.alias_decl.scope_id }
 			}
 			if stmt.kind == .struct_decl {
@@ -114,7 +114,7 @@ fn (g &Gen) collect_clashing_type_names() {
 		for _, sid in ai.body {
 			stmt := g.a.stmt(sid)
 			if stmt.kind == .struct_decl {
-				sd := stmt.data.struct_decl
+				sd := g.a.struct_decl_data(stmt)
 				if !g.clashing_type_names[sd.ident] {
 					continue
 				}
@@ -199,7 +199,7 @@ fn (g &Gen) enum_c_name(ident string, scope_id string) string {
 }
 
 // enum_decl_in returns the enum `ident` declared in `scope_id`.
-fn (g &Gen) enum_decl_in(ident string, scope_id string) ?ast.Stmt {
+fn (g &Gen) enum_decl_in(ident string, scope_id string) ?&ast.EnumDeclData {
 	saved_ai_9 := g.ai
 	defer {
 		g.set_ai(saved_ai_9)
@@ -208,8 +208,9 @@ fn (g &Gen) enum_decl_in(ident string, scope_id string) ?ast.Stmt {
 		g.set_ai(ai_idx_9)
 		for _, sid in ai.body {
 			stmt := g.a.stmt(sid)
-			if stmt.kind == .enum_decl && stmt.data.enum_decl.ident == ident && stmt.data.enum_decl.scope_id == scope_id {
-				return stmt
+			if stmt.kind == .enum_decl && g.a.enum_decl_data(stmt).ident == ident
+				&& g.a.enum_decl_data(stmt).scope_id == scope_id {
+				return g.a.enum_decl_data(stmt)
 			}
 		}
 	}
@@ -492,7 +493,7 @@ fn (g &Gen) emit_alias(s ast.Stmt) {
 
 fn (g &Gen) emit_enum(s ast.Stmt) {
 	al := g.allocator
-	ed := s.data.enum_decl
+	ed := g.a.enum_decl_data(s)
 	foreign := g.foreign_types[ed.ident]
 	prefix := g.enum_c_name(ed.ident, ed.scope_id)
 	name := if foreign { ed.ident } else { prefix }
@@ -537,7 +538,7 @@ fn (g &Gen) typedef_tag(ident string) string {
 }
 
 fn (g &Gen) emit_struct_or_union_type(s ast.Stmt) {
-	sd := s.data.struct_decl
+	sd := g.a.struct_decl_data(s)
 	if g.foreign_types[sd.ident] {
 		g.emit_foreign_layout_asserts(s)
 		return
@@ -597,7 +598,7 @@ fn (g &Gen) ensure_field_type_emitted(t_in types.TypeId) {
 // This is useful for checking memory layout in both the VM and C backends (C error - is likely also a VM error)
 // TODO: does this need to be hidden behind `$if !prod`??
 fn (g &Gen) emit_layout_asserts(s ast.Stmt, keyword string, name string) {
-	sd := s.data.struct_decl
+	sd := g.a.struct_decl_data(s)
 	if sd.struct_fields.len == 0 {
 		return
 	}
@@ -638,7 +639,7 @@ fn (g &Gen) emit_layout_asserts(s ast.Stmt, keyword string, name string) {
 // TODO: does this need to be hidden behind `$if !prod`??
 fn (g &Gen) emit_foreign_layout_asserts(s ast.Stmt) {
 	al := g.allocator
-	sd := s.data.struct_decl
+	sd := g.a.struct_decl_data(s)
 	size_attr := sd.attributes.get(w.c_attr_size) or { return }
 	size := ast.expr_literal_string(g.a.expr(size_attr.value)) or { return }
 	name := g.type_c_name(sd.ident)
@@ -741,7 +742,7 @@ fn (g &Gen) emit_type_by_ident(ident string, scope_id string) {
 					continue
 				}
 				sref := g.a.stmt_ref(sid)
-				if sref.data.struct_decl.ident == ident && (!scoped || sref.data.struct_decl.scope_id == scope_id) {
+				if g.a.struct_decl_data(*sref).ident == ident && (!scoped || g.a.struct_decl_data(*sref).scope_id == scope_id) {
 					stmt := *sref
 					saved := g.ai
 					g.set_ai(i)
@@ -769,8 +770,8 @@ fn (g &Gen) emit_enum_by_ident(ident string, scope_id string) {
 			g.set_ai(i)
 			for _, sid in ai.body {
 				stmt := g.a.stmt(sid)
-				if stmt.kind == .enum_decl && stmt.data.enum_decl.ident == ident
-					&& (!scoped || stmt.data.enum_decl.scope_id == scope_id) {
+				if stmt.kind == .enum_decl && g.a.enum_decl_data(stmt).ident == ident
+					&& (!scoped || g.a.enum_decl_data(stmt).scope_id == scope_id) {
 					saved := g.ai
 					g.set_ai(i)
 					g.emit_enum(stmt)

@@ -585,7 +585,7 @@ fn (c &Compiler) stmt_allocates_global(module_name string, code_ast &ast.Ast, st
 	}
 	value := code_ast.expr(stmt.data.decl.value)
 	if value.kind == .fn_expr {
-		if value.data.fn_.foreign_lib != '' {
+		if code_ast.fn_data(value).foreign_lib != '' {
 			return false
 		}
 		if module_name == '' {
@@ -595,8 +595,8 @@ fn (c &Compiler) stmt_allocates_global(module_name string, code_ast &ast.Ast, st
 			return true
 		}
 		if module_name != w.c_builtin_ident {
-			scope_id := ast.fn_scope_id(c.types_reg(), value)
-			if value.data.fn_.is_method {
+			scope_id := ast.fn_scope_id(c.types_reg(), code_ast.fn_data(value))
+			if code_ast.fn_data(value).is_method {
 				// NOTE: port: the merged module registry stands in for the host's `facts.all_imports`
 				return c.facts().is_module_key(module_name) || c.facts().access_table.is_method_needed(scope_id)
 			}
@@ -613,8 +613,8 @@ fn (c &Compiler) preregister_fn_slot(code_ast &ast.Ast, stmt_id ast.StmtId, slot
 	value := code_ast.expr(decl.data.decl.value)
 	if value.kind == .fn_expr {
 		// NOTE: methods and module fns are keyed by full scope id to allow fn, methods in program/module scopes to coexist
-		ident := if value.data.fn_.is_method || code_ast.kind == .module {
-			ast.fn_scope_id(c.types_reg(), value)
+		ident := if code_ast.fn_data(value).is_method || code_ast.kind == .module {
+			ast.fn_scope_id(c.types_reg(), code_ast.fn_data(value))
 		} else {
 			decl.data.decl.ident
 		}

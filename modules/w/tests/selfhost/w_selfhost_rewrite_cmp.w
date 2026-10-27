@@ -77,13 +77,13 @@ if q { } else if Uo{x: 5} == Uo{x: 6} { }'
 	elseif_preludes := 0
 	for _, sid in code_ast.body {
 		st := code_ast.stmt(sid)
-		if st.kind == .for_stmt && st.data.for_.prelude.len > 0 {
+		if st.kind == .for_stmt && st.data.for.prelude.len > 0 {
 			for_preludes++
 		}
 		if st.kind == .expr_stmt {
 			e := code_ast.expr(st.data.es.expr)
 			if e.kind == .if_expr {
-				for _, ei in e.data.if_.elseif {
+				for _, ei in e.data.if.elseif {
 					if ei.prelude.len > 0 {
 						elseif_preludes++
 					}

@@ -133,12 +133,12 @@ fn (g &Gen) infer(id ast.ExprId) types.TypeId {
 			}
 			left_t := g.infer(e.data.ident.left)
 			if key := g.method_key_for(left_t, e.data.ident.value) {
-				if fe := g.find_fn(key) {
+				if fe := g.find_fn_data(key) {
 					return ast.fn_expr_type(ts, fe)
 				}
 			}
 			if key := g.method_key_for(ts.unwrap_alias(left_t), e.data.ident.value) {
-				if fe := g.find_fn(key) {
+				if fe := g.find_fn_data(key) {
 					return ast.fn_expr_type(ts, fe)
 				}
 			}
@@ -177,7 +177,7 @@ fn (g &Gen) infer(id ast.ExprId) types.TypeId {
 			}
 		}
 		.fn_expr {
-			return ast.fn_expr_type(ts, e)
+			return ast.fn_expr_type(ts, g.a.fn_data(e))
 		}
 		else {}
 	}
@@ -239,16 +239,16 @@ fn (g &Gen) call_return_type(e ast.Expr) ?types.TypeId {
 	} else {
 		return none
 	}
-	fe := g.find_fn(key) or { return none }
-	if fe.data.fn_.return_tid == types.c_tid_nothing {
+	fe := g.find_fn_data(key) or { return none }
+	if fe.return_tid == types.c_tid_nothing {
 		return none
 	}
-	return fe.data.fn_.return_tid
+	return fe.return_tid
 }
 
-fn (g &Gen) effective_param_type(fe ast.Expr, i int) types.TypeId {
-	p := fe.data.fn_.params[i]
-	if fe.data.fn_.foreign_lib != '' || p.is_variadic {
+fn (g &Gen) effective_param_type(fd &ast.FnExprData, i int) types.TypeId {
+	p := fd.params[i]
+	if fd.foreign_lib != '' || p.is_variadic {
 		return p.tid
 	}
 	return g.promote_ref_param_type(p.tid)
@@ -409,8 +409,8 @@ fn (g &Gen) emit_global_decl(st ast.Stmt) {
 fn (g &Gen) emit_fn(fe ast.Expr) {
 	al := g.allocator
 	ts := g.types_reg
-	f := fe.data.fn_
-	key := ast.fn_scope_id(ts, fe)
+	f := g.a.fn_data(fe)
+	key := ast.fn_scope_id(ts, g.a.fn_data(fe))
 	cname := g.unique_fn_c_name(key)
 	if f.foreign_lib != '' {
 		if g.foreign_lib_is_user(f.foreign_lib, f.scope_id) && !g.foreign_lib_has_include(f.foreign_lib) {
@@ -452,7 +452,7 @@ fn (g &Gen) emit_fn(fe ast.Expr) {
 	params := strings.new_builder(128, al)
 	params.write_string('${c_ty_context}* ${c_ctx_var}')
 	for i, p in f.params {
-		pt := g.effective_param_type(fe, i)
+		pt := g.effective_param_type(g.a.fn_data(fe), i)
 		params.write_string(', ')
 		params.write_string(g.c_decl(pt, mangle(c_prefix_var, p.ident, al)))
 		g.local_types[p.ident] = g.resolve_type(p.tid)
@@ -536,8 +536,8 @@ fn (g &Gen) emit_fn(fe ast.Expr) {
 // c_callback returns the fn `key` as a `ptr_type` C callback.
 fn (g &Gen) c_callback(key string, ptr_type string) string {
 	al := g.allocator
-	fe := g.find_fn(key) or { panic('(${@code.file}:${@code.line}) unknown fn "${key}"') }
-	f := fe.data.fn_
+	fe := g.find_fn_data(key) or { panic('(${@code.file}:${@code.line}) unknown fn "${key}"') }
+	f := fe
 	name := g.unique_fn_c_name(key)
 	if f.foreign_lib != '' {
 		return '(${ptr_type})(${name})'@(al)
@@ -674,7 +674,7 @@ fn (g &Gen) gen_stmt(b &strings.Builder, id ast.StmtId) {
 			g.owns_ctx = true
 			g.line(b, '{ ${c_ty_context} __saved_ctx = *${c_ctx_var};')
 			g.indent++
-			g.gen_stmt(b, stmt.data.defer_.stmt_body)
+			g.gen_stmt(b, stmt.data.defer.stmt_body)
 			g.indent--
 			g.line(b, '*${c_ctx_var} = __saved_ctx; }')
 		}
@@ -729,7 +729,7 @@ fn (g &Gen) gen_decl_stmt(b &strings.Builder, st ast.Stmt) {
 	}
 
 	val := g.a.expr(s.value)
-	if val.kind == .fn_expr && !val.data.fn_.is_anonymous {
+	if val.kind == .fn_expr && !g.a.fn_data(val).is_anonymous {
 		return
 	}
 	if g.try_unwrap_decl(b, st) {
@@ -768,18 +768,18 @@ fn (g &Gen) gen_decl_stmt(b &strings.Builder, st ast.Stmt) {
 
 fn (g &Gen) gen_if(b &strings.Builder, e ast.Expr, assign_to string) {
 	// `if x := opt_or_result() { ... } else { ... }` (option/result unwrap).
-	if e.data.if_.unwrap_ident != '' {
+	if e.data.if.unwrap_ident != '' {
 		g.gen_if_unwrap(b, e, assign_to)
 		return
 	}
-	cond_s := g.gen_expr(e.data.if_.cond)
+	cond_s := g.gen_expr(e.data.if.cond)
 	g.flush_pending(b)
 	g.line(b, 'if (${cond_s}) {')
 	g.indent++
-	g.gen_branch_body(b, e.data.if_.body, assign_to)
+	g.gen_branch_body(b, e.data.if.body, assign_to)
 	g.indent--
 	nested := 0 // `} else {` levels opened for `else if` conditions with a prelude
-	for _, elif in e.data.if_.elseif {
+	for _, elif in e.data.if.elseif {
 		if elif.prelude.len > 0 {
 			g.line(b, '} else {')
 			g.indent++
@@ -797,10 +797,10 @@ fn (g &Gen) gen_if(b &strings.Builder, e ast.Expr, assign_to string) {
 		g.gen_branch_body(b, elif.body, assign_to)
 		g.indent--
 	}
-	if e.data.if_.else_id != ast.c_nothing {
+	if e.data.if.else_id != ast.c_nothing {
 		g.line(b, '} else {')
 		g.indent++
-		g.gen_branch_body(b, e.data.if_.else_id, assign_to)
+		g.gen_branch_body(b, e.data.if.else_id, assign_to)
 		g.indent--
 	}
 	g.line(b, '}')
@@ -853,8 +853,8 @@ fn (g &Gen) is_call_to_no_return(id ast.ExprId) bool {
 	callee := g.a.expr(e.data.call.left)
 	if callee.kind == .ident {
 		key := g.resolve_fn_key(callee.data.ident.value, callee.data.ident.scope_id) or { return false }
-		fe := g.find_fn(key) or { return false }
-		return fe.data.fn_.return_tid == types.c_tid_nothing
+		fe := g.find_fn_data(key) or { return false }
+		return fe.return_tid == types.c_tid_nothing
 	}
 	return false
 }
@@ -862,28 +862,28 @@ fn (g &Gen) is_call_to_no_return(id ast.ExprId) bool {
 // gen_if_unwrap emits `if x := opt() { body } else { else }`.
 fn (g &Gen) gen_if_unwrap(b &strings.Builder, e ast.Expr, assign_to string) {
 	ts := g.types_reg
-	cond := g.a.expr(e.data.if_.cond)
+	cond := g.a.expr(e.data.if.cond)
 	inner := if cond.kind == .call {
 		crt := g.call_return_type(cond) or { ts.tid_unknown() }
 		ts.unwrap_option_result(crt)
 	} else {
-		ts.unwrap_option_result(g.infer(e.data.if_.cond))
+		ts.unwrap_option_result(g.infer(e.data.if.cond))
 	}
 	res := g.result_type_name(inner)
 	tmp_name := g.new_tmp()
-	cond_c := if cond.kind == .call { g.gen_call_raw(cond) } else { g.gen_expr(e.data.if_.cond) }
+	cond_c := if cond.kind == .call { g.gen_call_raw(cond) } else { g.gen_expr(e.data.if.cond) }
 	g.line(b, '${res} ${tmp_name} = ${cond_c};')
 	g.line(b, 'if (${tmp_name}.${c_res_state} == ${c_res_state_ok}) {')
 	g.indent++
-	if e.data.if_.unwrap_ident != '_' {
-		g.line(b, '${g.c_decl(inner, mangle(c_prefix_var, e.data.if_.unwrap_ident, g.allocator))} = ${tmp_name}.${c_res_val};')
+	if e.data.if.unwrap_ident != '_' {
+		g.line(b, '${g.c_decl(inner, mangle(c_prefix_var, e.data.if.unwrap_ident, g.allocator))} = ${tmp_name}.${c_res_val};')
 	}
-	g.gen_branch_body(b, e.data.if_.body, assign_to)
+	g.gen_branch_body(b, e.data.if.body, assign_to)
 	g.indent--
-	if e.data.if_.else_id != ast.c_nothing {
+	if e.data.if.else_id != ast.c_nothing {
 		g.line(b, '} else {')
 		g.indent++
-		g.gen_branch_body(b, e.data.if_.else_id, assign_to)
+		g.gen_branch_body(b, e.data.if.else_id, assign_to)
 		g.indent--
 	}
 	g.line(b, '}')
@@ -914,7 +914,7 @@ fn (g &Gen) inline_stmt(id ast.StmtId) string {
 }
 
 fn (g &Gen) gen_for(b &strings.Builder, st ast.Stmt) {
-	s := st.data.for_
+	s := st.data.for
 	if s.label == '' {
 		g.gen_for_loop(b, st, '')
 		return
@@ -933,7 +933,7 @@ fn (g &Gen) gen_for(b &strings.Builder, st ast.Stmt) {
 }
 
 fn (g &Gen) gen_for_loop(b &strings.Builder, st ast.Stmt, c_label string) {
-	s := st.data.for_
+	s := st.data.for
 	match s.style {
 		.while {
 			if s.prelude.len > 0 {

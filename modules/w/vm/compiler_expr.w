@@ -392,7 +392,8 @@ fn (c &Compiler) compile_module_fn_ref(ident string) bool {
 			stmt := module_ast.stmt(stmt_id)
 			if stmt.kind == .decl && stmt.data.decl.ident == ident {
 				value_expr := module_ast.expr(stmt.data.decl.value)
-				if value_expr.kind == .fn_expr && !value_expr.data.fn_.is_method && value_expr.data.fn_.foreign_lib == '' {
+				if value_expr.kind == .fn_expr && !module_ast.fn_data(value_expr).is_method
+					&& module_ast.fn_data(value_expr).foreign_lib == '' {
 					c.compile_top_level_fn(module_ast, stmt.data.decl.value)
 					return true
 				}
@@ -563,7 +564,7 @@ fn (c &Compiler) root() &Compiler {
 pub fn (c &Compiler) fn_expr(expr ast.Expr) {
 	top_level := c.is_top_level_fn
 	c.is_top_level_fn = false
-	fe := expr.data.fn_
+	fe := c.ast.fn_data(expr)
 	ts := c.types_reg()
 	if fe.foreign_lib != '' {
 		foreign_lib := fe.foreign_lib
@@ -600,7 +601,7 @@ pub fn (c &Compiler) fn_expr(expr ast.Expr) {
 		nc.context_offset = nc.alloc_frame_data_for(nc.context_type_id())
 	}
 
-	fn_scope_id := ast.fn_scope_id(ts, expr)
+	fn_scope_id := ast.fn_scope_id(ts, c.ast.fn_data(expr))
 	self_ident := if fe.is_method { fn_scope_id } else { fe.value }
 	nc.define_var(self_ident, scope: .function, has_scope: true, is_const: true)
 	for _, param in fe.params {
@@ -735,13 +736,13 @@ pub fn (c &Compiler) call_expr(expr ast.Expr) {
 						if stmt.data.decl.ident == callee.data.ident.value {
 							stmt_value := module_ast.expr(stmt.data.decl.value)
 							if stmt_value.kind == .fn_expr {
-								if stmt_value.data.fn_.is_method {
+								if module_ast.fn_data(stmt_value).is_method {
 									continue
 								}
 								// mod.func(...)
-								if stmt_value.data.fn_.foreign_lib != '' {
+								if module_ast.fn_data(stmt_value).foreign_lib != '' {
 									module_scope_id := module_ast.scope_id
-									ident_type := c.find_type(stmt_value.data.fn_.value, module_scope_id)
+									ident_type := c.find_type(module_ast.fn_data(stmt_value).value, module_scope_id)
 									if ident_type <= 0 {
 										saved_ast := c.ast
 										c.ast = module_ast
@@ -752,7 +753,7 @@ pub fn (c &Compiler) call_expr(expr ast.Expr) {
 									if ts.kind_of(ident_type) == .fn_type {
 										if ts.get(ident_type).data.fnt.foreign.type != 0 {
 											resolved_fn := c.facts().resolve_type(ident_type, call.scope_id, ptr: false, alias: true, nested: true)
-											ffi_fn := bytecode.ffi_symbol_make_fn(ts, stmt_value.data.fn_.value, resolved_fn)
+											ffi_fn := bytecode.ffi_symbol_make_fn(ts, module_ast.fn_data(stmt_value).value, resolved_fn)
 											for _, arg_expr in call.exprs {
 												c.expr(arg_expr)
 											}
@@ -871,7 +872,7 @@ fn (c &Compiler) or_block_value(block_id ast.StmtId) {
 // if_unwrap_expr compiles option/result unwrap `if x := f() { body } [else { ... }]`, `as_value`
 // leaves each branch's value on the stack.
 fn (c &Compiler) if_unwrap_expr(expr ast.Expr, as_value bool) {
-	ie := expr.data.if_
+	ie := expr.data.if
 	c.expr(ie.cond)
 	prev_num_defs := c.num_defs
 	shadowed_x := c.shadow_var(ie.unwrap_ident)
@@ -938,7 +939,7 @@ fn (c &Compiler) if_branch_trailing_if(body_id ast.StmtId) ?ast.Expr {
 		if last.kind == .expr_stmt {
 			nested := c.ast.expr(last.data.es.expr)
 			if nested.kind == .if_expr {
-				if nested.data.if_.is_expr || nested.data.if_.unwrap_ident != '' {
+				if nested.data.if.is_expr || nested.data.if.unwrap_ident != '' {
 					return none
 				}
 				return nested
@@ -949,12 +950,12 @@ fn (c &Compiler) if_branch_trailing_if(body_id ast.StmtId) ?ast.Expr {
 }
 
 pub fn (c &Compiler) if_expr(expr ast.Expr) {
-	c.if_expr_as(expr, expr.data.if_.is_expr)
+	c.if_expr_as(expr, expr.data.if.is_expr)
 }
 
 // if_expr_as compiles an `if` expression, `as_value` leaves each branch's value on the stack.
 fn (c &Compiler) if_expr_as(expr ast.Expr, as_value bool) {
-	ie := expr.data.if_
+	ie := expr.data.if
 	if ie.unwrap_ident != '' {
 		c.if_unwrap_expr(expr, as_value)
 		return
@@ -1233,10 +1234,10 @@ fn (c &Compiler) ident_expr(expr ast.Expr) {
 				if stmt.data.decl.ident == var_ident {
 					value_expr := c.ast.expr(stmt.data.decl.value)
 					if value_expr.kind == .fn_expr {
-						if value_expr.data.fn_.is_method {
+						if c.ast.fn_data(value_expr).is_method {
 							continue
 						}
-						if value_expr.data.fn_.foreign_lib == '' {
+						if c.ast.fn_data(value_expr).foreign_lib == '' {
 							// The ident refers to a top level fn decl in the AST - compile it...
 							c.compile_top_level_fn(c.ast, stmt.data.decl.value)
 							return
@@ -1667,8 +1668,9 @@ fn (c &Compiler) member_expr(expr ast.Expr, id ast.ExprId) {
 						if mod_stmt.kind == .decl {
 							if mod_stmt.data.decl.ident == ident {
 								mod_value := module_ast.expr(mod_stmt.data.decl.value)
-								if mod_value.kind == .fn_expr && !mod_value.data.fn_.is_method && mod_value.data.fn_.foreign_lib == '' {
-									if c.try_emit_method_global(ast.fn_scope_id(ts, mod_value), expr.pos) {
+								if mod_value.kind == .fn_expr && !module_ast.fn_data(mod_value).is_method
+									&& module_ast.fn_data(mod_value).foreign_lib == '' {
+									if c.try_emit_method_global(ast.fn_scope_id(ts, module_ast.fn_data(mod_value)), expr.pos) {
 										return
 									}
 								} else if mod_value.kind != .fn_expr {

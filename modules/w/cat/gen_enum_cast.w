@@ -18,7 +18,7 @@ fn (c &Cat) enum_top_level_decl_idents(code_ast &ast.Ast, body []ast.StmtId) #[s
 	for _, sid in body {
 		stmt := code_ast.stmt(sid)
 		if stmt.kind == .enum_decl {
-			idents[stmt.data.enum_decl.ident] = true
+			idents[code_ast.enum_decl_data(stmt).ident] = true
 		}
 	}
 	return idents
@@ -41,9 +41,9 @@ fn (c &Cat) collect_enum_cast_sites(code_ast &ast.Ast, own #[string]bool) #[stri
 }
 
 // gen_enum_cast_fn_w_source generates the W source of the `__enum_from_int_<Enum>` function for `decl`.
-fn (c &Cat) gen_enum_cast_fn_w_source(bld &strings.Builder, decl ast.Stmt) {
-	ident := decl.data.enum_decl.ident
-	pub_prefix := if decl.data.enum_decl.is_pub { w.c_pub_decl_prefix } else { '' }
+fn (c &Cat) gen_enum_cast_fn_w_source(bld &strings.Builder, ed &ast.EnumDeclData) {
+	ident := ed.ident
+	pub_prefix := if ed.is_pub { w.c_pub_decl_prefix } else { '' }
 	bld.write_string(pub_prefix)
 	bld.write_string('fn ')
 	bld.write_string(c_enum_cast_fn_prefix)
@@ -51,7 +51,7 @@ fn (c &Cat) gen_enum_cast_fn_w_source(bld &strings.Builder, decl ast.Stmt) {
 	bld.write_string('(__v i64) ')
 	bld.write_string(ident)
 	bld.writeln(' {')
-	for _, f in decl.data.enum_decl.enum_fields {
+	for _, f in ed.enum_fields {
 		bld.write_string('  if __v == i64(')
 		write_enum_value(bld, ident, f.ident)
 		bld.write_string(') { return ')
@@ -77,16 +77,16 @@ fn (c &Cat) gen_enum_cast_decls_w_source(bld &strings.Builder, code_ast &ast.Ast
 		if stmt.kind != .enum_decl {
 			continue
 		}
-		if !(stmt.data.enum_decl.ident in enums) {
+		if !(code_ast.enum_decl_data(stmt).ident in enums) {
 			continue
 		}
-		cast_fn := enum_cast_fn_ident(stmt.data.enum_decl.ident, c.allocator)
+		cast_fn := enum_cast_fn_ident(code_ast.enum_decl_data(stmt).ident, c.allocator)
 		generated := c.has_generated_fn(cast_fn, scope_id)
 		c.allocator.free(cast_fn.str)
 		if generated {
 			continue
 		}
-		c.gen_enum_cast_fn_w_source(bld, stmt)
+		c.gen_enum_cast_fn_w_source(bld, code_ast.enum_decl_data(stmt))
 	}
 }
 

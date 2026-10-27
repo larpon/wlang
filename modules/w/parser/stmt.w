@@ -501,8 +501,9 @@ pub fn (p &Parser) decl_stmt() ast.StmtId {
 	}
 	// `no_arg :: fn a() {}`
 	value_expr := p.code_ast.expr(value)
-	if value_expr.kind == .fn_expr && !value_expr.data.fn_.is_anonymous && value_expr.data.fn_.value != ident.lexeme {
-		p.errors << w.make_error(.parser, 'fn literal named `${value_expr.data.fn_.value}` is declared as `${ident.lexeme}`'@error,
+	if value_expr.kind == .fn_expr && !p.code_ast.fn_data(value_expr).is_anonymous
+		&& p.code_ast.fn_data(value_expr).value != ident.lexeme {
+		p.errors << w.make_error(.parser, 'fn literal named `${p.code_ast.fn_data(value_expr).value}` is declared as `${ident.lexeme}`'@error,
 			pos:     value_expr.pos
 			details: w.Details{
 				text: 'either remove the name or use `${ident.lexeme}` for both idents: `${ident.lexeme} :: fn ${ident.lexeme}() { ... }`'@error
@@ -621,7 +622,7 @@ pub fn (p &Parser) if_expr(is_expr bool) ast.ExprId {
 		kind: .if_expr
 		pos:  start_pos
 		data: ast.ExprData{
-			if_: ast.IfExprData{
+			if: ast.IfExprData{
 				is_expr:      is_expr
 				cond:         condition
 				body:         body_stmt
@@ -691,7 +692,7 @@ pub fn (p &Parser) match_expr(is_expr bool) ast.ExprId {
 		kind: .if_expr
 		pos:  start_pos
 		data: ast.ExprData{
-			if_: ast.IfExprData{
+			if: ast.IfExprData{
 				is_expr:    is_expr
 				match_expr: match_expr_id
 				cond:       first_cond
@@ -799,7 +800,7 @@ pub fn (p &Parser) comptime_if_expr(is_expr bool) ast.ExprId {
 		kind: .if_expr
 		pos:  start_pos
 		data: ast.ExprData{
-			if_: ast.IfExprData{
+			if: ast.IfExprData{
 				is_expr: is_expr
 				cond:    condition
 				body:    body_stmt
@@ -888,7 +889,7 @@ pub fn (p &Parser) for_stmt() ast.StmtId {
 				kind: .for_stmt
 				pos:  start_pos
 				data: ast.StmtData{
-					for_: ast.ForData{
+					for: ast.ForData{
 						cond:      start_expr
 						incr:      end_expr
 						stmt_body: body_stmt
@@ -903,7 +904,7 @@ pub fn (p &Parser) for_stmt() ast.StmtId {
 			kind: .for_stmt
 			pos:  start_pos
 			data: ast.StmtData{
-				for_: ast.ForData{
+				for: ast.ForData{
 					cond:      start_expr
 					stmt_body: body_stmt
 					style:     .for_in_array
@@ -932,7 +933,7 @@ pub fn (p &Parser) for_stmt() ast.StmtId {
 			kind: .for_stmt
 			pos:  start_pos
 			data: ast.StmtData{
-				for_: ast.ForData{
+				for: ast.ForData{
 					cond:      cond_expr
 					stmt_body: body_stmt
 					style:     .while
@@ -964,14 +965,14 @@ pub fn (p &Parser) for_stmt() ast.StmtId {
 		cond := p.code_ast.expr(init_stmt.data.es.expr)
 		if cond.kind == .if_expr {
 			// `for if ... { } else { } { ... }`
-			cond.data.if_.is_expr = true
+			cond.data.if.is_expr = true
 			p.code_ast.set_expr(init_stmt.data.es.expr, cond)
 		}
 		return p.code_ast.make_stmt(ast.Stmt{
 			kind: .for_stmt
 			pos:  start_pos
 			data: ast.StmtData{
-				for_: ast.ForData{
+				for: ast.ForData{
 					cond:      init_stmt.data.es.expr
 					stmt_body: body_stmt
 					style:     .while
@@ -1000,7 +1001,7 @@ pub fn (p &Parser) for_stmt() ast.StmtId {
 		kind: .for_stmt
 		pos:  start_pos
 		data: ast.StmtData{
-			for_: ast.ForData{
+			for: ast.ForData{
 				init:      init
 				cond:      cond
 				incr:      incr
@@ -1068,7 +1069,7 @@ pub fn (p &Parser) labeled_for_stmt() ast.StmtId {
 	for_stmt := p.code_ast.stmt(for_id)
 	if for_stmt.kind == .for_stmt {
 		labeled := for_stmt
-		labeled.data.for_.label = label_tok.lexeme
+		labeled.data.for.label = label_tok.lexeme
 		p.code_ast.set_stmt(for_id, labeled)
 	}
 	return for_id
@@ -1109,7 +1110,7 @@ pub fn (p &Parser) context_push_stmt() ast.StmtId {
 		kind: .context_push
 		pos:  pos
 		data: ast.StmtData{
-			defer_: ast.DeferData{stmt_body: body}
+			defer: ast.DeferData{stmt_body: body}
 		}
 	})
 }
@@ -1153,7 +1154,7 @@ pub fn (p &Parser) defer_stmt() ast.StmtId {
 		kind: .defer_stmt
 		pos:  pos
 		data: ast.StmtData{
-			defer_: ast.DeferData{
+			defer: ast.DeferData{
 				stmt_body:     body
 				defer_fn_mode: defer_fn_mode
 				uses_returned: uses_returned
@@ -1220,14 +1221,14 @@ fn (p &Parser) union_or_struct_decl_stmt(is_union bool) ast.StmtId {
 			kind: .struct_decl
 			pos:  start_pos.extend(empty_rcbr)
 			data: ast.StmtData{
-				struct_decl: ast.StructDeclData{
+				struct_decl: p.code_ast.add_struct_decl_data(ast.StructDeclData{
 					ident:       ident
 					scope_id:    scope_id
 					is_union:    is_union
 					is_pub:      is_pub
 					attributes:  struct_attrs
 					poly_params: poly_params
-				}
+				})
 			}
 		})
 	}
@@ -1247,7 +1248,7 @@ fn (p &Parser) union_or_struct_decl_stmt(is_union bool) ast.StmtId {
 				kind: .struct_decl
 				pos:  start_pos.extend(rcbr)
 				data: ast.StmtData{
-					struct_decl: ast.StructDeclData{
+					struct_decl: p.code_ast.add_struct_decl_data(ast.StructDeclData{
 						ident:         ident
 						scope_id:      scope_id
 						is_union:      is_union
@@ -1256,7 +1257,7 @@ fn (p &Parser) union_or_struct_decl_stmt(is_union bool) ast.StmtId {
 						attributes:    struct_attrs
 						poly_params:   poly_params
 						hints:         decl_data.hints
-					}
+					})
 				}
 			})
 		}
@@ -1284,15 +1285,15 @@ pub fn (p &Parser) fn_decl() ast.StmtId {
 		)
 	}
 
-	if is_pub && fn_expr_resolved.data.fn_.foreign_lib != '' {
+	if is_pub && p.code_ast.fn_data(fn_expr_resolved).foreign_lib != '' {
 		return p.error_stmt('(${@code.file}:${@code.line}) `\$foreign` functions can not be `pub`. Wrap them in a W function'@error,
 			pos: start_pos
 		)
 	}
 
 	fn_e := fn_expr_resolved
-	fn_e.data.fn_.is_pub = is_pub
-	fn_e.data.fn_.attributes = attributes
+	p.code_ast.fn_data(fn_e).is_pub = is_pub
+	p.code_ast.fn_data(fn_e).attributes = attributes
 	p.code_ast.set_expr(fn_expr_id, fn_e)
 
 	// NOTE: special case when called immediately: `fn a() { return 24 }()` <- the tail "(<expr>)" is what we parse here.
@@ -1306,7 +1307,7 @@ pub fn (p &Parser) fn_decl() ast.StmtId {
 		})
 	}
 	// `fn () { ... }` (anonymous fn never used, assigned, called)
-	if fn_e.data.fn_.is_anonymous && !p.check(.rcbr) {
+	if p.code_ast.fn_data(fn_e).is_anonymous && !p.check(.rcbr) {
 		p.errors << w.make_error(.parser, 'anonymous fn literal is never used',
 			pos:     start_pos
 			details: w.Details{
@@ -1322,7 +1323,7 @@ pub fn (p &Parser) fn_decl() ast.StmtId {
 		pos:  start_pos
 		data: ast.StmtData{
 			decl: ast.DeclData{
-				ident:    fn_e.data.fn_.value
+				ident:    p.code_ast.fn_data(fn_e).value
 				scope_id: scope_id
 				value:    fn_expr_id
 				is_pub:   is_pub
@@ -1490,7 +1491,7 @@ pub fn (p &Parser) enum_decl_stmt() ast.StmtId {
 		kind: .enum_decl
 		pos:  start_pos.extend(rcbr)
 		data: ast.StmtData{
-			enum_decl: ast.EnumDeclData{
+			enum_decl: p.code_ast.add_enum_decl_data(ast.EnumDeclData{
 				ident:       ident
 				scope_id:    scope_id
 				as_prim:     as_type
@@ -1498,7 +1499,7 @@ pub fn (p &Parser) enum_decl_stmt() ast.StmtId {
 				enum_fields: fields
 				poly_params: poly_params
 				attributes:  enum_attrs
-			}
+			})
 		}
 	})
 }
@@ -1733,7 +1734,7 @@ fn (p &Parser) comptime_for_stmt(start_pos w.Pos) ast.StmtId {
 		kind: .for_stmt
 		pos:  start_pos
 		data: ast.StmtData{
-			for_: ast.ForData{
+			for: ast.ForData{
 				cond:      iterable
 				stmt_body: body_stmt
 				style:     .for_in_array
@@ -1891,7 +1892,7 @@ fn (p &Parser) import_stmt(start_pos w.Pos) ast.StmtId {
 		kind: .import_stmt
 		pos:  start_pos
 		data: ast.StmtData{
-			import_: ast.ImportData{
+			import: ast.ImportData{
 				path:         path
 				is_file_path: is_file_path
 				alias_name:   alias_name

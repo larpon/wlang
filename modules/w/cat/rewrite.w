@@ -320,8 +320,8 @@ fn (c &Cat) collect_type_hints(code_ast &ast.Ast, hints #[int]types.TypeId) {
 
 // collect_type_hints_field_defaults collects the enum types of fields with a default into `hints`.
 fn (c &Cat) collect_type_hints_field_defaults(code_ast &ast.Ast, st ast.Stmt, hints #[int]types.TypeId) {
-	scope_id := st.data.struct_decl.scope_id
-	for _, field in st.data.struct_decl.struct_fields {
+	scope_id := code_ast.struct_decl_data(st).scope_id
+	for _, field in code_ast.struct_decl_data(st).struct_fields {
 		if field.default_id == ast.c_nothing || field.tid <= 0 || c.types_reg.is_unknown(field.tid) {
 			continue
 		}
@@ -464,17 +464,17 @@ fn (c &Cat) hint_enum_array_elem(code_ast &ast.Ast, id ast.ExprId, elem_type typ
 
 // collect_type_hints_returns collects return types into `hints`.
 fn (c &Cat) collect_type_hints_returns(code_ast &ast.Ast, expr ast.Expr, hints #[int]types.TypeId) {
-	rt := expr.data.fn_.return_tid
+	rt := code_ast.fn_data(expr).return_tid
 	if rt <= 0 {
 		return
 	}
-	key := expr.data.fn_.scope_id
+	key := code_ast.fn_data(expr).scope_id
 	resolved := c.facts.resolve_type(rt, key, ptr: false)
 	// NOTE: port: `0` for no enum, the host's `?types.Enum`
 	enum_tid := if c.types_reg.kind_of(resolved) == .enum_type { resolved } else { types.TypeId(0) }
 	// `?T`/`!T` (option/result) function returns a value of its inner type `T`
 	fit_target := c.types_reg.unwrap_option_result(rt)
-	c.hint_return_stmts(code_ast, expr.data.fn_.body, enum_tid, fit_target, key, hints)
+	c.hint_return_stmts(code_ast, code_ast.fn_data(expr).body, enum_tid, fit_target, key, hints)
 }
 
 // hint_return_stmts collects types from return statements into `hints`.
@@ -492,16 +492,16 @@ fn (c &Cat) hint_return_stmts(code_ast &ast.Ast, stmt_id ast.StmtId, enum_tid ty
 	if stmt.kind == .expr_stmt {
 		inner := code_ast.expr(stmt.data.es.expr)
 		if inner.kind == .if_expr {
-			c.hint_return_stmts(code_ast, inner.data.if_.body, enum_tid, fit_target, key, hints)
-			for _, ei in inner.data.if_.elseif {
+			c.hint_return_stmts(code_ast, inner.data.if.body, enum_tid, fit_target, key, hints)
+			for _, ei in inner.data.if.elseif {
 				c.hint_return_stmts(code_ast, ei.body, enum_tid, fit_target, key, hints)
 			}
-			c.hint_return_stmts(code_ast, inner.data.if_.else_id, enum_tid, fit_target, key, hints)
+			c.hint_return_stmts(code_ast, inner.data.if.else_id, enum_tid, fit_target, key, hints)
 		}
 		return
 	}
 	if stmt.kind == .for_stmt {
-		c.hint_return_stmts(code_ast, stmt.data.for_.stmt_body, enum_tid, fit_target, key, hints)
+		c.hint_return_stmts(code_ast, stmt.data.for.stmt_body, enum_tid, fit_target, key, hints)
 		return
 	}
 	if stmt.kind == .return_stmt {
@@ -521,11 +521,11 @@ fn (c &Cat) hint_enum_result_expr(code_ast &ast.Ast, expr_id ast.ExprId, enum_ti
 		return
 	}
 	if expr.kind == .if_expr {
-		c.hint_enum_block_result(code_ast, expr.data.if_.body, enum_tid, hints)
-		for _, ei in expr.data.if_.elseif {
+		c.hint_enum_block_result(code_ast, expr.data.if.body, enum_tid, hints)
+		for _, ei in expr.data.if.elseif {
 			c.hint_enum_block_result(code_ast, ei.body, enum_tid, hints)
 		}
-		c.hint_enum_block_result(code_ast, expr.data.if_.else_id, enum_tid, hints)
+		c.hint_enum_block_result(code_ast, expr.data.if.else_id, enum_tid, hints)
 	}
 }
 
@@ -880,13 +880,13 @@ fn (c &Cat) rewrite_array_stmts(code_ast &ast.Ast, body []ast.StmtId, elem_size 
 		if stmt.kind == .for_stmt {
 			// `for k, v in m` (map iteration) is desugared later but the body is rewritten here
 			is_map_loop := c.for_in_map_type(code_ast, stmt) or { 0 } > 0
-			if stmt.data.for_.style == .for_in_array && !is_map_loop {
+			if stmt.data.for.style == .for_in_array && !is_map_loop {
 				c.make_for_in_array_stmts(code_ast, new_body, stmt, elem_size)
 				continue
 			}
 			c.extract_array_inits_from_for_stmt(code_ast, new_body, stmt_id, stmt, elem_size)
 			// Makes sure nested array syntax, inside the loop body, is rewritten also
-			c.rewrite_array_block(code_ast, stmt.data.for_.stmt_body, elem_size)
+			c.rewrite_array_block(code_ast, stmt.data.for.stmt_body, elem_size)
 			new_body << stmt_id
 			continue
 		}
@@ -908,7 +908,7 @@ fn (c &Cat) rewrite_array_stmts(code_ast &ast.Ast, body []ast.StmtId, elem_size 
 			continue
 		}
 		if stmt.kind == .context_push || stmt.kind == .defer_stmt {
-			c.rewrite_array_block(code_ast, stmt.data.defer_.stmt_body, elem_size)
+			c.rewrite_array_block(code_ast, stmt.data.defer.stmt_body, elem_size)
 			new_body << stmt_id
 			continue
 		}
@@ -924,7 +924,7 @@ fn (c &Cat) rewrite_array_in_fn_literals(code_ast &ast.Ast, stmt_id ast.StmtId, 
 	for _, expr_id in exprs {
 		fns := code_ast.fn_literals_in(expr_id, c.allocator)
 		for _, fn_id in fns {
-			c.rewrite_array_block(code_ast, code_ast.expr(fn_id).data.fn_.body, elem_size)
+			c.rewrite_array_block(code_ast, code_ast.fn_data(code_ast.expr(fn_id)).body, elem_size)
 		}
 		fns.free()
 	}
@@ -1151,17 +1151,17 @@ fn (c &Cat) make_array_insert_call_stmt(code_ast &ast.Ast, expr ast.Expr, tmp_id
 
 // rewrite_array_in_if_expr recurses into the `if/else if/else` branches of `expr` so that `arr[i] = val`, `arr << val` etc.
 fn (c &Cat) rewrite_array_in_if_expr(code_ast &ast.Ast, expr ast.Expr, elem_size int) {
-	branches := []ast.StmtId{cap: 2 + expr.data.if_.elseif.len, @allocator: code_ast.allocator}
-	if expr.data.if_.body != ast.c_nothing {
-		branches << expr.data.if_.body
+	branches := []ast.StmtId{cap: 2 + expr.data.if.elseif.len, @allocator: code_ast.allocator}
+	if expr.data.if.body != ast.c_nothing {
+		branches << expr.data.if.body
 	}
-	for _, ei in expr.data.if_.elseif {
+	for _, ei in expr.data.if.elseif {
 		if ei.body != ast.c_nothing {
 			branches << ei.body
 		}
 	}
-	if expr.data.if_.else_id != ast.c_nothing {
-		branches << expr.data.if_.else_id
+	if expr.data.if.else_id != ast.c_nothing {
+		branches << expr.data.if.else_id
 	}
 	// the branches are block statements, rewritten in place, so the result is thrown away
 	rewritten := c.rewrite_array_stmts(code_ast, branches, elem_size)
@@ -1336,13 +1336,13 @@ fn (c &Cat) extract_array_inits_from_expr(code_ast &ast.Ast, out []ast.StmtId, e
 		return
 	}
 	if expr.kind == .string_inter {
-		for _, sub_id in expr.data.sinter.exprs {
+		for _, sub_id in code_ast.sinter_data(expr).exprs {
 			c.extract_array_inits_from_expr(code_ast, out, sub_id, scope_id, elem_size)
 		}
 		return
 	}
 	if expr.kind == .if_expr {
-		c.extract_array_inits_from_expr(code_ast, out, expr.data.if_.cond, scope_id, elem_size)
+		c.extract_array_inits_from_expr(code_ast, out, expr.data.if.cond, scope_id, elem_size)
 		c.extract_array_inits_in_elseif(code_ast, expr_id, expr, scope_id, elem_size)
 		// In case of `a :: if flag { [1, 2, 3] } else { [4, 5] }`
 		c.rewrite_array_in_if_expr(code_ast, expr, elem_size)
@@ -1352,9 +1352,9 @@ fn (c &Cat) extract_array_inits_from_expr(code_ast &ast.Ast, out []ast.StmtId, e
 // extract_array_inits_in_elseif extracts the array inits of every `else if` condition into
 // that branch's `prelude`.
 fn (c &Cat) extract_array_inits_in_elseif(code_ast &ast.Ast, expr_id ast.ExprId, expr ast.Expr, scope_id string, elem_size int) {
-	elseif := []ast.ElseIf{cap: expr.data.if_.elseif.len, @allocator: code_ast.allocator}
+	elseif := []ast.ElseIf{cap: expr.data.if.elseif.len, @allocator: code_ast.allocator}
 	extracted := false
-	for _, ei in expr.data.if_.elseif {
+	for _, ei in expr.data.if.elseif {
 		ei_stmts := []ast.StmtId{@allocator: code_ast.allocator}
 		c.extract_array_inits_from_expr(code_ast, ei_stmts, ei.cond, scope_id, elem_size)
 		if ei_stmts.len == 0 {
@@ -1382,13 +1382,13 @@ fn (c &Cat) extract_array_inits_in_elseif(code_ast &ast.Ast, expr_id ast.ExprId,
 		kind: .if_expr
 		pos:  expr.pos
 		data: ast.ExprData{
-			if_: ast.IfExprData{
-				is_expr:      expr.data.if_.is_expr
-				match_expr:   expr.data.if_.match_expr
-				cond:         expr.data.if_.cond
-				body:         expr.data.if_.body
-				else_id:      expr.data.if_.else_id
-				unwrap_ident: expr.data.if_.unwrap_ident
+			if: ast.IfExprData{
+				is_expr:      expr.data.if.is_expr
+				match_expr:   expr.data.if.match_expr
+				cond:         expr.data.if.cond
+				body:         expr.data.if.body
+				else_id:      expr.data.if.else_id
+				unwrap_ident: expr.data.if.unwrap_ident
 				elseif:       elseif
 			}
 		}
@@ -1399,40 +1399,40 @@ fn (c &Cat) extract_array_inits_in_elseif(code_ast &ast.Ast, expr_id ast.ExprId,
 // loop's `prelude`, appending the statements that belong in front of the loop to `out`.
 fn (c &Cat) extract_array_inits_from_for_stmt(code_ast &ast.Ast, out []ast.StmtId, stmt_id ast.StmtId, stmt ast.Stmt, elem_size int) {
 	scope_id := code_ast.scope_id
-	prelude := []ast.StmtId{cap: stmt.data.for_.prelude.len, @allocator: code_ast.allocator}
-	append_stmts(prelude, stmt.data.for_.prelude)
-	style := stmt.data.for_.style
+	prelude := []ast.StmtId{cap: stmt.data.for.prelude.len, @allocator: code_ast.allocator}
+	append_stmts(prelude, stmt.data.for.prelude)
+	style := stmt.data.for.style
 	if style == .while || style == .for {
-		if stmt.data.for_.init != ast.c_nothing {
-			init_stmt := code_ast.stmt(stmt.data.for_.init)
+		if stmt.data.for.init != ast.c_nothing {
+			init_stmt := code_ast.stmt(stmt.data.for.init)
 			if init_stmt.kind == .decl {
 				c.extract_array_inits_from_expr(code_ast, out, init_stmt.data.decl.value, scope_id, elem_size)
 			}
 		}
-		c.extract_array_inits_from_expr(code_ast, prelude, stmt.data.for_.cond, scope_id, elem_size)
-		if c.expr_contains_array_init(code_ast, stmt.data.for_.incr) {
+		c.extract_array_inits_from_expr(code_ast, prelude, stmt.data.for.cond, scope_id, elem_size)
+		if c.expr_contains_array_init(code_ast, stmt.data.for.incr) {
 			c.error_type(code_ast, 'an array literal in a `for` increment is not supported, declare it in front of the loop instead'@error,
 				pos: stmt.pos
 			)
 		}
 	} else if style == .for_in_range {
-		c.extract_array_inits_from_expr(code_ast, out, stmt.data.for_.cond, scope_id, elem_size)
-		c.extract_array_inits_from_expr(code_ast, prelude, stmt.data.for_.incr, scope_id, elem_size)
+		c.extract_array_inits_from_expr(code_ast, out, stmt.data.for.cond, scope_id, elem_size)
+		c.extract_array_inits_from_expr(code_ast, prelude, stmt.data.for.incr, scope_id, elem_size)
 	}
 	// `.for_in_array` is `for k, v in m` (map iteration), desugared by `rewrite_map_exprs`
-	if prelude.len != stmt.data.for_.prelude.len {
+	if prelude.len != stmt.data.for.prelude.len {
 		code_ast.set_stmt(stmt_id, ast.Stmt{
 			kind: .for_stmt
 			pos:  stmt.pos
 			data: ast.StmtData{
-				for_: ast.ForData{
-					init:      stmt.data.for_.init
-					cond:      stmt.data.for_.cond
-					incr:      stmt.data.for_.incr
-					stmt_body: stmt.data.for_.stmt_body
-					style:     stmt.data.for_.style
-					ident:     stmt.data.for_.ident
-					key_ident: stmt.data.for_.key_ident
+				for: ast.ForData{
+					init:      stmt.data.for.init
+					cond:      stmt.data.for.cond
+					incr:      stmt.data.for.incr
+					stmt_body: stmt.data.for.stmt_body
+					style:     stmt.data.for.style
+					ident:     stmt.data.for.ident
+					key_ident: stmt.data.for.key_ident
 					prelude:   prelude
 				}
 			}
@@ -1486,7 +1486,7 @@ fn (c &Cat) expr_contains_array_init(code_ast &ast.Ast, id ast.ExprId) bool {
 		return false
 	}
 	if expr.kind == .string_inter {
-		for _, sub_id in expr.data.sinter.exprs {
+		for _, sub_id in code_ast.sinter_data(expr).exprs {
 			if c.expr_contains_array_init(code_ast, sub_id) {
 				return true
 			}
@@ -1861,14 +1861,14 @@ fn (c &Cat) make_for_in_array_stmts(code_ast &ast.Ast, out []ast.StmtId, stmt as
 	pos := stmt.pos
 
 	// Handle `for x in [1,2,3]`
-	c.extract_array_inits_from_expr(code_ast, out, stmt.data.for_.cond, scope_id, elem_size)
+	c.extract_array_inits_from_expr(code_ast, out, stmt.data.for.cond, scope_id, elem_size)
 
 	// Try to determine the iterable's type
 	elem_type := c.types_reg.tid_unknown()
 	arr_tid :types.TypeId= 0
 	iter_refs := 0
-	cond_expr := code_ast.expr(stmt.data.for_.cond)
-	inferred := c.infer.infer_type_from_expr(code_ast, scope_id, stmt.data.for_.cond) or { 0 }
+	cond_expr := code_ast.expr(stmt.data.for.cond)
+	inferred := c.infer.infer_type_from_expr(code_ast, scope_id, stmt.data.for.cond) or { 0 }
 	if inferred > 0 {
 		resolved := c.facts.resolve_type(inferred, scope_id, ptr: false, alias: true, nested: true)
 		rec := c.types_reg.get(resolved)
@@ -1921,7 +1921,7 @@ fn (c &Cat) make_for_in_array_stmts(code_ast &ast.Ast, out []ast.StmtId, stmt as
 
 	// __for_arr_N := <iterable>
 	arr_tmp := c.facts.intern('${c_tmp_for_arr_prefix}${c.temp_id(code_ast)}'@(c.allocator))
-	iter_expr := stmt.data.for_.cond
+	iter_expr := stmt.data.for.cond
 	for _ in 0..iter_refs {
 		iter_expr = ast_value_deref(code_ast, iter_expr, pos)
 	}
@@ -1942,18 +1942,18 @@ fn (c &Cat) make_for_in_array_stmts(code_ast &ast.Ast, out []ast.StmtId, stmt as
 	}
 
 	// index ident: `<key>`, unless '' or `_` (ignore)
-	is_generated_idx := stmt.data.for_.key_ident == '' || stmt.data.for_.key_ident == w.c_ignore_ident
+	is_generated_idx := stmt.data.for.key_ident == '' || stmt.data.for.key_ident == w.c_ignore_ident
 	idx_ident := if is_generated_idx {
 		gen := c.facts.intern('${c_tmp_for_idx_prefix}${c.temp_id(code_ast)}'@(c.allocator))
 		gen
 	} else {
-		stmt.data.for_.key_ident
+		stmt.data.for.key_ident
 	}
 
 	// new body: prepend `val := __for_arr_N[idx_ident]` unless ignored
-	skip_val := stmt.data.for_.ident == w.c_ignore_ident || stmt.data.for_.ident == ''
+	skip_val := stmt.data.for.ident == w.c_ignore_ident || stmt.data.for.ident == ''
 	original_body := []ast.StmtId{@allocator: code_ast.allocator}
-	body_stmt := code_ast.stmt(stmt.data.for_.stmt_body)
+	body_stmt := code_ast.stmt(stmt.data.for.stmt_body)
 	// NOTE: the host declares the loop variable in `code_ast.scope_id`; the port's parser
 	// registers it in the body block's own scope, so the desugar keeps that scope
 	body_scope_id := scope_id
@@ -1963,7 +1963,7 @@ fn (c &Cat) make_for_in_array_stmts(code_ast &ast.Ast, out []ast.StmtId, stmt as
 		body_scope_id = body_stmt.data.block.scope_id
 		body_scoped = body_stmt.data.block.is_scoped
 	} else {
-		original_body << stmt.data.for_.stmt_body
+		original_body << stmt.data.for.stmt_body
 	}
 	rewritten_body := c.rewrite_array_stmts(code_ast, original_body, elem_size)
 	original_body.free()
@@ -1973,7 +1973,7 @@ fn (c &Cat) make_for_in_array_stmts(code_ast &ast.Ast, out []ast.StmtId, stmt as
 		val_arr_ident := ast_ident(code_ast, arr_tmp, body_scope_id, pos)
 		val_idx_ident := ast_ident(code_ast, idx_ident, body_scope_id, pos)
 		idx_expr := ast_index(code_ast, val_arr_ident, val_idx_ident, pos)
-		new_body_stmts << ast_decl_typed(code_ast, stmt.data.for_.ident, idx_expr, elem_type, body_scope_id, pos)
+		new_body_stmts << ast_decl_typed(code_ast, stmt.data.for.ident, idx_expr, elem_type, body_scope_id, pos)
 	}
 	append_stmts(new_body_stmts, rewritten_body)
 	rewritten_body.free()
@@ -1995,13 +1995,13 @@ fn (c &Cat) make_for_in_array_stmts(code_ast &ast.Ast, out []ast.StmtId, stmt as
 		kind: .for_stmt
 		pos:  pos
 		data: ast.StmtData{
-			for_: ast.ForData{
+			for: ast.ForData{
 				cond:      zero
 				incr:      ast_ident(code_ast, len_tmp, scope_id, pos)
 				stmt_body: new_block
 				style:     .for_in_range
 				ident:     idx_ident
-				label:     stmt.data.for_.label
+				label:     stmt.data.for.label
 			}
 		}
 	})
@@ -2036,7 +2036,7 @@ fn (c &Cat) rewrite_heap_struct_stmts(code_ast &ast.Ast, body []ast.StmtId) []as
 			continue
 		}
 		if stmt.kind == .for_stmt {
-			c.rewrite_heap_in_branch(code_ast, stmt.data.for_.stmt_body)
+			c.rewrite_heap_in_branch(code_ast, stmt.data.for.stmt_body)
 			new_body << stmt_id
 			continue
 		}
@@ -2058,7 +2058,7 @@ fn (c &Cat) rewrite_heap_struct_stmts(code_ast &ast.Ast, body []ast.StmtId) []as
 			continue
 		}
 		if stmt.kind == .context_push || stmt.kind == .defer_stmt {
-			c.rewrite_heap_in_branch(code_ast, stmt.data.defer_.stmt_body)
+			c.rewrite_heap_in_branch(code_ast, stmt.data.defer.stmt_body)
 			new_body << stmt_id
 			continue
 		}
@@ -2099,17 +2099,17 @@ fn (c &Cat) rewrite_heap_in_branch(code_ast &ast.Ast, branch_stmt_id ast.StmtId)
 
 // rewrite_heap_in_if_expr recurses into the branches of an `if/else if/else` expression.
 fn (c &Cat) rewrite_heap_in_if_expr(code_ast &ast.Ast, expr ast.Expr) {
-	branches := []ast.StmtId{cap: 2 + expr.data.if_.elseif.len, @allocator: code_ast.allocator}
-	if expr.data.if_.body != ast.c_nothing {
-		branches << expr.data.if_.body
+	branches := []ast.StmtId{cap: 2 + expr.data.if.elseif.len, @allocator: code_ast.allocator}
+	if expr.data.if.body != ast.c_nothing {
+		branches << expr.data.if.body
 	}
-	for _, ei in expr.data.if_.elseif {
+	for _, ei in expr.data.if.elseif {
 		if ei.body != ast.c_nothing {
 			branches << ei.body
 		}
 	}
-	if expr.data.if_.else_id != ast.c_nothing {
-		branches << expr.data.if_.else_id
+	if expr.data.if.else_id != ast.c_nothing {
+		branches << expr.data.if.else_id
 	}
 	rewritten := c.rewrite_heap_struct_stmts(code_ast, branches)
 	branches.free()
@@ -2124,14 +2124,14 @@ fn (c &Cat) try_rewrite_heap_decl(code_ast &ast.Ast, new_body []ast.StmtId, stmt
 	expr := code_ast.expr(stmt.data.decl.value)
 
 	if expr.kind == .fn_expr {
-		if expr.data.fn_.body != ast.c_nothing {
-			fn_body_stmt := code_ast.stmt(expr.data.fn_.body)
+		if code_ast.fn_data(expr).body != ast.c_nothing {
+			fn_body_stmt := code_ast.stmt(code_ast.fn_data(expr).body)
 			if fn_body_stmt.kind == .block {
 				saved_bootstrap := c.rewrite_state.in_allocator_bootstrap
-				c.rewrite_state.in_allocator_bootstrap = expr.data.fn_.attributes.has(w.c_attr_w_allocator_bootstrap)
+				c.rewrite_state.in_allocator_bootstrap = code_ast.fn_data(expr).attributes.has(w.c_attr_w_allocator_bootstrap)
 				fn_body := fn_body_stmt.data.block.body
 				rewritten := c.rewrite_heap_struct_stmts(code_ast, fn_body)
-				code_ast.set_stmt(expr.data.fn_.body, ast.Stmt{
+				code_ast.set_stmt(code_ast.fn_data(expr).body, ast.Stmt{
 					kind: .block
 					pos:  fn_body_stmt.pos
 					data: ast.StmtData{
@@ -2589,7 +2589,7 @@ fn (c &Cat) rewrite(code_ast &ast.Ast) {
 			if bi_stmt.kind == .decl {
 				bi_value := code_ast.expr(bi_stmt.data.decl.value)
 				if bi_value.kind == .fn_expr {
-					if bi_value.data.fn_.foreign_lib == '' {
+					if code_ast.fn_data(bi_value).foreign_lib == '' {
 						builtin_stmts << merged_bi_id
 					}
 				} else {
@@ -2647,8 +2647,8 @@ fn (c &Cat) rewrite(code_ast &ast.Ast) {
 			if stmt.kind == .decl {
 				fn_expr := code_ast.expr(stmt.data.decl.value)
 				if fn_expr.kind == .fn_expr {
-					if fn_expr.data.fn_.is_method {
-						ssk := ast.fn_scope_id(c.types_reg, fn_expr)
+					if code_ast.fn_data(fn_expr).is_method {
+						ssk := ast.fn_scope_id(c.types_reg, code_ast.fn_data(fn_expr))
 						if ssk in call_s {
 							usage := call_s[ssk]
 							if usage.rt_calls > 0 || usage.references > 0 {
@@ -2656,7 +2656,7 @@ fn (c &Cat) rewrite(code_ast &ast.Ast) {
 								continue
 							}
 						}
-						code_ast.delete_stmt(fn_expr.data.fn_.body)
+						code_ast.delete_stmt(code_ast.fn_data(fn_expr).body)
 						continue
 					}
 				}
@@ -2680,7 +2680,7 @@ fn (c &Cat) rewrite(code_ast &ast.Ast) {
 			if bi_stmt.kind == .decl {
 				bi_fn := code_ast.expr(bi_stmt.data.decl.value)
 				if bi_fn.kind == .fn_expr {
-					ssk := ast.fn_scope_id(c.types_reg, bi_fn)
+					ssk := ast.fn_scope_id(c.types_reg, code_ast.fn_data(bi_fn))
 					if bi_stmt.data.decl.ident !in bi_fn_by_ident {
 						bi_fn_by_ident[bi_stmt.data.decl.ident] = []string{@allocator: c.allocator}
 					}
@@ -2709,7 +2709,7 @@ fn (c &Cat) rewrite(code_ast &ast.Ast) {
 				if sb_stmt.kind == .decl {
 					sb_fn := code_ast.expr(sb_stmt.data.decl.value)
 					if sb_fn.kind == .fn_expr {
-						included_scopes << ast.fn_scope_id(c.types_reg, sb_fn)
+						included_scopes << ast.fn_scope_id(c.types_reg, code_ast.fn_data(sb_fn))
 					}
 				}
 			}
@@ -2815,8 +2815,8 @@ fn (c &Cat) make_context_init_stmt(code_ast &ast.Ast, scope_id string) ast.StmtI
 
 	for _, stmt_id in code_ast.body {
 		stmt := code_ast.stmt(stmt_id)
-		if stmt.kind == .struct_decl && stmt.data.struct_decl.ident == w.c_builtin_context_ident {
-			for _, sf in stmt.data.struct_decl.struct_fields {
+		if stmt.kind == .struct_decl && code_ast.struct_decl_data(stmt).ident == w.c_builtin_context_ident {
+			for _, sf in code_ast.struct_decl_data(stmt).struct_fields {
 				ctx_decl_fields[sf.ident] = sf.default_id
 			}
 			break
@@ -3227,8 +3227,8 @@ fn (c &Cat) rewrite_method_receivers_stmts(code_ast &ast.Ast, body []ast.StmtId)
 		stmt := code_ast.stmt(stmt_id)
 		if stmt.kind == .decl {
 			value := code_ast.expr(stmt.data.decl.value)
-			if value.kind == .fn_expr && value.data.fn_.body != ast.c_nothing {
-				c.rewrite_method_receivers_body(code_ast, value.data.fn_.body, false)
+			if value.kind == .fn_expr && code_ast.fn_data(value).body != ast.c_nothing {
+				c.rewrite_method_receivers_body(code_ast, code_ast.fn_data(value).body, false)
 			}
 			recv := c.rewrite_method_receivers_in_expr(code_ast, stmt.data.decl.value, stmt.data.decl.scope_id, stmt.pos)
 			append_stmts(new_body, recv.pre)
@@ -3306,12 +3306,12 @@ fn (c &Cat) rewrite_method_receivers_stmts(code_ast &ast.Ast, body []ast.StmtId)
 			continue
 		}
 		if stmt.kind == .for_stmt {
-			c.rewrite_method_receivers_body(code_ast, stmt.data.for_.stmt_body, false)
+			c.rewrite_method_receivers_body(code_ast, stmt.data.for.stmt_body, false)
 			new_body << stmt_id
 			continue
 		}
 		if stmt.kind == .context_push || stmt.kind == .defer_stmt {
-			c.rewrite_method_receivers_body(code_ast, stmt.data.defer_.stmt_body, false)
+			c.rewrite_method_receivers_body(code_ast, stmt.data.defer.stmt_body, false)
 			new_body << stmt_id
 			continue
 		}
@@ -3448,7 +3448,7 @@ fn (c &Cat) rewrite_method_receivers_expr_rec(code_ast &ast.Ast, expr_id ast.Exp
 		return
 	}
 	if expr.kind == .string_inter {
-		for _, e in expr.data.sinter.exprs {
+		for _, e in code_ast.sinter_data(expr).exprs {
 			c.rewrite_method_receivers_expr_rec(code_ast, e, scope_id, pos, inner_rule, pre, post)
 		}
 		return
@@ -3479,14 +3479,14 @@ fn (c &Cat) rewrite_method_receivers_expr_rec(code_ast &ast.Ast, expr_id ast.Exp
 		return
 	}
 	if expr.kind == .if_expr {
-		c.rewrite_method_receivers_expr_rec(code_ast, expr.data.if_.cond, scope_id, pos, .nowhere, pre, post)
-		c.rewrite_method_receivers_body(code_ast, expr.data.if_.body, expr.data.if_.is_expr)
-		for _, elseif in expr.data.if_.elseif {
+		c.rewrite_method_receivers_expr_rec(code_ast, expr.data.if.cond, scope_id, pos, .nowhere, pre, post)
+		c.rewrite_method_receivers_body(code_ast, expr.data.if.body, expr.data.if.is_expr)
+		for _, elseif in expr.data.if.elseif {
 			c.rewrite_method_receivers_expr_rec(code_ast, elseif.cond, scope_id, pos, .nowhere, pre, post)
-			c.rewrite_method_receivers_body(code_ast, elseif.body, expr.data.if_.is_expr)
+			c.rewrite_method_receivers_body(code_ast, elseif.body, expr.data.if.is_expr)
 		}
-		if expr.data.if_.else_id != ast.c_nothing {
-			c.rewrite_method_receivers_body(code_ast, expr.data.if_.else_id, expr.data.if_.is_expr)
+		if expr.data.if.else_id != ast.c_nothing {
+			c.rewrite_method_receivers_body(code_ast, expr.data.if.else_id, expr.data.if.is_expr)
 		}
 	}
 }

@@ -86,19 +86,19 @@ fn (c &Cat) rewrite_map_stmts(code_ast &ast.Ast, body []ast.StmtId) []ast.StmtId
 			continue
 		}
 		if stmt.kind == .for_stmt {
-			c.rewrite_map_block(code_ast, stmt.data.for_.stmt_body)
+			c.rewrite_map_block(code_ast, stmt.data.for.stmt_body)
 			mtype := c.for_in_map_type(code_ast, stmt) or { 0 }
 			if mtype > 0 {
 				move_stmts(new_body, c.make_for_in_map_stmts(code_ast, stmt, mtype))
 				continue
 			}
-			if stmt.data.for_.style == .for && c.expr_has_map_ops(code_ast, stmt.data.for_.incr) {
+			if stmt.data.for.style == .for && c.expr_has_map_ops(code_ast, stmt.data.for.incr) {
 				c.error_type(code_ast, '(${@code.file}:${@code.line}) currently map operations in a `for` loop increment is not supported. Increment in the loop body for now'@error,
 					pos: stmt.pos
 				)
 			}
-			is_cond_loop := stmt.data.for_.style == .while || stmt.data.for_.style == .for
-			if is_cond_loop && c.expr_has_map_ops(code_ast, stmt.data.for_.cond) {
+			is_cond_loop := stmt.data.for.style == .while || stmt.data.for.style == .for
+			if is_cond_loop && c.expr_has_map_ops(code_ast, stmt.data.for.cond) {
 				move_stmts(new_body, c.rewrite_for_cond_map_stmts(code_ast, stmt_id, stmt))
 				continue
 			}
@@ -123,7 +123,7 @@ fn (c &Cat) rewrite_map_stmts(code_ast &ast.Ast, body []ast.StmtId) []ast.StmtId
 			continue
 		}
 		if stmt.kind == .context_push || stmt.kind == .defer_stmt {
-			c.rewrite_map_block(code_ast, stmt.data.defer_.stmt_body)
+			c.rewrite_map_block(code_ast, stmt.data.defer.stmt_body)
 			new_body << stmt_id
 			continue
 		}
@@ -140,8 +140,8 @@ fn (c &Cat) rewrite_map_decl_stmt(code_ast &ast.Ast, new_body []ast.StmtId, stmt
 	}
 	expr := code_ast.expr(stmt.data.decl.value)
 	if expr.kind == .fn_expr {
-		if expr.data.fn_.body != ast.c_nothing {
-			c.rewrite_map_block(code_ast, expr.data.fn_.body)
+		if code_ast.fn_data(expr).body != ast.c_nothing {
+			c.rewrite_map_block(code_ast, code_ast.fn_data(expr).body)
 		}
 		new_body << stmt_id
 		return
@@ -200,12 +200,12 @@ fn (c &Cat) rewrite_map_expr_stmt(code_ast &ast.Ast, new_body []ast.StmtId, stmt
 		}
 		return false
 	}
-	if expr.kind == .if_expr && expr.data.if_.unwrap_ident != '' {
+	if expr.kind == .if_expr && expr.data.if.unwrap_ident != '' {
 		// `if v := m[k] { }` -> `__k := k; if __map_exists(&m, &__k) { v := <get> ... }`
-		cond := code_ast.expr(expr.data.if_.cond)
+		cond := code_ast.expr(expr.data.if.cond)
 		if cond.kind == .index {
 			pre := c.extract_map_reads(code_ast, cond.data.index.left, code_ast.scope_id)
-			idx_norm := c.normalize_map_index_base(code_ast, pre, expr.data.if_.cond, code_ast.scope_id)
+			idx_norm := c.normalize_map_index_base(code_ast, pre, expr.data.if.cond, code_ast.scope_id)
 			mtype := c.map_type_of(code_ast, idx_norm.data.index.left) or { 0 }
 			if mtype > 0 {
 				unwrapped := c.make_map_unwrap_if_stmts(code_ast, stmt.data.es.expr, expr, idx_norm, mtype)
@@ -375,7 +375,7 @@ fn (c &Cat) extract_map_reads(code_ast &ast.Ast, expr_id ast.ExprId, scope_id st
 		return stmts
 	}
 	if expr.kind == .string_inter {
-		for _, e in expr.data.sinter.exprs {
+		for _, e in code_ast.sinter_data(expr).exprs {
 			move_stmts(stmts, c.extract_map_reads(code_ast, e, scope_id))
 		}
 		return stmts
@@ -385,8 +385,8 @@ fn (c &Cat) extract_map_reads(code_ast &ast.Ast, expr_id ast.ExprId, scope_id st
 		return stmts
 	}
 	if expr.kind == .if_expr {
-		move_stmts(stmts, c.extract_map_reads(code_ast, expr.data.if_.cond, scope_id))
-		for _, ei in expr.data.if_.elseif {
+		move_stmts(stmts, c.extract_map_reads(code_ast, expr.data.if.cond, scope_id))
+		for _, ei in expr.data.if.elseif {
 			move_stmts(stmts, c.extract_map_reads(code_ast, ei.cond, scope_id))
 		}
 		c.rewrite_map_in_if_expr(code_ast, expr)
@@ -403,11 +403,11 @@ fn (c &Cat) extract_map_reads(code_ast &ast.Ast, expr_id ast.ExprId, scope_id st
 
 // rewrite_map_in_if_expr rewrites map syntax in the `if/else if/else` body of `expr`.
 fn (c &Cat) rewrite_map_in_if_expr(code_ast &ast.Ast, expr ast.Expr) {
-	c.rewrite_map_block(code_ast, expr.data.if_.body)
-	for _, ei in expr.data.if_.elseif {
+	c.rewrite_map_block(code_ast, expr.data.if.body)
+	for _, ei in expr.data.if.elseif {
 		c.rewrite_map_block(code_ast, ei.body)
 	}
-	c.rewrite_map_block(code_ast, expr.data.if_.else_id)
+	c.rewrite_map_block(code_ast, expr.data.if.else_id)
 }
 
 // expr_has_map_ops returns `true` if `expr_id` contains map desugared syntax.
@@ -496,7 +496,7 @@ fn (c &Cat) expr_has_map_ops(code_ast &ast.Ast, expr_id ast.ExprId) bool {
 		return false
 	}
 	if expr.kind == .string_inter {
-		for _, e in expr.data.sinter.exprs {
+		for _, e in code_ast.sinter_data(expr).exprs {
 			if c.expr_has_map_ops(code_ast, e) {
 				return true
 			}
@@ -536,15 +536,15 @@ fn (c &Cat) rewrite_map_block(code_ast &ast.Ast, block_id ast.StmtId) {
 fn (c &Cat) rewrite_for_cond_map_stmts(code_ast &ast.Ast, for_id ast.StmtId, stmt ast.Stmt) []ast.StmtId {
 	pos := stmt.pos
 	out := []ast.StmtId{cap: 1, @allocator: code_ast.allocator}
-	body_stmt := code_ast.stmt(stmt.data.for_.stmt_body)
+	body_stmt := code_ast.stmt(stmt.data.for.stmt_body)
 	if body_stmt.kind != .block {
 		out << for_id
 		return out
 	}
 	scope_id := body_stmt.data.block.scope_id
 
-	guard := c.extract_map_reads(code_ast, stmt.data.for_.cond, scope_id)
-	neg := ast_not(code_ast, stmt.data.for_.cond, pos)
+	guard := c.extract_map_reads(code_ast, stmt.data.for.cond, scope_id)
+	neg := ast_not(code_ast, stmt.data.for.cond, pos)
 	brk_body := []ast.StmtId{cap: 1, @allocator: code_ast.allocator}
 	brk_body << code_ast.make_stmt(ast.Stmt{
 		kind: .break_stmt
@@ -570,7 +570,7 @@ fn (c &Cat) rewrite_for_cond_map_stmts(code_ast &ast.Ast, for_id ast.StmtId, stm
 		kind: .if_expr
 		pos:  pos
 		data: ast.ExprData{
-			if_: ast.IfExprData{
+			if: ast.IfExprData{
 				cond: neg
 				body: brk_block
 			}
@@ -581,7 +581,7 @@ fn (c &Cat) rewrite_for_cond_map_stmts(code_ast &ast.Ast, for_id ast.StmtId, stm
 	new_body := []ast.StmtId{cap: guard.len + body_stmt.data.block.body.len, @allocator: code_ast.allocator}
 	append_stmts(new_body, guard)
 	append_stmts(new_body, body_stmt.data.block.body)
-	code_ast.set_stmt(stmt.data.for_.stmt_body, ast.Stmt{
+	code_ast.set_stmt(stmt.data.for.stmt_body, ast.Stmt{
 		kind: .block
 		pos:  body_stmt.pos
 		data: ast.StmtData{
@@ -599,15 +599,15 @@ fn (c &Cat) rewrite_for_cond_map_stmts(code_ast &ast.Ast, for_id ast.StmtId, stm
 		kind: .for_stmt
 		pos:  pos
 		data: ast.StmtData{
-			for_: ast.ForData{
-				init:      stmt.data.for_.init
+			for: ast.ForData{
+				init:      stmt.data.for.init
 				cond:      true_lit
-				incr:      stmt.data.for_.incr
-				stmt_body: stmt.data.for_.stmt_body
-				style:     stmt.data.for_.style
-				ident:     stmt.data.for_.ident
-				key_ident: stmt.data.for_.key_ident
-				prelude:   stmt.data.for_.prelude
+				incr:      stmt.data.for.incr
+				stmt_body: stmt.data.for.stmt_body
+				style:     stmt.data.for.style
+				ident:     stmt.data.for.ident
+				key_ident: stmt.data.for.key_ident
+				prelude:   stmt.data.for.prelude
 			}
 		}
 	})
@@ -663,7 +663,7 @@ fn (c &Cat) make_logical_operand_stmts(code_ast &ast.Ast, expr_id ast.ExprId, ex
 		kind: .if_expr
 		pos:  pos
 		data: ast.ExprData{
-			if_: ast.IfExprData{
+			if: ast.IfExprData{
 				cond: cond
 				body: block
 			}
@@ -1053,7 +1053,7 @@ fn (c &Cat) make_map_get_stmts(code_ast &ast.Ast, x_ident string, idx ast.Expr, 
 			kind: .if_expr
 			pos:  pos
 			data: ast.ExprData{
-				if_: ast.IfExprData{
+				if: ast.IfExprData{
 					is_expr: true
 					cond:    exists_call
 					body:    body
@@ -1171,19 +1171,19 @@ fn (c &Cat) make_map_exists_expr(code_ast &ast.Ast, expr_id ast.ExprId, infix as
 }
 
 fn (c &Cat) for_in_map_type(code_ast &ast.Ast, stmt ast.Stmt) ?types.TypeId {
-	if stmt.data.for_.style != .for_in_array || stmt.data.for_.cond == ast.c_nothing {
+	if stmt.data.for.style != .for_in_array || stmt.data.for.cond == ast.c_nothing {
 		return none
 	}
-	if mtype := c.map_type_of(code_ast, stmt.data.for_.cond) {
+	if mtype := c.map_type_of(code_ast, stmt.data.for.cond) {
 		return mtype
 	}
-	body_stmt := code_ast.stmt(stmt.data.for_.stmt_body)
+	body_stmt := code_ast.stmt(stmt.data.for.stmt_body)
 	scope_id := if body_stmt.kind == .block {
 		body_stmt.data.block.scope_id
 	} else {
 		code_ast.scope_id
 	}
-	t := c.infer.infer_type_from_expr(code_ast, scope_id, stmt.data.for_.cond) or { return none }
+	t := c.infer.infer_type_from_expr(code_ast, scope_id, stmt.data.for.cond) or { return none }
 	resolved := c.facts.resolve_type(t, scope_id, ptr: false, alias: true)
 	if c.types_reg.kind_of(resolved) != .map_type {
 		return none
@@ -1197,7 +1197,7 @@ fn (c &Cat) make_for_in_map_stmts(code_ast &ast.Ast, stmt ast.Stmt, mtype types.
 	scope_id := code_ast.scope_id
 	stmts := []ast.StmtId{cap: 3, @allocator: code_ast.allocator}
 
-	if stmt.data.for_.key_ident == '' {
+	if stmt.data.for.key_ident == '' {
 		c.error_type(code_ast, '(${@code.file}:${@code.line}) map iteration requires both a key and a value variable: `for k, v in m {}`. Use `_` for unused ones'@error,
 			pos: pos
 		)
@@ -1211,12 +1211,12 @@ fn (c &Cat) make_for_in_map_stmts(code_ast &ast.Ast, stmt ast.Stmt, mtype types.
 	val_c := c.infer.map_concrete(mrec.data.mp.value_type, scope_id)
 
 	// Handle `for k, v in #{...}`
-	move_stmts(stmts, c.extract_map_reads(code_ast, stmt.data.for_.cond, scope_id))
+	move_stmts(stmts, c.extract_map_reads(code_ast, stmt.data.for.cond, scope_id))
 
 	// __for_map_N := <iterable>
 	map_tmp := c.facts.intern('${c_tmp_for_map_prefix}${c.temp_id(code_ast)}'@(c.allocator))
 	map_tid := c.types_reg.add_map(key_c, val_c)
-	stmts << ast_decl_typed(code_ast, map_tmp, stmt.data.for_.cond, map_tid, scope_id, pos)
+	stmts << ast_decl_typed(code_ast, map_tmp, stmt.data.for.cond, map_tid, scope_id, pos)
 	c.upsert_var(scope_id, map_tmp, map_tid) or {
 		c.error_type(code_ast, err.msg(), pos: pos)
 	}
@@ -1232,7 +1232,7 @@ fn (c &Cat) make_for_in_map_stmts(code_ast &ast.Ast, stmt ast.Stmt, mtype types.
 	}
 
 	idx_ident := c.facts.intern('${c_tmp_for_midx_prefix}${c.temp_id(code_ast)}'@(c.allocator))
-	body_stmt := code_ast.stmt(stmt.data.for_.stmt_body)
+	body_stmt := code_ast.stmt(stmt.data.for.stmt_body)
 	original_body := []ast.StmtId{@allocator: code_ast.allocator}
 	body_scope_id := scope_id
 	body_scoped := false
@@ -1241,7 +1241,7 @@ fn (c &Cat) make_for_in_map_stmts(code_ast &ast.Ast, stmt ast.Stmt, mtype types.
 		body_scope_id = body_stmt.data.block.scope_id
 		body_scoped = body_stmt.data.block.is_scoped
 	} else {
-		original_body << stmt.data.for_.stmt_body
+		original_body << stmt.data.for.stmt_body
 	}
 
 	new_body_stmts := []ast.StmtId{cap: original_body.len + 5, @allocator: code_ast.allocator}
@@ -1276,7 +1276,7 @@ fn (c &Cat) make_for_in_map_stmts(code_ast &ast.Ast, stmt ast.Stmt, mtype types.
 		kind: .if_expr
 		pos:  pos
 		data: ast.ExprData{
-			if_: ast.IfExprData{
+			if: ast.IfExprData{
 				cond: ast_not(code_ast, has_call, pos)
 				body: cont_block
 			}
@@ -1284,12 +1284,12 @@ fn (c &Cat) make_for_in_map_stmts(code_ast &ast.Ast, stmt ast.Stmt, mtype types.
 	})
 	new_body_stmts << ast_expr_stmt(code_ast, guard, pos)
 
-	if stmt.data.for_.key_ident != w.c_ignore_ident {
+	if stmt.data.for.key_ident != w.c_ignore_ident {
 		key_store := c.map_key_store_type(key_c, body_scope_id)
-		move_stmts(new_body_stmts, c.make_map_kv_bind_stmts(code_ast, stmt.data.for_.key_ident, w.c_builtin_map_kv_key_fn, c_tmp_for_mkey_ptr_prefix, map_tmp, idx_ident, key_c, key_store, body_scope_id, pos))
+		move_stmts(new_body_stmts, c.make_map_kv_bind_stmts(code_ast, stmt.data.for.key_ident, w.c_builtin_map_kv_key_fn, c_tmp_for_mkey_ptr_prefix, map_tmp, idx_ident, key_c, key_store, body_scope_id, pos))
 	}
-	if stmt.data.for_.ident != w.c_ignore_ident {
-		move_stmts(new_body_stmts, c.make_map_kv_bind_stmts(code_ast, stmt.data.for_.ident, w.c_builtin_map_kv_value_fn, c_tmp_for_mval_ptr_prefix, map_tmp, idx_ident, val_c, val_c, body_scope_id, pos))
+	if stmt.data.for.ident != w.c_ignore_ident {
+		move_stmts(new_body_stmts, c.make_map_kv_bind_stmts(code_ast, stmt.data.for.ident, w.c_builtin_map_kv_value_fn, c_tmp_for_mval_ptr_prefix, map_tmp, idx_ident, val_c, val_c, body_scope_id, pos))
 	}
 	append_stmts(new_body_stmts, original_body)
 	original_body.free()
@@ -1310,13 +1310,13 @@ fn (c &Cat) make_for_in_map_stmts(code_ast &ast.Ast, stmt ast.Stmt, mtype types.
 		kind: .for_stmt
 		pos:  pos
 		data: ast.StmtData{
-			for_: ast.ForData{
+			for: ast.ForData{
 				cond:      zero
 				incr:      ast_ident(code_ast, mlen_tmp, scope_id, pos)
 				stmt_body: new_block
 				style:     .for_in_range
 				ident:     idx_ident
-				label:     stmt.data.for_.label
+				label:     stmt.data.for.label
 			}
 		}
 	})
@@ -1325,12 +1325,12 @@ fn (c &Cat) make_for_in_map_stmts(code_ast &ast.Ast, stmt ast.Stmt, mtype types.
 
 // check_for_in_map_idents reports a `for k, v in m` loop variable its body never reads.
 fn (c &Cat) check_for_in_map_idents(code_ast &ast.Ast, stmt ast.Stmt, pos w.Pos) bool {
-	idents := [2]string{stmt.data.for_.key_ident, stmt.data.for_.ident}
+	idents := [2]string{stmt.data.for.key_ident, stmt.data.for.ident}
 	for _, ident in idents {
 		if ident == w.c_ignore_ident {
 			continue
 		}
-		if code_ast.stmt_lookup_ident(stmt.data.for_.stmt_body, ident, ignore_decls: true) == ast.c_nothing {
+		if code_ast.stmt_lookup_ident(stmt.data.for.stmt_body, ident, ignore_decls: true) == ast.c_nothing {
 			c.error_type(code_ast, '(${@code.file}:${@code.line}) `${ident}` is unused in the map loop body. Use `_` instead'@error,
 				pos: pos
 			)
@@ -1371,7 +1371,7 @@ fn (c &Cat) make_map_kv_bind_stmts(code_ast &ast.Ast, ident string, kv_fn string
 // make_map_unwrap_if_stmts desugars `if v := m[k] { <body> } [else { ... }]` into an `__map_exists` condition.
 fn (c &Cat) make_map_unwrap_if_stmts(code_ast &ast.Ast, if_expr_id ast.ExprId, if_expr ast.Expr, idx ast.Expr, mtype types.TypeId) []ast.StmtId {
 	stmts := []ast.StmtId{cap: 2, @allocator: code_ast.allocator}
-	body_stmt := code_ast.stmt(if_expr.data.if_.body)
+	body_stmt := code_ast.stmt(if_expr.data.if.body)
 	target := code_ast.expr(idx.data.index.left)
 	if body_stmt.kind != .block || target.kind != .ident {
 		return stmts
@@ -1414,12 +1414,12 @@ fn (c &Cat) make_map_unwrap_if_stmts(code_ast &ast.Ast, if_expr_id ast.ExprId, i
 	c.upsert_var(body_scope, r_ident, c.void_ref_tid()) or { c.error_type(code_ast, err.msg(), pos: pos) }
 
 	casted := ast_cast(code_ast, c.types_reg.ref_up(val_c), ast_ident(code_ast, r_ident, body_scope, pos), pos)
-	body_stmts << ast_decl_typed(code_ast, if_expr.data.if_.unwrap_ident, ast_value_deref(code_ast, casted, pos), val_c, body_scope, pos)
-	c.upsert_var(body_scope, if_expr.data.if_.unwrap_ident, val_c) or {
+	body_stmts << ast_decl_typed(code_ast, if_expr.data.if.unwrap_ident, ast_value_deref(code_ast, casted, pos), val_c, body_scope, pos)
+	c.upsert_var(body_scope, if_expr.data.if.unwrap_ident, val_c) or {
 		c.error_type(code_ast, err.msg(), pos: pos)
 	}
 	append_stmts(body_stmts, body_stmt.data.block.body)
-	code_ast.set_stmt(if_expr.data.if_.body, ast.Stmt{
+	code_ast.set_stmt(if_expr.data.if.body, ast.Stmt{
 		kind: .block
 		pos:  body_stmt.pos
 		data: ast.StmtData{
@@ -1439,14 +1439,14 @@ fn (c &Cat) make_map_unwrap_if_stmts(code_ast &ast.Ast, if_expr_id ast.ExprId, i
 		kind: .if_expr
 		pos:  if_expr.pos
 		data: ast.ExprData{
-			if_: ast.IfExprData{
-				is_expr:      if_expr.data.if_.is_expr
-				match_expr:   if_expr.data.if_.match_expr
+			if: ast.IfExprData{
+				is_expr:      if_expr.data.if.is_expr
+				match_expr:   if_expr.data.if.match_expr
 				cond:         exists_call
-				body:         if_expr.data.if_.body
-				else_id:      if_expr.data.if_.else_id
+				body:         if_expr.data.if.body
+				else_id:      if_expr.data.if.else_id
 				unwrap_ident: ''
-				elseif:       if_expr.data.if_.elseif
+				elseif:       if_expr.data.if.elseif
 			}
 		}
 	}

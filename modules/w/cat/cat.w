@@ -801,8 +801,8 @@ fn (c &Cat) struct_decl_ast(struct_ident string, struct_scope string) &ast.Ast {
 	for _, m in c.facts.modules {
 		for _, sid in m.code_ast.body {
 			st := m.code_ast.stmt(sid)
-			if st.kind == .struct_decl && st.data.struct_decl.ident == struct_ident
-				&& st.data.struct_decl.scope_id == struct_scope {
+			if st.kind == .struct_decl && m.code_ast.struct_decl_data(st).ident == struct_ident
+				&& m.code_ast.struct_decl_data(st).scope_id == struct_scope {
 				return m.code_ast
 			}
 		}
@@ -810,8 +810,8 @@ fn (c &Cat) struct_decl_ast(struct_ident string, struct_scope string) &ast.Ast {
 	if c.program_ast != nil {
 		for _, sid in c.program_ast.body {
 			st := c.program_ast.stmt(sid)
-			if st.kind == .struct_decl && st.data.struct_decl.ident == struct_ident
-				&& st.data.struct_decl.scope_id == struct_scope {
+			if st.kind == .struct_decl && c.program_ast.struct_decl_data(st).ident == struct_ident
+				&& c.program_ast.struct_decl_data(st).scope_id == struct_scope {
 				return c.program_ast
 			}
 		}
@@ -865,8 +865,8 @@ fn expr_contains_comptime(code_ast &ast.Ast, id ast.ExprId) bool {
 			found
 		}
 		.string_inter {
-			found := expr_contains_comptime(code_ast, expr.data.sinter.at_expr)
-			for _, e in expr.data.sinter.exprs {
+			found := expr_contains_comptime(code_ast, code_ast.sinter_data(expr).at_expr)
+			for _, e in code_ast.sinter_data(expr).exprs {
 				found = found || expr_contains_comptime(code_ast, e)
 			}
 			found
@@ -1094,8 +1094,8 @@ fn (c &Cat) sort_key(code_ast &ast.Ast, stmt_id ast.StmtId) string {
 	stmt := code_ast.stmt(stmt_id)
 	if stmt.kind == .decl {
 		value := code_ast.expr(stmt.data.decl.value)
-		if value.kind == .fn_expr && value.data.fn_.is_method && value.data.fn_.params.len > 0 {
-			recv_tid := value.data.fn_.params[0].tid
+		if value.kind == .fn_expr && code_ast.fn_data(value).is_method && code_ast.fn_data(value).params.len > 0 {
+			recv_tid := code_ast.fn_data(value).params[0].tid
 			if c.types_reg.kind_of(recv_tid) != .primitive {
 				return '${stmt.data.decl.scope_id}.${c.types_reg.bare_ident(recv_tid)}.${stmt.data.decl.ident}'@(c.allocator)
 			}
@@ -1109,8 +1109,8 @@ fn (c &Cat) decl_stmt_key(code_ast &ast.Ast, stmt_id ast.StmtId) string {
 	stmt := code_ast.stmt(stmt_id)
 	return match stmt.kind {
 		.decl { '${stmt.data.decl.scope_id}.${stmt.data.decl.ident}'@(c.allocator) }
-		.struct_decl { '${stmt.data.struct_decl.scope_id}.${stmt.data.struct_decl.ident}'@(c.allocator) }
-		.enum_decl { '${stmt.data.enum_decl.scope_id}.${stmt.data.enum_decl.ident}'@(c.allocator) }
+		.struct_decl { '${code_ast.struct_decl_data(stmt).scope_id}.${code_ast.struct_decl_data(stmt).ident}'@(c.allocator) }
+		.enum_decl { '${code_ast.enum_decl_data(stmt).scope_id}.${code_ast.enum_decl_data(stmt).ident}'@(c.allocator) }
 		.alias_decl { '${stmt.data.alias_decl.scope_id}.${stmt.data.alias_decl.ident}'@(c.allocator) }
 		else { '' }
 	}
@@ -1132,25 +1132,26 @@ fn (c &Cat) track_top_level_deps(code_ast &ast.Ast, stmt_id ast.StmtId) {
 		}
 		if value.kind == .fn_expr {
 			fn_expr := value
-			if !fn_expr.data.fn_.is_method {
+			if !code_ast.fn_data(fn_expr).is_method {
 				c.facts.solver.add_once(caller_fqi, no_deps)
-				for _, parameter in fn_expr.data.fn_.params {
+				for _, parameter in code_ast.fn_data(fn_expr).params {
 					c.dep_locals[parameter.ident] = true
 				}
-				c.collect_decl_deps_stmt(code_ast, fn_expr.data.fn_.body, caller_fqi, stmt.data.decl.scope_id)
-			} else if fn_expr.data.fn_.params.len > 0 && c.types_reg.kind_of(fn_expr.data.fn_.params[0].tid) != .primitive {
-				recv_tid := fn_expr.data.fn_.params[0].tid
+				c.collect_decl_deps_stmt(code_ast, code_ast.fn_data(fn_expr).body, caller_fqi, stmt.data.decl.scope_id)
+			} else if code_ast.fn_data(fn_expr).params.len > 0
+				&& c.types_reg.kind_of(code_ast.fn_data(fn_expr).params[0].tid) != .primitive {
+				recv_tid := code_ast.fn_data(fn_expr).params[0].tid
 				type_fqi := '${stmt.data.decl.scope_id}.${c.types_reg.bare_ident(recv_tid)}'@(c.allocator)
 				method_fqi := '${type_fqi}.${stmt.data.decl.ident}'@(c.allocator)
 				c.solver_add_dep(type_fqi, method_fqi)
-				for _, parameter in fn_expr.data.fn_.params {
+				for _, parameter in code_ast.fn_data(fn_expr).params {
 					c.dep_locals[parameter.ident] = true
 				}
-				c.collect_decl_deps_stmt(code_ast, fn_expr.data.fn_.body, method_fqi, stmt.data.decl.scope_id)
+				c.collect_decl_deps_stmt(code_ast, code_ast.fn_data(fn_expr).body, method_fqi, stmt.data.decl.scope_id)
 				c.allocator.free(method_fqi.str)
 				c.allocator.free(type_fqi.str)
 			}
-			for _, parameter in fn_expr.data.fn_.params {
+			for _, parameter in code_ast.fn_data(fn_expr).params {
 				if c.types_reg.kind_of(parameter.tid) != .primitive {
 					type_fqi := '${stmt.data.decl.scope_id}.${c.types_reg.bare_ident(parameter.tid)}'@(c.allocator)
 					method_fqi := '${type_fqi}.${stmt.data.decl.ident}'@(c.allocator)
@@ -1166,20 +1167,20 @@ fn (c &Cat) track_top_level_deps(code_ast &ast.Ast, stmt_id ast.StmtId) {
 		return
 	}
 	if stmt.kind == .struct_decl {
-		caller_fqi := '${stmt.data.struct_decl.scope_id}.${stmt.data.struct_decl.ident}'@(c.allocator)
+		caller_fqi := '${code_ast.struct_decl_data(stmt).scope_id}.${code_ast.struct_decl_data(stmt).ident}'@(c.allocator)
 		c.facts.solver.add_once(caller_fqi, no_deps)
-		for _, field in stmt.data.struct_decl.struct_fields {
-			c.collect_decl_deps_type(code_ast, field.tid, caller_fqi, stmt.data.struct_decl.scope_id)
-			c.collect_decl_deps_expr(code_ast, field.default_id, caller_fqi, stmt.data.struct_decl.scope_id)
+		for _, field in code_ast.struct_decl_data(stmt).struct_fields {
+			c.collect_decl_deps_type(code_ast, field.tid, caller_fqi, code_ast.struct_decl_data(stmt).scope_id)
+			c.collect_decl_deps_expr(code_ast, field.default_id, caller_fqi, code_ast.struct_decl_data(stmt).scope_id)
 		}
 		c.allocator.free(caller_fqi.str)
 		return
 	}
 	if stmt.kind == .enum_decl {
-		caller_fqi := '${stmt.data.enum_decl.scope_id}.${stmt.data.enum_decl.ident}'@(c.allocator)
+		caller_fqi := '${code_ast.enum_decl_data(stmt).scope_id}.${code_ast.enum_decl_data(stmt).ident}'@(c.allocator)
 		c.facts.solver.add_once(caller_fqi, no_deps)
-		for _, field in stmt.data.enum_decl.enum_fields {
-			c.collect_decl_deps_expr(code_ast, field.value_id, caller_fqi, stmt.data.enum_decl.scope_id)
+		for _, field in code_ast.enum_decl_data(stmt).enum_fields {
+			c.collect_decl_deps_expr(code_ast, field.value_id, caller_fqi, code_ast.enum_decl_data(stmt).scope_id)
 		}
 		c.allocator.free(caller_fqi.str)
 		return
@@ -1236,25 +1237,26 @@ fn (c &Cat) prepare(code_ast &ast.Ast) {
 		if st.kind == .decl && st.data.decl.value != ast.c_nothing {
 			fe := code_ast.expr(st.data.decl.value)
 			if fe.kind == .fn_expr {
-				if code_ast.kind != .program && !fe.data.fn_.is_method && fe.data.fn_.value == w.c_main_fn_ident {
+				if code_ast.kind != .program && !code_ast.fn_data(fe).is_method && code_ast.fn_data(fe).value == w.c_main_fn_ident {
 					code_ast.errors << w.make_error(.cat, '(${@code.file}:${@code.line}) module "${code_ast.scope_id}" can not define a main function, only "${w.c_main_fn_scope}" can'@error,
 						pos: fe.pos
 					)
 				}
 				// `fn_expr.scope_id() == w.c_main_fn_scope_id`
-				if !fe.data.fn_.is_method && fe.data.fn_.scope_id == w.c_main_fn_scope && fe.data.fn_.value == w.c_main_fn_ident {
-					ident := fe.data.fn_.value
+				if !code_ast.fn_data(fe).is_method && code_ast.fn_data(fe).scope_id == w.c_main_fn_scope
+					&& code_ast.fn_data(fe).value == w.c_main_fn_ident {
+					ident := code_ast.fn_data(fe).value
 					if c.facts.code.has_fn_main {
 						code_ast.errors << w.make_error(.cat, '(${@code.file}:${@code.line}) function "${ident}" can only be declared once in a program'@error,
 							pos: pos_main
 						)
 					}
-					if fe.data.fn_.captures.len > 0 {
+					if code_ast.fn_data(fe).captures.len > 0 {
 						code_ast.errors << w.make_error(.cat, '(${@code.file}:${@code.line}) function "${ident}" can not be a closure and may thus not capture variables'@error,
 							pos: fe.pos
 						)
 					}
-					if fe.data.fn_.params.len > 0 {
+					if code_ast.fn_data(fe).params.len > 0 {
 						code_ast.errors << w.make_error(.cat, '(${@code.file}:${@code.line}) function "${ident}" can not take parameters'@error,
 							pos: fe.pos
 						)
@@ -1403,15 +1405,15 @@ fn (c &Cat) is_merged(alias_name string) bool {
 fn (c &Cat) comptime_import(code_ast &ast.Ast, st ast.Stmt) {
 	c.facts.stats.comptime.import_stmt--
 	imp := code_ast.stmt(st.data.ct.stmt_body)
-	alias_name := imp.data.import_.alias_name
+	alias_name := imp.data.import.alias_name
 
 	// `is_referenced` is registered by the parser when `alias` is referenced in the file that also declared the import
-	if !imp.data.import_.is_referenced && alias_name != w.c_builtin_ident {
-		c.cat_error(code_ast, 'unused import "${imp.data.import_.path}"'@error, imp.pos)
+	if !imp.data.import.is_referenced && alias_name != w.c_builtin_ident {
+		c.cat_error(code_ast, 'unused import "${imp.data.import.path}"'@error, imp.pos)
 		return
 	}
 
-	path := imp.data.import_.path
+	path := imp.data.import.path
 	if path == '' {
 		c.cat_error(code_ast, 'could not read the `\$import` module path', st.pos)
 		return
@@ -1633,16 +1635,16 @@ fn (c &Cat) transfer_scopes(to &facts.Facts) {
 		type_ident := match st.kind {
 			.decl {
 				value := builtin_ast.expr(st.data.decl.value)
-				if value.kind == .fn_expr && !value.data.fn_.is_method {
-					to.transfer_object(c.facts, value.data.fn_.scope_id, st.data.decl.ident)
+				if value.kind == .fn_expr && !builtin_ast.fn_data(value).is_method {
+					to.transfer_object(c.facts, builtin_ast.fn_data(value).scope_id, st.data.decl.ident)
 				}
 				''
 			}
 			.struct_decl {
-				st.data.struct_decl.ident
+				builtin_ast.struct_decl_data(st).ident
 			}
 			.enum_decl {
-				st.data.enum_decl.ident
+				builtin_ast.enum_decl_data(st).ident
 			}
 			.alias_decl {
 				st.data.alias_decl.ident

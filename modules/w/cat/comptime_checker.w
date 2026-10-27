@@ -35,7 +35,7 @@ fn (c &Cat) check_comptime_stmt(code_ast &ast.Ast, st ast.Stmt) {
 		.decl {
 			val := code_ast.expr(st.data.decl.value)
 			if val.kind == .fn_expr {
-				if val.data.fn_.foreign_lib != '' {
+				if code_ast.fn_data(val).foreign_lib != '' {
 					return
 				}
 				c.check_primitive_receiver(code_ast, val)
@@ -43,11 +43,11 @@ fn (c &Cat) check_comptime_stmt(code_ast &ast.Ast, st ast.Stmt) {
 				// NOTE: port: the scope the return value infers from (the host infers from the tree's scope)
 				saved_scope := c.checker_state.current_fn_scope_id
 				saved_inside_defer := c.checker_state.inside_defer
-				c.checker_state.current_fn_return_tid = val.data.fn_.return_tid
-				c.checker_state.current_fn_scope_id = val.data.fn_.scope_id
+				c.checker_state.current_fn_return_tid = code_ast.fn_data(val).return_tid
+				c.checker_state.current_fn_scope_id = code_ast.fn_data(val).scope_id
 				c.checker_state.inside_defer = false
 				c.checker_state.fn_depth = c.checker_state.fn_depth + 1
-				block := code_ast.stmt(val.data.fn_.body)
+				block := code_ast.stmt(code_ast.fn_data(val).body)
 				if block.kind == .block {
 					c.check_comptime_body(code_ast, block.data.block.body)
 				}
@@ -63,21 +63,21 @@ fn (c &Cat) check_comptime_stmt(code_ast &ast.Ast, st ast.Stmt) {
 			}
 		}
 		.struct_decl {
-			kind := if st.data.struct_decl.is_union {
+			kind := if code_ast.struct_decl_data(st).is_union {
 				w.c_keyword_union_ident
 			} else {
 				w.c_keyword_struct_ident
 			}
-			is_c_type := st.data.struct_decl.attributes.has(w.c_attr_foreign) || st.data.struct_decl.attributes.has(w.c_attr_typedef)
-			c.check_type_decl_case(code_ast, kind, st.data.struct_decl.ident, st.pos, is_c_type)
-			if st.data.struct_decl.is_pub {
-				c.check_foreign_type_not_pub(code_ast, kind, st.data.struct_decl.ident, st.pos, st.data.struct_decl.attributes)
+			is_c_type := code_ast.struct_decl_data(st).attributes.has(w.c_attr_foreign) || code_ast.struct_decl_data(st).attributes.has(w.c_attr_typedef)
+			c.check_type_decl_case(code_ast, kind, code_ast.struct_decl_data(st).ident, st.pos, is_c_type)
+			if code_ast.struct_decl_data(st).is_pub {
+				c.check_foreign_type_not_pub(code_ast, kind, code_ast.struct_decl_data(st).ident, st.pos, code_ast.struct_decl_data(st).attributes)
 			}
 		}
 		.enum_decl {
-			c.check_type_decl_case(code_ast, w.c_keyword_enum_ident, st.data.enum_decl.ident, st.pos, st.data.enum_decl.attributes.has(w.c_attr_foreign))
-			if st.data.enum_decl.is_pub {
-				c.check_foreign_type_not_pub(code_ast, w.c_keyword_enum_ident, st.data.enum_decl.ident, st.pos, st.data.enum_decl.attributes)
+			c.check_type_decl_case(code_ast, w.c_keyword_enum_ident, code_ast.enum_decl_data(st).ident, st.pos, code_ast.enum_decl_data(st).attributes.has(w.c_attr_foreign))
+			if code_ast.enum_decl_data(st).is_pub {
+				c.check_foreign_type_not_pub(code_ast, w.c_keyword_enum_ident, code_ast.enum_decl_data(st).ident, st.pos, code_ast.enum_decl_data(st).attributes)
 			}
 		}
 		.alias_decl {
@@ -87,15 +87,15 @@ fn (c &Cat) check_comptime_stmt(code_ast &ast.Ast, st ast.Stmt) {
 			c.check_comptime_body(code_ast, st.data.block.body)
 		}
 		.for_stmt {
-			c.check_comptime_stmt(code_ast, code_ast.stmt(st.data.for_.stmt_body))
+			c.check_comptime_stmt(code_ast, code_ast.stmt(st.data.for.stmt_body))
 		}
 		.context_push {
-			c.check_comptime_stmt(code_ast, code_ast.stmt(st.data.defer_.stmt_body))
+			c.check_comptime_stmt(code_ast, code_ast.stmt(st.data.defer.stmt_body))
 		}
 		.defer_stmt {
 			saved_inside_defer := c.checker_state.inside_defer
 			c.checker_state.inside_defer = true
-			c.check_comptime_stmt(code_ast, code_ast.stmt(st.data.defer_.stmt_body))
+			c.check_comptime_stmt(code_ast, code_ast.stmt(st.data.defer.stmt_body))
 			c.checker_state.inside_defer = saved_inside_defer
 		}
 		.expr_stmt {
@@ -125,12 +125,12 @@ fn (c &Cat) check_comptime_stmt(code_ast &ast.Ast, st ast.Stmt) {
 fn (c &Cat) check_comptime_expr(code_ast &ast.Ast, e ast.Expr) {
 	match e.kind {
 		.if_expr {
-			c.check_comptime_stmt(code_ast, code_ast.stmt(e.data.if_.body))
-			for _, elseif in e.data.if_.elseif {
+			c.check_comptime_stmt(code_ast, code_ast.stmt(e.data.if.body))
+			for _, elseif in e.data.if.elseif {
 				c.check_comptime_stmt(code_ast, code_ast.stmt(elseif.body))
 			}
-			if e.data.if_.else_id != ast.c_nothing {
-				c.check_comptime_stmt(code_ast, code_ast.stmt(e.data.if_.else_id))
+			if e.data.if.else_id != ast.c_nothing {
+				c.check_comptime_stmt(code_ast, code_ast.stmt(e.data.if.else_id))
 			}
 		}
 		else {}
@@ -146,13 +146,13 @@ fn (c &Cat) is_input_from_builtin(input_id int) bool {
 // check_primitive_receiver checks that methods on a primitive type receiver
 // (e.g. `fn (n int) ...`) are only declared in the W `builtin` module.
 fn (c &Cat) check_primitive_receiver(code_ast &ast.Ast, fn_expr ast.Expr) {
-	if !fn_expr.data.fn_.is_method {
+	if !code_ast.fn_data(fn_expr).is_method {
 		return
 	}
-	if fn_expr.data.fn_.params.len == 0 {
+	if code_ast.fn_data(fn_expr).params.len == 0 {
 		return
 	}
-	recv_tid := c.types_reg.with_refs(fn_expr.data.fn_.params[0].tid, 0)
+	recv_tid := c.types_reg.with_refs(code_ast.fn_data(fn_expr).params[0].tid, 0)
 	rec := c.types_reg.get(recv_tid)
 	if rec.kind != .primitive {
 		return
@@ -221,7 +221,7 @@ fn (c &Cat) check_decl_case(code_ast &ast.Ast, st ast.Stmt) {
 	}
 	val := code_ast.expr(st.data.decl.value)
 	if val.kind == .fn_expr {
-		if val.data.fn_.foreign_lib != '' || val.data.fn_.is_anonymous {
+		if code_ast.fn_data(val).foreign_lib != '' || code_ast.fn_data(val).is_anonymous {
 			return
 		}
 	}
@@ -229,7 +229,7 @@ fn (c &Cat) check_decl_case(code_ast &ast.Ast, st ast.Stmt) {
 		return
 	}
 	kind := if val.kind == .fn_expr {
-		if val.data.fn_.is_method {
+		if code_ast.fn_data(val).is_method {
 			'method'
 		} else {
 			'function'
@@ -263,7 +263,7 @@ fn (c &Cat) check_return_stmt(code_ast &ast.Ast, st ast.Stmt) {
 	if e.kind == .ident && e.data.ident.value == w.c_or_err_ident {
 		return
 	}
-	if e.kind == .fn_expr && e.data.fn_.return_tid <= 0 {
+	if e.kind == .fn_expr && code_ast.fn_data(e).return_tid <= 0 {
 		return
 	}
 	if e.kind == .if_expr {
@@ -332,12 +332,12 @@ fn (c &Cat) check_top_level_if_stmt(code_ast &ast.Ast, st ast.Stmt) {
 	if if_expr.kind != .if_expr {
 		return
 	}
-	c.check_top_level_if_branch(code_ast, if_expr.data.if_.body)
-	for _, ei in if_expr.data.if_.elseif {
+	c.check_top_level_if_branch(code_ast, if_expr.data.if.body)
+	for _, ei in if_expr.data.if.elseif {
 		c.check_top_level_if_branch(code_ast, ei.body)
 	}
-	if if_expr.data.if_.else_id != ast.c_nothing {
-		c.check_top_level_if_branch(code_ast, if_expr.data.if_.else_id)
+	if if_expr.data.if.else_id != ast.c_nothing {
+		c.check_top_level_if_branch(code_ast, if_expr.data.if.else_id)
 	}
 }
 
@@ -387,47 +387,47 @@ fn obj_kind_name(kind facts.ObjKind) string {
 // check_comptime_if_branches checks the branches of a `$if` *expression*: each must end in an
 // anonymous fn expression if it ends in a fn at all, and all must produce compatible types.
 fn (c &Cat) check_comptime_if_branches(code_ast &ast.Ast, if_expr ast.Expr) {
-	c.check_if_else_body_end_stmt(code_ast, if_expr.data.if_.body)
-	for _, ei in if_expr.data.if_.elseif {
+	c.check_if_else_body_end_stmt(code_ast, if_expr.data.if.body)
+	for _, ei in if_expr.data.if.elseif {
 		c.check_if_else_body_end_stmt(code_ast, ei.body)
 	}
-	if if_expr.data.if_.else_id != ast.c_nothing {
-		c.check_if_else_body_end_stmt(code_ast, if_expr.data.if_.else_id)
+	if if_expr.data.if.else_id != ast.c_nothing {
+		c.check_if_else_body_end_stmt(code_ast, if_expr.data.if.else_id)
 	}
 
 	key := code_ast.scope_id
-	ref_type := c.comptime_branch_type(code_ast, key, if_expr.data.if_.body)
+	ref_type := c.comptime_branch_type(code_ast, key, if_expr.data.if.body)
 	if ref_type <= 0 {
-		for _, ei in if_expr.data.if_.elseif {
+		for _, ei in if_expr.data.if.elseif {
 			ref_type = c.comptime_branch_type(code_ast, key, ei.body)
 			if ref_type > 0 {
 				break
 			}
 		}
 	}
-	if ref_type <= 0 && if_expr.data.if_.else_id != ast.c_nothing {
-		ref_type = c.comptime_branch_type(code_ast, key, if_expr.data.if_.else_id)
+	if ref_type <= 0 && if_expr.data.if.else_id != ast.c_nothing {
+		ref_type = c.comptime_branch_type(code_ast, key, if_expr.data.if.else_id)
 	}
 	if ref_type <= 0 {
 		return
 	}
-	for _, ei in if_expr.data.if_.elseif {
+	for _, ei in if_expr.data.if.elseif {
 		c.check_branch_is_compatible(code_ast, key, ref_type, ei.body, ei.pos)
 	}
-	if if_expr.data.if_.else_id != ast.c_nothing {
-		c.check_branch_is_compatible(code_ast, key, ref_type, if_expr.data.if_.else_id, pos_calc_else_keyword(code_ast, if_expr))
+	if if_expr.data.if.else_id != ast.c_nothing {
+		c.check_branch_is_compatible(code_ast, key, ref_type, if_expr.data.if.else_id, pos_calc_else_keyword(code_ast, if_expr))
 	}
 }
 
 // pos_calc_else_keyword returns the position of the `($)else` keyword.
 fn pos_calc_else_keyword(code_ast &ast.Ast, if_expr ast.Expr) w.Pos {
-	prev_id := if if_expr.data.if_.elseif.len > 0 {
-		if_expr.data.if_.elseif[if_expr.data.if_.elseif.len - 1].body
+	prev_id := if if_expr.data.if.elseif.len > 0 {
+		if_expr.data.if.elseif[if_expr.data.if.elseif.len - 1].body
 	} else {
-		if_expr.data.if_.body
+		if_expr.data.if.body
 	}
 	prev_block := code_ast.stmt(prev_id)
-	else_block := code_ast.stmt(if_expr.data.if_.else_id)
+	else_block := code_ast.stmt(if_expr.data.if.else_id)
 	if prev_block.kind != .block || else_block.kind != .block {
 		return if_expr.pos
 	}
@@ -464,13 +464,13 @@ fn (c &Cat) check_if_else_body_end_stmt(code_ast &ast.Ast, stmt_id ast.StmtId) {
 		return
 	}
 	value := code_ast.expr(last.data.decl.value)
-	if value.kind != .fn_expr || value.data.fn_.is_anonymous {
+	if value.kind != .fn_expr || code_ast.fn_data(value).is_anonymous {
 		return
 	}
 	code_ast.errors << w.make_error(.cat, '`\$if` expression branches should end with *anonymous* fn expressions',
 		pos:     value.pos
 		details: w.Details{
-			text: 'Use `fn(...) ... { ... }` instead of the named declaration `fn ${value.data.fn_.value}(...) ... { ... }` as the last expression'
+			text: 'Use `fn(...) ... { ... }` instead of the named declaration `fn ${code_ast.fn_data(value).value}(...) ... { ... }` as the last expression'
 		}
 	)
 }

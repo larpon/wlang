@@ -21,9 +21,9 @@ fn (c &Cat) error_type(code_ast &ast.Ast, msg string, error_config w.WErrorConfi
 	code_ast.errors << w.make_error(.cat, msg, error_config)
 }
 
-fn pos_calc_type_decl_keyword(st ast.Stmt) w.Pos {
+fn pos_calc_type_decl_keyword(code_ast &ast.Ast, st ast.Stmt) w.Pos {
 	kw_len := if st.kind == .struct_decl {
-		if st.data.struct_decl.is_union {
+		if code_ast.struct_decl_data(st).is_union {
 			int(w.c_keyword_union_ident.len)
 		} else {
 			int(w.c_keyword_struct_ident.len)
@@ -41,8 +41,8 @@ fn pos_calc_type_decl_keyword(st ast.Stmt) w.Pos {
 // register_c_layout registers a manual C layout declared via `@[foreign: <lib>; size: <bytes>; align: <bytes>]`.
 // These are used to hint W's VM about a type's "real" size, since currently W's VM can not get that size from C reliably.
 fn (c &Cat) register_c_layout(code_ast &ast.Ast, st ast.Stmt) {
-	pos := pos_calc_type_decl_keyword(st)
-	attrs := st.data.struct_decl.attributes
+	pos := pos_calc_type_decl_keyword(code_ast, st)
+	attrs := code_ast.struct_decl_data(st).attributes
 	size_attr := attrs.get(w.c_attr_size) or {
 		if attrs.has(w.c_attr_align) {
 			c.error_type(code_ast, '`@[${w.c_attr_align}]` needs `@[${w.c_attr_size}]`, a C size can not be derived from alignment alone'@error,
@@ -74,16 +74,16 @@ fn (c &Cat) register_c_layout(code_ast &ast.Ast, st ast.Stmt) {
 			return
 		}
 	}
-	if mirror := c.declared_fields_size(st.data.struct_decl.struct_fields, st.data.struct_decl.is_union, st.data.struct_decl.scope_id) {
+	if mirror := c.declared_fields_size(code_ast.struct_decl_data(st).struct_fields, code_ast.struct_decl_data(st).is_union, code_ast.struct_decl_data(st).scope_id) {
 		if mirror > size {
-			kind := if st.data.struct_decl.is_union { 'union' } else { 'struct' }
-			c.error_type(code_ast, 'the declared fields of `${st.data.struct_decl.ident}` need ${mirror} bytes, more than the `@[${w.c_attr_size}: ${size}]` of the C ${kind}'@error,
+			kind := if code_ast.struct_decl_data(st).is_union { 'union' } else { 'struct' }
+			c.error_type(code_ast, 'the declared fields of `${code_ast.struct_decl_data(st).ident}` need ${mirror} bytes, more than the `@[${w.c_attr_size}: ${size}]` of the C ${kind}'@error,
 				pos: pos
 			)
 			return
 		}
 	}
-	key := c.facts.intern('${st.data.struct_decl.scope_id}.${st.data.struct_decl.ident}'@(c.allocator))
+	key := c.facts.intern('${code_ast.struct_decl_data(st).scope_id}.${code_ast.struct_decl_data(st).ident}'@(c.allocator))
 	layout := target.CLayout{
 		size:  size
 		align: align
@@ -320,7 +320,7 @@ pub fn (c &Cat) inject_method_receivers(code_ast &ast.Ast, body []ast.StmtId) {
 				}
 				value := code_ast.expr(stmt.data.decl.value)
 				if value.kind == .fn_expr {
-					c.inject_method_receivers_in_block(code_ast, value.data.fn_.body)
+					c.inject_method_receivers_in_block(code_ast, code_ast.fn_data(value).body)
 					continue
 				}
 				c.inject_method_receivers_in_expr(code_ast, stmt.data.decl.value)
@@ -345,23 +345,23 @@ pub fn (c &Cat) inject_method_receivers(code_ast &ast.Ast, body []ast.StmtId) {
 			}
 			.for_stmt {
 				// NOTE: port: the port's `for` keeps its `init` statement and `prelude` on the loop
-				if stmt.data.for_.init != ast.c_nothing {
+				if stmt.data.for.init != ast.c_nothing {
 					single := []ast.StmtId{cap: 1, @allocator: code_ast.allocator}
-					single << stmt.data.for_.init
+					single << stmt.data.for.init
 					c.inject_method_receivers(code_ast, single)
 					single.free()
 				}
-				c.inject_method_receivers(code_ast, stmt.data.for_.prelude)
-				if stmt.data.for_.cond != ast.c_nothing {
-					c.inject_method_receivers_in_expr(code_ast, stmt.data.for_.cond)
+				c.inject_method_receivers(code_ast, stmt.data.for.prelude)
+				if stmt.data.for.cond != ast.c_nothing {
+					c.inject_method_receivers_in_expr(code_ast, stmt.data.for.cond)
 				}
-				if stmt.data.for_.incr != ast.c_nothing {
-					c.inject_method_receivers_in_expr(code_ast, stmt.data.for_.incr)
+				if stmt.data.for.incr != ast.c_nothing {
+					c.inject_method_receivers_in_expr(code_ast, stmt.data.for.incr)
 				}
-				c.inject_method_receivers_in_block(code_ast, stmt.data.for_.stmt_body)
+				c.inject_method_receivers_in_block(code_ast, stmt.data.for.stmt_body)
 			}
 			.context_push, .defer_stmt {
-				c.inject_method_receivers_in_block(code_ast, stmt.data.defer_.stmt_body)
+				c.inject_method_receivers_in_block(code_ast, stmt.data.defer.stmt_body)
 			}
 			else {}
 		}
@@ -435,11 +435,11 @@ fn (c &Cat) inject_method_receivers_in_expr(code_ast &ast.Ast, expr_id ast.ExprI
 			c.inject_method_receivers_in_expr(code_ast, expr.data.group.left)
 		}
 		.string_inter {
-			for _, e in expr.data.sinter.exprs {
+			for _, e in code_ast.sinter_data(expr).exprs {
 				c.inject_method_receivers_in_expr(code_ast, e)
 			}
-			if expr.data.sinter.at_expr != ast.c_nothing {
-				c.inject_method_receivers_in_expr(code_ast, expr.data.sinter.at_expr)
+			if code_ast.sinter_data(expr).at_expr != ast.c_nothing {
+				c.inject_method_receivers_in_expr(code_ast, code_ast.sinter_data(expr).at_expr)
 			}
 		}
 		.array_init {
@@ -459,21 +459,21 @@ fn (c &Cat) inject_method_receivers_in_expr(code_ast &ast.Ast, expr_id ast.ExprI
 			c.inject_method_receivers_in_expr(code_ast, expr.data.map_ini.alloc_id)
 		}
 		.if_expr {
-			if expr.data.if_.match_expr != ast.c_nothing {
-				c.inject_method_receivers_in_expr(code_ast, expr.data.if_.match_expr)
+			if expr.data.if.match_expr != ast.c_nothing {
+				c.inject_method_receivers_in_expr(code_ast, expr.data.if.match_expr)
 			}
-			c.inject_method_receivers_in_expr(code_ast, expr.data.if_.cond)
-			c.inject_method_receivers_in_block(code_ast, expr.data.if_.body)
-			for _, ei in expr.data.if_.elseif {
+			c.inject_method_receivers_in_expr(code_ast, expr.data.if.cond)
+			c.inject_method_receivers_in_block(code_ast, expr.data.if.body)
+			for _, ei in expr.data.if.elseif {
 				c.inject_method_receivers(code_ast, ei.prelude)
 				c.inject_method_receivers_in_expr(code_ast, ei.cond)
 				c.inject_method_receivers_in_block(code_ast, ei.body)
 			}
-			c.inject_method_receivers_in_block(code_ast, expr.data.if_.else_id)
+			c.inject_method_receivers_in_block(code_ast, expr.data.if.else_id)
 		}
 		.fn_expr {
 			// NOTE: port: `f(fn () { ... })` is walked here, the host reaches it via `register_fn_literals_in_stmt`
-			c.inject_method_receivers_in_block(code_ast, expr.data.fn_.body)
+			c.inject_method_receivers_in_block(code_ast, code_ast.fn_data(expr).body)
 		}
 		else {}
 	}
@@ -642,7 +642,7 @@ fn (c &Cat) desugar_trailing_struct_syntax(code_ast &ast.Ast, expr_id ast.ExprId
 			)
 			return
 		}
-		if !decl.data.struct_decl.attributes.has(w.c_attr_params) {
+		if !decl.attributes.has(w.c_attr_params) {
 			c.error_type(code_ast, 'expected ${params.len} argument, but got ${args_len}'@error,
 				pos:     call.pos
 				details: w.Details{
@@ -710,9 +710,9 @@ fn type_variant_name(kind types.TypeKind) string {
 // upsert_type inserts the type declared by `st` as `ident` in `scope_id`, or checks an existing
 // registration declares the same kind of type.
 // NOTE: port: the record is built on insert, an interned record updates in place so an entry stays
-fn (c &Cat) upsert_type(scope_id string, ident string, st ast.Stmt) ! {
+fn (c &Cat) upsert_type(code_ast &ast.Ast, scope_id string, ident string, st ast.Stmt) ! {
 	kind := if st.kind == .struct_decl {
-		if st.data.struct_decl.is_union {
+		if code_ast.struct_decl_data(st).is_union {
 			types.TypeKind.union_type
 		} else {
 			types.TypeKind.struct_type
@@ -754,8 +754,8 @@ fn (c &Cat) upsert_type(scope_id string, ident string, st ast.Stmt) ! {
 		return
 	}
 	tid := match st.kind {
-		.struct_decl { c.struct_decl_type(st) }
-		.enum_decl { c.enum_decl_type(st) }
+		.struct_decl { c.struct_decl_type(code_ast.struct_decl_data(st)) }
+		.enum_decl { c.enum_decl_type(code_ast.enum_decl_data(st)) }
 		else {
 			c.types_reg.add(types.TypeRec{
 				kind: .alias_type
@@ -797,15 +797,15 @@ fn (c &Cat) resolve_struct_fields(tid types.TypeId, scope_id string) {
 // set_struct_fields_from_decl sets the fields of struct/union record `tid` to the fields of its
 // declaration `st`, resolved.
 // NOTE: port: the interned record is updated, the host rebuilds and re-registers the `types.Struct`
-fn (c &Cat) set_struct_fields_from_decl(tid types.TypeId, st ast.Stmt) {
+fn (c &Cat) set_struct_fields_from_decl(tid types.TypeId, sd &ast.StructDeclData) {
 	rec := c.types_reg.get(tid)
 	if rec.kind != .struct_type && rec.kind != .union_type {
 		return
 	}
-	fields := []types.TypeField{cap: st.data.struct_decl.struct_fields.len, @allocator: c.types_reg.allocator}
-	changed := rec.data.st.fields.len != st.data.struct_decl.struct_fields.len
-	for i, f in st.data.struct_decl.struct_fields {
-		ftid := c.infer.resolve_type(f.tid, st.data.struct_decl.scope_id)
+	fields := []types.TypeField{cap: sd.struct_fields.len, @allocator: c.types_reg.allocator}
+	changed := rec.data.st.fields.len != sd.struct_fields.len
+	for i, f in sd.struct_fields {
+		ftid := c.infer.resolve_type(f.tid, sd.scope_id)
 		if !changed {
 			old := rec.data.st.fields[i]
 			changed = old.ident != f.ident || old.tid != ftid || old.default_expr != f.default_id
@@ -826,8 +826,8 @@ fn (c &Cat) set_struct_fields_from_decl(tid types.TypeId, st ast.Stmt) {
 }
 
 // struct_decl_type interns the struct/union `TypeRec` declared by `st`.
-fn (c &Cat) struct_decl_type(st ast.Stmt) types.TypeId {
-	fields := st.data.struct_decl.struct_fields
+fn (c &Cat) struct_decl_type(sd &ast.StructDeclData) types.TypeId {
+	fields := sd.struct_fields
 	tfields := []types.TypeField{cap: fields.len, @allocator: c.types_reg.allocator}
 	for _, f in fields {
 		tfields << types.TypeField{
@@ -836,34 +836,34 @@ fn (c &Cat) struct_decl_type(st ast.Stmt) types.TypeId {
 			default_expr: f.default_id
 		}
 	}
-	kind := if st.data.struct_decl.is_union { types.TypeKind.union_type } else { types.TypeKind.struct_type }
+	kind := if sd.is_union { types.TypeKind.union_type } else { types.TypeKind.struct_type }
 	tid := c.types_reg.add(types.TypeRec{
 		kind: kind
 		data: types.TypeData{
 			st: types.StructData{
-				ident:      st.data.struct_decl.ident
-				scope_id:   st.data.struct_decl.scope_id
+				ident:      sd.ident
+				scope_id:   sd.scope_id
 				fields:     tfields
-				is_foreign: st.data.struct_decl.attributes.has(w.c_attr_foreign)
+				is_foreign: sd.attributes.has(w.c_attr_foreign)
 			}
 		}
 	})
-	c.resolve_struct_fields(tid, st.data.struct_decl.scope_id)
+	c.resolve_struct_fields(tid, sd.scope_id)
 	return tid
 }
 
 // enum_decl_type interns the enum `TypeRec` declared by `st`.
 // The fields are filled in once every type name of the body is registered
 // (`resolve_types_top_level`, `eval_enum_field_int`).
-fn (c &Cat) enum_decl_type(st ast.Stmt) types.TypeId {
+fn (c &Cat) enum_decl_type(ed &ast.EnumDeclData) types.TypeId {
 	return c.types_reg.add(types.TypeRec{
 		kind: .enum_type
 		data: types.TypeData{
 			en: types.EnumData{
-				ident:       st.data.enum_decl.ident
-				scope_id:    st.data.enum_decl.scope_id
+				ident:       ed.ident
+				scope_id:    ed.scope_id
 				enum_fields: []types.EnumField{@allocator: c.types_reg.allocator}
-				as_prim:     st.data.enum_decl.as_prim
+				as_prim:     ed.as_prim
 			}
 		}
 	})
@@ -1061,15 +1061,15 @@ fn (c &Cat) check_op_method(code_ast &ast.Ast, st ast.Stmt, fe ast.Expr, target_
 	} else {
 		c.mi_add_op_method_decl(op_key, st.pos)
 	}
-	receiver_tid := fe.data.fn_.params[0].tid
-	sig_ok := fe.data.fn_.params.len == 2 && c.types_reg.refs(receiver_tid) == 1
+	receiver_tid := code_ast.fn_data(fe).params[0].tid
+	sig_ok := code_ast.fn_data(fe).params.len == 2 && c.types_reg.refs(receiver_tid) == 1
 	if sig_ok {
-		param_tid := fe.data.fn_.params[1].tid
+		param_tid := code_ast.fn_data(fe).params[1].tid
 		sig_ok = c.types_reg.refs(param_tid) == 1 && c.types_reg.bare_ident(param_tid) == c.types_reg.bare_ident(receiver_tid)
 	}
 	if sig_ok {
 		sig_ok = false
-		rt := fe.data.fn_.return_tid
+		rt := code_ast.fn_data(fe).return_tid
 		if rt > 0 {
 			rec := c.types_reg.get(rt)
 			sig_ok = rec.refs == 0 && rec.kind == .primitive && rec.data.prim.prim == .bool
@@ -1166,29 +1166,29 @@ fn (c &Cat) resolve_types_top_level(code_ast &ast.Ast, body []ast.StmtId) {
 			}
 			if ve.kind != .fn_expr {
 				local_var_idents[st.data.decl.ident] = true
-			} else if !c.fn_expr_is_poly_template(ve) {
+			} else if !c.fn_expr_is_poly_template(code_ast.fn_data(ve)) {
 				c.register_fn_expr(code_ast, st, ve) or {
 					c.error_type(code_ast, err.msg(), pos: st.pos)
 				}
 			}
 		} else if st.kind == .struct_decl {
 			c.register_c_layout(code_ast, st)
-			if st.data.struct_decl.poly_params.len == 0 {
-				c.upsert_type(st.data.struct_decl.scope_id, st.data.struct_decl.ident, st) or {
-					c.error_type(code_ast, err.msg(), pos: pos_calc_type_decl_keyword(st))
+			if code_ast.struct_decl_data(st).poly_params.len == 0 {
+				c.upsert_type(code_ast, code_ast.struct_decl_data(st).scope_id, code_ast.struct_decl_data(st).ident, st) or {
+					c.error_type(code_ast, err.msg(), pos: pos_calc_type_decl_keyword(code_ast, st))
 					continue
 				}
 			}
 		} else if st.kind == .enum_decl {
-			if st.data.enum_decl.poly_params.len == 0 {
-				c.upsert_type(st.data.enum_decl.scope_id, st.data.enum_decl.ident, st) or {
-					c.error_type(code_ast, err.msg(), pos: pos_calc_type_decl_keyword(st))
+			if code_ast.enum_decl_data(st).poly_params.len == 0 {
+				c.upsert_type(code_ast, code_ast.enum_decl_data(st).scope_id, code_ast.enum_decl_data(st).ident, st) or {
+					c.error_type(code_ast, err.msg(), pos: pos_calc_type_decl_keyword(code_ast, st))
 					continue
 				}
 			}
 		} else if st.kind == .alias_decl {
-			c.upsert_type(st.data.alias_decl.scope_id, st.data.alias_decl.ident, st) or {
-				c.error_type(code_ast, err.msg(), pos: pos_calc_type_decl_keyword(st))
+			c.upsert_type(code_ast, st.data.alias_decl.scope_id, st.data.alias_decl.ident, st) or {
+				c.error_type(code_ast, err.msg(), pos: pos_calc_type_decl_keyword(code_ast, st))
 				continue
 			}
 
@@ -1217,23 +1217,23 @@ fn (c &Cat) resolve_types_top_level(code_ast &ast.Ast, body []ast.StmtId) {
 	// Top-level is done: the fields resolve against every type name of the body
 	for _, sid in body {
 		st := code_ast.stmt(sid)
-		if st.kind != .struct_decl || st.data.struct_decl.poly_params.len > 0 {
+		if st.kind != .struct_decl || code_ast.struct_decl_data(st).poly_params.len > 0 {
 			continue
 		}
-		r := c.facts.find_in_scope(st.data.struct_decl.ident, st.data.struct_decl.scope_id)
+		r := c.facts.find_in_scope(code_ast.struct_decl_data(st).ident, code_ast.struct_decl_data(st).scope_id)
 		if r.found() {
 			obj := c.facts.object_at(r.si, r.oi)
 			if obj.kind == .type_obj && obj.tid > 0 {
-				c.set_struct_fields_from_decl(obj.tid, st)
+				c.set_struct_fields_from_decl(obj.tid, code_ast.struct_decl_data(st))
 			}
 		}
 	}
 	for _, sid in body {
 		st := code_ast.stmt(sid)
-		if st.kind != .enum_decl || st.data.enum_decl.poly_params.len > 0 {
+		if st.kind != .enum_decl || code_ast.enum_decl_data(st).poly_params.len > 0 {
 			continue
 		}
-		r := c.facts.find_in_scope(st.data.enum_decl.ident, st.data.enum_decl.scope_id)
+		r := c.facts.find_in_scope(code_ast.enum_decl_data(st).ident, code_ast.enum_decl_data(st).scope_id)
 		if !r.found() {
 			continue
 		}
@@ -1241,12 +1241,12 @@ fn (c &Cat) resolve_types_top_level(code_ast &ast.Ast, body []ast.StmtId) {
 		if obj.kind != .type_obj || obj.tid <= 0 || c.types_reg.kind_of(obj.tid) != .enum_type {
 			continue
 		}
-		fields := []types.EnumField{cap: st.data.enum_decl.enum_fields.len, @allocator: c.types_reg.allocator}
+		fields := []types.EnumField{cap: code_ast.enum_decl_data(st).enum_fields.len, @allocator: c.types_reg.allocator}
 		running := i64(0)
 		field_values := #[string]i64{@allocator: c.allocator}
-		for _, f in st.data.enum_decl.enum_fields {
+		for _, f in code_ast.enum_decl_data(st).enum_fields {
 			if f.value_id != ast.c_nothing {
-				if rv := c.eval_enum_field_int(code_ast, body, st.data.enum_decl.scope_id, field_values, f.value_id) {
+				if rv := c.eval_enum_field_int(code_ast, body, code_ast.enum_decl_data(st).scope_id, field_values, f.value_id) {
 					running = rv
 				}
 			}
@@ -1279,8 +1279,8 @@ fn (c &Cat) resolve_types_top_level(code_ast &ast.Ast, body []ast.StmtId) {
 			continue
 		}
 		deps := []string{@allocator: c.allocator}
-		node := '${st.data.struct_decl.scope_id}.${st.data.struct_decl.ident}'@(c.allocator)
-		t := c.facts.find_type(st.data.struct_decl.ident, st.data.struct_decl.scope_id)
+		node := '${code_ast.struct_decl_data(st).scope_id}.${code_ast.struct_decl_data(st).ident}'@(c.allocator)
+		t := c.facts.find_type(code_ast.struct_decl_data(st).ident, code_ast.struct_decl_data(st).scope_id)
 		trec := if t > 0 { c.types_reg.get(t) } else { types.TypeRec{} }
 		if trec.kind == .struct_type || trec.kind == .union_type {
 			for _, f in trec.data.st.fields {
@@ -1291,7 +1291,7 @@ fn (c &Cat) resolve_types_top_level(code_ast &ast.Ast, body []ast.StmtId) {
 				rec := c.types_reg.get(ft)
 				if rec.kind == .tref || rec.kind == .deferred {
 					// a named field type is keyed by the scope it is declared in
-					resolved := c.facts.resolve_type(ft, st.data.struct_decl.scope_id, ptr: false, alias: true)
+					resolved := c.facts.resolve_type(ft, code_ast.struct_decl_data(st).scope_id, ptr: false, alias: true)
 					if resolved > 0 && !c.types_reg.is_ref(resolved) {
 						rec = c.types_reg.get(resolved)
 					}
@@ -1326,8 +1326,8 @@ fn (c &Cat) resolve_types_top_level(code_ast &ast.Ast, body []ast.StmtId) {
 		node_fqi := err.msg().all_after_last(': ', c.allocator)
 		if node_fqi in struct_decl_by_fqi {
 			dup := code_ast.stmt(struct_decl_by_fqi[node_fqi])
-			node := dup.data.struct_decl.ident
-			keyword := if dup.data.struct_decl.is_union {
+			node := code_ast.struct_decl_data(dup).ident
+			keyword := if code_ast.struct_decl_data(dup).is_union {
 				w.c_keyword_union_ident
 			} else {
 				w.c_keyword_struct_ident
@@ -1416,11 +1416,11 @@ fn (c &Cat) check_variadic_readonly(code_ast &ast.Ast) {
 	for i := 1; i < code_ast.exprs.len; i++ {
 		e := code_ast.exprs[i]
 		if e.kind == .fn_expr {
-			for _, p in e.data.fn_.params {
+			for _, p in code_ast.fn_data(e).params {
 				if p.is_variadic {
 					// NOTE: the host's `FnExpr.scope_id()` is the fn's *own* scope; the port
 					// keeps the declaring scope on the node and composes it (`checker.w`)
-					scopes << ast.fn_scope_id(c.types_reg, e)
+					scopes << ast.fn_scope_id(c.types_reg, code_ast.fn_data(e))
 					names << p.ident
 				}
 			}
@@ -1594,7 +1594,7 @@ fn (c &Cat) resolve_types_stmt(code_ast &ast.Ast, sid ast.StmtId, scope_id strin
 		}
 		ve := code_ast.expr(st.data.decl.value)
 		if ve.kind == .fn_expr {
-			if !c.fn_expr_is_poly_template(ve) {
+			if !c.fn_expr_is_poly_template(code_ast.fn_data(ve)) {
 				c.register_fn_expr(code_ast, st, ve) or {
 					c.error_type(code_ast, err.msg(), pos: st.pos)
 				}
@@ -1622,13 +1622,13 @@ fn (c &Cat) resolve_types_stmt(code_ast &ast.Ast, sid ast.StmtId, scope_id strin
 		return
 	}
 	if st.kind == .for_stmt {
-		if st.data.for_.init != ast.c_nothing {
-			c.resolve_types_stmt(code_ast, st.data.for_.init, scope_id)
+		if st.data.for.init != ast.c_nothing {
+			c.resolve_types_stmt(code_ast, st.data.for.init, scope_id)
 		}
 		c.resolve_types_for_in_vars(code_ast, st, scope_id)
-		c.resolve_types_in_or_blocks(code_ast, st.data.for_.cond, scope_id)
-		c.resolve_types_in_or_blocks(code_ast, st.data.for_.incr, scope_id)
-		c.resolve_types_block(code_ast, st.data.for_.stmt_body, scope_id)
+		c.resolve_types_in_or_blocks(code_ast, st.data.for.cond, scope_id)
+		c.resolve_types_in_or_blocks(code_ast, st.data.for.incr, scope_id)
+		c.resolve_types_block(code_ast, st.data.for.stmt_body, scope_id)
 		return
 	}
 	if st.kind == .expr_stmt {
@@ -1649,7 +1649,7 @@ fn (c &Cat) resolve_types_stmt(code_ast &ast.Ast, sid ast.StmtId, scope_id strin
 		return
 	}
 	if st.kind == .defer_stmt || st.kind == .context_push {
-		c.resolve_types_block(code_ast, st.data.defer_.stmt_body, scope_id)
+		c.resolve_types_block(code_ast, st.data.defer.stmt_body, scope_id)
 		return
 	}
 }
@@ -1658,50 +1658,50 @@ fn (c &Cat) resolve_types_stmt(code_ast &ast.Ast, sid ast.StmtId, scope_id strin
 // variables on their facts objects (the parser registers them untyped, the iterable
 // decides - like the host's resolve over `ForStmt`).
 fn (c &Cat) resolve_types_for_in_vars(code_ast &ast.Ast, st ast.Stmt, scope_id string) {
-	if st.data.for_.ident == '' {
+	if st.data.for.ident == '' {
 		return
 	}
-	body := code_ast.stmt(st.data.for_.stmt_body)
+	body := code_ast.stmt(st.data.for.stmt_body)
 	var_scope := if body.kind == .block && body.data.block.scope_id != '' {
 		body.data.block.scope_id
 	} else {
 		scope_id
 	}
-	if st.data.for_.style == .for_in_range {
-		c.upsert_var(var_scope, st.data.for_.ident, c.types_reg.add_primitive(.int)) or {}
+	if st.data.for.style == .for_in_range {
+		c.upsert_var(var_scope, st.data.for.ident, c.types_reg.add_primitive(.int)) or {}
 		return
 	}
-	if st.data.for_.style != .for_in_array {
+	if st.data.for.style != .for_in_array {
 		return
 	}
-	it := c.infer.infer_type_from_expr(code_ast, scope_id, st.data.for_.cond) or { return }
+	it := c.infer.infer_type_from_expr(code_ast, scope_id, st.data.for.cond) or { return }
 	resolved := c.facts.resolve_type(it, scope_id, alias: true)
 	rec := c.types_reg.get(resolved)
 	if rec.kind == .array {
-		c.upsert_var(var_scope, st.data.for_.ident, rec.data.wrap.value_type) or {}
-		if st.data.for_.key_ident != '' {
-			c.upsert_var(var_scope, st.data.for_.key_ident, c.types_reg.add_primitive(.int)) or {}
+		c.upsert_var(var_scope, st.data.for.ident, rec.data.wrap.value_type) or {}
+		if st.data.for.key_ident != '' {
+			c.upsert_var(var_scope, st.data.for.key_ident, c.types_reg.add_primitive(.int)) or {}
 		}
 		return
 	}
 	if rec.kind == .fixed_array {
-		c.upsert_var(var_scope, st.data.for_.ident, rec.data.fa.value_type) or {}
-		if st.data.for_.key_ident != '' {
-			c.upsert_var(var_scope, st.data.for_.key_ident, c.types_reg.add_primitive(.int)) or {}
+		c.upsert_var(var_scope, st.data.for.ident, rec.data.fa.value_type) or {}
+		if st.data.for.key_ident != '' {
+			c.upsert_var(var_scope, st.data.for.key_ident, c.types_reg.add_primitive(.int)) or {}
 		}
 		return
 	}
 	if rec.kind == .map_type {
-		c.upsert_var(var_scope, st.data.for_.ident, rec.data.mp.value_type) or {}
-		if st.data.for_.key_ident != '' {
-			c.upsert_var(var_scope, st.data.for_.key_ident, rec.data.mp.key_type) or {}
+		c.upsert_var(var_scope, st.data.for.ident, rec.data.mp.value_type) or {}
+		if st.data.for.key_ident != '' {
+			c.upsert_var(var_scope, st.data.for.key_ident, rec.data.mp.key_type) or {}
 		}
 		return
 	}
 	if rec.kind == .string_type {
-		c.upsert_var(var_scope, st.data.for_.ident, c.types_reg.add_primitive(.u8)) or {}
-		if st.data.for_.key_ident != '' {
-			c.upsert_var(var_scope, st.data.for_.key_ident, c.types_reg.add_primitive(.int)) or {}
+		c.upsert_var(var_scope, st.data.for.ident, c.types_reg.add_primitive(.u8)) or {}
+		if st.data.for.key_ident != '' {
+			c.upsert_var(var_scope, st.data.for.key_ident, c.types_reg.add_primitive(.int)) or {}
 		}
 	}
 }
@@ -1761,7 +1761,8 @@ fn (c &Cat) infer_array_elem_type(code_ast &ast.Ast, e ast.Expr, scope_id string
 	return elem
 }
 
-fn (c &Cat) find_struct_decl(code_ast &ast.Ast, tid types.TypeId) ?ast.Stmt {
+// find_struct_decl returns the declaration of struct/union `tid`, from the tree that declares it.
+fn (c &Cat) find_struct_decl(code_ast &ast.Ast, tid types.TypeId) ?&ast.StructDeclData {
 	rec := c.types_reg.get(tid)
 	if rec.kind != .struct_type && rec.kind != .union_type {
 		return none
@@ -1771,8 +1772,9 @@ fn (c &Cat) find_struct_decl(code_ast &ast.Ast, tid types.TypeId) ?ast.Stmt {
 			continue
 		}
 		st := code_ast.stmt_ref(sid)
-		if st.data.struct_decl.ident == rec.data.st.ident && st.data.struct_decl.scope_id == rec.data.st.scope_id {
-			return *st
+		if code_ast.struct_decl_data(*st).ident == rec.data.st.ident
+			&& code_ast.struct_decl_data(*st).scope_id == rec.data.st.scope_id {
+			return code_ast.struct_decl_data(*st)
 		}
 	}
 	for _, m in c.facts.modules {
@@ -1781,8 +1783,9 @@ fn (c &Cat) find_struct_decl(code_ast &ast.Ast, tid types.TypeId) ?ast.Stmt {
 				continue
 			}
 			st := m.code_ast.stmt_ref(sid)
-			if st.data.struct_decl.ident == rec.data.st.ident && st.data.struct_decl.scope_id == rec.data.st.scope_id {
-				return *st
+			if m.code_ast.struct_decl_data(*st).ident == rec.data.st.ident
+				&& m.code_ast.struct_decl_data(*st).scope_id == rec.data.st.scope_id {
+				return m.code_ast.struct_decl_data(*st)
 			}
 		}
 	}
@@ -1793,9 +1796,9 @@ fn (c &Cat) find_struct_decl(code_ast &ast.Ast, tid types.TypeId) ?ast.Stmt {
 // NOTE: the host checks this while registering the signature in `register_fn_expr`; the
 // port's per fn entry point is `resolve_types_fn`.
 fn (c &Cat) check_params_struct_by_ref(code_ast &ast.Ast, fe ast.Expr) {
-	scope_id := fe.data.fn_.scope_id
-	for i, parameter in fe.data.fn_.params {
-		if fe.data.fn_.is_method && i == 0 {
+	scope_id := code_ast.fn_data(fe).scope_id
+	for i, parameter in code_ast.fn_data(fe).params {
+		if code_ast.fn_data(fe).is_method && i == 0 {
 			// Exception to a rule: allow struct with `@[params]` as a reference if a receiver
 			continue
 		}
@@ -1809,7 +1812,7 @@ fn (c &Cat) check_params_struct_by_ref(code_ast &ast.Ast, fe ast.Expr) {
 			continue
 		}
 		decl := c.find_struct_decl(code_ast, base) or { continue }
-		if decl.data.struct_decl.attributes.has(w.c_attr_params) {
+		if decl.attributes.has(w.c_attr_params) {
 			c.error_type(code_ast, '`@[params]` struct `${rec.data.st.ident}` must not be passed by reference'@error,
 				pos:     parameter.pos
 				details: w.Details{
@@ -1835,14 +1838,14 @@ fn (c &Cat) method_receiver_ident(tid types.TypeId) string {
 
 // signature_has_unresolved_fixed_array returns `true` if any parameter or return type is a `[<length expr>]T`.
 // NOTE: port: the host's `ast.FnExpr.signature_has_unresolved_fixed_array`, over TypeIds
-fn (c &Cat) signature_has_unresolved_fixed_array(fe ast.Expr) bool {
-	for _, param in fe.data.fn_.params {
+fn (c &Cat) signature_has_unresolved_fixed_array(fd &ast.FnExprData) bool {
+	for _, param in fd.params {
 		if c.types_reg.has_deferred(param.tid, fixed_array_only: true) {
 			return true
 		}
 	}
-	if fe.data.fn_.return_tid > 0 {
-		return c.types_reg.has_deferred(fe.data.fn_.return_tid, fixed_array_only: true)
+	if fd.return_tid > 0 {
+		return c.types_reg.has_deferred(fd.return_tid, fixed_array_only: true)
 	}
 	return false
 }
@@ -1850,23 +1853,23 @@ fn (c &Cat) signature_has_unresolved_fixed_array(fe ast.Expr) bool {
 fn (c &Cat) register_fn_expr(code_ast &ast.Ast, st ast.Stmt, fe ast.Expr) ! {
 	scope_id := st.data.decl.scope_id
 	// NOTE: we defer registration if the signature contains an unresolved FixedArray size
-	if c.signature_has_unresolved_fixed_array(fe) {
+	if c.signature_has_unresolved_fixed_array(code_ast.fn_data(fe)) {
 		return
 	}
 	// Skip registration on successive calls.
 	// the fn type was registered in either the receiver's nested scope (methods) or the parent scope
-	receiver_base_ident := if fe.data.fn_.is_method && fe.data.fn_.params.len > 0 {
-		c.method_receiver_ident(fe.data.fn_.params[0].tid)
+	receiver_base_ident := if code_ast.fn_data(fe).is_method && code_ast.fn_data(fe).params.len > 0 {
+		c.method_receiver_ident(code_ast.fn_data(fe).params[0].tid)
 	} else {
 		''
 	}
 
 	// NOTE: User methods live at `<scope>.[]Type`. builtin `array` struct methods live at `<scope>.array`.
 	// NOTE: User methods live at `<scope>.#[K]V`. builtin `map` struct methods live at `<scope>.map`.
-	if fe.data.fn_.is_method && !c.check_builtin_member_shadow(code_ast, st, scope_id, receiver_base_ident) {
+	if code_ast.fn_data(fe).is_method && !c.check_builtin_member_shadow(code_ast, st, scope_id, receiver_base_ident) {
 		return
 	}
-	target_scope_id := if fe.data.fn_.is_method {
+	target_scope_id := if code_ast.fn_data(fe).is_method {
 		if receiver_base_ident == '' {
 			scope_id
 		} else {
@@ -1875,7 +1878,7 @@ fn (c &Cat) register_fn_expr(code_ast &ast.Ast, st ast.Stmt, fe ast.Expr) ! {
 	} else {
 		scope_id
 	}
-	if fe.data.fn_.is_method && st.data.decl.ident in w.c_op_method_idents {
+	if code_ast.fn_data(fe).is_method && st.data.decl.ident in w.c_op_method_idents {
 		if !c.check_op_method(code_ast, st, fe, target_scope_id, receiver_base_ident) {
 			return
 		}
@@ -1883,19 +1886,19 @@ fn (c &Cat) register_fn_expr(code_ast &ast.Ast, st ast.Stmt, fe ast.Expr) ! {
 	if c.facts.find_in_scope(st.data.decl.ident, target_scope_id).found() {
 		return
 	}
-	if fe.data.fn_.is_method {
-		if c.check_alias_method_shadow(code_ast, st, scope_id, receiver_base_ident, fe.data.fn_.attributes.has(w.c_attr_shadow)) {
+	if code_ast.fn_data(fe).is_method {
+		if c.check_alias_method_shadow(code_ast, st, scope_id, receiver_base_ident, code_ast.fn_data(fe).attributes.has(w.c_attr_shadow)) {
 			return
 		}
 	}
 
-	params := []ast.FnParam{cap: fe.data.fn_.params.len, @allocator: code_ast.allocator}
-	for _, p in fe.data.fn_.params {
+	params := []ast.FnParam{cap: code_ast.fn_data(fe).params.len, @allocator: code_ast.allocator}
+	for _, p in code_ast.fn_data(fe).params {
 		resolved := p
 		resolved.tid = c.infer.resolve_type(p.tid, scope_id)
 		params << resolved
 	}
-	resolved_return := if fe.data.fn_.return_tid > 0 { c.infer.resolve_type(fe.data.fn_.return_tid, scope_id) } else { fe.data.fn_.return_tid }
+	resolved_return := if code_ast.fn_data(fe).return_tid > 0 { c.infer.resolve_type(code_ast.fn_data(fe).return_tid, scope_id) } else { code_ast.fn_data(fe).return_tid }
 
 	for _, p in params {
 		if c.types_reg.has_deferred(p.tid) {
@@ -1907,7 +1910,7 @@ fn (c &Cat) register_fn_expr(code_ast &ast.Ast, st ast.Stmt, fe ast.Expr) ! {
 		params.free()
 		return
 	}
-	if fe.data.fn_.is_method && params.len > 0 {
+	if code_ast.fn_data(fe).is_method && params.len > 0 {
 		receiver := params[0]
 		recv_type := c.facts.resolve_type(receiver.tid, scope_id, ptr: false, alias: true)
 		if c.types_reg.is_ref(recv_type) {
@@ -1926,8 +1929,8 @@ fn (c &Cat) register_fn_expr(code_ast &ast.Ast, st ast.Stmt, fe ast.Expr) ! {
 	}
 	// Patch AST so c.infer_type / comptime_checker see resolved types directly.
 	patched_fn := fe
-	patched_fn.data.fn_.params = params
-	patched_fn.data.fn_.return_tid = resolved_return
+	code_ast.fn_data(patched_fn).params = params
+	code_ast.fn_data(patched_fn).return_tid = resolved_return
 	code_ast.set_expr(st.data.decl.value, patched_fn)
 	c.check_params_struct_by_ref(code_ast, patched_fn)
 
@@ -1936,8 +1939,8 @@ fn (c &Cat) register_fn_expr(code_ast &ast.Ast, st ast.Stmt, fe ast.Expr) ! {
 		fn_params << types.ParamRec{ident: p.ident, tid: p.tid, is_variadic: p.is_variadic}
 	}
 	fn_foreign := types.Foreign{}
-	if fe.data.fn_.foreign_lib != '' {
-		foreign_lib := fe.data.fn_.foreign_lib
+	if code_ast.fn_data(fe).foreign_lib != '' {
+		foreign_lib := code_ast.fn_data(fe).foreign_lib
 		lib_type := c.facts.find_var(foreign_lib, scope_id)
 		if lib_type <= 0 {
 			return error('(${@code.file}:${@code.line}) `\$foreign ${foreign_lib}` for "${st.data.decl.ident}": library not declared via `\$system_library` / `\$library`: not found'@error)
@@ -1945,7 +1948,7 @@ fn (c &Cat) register_fn_expr(code_ast &ast.Ast, st ast.Stmt, fe ast.Expr) ! {
 		if c.types_reg.kind_of(lib_type) != .ffi_lib {
 			return error('(${@code.file}:${@code.line}) `\$foreign ${foreign_lib}` for "${st.data.decl.ident}": "${foreign_lib}" is not an FFI library'@error)
 		}
-		fn_foreign = c.make_foreign(lib_type, fe.data.fn_.foreign_symbol, fe.data.fn_.foreign_getter, fe.data.fn_.value)
+		fn_foreign = c.make_foreign(lib_type, code_ast.fn_data(fe).foreign_symbol, code_ast.fn_data(fe).foreign_getter, code_ast.fn_data(fe).value)
 	}
 
 	fn_type := c.types_reg.add(types.TypeRec{
@@ -1975,11 +1978,11 @@ fn (c &Cat) register_fn_expr(code_ast &ast.Ast, st ast.Stmt, fe ast.Expr) ! {
 // fn_body_scope_id returns the scope the locals (and parameters) of `fe`'s body live in.
 // NOTE: port: the host's `FnExpr.scope_id()`, the parser names the scope when it opens the body
 fn (c &Cat) fn_body_scope_id(code_ast &ast.Ast, fe ast.Expr) string {
-	body := code_ast.stmt(fe.data.fn_.body)
+	body := code_ast.stmt(code_ast.fn_data(fe).body)
 	if body.kind == .block && body.data.block.scope_id != '' {
 		return body.data.block.scope_id
 	}
-	return ast.fn_scope_id(c.types_reg, fe)
+	return ast.fn_scope_id(c.types_reg, code_ast.fn_data(fe))
 }
 
 // register_fn_literals_in_stmt registers the parameters and body types of the fn literals in the expressions of
@@ -1995,10 +1998,10 @@ fn (c &Cat) register_fn_literals_in_stmt(code_ast &ast.Ast, sid ast.StmtId, scop
 			}
 			e := code_ast.expr(fn_id)
 			body_scope := c.fn_body_scope_id(code_ast, e)
-			for _, parameter in e.data.fn_.params {
+			for _, parameter in code_ast.fn_data(e).params {
 				c.upsert_var(body_scope, parameter.ident, c.infer.resolve_type(parameter.tid, scope_id)) or {}
 			}
-			c.resolve_types_block(code_ast, e.data.fn_.body, body_scope)
+			c.resolve_types_block(code_ast, code_ast.fn_data(e).body, body_scope)
 		}
 		fns.free()
 	}
@@ -2184,7 +2187,7 @@ fn (c &Cat) make_foreign(lib_type types.TypeId, symbol string, is_getter bool, i
 }
 
 fn (c &Cat) resolve_types_fn(code_ast &ast.Ast, fe ast.Expr) {
-	c.resolve_types_block(code_ast, fe.data.fn_.body, fe.data.fn_.scope_id)
+	c.resolve_types_block(code_ast, code_ast.fn_data(fe).body, code_ast.fn_data(fe).scope_id)
 }
 
 fn (c &Cat) resolve_types_block(code_ast &ast.Ast, stmt_id ast.StmtId, scope_id string) {
@@ -2254,7 +2257,7 @@ fn (c &Cat) resolve_types_in_or_blocks(code_ast &ast.Ast, expr_id ast.ExprId, sc
 			}
 		}
 		.string_inter {
-			for _, sub in e.data.sinter.exprs {
+			for _, sub in code_ast.sinter_data(e).exprs {
 				c.resolve_types_in_or_blocks(code_ast, sub, scope_id)
 			}
 		}
@@ -2269,7 +2272,7 @@ fn (c &Cat) resolve_types_in_or_blocks(code_ast &ast.Ast, expr_id ast.ExprId, sc
 			}
 		}
 		.if_expr {
-			c.resolve_types_in_or_blocks(code_ast, e.data.if_.cond, scope_id)
+			c.resolve_types_in_or_blocks(code_ast, e.data.if.cond, scope_id)
 
 			c.resolve_types_if(code_ast, e, scope_id) // for locals declared in branch bodies. e.g. `return if ... { x := 1  x }`
 		}
@@ -2278,12 +2281,12 @@ fn (c &Cat) resolve_types_in_or_blocks(code_ast &ast.Ast, expr_id ast.ExprId, sc
 }
 
 fn (c &Cat) resolve_types_if(code_ast &ast.Ast, e ast.Expr, scope_id string) {
-	c.resolve_types_block(code_ast, e.data.if_.body, scope_id)
-	for _, ei in e.data.if_.elseif {
+	c.resolve_types_block(code_ast, e.data.if.body, scope_id)
+	for _, ei in e.data.if.elseif {
 		c.resolve_types_block(code_ast, ei.body, scope_id)
 	}
-	if e.data.if_.else_id != ast.c_nothing {
-		c.resolve_types_block(code_ast, e.data.if_.else_id, scope_id)
+	if e.data.if.else_id != ast.c_nothing {
+		c.resolve_types_block(code_ast, e.data.if.else_id, scope_id)
 	}
 }
 
@@ -2298,7 +2301,7 @@ fn (c &Cat) is_optional_trailing_param(code_ast &ast.Ast, ptype types.TypeId, ke
 	resolved := c.types_reg.default_type(c.facts.resolve_type(ptype, key, ptr: false, alias: true))
 	if c.types_reg.kind_of(resolved) == .struct_type {
 		if decl := c.find_struct_decl(code_ast, resolved) {
-			return decl.data.struct_decl.attributes.has(w.c_attr_params)
+			return decl.attributes.has(w.c_attr_params)
 		}
 	}
 	return false
@@ -2407,8 +2410,8 @@ fn (c &Cat) poly_template_fn_type(tmpl &PolyTemplate) ?types.TypeId {
 	if fn_e.kind != .fn_expr {
 		return none
 	}
-	params := []types.ParamRec{cap: fn_e.data.fn_.params.len, @allocator: c.types_reg.allocator}
-	for _, p in fn_e.data.fn_.params {
+	params := []types.ParamRec{cap: tmpl.src.fn_data(fn_e).params.len, @allocator: c.types_reg.allocator}
+	for _, p in tmpl.src.fn_data(fn_e).params {
 		pt := p.tid
 		rec := c.types_reg.get(pt)
 		if rec.kind == .deferred && rec.data.named.poly_args.len == 0 && !rec.data.named.has_module_prefix {
@@ -2416,7 +2419,7 @@ fn (c &Cat) poly_template_fn_type(tmpl &PolyTemplate) ?types.TypeId {
 		}
 		params << types.ParamRec{ident: p.ident, tid: pt, is_variadic: p.is_variadic}
 	}
-	return c.types_reg.add_fn(params, fn_e.data.fn_.return_tid, 0)
+	return c.types_reg.add_fn(params, tmpl.src.fn_data(fn_e).return_tid, 0)
 }
 
 // collect_decl_deps_stmt records the top level declarations statement `stmt_id` refers to as
@@ -2448,16 +2451,16 @@ fn (c &Cat) collect_decl_deps_stmt(code_ast &ast.Ast, stmt_id ast.StmtId, caller
 			c.collect_decl_deps_expr(code_ast, stmt.data.print.expr, caller_fqi, decl_scope)
 		}
 		.for_stmt {
-			c.collect_decl_deps_stmt(code_ast, stmt.data.for_.init, caller_fqi, decl_scope)
-			c.collect_decl_deps_expr(code_ast, stmt.data.for_.cond, caller_fqi, decl_scope)
-			c.collect_decl_deps_expr(code_ast, stmt.data.for_.incr, caller_fqi, decl_scope)
-			c.collect_decl_deps_stmt(code_ast, stmt.data.for_.stmt_body, caller_fqi, decl_scope)
+			c.collect_decl_deps_stmt(code_ast, stmt.data.for.init, caller_fqi, decl_scope)
+			c.collect_decl_deps_expr(code_ast, stmt.data.for.cond, caller_fqi, decl_scope)
+			c.collect_decl_deps_expr(code_ast, stmt.data.for.incr, caller_fqi, decl_scope)
+			c.collect_decl_deps_stmt(code_ast, stmt.data.for.stmt_body, caller_fqi, decl_scope)
 		}
 		.return_stmt {
 			c.collect_decl_deps_expr(code_ast, stmt.data.es.expr, caller_fqi, decl_scope)
 		}
 		.context_push, .defer_stmt {
-			c.collect_decl_deps_stmt(code_ast, stmt.data.defer_.stmt_body, caller_fqi, decl_scope)
+			c.collect_decl_deps_stmt(code_ast, stmt.data.defer.stmt_body, caller_fqi, decl_scope)
 		}
 		.comptime_stmt {
 			c.collect_decl_deps_stmt(code_ast, stmt.data.ct.stmt_body, caller_fqi, decl_scope)
@@ -2546,28 +2549,28 @@ fn (c &Cat) collect_decl_deps_expr(code_ast &ast.Ast, expr_id ast.ExprId, caller
 			c.collect_decl_deps_expr(code_ast, expr.data.map_ini.alloc_id, caller_fqi, decl_scope)
 		}
 		.if_expr {
-			c.collect_decl_deps_expr(code_ast, expr.data.if_.cond, caller_fqi, decl_scope)
-			c.collect_decl_deps_stmt(code_ast, expr.data.if_.body, caller_fqi, decl_scope)
-			for _, ei in expr.data.if_.elseif {
+			c.collect_decl_deps_expr(code_ast, expr.data.if.cond, caller_fqi, decl_scope)
+			c.collect_decl_deps_stmt(code_ast, expr.data.if.body, caller_fqi, decl_scope)
+			for _, ei in expr.data.if.elseif {
 				c.collect_decl_deps_expr(code_ast, ei.cond, caller_fqi, decl_scope)
 				c.collect_decl_deps_stmt(code_ast, ei.body, caller_fqi, decl_scope)
 			}
-			c.collect_decl_deps_stmt(code_ast, expr.data.if_.else_id, caller_fqi, decl_scope)
+			c.collect_decl_deps_stmt(code_ast, expr.data.if.else_id, caller_fqi, decl_scope)
 		}
 		.comptime_expr {
 			c.collect_decl_deps_expr(code_ast, expr.data.ct.left, caller_fqi, decl_scope)
 		}
 		.string_inter {
-			for _, e in expr.data.sinter.exprs {
+			for _, e in code_ast.sinter_data(expr).exprs {
 				c.collect_decl_deps_expr(code_ast, e, caller_fqi, decl_scope)
 			}
-			c.collect_decl_deps_expr(code_ast, expr.data.sinter.at_expr, caller_fqi, decl_scope)
+			c.collect_decl_deps_expr(code_ast, code_ast.sinter_data(expr).at_expr, caller_fqi, decl_scope)
 		}
 		.fn_expr {
-			for _, parameter in expr.data.fn_.params {
+			for _, parameter in code_ast.fn_data(expr).params {
 				c.dep_locals[parameter.ident] = true
 			}
-			c.collect_decl_deps_stmt(code_ast, expr.data.fn_.body, caller_fqi, decl_scope)
+			c.collect_decl_deps_stmt(code_ast, code_ast.fn_data(expr).body, caller_fqi, decl_scope)
 		}
 		else {}
 	}
@@ -2607,8 +2610,8 @@ fn (c &Cat) check_unresolved_types(code_ast &ast.Ast) {
 				)
 			}
 		} else if st.kind == .struct_decl {
-			for _, field in st.data.struct_decl.struct_fields {
-				if d := c.unresolved_named_type(field.tid, st.data.struct_decl.scope_id) {
+			for _, field in code_ast.struct_decl_data(st).struct_fields {
+				if d := c.unresolved_named_type(field.tid, code_ast.struct_decl_data(st).scope_id) {
 					c.error_type(code_ast, 'unknown type `${c.types_reg.get(d).data.named.ident}` for field `${field.ident}`'@error,
 						pos: field.pos
 					)
@@ -2628,15 +2631,15 @@ fn (c &Cat) check_unresolved_types(code_ast &ast.Ast) {
 		if e.kind != .fn_expr {
 			continue
 		}
-		for _, param in e.data.fn_.params {
-			if d := c.unresolved_named_type(param.tid, e.data.fn_.scope_id) {
+		for _, param in code_ast.fn_data(e).params {
+			if d := c.unresolved_named_type(param.tid, code_ast.fn_data(e).scope_id) {
 				c.error_type(code_ast, 'unknown type `${c.types_reg.get(d).data.named.ident}` for parameter `${param.ident}`'@error,
 					pos: e.pos
 				)
 			}
 		}
-		if e.data.fn_.return_tid > 0 {
-			if d := c.unresolved_named_type(e.data.fn_.return_tid, e.data.fn_.scope_id) {
+		if code_ast.fn_data(e).return_tid > 0 {
+			if d := c.unresolved_named_type(code_ast.fn_data(e).return_tid, code_ast.fn_data(e).scope_id) {
 				c.error_type(code_ast, 'unknown return type `${c.types_reg.get(d).data.named.ident}`'@error, pos: e.pos)
 			}
 		}

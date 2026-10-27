@@ -79,34 +79,34 @@ fn (c &Cat) rewrite_cmp_stmts(code_ast &ast.Ast, body []ast.StmtId, scope_id str
 			}
 			.for_stmt {
 				prelude := []ast.StmtId{@allocator: code_ast.allocator}
-				c.rewrite_cmp_expr(code_ast, stmt.data.for_.cond, scope_id, prelude)
+				c.rewrite_cmp_expr(code_ast, stmt.data.for.cond, scope_id, prelude)
 				if prelude.len > 0 {
 					code_ast.set_stmt(stmt_id, ast.Stmt{
 						kind: stmt.kind
 						pos:  stmt.pos
 						data: ast.StmtData{
-							for_: ast.ForData{
-								init:      stmt.data.for_.init
-								cond:      stmt.data.for_.cond
-								incr:      stmt.data.for_.incr
-								stmt_body: stmt.data.for_.stmt_body
-								style:     stmt.data.for_.style
-								ident:     stmt.data.for_.ident
-								key_ident: stmt.data.for_.key_ident
-								label:     stmt.data.for_.label
+							for: ast.ForData{
+								init:      stmt.data.for.init
+								cond:      stmt.data.for.cond
+								incr:      stmt.data.for.incr
+								stmt_body: stmt.data.for.stmt_body
+								style:     stmt.data.for.style
+								ident:     stmt.data.for.ident
+								key_ident: stmt.data.for.key_ident
+								label:     stmt.data.for.label
 								prelude:   prelude
 							}
 						}
 					})
 				}
-				c.rewrite_cmp_block(code_ast, stmt.data.for_.init, scope_id)
-				body_stmt := code_ast.stmt(stmt.data.for_.stmt_body)
+				c.rewrite_cmp_block(code_ast, stmt.data.for.init, scope_id)
+				body_stmt := code_ast.stmt(stmt.data.for.stmt_body)
 				body_scope := if body_stmt.kind == .block && body_stmt.data.block.scope_id != '' {
 					body_stmt.data.block.scope_id
 				} else {
 					scope_id
 				}
-				c.rewrite_cmp_block(code_ast, stmt.data.for_.stmt_body, body_scope)
+				c.rewrite_cmp_block(code_ast, stmt.data.for.stmt_body, body_scope)
 			}
 			.block {
 				inner := stmt.data.block.body.clone(code_ast.allocator)
@@ -125,7 +125,7 @@ fn (c &Cat) rewrite_cmp_stmts(code_ast &ast.Ast, body []ast.StmtId, scope_id str
 				})
 			}
 			.defer_stmt, .context_push {
-				c.rewrite_cmp_block(code_ast, stmt.data.defer_.stmt_body, scope_id)
+				c.rewrite_cmp_block(code_ast, stmt.data.defer.stmt_body, scope_id)
 			}
 			else {}
 		}
@@ -143,10 +143,10 @@ fn (c &Cat) rewrite_cmp_stmts(code_ast &ast.Ast, body []ast.StmtId, scope_id str
 }
 
 fn (c &Cat) rewrite_cmp_fn(code_ast &ast.Ast, fn_expr ast.Expr) {
-	if fn_expr.data.fn_.attributes.has(w.c_attr_w_allocator_bootstrap) {
+	if code_ast.fn_data(fn_expr).attributes.has(w.c_attr_w_allocator_bootstrap) {
 		return
 	}
-	c.rewrite_cmp_block(code_ast, fn_expr.data.fn_.body, ast.fn_scope_id(c.types_reg, fn_expr))
+	c.rewrite_cmp_block(code_ast, code_ast.fn_data(fn_expr).body, ast.fn_scope_id(c.types_reg, code_ast.fn_data(fn_expr)))
 }
 
 fn (c &Cat) rewrite_cmp_block(code_ast &ast.Ast, stmt_id ast.StmtId, scope_id string) {
@@ -220,14 +220,14 @@ fn (c &Cat) rewrite_cmp_expr(code_ast &ast.Ast, expr_id ast.ExprId, scope_id str
 			}
 		}
 		.string_inter {
-			for _, child in expr.data.sinter.exprs {
+			for _, child in code_ast.sinter_data(expr).exprs {
 				c.rewrite_cmp_expr(code_ast, child, scope_id, prefix)
 			}
 		}
 		.if_expr {
-			c.rewrite_cmp_expr(code_ast, expr.data.if_.cond, scope_id, prefix)
-			c.rewrite_cmp_block(code_ast, expr.data.if_.body, scope_id)
-			elseif := expr.data.if_.elseif
+			c.rewrite_cmp_expr(code_ast, expr.data.if.cond, scope_id, prefix)
+			c.rewrite_cmp_block(code_ast, expr.data.if.body, scope_id)
+			elseif := expr.data.if.elseif
 			for i, ei in elseif {
 				prelude := []ast.StmtId{@allocator: code_ast.allocator}
 				c.rewrite_cmp_expr(code_ast, ei.cond, scope_id, prelude)
@@ -241,7 +241,7 @@ fn (c &Cat) rewrite_cmp_expr(code_ast &ast.Ast, expr_id ast.ExprId, scope_id str
 				}
 				c.rewrite_cmp_block(code_ast, ei.body, scope_id)
 			}
-			c.rewrite_cmp_block(code_ast, expr.data.if_.else_id, scope_id)
+			c.rewrite_cmp_block(code_ast, expr.data.if.else_id, scope_id)
 		}
 		.fn_expr {
 			c.rewrite_cmp_fn(code_ast, expr)

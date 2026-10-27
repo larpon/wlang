@@ -39,10 +39,10 @@ fn (c &Cat) inject_import(code_ast &ast.Ast, module_ident string) {
 				kind: imp.kind
 				pos:  imp.pos
 				data: ast.StmtData{
-					import_: ast.ImportData{
-						path:          imp.data.import_.path
-						is_file_path:  imp.data.import_.is_file_path
-						alias_name:    imp.data.import_.alias_name
+					import: ast.ImportData{
+						path:          imp.data.import.path
+						is_file_path:  imp.data.import.is_file_path
+						alias_name:    imp.data.import.alias_name
 						is_referenced: true
 					}
 				}
@@ -520,7 +520,7 @@ fn (c &Cat) comptime_decl_if_value(code_ast &ast.Ast, sid ast.StmtId) bool {
 		return true
 	}
 	resolved := code_ast.expr(value_expr_id)
-	if resolved.kind == .fn_expr && !resolved.data.fn_.is_method {
+	if resolved.kind == .fn_expr && !code_ast.fn_data(resolved).is_method {
 		rebind_anon_fn(code_ast, value_expr_id, resolved, st.data.decl.ident, st.data.decl.scope_id)
 	}
 	decl := st
@@ -592,13 +592,13 @@ fn (c &Cat) comptime_if(code_ast &ast.Ast, st ast.Stmt) ?[]ast.StmtId {
 // comptime_if_pick returns the branch of `$if` chain `if_expr` that is taken (`c_ct_branch_if`,
 // an `$else $if` index or `c_ct_branch_else`), `none` if a condition can not be evaluated (yet).
 fn (c &Cat) comptime_if_pick(code_ast &ast.Ast, if_expr ast.Expr, scope_id string) ?int {
-	bc_value := c.comptime_if_eval_condition(code_ast, if_expr.data.if_.cond, scope_id) or {
+	bc_value := c.comptime_if_eval_condition(code_ast, if_expr.data.if.cond, scope_id) or {
 		return none
 	}
 	if bc_value {
 		return c_ct_branch_if
 	}
-	for i, ei in if_expr.data.if_.elseif {
+	for i, ei in if_expr.data.if.elseif {
 		ei_value := c.comptime_if_eval_condition(code_ast, ei.cond, scope_id) or { return none }
 		if ei_value {
 			return i
@@ -610,16 +610,16 @@ fn (c &Cat) comptime_if_pick(code_ast &ast.Ast, if_expr ast.Expr, scope_id strin
 // comptime_if_delete_untaken deletes the branches of `if_expr` that `branch` does not take, the way
 // the host's `comptime_if` does, and returns the StmtId of the taken branch (`c_nothing` for none).
 fn (c &Cat) comptime_if_delete_untaken(code_ast &ast.Ast, if_expr ast.Expr, branch int) ast.StmtId {
-	elseif := if_expr.data.if_.elseif
+	elseif := if_expr.data.if.elseif
 	if branch == c_ct_branch_if {
 		for _, ei in elseif {
 			c.comptime_delete_expr(code_ast, ei.cond)
 			c.comptime_delete_stmt(code_ast, ei.body)
 		}
-		c.comptime_delete_stmt(code_ast, if_expr.data.if_.else_id)
-		return if_expr.data.if_.body
+		c.comptime_delete_stmt(code_ast, if_expr.data.if.else_id)
+		return if_expr.data.if.body
 	}
-	c.comptime_delete_stmt(code_ast, if_expr.data.if_.body)
+	c.comptime_delete_stmt(code_ast, if_expr.data.if.body)
 	if branch >= 0 {
 		for j, ei in elseif {
 			if j < branch {
@@ -629,23 +629,23 @@ fn (c &Cat) comptime_if_delete_untaken(code_ast &ast.Ast, if_expr ast.Expr, bran
 				c.comptime_delete_stmt(code_ast, ei.body)
 			}
 		}
-		c.comptime_delete_stmt(code_ast, if_expr.data.if_.else_id)
+		c.comptime_delete_stmt(code_ast, if_expr.data.if.else_id)
 		return elseif[branch].body
 	}
 	for _, ei in elseif {
 		c.comptime_delete_stmt(code_ast, ei.body)
 	}
-	return if_expr.data.if_.else_id
+	return if_expr.data.if.else_id
 }
 
 // rebind_anon_fn rewrites an anonymous function `FnExpr`
 fn rebind_anon_fn(code_ast &ast.Ast, expr_id ast.ExprId, fn_expr ast.Expr, decl_ident string, decl_scope_id string) {
-	if !fn_expr.data.fn_.is_anonymous {
-		panic('(${@code.file}:${@code.line}) rebind_anon_fn called on non-anonymous fn `${fn_expr.data.fn_.value}`')
+	if !code_ast.fn_data(fn_expr).is_anonymous {
+		panic('(${@code.file}:${@code.line}) rebind_anon_fn called on non-anonymous fn `${code_ast.fn_data(fn_expr).value}`')
 	}
 	rebound := fn_expr
-	rebound.data.fn_.value = decl_ident
-	rebound.data.fn_.scope_id = decl_scope_id
+	code_ast.fn_data(rebound).value = decl_ident
+	code_ast.fn_data(rebound).scope_id = decl_scope_id
 	code_ast.set_expr(expr_id, rebound)
 }
 
@@ -861,60 +861,60 @@ fn (c &Cat) move_block_body(code_ast &ast.Ast, block ast.Stmt, to_scope_id strin
 					kind: .fn_expr
 					pos:  value.pos
 					data: ast.ExprData{
-						fn_: ast.FnExprData{
-							value:          value.data.fn_.value
+						fn: code_ast.add_fn_data(ast.FnExprData{
+							value:          code_ast.fn_data(value).value
 							scope_id:       to_scope_id
-							body:           value.data.fn_.body
-							return_tid:     value.data.fn_.return_tid
-							is_method:      value.data.fn_.is_method
-							is_anonymous:   value.data.fn_.is_anonymous
-							is_pub:         value.data.fn_.is_pub
-							foreign_getter: value.data.fn_.foreign_getter
-							foreign_lib:    value.data.fn_.foreign_lib
-							foreign_symbol: value.data.fn_.foreign_symbol
-							params:         value.data.fn_.params
-							captures:       value.data.fn_.captures
-							attributes:     value.data.fn_.attributes
-						}
+							body:           code_ast.fn_data(value).body
+							return_tid:     code_ast.fn_data(value).return_tid
+							is_method:      code_ast.fn_data(value).is_method
+							is_anonymous:   code_ast.fn_data(value).is_anonymous
+							is_pub:         code_ast.fn_data(value).is_pub
+							foreign_getter: code_ast.fn_data(value).foreign_getter
+							foreign_lib:    code_ast.fn_data(value).foreign_lib
+							foreign_symbol: code_ast.fn_data(value).foreign_symbol
+							params:         code_ast.fn_data(value).params
+							captures:       code_ast.fn_data(value).captures
+							attributes:     code_ast.fn_data(value).attributes
+						})
 					}
 				})
 			}
 			continue
 		}
 		if stmt.kind == .struct_decl {
-			c.move_scope_entry(code_ast, from_scope_id, to_scope_id, stmt.data.struct_decl.ident, stmt.pos)
+			c.move_scope_entry(code_ast, from_scope_id, to_scope_id, code_ast.struct_decl_data(stmt).ident, stmt.pos)
 			code_ast.set_stmt(stmt_id, ast.Stmt{
 				kind: .struct_decl
 				pos:  stmt.pos
 				data: ast.StmtData{
-					struct_decl: ast.StructDeclData{
-						ident:         stmt.data.struct_decl.ident
+					struct_decl: code_ast.add_struct_decl_data(ast.StructDeclData{
+						ident:         code_ast.struct_decl_data(stmt).ident
 						scope_id:      to_scope_id
-						is_union:      stmt.data.struct_decl.is_union
-						is_pub:        stmt.data.struct_decl.is_pub
-						struct_fields: stmt.data.struct_decl.struct_fields
-						attributes:    stmt.data.struct_decl.attributes
-						poly_params:   stmt.data.struct_decl.poly_params
-					}
+						is_union:      code_ast.struct_decl_data(stmt).is_union
+						is_pub:        code_ast.struct_decl_data(stmt).is_pub
+						struct_fields: code_ast.struct_decl_data(stmt).struct_fields
+						attributes:    code_ast.struct_decl_data(stmt).attributes
+						poly_params:   code_ast.struct_decl_data(stmt).poly_params
+					})
 				}
 			})
 			continue
 		}
 		if stmt.kind == .enum_decl {
-			c.move_scope_entry(code_ast, from_scope_id, to_scope_id, stmt.data.enum_decl.ident, stmt.pos)
+			c.move_scope_entry(code_ast, from_scope_id, to_scope_id, code_ast.enum_decl_data(stmt).ident, stmt.pos)
 			code_ast.set_stmt(stmt_id, ast.Stmt{
 				kind: .enum_decl
 				pos:  stmt.pos
 				data: ast.StmtData{
-					enum_decl: ast.EnumDeclData{
-						ident:       stmt.data.enum_decl.ident
+					enum_decl: code_ast.add_enum_decl_data(ast.EnumDeclData{
+						ident:       code_ast.enum_decl_data(stmt).ident
 						scope_id:    to_scope_id
-						as_prim:     stmt.data.enum_decl.as_prim
-						is_pub:      stmt.data.enum_decl.is_pub
-						enum_fields: stmt.data.enum_decl.enum_fields
-						poly_params: stmt.data.enum_decl.poly_params
-						attributes:  stmt.data.enum_decl.attributes
-					}
+						as_prim:     code_ast.enum_decl_data(stmt).as_prim
+						is_pub:      code_ast.enum_decl_data(stmt).is_pub
+						enum_fields: code_ast.enum_decl_data(stmt).enum_fields
+						poly_params: code_ast.enum_decl_data(stmt).poly_params
+						attributes:  code_ast.enum_decl_data(stmt).attributes
+					})
 				}
 			})
 			continue
@@ -1287,13 +1287,13 @@ fn (c &Cat) comptime_walk_stmt(code_ast &ast.Ast, stmt_id ast.StmtId) {
 			c.comptime_walk_expr(code_ast, stmt.data.es.expr)
 		}
 		.for_stmt {
-			c.comptime_walk_stmt(code_ast, stmt.data.for_.init)
-			for _, sid in stmt.data.for_.prelude {
+			c.comptime_walk_stmt(code_ast, stmt.data.for.init)
+			for _, sid in stmt.data.for.prelude {
 				c.comptime_walk_stmt(code_ast, sid)
 			}
-			c.comptime_walk_expr(code_ast, stmt.data.for_.cond)
-			c.comptime_walk_expr(code_ast, stmt.data.for_.incr)
-			c.comptime_walk_stmt(code_ast, stmt.data.for_.stmt_body)
+			c.comptime_walk_expr(code_ast, stmt.data.for.cond)
+			c.comptime_walk_expr(code_ast, stmt.data.for.incr)
+			c.comptime_walk_stmt(code_ast, stmt.data.for.stmt_body)
 		}
 		.decl {
 			// TODO: can this be different at this stage of developement?
@@ -1382,17 +1382,17 @@ fn (c &Cat) comptime_walk_stmt(code_ast &ast.Ast, stmt_id ast.StmtId) {
 			}
 		}
 		.struct_decl {
-			for _, field in stmt.data.struct_decl.struct_fields {
+			for _, field in code_ast.struct_decl_data(stmt).struct_fields {
 				c.comptime_walk_expr(code_ast, field.default_id)
 			}
 		}
 		.enum_decl {
-			for _, field in stmt.data.enum_decl.enum_fields {
+			for _, field in code_ast.enum_decl_data(stmt).enum_fields {
 				c.comptime_walk_expr(code_ast, field.value_id)
 			}
 		}
 		.defer_stmt, .context_push {
-			c.comptime_walk_stmt(code_ast, stmt.data.defer_.stmt_body)
+			c.comptime_walk_stmt(code_ast, stmt.data.defer.stmt_body)
 		}
 		.assert_stmt {
 			c.comptime_walk_expr(code_ast, stmt.data.es.expr)
@@ -1526,7 +1526,7 @@ fn (c &Cat) comptime_walk_expr(code_ast &ast.Ast, expr_id ast.ExprId) {
 	expr := code_ast.expr(expr_id)
 	match expr.kind {
 		.fn_expr {
-			block := code_ast.stmt(expr.data.fn_.body)
+			block := code_ast.stmt(code_ast.fn_data(expr).body)
 			if block.kind == .block {
 				for _, child_id in block.data.block.body {
 					c.comptime_walk_stmt(code_ast, child_id)
@@ -1610,21 +1610,21 @@ fn (c &Cat) comptime_walk_expr(code_ast &ast.Ast, expr_id ast.ExprId) {
 			c.comptime_walk_expr(code_ast, expr.data.map_ini.alloc_id)
 		}
 		.string_inter {
-			for _, eid in expr.data.sinter.exprs {
+			for _, eid in code_ast.sinter_data(expr).exprs {
 				c.comptime_walk_expr(code_ast, eid)
 			}
 		}
 		.if_expr {
-			c.comptime_walk_expr(code_ast, expr.data.if_.cond)
-			c.comptime_walk_stmt(code_ast, expr.data.if_.body)
-			for _, el in expr.data.if_.elseif {
+			c.comptime_walk_expr(code_ast, expr.data.if.cond)
+			c.comptime_walk_stmt(code_ast, expr.data.if.body)
+			for _, el in expr.data.if.elseif {
 				for _, sid in el.prelude {
 					c.comptime_walk_stmt(code_ast, sid)
 				}
 				c.comptime_walk_expr(code_ast, el.cond)
 				c.comptime_walk_stmt(code_ast, el.body)
 			}
-			c.comptime_walk_stmt(code_ast, expr.data.if_.else_id)
+			c.comptime_walk_stmt(code_ast, expr.data.if.else_id)
 		}
 		.comptime_expr {
 			ident := expr.data.ct.ct_ident
@@ -1910,16 +1910,16 @@ pub fn stats_stmt(code_ast &ast.Ast, stmt ast.Stmt) facts.Stats {
 			s.add(stats_expr(code_ast, code_ast.expr(stmt.data.print.expr)))
 		}
 		.for_stmt {
-			if stmt.data.for_.init != ast.c_nothing {
-				s.add(stats_stmt(code_ast, code_ast.stmt(stmt.data.for_.init)))
+			if stmt.data.for.init != ast.c_nothing {
+				s.add(stats_stmt(code_ast, code_ast.stmt(stmt.data.for.init)))
 			}
-			if stmt.data.for_.cond != ast.c_nothing {
-				s.add(stats_expr(code_ast, code_ast.expr(stmt.data.for_.cond)))
+			if stmt.data.for.cond != ast.c_nothing {
+				s.add(stats_expr(code_ast, code_ast.expr(stmt.data.for.cond)))
 			}
-			if stmt.data.for_.incr != ast.c_nothing {
-				s.add(stats_expr(code_ast, code_ast.expr(stmt.data.for_.incr)))
+			if stmt.data.for.incr != ast.c_nothing {
+				s.add(stats_expr(code_ast, code_ast.expr(stmt.data.for.incr)))
 			}
-			s.add(stats_stmt(code_ast, code_ast.stmt(stmt.data.for_.stmt_body)))
+			s.add(stats_stmt(code_ast, code_ast.stmt(stmt.data.for.stmt_body)))
 		}
 		.expr_stmt {
 			s.add(stats_expr(code_ast, code_ast.expr(stmt.data.es.expr)))
@@ -1931,13 +1931,13 @@ pub fn stats_stmt(code_ast &ast.Ast, stmt ast.Stmt) facts.Stats {
 		}
 		.defer_stmt {
 			s.defer.defer_stmt++
-			s.add(stats_stmt(code_ast, code_ast.stmt(stmt.data.defer_.stmt_body)))
+			s.add(stats_stmt(code_ast, code_ast.stmt(stmt.data.defer.stmt_body)))
 		}
 		.context_push {
-			s.add(stats_stmt(code_ast, code_ast.stmt(stmt.data.defer_.stmt_body)))
+			s.add(stats_stmt(code_ast, code_ast.stmt(stmt.data.defer.stmt_body)))
 		}
 		.struct_decl {
-			for _, field in stmt.data.struct_decl.struct_fields {
+			for _, field in code_ast.struct_decl_data(stmt).struct_fields {
 				if field.default_id != ast.c_nothing {
 					sub := stats_expr(code_ast, code_ast.expr(field.default_id))
 					// Mimic what the parser would have done for array/map/heap desugar for field defaults (they are special/not counted)
@@ -1949,7 +1949,7 @@ pub fn stats_stmt(code_ast &ast.Ast, stmt ast.Stmt) facts.Stats {
 			}
 		}
 		.enum_decl {
-			for _, field in stmt.data.enum_decl.enum_fields {
+			for _, field in code_ast.enum_decl_data(stmt).enum_fields {
 				if field.value_id != ast.c_nothing {
 					s.add(stats_expr(code_ast, code_ast.expr(field.value_id)))
 				}
@@ -1990,7 +1990,7 @@ pub fn stats_expr(code_ast &ast.Ast, expr ast.Expr) facts.Stats {
 		.basic_lit, .ident, .error_expr, .nil_lit {}
 		.string_inter {
 			s.desugar.string_inter_expr++
-			for _, eid in expr.data.sinter.exprs {
+			for _, eid in code_ast.sinter_data(expr).exprs {
 				s.add(stats_expr(code_ast, code_ast.expr(eid)))
 			}
 		}
@@ -2003,9 +2003,9 @@ pub fn stats_expr(code_ast &ast.Ast, expr ast.Expr) facts.Stats {
 			}
 		}
 		.fn_expr {
-			s.add(stats_stmt(code_ast, code_ast.stmt(expr.data.fn_.body)))
-			if expr.data.fn_.modify_body != ast.c_nothing {
-				s.add(stats_stmt(code_ast, code_ast.stmt(expr.data.fn_.modify_body)))
+			s.add(stats_stmt(code_ast, code_ast.stmt(code_ast.fn_data(expr).body)))
+			if code_ast.fn_data(expr).modify_body != ast.c_nothing {
+				s.add(stats_stmt(code_ast, code_ast.stmt(code_ast.fn_data(expr).modify_body)))
 			}
 		}
 		.infix {
@@ -2042,17 +2042,17 @@ pub fn stats_expr(code_ast &ast.Ast, expr ast.Expr) facts.Stats {
 			s.add(stats_expr(code_ast, code_ast.expr(expr.data.prefix.right)))
 		}
 		.if_expr {
-			if expr.data.if_.match_expr != ast.c_nothing {
-				s.add(stats_expr(code_ast, code_ast.expr(expr.data.if_.match_expr)))
+			if expr.data.if.match_expr != ast.c_nothing {
+				s.add(stats_expr(code_ast, code_ast.expr(expr.data.if.match_expr)))
 			}
-			s.add(stats_expr(code_ast, code_ast.expr(expr.data.if_.cond)))
-			s.add(stats_stmt(code_ast, code_ast.stmt(expr.data.if_.body)))
-			for _, el in expr.data.if_.elseif {
+			s.add(stats_expr(code_ast, code_ast.expr(expr.data.if.cond)))
+			s.add(stats_stmt(code_ast, code_ast.stmt(expr.data.if.body)))
+			for _, el in expr.data.if.elseif {
 				s.add(stats_expr(code_ast, code_ast.expr(el.cond)))
 				s.add(stats_stmt(code_ast, code_ast.stmt(el.body)))
 			}
-			if expr.data.if_.else_id != ast.c_nothing {
-				s.add(stats_stmt(code_ast, code_ast.stmt(expr.data.if_.else_id)))
+			if expr.data.if.else_id != ast.c_nothing {
+				s.add(stats_stmt(code_ast, code_ast.stmt(expr.data.if.else_id)))
 			}
 		}
 		.array_init {

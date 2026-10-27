@@ -221,8 +221,8 @@ fn (c &Cat) typeinfo_methods(code_ast &ast.Ast, ti TInfo) ![]TInfoMethod {
 		if value.kind != .fn_expr {
 			continue
 		}
-		fe := value.data.fn_
-		if !fe.is_method || c.fn_expr_is_poly_template(value) || ts.bare_ident(fe.params[0].tid) != ti.name
+		fe := decl_ast.fn_data(value)
+		if !fe.is_method || c.fn_expr_is_poly_template(decl_ast.fn_data(value)) || ts.bare_ident(fe.params[0].tid) != ti.name
 			|| int(value.pos.input_id) in c.automagic_str_input_ids {
 			continue
 		}
@@ -279,10 +279,10 @@ fn (c &Cat) typeinfo_find_decl_id(decl_ast &ast.Ast, ident string) ?ast.StmtId {
 			continue
 		}
 		stmt := decl_ast.stmt_ref(stmt_id)
-		if stmt.kind == .struct_decl && stmt.data.struct_decl.ident == ident {
+		if stmt.kind == .struct_decl && decl_ast.struct_decl_data(*stmt).ident == ident {
 			return stmt_id
 		}
-		if stmt.kind == .enum_decl && stmt.data.enum_decl.ident == ident {
+		if stmt.kind == .enum_decl && decl_ast.enum_decl_data(*stmt).ident == ident {
 			return stmt_id
 		}
 		if stmt.kind == .alias_decl && stmt.data.alias_decl.ident == ident {
@@ -352,7 +352,7 @@ fn (c &Cat) typeinfo_from_decl_ident(code_ast &ast.Ast, scope_id string, ident s
 
 // typeinfo_from_struct_decl returns the `TInfo` of `stmt`, computing C-ABI field offsets and sizes.
 fn (c &Cat) typeinfo_from_struct_decl(code_ast &ast.Ast, stmt ast.Stmt, fields []ast.StructField, visited []string) !TInfo {
-	sd := stmt.data.struct_decl
+	sd := code_ast.struct_decl_data(stmt)
 	vis := visited.clone(c.allocator)
 	defer {
 		vis.free()
@@ -414,10 +414,10 @@ fn (c &Cat) typeinfo_from_struct_decl(code_ast &ast.Ast, stmt ast.Stmt, fields [
 fn (c &Cat) typeinfo_from_decl(code_ast &ast.Ast, decl_ast &ast.Ast, stmt_id ast.StmtId, visited []string) !TInfo {
 	stmt := decl_ast.stmt(stmt_id)
 	if stmt.kind == .struct_decl {
-		return c.typeinfo_from_struct_decl(decl_ast, stmt, stmt.data.struct_decl.struct_fields, visited)!
+		return c.typeinfo_from_struct_decl(decl_ast, stmt, decl_ast.struct_decl_data(stmt).struct_fields, visited)!
 	}
 	if stmt.kind == .enum_decl {
-		ed := stmt.data.enum_decl
+		ed := decl_ast.enum_decl_data(stmt)
 		backing := typeinfo_primitive(types.prim_name(ed.as_prim), int(c.layout.pointer_size), c.allocator) or {
 			c.tinfo_new('', '', 4, 4)
 		}
@@ -474,8 +474,8 @@ fn (c &Cat) typeinfo_from_poly_instance(code_ast &ast.Ast, tid types.TypeId, vis
 	if decl.kind != .struct_decl {
 		return error('type introspection of "${rec.data.named.ident}" is only supported for a struct or union'@error)
 	}
-	fields := []ast.StructField{cap: decl.data.struct_decl.struct_fields.len, @allocator: code_ast.allocator}
-	for _, field in decl.data.struct_decl.struct_fields {
+	fields := []ast.StructField{cap: template.src.struct_decl_data(decl).struct_fields.len, @allocator: code_ast.allocator}
+	for _, field in template.src.struct_decl_data(decl).struct_fields {
 		fields << ast.StructField{
 			pos:        field.pos
 			ident:      field.ident
@@ -1009,15 +1009,15 @@ fn (c &Cat) comptime_for_substitute_comptime_if(code_ast &ast.Ast, s ast.Stmt, v
 	for i, _ in cond_values {
 		cond_values[i].view = ''
 	}
-	c.comptime_for_substitute_expr(code_ast, e.data.if_.cond, var_ident, cond_values)
-	for _, el in e.data.if_.elseif {
+	c.comptime_for_substitute_expr(code_ast, e.data.if.cond, var_ident, cond_values)
+	for _, el in e.data.if.elseif {
 		c.comptime_for_substitute_expr(code_ast, el.cond, var_ident, cond_values)
 	}
-	c.comptime_for_substitute_stmt(code_ast, e.data.if_.body, var_ident, values)
-	for _, el in e.data.if_.elseif {
+	c.comptime_for_substitute_stmt(code_ast, e.data.if.body, var_ident, values)
+	for _, el in e.data.if.elseif {
 		c.comptime_for_substitute_stmt(code_ast, el.body, var_ident, values)
 	}
-	c.comptime_for_substitute_stmt(code_ast, e.data.if_.else_id, var_ident, values)
+	c.comptime_for_substitute_stmt(code_ast, e.data.if.else_id, var_ident, values)
 	return true
 }
 
@@ -1044,13 +1044,13 @@ fn (c &Cat) comptime_for_substitute_stmt(code_ast &ast.Ast, id ast.StmtId, var_i
 			c.comptime_for_substitute_expr(code_ast, s.data.print.expr, var_ident, values)
 		}
 		.for_stmt {
-			c.comptime_for_substitute_stmt(code_ast, s.data.for_.init, var_ident, values)
-			c.comptime_for_substitute_expr(code_ast, s.data.for_.cond, var_ident, values)
-			c.comptime_for_substitute_expr(code_ast, s.data.for_.incr, var_ident, values)
-			c.comptime_for_substitute_stmt(code_ast, s.data.for_.stmt_body, var_ident, values)
+			c.comptime_for_substitute_stmt(code_ast, s.data.for.init, var_ident, values)
+			c.comptime_for_substitute_expr(code_ast, s.data.for.cond, var_ident, values)
+			c.comptime_for_substitute_expr(code_ast, s.data.for.incr, var_ident, values)
+			c.comptime_for_substitute_stmt(code_ast, s.data.for.stmt_body, var_ident, values)
 		}
 		.context_push, .defer_stmt {
-			c.comptime_for_substitute_stmt(code_ast, s.data.defer_.stmt_body, var_ident, values)
+			c.comptime_for_substitute_stmt(code_ast, s.data.defer.stmt_body, var_ident, values)
 		}
 		.comptime_stmt {
 			if c.comptime_for_substitute_comptime_if(code_ast, s, var_ident, values) {
@@ -1129,10 +1129,10 @@ fn (c &Cat) comptime_for_substitute_expr(code_ast &ast.Ast, id ast.ExprId, var_i
 			}
 		}
 		.string_inter {
-			for _, x in e.data.sinter.exprs {
+			for _, x in code_ast.sinter_data(e).exprs {
 				c.comptime_for_substitute_expr(code_ast, x, var_ident, values)
 			}
-			c.comptime_for_substitute_expr(code_ast, e.data.sinter.at_expr, var_ident, values)
+			c.comptime_for_substitute_expr(code_ast, code_ast.sinter_data(e).at_expr, var_ident, values)
 		}
 		.call {
 			c.comptime_for_substitute_expr(code_ast, e.data.call.left, var_ident, values)
@@ -1178,17 +1178,17 @@ fn (c &Cat) comptime_for_substitute_expr(code_ast &ast.Ast, id ast.ExprId, var_i
 			}
 		}
 		.if_expr {
-			c.comptime_for_substitute_expr(code_ast, e.data.if_.match_expr, var_ident, values)
-			c.comptime_for_substitute_expr(code_ast, e.data.if_.cond, var_ident, values)
-			c.comptime_for_substitute_stmt(code_ast, e.data.if_.body, var_ident, values)
-			for _, el in e.data.if_.elseif {
+			c.comptime_for_substitute_expr(code_ast, e.data.if.match_expr, var_ident, values)
+			c.comptime_for_substitute_expr(code_ast, e.data.if.cond, var_ident, values)
+			c.comptime_for_substitute_stmt(code_ast, e.data.if.body, var_ident, values)
+			for _, el in e.data.if.elseif {
 				c.comptime_for_substitute_expr(code_ast, el.cond, var_ident, values)
 				c.comptime_for_substitute_stmt(code_ast, el.body, var_ident, values)
 			}
-			c.comptime_for_substitute_stmt(code_ast, e.data.if_.else_id, var_ident, values)
+			c.comptime_for_substitute_stmt(code_ast, e.data.if.else_id, var_ident, values)
 		}
 		.fn_expr {
-			c.comptime_for_substitute_stmt(code_ast, e.data.fn_.body, var_ident, values)
+			c.comptime_for_substitute_stmt(code_ast, code_ast.fn_data(e).body, var_ident, values)
 		}
 		.comptime_expr {
 			c.comptime_for_substitute_expr(code_ast, e.data.ct.left, var_ident, values)
@@ -1218,7 +1218,7 @@ fn (c &Cat) comptime_for(code_ast &ast.Ast, stmt ast.Stmt) ![]ast.StmtId {
 		return error('(${@code.file}:${@code.line}) `\$for` expects a for-in statement, got ${ast.stmt_type_name(for_any.kind)}'@error)
 	}
 	iter_hint := '`\$for` expects `typeof(<T>).fields`, `typeof(<T>).variants` or `typeof(<T>).methods` as its iterable'
-	iter := code_ast.expr(for_any.data.for_.cond)
+	iter := code_ast.expr(for_any.data.for.cond)
 	if iter.kind != .member {
 		return error(iter_hint)
 	}
@@ -1241,7 +1241,7 @@ fn (c &Cat) comptime_for(code_ast &ast.Ast, stmt ast.Stmt) ![]ast.StmtId {
 // comptime_for_unroll "unrolls" a `$for` loop.
 fn (c &Cat) comptime_for_unroll(code_ast &ast.Ast, stmt ast.Stmt, ti TInfo) ![]ast.StmtId {
 	fs := code_ast.stmt(stmt.data.ct.stmt_body)
-	member := code_ast.expr(fs.data.for_.cond)
+	member := code_ast.expr(fs.data.for.cond)
 	items := [][]SubstValue{@allocator: c.allocator}
 	// the substitution values of `.methods` items use the attribute arrays of `methods`
 	methods := []TInfoMethod{@allocator: c.allocator}
@@ -1279,7 +1279,7 @@ fn (c &Cat) comptime_for_unroll(code_ast &ast.Ast, stmt ast.Stmt, ti TInfo) ![]a
 	}
 	body_ids := []ast.StmtId{cap: items.len, @allocator: code_ast.allocator}
 	for i, item in items {
-		copy_id := code_ast.copy_stmt(fs.data.for_.stmt_body)
+		copy_id := code_ast.copy_stmt(fs.data.for.stmt_body)
 		c.comptime_for_rescope(code_ast, copy_id, i)
 		if code_ast.stmt(copy_id).kind == .block {
 			for j, v in item {
@@ -1288,7 +1288,7 @@ fn (c &Cat) comptime_for_unroll(code_ast &ast.Ast, stmt ast.Stmt, ti TInfo) ![]a
 				}
 			}
 		}
-		c.comptime_for_substitute_stmt(code_ast, copy_id, fs.data.for_.ident, item)
+		c.comptime_for_substitute_stmt(code_ast, copy_id, fs.data.for.ident, item)
 		for _, v in item {
 			if v.view in c.comptime_for_views_used {
 				c.comptime_for_views_used.delete(v.view)

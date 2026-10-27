@@ -143,7 +143,7 @@ fn (c &Cat) check_redeclaration(code_ast &ast.Ast, st ast.Stmt, val ast.Expr) {
 	}
 	if val.kind == .fn_expr {
 		// NOTE: `scope_id()`. Methods with same name but with *different receivers* are ok
-		key := ast.fn_scope_id(c.types_reg, val)
+		key := ast.fn_scope_id(c.types_reg, code_ast.fn_data(val))
 		at := c.facts.intern('${int(st.pos.input_id)}:${st.pos.index}'@(c.allocator))
 		if key in c.checker_state.declared {
 			first := c.checker_state.declared[key]
@@ -243,31 +243,31 @@ fn (c &Cat) check_stmt(code_ast &ast.Ast, stmt_id ast.StmtId) {
 			}
 		}
 		.for_stmt {
-			c.check_no_amp_init(code_ast, st.data.for_.cond, true)
-			c.check_no_amp_init(code_ast, st.data.for_.incr, true)
+			c.check_no_amp_init(code_ast, st.data.for.cond, true)
+			c.check_no_amp_init(code_ast, st.data.for.incr, true)
 			c.checker_state.lexical_push()
-			if st.data.for_.ident != '' {
-				c.checker_state.lexical_add(st.data.for_.ident)
+			if st.data.for.ident != '' {
+				c.checker_state.lexical_add(st.data.for.ident)
 			}
-			if st.data.for_.key_ident != '' {
-				c.checker_state.lexical_add(st.data.for_.key_ident)
+			if st.data.for.key_ident != '' {
+				c.checker_state.lexical_add(st.data.for.key_ident)
 			}
-			c.check_stmt(code_ast, st.data.for_.init)
-			for _, sid in st.data.for_.prelude {
+			c.check_stmt(code_ast, st.data.for.init)
+			for _, sid in st.data.for.prelude {
 				c.check_stmt(code_ast, sid)
 			}
-			c.check_expr(code_ast, st.data.for_.cond)
-			c.check_expr(code_ast, st.data.for_.incr)
-			c.checker_state.loop_labels << st.data.for_.label
-			c.check_stmt(code_ast, st.data.for_.stmt_body)
+			c.check_expr(code_ast, st.data.for.cond)
+			c.check_expr(code_ast, st.data.for.incr)
+			c.checker_state.loop_labels << st.data.for.label
+			c.check_stmt(code_ast, st.data.for.stmt_body)
 			c.checker_state.loop_labels.delete(int(c.checker_state.loop_labels.len) - 1)
 			c.checker_state.lexical_pop()
 		}
 		.context_push {
-			c.check_stmt(code_ast, st.data.defer_.stmt_body)
+			c.check_stmt(code_ast, st.data.defer.stmt_body)
 		}
 		.defer_stmt {
-			c.check_stmt(code_ast, st.data.defer_.stmt_body)
+			c.check_stmt(code_ast, st.data.defer.stmt_body)
 		}
 		.comptime_stmt {
 			code_ast.errors << w.make_error(.cat, 'CompTimeStmt should be resolved by now',
@@ -310,14 +310,14 @@ fn (c &Cat) check_stmt(code_ast &ast.Ast, stmt_id ast.StmtId) {
 			c.check_expr(code_ast, st.data.es.expr)
 		}
 		.struct_decl {
-			kind := if st.data.struct_decl.is_union {
+			kind := if code_ast.struct_decl_data(st).is_union {
 				w.c_keyword_union_ident
 			} else {
 				w.c_keyword_struct_ident
 			}
-			c.check_type_decl_is_top_level(code_ast, kind, st.data.struct_decl.ident, st.pos)
-			for _, field in st.data.struct_decl.struct_fields {
-				if field.ident.starts_with('@') && st.data.struct_decl.ident != w.c_builtin_context_ident {
+			c.check_type_decl_is_top_level(code_ast, kind, code_ast.struct_decl_data(st).ident, st.pos)
+			for _, field in code_ast.struct_decl_data(st).struct_fields {
+				if field.ident.starts_with('@') && code_ast.struct_decl_data(st).ident != w.c_builtin_context_ident {
 					code_ast.errors << w.make_error(.cat, '`@` prefixed field `${field.ident}` is only allowed in the builtin `${w.c_builtin_context_ident}` struct',
 						pos: field.pos
 					)
@@ -326,9 +326,9 @@ fn (c &Cat) check_stmt(code_ast &ast.Ast, stmt_id ast.StmtId) {
 			}
 		}
 		.enum_decl {
-			c.check_type_decl_is_top_level(code_ast, w.c_keyword_enum_ident, st.data.enum_decl.ident, st.pos)
+			c.check_type_decl_is_top_level(code_ast, w.c_keyword_enum_ident, code_ast.enum_decl_data(st).ident, st.pos)
 			c.checker_state.lexical_push()
-			for _, field in st.data.enum_decl.enum_fields {
+			for _, field in code_ast.enum_decl_data(st).enum_fields {
 				c.check_expr(code_ast, field.value_id)
 				c.checker_state.lexical_add(field.ident)
 			}
@@ -509,16 +509,16 @@ fn (c &Cat) allow_taking_address_of(code_ast &ast.Ast, expr_id ast.ExprId) bool 
 
 // fn_expr_is_poly_template returns `true` if the fn declares `$T`/`$N` polymorphic
 // parameters (the compiler's `fn_expr_is_poly`; templates bake at call sites there).
-fn (c &Cat) fn_expr_is_poly_template(fe ast.Expr) bool {
-	if fe.data.fn_.poly_params.len > 0 {
+fn (c &Cat) fn_expr_is_poly_template(fd &ast.FnExprData) bool {
+	if fd.poly_params.len > 0 {
 		return true
 	}
-	for _, prm in fe.data.fn_.params {
+	for _, prm in fd.params {
 		if c.cat_tid_has_poly(prm.tid) {
 			return true
 		}
 	}
-	return c.cat_tid_has_poly(fe.data.fn_.return_tid)
+	return c.cat_tid_has_poly(fd.return_tid)
 }
 
 // cat_tid_has_poly returns `true` if `tid` contains a `$T`/`$N` polymorphic parameter
@@ -690,48 +690,48 @@ fn (c &Cat) check_expr(code_ast &ast.Ast, expr_id ast.ExprId) {
 			}
 		}
 		.if_expr {
-			c.check_no_amp_init(code_ast, e.data.if_.cond, true)
-			for _, elseif in e.data.if_.elseif {
+			c.check_no_amp_init(code_ast, e.data.if.cond, true)
+			for _, elseif in e.data.if.elseif {
 				c.check_no_amp_init(code_ast, elseif.cond, true)
 			}
-			is_match := e.data.if_.match_expr != ast.c_nothing
-			if e.data.if_.is_expr && e.data.if_.else_id == ast.c_nothing && !is_match {
+			is_match := e.data.if.match_expr != ast.c_nothing
+			if e.data.if.is_expr && e.data.if.else_id == ast.c_nothing && !is_match {
 				code_ast.errors << w.make_error(.cat, '`if` expression must have an `else` branch',
 					pos: e.pos
 				)
 			}
-			if e.data.if_.is_expr {
+			if e.data.if.is_expr {
 				c.check_if_expr_branches(code_ast, e)
 			}
 			if is_match {
 				c.check_match(code_ast, e)
 			}
-			c.check_expr(code_ast, e.data.if_.match_expr)
+			c.check_expr(code_ast, e.data.if.match_expr)
 			cond_errors := code_ast.errors.len
-			c.check_expr(code_ast, e.data.if_.cond)
-			if e.data.if_.match_expr == ast.c_nothing && e.data.if_.unwrap_ident == '' && code_ast.errors.len == cond_errors {
-				c.check_if_cond(code_ast, e.data.if_.cond)
+			c.check_expr(code_ast, e.data.if.cond)
+			if e.data.if.match_expr == ast.c_nothing && e.data.if.unwrap_ident == '' && code_ast.errors.len == cond_errors {
+				c.check_if_cond(code_ast, e.data.if.cond)
 			}
-			if e.data.if_.unwrap_ident != '' {
+			if e.data.if.unwrap_ident != '' {
 				c.checker_state.lexical_push()
-				c.checker_state.lexical_add(e.data.if_.unwrap_ident)
-				c.check_stmt(code_ast, e.data.if_.body)
+				c.checker_state.lexical_add(e.data.if.unwrap_ident)
+				c.check_stmt(code_ast, e.data.if.body)
 				c.checker_state.lexical_pop()
 			} else {
-				c.check_stmt(code_ast, e.data.if_.body)
+				c.check_stmt(code_ast, e.data.if.body)
 			}
-			for _, elseif in e.data.if_.elseif {
+			for _, elseif in e.data.if.elseif {
 				for _, sid in elseif.prelude {
 					c.check_stmt(code_ast, sid)
 				}
 				elseif_errors := code_ast.errors.len
 				c.check_expr(code_ast, elseif.cond)
-				if e.data.if_.match_expr == ast.c_nothing && code_ast.errors.len == elseif_errors {
+				if e.data.if.match_expr == ast.c_nothing && code_ast.errors.len == elseif_errors {
 					c.check_if_cond(code_ast, elseif.cond)
 				}
 				c.check_stmt(code_ast, elseif.body)
 			}
-			c.check_stmt(code_ast, e.data.if_.else_id)
+			c.check_stmt(code_ast, e.data.if.else_id)
 		}
 		.call {
 			callee := code_ast.expr(e.data.call.left)
@@ -862,7 +862,7 @@ fn (c &Cat) check_expr(code_ast &ast.Ast, expr_id ast.ExprId) {
 			c.check_fn_params_count(code_ast, e)
 			c.check_fn_ref_container_params(code_ast, e)
 			global_captures := []string{@allocator: context.temp_allocator}
-			for _, capture in e.data.fn_.captures {
+			for _, capture in code_ast.fn_data(e).captures {
 				level := c.checker_state.lexical_level(capture)
 				if level >= 0 && !c.checker_state.lexical_has_fn(0, level + 1) {
 					global_captures << capture
@@ -873,19 +873,19 @@ fn (c &Cat) check_expr(code_ast &ast.Ast, expr_id ast.ExprId) {
 			}
 			c.checker_state.lexical_push()
 			c.checker_state.lexical_add(c_lexical_fn_marker)
-			if e.data.fn_.is_anonymous {
+			if code_ast.fn_data(e).is_anonymous {
 				// `f :: fn () { f() }`
-				c.checker_state.lexical_add(e.data.fn_.value)
+				c.checker_state.lexical_add(code_ast.fn_data(e).value)
 			}
-			for _, param in e.data.fn_.params {
+			for _, param in code_ast.fn_data(e).params {
 				c.checker_state.lexical_add(param.ident)
 			}
-			for _, capture in e.data.fn_.captures {
+			for _, capture in code_ast.fn_data(e).captures {
 				if capture !in global_captures {
 					c.checker_state.lexical_add(capture)
 				}
 			}
-			c.check_stmt(code_ast, e.data.fn_.body)
+			c.check_stmt(code_ast, code_ast.fn_data(e).body)
 			c.checker_state.lexical_pop()
 		}
 		.comptime_expr {
@@ -1087,15 +1087,15 @@ fn (c &Cat) check_call_result_member(code_ast &ast.Ast, expr ast.Expr) {
 }
 
 fn (c &Cat) check_fn_params_count(code_ast &ast.Ast, fe ast.Expr) {
-	user_params := if fe.data.fn_.is_method {
-		fe.data.fn_.params.len - 1
+	user_params := if code_ast.fn_data(fe).is_method {
+		code_ast.fn_data(fe).params.len - 1
 	} else {
-		fe.data.fn_.params.len
+		code_ast.fn_data(fe).params.len
 	}
 	if user_params <= w.c_max_fn_parameters {
 		return
 	}
-	code_ast.errors << w.make_error(.cat, 'function `${fe.data.fn_.value}` declares ${user_params} parameters. Maximum is ${w.c_max_fn_parameters}',
+	code_ast.errors << w.make_error(.cat, 'function `${code_ast.fn_data(fe).value}` declares ${user_params} parameters. Maximum is ${w.c_max_fn_parameters}',
 		pos:     fe.pos
 		details: w.Details{
 			text: 'group related parameters into a struct and pass that instead'
@@ -1106,9 +1106,9 @@ fn (c &Cat) check_fn_params_count(code_ast &ast.Ast, fe ast.Expr) {
 // check_fn_ref_container_params checks that no parameter is declared `&[]T` or `&#[K]V`.
 // NOTE: *declared* type is tested so aliases of arrays/maps (`&Bb` where `alias Bb = []u8`) is allowed.
 fn (c &Cat) check_fn_ref_container_params(code_ast &ast.Ast, fe ast.Expr) {
-	first := if fe.data.fn_.is_method { 1 } else { 0 }
-	for i := first; i < fe.data.fn_.params.len; i++ {
-		param := fe.data.fn_.params[i]
+	first := if code_ast.fn_data(fe).is_method { 1 } else { 0 }
+	for i := first; i < code_ast.fn_data(fe).params.len; i++ {
+		param := code_ast.fn_data(fe).params[i]
 		rec := c.types_reg.get(param.tid)
 		if rec.refs == 0 {
 			continue
@@ -1514,7 +1514,7 @@ fn (c &Cat) check_array_index_assign(code_ast &ast.Ast, e ast.Expr) {
 
 // check_method_field_shadowing checks if a method has the same name as a field on the receiver.
 fn (c &Cat) check_method_field_shadowing(code_ast &ast.Ast, st ast.Stmt, fe ast.Expr) {
-	recv_tid := c.facts.resolve_type(fe.data.fn_.params[0].tid, st.data.decl.scope_id, ptr: false, alias: true)
+	recv_tid := c.facts.resolve_type(code_ast.fn_data(fe).params[0].tid, st.data.decl.scope_id, ptr: false, alias: true)
 	base := c.types_reg.with_refs(recv_tid, 0)
 	rec := c.types_reg.get(base)
 	shadows := if rec.kind == .struct_type || rec.kind == .union_type {
@@ -1621,8 +1621,8 @@ fn (c &Cat) check_enum_match_exhaustiveness(code_ast &ast.Ast, e ast.Expr, enum_
 		covered.free()
 		fields.free()
 	}
-	c.match_case_field_idents(code_ast, e.data.if_.cond, fields)
-	for _, el in e.data.if_.elseif {
+	c.match_case_field_idents(code_ast, e.data.if.cond, fields)
+	for _, el in e.data.if.elseif {
 		c.match_case_field_idents(code_ast, el.cond, fields)
 	}
 	for _, field in fields {
@@ -1651,16 +1651,16 @@ fn (c &Cat) check_enum_match_exhaustiveness(code_ast &ast.Ast, e ast.Expr, enum_
 // have an `else`. NOTE: unlike the host, an *unresolved* subject is skipped, not errored - the
 // port's CAT-time `infer` is not complete enough to fall through to the else-branch error safely.
 fn (c &Cat) check_match(code_ast &ast.Ast, e ast.Expr) {
-	if e.data.if_.match_expr == ast.c_nothing || e.data.if_.else_id != ast.c_nothing {
+	if e.data.if.match_expr == ast.c_nothing || e.data.if.else_id != ast.c_nothing {
 		return
 	}
-	match_expr := code_ast.expr(e.data.if_.match_expr)
+	match_expr := code_ast.expr(e.data.if.match_expr)
 	subject_scope := if match_expr.kind == .ident {
 		match_expr.data.ident.scope_id
 	} else {
 		w.c_global_ident
 	}
-	t := c.infer.infer_type_from_expr(code_ast, subject_scope, e.data.if_.match_expr) or {
+	t := c.infer.infer_type_from_expr(code_ast, subject_scope, e.data.if.match_expr) or {
 		return
 	}
 	resolved := c.facts.resolve_type(t, subject_scope, ptr: false, alias: true)
@@ -1921,7 +1921,7 @@ fn (c &Cat) check_decl_stmt(code_ast &ast.Ast, st ast.Stmt) {
 	c.check_value_is_not_void(code_ast, st.data.decl.value)
 	// Disallow shadowing builtin types.
 	// A variable with the same name as primitive or builting type (`u8`, `f64`, `array`, `string`, ...) is disallowed.
-	is_method := if val.kind == .fn_expr { val.data.fn_.is_method } else { false }
+	is_method := if val.kind == .fn_expr { code_ast.fn_data(val).is_method } else { false }
 	// allow module fn named as builtin types (e.g. `rand.int()`)
 	is_module_fn := val.kind == .fn_expr && code_ast.kind == .module
 	if !is_method && !is_module_fn && w.is_builtin_type_ident(st.data.decl.ident) {
@@ -1937,14 +1937,14 @@ fn (c &Cat) check_decl_stmt(code_ast &ast.Ast, st ast.Stmt) {
 			}
 		)
 	}
-	if val.kind == .fn_expr && val.data.fn_.is_method && val.data.fn_.params.len > 0 {
+	if val.kind == .fn_expr && code_ast.fn_data(val).is_method && code_ast.fn_data(val).params.len > 0 {
 		c.check_method_field_shadowing(code_ast, st, val)
 	}
 	c.check_decl_shadowing(code_ast, st, val)
 	c.check_redeclaration(code_ast, st, val)
 	c.check_decl_case(code_ast, st)
 	if val.kind == .fn_expr {
-		if !val.data.fn_.is_method {
+		if !code_ast.fn_data(val).is_method {
 			c.checker_state.lexical_add(st.data.decl.ident)
 		}
 		c.check_expr(code_ast, st.data.decl.value)
@@ -1992,22 +1992,22 @@ fn (c &Cat) check_decl_stmt(code_ast &ast.Ast, st ast.Stmt) {
 }
 
 fn (c &Cat) check_if_expr_branches(code_ast &ast.Ast, e ast.Expr) {
-	c.check_branch_ends_with_expr(code_ast, e.data.if_.body, e.pos)
-	for _, el in e.data.if_.elseif {
+	c.check_branch_ends_with_expr(code_ast, e.data.if.body, e.pos)
+	for _, el in e.data.if.elseif {
 		c.check_branch_ends_with_expr(code_ast, el.body, el.pos)
 	}
-	if e.data.if_.else_id != ast.c_nothing {
-		c.check_branch_ends_with_expr(code_ast, e.data.if_.else_id, e.pos)
+	if e.data.if.else_id != ast.c_nothing {
+		c.check_branch_ends_with_expr(code_ast, e.data.if.else_id, e.pos)
 	}
-	if block_ends_with_expr_stmt(code_ast, e.data.if_.body) {
+	if block_ends_with_expr_stmt(code_ast, e.data.if.body) {
 		return
 	}
-	for _, el in e.data.if_.elseif {
+	for _, el in e.data.if.elseif {
 		if block_ends_with_expr_stmt(code_ast, el.body) {
 			return
 		}
 	}
-	if block_ends_with_expr_stmt(code_ast, e.data.if_.else_id) {
+	if block_ends_with_expr_stmt(code_ast, e.data.if.else_id) {
 		return
 	}
 	code_ast.errors << w.make_error(.cat, '`if` expression must have at least one branch that produces a value',
@@ -2264,7 +2264,7 @@ fn (c &Cat) check_module_shadowing(code_ast &ast.Ast) {
 	for i := 1; i < code_ast.stmts.len; i++ {
 		stmt := code_ast.stmts[i]
 		if stmt.kind == .import_stmt {
-			alias_name := stmt.data.import_.alias_name
+			alias_name := stmt.data.import.alias_name
 			if alias_name !in imports {
 				imports[alias_name] = []int{@allocator: c.allocator}
 			}
@@ -2283,25 +2283,25 @@ fn (c &Cat) check_module_shadowing(code_ast &ast.Ast) {
 		match st.kind {
 			.decl {
 				val := code_ast.expr(st.data.decl.value)
-				if val.kind == .fn_expr && val.data.fn_.is_method {
+				if val.kind == .fn_expr && code_ast.fn_data(val).is_method {
 					continue
 				}
 				what := if val.kind == .fn_expr { 'function' } else { 'variable' }
 				c.check_module_ident_shadowing(code_ast, st.data.decl.ident, st.pos, what, own, imports)
 			}
 			.struct_decl {
-				what := if st.data.struct_decl.is_union { 'union' } else { 'struct' }
-				c.check_module_ident_shadowing(code_ast, st.data.struct_decl.ident, st.pos, what, own, imports)
+				what := if code_ast.struct_decl_data(st).is_union { 'union' } else { 'struct' }
+				c.check_module_ident_shadowing(code_ast, code_ast.struct_decl_data(st).ident, st.pos, what, own, imports)
 			}
 			.enum_decl {
-				c.check_module_ident_shadowing(code_ast, st.data.enum_decl.ident, st.pos, 'enum', own, imports)
+				c.check_module_ident_shadowing(code_ast, code_ast.enum_decl_data(st).ident, st.pos, 'enum', own, imports)
 			}
 			.alias_decl {
 				c.check_module_ident_shadowing(code_ast, st.data.alias_decl.ident, st.pos, 'alias', own, imports)
 			}
 			.for_stmt {
-				c.check_module_ident_shadowing(code_ast, st.data.for_.ident, st.pos, 'loop variable', own, imports)
-				c.check_module_ident_shadowing(code_ast, st.data.for_.key_ident, st.pos, 'loop variable', own, imports)
+				c.check_module_ident_shadowing(code_ast, st.data.for.ident, st.pos, 'loop variable', own, imports)
+				c.check_module_ident_shadowing(code_ast, st.data.for.key_ident, st.pos, 'loop variable', own, imports)
 			}
 			else {}
 		}
@@ -2309,8 +2309,8 @@ fn (c &Cat) check_module_shadowing(code_ast &ast.Ast) {
 	for i := 1; i < code_ast.exprs.len; i++ {
 		e := code_ast.exprs[i]
 		if e.kind == .fn_expr {
-			for j, param in e.data.fn_.params {
-				what := if e.data.fn_.is_method && j == 0 { 'receiver' } else { 'parameter' }
+			for j, param in code_ast.fn_data(e).params {
+				what := if code_ast.fn_data(e).is_method && j == 0 { 'receiver' } else { 'parameter' }
 				c.check_module_ident_shadowing(code_ast, param.ident, param.pos, what, own, imports)
 			}
 		}
@@ -2743,23 +2743,23 @@ fn (c &Cat) check_foreign_type_sizes(code_ast &ast.Ast) {
 		st := code_ast.stmts[i]
 		match st.kind {
 			.struct_decl {
-				if st.data.struct_decl.attributes.has(w.c_attr_foreign) {
+				if code_ast.struct_decl_data(st).attributes.has(w.c_attr_foreign) {
 					continue
 				}
-				key := st.data.struct_decl.scope_id
-				for _, field in st.data.struct_decl.struct_fields {
-					c.check_foreign_size_use(code_ast, field.tid, key, 'field `${field.ident}` of `${st.data.struct_decl.ident}`'@error, field.pos)
+				key := code_ast.struct_decl_data(st).scope_id
+				for _, field in code_ast.struct_decl_data(st).struct_fields {
+					c.check_foreign_size_use(code_ast, field.tid, key, 'field `${field.ident}` of `${code_ast.struct_decl_data(st).ident}`'@error, field.pos)
 				}
 			}
 			.decl {
 				value := code_ast.expr(st.data.decl.value)
 				if value.kind == .fn_expr {
 					key := st.data.decl.scope_id
-					for _, param in value.data.fn_.params {
+					for _, param in code_ast.fn_data(value).params {
 						c.check_foreign_size_use(code_ast, param.tid, key, 'parameter `${param.ident}` of `${st.data.decl.ident}`'@error, param.pos)
 					}
-					if value.data.fn_.return_tid > 0 {
-						c.check_foreign_size_use(code_ast, value.data.fn_.return_tid, key, 'return type of `${st.data.decl.ident}`'@error, value.pos)
+					if code_ast.fn_data(value).return_tid > 0 {
+						c.check_foreign_size_use(code_ast, code_ast.fn_data(value).return_tid, key, 'return type of `${st.data.decl.ident}`'@error, value.pos)
 					}
 				}
 			}
@@ -2811,7 +2811,7 @@ fn (c &Cat) foreign_type_without_size(code_ast &ast.Ast, t types.TypeId, key str
 	}
 	// NOTE: the host reads `types.Struct.is_foreign`, the port's `StructData` carries no such flag
 	decl := c.find_struct_decl(code_ast, base) or { return none }
-	if !decl.data.struct_decl.attributes.has(w.c_attr_foreign) {
+	if !decl.attributes.has(w.c_attr_foreign) {
 		return none
 	}
 	fqi := c.types_reg.fqi(base) or { return none }

@@ -233,19 +233,19 @@ fn (c &Cat) resolve_fixed_array_sizes(code_ast &ast.Ast, types_only bool) {
 			}
 		} else if e.kind == .fn_expr {
 			// NOTE: port: the params are patched in place (the node owns the array)
-			for j := 0; j < e.data.fn_.params.len; j++ {
-				prm := e.data.fn_.params[j]
+			for j := 0; j < code_ast.fn_data(e).params.len; j++ {
+				prm := code_ast.fn_data(e).params[j]
 				rt := c.resolve_fixed_array_sizes_in_type(code_ast, prm.tid, key)
 				if rt != prm.tid {
 					prm.tid = rt
-					e.data.fn_.params[j] = prm
+					code_ast.fn_data(e).params[j] = prm
 				}
 			}
-			if e.data.fn_.return_tid > 0 {
-				rr := c.resolve_fixed_array_sizes_in_type(code_ast, e.data.fn_.return_tid, key)
-				if rr != e.data.fn_.return_tid {
+			if code_ast.fn_data(e).return_tid > 0 {
+				rr := c.resolve_fixed_array_sizes_in_type(code_ast, code_ast.fn_data(e).return_tid, key)
+				if rr != code_ast.fn_data(e).return_tid {
 					patched := code_ast.exprs[i]
-					patched.data.fn_.return_tid = rr
+					code_ast.fn_data(patched).return_tid = rr
 					code_ast.set_expr(i, patched)
 				}
 			}
@@ -280,12 +280,12 @@ fn (c &Cat) resolve_fixed_array_sizes(code_ast &ast.Ast, types_only bool) {
 			}
 		} else if st.kind == .struct_decl {
 			// NOTE: port: the fields are patched in place (the node owns the array)
-			for j := 0; j < st.data.struct_decl.struct_fields.len; j++ {
-				f := st.data.struct_decl.struct_fields[j]
+			for j := 0; j < code_ast.struct_decl_data(st).struct_fields.len; j++ {
+				f := code_ast.struct_decl_data(st).struct_fields[j]
 				rf := c.resolve_fixed_array_sizes_in_type(code_ast, f.tid, key)
 				if rf != f.tid {
 					f.tid = rf
-					st.data.struct_decl.struct_fields[j] = f
+					code_ast.struct_decl_data(st).struct_fields[j] = f
 				}
 			}
 		} else if st.kind == .alias_decl {
@@ -512,7 +512,7 @@ fn (c &Cat) check_fixed_array_lengths(code_ast &ast.Ast) {
 				c.error_fixed_array_len(code_ast, st.pos, len_expr, reported)
 			}
 		} else if st.kind == .struct_decl {
-			for _, field in st.data.struct_decl.struct_fields {
+			for _, field in code_ast.struct_decl_data(st).struct_fields {
 				if len_expr := c.unresolved_fixed_len_expr(field.tid) {
 					c.error_fixed_array_len(code_ast, field.pos, len_expr, reported)
 				}

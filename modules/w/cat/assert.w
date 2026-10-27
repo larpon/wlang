@@ -124,12 +124,12 @@ fn (c &Cat) rewrite_assert(code_ast &ast.Ast, stmt_id ast.StmtId, config Rewrite
 				kind: .string_inter
 				pos:  pos
 				data: ast.ExprData{
-					sinter: ast.StringInterData{
+					sinter: code_ast.add_sinter_data(ast.StringInterData{
 						scope_id: scope_id
 						strs:     strs
 						exprs:    exprs
 						fmts:     fmts
-					}
+					})
 				}
 			})
 		}
@@ -188,7 +188,7 @@ fn (c &Cat) rewrite_assert(code_ast &ast.Ast, stmt_id ast.StmtId, config Rewrite
 		kind: .if_expr
 		pos:  pos
 		data: ast.ExprData{
-			if_: ast.IfExprData{
+			if: ast.IfExprData{
 				cond: ast_not(code_ast, group, pos)
 				body: code_ast.make_stmt(ast.Stmt{
 					kind: .block

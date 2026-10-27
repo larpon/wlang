@@ -165,7 +165,7 @@ fn (c &Cat) collect_struct_keys(code_ast &ast.Ast, body []ast.StmtId, struct_key
 	for _, sid in body {
 		st := code_ast.stmt(sid)
 		if st.kind == .struct_decl {
-			struct_keys[c.facts.intern('${st.data.struct_decl.scope_id}.${st.data.struct_decl.ident}'@(c.allocator))] = true
+			struct_keys[c.facts.intern('${code_ast.struct_decl_data(st).scope_id}.${code_ast.struct_decl_data(st).ident}'@(c.allocator))] = true
 		}
 	}
 }
@@ -185,7 +185,7 @@ fn (c &Cat) prune_structs(code_ast &ast.Ast, body []ast.StmtId, struct_keys #[st
 	for _, sid in body {
 		st := code_ast.stmt(sid)
 		if st.kind == .struct_decl {
-			k := c.facts.intern('${st.data.struct_decl.scope_id}.${st.data.struct_decl.ident}'@(c.allocator))
+			k := c.facts.intern('${code_ast.struct_decl_data(st).scope_id}.${code_ast.struct_decl_data(st).ident}'@(c.allocator))
 			if k in struct_keys && k !in referenced {
 				struct_keys.delete(k)
 				continue
@@ -260,17 +260,17 @@ fn (c &Cat) collect_type_refs_stmt(code_ast &ast.Ast, id ast.StmtId, key string,
 			}
 			value := code_ast.expr(st.data.decl.value)
 			if value.kind == .fn_expr {
-				for _, p in value.data.fn_.params {
+				for _, p in code_ast.fn_data(value).params {
 					c.add_type_ref(p.tid, key, referenced)
 				}
-				c.add_type_ref(value.data.fn_.return_tid, key, referenced)
-				c.collect_type_refs_stmt(code_ast, value.data.fn_.body, key, referenced)
+				c.add_type_ref(code_ast.fn_data(value).return_tid, key, referenced)
+				c.collect_type_refs_stmt(code_ast, code_ast.fn_data(value).body, key, referenced)
 			} else {
 				c.collect_type_refs_expr(code_ast, st.data.decl.value, key, referenced)
 			}
 		}
 		.struct_decl {
-			for _, f in st.data.struct_decl.struct_fields {
+			for _, f in code_ast.struct_decl_data(st).struct_fields {
 				c.add_type_ref(f.tid, key, referenced)
 				c.collect_type_refs_expr(code_ast, f.default_id, key, referenced)
 			}
@@ -290,13 +290,13 @@ fn (c &Cat) collect_type_refs_stmt(code_ast &ast.Ast, id ast.StmtId, key string,
 			c.collect_type_refs_expr(code_ast, st.data.print.expr, key, referenced)
 		}
 		.for_stmt {
-			c.collect_type_refs_stmt(code_ast, st.data.for_.init, key, referenced)
-			c.collect_type_refs_expr(code_ast, st.data.for_.cond, key, referenced)
-			c.collect_type_refs_expr(code_ast, st.data.for_.incr, key, referenced)
-			c.collect_type_refs_stmt(code_ast, st.data.for_.stmt_body, key, referenced)
+			c.collect_type_refs_stmt(code_ast, st.data.for.init, key, referenced)
+			c.collect_type_refs_expr(code_ast, st.data.for.cond, key, referenced)
+			c.collect_type_refs_expr(code_ast, st.data.for.incr, key, referenced)
+			c.collect_type_refs_stmt(code_ast, st.data.for.stmt_body, key, referenced)
 		}
 		.context_push, .defer_stmt {
-			c.collect_type_refs_stmt(code_ast, st.data.defer_.stmt_body, key, referenced)
+			c.collect_type_refs_stmt(code_ast, st.data.defer.stmt_body, key, referenced)
 		}
 		else {}
 	}
@@ -365,14 +365,14 @@ fn (c &Cat) collect_type_refs_expr(code_ast &ast.Ast, id ast.ExprId, key string,
 			c.collect_type_refs_expr(code_ast, e.data.array_ini.len_id, key, referenced)
 		}
 		.if_expr {
-			c.collect_type_refs_expr(code_ast, e.data.if_.match_expr, key, referenced)
-			c.collect_type_refs_expr(code_ast, e.data.if_.cond, key, referenced)
-			c.collect_type_refs_stmt(code_ast, e.data.if_.body, key, referenced)
-			for _, elif in e.data.if_.elseif {
+			c.collect_type_refs_expr(code_ast, e.data.if.match_expr, key, referenced)
+			c.collect_type_refs_expr(code_ast, e.data.if.cond, key, referenced)
+			c.collect_type_refs_stmt(code_ast, e.data.if.body, key, referenced)
+			for _, elif in e.data.if.elseif {
 				c.collect_type_refs_expr(code_ast, elif.cond, key, referenced)
 				c.collect_type_refs_stmt(code_ast, elif.body, key, referenced)
 			}
-			c.collect_type_refs_stmt(code_ast, e.data.if_.else_id, key, referenced)
+			c.collect_type_refs_stmt(code_ast, e.data.if.else_id, key, referenced)
 		}
 		else {}
 	}
@@ -386,10 +386,10 @@ fn (c &Cat) prune_unreachable_decls(code_ast &ast.Ast, body []ast.StmtId) []ast.
 		if st.kind == .decl {
 			value := code_ast.expr(st.data.decl.value)
 			if value.kind == .fn_expr {
-				fn_scope_id := ast.fn_scope_id(c.types_reg, value)
+				fn_scope_id := ast.fn_scope_id(c.types_reg, code_ast.fn_data(value))
 				if fn_scope_id !in c.reachable {
-					if value.data.fn_.is_method {
-						c.facts.remove_unused_method(fn_scope_id, value.data.fn_.value)
+					if code_ast.fn_data(value).is_method {
+						c.facts.remove_unused_method(fn_scope_id, code_ast.fn_data(value).value)
 					}
 					code_ast.delete_stmt(stmt_id)
 					continue
@@ -416,7 +416,7 @@ fn (c &Cat) collect_fn_keys(code_ast &ast.Ast, body []ast.StmtId, keys #[string]
 		if st.kind == .decl {
 			value := code_ast.expr(st.data.decl.value)
 			if value.kind == .fn_expr {
-				keys[ast.fn_scope_id(c.types_reg, value)] = true
+				keys[ast.fn_scope_id(c.types_reg, code_ast.fn_data(value))] = true
 			}
 		}
 	}
@@ -564,25 +564,25 @@ fn (c &Cat) check_symbol_access(code_ast &ast.Ast) {
 				}
 				val := code_ast.expr(st.data.decl.value)
 				if val.kind == .fn_expr {
-					for i, p in val.data.fn_.params {
-						if val.data.fn_.is_method && i == 0 {
+					for i, p in code_ast.fn_data(val).params {
+						if code_ast.fn_data(val).is_method && i == 0 {
 							continue
 						}
 						c.check_symbol_access_leak_type(code_ast, mod_scope, p.tid, st.pos, st.data.decl.ident)
 					}
-					if val.data.fn_.return_tid > 0 {
-						c.check_symbol_access_leak_type(code_ast, mod_scope, val.data.fn_.return_tid, st.pos, st.data.decl.ident)
+					if code_ast.fn_data(val).return_tid > 0 {
+						c.check_symbol_access_leak_type(code_ast, mod_scope, code_ast.fn_data(val).return_tid, st.pos, st.data.decl.ident)
 					}
 				} else if !c.types_reg.is_unknown(st.data.decl.type_hint_tid) && st.data.decl.type_hint_tid > 0 {
 					c.check_symbol_access_leak_type(code_ast, mod_scope, st.data.decl.type_hint_tid, st.pos, st.data.decl.ident)
 				}
 			}
 			.struct_decl {
-				if !st.data.struct_decl.is_pub {
+				if !code_ast.struct_decl_data(st).is_pub {
 					continue
 				}
-				for _, field in st.data.struct_decl.struct_fields {
-					c.check_symbol_access_leak_type(code_ast, mod_scope, field.tid, st.pos, st.data.struct_decl.ident)
+				for _, field in code_ast.struct_decl_data(st).struct_fields {
+					c.check_symbol_access_leak_type(code_ast, mod_scope, field.tid, st.pos, code_ast.struct_decl_data(st).ident)
 				}
 			}
 			.alias_decl {
@@ -894,9 +894,9 @@ fn (c &Cat) record_call(code_ast &ast.Ast, id ast.ExprId, expr ast.Expr, contrib
 			c.record_call_member(code_ast, id, expr, callee, key, contrib)
 		}
 		.fn_expr {
-			r := c.facts.find_object(callee.data.fn_.value, key)
+			r := c.facts.find_object(code_ast.fn_data(callee).value, key)
 			if r.found() && c.facts.object_at(r.si, r.oi).kind == .fn_obj {
-				target := c.facts.intern('${c.facts.scopes[r.si].name}.${callee.data.fn_.value}'@(c.allocator))
+				target := c.facts.intern('${c.facts.scopes[r.si].name}.${code_ast.fn_data(callee).value}'@(c.allocator))
 				c.facts.set_access(code_ast.scope_id, id, facts.Access{
 					kind:            .fn_call
 					parent_scope_id: expr.data.call.scope_id
@@ -1297,22 +1297,22 @@ fn (c &Cat) scan_access_modifiers(module_ast &ast.Ast, stmt_id ast.StmtId, mod_s
 	match st.kind {
 		.decl {
 			val := module_ast.expr(st.data.decl.value)
-			if val.kind == .fn_expr && val.data.fn_.is_method {
+			if val.kind == .fn_expr && module_ast.fn_data(val).is_method {
 				return
 			}
 			// `$foreign` symbols are /should never be exported. They must be wrapped in a W function
 			c.mi_set_pub_decl(c.facts.intern('${mod_scope}.${st.data.decl.ident}'@(c.allocator)), st.data.decl.foreign_lib == '' && st.data.decl.is_pub)
 		}
 		.struct_decl {
-			c.mi_set_pub_decl(c.facts.intern('${mod_scope}.${st.data.struct_decl.ident}'@(c.allocator)), st.data.struct_decl.is_pub)
-			if st.data.struct_decl.attributes.has(w.c_attr_foreign) {
-				c.mi_set_alias_exposable(c.facts.intern('${mod_scope}.${st.data.struct_decl.ident}'@(c.allocator)))
+			c.mi_set_pub_decl(c.facts.intern('${mod_scope}.${module_ast.struct_decl_data(st).ident}'@(c.allocator)), module_ast.struct_decl_data(st).is_pub)
+			if module_ast.struct_decl_data(st).attributes.has(w.c_attr_foreign) {
+				c.mi_set_alias_exposable(c.facts.intern('${mod_scope}.${module_ast.struct_decl_data(st).ident}'@(c.allocator)))
 			}
 		}
 		.enum_decl {
-			c.mi_set_pub_decl(c.facts.intern('${mod_scope}.${st.data.enum_decl.ident}'@(c.allocator)), st.data.enum_decl.is_pub)
-			if st.data.enum_decl.attributes.has(w.c_attr_foreign) {
-				c.mi_set_alias_exposable(c.facts.intern('${mod_scope}.${st.data.enum_decl.ident}'@(c.allocator)))
+			c.mi_set_pub_decl(c.facts.intern('${mod_scope}.${module_ast.enum_decl_data(st).ident}'@(c.allocator)), module_ast.enum_decl_data(st).is_pub)
+			if module_ast.enum_decl_data(st).attributes.has(w.c_attr_foreign) {
+				c.mi_set_alias_exposable(c.facts.intern('${mod_scope}.${module_ast.enum_decl_data(st).ident}'@(c.allocator)))
 			}
 		}
 		.alias_decl {
@@ -1330,12 +1330,12 @@ fn (c &Cat) scan_access_modifiers(module_ast &ast.Ast, stmt_id ast.StmtId, mod_s
 				if body.kind == .expr_stmt {
 					e := module_ast.expr(body.data.es.expr)
 					if e.kind == .if_expr {
-						c.scan_access_modifiers(module_ast, e.data.if_.body, mod_scope)
-						for _, ei in e.data.if_.elseif {
+						c.scan_access_modifiers(module_ast, e.data.if.body, mod_scope)
+						for _, ei in e.data.if.elseif {
 							c.scan_access_modifiers(module_ast, ei.body, mod_scope)
 						}
-						if e.data.if_.else_id != ast.c_nothing {
-							c.scan_access_modifiers(module_ast, e.data.if_.else_id, mod_scope)
+						if e.data.if.else_id != ast.c_nothing {
+							c.scan_access_modifiers(module_ast, e.data.if.else_id, mod_scope)
 						}
 					}
 				}
@@ -1376,10 +1376,10 @@ fn (c &Cat) expr_scope_id(code_ast &ast.Ast, id ast.ExprId) ?string {
 		return e.data.call.scope_id
 	}
 	if e.kind == .string_inter {
-		if e.data.sinter.scope_id == '' {
+		if code_ast.sinter_data(e).scope_id == '' {
 			return none
 		}
-		return e.data.sinter.scope_id
+		return code_ast.sinter_data(e).scope_id
 	}
 	if e.kind == .infix || e.kind == .assign {
 		left := c.expr_scope_id(code_ast, e.data.infix.left) or { '' }

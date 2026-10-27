@@ -55,8 +55,8 @@ fn (c &Cat) collect_foreign_libs(code_ast &ast.Ast, body []ast.StmtId, used []Fo
 			continue
 		}
 		value := code_ast.expr(stmt.data.decl.value)
-		if value.kind == .fn_expr && value.data.fn_.foreign_lib != '' {
-			add_foreign_lib(used, value.data.fn_.foreign_lib, stmt.pos)
+		if value.kind == .fn_expr && code_ast.fn_data(value).foreign_lib != '' {
+			add_foreign_lib(used, code_ast.fn_data(value).foreign_lib, stmt.pos)
 		}
 	}
 }
