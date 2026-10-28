@@ -469,7 +469,12 @@ fn (g &Gen) emit_fn(fe ast.Expr) {
 			sig = g.fnptr_type(rtr, '${cname}(${pstr})'@(al))
 		}
 	}
+	if f.attributes.has(w.c_attr_noreturn) {
+		sig = '${c_noreturn} ${sig}'@(al)
+	}
 	g.protos.writeln('${sig};')
+	// NOTE: `inline` only on the definition (C99 6.7.4)
+	def_prefix := if f.attributes.has(w.c_attr_inline) { '${c_kw_inline} ' } else { '' }
 
 	// Use `argc`/`argv` if no `@d.__w_args` is defined
 	if key == '${w.c_global_ident}.${w.c_arguments_fn_ident}' && f.params.len == 1
@@ -522,11 +527,11 @@ fn (g &Gen) emit_fn(fe ast.Expr) {
 		ctx_param := '${c_ty_context}* ${c_ctx_var}'@(al)
 		in_param := '${c_ty_context}* ${c_ctx_in_var}'@(al)
 		def_sig := sig.replace(ctx_param, in_param, al)
-		g.fns.writeln('${def_sig} {')
+		g.fns.writeln('${def_prefix}${def_sig} {')
 		g.fns.writeln('\t${c_ty_context} ${c_ctx_own_var} = *${c_ctx_in_var};')
 		g.fns.writeln('\t${c_ty_context}* ${c_ctx_var} = &${c_ctx_own_var};')
 	} else {
-		g.fns.writeln('${sig} {')
+		g.fns.writeln('${def_prefix}${sig} {')
 	}
 	g.fns.writeln('\t(void)${c_ctx_var};')
 	g.fns.write_bytes(body_b)

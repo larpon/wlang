@@ -1,0 +1,4 @@
+error_noreturn_return_stmt.w:4:3: error: `@[noreturn]` functions cannot use `return` statements
+  if msg == '' {
+    return
+    ~~~~~~

@@ -13,6 +13,7 @@ pub struct Checker {
 	loop_labels           []string
 	current_fn_return_tid types.TypeId
 	current_fn_scope_id   string
+	is_in_noreturn_fn     bool // `@[noreturn]` fn body
 	// Node IDs "touched" (visited) during checks. NOTE: may contain duplicates!
 	touched_exprs         []int
 	touched_stmts         []int

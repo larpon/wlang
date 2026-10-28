@@ -1,0 +1,4 @@
+error_noreturn_return_type.w:2:1: error: `@[noreturn]` functions cannot have a return type
+@[noreturn]
+fn stop(msg string) int {
+~~

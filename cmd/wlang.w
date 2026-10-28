@@ -768,16 +768,7 @@ fn build_to_output(input w.Input, config OutputConfig) ! {
 			res.free(al)
 		}
 		os.write_file(out, res.source, al)!
-		flags := res.cflags.clone(al)
-		for _, f in config.cflags {
-			flags << f
-		}
-		for _, f in res.ldflags {
-			flags << f
-		}
-		for _, f in config.ldflags {
-			flags << f
-		}
+		flags := res.cc_flags(config.cflags, config.ldflags, config.defines[w.c_target_os_define] or { '' }, al)
 		if flags.len > 0 {
 			eprintln('note: compiling ${out} needs: ${flags.join(' ', al)}')
 		}

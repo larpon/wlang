@@ -73,6 +73,7 @@ should be fixed in `fmt`.
 
 ## Next up TODO
 
+* Add a way to list `### Function attributes` (add note to in DOCS.md) that W supports, destinct between known/user provided in that list
 * fix formatting of `cmd_wlang_defines_test.w` (long struct cases)
 * verify that `w_flags: ...` works in `ffi_libc_typedef_struct_ptr_arg_linux_test.w` ...
 * add `wlang.w` option to view all `-d` that a program has (maybe categorized if some are in builtin / modules etc.??)

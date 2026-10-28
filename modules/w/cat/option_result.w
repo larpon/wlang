@@ -324,7 +324,7 @@ fn (c &Cat) call_passes_option_result(code_ast &ast.Ast, call ast.Expr, ret_type
 	return c.types_reg.kind_of(ret_type) == c.types_reg.kind_of(ort)
 }
 
-// is_no_return_call returns `true` when `e` is a call to `panic(...)` or `exit(...)`.
+// is_no_return_call returns `true` if `e` calls a `@[noreturn]` fn, like `panic(...)` or `exit(...)`.
 fn (c &Cat) is_no_return_call(code_ast &ast.Ast, e ast.Expr) bool {
 	if e.kind != .call {
 		return false
@@ -333,7 +333,15 @@ fn (c &Cat) is_no_return_call(code_ast &ast.Ast, e ast.Expr) bool {
 	if callee.kind != .ident {
 		return false
 	}
-	return callee.data.ident.value == 'panic' || callee.data.ident.value == 'exit'
+	r := c.facts.find_object(callee.data.ident.value, e.data.call.scope_id)
+	if !r.found() {
+		return false
+	}
+	obj := c.facts.object_at(r.si, r.oi)
+	if obj.kind != .fn_obj {
+		return false
+	}
+	return c.types_reg.get(obj.tid).data.fnt.is_noreturn
 }
 
 // check_option_result checks that every option/result return value is handled.

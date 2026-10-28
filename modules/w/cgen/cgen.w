@@ -280,6 +280,7 @@ fn (g &Gen) run() CResult {
 	g.prologue.writeln('#include <stdlib.h>')
 	g.prologue.writeln('#include <string.h>')
 	g.prologue.writeln('#define W_STR(s, n) ((w_string){ .str = (uint8_t*)(s), .len = (n) })') // W string literal
+	g.prologue.writeln(c_noreturn_c)
 	if g.facts.env.has_define(w.c_backtrace_define) {
 		g.prologue.writeln(c_print_backtrace_c)
 	}
@@ -699,17 +700,13 @@ fn (g &Gen) collect_flags() CollectFlagsRetRes {
 		text := f.text.trim_space(al)
 		match f.kind {
 			.cflag {
-				for _, part in text.split(' ', al) {
-					if part.trim_space(al) != '' {
-						cflags << part
-					}
+				if text != '' && text !in cflags {
+					cflags << text
 				}
 			}
 			.ldflag {
-				for _, part in text.split(' ', al) {
-					if part.trim_space(al) != '' {
-						ldflags << part
-					}
+				if text != '' && text !in ldflags {
+					ldflags << text
 				}
 			}
 			.line {

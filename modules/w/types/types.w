@@ -270,6 +270,7 @@ pub struct FnData {
 	return_type TypeId // 0 = none ("void")
 	// NOTE: port: W has no option fields, the host's `FnType.foreign ?Foreign`, `foreign.type == 0` = none
 	foreign     Foreign
+	is_noreturn bool // `@[noreturn]`
 }
 
 // FFIData is the data of an ffi_lib.
@@ -569,7 +570,7 @@ pub fn (ts &Types) add_fn(params []ParamRec, return_type TypeId, refs int) TypeI
 	})
 }
 
-// add_fn_like registers `fn (params) rt` like fn type `like` (its `foreign`) and returns its TypeId.
+// add_fn_like registers `fn (params) rt` like fn type `like` (its `foreign`, `is_noreturn`) and returns its TypeId.
 // NOTE: port: the host's `FnType{...t, params: .., return_type: ..}`
 pub fn (ts &Types) add_fn_like(like TypeId, params []ParamRec, return_type TypeId, refs int) TypeId {
 	return ts.add(TypeRec{
@@ -580,6 +581,7 @@ pub fn (ts &Types) add_fn_like(like TypeId, params []ParamRec, return_type TypeI
 				params:      params
 				return_type: return_type
 				foreign:     ts.get(like).data.fnt.foreign
+				is_noreturn: ts.get(like).data.fnt.is_noreturn
 			}
 		}
 	})

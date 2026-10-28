@@ -263,6 +263,28 @@ scaled(1, 2, 3, base: 100, mult: 2) // xs = [1, 2, 3], opts = {100, 2} -> 112
 scaled(1, 2, 3)                     // opts uses defaults {0, 1}       -> 6
 ```
 
+### Function attributes
+
+W supports attributes above function and method definitions.
+
+For example, `@[noreturn]` marks a function that never returns (like `panic` or `exit`).
+It has no return type and no `return` statements:
+
+```w
+@[noreturn]
+fn fail(msg string) {
+  eprintln(msg)
+  exit(1)
+}
+
+fn find(xs []int, x int) !int {
+  for i, v in xs { if v == x { return i } }
+  return error('not found')
+}
+
+at := find([1, 2, 3], 2) or { fail('no 2') }
+```
+
 ## Variables
 
 W has two simple declaration forms:

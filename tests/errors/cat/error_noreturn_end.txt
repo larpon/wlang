@@ -1,0 +1,4 @@
+error_noreturn_end.w:3:2: error: `@[noreturn]` functions must end with a call of another `@[noreturn]` function or with an empty `for {}` loop
+fn stop(msg string) {
+  println(msg)
+  ~~~~~~~

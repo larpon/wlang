@@ -10,6 +10,7 @@ $c libc {
 
 fn sleep(seconds u32) u32 $foreign libc
 
+@[noreturn]
 fn exit(status int) $foreign libc
 
 // w_print_backtrace prints the call stack to stderr, `cgen` emits it and the VM serves it (`-backtrace` only).
@@ -134,6 +135,7 @@ pub fn eprintln(s string) {
 	write(2, nl.str, usize(1))
 }
 
+@[noreturn]
 pub fn panic(msg string) {
 	eprintln('--- W panic ---')
 	eprintln(msg)

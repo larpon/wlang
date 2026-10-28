@@ -277,6 +277,8 @@ pub c_attr_typedef :: 'typedef' // `@[typedef]` attribute on C interop type decl
 pub c_attr_shadow :: 'shadow' // `@[shadow]` allows an `alias` method to shadow the aliased type's method
 pub c_attr_size :: 'size' // `@[size: <bytes>]` C size of a `@[foreign]` struct/union
 pub c_attr_align :: 'align' // `@[align: <bytes>]` C alignment of a `@[foreign]` struct/union
+pub c_attr_noreturn :: 'noreturn' // `@[noreturn]` fn that never returns to its caller
+pub c_attr_inline :: 'inline' // `@[inline]` asks the C compiler to inline the fn
 pub c_attr_w_allocator_bootstrap :: 'w_allocator_bootstrap' // `@[w_allocator_bootstrap]` prevents heap allocations via `__heap_alloc`/`context.@allocator`
 
 pub c_mem_module :: 'mem' // `mem` module ident

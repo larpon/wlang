@@ -19,6 +19,19 @@ c_ty_f32 :: 'float'
 c_ty_f64 :: 'double'
 
 c_kw_struct :: 'struct'
+c_kw_inline :: 'inline'
+
+// c_noreturn is the C macro marking a `@[noreturn]` fn, defined by `c_noreturn_c`
+c_noreturn :: 'W_NORETURN'
+c_noreturn_c :: '#if defined(__STDC_VERSION__) && __STDC_VERSION__ >= 201112L
+#define W_NORETURN _Noreturn
+#elif defined(__GNUC__) || defined(__TINYC__)
+#define W_NORETURN __attribute__((noreturn))
+#elif defined(_MSC_VER)
+#define W_NORETURN __declspec(noreturn)
+#else
+#define W_NORETURN
+#endif'
 c_kw_union :: 'union'
 
 c_ty_string :: 'w_string'

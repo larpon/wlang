@@ -1961,6 +1961,7 @@ fn (c &Cat) register_fn_expr(code_ast &ast.Ast, st ast.Stmt, fe ast.Expr) ! {
 				params:      fn_params
 				return_type: resolved_return
 				foreign:     fn_foreign
+				is_noreturn: code_ast.fn_data(fe).attributes.has(w.c_attr_noreturn)
 			}
 		}
 	})

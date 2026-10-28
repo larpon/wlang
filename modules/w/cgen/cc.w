@@ -148,6 +148,23 @@ pub fn cc_command(cc string, prod bool, al mem.Allocator) ![]string {
 	return error('no C compiler found (looked for tcc, cc)'@error)
 }
 
+// cc_flags returns the C compiler and linker flags of `r`.
+pub fn (r CResult) cc_flags(cflags []string, ldflags []string, target_os string, al mem.Allocator) []string {
+	out := []string{cap: r.cflags.len + cflags.len + r.ldflags.len + ldflags.len, @allocator: al}
+	for _, group in [4][]string{r.cflags, cflags, r.ldflags, ldflags} {
+		for _, f in group {
+			// Windows C runtime is always linked, no `libc` to link
+			if target_os == w.c_os_windows && f == '-lc' {
+				continue
+			}
+			if f !in out {
+				out << f
+			}
+		}
+	}
+	return out
+}
+
 // build writes the C source of `res` to a work directory, compiles it and returns the path to the binary.
 pub fn build(res CResult, config BuildConfig) !string {
 	al := config.allocator
@@ -190,20 +207,7 @@ pub fn build(res CResult, config BuildConfig) !string {
 	if res.backtrace {
 		cmd << if cc_family == .tcc { '-bt' } else { '-rdynamic' }
 	}
-	for _, f in res.cflags {
-		cmd << f
-	}
-	for _, f in config.cflags {
-		cmd << f
-	}
-	for _, f in res.ldflags {
-		// Windows C runtime is always linked, no `libc` to link
-		if target_os == w.c_os_windows && f == '-lc' {
-			continue
-		}
-		cmd << f
-	}
-	for _, f in config.ldflags {
+	for _, f in res.cc_flags(config.cflags, config.ldflags, target_os, al) {
 		cmd << f
 	}
 	cmd_b := strings.new_builder(256, al)

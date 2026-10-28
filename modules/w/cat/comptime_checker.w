@@ -39,10 +39,13 @@ fn (c &Cat) check_comptime_stmt(code_ast &ast.Ast, st ast.Stmt) {
 					return
 				}
 				c.check_primitive_receiver(code_ast, val)
+				c.check_noreturn_fn(code_ast, val)
 				saved := c.checker_state.current_fn_return_tid
 				// NOTE: port: the scope the return value infers from (the host infers from the tree's scope)
 				saved_scope := c.checker_state.current_fn_scope_id
 				saved_inside_defer := c.checker_state.inside_defer
+				saved_is_in_noreturn_fn := c.checker_state.is_in_noreturn_fn
+				c.checker_state.is_in_noreturn_fn = code_ast.fn_data(val).attributes.has(w.c_attr_noreturn)
 				c.checker_state.current_fn_return_tid = code_ast.fn_data(val).return_tid
 				c.checker_state.current_fn_scope_id = code_ast.fn_data(val).scope_id
 				c.checker_state.inside_defer = false
@@ -55,6 +58,7 @@ fn (c &Cat) check_comptime_stmt(code_ast &ast.Ast, st ast.Stmt) {
 				c.checker_state.current_fn_return_tid = saved
 				c.checker_state.current_fn_scope_id = saved_scope
 				c.checker_state.inside_defer = saved_inside_defer
+				c.checker_state.is_in_noreturn_fn = saved_is_in_noreturn_fn
 			} else if val.kind == .comptime_expr && val.data.ct.ct_ident == .if {
 				inner := code_ast.expr(val.data.ct.left)
 				if inner.kind == .if_expr {
@@ -102,6 +106,11 @@ fn (c &Cat) check_comptime_stmt(code_ast &ast.Ast, st ast.Stmt) {
 			c.check_comptime_expr(code_ast, code_ast.expr(st.data.es.expr))
 		}
 		.return_stmt {
+			if c.checker_state.is_in_noreturn_fn {
+				code_ast.errors << w.make_error(.cat, '`@[noreturn]` functions cannot use `return` statements',
+					pos: st.pos
+				)
+			}
 			c.check_return_stmt(code_ast, st)
 		}
 		.break_stmt {
@@ -239,6 +248,39 @@ fn (c &Cat) check_decl_case(code_ast &ast.Ast, st ast.Stmt) {
 	}
 	code_ast.errors << w.make_error(.cat, '${kind} `${st.data.decl.ident}` must use snake_case (e.g. `${st.data.decl.ident.camel_to_snake(c.allocator)}`)',
 		pos: st.pos
+	)
+}
+
+// check_noreturn_fn checks that a `@[noreturn]` fn `fe` has no return type.
+fn (c &Cat) check_noreturn_fn(code_ast &ast.Ast, fe ast.Expr) {
+	fd := code_ast.fn_data(fe)
+	if !fd.attributes.has(w.c_attr_noreturn) {
+		return
+	}
+	if fd.return_tid > 0 {
+		code_ast.errors << w.make_error(.cat, '`@[noreturn]` functions cannot have a return type',
+			pos: fe.pos
+		)
+	}
+	pos := fe.pos
+	body := code_ast.stmt(fd.body)
+	if body.kind == .block && body.data.block.body.len > 0 {
+		last := code_ast.stmt(body.data.block.body[body.data.block.body.len - 1])
+		if last.kind == .expr_stmt && c.is_no_return_call(code_ast, code_ast.expr(last.data.es.expr)) {
+			return
+		}
+		if last.kind == .for_stmt && last.data.for.style == .while {
+			cond := code_ast.expr(last.data.for.cond)
+			loop_body := code_ast.stmt(last.data.for.stmt_body)
+			if cond.kind == .basic_lit && cond.data.lit.value == 'true' && loop_body.kind == .block
+				&& loop_body.data.block.body.len == 0 {
+				return
+			}
+		}
+		pos = last.pos
+	}
+	code_ast.errors << w.make_error(.cat, '`@[noreturn]` functions must end with a call of another `@[noreturn]` function or with an empty `for {}` loop',
+		pos: pos
 	)
 }
 
