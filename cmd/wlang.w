@@ -24,12 +24,12 @@ version_info :: $run w_version_string()
 exit_code_cli_usage_error :: 64 // "Command-line usage error"
 
 fn w_version_string() string {
-	os.find_abs_path_of_executable('git') or { return 'wlang v${version} built with W' }
+	os.find_abs_path_of_executable('git') or { return 'wlang v${version}' }
 	res := os.execute('git -C "${@code.dir}" rev-parse --short HEAD')
 	if res.exit_code != 0 {
 		panic('`git rev-parse --short HEAD` failed with exit code ${res.exit_code}: ${res.output}')
 	}
-	return 'wlang v${version} ${res.output.trim_space()} built with W'
+	return 'wlang v${version} ${res.output.trim_space()}'
 }
 
 @[params]
