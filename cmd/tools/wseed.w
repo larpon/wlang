@@ -172,9 +172,6 @@ fn seed_commit(path string) !string {
 
 // check fails and exits if seed C sources in `dir` can not bootstrap the wlang compiler in it's current state.
 fn check(dir string) {
-	$if @os.windows {
-		fail('`-check` is not supported on Windows yet', 1)
-	}
 	out_flag := if dir == 'seed' { '' } else { ' -o ${dir}' }
 	refresh := 'refresh the seed C sources with `cmd/wlang run cmd/tools/${c_name}.w -all${out_flag}`'
 	seeds := []string{}
@@ -216,11 +213,32 @@ fn check(dir string) {
 	os.setenv('W_ROOT', os.getwd(), true)
 	tmp := os.join_path(os.w_tmp_dir(), '${c_name}_check_${os.getpid()}')
 	os.mkdir_all(tmp) or { fail(err.msg(), 1) }
-	w0 := os.join_path(tmp, 'w0')
-	w1 := os.join_path(tmp, 'w1')
-	w2 := os.join_path(tmp, 'w2')
-	w3 := os.join_path(tmp, 'w3')
-	check_run('cc -std=gnu11 -w ${host_seed} -o ${w0} -lffi -ldl', 'the seed C source does not compile', tmp)
+	dot_exe := $if @os.windows { '.exe' } $else { '' }
+	w0 := os.join_path(tmp, 'w0${dot_exe}')
+	w1 := os.join_path(tmp, 'w1${dot_exe}')
+	w2 := os.join_path(tmp, 'w2${dot_exe}')
+	w3 := os.join_path(tmp, 'w3${dot_exe}')
+
+	cc := $if @os.windows { os.getenv('CC') or { 'gcc' } } $else { 'cc' }
+	libffi := os.getenv('W_LIBFFI') or { 'libffi' }
+	cc_flags := $if @os.windows {
+		'-I${libffi} -L${libffi} -lffi -lkernel32 -Wl,--stack,67108864'
+	} $else {
+		'-lffi -ldl'
+	}
+	w_flags := $if @os.windows {
+		' -cc ${cc} -cflags -I${libffi} -ldflags "-L${libffi} -Wl,--stack,67108864"'
+	} $else {
+		''
+	}
+	$if @os.windows {
+		// compilers built in `tmp` load libffi at run time
+		os.cp(os.join_path(libffi, 'libffi-8.dll'), os.join_path(tmp, 'libffi-8.dll')) or {
+			os.rmdir_all(tmp) or {}
+			fail('can not copy `libffi-8.dll` from `${libffi}` (`W_LIBFFI`), run `make.bat` first: ${err.msg()}', 1)
+		}
+	}
+	check_run('${cc} -std=gnu11 -w ${host_seed} -o ${w0} ${cc_flags}', 'the seed C source does not compile', tmp)
 	// *all* seed C sources are currently generated from the same compiler (and commit) so `w0` *should* build current
 	// sources for *other* targets like they themselves would do - only with platform specifics (e.g. in `$if @os.windows {}`)
 	// that host / bootstrap can/does not compile
@@ -232,10 +250,10 @@ fn check(dir string) {
 		c_file := os.join_path(tmp, 'w1_${t.target_os}_${t.arch}.c')
 		check_run('${w0} -os ${t.target_os} -arch ${t.arch} -o ${c_file} cmd/wlang.w', 'seed C source compiler (W commit ${commit}) can not build current source for `-os ${t.target_os} -arch ${t.arch}`, ${refresh}', tmp)
 	}
-	check_run('${w0} -b c -o ${w1} cmd/wlang.w', 'the seed C source compiler (W commit ${commit}) can not build the current source, ${refresh}', tmp)
-	check_run('${w1} -b c -o ${w2} cmd/wlang.w', 'the compiler the seed C source compiler built (w1) can not build the current source, ${refresh}', tmp)
-	check_run('${w2} -b c -o ${w3} cmd/wlang.w', 'w2 can not build the current source', tmp)
-	if os.execute('cmp -s ${w2} ${w3}').exit_code != 0 {
+	check_run('${w0}${w_flags} -b c -o ${w1} cmd/wlang.w', 'the seed C source compiler (W commit ${commit}) can not build the current source, ${refresh}', tmp)
+	check_run('${w1}${w_flags} -b c -o ${w2} cmd/wlang.w', 'the compiler the seed C source compiler built (w1) can not build the current source, ${refresh}', tmp)
+	check_run('${w2}${w_flags} -b c -o ${w3} cmd/wlang.w', 'w2 can not build the current source', tmp)
+	if os.read_file(w2) or { '' } != os.read_file(w3) or { '' } {
 		os.rmdir_all(tmp) or {}
 		fail('w2 and w3 differ. Seed C source compiler (W commit ${commit}) is unable to compile W sources in their current state, ${refresh}', 1)
 	}
