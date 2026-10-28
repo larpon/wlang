@@ -186,7 +186,10 @@ pub fn build(res CResult, config BuildConfig) !string {
 	}
 	// NOTE: use PID to avoid any parallel access issues
 	pid := os.getpid()
-	c_path := os.join_path(work, '${config.base}_${pid}.c'@(al), al)
+	// NOTE: C file name ends up in the binary (e.g. a PE `.file` symbol) so we use PID in the directory name instead
+	pid_dir := os.join_path(work, '${pid}'@(al), al)
+	os.mkdir_all(pid_dir) or {}
+	c_path := os.join_path(pid_dir, '${config.base}.c'@(al), al)
 	bin_path := os.join_path(work, '${config.base}_${pid}${exe_ext}'@(al), al)
 	os.write_file(c_path, res.source, al)!
 	cmd := cc_command(config.cc, config.prod, al)!
@@ -204,6 +207,10 @@ pub fn build(res CResult, config BuildConfig) !string {
 			cmd << f
 		}
 		cmd << '-DNDEBUG'
+	}
+	if target_os == w.c_os_windows && cc_family == .gcc {
+		// NOTE: MinGW `ld` writes link timestamp into PE header - so to try and keep builds byte identical we disable them here
+		cmd << '-Wl,--no-insert-timestamp'
 	}
 	if res.backtrace {
 		cmd << if cc_family == .tcc { '-bt' } else { '-rdynamic' }
@@ -227,6 +234,7 @@ pub fn build(res CResult, config BuildConfig) !string {
 		return error('C compilation failed:\n${comp.output}\n--- command ---\n${cmd_s}'@error)
 	}
 	os.mv(c_path, os.join_path(work, '${config.base}.c'@(al), al), al) or {}
+	os.rmdir(pid_dir, al) or {}
 	if config.reuse {
 		// `mv` is atomic, so parallel builds of the same content shouyld be race safe...
 		os.mv(bin_path, final_bin, al) or { return final_bin }
