@@ -247,6 +247,8 @@ fn (c &Cat) check_stmt(code_ast &ast.Ast, stmt_id ast.StmtId) {
 		.for_stmt {
 			c.check_no_amp_init(code_ast, st.data.for.cond, true)
 			c.check_no_amp_init(code_ast, st.data.for.incr, true)
+			c.check_loop_var_shadowing(code_ast, st, st.data.for.ident)
+			c.check_loop_var_shadowing(code_ast, st, st.data.for.key_ident)
 			c.checker_state.lexical_push()
 			if st.data.for.ident != '' {
 				c.checker_state.lexical_add(st.data.for.ident)
@@ -1151,6 +1153,27 @@ fn (c &Cat) check_decl_shadowing(code_ast &ast.Ast, st ast.Stmt, val ast.Expr) {
 	if tr.found() && c.facts.object_at(tr.si, tr.oi).kind != .var_obj
 		&& !c.is_type_member_scope(c.facts.scopes[tr.si].name) {
 		code_ast.errors << w.make_error(.cat, 'shadowing of existing type `${st.data.decl.ident}`${c.declared_at(code_ast, st.data.decl.ident, c.facts.scopes[tr.si].name, st.pos)} is not allowed',
+			pos: st.pos
+		)
+	}
+}
+
+// check_loop_var_shadowing checks that the `for .. in` loop variable `ident` of `st` does not shadow an existing variable.
+fn (c &Cat) check_loop_var_shadowing(code_ast &ast.Ast, st ast.Stmt, ident string) {
+	if ident == '' || ident == w.c_ignore_ident || !c.checker_state.lexical_has(ident) {
+		return
+	}
+	body := code_ast.stmt(st.data.for.stmt_body)
+	if body.kind != .block {
+		return
+	}
+	scope := facts.parent_scope_id(body.data.block.scope_id)
+	if scope == '' {
+		return
+	}
+	r := c.facts.find_object(ident, scope)
+	if r.found() && c.facts.object_at(r.si, r.oi).kind == .var_obj {
+		code_ast.errors << w.make_error(.cat, 'shadowing of existing identifier `${ident}`${c.declared_at(code_ast, ident, c.facts.scopes[r.si].name, st.pos)} is not allowed',
 			pos: st.pos
 		)
 	}

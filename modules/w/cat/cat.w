@@ -947,15 +947,15 @@ fn (c &Cat) sort_top_level_orders(code_ast &ast.Ast) {
 	}
 	new_top_level := []ast.StmtId{cap: code_ast.body.len, @allocator: code_ast.allocator}
 	// `$import`/`$load`/`$code` keep modules and symbols that comptime `$run` _may_ depend on
-	j := 0
-	for j < code_ast.body.len {
-		tl_stmt := code_ast.stmt(code_ast.body[j])
+	body_idx := 0
+	for body_idx < code_ast.body.len {
+		tl_stmt := code_ast.stmt(code_ast.body[body_idx])
 		ct_ident :ast.CompileTimeIdent: if tl_stmt.kind == .comptime_stmt { tl_stmt.data.ct.ct_ident } else { .if }
 		if tl_stmt.kind == .comptime_stmt && (ct_ident == .import || ct_ident == .load || ct_ident == .code) {
-			new_top_level << code_ast.body[j]
-			code_ast.body.delete(j)
+			new_top_level << code_ast.body[body_idx]
+			code_ast.body.delete(body_idx)
 		} else {
-			j++
+			body_idx++
 		}
 	}
 	// Optimization: index declarations by `<scope_id>.<ident>` so each resolved dependency is a map get instead of a body scan

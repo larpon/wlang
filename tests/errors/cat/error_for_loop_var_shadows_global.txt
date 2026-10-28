@@ -1,0 +1,4 @@
+error_for_loop_var_shadows_global.w:5:2: error: shadowing of existing identifier `i` (declared in `error_for_loop_var_shadows_global.w:1:1`) is not allowed
+  n := 0
+  for i in 0..3 {
+  ~~~
