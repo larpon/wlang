@@ -426,8 +426,8 @@ fn obj_kind_name(kind facts.ObjKind) string {
 	return 'Type'
 }
 
-// check_comptime_if_branches checks the branches of a `$if` *expression*: each must end in an
-// anonymous fn expression if it ends in a fn at all, and all must produce compatible types.
+// check_comptime_if_branches checks the branches of a `$if` *expression*: each must end in an anonymous fn expression
+// if it ends in a fn at all. The branches may produce different types, the `$if` has the type of the branch it keeps.
 fn (c &Cat) check_comptime_if_branches(code_ast &ast.Ast, if_expr ast.Expr) {
 	c.check_if_else_body_end_stmt(code_ast, if_expr.data.if.body)
 	for _, ei in if_expr.data.if.elseif {
@@ -435,56 +435,6 @@ fn (c &Cat) check_comptime_if_branches(code_ast &ast.Ast, if_expr ast.Expr) {
 	}
 	if if_expr.data.if.else_id != ast.c_nothing {
 		c.check_if_else_body_end_stmt(code_ast, if_expr.data.if.else_id)
-	}
-
-	key := code_ast.scope_id
-	ref_type := c.comptime_branch_type(code_ast, key, if_expr.data.if.body)
-	if ref_type <= 0 {
-		for _, ei in if_expr.data.if.elseif {
-			ref_type = c.comptime_branch_type(code_ast, key, ei.body)
-			if ref_type > 0 {
-				break
-			}
-		}
-	}
-	if ref_type <= 0 && if_expr.data.if.else_id != ast.c_nothing {
-		ref_type = c.comptime_branch_type(code_ast, key, if_expr.data.if.else_id)
-	}
-	if ref_type <= 0 {
-		return
-	}
-	for _, ei in if_expr.data.if.elseif {
-		c.check_branch_is_compatible(code_ast, key, ref_type, ei.body, ei.pos)
-	}
-	if if_expr.data.if.else_id != ast.c_nothing {
-		c.check_branch_is_compatible(code_ast, key, ref_type, if_expr.data.if.else_id, pos_calc_else_keyword(code_ast, if_expr))
-	}
-}
-
-// pos_calc_else_keyword returns the position of the `($)else` keyword.
-fn pos_calc_else_keyword(code_ast &ast.Ast, if_expr ast.Expr) w.Pos {
-	prev_id := if if_expr.data.if.elseif.len > 0 {
-		if_expr.data.if.elseif[if_expr.data.if.elseif.len - 1].body
-	} else {
-		if_expr.data.if.body
-	}
-	prev_block := code_ast.stmt(prev_id)
-	else_block := code_ast.stmt(if_expr.data.if.else_id)
-	if prev_block.kind != .block || else_block.kind != .block {
-		return if_expr.pos
-	}
-	prev_end := prev_block.pos.index + prev_block.pos.len
-	gap_len := else_block.pos.index - prev_end
-	// on the same line as the else block's ??
-	if gap_len <= 0 || else_block.pos.col <= gap_len {
-		return else_block.pos
-	}
-	return w.Pos{
-		input_id: else_block.pos.input_id
-		index:    prev_end
-		len:      gap_len
-		col:      else_block.pos.col - gap_len
-		line:     else_block.pos.line
 	}
 }
 
@@ -514,44 +464,5 @@ fn (c &Cat) check_if_else_body_end_stmt(code_ast &ast.Ast, stmt_id ast.StmtId) {
 		details: w.Details{
 			text: 'Use `fn(...) ... { ... }` instead of the named declaration `fn ${code_ast.fn_data(value).value}(...) ... { ... }` as the last expression'
 		}
-	)
-}
-
-// comptime_branch_type returns the type a `$if` expression branch produces, `0` when it is not
-// known here.
-// NOTE: the port's own filter. This check runs before `resolve_types`, and where the host's
-// `infer_branch_result_type` answers `none` for a value it cannot type, the port's answers a
-// `Deferred` named after the expression - which would read as a branch type of its own
-// (`tests/common/compile_time_if_top_level_test.w` reported `mode_plus` against `untyped int`).
-fn (c &Cat) comptime_branch_type(code_ast &ast.Ast, key string, branch_id ast.StmtId) types.TypeId {
-	tid := c.infer.infer_branch_result_type(code_ast, key, branch_id) or { return 0 }
-	if tid <= 0 {
-		return 0
-	}
-	rec := c.types_reg.get(c.types_reg.with_refs(tid, 0))
-	if rec.kind == .deferred || rec.kind == .tref || rec.kind == .err || rec.kind == .poly_param {
-		return 0
-	}
-	return tid
-}
-
-// check_branch_is_compatible checks that branch `branch_stmt_id` produces a type `ref_type`
-// can be assigned to, or the other way around.
-fn (c &Cat) check_branch_is_compatible(code_ast &ast.Ast, key string, ref_type types.TypeId, branch_stmt_id ast.StmtId, pos w.Pos) {
-	other := c.comptime_branch_type(code_ast, key, branch_stmt_id)
-	if other <= 0 {
-		return
-	}
-	// NOTE: the identity check is the port's. The host compares by-value types, where an
-	// `untyped int` equals an `untyped int`; the port interns them and `can_be_assigned_to`
-	// answers `false` for an untyped *target* (`accepts_untyped` wants a concrete one)
-	if other == ref_type || c.types_reg.ident(other) == c.types_reg.ident(ref_type) {
-		return
-	}
-	if c.types_reg.can_be_assigned_to(other, ref_type) || c.types_reg.can_be_assigned_to(ref_type, other) {
-		return
-	}
-	code_ast.errors << w.make_error(.cat, '`\$if` expression branches produce incompatible types: inferred type branch is `${c.types_reg.ident(ref_type)}` but other branch is `${c.types_reg.ident(other)}`',
-		pos: pos
 	)
 }

@@ -290,20 +290,32 @@ pub fn (c &Infer) infer_type_of_expr(code_ast &ast.Ast, scope_id string, expr as
 			// `ti := $typeof(T)` contains a builtin `TypeInfo` value
 			return c.ts.add_tref(w.c_global_ident, w.c_typeinfo_ident, 0)
 		}
+		// NOTE: the type of a declaration from an `$if` expressions is decided from the surviving branch once comptime evalutation is done...
+		// ... however:
 		if expr.data.ct.ct_ident == .if {
-			// every branch of a `$if` expression yields the same type, so the first one that
-			// types answers for the chain
+			// ... before comptime evaluation an `$if` expression only has a type - if all branches are of the same type ...
 			inner := code_ast.expr(expr.data.ct.left)
 			if inner.kind == .if_expr {
-				if t := c.infer_branch_result_type(code_ast, scope_id, inner.data.if.body) {
-					return t
-				}
+				branches := []ast.StmtId{cap: inner.data.if.elseif.len + 2, @allocator: c.ts.allocator}
+				branches << inner.data.if.body
 				for _, ei in inner.data.if.elseif {
-					if t := c.infer_branch_result_type(code_ast, scope_id, ei.body) {
-						return t
+					branches << ei.body
+				}
+				if inner.data.if.else_id != ast.c_nothing {
+					branches << inner.data.if.else_id
+				}
+				t := types.TypeId(0)
+				for _, branch in branches {
+					bt := c.infer_branch_result_type(code_ast, scope_id, branch) or { continue }
+					if t == 0 {
+						t = bt
+					} else if c.ts.ident(bt) != c.ts.ident(t) {
+						branches.free()
+						return error('(${@code.file}:${@code.line}) `\$if` expression branches of different types'@error)
 					}
 				}
-				if t := c.infer_branch_result_type(code_ast, scope_id, inner.data.if.else_id) {
+				branches.free()
+				if t != 0 {
 					return t
 				}
 			}
