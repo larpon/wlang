@@ -34,6 +34,16 @@ struct SeedTarget {
 	arch      string
 }
 
+// seed_target returns the target of the seed C source file name `file` (`wlang_<os>_<arch>.c`).
+fn seed_target(file string) SeedTarget {
+	// NOTE: OS names can have `_` (`wasm32_emcc`) currently architecture names can/does not
+	name := file.trim_string_left('wlang_').trim_string_right('.c')
+	return SeedTarget{
+		target_os: name.all_before_last('_')
+		arch:      name.all_after_last('_')
+	}
+}
+
 @[noreturn]
 fn fail(msg string, code int) {
 	eprintln('${c_name}: ${msg}')
@@ -88,12 +98,7 @@ fn main() {
 		}
 		for _, file in os.ls(opt.out) or { fail(err.msg(), 1) } {
 			if file.starts_with('wlang_') && file.ends_with('.c') {
-				// NOTE: OS names can have `_` (`wasm32_emcc`) currently architecture names can/does not
-				name := file.trim_string_left('wlang_').trim_string_right('.c')
-				targets << SeedTarget{
-					target_os: name.all_before_last('_')
-					arch:      name.all_after_last('_')
-				}
+				targets << seed_target(file)
 			}
 		}
 		if targets.len == 0 {
@@ -216,6 +221,17 @@ fn check(dir string) {
 	w2 := os.join_path(tmp, 'w2')
 	w3 := os.join_path(tmp, 'w3')
 	check_run('cc -std=gnu11 -w ${host_seed} -o ${w0} -lffi -ldl', 'the seed C source does not compile', tmp)
+	// *all* seed C sources are currently generated from the same compiler (and commit) so `w0` *should* build current
+	// sources for *other* targets like they themselves would do - only with platform specifics (e.g. in `$if @os.windows {}`)
+	// that host / bootstrap can/does not compile
+	for _, file in seeds {
+		t := seed_target(file)
+		if t.target_os == os.user_os() && t.arch == target.host_arch() {
+			continue
+		}
+		c_file := os.join_path(tmp, 'w1_${t.target_os}_${t.arch}.c')
+		check_run('${w0} -os ${t.target_os} -arch ${t.arch} -o ${c_file} cmd/wlang.w', 'seed C source compiler (W commit ${commit}) can not build current source for `-os ${t.target_os} -arch ${t.arch}`, ${refresh}', tmp)
+	}
 	check_run('${w0} -b c -o ${w1} cmd/wlang.w', 'the seed C source compiler (W commit ${commit}) can not build the current source, ${refresh}', tmp)
 	check_run('${w1} -b c -o ${w2} cmd/wlang.w', 'the compiler the seed C source compiler built (w1) can not build the current source, ${refresh}', tmp)
 	check_run('${w2} -b c -o ${w3} cmd/wlang.w', 'w2 can not build the current source', tmp)
