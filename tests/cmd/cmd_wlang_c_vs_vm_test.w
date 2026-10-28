@@ -73,7 +73,8 @@ fn test_c_backend_matches_vm_on_suite() {
 		return
 	}
 	root := os.dir(@w.modules, a)
-	tmp := os.join_path(os.temp_dir(a), 'w_cmd_wlang_c_vs_vm_test', a)
+	// NOTE: PID to keep parallel runs separate, the outputs are kept if a program differs
+	tmp := os.join_path(os.w_tmp_dir(a), 'w_cmd_wlang_c_vs_vm_test_${os.getpid()}'@(a), a)
 	os.mkdir_all(tmp, allocator: a) or {}
 
 	files := []string{@allocator: a}
@@ -132,6 +133,9 @@ fn test_c_backend_matches_vm_on_suite() {
 		for _, f in failures {
 			eprintln(f)
 		}
+		eprintln('the VM and C outputs are in ${tmp}'@(a))
+	} else {
+		os.rmdir_all(tmp, a) or {}
 	}
 	assert failures.len == 0, '${failures.len} program(s) differ between VM and C (see above)'
 	// Keep the exclusion list complete every listed file must still exist in collected list
