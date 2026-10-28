@@ -1,24 +1,16 @@
-V ?= v
+CC ?= cc
+W_SEED_REPO ?= https://github.com/larpon/wlang-seed.git
 
-.PHONY: all prod clean bootstrap
+.PHONY: all seed wlang
 
-all:
-	$(V) -gc none cmd/wlang.v -o cmd/wlang
+all: seed wlang
 
-# NOTE: `-fno-strict-aliasing` is needed for never versions of gcc and clang for V `-prod` (implicit `-O3 -flto`)
-prod:
-	$(V) -gc none -prod -cflags "-fno-strict-aliasing" cmd/wlang.v -o cmd/wlang
+seed:
+	if [ -d seed/.git ] ; then git -C seed pull; else git clone $(W_SEED_REPO) seed; fi
 
-bootstrap:
-	$(V) -gc none    -o cmd/v0wlang cmd/wlang.v
-	cmd/v0wlang -b c -o cmd/w1wlang cmd/wlang.w
-	cmd/w1wlang -b c -o cmd/w2wlang cmd/wlang.w
-	cmd/w2wlang -b c -o cmd/w3wlang cmd/wlang.w
-	diff cmd/w2wlang cmd/w3wlang
-	rm cmd/v0wlang
-	rm cmd/w1wlang
-	rm cmd/w2wlang
-	mv cmd/w3wlang cmd/wlang
-
-clean:
-	rm -f cmd/wlang
+# bootstrap `cmd/wlang` from C seed (`cmd/tools/wseed.w` generates a new seed)
+wlang:
+	$(CC) -std=gnu11 -w -o cmd/w0wlang seed/wlang_linux_amd64.c -lffi -ldl
+	cmd/w0wlang -b c -o cmd/w1wlang cmd/wlang.w
+	cmd/w1wlang -b c -o cmd/wlang cmd/wlang.w
+	rm cmd/w0wlang cmd/w1wlang

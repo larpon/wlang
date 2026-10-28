@@ -55,10 +55,10 @@ Program code does not have this limitation.
 
 ## Running W programs
 
-First build the W tool from the V source:
+Build the W `wlang` compiler:
 
 ```bash
-v cmd/wlang.v -o cmd/wlang
+make
 ```
 
 Then:

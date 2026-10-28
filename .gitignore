@@ -3,3 +3,4 @@ cmd/wtest
 libSDL*.so*
 libSDL*.dll*
 *bytehound*
+seed/
