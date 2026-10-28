@@ -169,7 +169,7 @@ pub fn (r CResult) cc_flags(cflags []string, ldflags []string, target_os string,
 // build writes the C source of `res` to a work directory, compiles it and returns the path to the binary.
 pub fn build(res CResult, config BuildConfig) !string {
 	al := config.allocator
-	work := os.join_path(os.temp_dir(al), 'w-cgen', al)
+	work := os.join_path(os.w_tmp_dir(al), 'w-cgen', al)
 	os.mkdir_all(work) or {}
 
 	target_os := if config.target_os == '' { os.user_os() } else { config.target_os }

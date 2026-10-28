@@ -315,7 +315,7 @@ fn (c &Cat) comptime_exec_c(code_ast &ast.Ast, config ComptimeExecConfig) !Compt
 			code: c_comptime_c_unsupported
 		)
 	}
-	result_path := os.join_path(os.temp_dir(al), 'w-cgen', '${base}_${os.getpid()}.result'@(al), al)
+	result_path := os.join_path(os.w_tmp_dir(al), 'w-cgen', '${base}_${os.getpid()}.result'@(al), al)
 	defer {
 		os.rm(result_path, al) or {}
 	}
