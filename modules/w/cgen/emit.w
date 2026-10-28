@@ -771,6 +771,16 @@ fn (g &Gen) gen_decl_stmt(b &strings.Builder, st ast.Stmt) {
 	}
 }
 
+// is_exhaustive_enum_match returns `true` if `e` is a `match` on an enum *without* an `else` branch.
+fn (g &Gen) is_exhaustive_enum_match(e ast.Expr) bool {
+	if e.data.if.match_expr == ast.c_nothing || e.data.if.else_id != ast.c_nothing {
+		return false
+	}
+	ts := g.types_reg
+	t := ts.unwrap_alias(g.resolve_type(g.infer(e.data.if.match_expr)))
+	return !ts.is_ref(t) && ts.kind_of(t) == .enum_type
+}
+
 fn (g &Gen) gen_if(b &strings.Builder, e ast.Expr, assign_to string) {
 	// `if x := opt_or_result() { ... } else { ... }` (option/result unwrap).
 	if e.data.if.unwrap_ident != '' {
@@ -784,8 +794,11 @@ fn (g &Gen) gen_if(b &strings.Builder, e ast.Expr, assign_to string) {
 	g.gen_branch_body(b, e.data.if.body, assign_to)
 	g.indent--
 	nested := 0 // `} else {` levels opened for `else if` conditions with a prelude
-	for _, elif in e.data.if.elseif {
-		if elif.prelude.len > 0 {
+	is_enum_match := g.is_exhaustive_enum_match(e)
+	for i, elif in e.data.if.elseif {
+		if is_enum_match && i == e.data.if.elseif.len - 1 && elif.prelude.len == 0 {
+			g.line(b, '} else {')
+		} else if elif.prelude.len > 0 {
 			g.line(b, '} else {')
 			g.indent++
 			for _, sid in elif.prelude {
