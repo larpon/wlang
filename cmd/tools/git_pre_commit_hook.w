@@ -21,24 +21,7 @@ $import term
 // That can be used to commit some .w files that are not formatted, without removing
 // the hook.
 //
-// Files in `c_w_fmt_ignore_dir` are never formatted.
-
-// c_w_fmt_ignore_dir lists the repository directories whose `.w` files are not formatted on purpose, their expected
-// error output depends on the exact source (keep in sync with `tests/cmd/cmd_wlang_fmt_test.w`).
-c_w_fmt_ignore_dir :: [2]string{
-	'tests/cmd/wlang/errors',
-	'tests/errors',
-}
-
-// is_w_fmt_ignored returns `true` if the repository relative path `rel` is in one of `c_w_fmt_ignore_dir`.
-fn is_w_fmt_ignored(rel string) bool {
-	for _, ignore_dir in c_w_fmt_ignore_dir {
-		if rel.starts_with(ignore_dir) {
-			return true
-		}
-	}
-	return false
-}
+// A file starting with a `// w:fmt off` line (and no `// w:fmt on`) is left as is by `wlang fmt`.
 
 // wlang returns the W compiler formatting the files: `cmd/wlang` of the repository, else `wlang` in `PATH`.
 fn wlang() string {
@@ -54,18 +37,9 @@ fn main() {
 
 	all_changed_wfiles := changed.output.trim_space().split_into_lines()
 	wfiles := []string{}
-	ignored_wfiles := []string{}
 	for _, file in all_changed_wfiles {
-		if is_w_fmt_ignored(file) {
-			ignored_wfiles << file
-		} else {
+		if file != '' {
 			wfiles << file
-		}
-	}
-	if ignored_wfiles.len > 0 {
-		eprintln('>>> ${ignored_wfiles.len} .w files found, that *will NOT be* formatted (`c_w_fmt_ignore_dir`).')
-		for _, ifile in ignored_wfiles {
-			eprintln('     ${ifile}')
 		}
 	}
 	if changed.output == '' || wfiles.len == 0 {

@@ -838,6 +838,57 @@ fn (f &Fmt) trailing(line int) string {
 	return sb.clone(al)
 }
 
+// is_wfmt_off returns `true` if *first* line of `source` is `// w:fmt off` and no other `// w:fmt on` line(s) follows.
+// This is the current official way to mark a whole W source file as being ignored by `wlang fmt ...`.
+pub fn is_wfmt_off(source []u8) bool {
+	start := 0
+	is_first := true
+	for start <= source.len {
+		end := start
+		for end < source.len && source[end] != `\n` {
+			end++
+		}
+		line := source.slice_view(start, end)
+		if is_first {
+			if !is_wfmt_mark_line(line, c_wfmt_off) {
+				return false
+			}
+			is_first = false
+		} else if is_wfmt_mark_line(line, c_wfmt_on) {
+			return false
+		}
+		start = end + 1
+	}
+	return !is_first
+}
+
+fn is_wfmt_mark_line(line []u8, mark string) bool {
+	i := 0
+	for i < line.len && (line[i] == ` ` || line[i] == `\t`) {
+		i++
+	}
+	if i + 1 >= line.len || line[i] != `/` || line[i + 1] != `/` {
+		return false
+	}
+	i += 2
+	for i < line.len && (line[i] == ` ` || line[i] == `\t`) {
+		i++
+	}
+	end := line.len
+	for end > i && (line[end - 1] == ` ` || line[end - 1] == `\t` || line[end - 1] == `\r`) {
+		end--
+	}
+	if end - i != int(mark.len) {
+		return false
+	}
+	for j := 0; j < end - i; j++ {
+		if line[i + j] != mark.at(j) {
+			return false
+		}
+	}
+	return true
+}
+
 // format formats `code_ast`. `source` is the source code / buffer the AST was parsed from.
 // NOTE: port: the host's `Fmt.format` static fn, `ts` and `a` are the port's additions
 pub fn format(code_ast &Ast, ts &types.Types, source []u8, a mem.Allocator) string {

@@ -1016,6 +1016,9 @@ fn format_w_file(path string, al mem.Allocator) !string {
 	}
 	input_id := f.register_input(input)
 	input_u8 := input.to(.buffer_u8, al)!
+	if ast.is_wfmt_off(input_u8.buffer_u8) {
+		return input_u8.buffer_u8.bytestr(al)
+	}
 
 	// NOTE: port: the port's lexer drops comments and whitespace unless asked to keep them
 	l := lexer.make(input_id: input_id, buffer: input_u8.buffer_u8, keep_ignored: true, allocator: al)
