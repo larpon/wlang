@@ -11,6 +11,11 @@ $import w.target
 //
 // Generate a seed for the host from the repository root:
 //   cmd/wlang run cmd/tools/wseed.w
+// Regenerate every seed C source in `seed/` (all from the same commit):
+//   cmd/wlang run cmd/tools/wseed.w -all
+//
+// Check that seed C sources bootstrap current source (`tests/cmd/cmd_wseed_check_test.w`):
+//   cmd/wlang run cmd/tools/wseed.w -check
 c_name :: 'wseed'
 
 @[params]
@@ -19,6 +24,14 @@ struct Options {
 	target_os string @[long: os; xdoc: 'OS of seed C source, host OS if empty']
 	arch      string @[xdoc: 'architecture of seed C source, host architecture if empty']
 	out       string = 'seed' @[only: o; xdoc: 'existing directory to write `wlang_<os>_<arch>.c` to']
+	check     bool @[xdoc: 'check that the seed C sources in `-o` bootstrap the current source, exit 1 if refresh is needed']
+	all       bool @[xdoc: 'regenerate every seed C source (`wlang_<os>_<arch>.c`) in `-o` from the same `w2`']
+}
+
+// SeedTarget is the OS and architecture of a seed C source.
+struct SeedTarget {
+	target_os string
+	arch      string
 }
 
 @[noreturn]
@@ -38,7 +51,7 @@ fn print_usage() {
 	doc := flag.to_doc(Options{},
 		name:        c_name
 		style:       .w
-		description: 'Generate C seed (`<out>/wlang_<os>_<arch>.c`) of self-hosted W compiler'
+		description: 'Generate seed C source (`<out>/wlang_<os>_<arch>.c`) of self-hosted W compiler'
 	) or { '' }
 	println(doc)
 	println('Example (from W / `wlang` repository root):')
@@ -55,14 +68,43 @@ fn main() {
 		print_usage()
 		exit(0)
 	}
-	if !os.is_dir(opt.out) {
-		fail('output directory "${opt.out}" does not exist', 1)
-	}
 	if !os.is_file('cmd/wlang.w') {
 		fail('run from W repository root', 1)
 	}
-	target_os := if opt.target_os == '' { os.user_os() } else { opt.target_os }
-	arch := if opt.arch == '' { target.host_arch() } else { opt.arch }
+	if opt.check {
+		if !os.is_dir(opt.out) {
+			fail('`${opt.out}/` directory is missing, run `make`/`make.bat` and try this test again', 1)
+		}
+		check(opt.out)
+		exit(0)
+	}
+	if !os.is_dir(opt.out) {
+		fail('output directory "${opt.out}" does not exist', 1)
+	}
+	targets := []SeedTarget{}
+	if opt.all {
+		if opt.target_os != '' || opt.arch != '' {
+			fail('`-all` regenerates every seed C source in `${opt.out}/`, it can not be combined with `-os`/`-arch`', 64)
+		}
+		for _, file in os.ls(opt.out) or { fail(err.msg(), 1) } {
+			if file.starts_with('wlang_') && file.ends_with('.c') {
+				// NOTE: OS names can have `_` (`wasm32_emcc`) currently architecture names can/does not
+				name := file.trim_string_left('wlang_').trim_string_right('.c')
+				targets << SeedTarget{
+					target_os: name.all_before_last('_')
+					arch:      name.all_after_last('_')
+				}
+			}
+		}
+		if targets.len == 0 {
+			fail('no seed C source (`wlang_<os>_<arch>.c`) found in `${opt.out}/` to regenerate', 1)
+		}
+	} else {
+		targets << SeedTarget{
+			target_os: if opt.target_os == '' { os.user_os() } else { opt.target_os }
+			arch:      if opt.arch == '' { target.host_arch() } else { opt.arch }
+		}
+	}
 	status := os.execute('git status --porcelain --untracked-files=no')
 	if status.exit_code != 0 {
 		fail('`git status` failed:\n${status.output}', 1)
@@ -71,9 +113,7 @@ fn main() {
 		// seed source embeds `HEAD` commit
 		eprintln('${c_name}: warning: the seed is generated from source that has uncommitted changes:\n${status.output}')
 	}
-	seed := os.join_path(opt.out, 'wlang_${target_os}_${arch}.c')
-
-	// compiler running *this* program builds `w1`, `w1` builds `w2`, `w2` generate seed C source file
+	// compiler running *this* program builds `w1`, `w1` builds `w2`, `w2` generate seed C source file(s)
 	wlang := os.executable()
 	tmp := os.join_path(os.temp_dir(), '${c_name}_${os.getpid()}')
 	os.mkdir_all(tmp) or { fail(err.msg(), 1) }
@@ -81,20 +121,118 @@ fn main() {
 	w2 := os.join_path(tmp, 'w2')
 	run('${wlang} -b c -o ${w1} cmd/wlang.w')
 	run('${w1} -b c -o ${w2} cmd/wlang.w')
-	run('${w2} -os ${target_os} -arch ${arch} -o ${seed} cmd/wlang.w')
-	if target_os == os.user_os() && arch == target.host_arch() {
-		// the seed built by the C compiler must be able to generate itself again
-		s0 := os.join_path(tmp, 's0')
-		s0_c := os.join_path(tmp, 's0.c')
-		run('cc -std=gnu11 -w ${seed} -o ${s0} -lffi -ldl')
-		run('${s0} -os ${target_os} -arch ${arch} -o ${s0_c} cmd/wlang.w')
-		if os.read_file(seed) or { '' } != os.read_file(s0_c) or { '' } {
-			fail('seed C source compiler "${seed}" is unable to reproduce itself', 1)
+	for _, t in targets {
+		target_os := t.target_os
+		arch := t.arch
+		seed := os.join_path(opt.out, 'wlang_${target_os}_${arch}.c')
+		run('${w2} -os ${target_os} -arch ${arch} -o ${seed} cmd/wlang.w')
+		if target_os == os.user_os() && arch == target.host_arch() {
+			// seed built by the C compiler must be able to generate itself again
+			s0 := os.join_path(tmp, 's0')
+			s0_c := os.join_path(tmp, 's0.c')
+			run('cc -std=gnu11 -w ${seed} -o ${s0} -lffi -ldl')
+			run('${s0} -os ${target_os} -arch ${arch} -o ${s0_c} cmd/wlang.w')
+			if os.read_file(seed) or { '' } != os.read_file(s0_c) or { '' } {
+				fail('seed C source compiler "${seed}" is unable to reproduce itself', 1)
+			}
+			println('seed C source compiler reproduced itself successfully')
+		} else {
+			println('notice: seed C source is for another OS host/architecture. This is not checked')
 		}
-		println('seed C source compiler reproduced itself successfully')
-	} else {
-		println('notice: seed C source is for another OS host/architecture. This is not checked')
+		println('successfully wrote ${seed}')
 	}
 	os.rmdir_all(tmp) or {}
-	println('successfully wrote ${seed}')
+}
+
+// c_version_info_c_ident is C name of `version_info` (`cmd/wlang.w`) in a seed C source, it holds
+// `wlang v<version> <commit>`
+c_version_info_c_ident :: 'wg_g_main_version_info'
+
+// seed_commit returns W commit seed C source `path` was generated from.
+fn seed_commit(path string) !string {
+	src := os.read_file(path)!
+	// close to end of seed C source, e.g. `wg_g_main_version_info = W_STR("wlang v0.0.1 0bc2ba7f", 22);`
+	marker := '${c_version_info_c_ident} = W_STR("wlang v'
+	start := src.last_index(marker) or {
+		return error('`${path}` has no `${marker}`, refresh it or update `c_version_info_c_ident` if the C name changed')
+	}
+
+	// `<version> <commit>`, older seed C sources have a ` built with W` postfix
+	words := src.substr(start + int(marker.len), int(src.len)).all_before('"').split(' ')
+	if words.len < 2 || words[1] == '' {
+		return error('`${path}` embeds no W commit (`wlang -v` without a commit), refresh it from a git checkout')
+	}
+	return words[1]
+}
+
+// check fails and exits if seed C sources in `dir` can not bootstrap the wlang compiler in it's current state.
+fn check(dir string) {
+	$if @os.windows {
+		fail('`-check` is not supported on Windows yet', 1)
+	}
+	out_flag := if dir == 'seed' { '' } else { ' -o ${dir}' }
+	refresh := 'refresh the seed C sources with `cmd/wlang run cmd/tools/${c_name}.w -all${out_flag}`'
+	seeds := []string{}
+	for _, file in os.ls(dir) or { fail(err.msg(), 1) } {
+		if file.starts_with('wlang_') && file.ends_with('.c') {
+			seeds << file
+		}
+	}
+	if seeds.len == 0 {
+		fail('no seed C source (`wlang_<os>_<arch>.c`) found in `${dir}/`', 1)
+	}
+	seeds.sort()
+	commits := []string{}
+	for _, file in seeds {
+		commits << seed_commit(os.join_path(dir, file)) or { fail(err.msg(), 1) }
+	}
+	commit := commits[0]
+	for _, c in commits {
+		if c != commit {
+			lines := []string{}
+			for i, f in seeds {
+				lines << '  ${f}: ${commits[i]}'
+			}
+			fail('seed C sources are generated from different W commits, ${refresh}:\n${lines.join('\n')}', 1)
+		}
+	}
+	host_seed := os.join_path(dir, 'wlang_${os.user_os()}_${target.host_arch()}.c')
+	if !os.is_file(host_seed) {
+		fail('there is no seed C source for this host (`${host_seed}`). This check needs one to succeed', 1)
+	}
+	behind := os.execute('git rev-list --count ${commit}..HEAD')
+	if behind.exit_code == 0 {
+		println('seed C sources are generated from W commit ${commit}, ${behind.output.trim_space()} commit(s) behind HEAD')
+	} else {
+		println('seed C sources are generated from W commit ${commit}')
+	}
+
+	// W_ROOT lets compilers built in a temporary directory find modules of this checkout
+	os.setenv('W_ROOT', os.getwd(), true)
+	tmp := os.join_path(os.w_tmp_dir(), '${c_name}_check_${os.getpid()}')
+	os.mkdir_all(tmp) or { fail(err.msg(), 1) }
+	w0 := os.join_path(tmp, 'w0')
+	w1 := os.join_path(tmp, 'w1')
+	w2 := os.join_path(tmp, 'w2')
+	w3 := os.join_path(tmp, 'w3')
+	check_run('cc -std=gnu11 -w ${host_seed} -o ${w0} -lffi -ldl', 'the seed C source does not compile', tmp)
+	check_run('${w0} -b c -o ${w1} cmd/wlang.w', 'the seed C source compiler (W commit ${commit}) can not build the current source, ${refresh}', tmp)
+	check_run('${w1} -b c -o ${w2} cmd/wlang.w', 'the compiler the seed C source compiler built (w1) can not build the current source, ${refresh}', tmp)
+	check_run('${w2} -b c -o ${w3} cmd/wlang.w', 'w2 can not build the current source', tmp)
+	if os.execute('cmp -s ${w2} ${w3}').exit_code != 0 {
+		os.rmdir_all(tmp) or {}
+		fail('w2 and w3 differ. Seed C source compiler (W commit ${commit}) is unable to compile W sources in their current state, ${refresh}', 1)
+	}
+	os.rmdir_all(tmp) or {}
+	println('seed C sources bootstrap the current source: seed -> w0 -> w1 -> w2 -> w3, w2 == w3')
+}
+
+// check_run runs `cmd` and fails with `msg` and output of `cmd` if it fails. `tmp` is removed on failure.
+fn check_run(cmd string, msg string, tmp string) {
+	println('> ${cmd}')
+	res := os.execute(cmd)
+	if res.exit_code != 0 {
+		os.rmdir_all(tmp) or {}
+		fail('${msg}\n--- `${cmd}` (exit ${res.exit_code}) ---\n${res.output}', 1)
+	}
 }
