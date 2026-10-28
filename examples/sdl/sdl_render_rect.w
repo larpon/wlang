@@ -2,7 +2,7 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 
 // Opens an SDL3 window, renders a red rectangle, waits 2 seconds, then closes it.
-// Run: v run cmd/wlang.v examples/sdl_render_rect.w
+// Run: cmd/wlang run examples/sdl/sdl_render_rect.w
 // Requires libSDL3.so at project root.
 libsdl :: $library './libSDL3.so'
 
