@@ -22,6 +22,21 @@ fn test_seeds_bootstrap_current_source() {
 	assert res.exit_code == 0, res.output
 }
 
+// test_seed_repo_is_clean fails if `seed/` (`wlang-seed` checkout) is considered "dirty" (uncommitted changes, untracked files, unpushed commits etc.)
+fn test_seed_repo_is_clean() {
+	a := context.temp_allocator
+	root := os.dir(@w.modules, a)
+	seed_dir := os.join_path(root, 'seed', a)
+	assert os.is_dir(seed_dir, a), '`seed/` directory is missing, run `make`/`make.bat` and try this test again'
+	res := os.execute('git -C "${seed_dir}" status --porcelain --untracked-files=all'@(a), a)
+	assert res.exit_code == 0, '`git status` failed in `seed/`:\n${res.output}'
+	assert res.output == '', '`seed/` has uncommitted changes, commit and push them to `wlang-seed` or discard them:\n${res.output}'
+	// NOTE: compares with the last fetched upstream (`origin/master`), no network
+	ahead := os.execute('git -C "${seed_dir}" rev-list --count @{u}..HEAD'@(a), a)
+	assert ahead.exit_code == 0, '`seed/` has no upstream branch to compare with:\n${ahead.output}'
+	assert ahead.output.trim_space(a) == '0', '`seed/` has ${ahead.output.trim_space(a)} unpushed commit(s), push them to `wlang-seed`'
+}
+
 fn test_check_fails_for_seeds_of_different_commits() {
 	a := context.temp_allocator
 	// NOTE: PID to keep parallel runs separate
