@@ -205,7 +205,7 @@ fn usage(al mem.Allocator) string {
        wlang [flags] -o <output> <file.w>
        wlang [flags] -e <code> [program arguments]
        wlang [flags] test [test runner flags] <dirs or files>
-       wlang fmt [-w] <file.w | dir> ...
+       wlang fmt [-w | -verify] <file.w | dir> ...
        wlang [flags]  (REPL)
 
 Flags (also read from `W_FLAGS`, a repeated flag takes the last value):', flag_table(al), al)
@@ -949,23 +949,26 @@ fn run_repl(opt Options, al mem.Allocator) ! {
 	}
 }
 
-// fmt_cmd implements `wlang fmt [-w] <file.w | dir | . | ..> ...`.
+// fmt_cmd implements `wlang fmt [-w | -verify] <file.w | dir | . | ..> ...`.
 fn fmt_cmd(args []string, al mem.Allocator) ! {
 	// NOTE: port: V's `write`, a W local can not shadow the builtin `write` fn
 	in_place := false
+	is_verify := false // exit(1) if input(s) is not formatted
 	paths := []string{@allocator: al}
 	for _, arg in args {
 		if arg == '-w' {
 			in_place = true
+		} else if arg == '-verify' {
+			is_verify = true
 		} else if arg == '-h' || arg == '-help' {
-			println('Usage: wlang fmt [-w] <file.w | dir | . | ..> ...')
+			println('Usage: wlang fmt [-w | -verify] <file.w | dir | . | ..> ...')
 			return
 		} else {
 			paths << arg
 		}
 	}
 	if paths.len == 0 {
-		return error('no input paths given. Usage: wlang fmt [-w] <file.w | dir | . | ..> ...')
+		return error('no input paths given. Usage: wlang fmt [-w | -verify] <file.w | dir | . | ..> ...')
 	}
 	files := []string{@allocator: al}
 	for _, path in paths {
@@ -982,14 +985,23 @@ fn fmt_cmd(args []string, al mem.Allocator) ! {
 	if files.len == 0 {
 		return error('no `.w` files found in the given path(s)')
 	}
+	not_formatted := 0
 	for _, file in files {
 		formatted := format_w_file(file, al)!
-		if in_place {
+		if is_verify {
+			if formatted != os.read_file(file, al)! {
+				println('${file} is not formatted')
+				not_formatted++
+			}
+		} else if in_place {
 			write_formatted(file, formatted, al)!
 			eprintln('formatted ${file}')
 		} else {
 			print(formatted)
 		}
+	}
+	if not_formatted > 0 {
+		exit(1)
 	}
 }
 
