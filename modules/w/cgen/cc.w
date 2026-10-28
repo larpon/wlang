@@ -148,13 +148,14 @@ pub fn cc_command(cc string, prod bool, al mem.Allocator) ![]string {
 	return error('no C compiler found (looked for tcc, cc)'@error)
 }
 
-// cc_flags returns the C compiler and linker flags of `r`.
+// cc_flags returns the C compiler and linker flags of `r` (empty `target_os` == host OS).
 pub fn (r CResult) cc_flags(cflags []string, ldflags []string, target_os string, al mem.Allocator) []string {
+	is_windows := if target_os == '' { os.user_os() == w.c_os_windows } else { target_os == w.c_os_windows }
 	out := []string{cap: r.cflags.len + cflags.len + r.ldflags.len + ldflags.len, @allocator: al}
 	for _, group in [4][]string{r.cflags, cflags, r.ldflags, ldflags} {
 		for _, f in group {
 			// Windows C runtime is always linked, no `libc` to link
-			if target_os == w.c_os_windows && f == '-lc' {
+			if is_windows && f == '-lc' {
 				continue
 			}
 			if f !in out {

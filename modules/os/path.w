@@ -1231,6 +1231,10 @@ pub fn is_executable(path string, a mem.Allocator) bool {
 	}
 }
 
+// TODO: fix this so `c_executable_suffixes :: $if ... { [4]string{...} $else { [1]string{...} }` works so `.len` can be used
+c_executable_suffixes :: [4]string{'', '.exe', '.bat', '.cmd'}
+c_executable_suffixes_len :: $if @os.windows { 4 } $else { 1 }
+
 // find_abs_path_of_executable searches the environment PATH for the absolute path of the given
 // executable name, the returned path is allocated via `a`.
 pub fn find_abs_path_of_executable(exe_name string, a mem.Allocator) !string {
@@ -1238,20 +1242,27 @@ pub fn find_abs_path_of_executable(exe_name string, a mem.Allocator) !string {
 	if exe_name == '' {
 		return error('expected non empty `exe_name`')
 	}
-	if exe_name.starts_with('/') {
+	if is_abs_path(exe_name) {
 		return real_path(exe_name, alloc)
 	}
 	path :: getenv('PATH', alloc) or { ''.clone(alloc) }
 	delim :: $if @os.windows { ';' } $else { ':' }
 	paths := path.split(delim, alloc)
 	res := ''
-	for _, p in paths {
-		found_abs_path :: join_path_single(p, exe_name, alloc)
-		if exists(found_abs_path, alloc) && is_executable(found_abs_path, alloc) {
-			res = found_abs_path
+	for si in 0..c_executable_suffixes_len {
+		exe := '${exe_name}${c_executable_suffixes[si]}'@(alloc)
+		for _, p in paths {
+			found_abs_path :: join_path_single(p, exe, alloc)
+			if exists(found_abs_path, alloc) && is_executable(found_abs_path, alloc) {
+				res = found_abs_path
+				break
+			}
+			alloc.free(found_abs_path.str)
+		}
+		alloc.free(exe.str)
+		if res != '' {
 			break
 		}
-		alloc.free(found_abs_path.str)
 	}
 	for _, p in paths {
 		alloc.free(p.str)
