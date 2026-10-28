@@ -16,8 +16,11 @@ default allocator (see [Memory management](#memory-management)).
 
 Files ending in `.w` is considered W source code.
 
-W is currently bootstrapped (and implemented) in V. Due to some unforeseen development hazards
-in V language, W currently needs a V compiler, bootstrapped from a specific commit.
+W is implemented in W.
+W is bootstrapped from a C source code seed file (see [wlang-seed](https://github.com/larpon/wlang-seed)).
+So to build the stage0/w0 compiler you'll need a working C (C99) compatible compiler and libffi.
+
+W was originally implemented in V (`git` tag `v-eol`).
 
 This document tries to describe the language as it works in this very moment. Some things may
 unfortunately get out of sync once in a while so please let the W developer team know if anything

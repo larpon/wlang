@@ -1,18 +1,10 @@
 # NOTES
 
-## V version
+## Bootstrapping
 
-V maintained for W at https://github.com/larpon/v
-V v0.5.0 553fc52ca5bbffec7233c729aa6753291ea42e67
-VC hash e5adb92bcbc80689d80644028beac92b282e669e
+W is self-hosted.
 
-V versions surrounding commit edd4a7129fa45c0bb5d5923b5b1a64cb5053ce46 was the time Alex (maintainer) started heavily
-breaking the V project with massive amounts of AI written code resulting in, among other things, spytheman leaving
-the project. Shortly after Leo stopped support for monitoring speed regressions (#fast / https://fast2.vlang.io/).
-Commits started to contain stray, left-over files (some binary), and the CI broke quite often.
-
-The changes also affected the W language test suite (in both speed and stability) for unknown reasons so for now we
-use V at this commit.
+Use `make` (or `make.bat` on Windows) to bootstrap from a C source seed file.
 
 ## Rewrite notes
 
@@ -36,28 +28,6 @@ Use `sumtype Type = Alias | u8 | &Type` for sum types?
 
 * Check + error for programs with only imports or loads (no actual statement)
 * Check + error for empty files (whitespace tokens/default ignored parser tokens)
-
-## Find a simple way to check for VM / C leaks
-
-NOTE: Only an issue with the V implementation
-
-W programs in `tests/leak` that leaked memory (at commit 13367881c061) when run with a `cmd/wlang` built with:
-* `v -gc none -o cmd/wlang_leak_check cmd/wlang.v`
-* `v -gc none -o cmd/wlang_leak_prod_check -prod cmd/wlang.v`
-
-And then observing memory stats with each W file process in `tests/leak/`, for example:
-* cmd/wlang_leak_check           run tests/leak/leak_sdl_gameplay.w
-* cmd/wlang_leak_check      -b c run tests/leak/leak_sdl_gameplay.w
-* cmd/wlang_leak_prod_check      run tests/leak/leak_sdl_gameplay.w
-* cmd/wlang_leak_prod_check -b c run tests/leak/leak_sdl_gameplay.w
-
-The problem is that the V implementation leaks when VM is compiling/executing etc. so it is hard
-to get exact measurements for the `run` only...
-Also note that it is only the VM `run` that leaks, while C backend has zero leaks - but it is not tested :(
-Last known good commit is 5bc1a756b204 (the goal is to keep master leak free via test suite)
-Last known bad commit is 13367881c061
-
-*sigh*
 
 ## Formatter
 
@@ -189,3 +159,29 @@ Go implementation https://github.com/smtucker/natpunch
 ## Bugs
 
 ... :)
+
+## History
+
+### V version (legacy implementation)
+
+W was implemented in V up until a self-hosted compiler replaced the V version.
+
+The original V implementation is kept as the `git` tag `v-eol` (`git checkout v-eol`).
+
+V maintained for W at https://github.com/larpon/v
+V v0.5.0 553fc52ca5bbffec7233c729aa6753291ea42e67
+VC hash e5adb92bcbc80689d80644028beac92b282e669e
+
+V versions surrounding commit edd4a7129fa45c0bb5d5923b5b1a64cb5053ce46 was the time Alex (maintainer) started heavily
+breaking the V project with massive amounts of AI written code resulting in, among other things, spytheman leaving
+the project. Shortly after Leo stopped support for monitoring speed regressions (#fast / https://fast2.vlang.io/).
+Commits started to contain stray, left-over files (some binary), and the CI broke quite often.
+
+The changes also affected the W language test suite (in both speed and stability) for unknown reasons so for now we
+use V at this commit.
+
+If V still works for you, you should be able to build the legacy W compiler with:
+
+```bash
+v -gc none -o cmd/v0wlang cmd/wlang.v
+```
