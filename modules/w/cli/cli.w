@@ -30,7 +30,6 @@ pub struct Parsed {
 
 @[params]
 pub struct ParseConfig {
-	start     int // NOTE: port: W has no slices, the index of the first argument to parse
 	env       string
 	commands  []string
 	program   string
@@ -61,8 +60,8 @@ pub fn parse(args []string, flags []Flag, config ParseConfig) !Parsed {
 			all << f
 		}
 	}
-	for i := config.start; i < args.len; i++ {
-		all << args[i]
+	for _, arg in args {
+		all << arg
 	}
 	p := Parsed{
 		values: []Value{@allocator: al}

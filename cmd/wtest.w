@@ -44,7 +44,7 @@ fn flag_table(a mem.Allocator) []cli.Flag {
 
 // parse_options parses the `wlang test` arguments `args` (without the executable), flags first, then the paths.
 fn parse_options(args []string, a mem.Allocator) !Options {
-	p := cli.parse(args, flag_table(a), start: 1, program: 'wlang test', allocator: a)!
+	p := cli.parse(args, flag_table(a), program: 'wlang test', allocator: a)!
 	opt := Options{
 		paths: p.rest
 	}
@@ -234,7 +234,7 @@ fn main() {
 	arena := mem.make_arena(cap: 268435456)
 	a := arena.allocator()
 	args := arguments(a)
-	opt := parse_options(args, a) or {
+	opt := parse_options(args.slice_view(1, args.len), a) or {
 		eprintln(err.msg())
 		exit(64)
 		return

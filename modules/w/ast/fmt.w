@@ -170,12 +170,11 @@ fn (f &Fmt) wfmt_span_for(index int) ?WfmtSpan {
 }
 
 // source_str returns `source[start..end]` as a string.
-// NOTE: port: V's `f.source[start..end].bytestr()`, W has no slices
 fn (f &Fmt) source_str(start int, end int) string {
 	if end <= start {
 		return ''
 	}
-	return string{str: &u8(f.source.data) + start, len: u32(end - start)}.clone(f.allocator)
+	return f.source.slice_view(start, end).bytestr(f.allocator)
 }
 
 // as_is returns the raw source in the span discribed by `span`.

@@ -172,13 +172,13 @@ fn flag_table(al mem.Allocator) []cli.Flag {
 	return out
 }
 
-// parse_cli parses `W_FLAGS` and the command line `args` from index `start` on, see `cli.parse`.
-fn parse_cli(args []string, start int, al mem.Allocator) !Cli {
+// parse_cli parses `W_FLAGS` and the command line `args` (minus executable), see `cli.parse`.
+fn parse_cli(args []string, al mem.Allocator) !Cli {
 	commands := []string{@allocator: al}
 	commands << 'run'
 	commands << 'test'
 	commands << 'fmt'
-	p := cli.parse(args, flag_table(al), start: start, env: 'W_FLAGS', commands: commands, program: 'wlang', allocator: al)!
+	p := cli.parse(args, flag_table(al), env: 'W_FLAGS', commands: commands, program: 'wlang', allocator: al)!
 	c := Cli{
 		opts:    Options{
 			load:    []string{@allocator: al}
@@ -277,16 +277,6 @@ fn parse_defines(raw []string, al mem.Allocator) #[string]string {
 	return defines
 }
 
-// args_range returns `args[start..end]`.
-// NOTE: port: W has no array slices
-fn args_range(args []string, start int, end int, al mem.Allocator) []string {
-	out := []string{cap: if end > start { end - start } else { 0 }, @allocator: al}
-	for i := start; i < end; i++ {
-		out << args[i]
-	}
-	return out
-}
-
 // backend_from returns the `w.Backend` named `name`.
 // NOTE: port: V's `w.Backend.from(name)`, a W enum has no `from`
 fn backend_from(name string) ?w.Backend {
@@ -306,7 +296,8 @@ fn main() {
 	exe.w(setenv: true, allocator: al) or { panic(err.msg()) }
 	exe.root(setenv: true, allocator: al) or { '' }
 
-	cl := parse_cli(arguments(al), 1, al) or {
+	args := arguments(al)
+	cl := parse_cli(args.slice_view(1, args.len), al) or {
 		eprintln(err.msg())
 		exit(exit_code_cli_usage_error)
 		return
@@ -410,7 +401,7 @@ fn main() {
 			eprintln('flags must appear before `run`; found `${file_path_or_code}` after `run`. Usage: wlang <flags> run <file.w> [args]')
 			exit(exit_code_cli_usage_error)
 		}
-		program_args = args_range(cl.rest, 1, cl.rest.len, al)
+		program_args = cl.rest.slice_clone(1, cl.rest.len, al)
 	} else {
 		if opt.paths.len == 0 {
 			if opt.output != '' {
@@ -428,7 +419,7 @@ fn main() {
 			exit(exit_code_cli_usage_error)
 		}
 		file_path_or_code = opt.paths[0]
-		program_args = args_range(opt.paths, 1, opt.paths.len, al)
+		program_args = opt.paths.slice_clone(1, opt.paths.len, al)
 	}
 	backend := backend_from(opt.backend) or {
 		eprintln('unknown backend "${opt.backend}" (use `vm` or `c`)')
