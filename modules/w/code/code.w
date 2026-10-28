@@ -234,7 +234,7 @@ pub fn transpile_c(config Config) !cgen.CResult {
 	host_defines.delete(w.c_target_os_define)
 	host_defines.delete(w.c_target_arch_define)
 
-	host_arena := mem.make_arena(cap: c_host_pass_arena_cap)
+	host_arena := mem.make_arena(grow: true, label: 'w-host-pass-arena')
 	transpile_c_pass(Config{
 		...config
 		defines:   host_defines
@@ -467,8 +467,6 @@ fn errors_text(f &facts.Facts, errs []w.WError, al mem.Allocator) string {
 	}
 	return w_errors.trim('\n', al)
 }
-
-c_host_pass_arena_cap :: u64(1610612736)
 
 pub struct LoadRetRes {
 	vm        vm.VM
