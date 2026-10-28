@@ -771,6 +771,7 @@ fn (f &Fmt) braced_body(a &Ast, body StmtId, indents string) string {
 	return '{\n${inner}${indents}}'@(f.allocator)
 }
 
+@[inline]
 fn is_ident_continue(c u8) bool {
 	return c == `_` || (c >= `a` && c <= `z`) || (c >= `A` && c <= `Z`) || (c >= `0` && c <= `9`)
 }

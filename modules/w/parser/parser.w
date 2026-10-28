@@ -181,10 +181,12 @@ fn (p &Parser) init() {
 }
 
 // is_ignored returns `true` if `k` can be ignored.
+@[inline]
 pub fn is_ignored(k token.Kind) bool {
 	return k.is_ignorable()
 }
 
+@[inline]
 pub fn (p &Parser) token_at(i int) token.Token {
 	if i < 0 || i >= p.tokens.len {
 		return token.eof()
@@ -192,12 +194,14 @@ pub fn (p &Parser) token_at(i int) token.Token {
 	return p.tokens[i]
 }
 
+@[inline]
 pub fn (p &Parser) done() bool {
 	// return p.index >= p.tokens.len
 	return p.cur().kind == .eof
 }
 
 // cur returns the token currently parsed.
+@[inline]
 pub fn (p &Parser) cur() token.Token {
 	p.comment()
 	return p.token_at(p.index)
@@ -268,6 +272,7 @@ pub fn (p &Parser) next() token.Token {
 }
 
 // at_combined_ident returns `true` if the current token is of `kind` and the next is `.ident` where `<ident>.lexeme == name`.
+@[inline]
 pub fn (p &Parser) at_combined_ident(kind token.Kind, name string) bool {
 	return p.cur().kind == kind && p.peek(1).kind == .ident && p.peek(1).lexeme == name
 }
@@ -290,6 +295,7 @@ pub fn (p &Parser) peek(n i8) token.Token {
 }
 
 // peek_over returns the first token at, or after, `index_limit + 1` counting `n` from the current index.
+@[inline]
 pub fn (p &Parser) peek_over(n i8, index_limit int) token.Token {
 	return p.token_at(p.peek_over_index(n, index_limit))
 }
@@ -315,6 +321,7 @@ pub fn (p &Parser) peek_over_index(n i8, index_limit int) int {
 }
 
 // check returns `true` if the current token matches `expected`, `false` otherwise.
+@[inline]
 pub fn (p &Parser) check(expected token.Kind) bool {
 	return p.cur().kind == expected
 }

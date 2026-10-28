@@ -175,6 +175,7 @@ pub fn new_spin_lock() &SpinLock {
 
 // lock acquires the spin lock. If the lock is currently held by another thread,
 // this function will spin (busy-wait) until the lock becomes available.
+@[inline]
 pub fn (s &SpinLock) lock() {
 	// Expected value starts as unlocked (0)
 	expected := u8(0)
@@ -216,6 +217,7 @@ pub fn (s &SpinLock) lock() {
 
 // try_lock try to lock the spin lock instance and return immediately.
 // If the spin lock was already locked, it will return false.
+@[inline]
 pub fn (s &SpinLock) try_lock() bool {
 	// First do a relaxed load to check if lock is free in order to prevent
 	// unnecessary cache misses if someone does while(!try_lock())
@@ -235,6 +237,7 @@ pub fn (s &SpinLock) try_lock() bool {
 
 // unlock releases the spin lock, making it available to other threads.
 // IMPORTANT: Must only be called by the thread that currently holds the lock.
+@[inline]
 pub fn (s &SpinLock) unlock() {
 	$if @d.valgrind {
 		c_ANNOTATE_RWLOCK_RELEASED(&s.locked, 1) // 1 = write lock
@@ -278,6 +281,7 @@ struct CondAttr {
 
 // new_semaphore creates a new initialised Semaphore instance on the heap, and returns a pointer to it.
 // The initial counter value of the semaphore is 0.
+@[inline]
 pub fn new_semaphore() &Semaphore {
 	return new_semaphore_init(0)
 }
@@ -293,6 +297,7 @@ pub fn new_semaphore_init(n u32) &Semaphore {
 // init initialises the Semaphore instance with `n` as its initial counter value.
 // It should be called once before the semaphore is used, since it creates the associated
 // resources needed for the semaphore to work properly.
+@[inline]
 pub fn (sem &Semaphore) init(n u32) {
 	$if @os.macos {
 		atomic_store_u32(&sem.count, n)
@@ -315,6 +320,7 @@ pub fn (sem &Semaphore) init(n u32) {
 // If the resulting counter value is > 0, and if there is another thread waiting
 // on the semaphore, the waiting thread will decrement the counter by 1
 // (locking the semaphore), and then will continue running. See also .wait().
+@[inline]
 pub fn (sem &Semaphore) post() {
 	$if @os.macos {
 		c := atomic_load_u32(&sem.count)

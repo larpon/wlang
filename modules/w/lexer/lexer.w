@@ -86,6 +86,7 @@ fn (l &Lexer) view(pos w.Pos) string {
 	return string{str: l.buffer.data + start, len: u32(end - start)}
 }
 
+@[inline]
 pub fn (l &Lexer) done() bool {
 	return l.index >= l.buffer.len
 }
@@ -117,6 +118,7 @@ pub fn (l &Lexer) free() {
 }
 
 // next forwards the lexer by 1 character and returns current character.
+@[inline]
 pub fn (l &Lexer) next() u8 {
 	l.index++
 	l.col++
@@ -134,10 +136,12 @@ pub fn (l &Lexer) match(ch u8, ch_expect u8) bool {
 }
 
 // cur returns the character currently lexed.
+@[inline]
 pub fn (l &Lexer) cur() u8 {
 	return l.buffer[l.index] or { `\0` }
 }
 
+@[inline]
 pub fn (l &Lexer) peek(n i8) u8 {
 	return l.buffer[l.index + n] or { `\0` }
 }
@@ -627,10 +631,12 @@ pub fn (l &Lexer) track_newline(ch u8) {
 	}
 }
 
+@[inline]
 pub fn is_alpha(ch u8) bool {
 	return ch.is_letter() || ch == `_`
 }
 
+@[inline]
 pub fn is_number(ch u8) bool {
 	return ch.is_hex_digit() || ch in c_number_extra_chars
 }
@@ -672,14 +678,17 @@ fn (l &Lexer) validate_number(lexeme string, pos w.Pos) bool {
 	return true
 }
 
+@[inline]
 pub fn is_quote(ch u8) bool {
 	return ch in [`'`, `"`, `\``]
 }
 
+@[inline]
 pub fn is_string_quote(ch u8) bool {
 	return ch in [`'`, `"`]
 }
 
+@[inline]
 pub fn is_rune_quote(ch u8) bool {
 	return ch == `\``
 }

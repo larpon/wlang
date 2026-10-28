@@ -451,6 +451,7 @@ fn (dividend Integer) div_mod_internal(divisor Integer) DivModRetRes {
 // divided by `divisor`.
 //
 // WARNING: this method will panic if `divisor == 0`. Refer to div_mod_checked for a safer version.
+@[inline]
 pub fn (dividend Integer) div_mod(divisor Integer) DivModRetRes {
 	// NOTE: W has no `_unlikely_()`
 	if divisor.signum == 0 {
@@ -461,6 +462,7 @@ pub fn (dividend Integer) div_mod(divisor Integer) DivModRetRes {
 
 // div_mod_checked returns the quotient and remainder from the division of the integers `dividend`
 // divided by `divisor`. An error is returned if `divisor == 0`.
+@[inline]
 pub fn (dividend Integer) div_mod_checked(divisor Integer) !DivModRetRes {
 	// NOTE: W has no `_unlikely_()`
 	if divisor.signum == 0 {
@@ -493,6 +495,7 @@ pub fn (dividend Integer) mod(divisor Integer) Integer {
 
 // div_checked returns the quotient of `dividend` divided by `divisor`
 // or an error if `divisor == 0`.
+@[inline]
 pub fn (dividend Integer) div_checked(divisor Integer) !Integer {
 	q := dividend.div_mod_checked(divisor)!.quotient
 	return q
@@ -500,6 +503,7 @@ pub fn (dividend Integer) div_checked(divisor Integer) !Integer {
 
 // mod_checked returns the remainder of `dividend` divided by `divisor`
 // or an error if `divisor == 0`.
+@[inline]
 pub fn (dividend Integer) mod_checked(divisor Integer) !Integer {
 	r := dividend.div_mod_checked(divisor)!.remainder
 	return r
@@ -509,6 +513,7 @@ pub fn (dividend Integer) mod_checked(divisor Integer) !Integer {
 // The result is always non-negative for positive `divisor`.
 //
 // WARNING: this method will panic if `divisor == 0`.
+@[inline]
 pub fn (dividend Integer) mod_euclid(divisor Integer) Integer {
 	r := dividend.mod(divisor)
 	if r < zero_int {
@@ -521,6 +526,7 @@ pub fn (dividend Integer) mod_euclid(divisor Integer) Integer {
 // mod_euclid_checked returns the result of mathematical modulus.
 // The result is always non-negative for positive `divisor`
 // or an error if `divisor == 0`.
+@[inline]
 pub fn (dividend Integer) mod_euclid_checked(divisor Integer) !Integer {
 	r := dividend.mod_checked(divisor)!
 	if r < zero_int {
@@ -670,12 +676,14 @@ pub fn (a &Integer) dec() {
 }
 
 // == returns `true` if the integers `a` and `b` are equal in value and sign.
+@[inline]
 pub fn (a &Integer) == (b &Integer) bool {
 	return a.signum == b.signum && a.digits.len == b.digits.len && a.digits == b.digits
 }
 
 // abs_cmp returns the result of comparing the magnitudes of the integers `a` and `b`.
 // It returns a negative int if `|a| < |b|`, 0 if `|a| == |b|`, and a positive int if `|a| > |b|`.
+@[inline]
 pub fn (a Integer) abs_cmp(b Integer) int {
 	return compare_digit_array(a.digits, b.digits)
 }
@@ -701,18 +709,21 @@ pub fn (a &Integer) < (b &Integer) bool {
 
 // > returns `true` if the integer `a` is greater than `b`.
 // NOTE: V derives `>` from `<`, W does not
+@[inline]
 pub fn (a &Integer) > (b &Integer) bool {
 	return *b < *a
 }
 
 // <= returns `true` if the integer `a` is less than or equal to `b`.
 // NOTE: V derives `<=` from `<`, W does not
+@[inline]
 pub fn (a &Integer) <= (b &Integer) bool {
 	return !(*b < *a)
 }
 
 // >= returns `true` if the integer `a` is greater than or equal to `b`.
 // NOTE: V derives `>=` from `<`, W does not
+@[inline]
 pub fn (a &Integer) >= (b &Integer) bool {
 	return !(*a < *b)
 }
@@ -1030,6 +1041,7 @@ pub fn (a Integer) factorial() Integer {
 // isqrt returns the closest integer square root of the integer `a`.
 //
 // WARNING: this method will panic if `a < 0`. Refer to isqrt_checked for a safer version.
+@[inline]
 pub fn (a Integer) isqrt() Integer {
 	return a.isqrt_checked() or { panic(err.msg()) }
 }
@@ -1063,10 +1075,12 @@ pub fn (a Integer) isqrt_checked() !Integer {
 	return result
 }
 
+@[inline]
 fn bi_min(a Integer, b Integer) Integer {
 	return if a < b { a } else { b }
 }
 
+@[inline]
 fn bi_max(a Integer, b Integer) Integer {
 	return if a > b { a } else { b }
 }
@@ -1142,6 +1156,7 @@ pub fn (a Integer) gcd_euclid(b Integer) Integer {
 // Therefore, the return value `x` satisfies `a * x == 1 (mod m)`.
 // An error is returned if `a` and `n` are not relatively prime, i.e. `gcd(a, n) != 1` or
 // if n <= 1
+@[inline]
 pub fn (a Integer) mod_inverse(n Integer) !Integer {
 	// NOTE: W can not mix `error()` and values in the branches of an `if` expression
 	if n.bit_len() <= 1 {
@@ -1232,6 +1247,7 @@ struct RshToSetBitRetRes {
 // rsh_to_set_bit returns the integer `x` shifted right until it is odd and an exponent satisfying
 // `x = x1 * 2^n`
 // we don't return `2^n`, because the caller may be able to use `n` without allocating an Integer
+@[inline]
 fn (x Integer) rsh_to_set_bit() RshToSetBitRetRes {
 	if x.digits.len == 0 {
 		return RshToSetBitRetRes{
@@ -1253,11 +1269,13 @@ fn (x Integer) rsh_to_set_bit() RshToSetBitRetRes {
 
 // is_odd returns true if the integer `x` is odd, therefore an integer of the form `2k + 1`.
 // An input of 0 returns false.
+@[inline]
 pub fn (x Integer) is_odd() bool {
 	return x.digits.len != 0 && x.digits[0] & 1 == 1
 }
 
 // is_power_of_2 returns true when the integer `x` satisfies `2^n`, where `n >= 0`
+@[inline]
 pub fn (x Integer) is_power_of_2() bool {
 	if x.signum <= 0 {
 		return false
@@ -1274,6 +1292,7 @@ pub fn (x Integer) is_power_of_2() bool {
 }
 
 // bit_len returns the number of bits required to represent the integer `a`.
+@[inline]
 pub fn (x Integer) bit_len() int {
 	if x.signum == 0 {
 		return 0

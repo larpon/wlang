@@ -425,6 +425,7 @@ fn (f &FFI) gen_ffi_arg(m &Memory, ffi_fn &bytecode.FFISymbol, args &[16]bytecod
 	ff_types[offset] = usize(primitive_ffi_type_ref(prim)!)
 }
 
+@[inline]
 fn is_ffi_var_c_value(ts &types.Types, tid types.TypeId) bool {
 	rec := ts.get(ts.unwrap_alias(tid))
 	return rec.kind == .struct_type || rec.kind == .union_type || rec.kind == .fixed_array || rec.kind == .enum_type || rec.kind == .rune_type
@@ -627,6 +628,7 @@ fn pointer_ffi_type_ref() !&void {
 	return t
 }
 
+@[inline]
 fn fn_return_tid(ts &types.Types, ffi_fn &bytecode.FFISymbol) types.TypeId {
 	rec := ts.get(ffi_fn.type)
 	return rec.data.fnt.return_type

@@ -106,6 +106,7 @@ karatsuba_multiplication_limit :: 70
 
 toom3_multiplication_limit :: 360
 
+@[inline]
 fn multiply_digit_array(operand_a []u64, operand_b []u64, storage []u64) {
 	max_len := if operand_a.len >= operand_b.len {
 		operand_a.len
@@ -236,6 +237,7 @@ fn divide_array_by_digit(operand_a []u64, divisor u64, quotient []u64, remainder
 	shrink_tail_zeros(remainder)
 }
 
+@[inline]
 fn divide_array_by_array(operand_a []u64, operand_b []u64, quotient []u64, remainder []u64) {
 	knuth_divide_array_by_array(operand_a, operand_b, quotient, remainder)
 }

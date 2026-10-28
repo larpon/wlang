@@ -102,12 +102,14 @@ pub fn ptr_str(p &void, a mem.Allocator) string {
 }
 
 // str returns `f64` as `string`
+@[inline]
 pub fn (n f64) str(a mem.Allocator) string {
 	alloc :: __pick_allocator(a, context.@allocator)
 	return strconv.f64_str(n, alloc)
 }
 
 // str returns `f32` as `string`
+@[inline]
 pub fn (n f32) str(a mem.Allocator) string {
 	alloc :: __pick_allocator(a, context.@allocator)
 	return strconv.f32_str(n, alloc)
@@ -143,6 +145,7 @@ pub fn (n int) str(a mem.Allocator) string {
 }
 
 // str returns `i64` as `string`.
+@[inline]
 pub fn (n i64) str(a mem.Allocator) string {
 	return __i64_to_str(n, a)
 }
@@ -168,11 +171,13 @@ pub fn (n isize) str(a mem.Allocator) string {
 }
 
 // str returns `u64` as `string`.
+@[inline]
 pub fn (n u64) str(a mem.Allocator) string {
 	return __u64_to_str(n, a)
 }
 
 // str returns `u32` as `string`.
+@[inline]
 pub fn (n u32) str(a mem.Allocator) string {
 	return __u64_to_str(u64(n), a)
 }
@@ -202,6 +207,7 @@ pub fn (n u8) hex(a mem.Allocator) string {
 
 // to_lower lowercases an ASCII letter byte (e.g. `B`.to_lower() == `b`).
 // NOTE: a u8 value *outside* the lowercase ASCII range is undefined behavior
+@[inline]
 pub fn (c u8) to_lower() u8 {
 	return c | 32
 }
@@ -272,31 +278,37 @@ pub fn (c char) hex(a mem.Allocator) string {
 }
 
 // is_digit returns `true` if `c` is a digit `0`-`9`.
+@[inline]
 pub fn (c u8) is_digit() bool {
 	return c >= `0` && c <= `9`
 }
 
 // is_letter returns `true` if `c` is an ASCII letter `a`-`z` or `A`-`Z`.
+@[inline]
 pub fn (c u8) is_letter() bool {
 	return (c >= `a` && c <= `z`) || (c >= `A` && c <= `Z`)
 }
 
 // is_hex_digit returns `true` if `c` is a hexadecimal digit `0`-`9`, `a`-`f` or `A`-`F`.
+@[inline]
 pub fn (c u8) is_hex_digit() bool {
 	return c.is_digit() || (c >= `a` && c <= `f`) || (c >= `A` && c <= `F`)
 }
 
 // is_capital returns `true`, if the byte is an ASCII / Latin capital letter.
+@[inline]
 pub fn (c u8) is_capital() bool {
 	return c >= `A` && c <= `Z`
 }
 
 // is_space returns `true` if `c` is an ASCII white space byte.
+@[inline]
 pub fn (c u8) is_space() bool {
 	return c == ` ` || c == `\t` || c == `\n` || c == `\r` || c == u8(11) || c == u8(12)
 }
 
 // utf8_char_len returns the byte count of the UTF-8 sequence led by `b`, or `1` if `b` is a continuation byte.
+@[inline]
 pub fn (b u8) utf8_char_len() int {
 	return int(((u32(0xe5000000) >> ((b >> 3) & u8(0x1e))) & u32(3)) + 1)
 }
@@ -315,12 +327,14 @@ pub fn (c u8) ascii_str(a mem.Allocator) string {
 
 // int_min returns the smallest `int` of input `a` and `b`.
 // Example: assert int_min(2,3) == 2
+@[inline]
 pub fn int_min(a int, b int) int {
 	return if a < b { a } else { b }
 }
 
 // int_max returns the largest `int` of input `a` and `b`.
 // Example: assert int_max(2,3) == 3
+@[inline]
 pub fn int_max(a int, b int) int {
 	return if a > b { a } else { b }
 }

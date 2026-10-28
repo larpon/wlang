@@ -188,11 +188,13 @@ pub fn method_name(m u16) string {
 // ZIP is little endian everywhere
 
 // rd_u8 reads the byte at `i`.
+@[inline]
 fn rd_u8(p &u8, i int) u8 {
 	return p[i]
 }
 
 // wr_u8 writes the byte `v` at `i`.
+@[inline]
 fn wr_u8(p &u8, i int, v u8) {
 	p[i] = v
 }

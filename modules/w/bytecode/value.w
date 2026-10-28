@@ -76,11 +76,13 @@ pub struct Value {
 }
 
 // is_primitive returns `true` if `t` is a primitive kind (stored inline).
+@[inline]
 pub fn (t ValueType) is_primitive() bool {
 	return u8(t) >= u8(ValueType.i8) && u8(t) <= u8(ValueType.bool)
 }
 
 // is_code_object returns `true` if `t` refers to a code object (program lifetime, never freed).
+@[inline]
 pub fn (t ValueType) is_code_object() bool {
 	return t == .fn || t == .closure || t == .ffi_symbol
 }
@@ -246,78 +248,97 @@ pub fn (v Value) addr() u64 {
 }
 
 // is_null returns `true` if `v` is `nil` or null address.
+@[inline]
 pub fn (v Value) is_null() bool {
 	return v.type == .nil || ((v.type == .ptr || v.type == .agg) && v.value.addr == 0)
 }
 
+@[inline]
 pub fn (v Value) as_i8() i8 {
 	return v.value.i8
 }
 
+@[inline]
 pub fn (v Value) as_i16() i16 {
 	return v.value.i16
 }
 
+@[inline]
 pub fn (v Value) as_i32() i32 {
 	return v.value.i32
 }
 
+@[inline]
 pub fn (v Value) as_int() int {
 	return int(v.value.i32)
 }
 
+@[inline]
 pub fn (v Value) as_i64() i64 {
 	return v.value.i64
 }
 
+@[inline]
 pub fn (v Value) as_isize() isize {
 	return v.value.isize
 }
 
+@[inline]
 pub fn (v Value) as_u8() u8 {
 	return v.value.u8
 }
 
+@[inline]
 pub fn (v Value) as_u16() u16 {
 	return v.value.u16
 }
 
+@[inline]
 pub fn (v Value) as_u32() u32 {
 	return v.value.u32
 }
 
+@[inline]
 pub fn (v Value) as_u64() u64 {
 	return v.value.u64
 }
 
+@[inline]
 pub fn (v Value) as_usize() usize {
 	return v.value.usize
 }
 
+@[inline]
 pub fn (v Value) as_f32() f32 {
 	return v.value.f32
 }
 
+@[inline]
 pub fn (v Value) as_f64() f64 {
 	return v.value.f64
 }
 
+@[inline]
 pub fn (v Value) as_rune() rune {
 	return v.value.rune
 }
 
+@[inline]
 pub fn (v Value) as_bool() bool {
 	return v.value.u8 != 0
 }
 
+@[inline]
 pub fn (v Value) as_fn() &Fn {
 	return &Fn(v.value.ref)
 }
 
+@[inline]
 pub fn (v Value) as_closure() &Closure {
 	return &Closure(v.value.ref)
 }
 
+@[inline]
 pub fn (v Value) as_ffi_symbol() &FFISymbol {
 	return &FFISymbol(v.value.ref)
 }
@@ -385,6 +406,7 @@ pub struct FFISymbol {
 	foreign types.Foreign
 }
 
+@[inline]
 pub fn (f &FFISymbol) is_fn(ts &types.Types) bool {
 	return ts.kind_of(f.type) == .fn_type
 }
@@ -472,11 +494,13 @@ pub enum Kind as u8 {
 }
 
 // read_native_ptr returns the native (pointer sized) address stored at `ptr`.
+@[inline]
 pub fn read_native_ptr(ptr &void) u64 {
 	return u64($to.<usize>(ptr))
 }
 
 // write_native_ptr writes the address `addr` at `ptr` as a native (pointer sized) value.
+@[inline]
 pub fn write_native_ptr(ptr &void, addr u64) {
 	p := &usize(ptr)
 	*p = usize(addr)
@@ -664,6 +688,7 @@ pub fn (v Value) debug() string {
 	return '${v.type_name()}:${v.literal()}'
 }
 
+@[inline]
 pub fn (v Value) not() Value {
 	return value_of(!v.as_bool())
 }
@@ -703,6 +728,7 @@ pub fn (v Value) kind() Kind {
 
 // == compares two `Value`s.
 // NOTE: Aggregate `==` is rewritten to `cmp.eq` in W (`cat/rewrite_cmp.v`) so it should never reach this operator. `.agg` compares by address.
+@[inline]
 pub fn (a &Value) == (b &Value) bool {
 	return value_eq(a, b)
 }
@@ -928,23 +954,28 @@ pub fn (v Value) reinterpret_to(target types.Prim) Value {
 	return out
 }
 
+@[inline]
 pub fn (v Value) is_float() bool {
 	return v.type == .f32 || v.type == .f64
 }
 
+@[inline]
 pub fn (v Value) is_numeric() bool {
 	return v.type.is_primitive()
 }
 
+@[inline]
 pub fn (v Value) is_integer() bool {
 	return v.type.is_primitive() && !v.is_float() && v.type != .bool
 }
 
+@[inline]
 pub fn (v Value) is_aggregate() bool {
 	return v.type == .agg
 }
 
 // is_comparable_number returns `true` if `v` be compared to a number.
+@[inline]
 pub fn (v Value) is_comparable_number() bool {
 	return v.is_numeric() && v.type != .bool
 }
@@ -1006,6 +1037,7 @@ pub fn numeric_cmp(l Value, r Value) int {
 }
 
 // is_unsigned returns `true` if `t` is an unsigned integer kind.
+@[inline]
 pub fn (t ValueType) is_unsigned() bool {
 	return t == .u8 || t == .u16 || t == .u32 || t == .u64 || t == .usize
 }
@@ -1128,16 +1160,19 @@ pub fn (l Value) remainder(r Value) Value {
 	return narrow_i(t, numeric_to_i64(l) % numeric_to_i64(r))
 }
 
+@[inline]
 pub fn (l Value) bit_and(r Value) Value {
 	require_numeric(l, r, '&')
 	return narrow_u(result_type(l, r), numeric_to_u64(l) & numeric_to_u64(r))
 }
 
+@[inline]
 pub fn (l Value) bit_or(r Value) Value {
 	require_numeric(l, r, '|')
 	return narrow_u(result_type(l, r), numeric_to_u64(l) | numeric_to_u64(r))
 }
 
+@[inline]
 pub fn (l Value) bit_xor(r Value) Value {
 	require_numeric(l, r, '^')
 	return narrow_u(result_type(l, r), numeric_to_u64(l) ^ numeric_to_u64(r))
@@ -1150,6 +1185,7 @@ pub fn (v Value) bit_not() Value {
 	return narrow_u(v.type, ~numeric_to_u64(v))
 }
 
+@[inline]
 pub fn (l Value) shl(r Value) Value {
 	require_numeric(l, r, '<<')
 	return narrow_u(l.type, numeric_to_u64(l) << numeric_to_u64(r))

@@ -220,6 +220,7 @@ c_max_path_buffer_size :: $if @os.windows {
 }
 
 // getuid returns the user ID of the calling process (`0` on Windows)
+@[inline]
 pub fn getuid() int {
 	$if @os.windows {
 		return 0
@@ -249,6 +250,7 @@ pub fn user_os() string {
 }
 
 // getpid returns the OS process ID of the process where this function is called in.
+@[inline]
 pub fn getpid() int {
 	$if @os.windows {
 		return _getpid()

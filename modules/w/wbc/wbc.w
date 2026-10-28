@@ -30,6 +30,7 @@ pub enum Flag as u32 {
 }
 
 // flag_has returns `true` if `flag` is set in `flags`.
+@[inline]
 pub fn flag_has(flags u32, flag Flag) bool {
 	return (flags & u32(flag)) != 0
 }
@@ -50,10 +51,12 @@ c_varint_payload_mask :u8: 0x7f
 c_varint_cont_bit :u8: 0x80
 c_varint_max_bytes :: 10
 
+@[inline]
 fn (buf WByteCode) u16_be(off int) u16 {
 	return (u16(buf[off]) << 8) | u16(buf[off + 1])
 }
 
+@[inline]
 fn (buf WByteCode) u32_be(off int) u32 {
 	return (u32(buf[off]) << 24) | (u32(buf[off + 1]) << 16) | (u32(buf[off + 2]) << 8) | u32(buf[off + 3])
 }
@@ -1644,6 +1647,7 @@ fn (r &Reader) read_string(n int) !string {
 	return out
 }
 
+@[inline]
 fn (out &WByteCode) write_u16(v u16) {
 	out << u8((v >> 8) & 0xff)
 	out << u8(v & 0xff)
@@ -1667,6 +1671,7 @@ fn (out &WByteCode) write_u64(v u64) {
 	out << u8(v & 0xff)
 }
 
+@[inline]
 fn (out &WByteCode) write_i8(v i8) {
 	out << u8(v)
 }
@@ -1698,6 +1703,7 @@ fn (out &WByteCode) write_varint(v u64) {
 	}
 }
 
+@[inline]
 fn i64_from_u64(u u64) i64 {
 	return i64(u)
 }

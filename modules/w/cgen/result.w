@@ -5,6 +5,7 @@ $import w
 $import w.ast
 $import w.types
 
+@[inline]
 fn is_opt_res(ts &types.Types, t types.TypeId) bool {
 	k := ts.kind_of(t)
 	return k == .option || k == .result

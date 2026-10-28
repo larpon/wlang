@@ -76,10 +76,12 @@ fn __new_array_init_alloc(mylen int, mycap int, elem_size int, elem_type int, in
 	return a
 }
 
+@[inline]
 fn __array_get_unsafe(a &array, i int) &void {
 	return a.data + i * a.elem_size
 }
 
+@[inline]
 fn __array_set_unsafe(a &array, i int, val &void) {
 	mem.memcpy(a.data + a.elem_size * i, val, isize(a.elem_size))
 }
@@ -126,12 +128,14 @@ fn __array_ensure_cap(a &array, required int) {
 }
 
 // ensure_cap increases the `cap` of the array to `required`, if needed.
+@[inline]
 pub fn (a &array) ensure_cap(required int) {
 	__array_ensure_cap(a, required)
 }
 
 // __push appends a value to the end of the array.
 // NOTE: Used as desugar call in CAT for `arr << val`.
+@[inline]
 fn (a &array) __push(val &void) {
 	__array_ensure_cap(a, a.len + 1)
 	__array_set_unsafe(a, a.len, val)
@@ -222,6 +226,7 @@ pub fn (a &array) free() {
 }
 
 // clear clears the array without deallocating the allocated data.
+@[inline]
 pub fn (a &array) clear() {
 	a.len = 0
 }
@@ -229,6 +234,7 @@ pub fn (a &array) clear() {
 // trim trims the array length to `index` without modifying the allocated data.
 // If `index` is greater than `len` nothing will be changed.
 // Example: `a := [1,2,3,4]; a.trim(3); assert a.len == 3`
+@[inline]
 pub fn (a &array) trim(index int) {
 	if index < a.len {
 		a.len = index

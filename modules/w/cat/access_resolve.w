@@ -1265,6 +1265,7 @@ fn (c &Cat) is_module_top_level_decl(module_ast &ast.Ast, ident string) bool {
 }
 
 // ident_is_object returns `true` if `ident` resolves to a type object from `scope_id`.
+@[inline]
 fn (c &Cat) ident_is_object(ident string, scope_id string) bool {
 	return c.facts.find_object(ident, scope_id).found()
 }

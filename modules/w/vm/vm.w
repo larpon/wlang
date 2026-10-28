@@ -114,12 +114,14 @@ fn (v &VM) return_aggregate(frame &Frame, value bytecode.Value) ReturnAggregateR
 }
 
 // addr_in_frame_data returns `true` if `addr` points into `frame`'s data (released on frmae end)
+@[inline]
 fn (v &VM) addr_in_frame_data(frame &Frame, addr u64) bool {
 	base := u64(v.data) + u64(frame.dbp)
 	return addr >= base && addr < base + u64(frame.closure.fun.data_size)
 }
 
 // frame_data_addr returns the address of `offset` in the current frame's data.
+@[inline]
 fn (v &VM) frame_data_addr(frame &Frame, offset u32) u64 {
 	return u64(v.data) + u64(frame.dbp) + u64(offset)
 }
@@ -135,11 +137,13 @@ fn ordering_lexeme(op_code bytecode.OpCode) string {
 }
 
 // load_value reads the value of type `type_id` at `addr`.
+@[inline]
 fn (v &VM) load_value(addr u64, type_id u16) bytecode.Value {
 	return v.memory().load_value(addr, type_id)
 }
 
 // store_value writes `value` of type `type_id` at `addr`.
+@[inline]
 fn (v &VM) store_value(addr u64, type_id u16, value bytecode.Value) {
 	v.memory().store_value(addr, type_id, value)
 }
@@ -248,10 +252,12 @@ pub fn (v &VM) shutdown(config ShutdownConfig) {
 	}
 }
 
+@[inline]
 pub fn (v &VM) memory() &Memory {
 	return v.memory_ptr
 }
 
+@[inline]
 fn (v &VM) mark_global_written(index int) {
 	if index >= v.globals_high {
 		v.globals_high = index + 1
@@ -295,6 +301,7 @@ pub fn (v &VM) stack_top() bytecode.Value {
 	return v.stack[v.stack_ip - 1]
 }
 
+@[inline]
 pub fn (v &VM) stack_last_popped() bytecode.Value {
 	return v.last_pop
 	// if v.stack_ip < 0 {
@@ -351,6 +358,7 @@ pub fn (v &VM) current_frame() &Frame {
 	return v.frames[v.frames_index - 1]
 }
 
+@[inline]
 pub fn (v &VM) frame_push(frame &Frame) {
 	v.frames[v.frames_index] = frame
 	v.frames_index++

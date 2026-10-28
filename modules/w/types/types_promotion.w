@@ -29,6 +29,7 @@ pub fn v_promotion_rank(kind Prim) int {
 }
 
 // prim_is_float_kind returns `true` if `p` is a typed or untyped float (host `w.is_float_kind`).
+@[inline]
 pub fn prim_is_float_kind(p Prim) bool {
 	return p == .f32 || p == .f64 || p == .untyped_float
 }
@@ -180,16 +181,19 @@ pub fn (ts &Types) combine_arithmetic_type(lt TypeId, rt TypeId) TypeId {
 }
 
 // prim_is_integer_kind returns `true` if `p` is a typed or untyped integer (host `w.is_integer_kind`).
+@[inline]
 pub fn prim_is_integer_kind(p Prim) bool {
 	return prim_is_integer(p) || p == .untyped_int || p == .untyped_rune
 }
 
 // prim_is_signed_integer returns `true` if `p` is a signed integer (host `w.Type.is_signed_integer`).
+@[inline]
 pub fn prim_is_signed_integer(p Prim) bool {
 	return p == .i8 || p == .i16 || p == .i32 || p == .int || p == .i64 || p == .isize || p == .untyped_int
 }
 
 // prim_is_unsigned_integer returns `true` if `p` is an unsigned integer (host `w.Type.is_unsigned_integer`).
+@[inline]
 pub fn prim_is_unsigned_integer(p Prim) bool {
 	return p == .u8 || p == .u16 || p == .u32 || p == .u64 || p == .usize || p == .char || p == .untyped_rune
 }

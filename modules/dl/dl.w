@@ -44,11 +44,13 @@ pub c_rtld_noload :: $if @os.windows { 0 } $else $if @os.macos { 16 } $else { 4 
 
 // get_shared_library_extension returns the platform dependent shared library extension,
 // i.e. `.dll` on Windows, `.dylib` on macOS and `.so` on other unixes.
+@[inline]
 pub fn get_shared_library_extension() string {
 	return c_dl_ext
 }
 
 // get_libname returns `libname` with the platform specific shared library extension appended.
+@[inline]
 pub fn get_libname(libname string, a mem.Allocator) string {
 	alloc :: __pick_allocator(a, context.@allocator)
 	return '${libname}${c_dl_ext}'@(alloc)

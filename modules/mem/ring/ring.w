@@ -36,6 +36,7 @@ pub struct Ring {
 }
 
 // align_up returns `n` rounded up to a multiple of `a`.
+@[inline]
 fn align_up(n u64, a u64) u64 {
 	return (n + a - 1) & ~(a - 1)
 }
@@ -85,6 +86,7 @@ pub fn (r &Ring) free() {
 }
 
 // reset resets `r`, next allocation thwn start at the beginning of the buffer.
+@[inline]
 pub fn (r &Ring) reset() {
 	r.offset = u64(0)
 	r.last_off = u64(0)
@@ -92,11 +94,13 @@ pub fn (r &Ring) reset() {
 }
 
 // wrap_count returns how many times `r` has wrapped around.
+@[inline]
 pub fn (r &Ring) wrap_count() u64 {
 	return r.wraps
 }
 
 // used returns how many bytes are used since `r`'s last wrap or reset.
+@[inline]
 pub fn (r &Ring) used() u64 {
 	return r.offset
 }

@@ -21,6 +21,7 @@ pub struct ParseStringInterpolationRetRes {
 }
 
 // is_str_quote returns `true` when `ch` is a single or double quote.
+@[inline]
 fn is_str_quote(ch u8) bool {
 	return ch == `'` || ch == `"`
 }
@@ -154,6 +155,7 @@ fn split_format_spec(src string) int {
 }
 
 // is_raw_string_lexeme returns `true` if `lexeme` is a raw string literal `r'...'`.
+@[inline]
 fn is_raw_string_lexeme(lexeme string) bool {
 	return int(lexeme.len) >= 3 && lexeme.at(0) == `r` && (lexeme.at(1) == `'` || lexeme.at(1) == `"`)
 }

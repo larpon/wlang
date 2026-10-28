@@ -111,11 +111,13 @@ pub fn (c &Compiler) init(fn_type bytecode.FnType) {
 	c.fun_type = fn_type
 }
 
+@[inline]
 pub fn (c &Compiler) facts() &facts.Facts {
 	assert c.config.facts != nil
 	return c.config.facts
 }
 
+@[inline]
 pub fn (c &Compiler) memory() &Memory {
 	return c.config.memory
 }
@@ -218,11 +220,13 @@ pub fn (c &Compiler) compile(node &ast.Ast) ! {
 	c.compile_end()
 }
 
+@[inline]
 pub fn (c &Compiler) chunk() bytecode.Chunk {
 	return c.fun.chunk
 }
 
 // uses_context returns `true` if the compiled function reads or writes `context`.
+@[inline]
 pub fn (c &Compiler) uses_context() bool {
 	return c.fun.uses_context
 }
@@ -353,6 +357,7 @@ fn (c &Compiler) delete_anon_local_symbols(index_limit int) {
 }
 
 // reserve_addr_of_local reserves local `slot` for a `&ident`
+@[inline]
 fn (c &Compiler) reserve_addr_of_local(slot int) {
 	if slot >= c.addr_of_num_defs {
 		c.addr_of_num_defs = slot + 1
@@ -360,6 +365,7 @@ fn (c &Compiler) reserve_addr_of_local(slot int) {
 }
 
 // restore_num_defs frees any local slots a scope used *except* for any in `reserve_addr_of_local`.
+@[inline]
 fn (c &Compiler) restore_num_defs(prev_num_defs int) {
 	c.num_defs = if c.addr_of_num_defs > prev_num_defs { c.addr_of_num_defs } else { prev_num_defs }
 }
@@ -862,6 +868,7 @@ pub fn (c &Compiler) patch_jump(jump_code_index int, jump_address u32) {
 	c.fun.chunk.code[offset + 3] = u8(jump_address & 0xff)
 }
 
+@[inline]
 pub fn (c &Compiler) code_end() u32 {
 	return u32(c.fun.chunk.code.len)
 }
@@ -978,6 +985,7 @@ pub fn (c &Compiler) error(msg string, error_config w.WErrorConfig) {
 	// https://craftinginterpreters.com/parsing-expressions.html#synchronizing-a-recursive-descent-parser
 }
 
+@[inline]
 fn (c &Compiler) types_reg() &types.Types {
 	return c.config.types_reg
 }

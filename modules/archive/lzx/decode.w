@@ -250,7 +250,7 @@ fn (d &Decoder) refill() ! {
 	return
 }
 
-// drop eats `n` bits.
+// drop drops `n` bits.
 fn (d &Decoder) drop(n int) ! {
 	d.control = d.control >> u32(n)
 	d.shift = d.shift - n
@@ -260,7 +260,7 @@ fn (d &Decoder) drop(n int) ! {
 	return
 }
 
-// drop_one eats one bit
+// drop_one drops one bit
 fn (d &Decoder) drop_one() ! {
 	if d.shift == 0 {
 		d.shift = 15
@@ -275,11 +275,13 @@ fn (d &Decoder) drop_one() ! {
 }
 
 // peek returns the next `n` bits
+@[inline]
 fn (d &Decoder) peek(n int) int {
 	return int(d.control & c_low_mask[n])
 }
 
 // bits returns the next `n` bits (`n` up to 16) with least significant bit first.
+@[inline]
 fn (d &Decoder) bits(n int) !int {
 	v :: d.peek(n)
 	d.drop(n)!

@@ -114,21 +114,25 @@ pub enum Kind as u16 {
 pub c_kind_count :: int(Kind.kind_end) + 1
 
 // is_ignorable returns `true` if `k` is one of whitespace, newline, comment
+@[inline]
 pub fn (k Kind) is_ignorable() bool {
 	return k == .whitespace || k == .nl || k == .comment
 }
 
 // is_keyword returns `true` if `k` is a keyword kind.
+@[inline]
 pub fn (k Kind) is_keyword() bool {
 	return int(k) > int(Kind.keywords_begin) && int(k) < int(Kind.keywords_end)
 }
 
 // is_cmp_operator returns `true` if `k` is a comparison operator kind (`==`, `!=`, `<`, `<=`, `>`, `>=`).
+@[inline]
 pub fn (k Kind) is_cmp_operator() bool {
 	return k in [6]Kind{.eq, .ne, .lt, .le, .gt, .ge}
 }
 
 // is_arith_operator returns `true` if `k` is an arithmetic operator kind (`+`, `-`, `*`, `/`, `%`).
+@[inline]
 pub fn (k Kind) is_arith_operator() bool {
 	return k in [5]Kind{.plus, .dash, .star, .slash, .mod}
 }
@@ -354,11 +358,13 @@ pub fn free_lexemes(tokens []Token, buf []u8, al mem.Allocator) {
 }
 
 // eof returns the end-of-file `Token`.
+@[inline]
 pub fn eof() Token {
 	return Token{kind: .eof}
 }
 
 // unknown returns an unknown `Token`.
+@[inline]
 pub fn unknown() Token {
 	return Token{kind: .unknown}
 }
@@ -426,6 +432,7 @@ pub fn (k Kind) precedence() Precedence {
 }
 
 // precedence returns the token's precedence.
+@[inline]
 pub fn (t Token) precedence() Precedence {
 	return t.kind.precedence()
 }

@@ -28,6 +28,7 @@ pub fn (rng &MuslRNG) seed(seed_data []u32) {
 }
 
 // byte returns a uniformly distributed pseudorandom 8-bit unsigned positive `byte`.
+@[inline]
 pub fn (rng &MuslRNG) u8() u8 {
 	if rng.bytes_left >= 1 {
 		rng.bytes_left -= 1
@@ -43,6 +44,7 @@ pub fn (rng &MuslRNG) u8() u8 {
 }
 
 // u16 returns a pseudorandom 16-bit unsigned integer (`u16`).
+@[inline]
 pub fn (rng &MuslRNG) u16() u16 {
 	if rng.bytes_left >= 2 {
 		rng.bytes_left -= 2
@@ -57,6 +59,7 @@ pub fn (rng &MuslRNG) u16() u16 {
 }
 
 // temper returns a tempered value based on `prev` value.
+@[inline]
 fn temper(prev u32) u32 {
 	x := prev
 	x ^= x >> 11
@@ -67,6 +70,7 @@ fn temper(prev u32) u32 {
 }
 
 // u32 returns a pseudorandom 32-bit unsigned integer (`u32`).
+@[inline]
 pub fn (rng &MuslRNG) u32() u32 {
 	rng.state = rng.state * 1103515245 + 12345
 	// We are not dividing by 2 (or shifting right by 1)
@@ -75,11 +79,13 @@ pub fn (rng &MuslRNG) u32() u32 {
 }
 
 // u64 returns a pseudorandom 64-bit unsigned integer (`u64`).
+@[inline]
 pub fn (rng &MuslRNG) u64() u64 {
 	return u64(rng.u32()) | (u64(rng.u32()) << 32)
 }
 
 // block_size returns the number of bits that the RNG can produce in a single iteration.
+@[inline]
 pub fn (rng &MuslRNG) block_size() int {
 	return 32
 }

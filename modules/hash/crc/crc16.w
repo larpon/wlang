@@ -8,6 +8,7 @@ $load './crc16_table.w'
 pub c_crc16_table_len :: 256
 
 // crc16_begin returns the starting CRC-16 accumulator
+@[inline]
 pub fn crc16_begin() u16 {
 	return u16(0)
 }
@@ -15,6 +16,7 @@ pub fn crc16_begin() u16 {
 // crc16_end finalizes an accumulator into the CRC-16 value.
 //
 // CRC-16/ARC has no final xor, so the accumulator *is* the value. The function exists to make crc16 API similar to `crc32*`.
+@[inline]
 pub fn crc16_end(crc u16) u16 {
 	return crc
 }
@@ -29,6 +31,7 @@ pub fn crc16_update(crc u16, p &u8, n int) u16 {
 }
 
 // crc16 returns complete CRC-16 of `n` bytes at `p`.
+@[inline]
 pub fn crc16(p &u8, n int) u16 {
 	return crc16_end(crc16_update(crc16_begin(), p, n))
 }
@@ -105,6 +108,7 @@ pub fn (c &Crc16) generate_table(poly u16) {
 	}
 }
 
+@[inline]
 pub fn (c &Crc16) polynomial() u16 {
 	return c.poly
 }
@@ -117,12 +121,14 @@ pub fn (c &Crc16) table_entry(i int) !u16 {
 }
 
 // begin returns starting accumulator for `c`.
+@[inline]
 pub fn (c &Crc16) begin() u16 {
 	return u16(0)
 }
 
 // end finalizes accumulator into the checksum value.
 // NOTE: end returns `crc` it is here for Crc32 API similarity...
+@[inline]
 pub fn (c &Crc16) end(crc u16) u16 {
 	return crc
 }
@@ -138,6 +144,7 @@ pub fn (c &Crc16) update(crc u16, p &u8, n int) u16 {
 }
 
 // sum returns complete checksum of `n` bytes at `p`.
+@[inline]
 pub fn (c &Crc16) sum(p &u8, n int) u16 {
 	return c.end(c.update(c.begin(), p, n))
 }

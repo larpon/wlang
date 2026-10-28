@@ -22,6 +22,7 @@ pub struct Arena {
 	grow            bool // TODO: add different grow patterns so it is not always just double up...
 }
 
+@[inline]
 fn __align_up(n u64, a u64) u64 {
 	return (n + a - 1) & ~(a - 1)
 }

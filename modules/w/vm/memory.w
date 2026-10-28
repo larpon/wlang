@@ -282,6 +282,7 @@ pub fn (m &Memory) store_value(addr u64, type_id u16, value bytecode.Value) {
 }
 
 // copy_aggregate copies `size` bytes from `src` to `dst`.
+@[inline]
 pub fn copy_aggregate(dst u64, src u64, size u32) {
 	if size > u32(0) && dst != src {
 		mem.memmove(&void(dst), &void(src), isize(size))

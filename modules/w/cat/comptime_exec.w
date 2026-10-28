@@ -40,6 +40,7 @@ pub fn (r &ComptimeExecResults) start_reuse() {
 }
 
 // is_collecting returns `true` if `r` is collecting results.
+@[inline]
 fn (r &ComptimeExecResults) is_collecting() bool {
 	return r != nil && !r.reuse
 }
@@ -504,6 +505,7 @@ fn comptime_literal_to_basic_lit(code_ast &ast.Ast, prim types.Prim, text string
 	})
 }
 
+@[inline]
 fn (c &Cat) comptime_result_resolve(t types.TypeId, scope_id string) types.TypeId {
 	return c.facts.resolve_type(c.infer.resolve_type(t, scope_id), scope_id, ptr: false, alias: true)
 }

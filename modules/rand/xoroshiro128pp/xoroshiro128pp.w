@@ -8,6 +8,7 @@ $import rand.seed
 
 pub seed_len :: 4 // u32, that is
 
+@[inline]
 fn rotl(x u64, k int) u64 {
 	return (x << k) | (x >> (64 - k))
 }
@@ -37,6 +38,7 @@ pub fn (rng &XOROS128PPRNG) seed(seed_data []u32) {
 }
 
 // byte returns a uniformly distributed pseudorandom 8-bit unsigned `byte`.
+@[inline]
 pub fn (rng &XOROS128PPRNG) u8() u8 {
 	if rng.bytes_left >= 1 {
 		rng.bytes_left -= 1
@@ -51,6 +53,7 @@ pub fn (rng &XOROS128PPRNG) u8() u8 {
 }
 
 // u16 returns a pseudorandom 16-bit unsigned integer (`u16`).
+@[inline]
 pub fn (rng &XOROS128PPRNG) u16() u16 {
 	if rng.bytes_left >= 2 {
 		rng.bytes_left -= 2
@@ -65,6 +68,7 @@ pub fn (rng &XOROS128PPRNG) u16() u16 {
 }
 
 // u32 returns a pseudorandom unsigned `u32`.
+@[inline]
 pub fn (rng &XOROS128PPRNG) u32() u32 {
 	if rng.bytes_left >= 4 {
 		rng.bytes_left -= 4
@@ -79,6 +83,7 @@ pub fn (rng &XOROS128PPRNG) u32() u32 {
 }
 
 // u64 returns a pseudorandom 64-bit unsigned `u64`.
+@[inline]
 pub fn (rng &XOROS128PPRNG) u64() u64 {
 	oldstate0 := rng.state0
 	oldstate1 := rng.state1
@@ -90,6 +95,7 @@ pub fn (rng &XOROS128PPRNG) u64() u64 {
 }
 
 // block_size returns the number of bits that the RNG can produce in a single iteration.
+@[inline]
 pub fn (rng &XOROS128PPRNG) block_size() int {
 	return 64
 }

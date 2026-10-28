@@ -222,12 +222,14 @@ fn (p &Parser) attributes() ! {
 }
 
 // take_attributes returns and clears `p.state.attributes`.
+@[inline]
 fn (p &Parser) take_attributes() [4]ast.Attribute {
 	out := p.state.attributes
 	p.state.attributes.clear()
 	return out
 }
 
+@[inline]
 fn (p &Parser) take_is_pub() bool {
 	out := p.state.is_pub
 	p.state.is_pub = false

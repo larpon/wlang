@@ -134,27 +134,33 @@ fn __new_map(key_bytes int, value_bytes int, key_kind int) map {
 
 // Internal helpers are functions (not methods) taking `m &map`, just like `array.w`.
 
+@[inline]
 fn __map_mget(m &map, i u32) u32 {
 	return *(m.metas + isize(i) * isize(4))
 }
 
+@[inline]
 fn __map_mset(m &map, i u32, v u32) {
 	*(m.metas + isize(i) * isize(4)) = v
 }
 
+@[inline]
 fn __map_kv_key(m &map, i int) &void {
 	return m.key_values.keys + isize(i) * isize(m.key_values.key_bytes)
 }
 
+@[inline]
 fn __map_kv_value(m &map, i int) &void {
 	return m.key_values.values + isize(i) * isize(m.key_values.value_bytes)
 }
 
 // NOTE: helper for CAT desugaring of `for k, v in m` (`0..__map_kv_len(&m)`)
+@[inline]
 fn __map_kv_len(m &map) int {
 	return m.key_values.len
 }
 
+@[inline]
 fn __map_kv_has_index(m &map, i int) bool {
 	return m.key_values.deletes == u32(0) || *(m.key_values.all_deleted + isize(i)) == u8(0)
 }
@@ -412,6 +418,7 @@ fn __map_allocator(m &map) mem.Allocator {
 
 // __map_exists returns whether `key` is present in the map.
 // NOTE: CAT desugaring of `k in m`
+@[inline]
 fn __map_exists(m &map, key &void) bool {
 	p :: __map_get_check(m, key)
 	return p != nil
@@ -447,6 +454,7 @@ fn __map_delete(m &map, key &void) {
 
 // delete removes `key` from the map (no-op if absent).
 // NOTE: for calling it as a method in user code as `m.delete(key)`
+@[inline]
 pub fn (m &map) delete(key &void) {
 	__map_delete(m, key)
 }

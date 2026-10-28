@@ -309,7 +309,8 @@ fn (d &Decoder) peek(n int) int {
 	return int(d.bitbuf >> u64(64 - n))
 }
 
-// drop eat `n` bits.
+// drop drops `n` bits.
+@[inline]
 fn (d &Decoder) drop(n int) {
 	d.bitbuf = d.bitbuf << u64(n)
 	d.bitcnt = d.bitcnt - n

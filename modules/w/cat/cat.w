@@ -38,6 +38,7 @@ pub enum FinalizeStage {
 // stage_has returns `true` if `stage` is set in the `stages` bit set.
 // NOTE: `stages` is an `int`, not a `FinalizeStage`: a W enum rejects a cast to a value no
 // variant declares, so it cannot hold a combination the way V's `@[flag]` enum does
+@[inline]
 fn stage_has(stages int, stage FinalizeStage) bool {
 	return (stages & int(stage)) != 0
 }
@@ -502,6 +503,7 @@ fn (c &Cat) module_scope_id(mk string) string {
 }
 
 // module_ast returns the `ast.Ast` of merged module `mk`.
+@[inline]
 fn (c &Cat) module_ast(mk string) &ast.Ast {
 	return c.facts.modules[mk].code_ast
 }

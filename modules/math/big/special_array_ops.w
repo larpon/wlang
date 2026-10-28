@@ -6,6 +6,7 @@
 $import mem
 $import strings
 
+@[inline]
 fn shrink_tail_zeros(a []u64) {
 	alen := a.len
 	for alen > 0 && a[alen - 1] == 0 {
@@ -14,6 +15,7 @@ fn shrink_tail_zeros(a []u64) {
 	a.len = alen
 }
 
+@[inline]
 fn (i &Integer) shrink_tail_zeros() {
 	alen := i.digits.len
 	for alen > 0 && i.digits[alen - 1] == 0 {
@@ -78,6 +80,7 @@ fn debug_u32_str(a []u64) string {
 	return sb.clone(context.@allocator)
 }
 
+@[inline]
 fn found_multiplication_base_case(operand_a []u64, operand_b []u64, storage []u64) bool {
 	// base case necessary to end recursion
 	if operand_a.len == 0 || operand_b.len == 0 {
@@ -273,6 +276,7 @@ fn toom3_multiply_digit_array(operand_a []u64, operand_b []u64, storage []u64) {
 	}
 }
 
+@[inline]
 fn pow2(k int) Integer {
 	ret := []u64{len: (k / digit_bits) + 1}
 	bit_set(ret, k)
@@ -306,6 +310,7 @@ fn right_shift_digits_in_place(a []u64, amount int) {
 
 // operand b can be greater than operand a
 // the capacity of both array is supposed to be sufficient
+@[inline]
 fn add_in_place(a []u64, b []u64) {
 	len_a := a.len
 	len_b := b.len
@@ -336,6 +341,7 @@ fn add_in_place(a []u64, b []u64) {
 }
 
 // a := a - b supposed a >= b
+@[inline]
 fn subtract_in_place(a []u64, b []u64) {
 	len_a := a.len
 	len_b := b.len

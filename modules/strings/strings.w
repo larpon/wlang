@@ -16,6 +16,7 @@ pub fn new_builder(cap int, allocator mem.Allocator) Builder {
 // TODO: like handy some day: fn Builder.from_u8_array(...)
 
 // write_byte writes a single byte to the string/bytes that is getting built.
+@[inline]
 pub fn (b &Builder) write_byte(c u8) {
 	b << c
 }
@@ -32,11 +33,13 @@ pub fn (b &Builder) write_ptr(p &u8, len int) {
 }
 
 // write_string writes the bytes of `s` to the builder using `memcpy`.
+@[inline]
 pub fn (b &Builder) write_string(s string) {
 	b.write_ptr(s.str, int(s.len))
 }
 
 // writeln writes the bytes of `s` followed by a newline.
+@[inline]
 pub fn (b &Builder) writeln(s string) {
 	b.write_ptr(s.str, int(s.len))
 	b << u8(10)
@@ -48,18 +51,20 @@ pub fn (b &Builder) write_bytes(data []u8) {
 }
 
 // write_u8 writes a single byte to the string/bytes that is getting built.
+@[inline]
 pub fn (b &Builder) write_u8(data u8) {
 	b << data
 }
 
 // write_rune writes the `rune` `r` to the string/bytes that is getting built.
 // TODO: UTF-8 support, only ASCII range is currently supported.
+@[inline]
 pub fn (b &Builder) write_rune(r rune) {
 	b << u8(r)
 }
 
 // clear resets the builder length to zero, keeping its capacity for reuse.
-@[shadow]
+@[shadow; inline]
 pub fn (b &Builder) clear() {
 	b.len = 0
 }

@@ -41,6 +41,7 @@ u16_iter_count :: calculate_iterations_for(16)
 u32_iter_count :: calculate_iterations_for(32)
 u64_iter_count :: calculate_iterations_for(64)
 
+@[inline]
 fn calculate_iterations_for(bits_ int) int {
 	base := bits_ / rand_bitsize
 	extra := if bits_ % rand_bitsize == 0 { 0 } else { 1 }
@@ -69,11 +70,13 @@ pub fn (r &SysRNG) seed(seed_data []u32) {
 // b/w V and other languages using libc and not for regular use.
 // This is also a one-off feature of SysRNG, similar to the global seed
 // situation. Other generators will not have this.
+@[inline]
 pub fn (r &SysRNG) default_rand() int {
 	return c_rand()
 }
 
 // byte returns a uniformly distributed pseudorandom 8-bit unsigned positive `byte`.
+@[inline]
 pub fn (r &SysRNG) u8() u8 {
 	if r.bytes_left >= 1 {
 		r.bytes_left -= 1
@@ -89,6 +92,7 @@ pub fn (r &SysRNG) u8() u8 {
 }
 
 // u16 returns a uniformly distributed pseudorandom 16-bit unsigned positive `u16`.
+@[inline]
 pub fn (r &SysRNG) u16() u16 {
 	if r.bytes_left >= 2 {
 		r.bytes_left -= 2
@@ -104,6 +108,7 @@ pub fn (r &SysRNG) u16() u16 {
 }
 
 // u32 returns a uniformly distributed pseudorandom 32-bit unsigned positive `u32`.
+@[inline]
 pub fn (r &SysRNG) u32() u32 {
 	result := u32(c_rand())
 	for i in 1..u32_iter_count {
@@ -113,6 +118,7 @@ pub fn (r &SysRNG) u32() u32 {
 }
 
 // u64 returns a uniformly distributed pseudorandom 64-bit unsigned positive `u64`.
+@[inline]
 pub fn (r &SysRNG) u64() u64 {
 	result := u64(c_rand())
 	for i in 1..u64_iter_count {
@@ -122,6 +128,7 @@ pub fn (r &SysRNG) u64() u64 {
 }
 
 // block_size returns the number of bits that the RNG can produce in a single iteration.
+@[inline]
 pub fn (r &SysRNG) block_size() int {
 	return rand_bitsize
 }

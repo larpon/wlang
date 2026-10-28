@@ -27,6 +27,7 @@ pub enum RtKind as u8 {
 }
 
 // is_aggregate returns `true` if `k`'s value always resides *in memory*.
+@[inline]
 pub fn (k RtKind) is_aggregate() bool {
 	return k in [6]RtKind{.string, .struct, .union, .fixed_array, .array, .map}
 }
@@ -93,6 +94,7 @@ pub fn make_rt_type_table(types_reg &types.Types, a mem.Allocator) RtTypeTable {
 }
 
 // get returns the `RtType` for `id`.
+@[inline]
 pub fn (rtt &RtTypeTable) get(id u16) RtType {
 	if int(id) >= rtt.types.len {
 		panic('(${@code.file}:${@code.line}) runtime type id ${id} out of range (${rtt.types.len})')
@@ -112,6 +114,7 @@ pub fn (rtt &RtTypeTable) find_by_ident(ident string) ?u16 {
 }
 
 // size_of returns size of `id` in bytes.
+@[inline]
 pub fn (rtt &RtTypeTable) size_of(id u16) u32 {
 	return rtt.get(id).size
 }

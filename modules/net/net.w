@@ -265,22 +265,26 @@ pub fn error_msg(code int, a mem.Allocator) string {
 }
 
 // htons returns `v` converted from host to network byte order.
+@[inline]
 pub fn htons(v u16) u16 {
 	x :: u32(v)
 	return u16(((x & 0xff) << 8) | ((x >> 8) & 0xff))
 }
 
 // ntohs returns `v` converted from network to host byte order.
+@[inline]
 pub fn ntohs(v u16) u16 {
 	return htons(v)
 }
 
 // htonl returns `v` converted from host to network byte order.
+@[inline]
 pub fn htonl(v u32) u32 {
 	return ((v & 0x0000_00ff) << 24) | ((v & 0x0000_ff00) << 8) | ((v & 0x00ff_0000) >> 8) | ((v & 0xff00_0000) >> 24)
 }
 
 // ntohl returns `v` converted from network to host byte order.
+@[inline]
 pub fn ntohl(v u32) u32 {
 	return htonl(v)
 }
@@ -292,22 +296,26 @@ pub struct Addr {
 }
 
 // addr_any returns the wildcard address `0.0.0.0` on `port`.
+@[inline]
 pub fn addr_any(port u16) Addr {
 	return Addr{ip: 0, port: port}
 }
 
 // addr_loopback returns `127.0.0.1` on `port`.
+@[inline]
 pub fn addr_loopback(port u16) Addr {
 	return Addr{ip: 0x7f00_0001, port: port}
 }
 
 // make_addr returns an `Addr` built from four address octets and a port.
+@[inline]
 pub fn make_addr(a u8, b u8, c u8, d u8, port u16) Addr {
 	ip :: (u32(a) << 24) | (u32(b) << 16) | (u32(c) << 8) | u32(d)
 	return Addr{ip: ip, port: port}
 }
 
 // is_zero returns `true` when the address holds neither an IP nor a port.
+@[inline]
 pub fn (a &Addr) is_zero() bool {
 	return a.ip == 0 && a.port == 0
 }
@@ -538,6 +546,7 @@ pub fn udp_listen(port u16) !UdpSocket {
 }
 
 // is_open returns `true` while the socket is open.
+@[inline]
 pub fn (s &UdpSocket) is_open() bool {
 	return s.fd >= 0
 }

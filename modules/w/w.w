@@ -81,6 +81,7 @@ pub c_map_method_clone :: 'clone' // `m.clone()`
 
 // is_builtin_array_or_map_method returns `true` for a builtin `array`/`map` method name
 // NOTE: only ones with own desugar / receiver handling
+@[inline]
 pub fn is_builtin_array_or_map_method(name string) bool {
 	return name == c_builtin_array_method_push || name == c_builtin_array_method_set || name == c_builtin_array_method_pop || name == c_builtin_array_method_clear || name == c_builtin_array_method_trim || name == c_builtin_array_method_clone || name == c_builtin_array_method_slice_view || name == c_builtin_array_method_slice_clone || name == c_builtin_array_method_insert || name == c_builtin_array_method_delete || name == c_builtin_array_method_delete_many || name == c_builtin_array_method_free || name == c_builtin_array_method_ensure_cap
 }
@@ -235,6 +236,7 @@ pub fn scope_within(scope_id string, alias_name string) bool {
 }
 
 // is_builtin_type_ident returns `true` if `ident` is a builtin type.
+@[inline]
 pub fn is_builtin_type_ident(ident string) bool {
 	return is_primitive_type_ident(ident) || is_complex_type_ident(ident)
 }
@@ -363,6 +365,7 @@ pub enum Std {
 }
 
 // has returns `true` if `flag` is set in `s`.
+@[inline]
 pub fn (s Std) has(flag Std) bool {
 	return (int(s) & int(flag)) != 0
 }
@@ -384,18 +387,21 @@ pub enum Hints {
 }
 
 // has returns `true` if `flag` is set in `h`.
+@[inline]
 pub fn (h Hints) has(flag Hints) bool {
 	return (int(h) & int(flag)) != 0
 }
 
 // set returns `h` with `flag` set.
 // NOTE: V's `set` sets the flag in place, a W method can not mutate its receiver
+@[inline]
 pub fn (h Hints) set(flag Hints) Hints {
 	return Hints(int(h) | int(flag))
 }
 
 // clear returns `h` with `flag` cleared.
 // NOTE: V's `clear` clears the flag in place, a W method can not mutate its receiver
+@[inline]
 pub fn (h Hints) clear(flag Hints) Hints {
 	return Hints(int(h) & ~int(flag))
 }
@@ -419,6 +425,7 @@ pub fn (e &BuildEnv) define(name string) ?string {
 	return e.defines[name] or { return none }
 }
 
+@[inline]
 pub fn (e &BuildEnv) has_define(name string) bool {
 	return name in e.defines
 }

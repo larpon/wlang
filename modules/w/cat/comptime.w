@@ -454,6 +454,7 @@ fn ct_lit_kind_name(k ast.BasicLitKind) string {
 	}
 }
 
+@[inline]
 fn ct_lit_is_radix_or_separated(value string) bool {
 	return value.contains('_') || value.starts_with('0x') || value.starts_with('0b') || value.starts_with('0o')
 }

@@ -587,6 +587,7 @@ pub fn (a [4]Attribute) collect_idents(al mem.Allocator) []string {
 }
 
 // is_empty returns `true` if the attribute array is empty.
+@[inline]
 pub fn (a [4]Attribute) is_empty() bool {
 	return a[0].ident == ''
 }

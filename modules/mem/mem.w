@@ -22,21 +22,25 @@ fn c_realloc(ptr &void, size usize) &void $foreign libc 'realloc'
 fn c_free(ptr &void) $foreign libc 'free'
 
 // malloc allocates `size` (uninitialized) bytes.
+@[inline]
 pub fn malloc(size usize) &void {
 	return c_malloc(size)
 }
 
 // calloc allocates `num * size` (zero initialized) bytes.
+@[inline]
 pub fn calloc(num usize, size usize) &void {
 	return c_calloc(num, size)
 }
 
 // free releases memory returned by `malloc`/`realloc`.
+@[inline]
 pub fn free(ptr &void) {
 	c_free(ptr)
 }
 
 // realloc grows/shrinks `ptr` to `size` bytes.
+@[inline]
 pub fn realloc(ptr &void, size usize) &void {
 	return c_realloc(ptr, size)
 }
@@ -45,6 +49,7 @@ pub fn realloc(ptr &void, size usize) &void {
 // C signature: `void *memcpy(void dest, const void src, size_t n);`
 fn c_memcpy(dest &void, src &void, n isize) &void $foreign libc 'memcpy'
 
+@[inline]
 pub fn memcpy(dest &void, src &void, n isize) &void {
 	return c_memcpy(dest, src, n)
 }
@@ -53,6 +58,7 @@ pub fn memcpy(dest &void, src &void, n isize) &void {
 // C signature: `void *memmove(void dest, const void src, size_t n);`
 fn c_memmove(dest &void, src &void, n isize) &void $foreign libc 'memmove'
 
+@[inline]
 pub fn memmove(dest &void, src &void, n isize) &void {
 	return c_memmove(dest, src, n)
 }
@@ -61,6 +67,7 @@ pub fn memmove(dest &void, src &void, n isize) &void {
 // C signature: `void *memset(void *dest, int c, size_t n);`
 fn c_memset(dest &void, c int, n isize) &void $foreign libc 'memset'
 
+@[inline]
 pub fn memset(dest &void, c int, n isize) &void {
 	return c_memset(dest, c, n)
 }
@@ -69,6 +76,7 @@ pub fn memset(dest &void, c int, n isize) &void {
 // C signature: `int memcmp(const void *a, const void *b, size_t n);`
 fn c_memcmp(a &void, b &void, n isize) int $foreign libc 'memcmp'
 
+@[inline]
 pub fn memcmp(a &void, b &void, n isize) int {
 	return c_memcmp(a, b, n)
 }
@@ -77,6 +85,7 @@ pub fn memcmp(a &void, b &void, n isize) int {
 // C signature: `void *memchr(const void *s, int c, size_t n);`
 fn c_memchr(s &void, c int, n isize) &void $foreign libc 'memchr'
 
+@[inline]
 pub fn memchr(s &void, c int, n isize) &void {
 	return c_memchr(s, c, n)
 }
@@ -85,6 +94,7 @@ pub fn memchr(s &void, c int, n isize) &void {
 // C signature: `size_t strlen(const char *s);`
 fn c_strlen(s &void) usize $foreign libc 'strlen'
 
+@[inline]
 pub fn strlen(s &void) usize {
 	return c_strlen(s)
 }

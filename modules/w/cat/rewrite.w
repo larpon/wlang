@@ -1765,6 +1765,7 @@ fn (c &Cat) make_array_elem_temp_decl(code_ast &ast.Ast, tmp_ident string, value
 }
 
 // prim_is_bool returns `true` for the boolean primitive kinds (the host's `w.is_bool_kind`).
+@[inline]
 fn prim_is_bool(p types.Prim) bool {
 	return p == types.Prim.bool || p == types.Prim.untyped_bool
 }

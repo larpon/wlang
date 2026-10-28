@@ -312,11 +312,13 @@ fn (c &Compiler) call_return_type_id(expr ast.Expr) u16 {
 }
 
 // frame_data_size returns the frame data size in bytes.
+@[inline]
 pub fn (c &Compiler) frame_data_size() u32 {
 	return c.data_size
 }
 
 // frame_context_offset returns the offset of the compiled function's `context` copy.
+@[inline]
 pub fn (c &Compiler) frame_context_offset() u32 {
 	return c.context_offset
 }
@@ -410,6 +412,7 @@ fn (c &Compiler) var_type_id(ident string, scope_id string) u16 {
 }
 
 // elem_stride returns the byte stride of an element of type `type_id`, alignment included.
+@[inline]
 fn (c &Compiler) elem_stride(type_id u16) u32 {
 	rt := c.rt_types().get(type_id)
 	align := if rt.align > 0 { rt.align } else { u32(1) }
@@ -594,24 +597,28 @@ fn (c &Compiler) alloc_frame_data(size u32, align u32) u32 {
 	return offset
 }
 
+@[inline]
 fn (c &Compiler) alloc_frame_data_for(type_id u16) u32 {
 	rt := c.rt_types().get(type_id)
 	return c.alloc_frame_data(rt.size, rt.align)
 }
 
 // rt_types returns the program's runtime type table.
+@[inline]
 fn (c &Compiler) rt_types() &bytecode.RtTypeTable {
 	memory := c.config.memory
 	return &memory.rt_types
 }
 
 // is_aggregate_type returns `true` if a value of `type_id` is always in memory.
+@[inline]
 fn (c &Compiler) is_aggregate_type(type_id u16) bool {
 	return c.rt_types().get(type_id).kind.is_aggregate()
 }
 
 // expr_type_id returns the runtime type id of `expr`, or `c_rt_none` if it can not be inferred.
 // NOTE: port: takes the id, the host's takes the node (`expr_type_of` takes the node)
+@[inline]
 fn (c &Compiler) expr_type_id(id ast.ExprId, scope_id string) u16 {
 	return c.expr_type_of(c.ast.expr(id), scope_id)
 }

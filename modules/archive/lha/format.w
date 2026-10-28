@@ -291,6 +291,7 @@ pub fn method_from_id(p &u8) Method {
 // LHA is little endian, except for the bit stream *inside* a compressed member...
 
 // wr_u8 writes the byte `v` at `i`.
+@[inline]
 fn wr_u8(p &u8, i int, v u8) {
 	p[i] = v
 }

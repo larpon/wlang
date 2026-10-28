@@ -81,6 +81,7 @@ fn (f &Facts) own_object(obj ObjectRec) ObjectRec {
 }
 
 // scope_enter enters a child scope named `segment`.
+@[inline]
 pub fn (f &Facts) scope_enter(segment string) {
 	f.key << segment
 	f.key_dirty = true
@@ -216,6 +217,7 @@ pub struct ObjRef {
 }
 
 // found returns `true` when the reference points at an object.
+@[inline]
 pub fn (r ObjRef) found() bool {
 	return r.si >= 0
 }
@@ -235,6 +237,7 @@ pub fn (f &Facts) find_in_scope(ident string, scope_id string) ObjRef {
 }
 
 // object_at returns the object at pool position (`si`, `oi`).
+@[inline]
 pub fn (f &Facts) object_at(si int, oi int) ObjectRec {
 	return f.scopes[si].objects[oi]
 }

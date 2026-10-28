@@ -32,56 +32,68 @@ m4 :: u64(0x0000ffff0000ffff)
 
 // --- LeadingZeros ---
 // leading_zeros_8 returns the number of leading zero bits in x; the result is 8 for x == 0.
+@[inline]
 pub fn leading_zeros_8(x u8) int {
 	return leading_zeros_8_default(x)
 }
 
+@[inline]
 fn leading_zeros_8_default(x u8) int {
 	return 8 - len_8(x)
 }
 
 // leading_zeros_16 returns the number of leading zero bits in x; the result is 16 for x == 0.
+@[inline]
 pub fn leading_zeros_16(x u16) int {
 	return leading_zeros_16_default(x)
 }
 
+@[inline]
 fn leading_zeros_16_default(x u16) int {
 	return 16 - len_16(x)
 }
 
 // leading_zeros_32 returns the number of leading zero bits in x; the result is 32 for x == 0.
+@[inline]
 pub fn leading_zeros_32(x u32) int {
 	return leading_zeros_32_default(x)
 }
 
+@[inline]
 fn leading_zeros_32_default(x u32) int {
 	return 32 - len_32(x)
 }
 
 // leading_zeros_64 returns the number of leading zero bits in x; the result is 64 for x == 0.
+@[inline]
 pub fn leading_zeros_64(x u64) int {
 	return leading_zeros_64_default(x)
 }
 
+@[inline]
 fn leading_zeros_64_default(x u64) int {
 	return 64 - len_64(x)
 }
 
 // --- TrailingZeros ---
 // trailing_zeros_8 returns the number of trailing zero bits in x; the result is 8 for x == 0.
+@[inline]
 pub fn trailing_zeros_8(x u8) int {
 	return trailing_zeros_8_default(x)
 }
 
+@[inline]
 fn trailing_zeros_8_default(x u8) int {
 	return int(ntz_8_tab[x])
 }
 
 // trailing_zeros_16 returns the number of trailing zero bits in x; the result is 16 for x == 0.
+@[inline]
 pub fn trailing_zeros_16(x u16) int {
 	return trailing_zeros_16_default(x)
 }
 
+@[inline]
 fn trailing_zeros_16_default(x u16) int {
 	if x == 0 {
 		return 16
@@ -91,10 +103,12 @@ fn trailing_zeros_16_default(x u16) int {
 }
 
 // trailing_zeros_32 returns the number of trailing zero bits in x; the result is 32 for x == 0.
+@[inline]
 pub fn trailing_zeros_32(x u32) int {
 	return trailing_zeros_32_default(x)
 }
 
+@[inline]
 fn trailing_zeros_32_default(x u32) int {
 	if x == 0 {
 		return 32
@@ -104,10 +118,12 @@ fn trailing_zeros_32_default(x u32) int {
 }
 
 // trailing_zeros_64 returns the number of trailing zero bits in x; the result is 64 for x == 0.
+@[inline]
 pub fn trailing_zeros_64(x u64) int {
 	return trailing_zeros_64_default(x)
 }
 
+@[inline]
 fn trailing_zeros_64_default(x u64) int {
 	if x == 0 {
 		return 64
@@ -128,33 +144,40 @@ fn trailing_zeros_64_default(x u64) int {
 
 // --- OnesCount ---
 // ones_count_8 returns the number of one bits ("population count") in x.
+@[inline]
 pub fn ones_count_8(x u8) int {
 	return ones_count_8_default(x)
 }
 
+@[inline]
 fn ones_count_8_default(x u8) int {
 	return int(pop_8_tab[x])
 }
 
 // ones_count_16 returns the number of one bits ("population count") in x.
+@[inline]
 pub fn ones_count_16(x u16) int {
 	return ones_count_16_default(x)
 }
 
+@[inline]
 fn ones_count_16_default(x u16) int {
 	return int(pop_8_tab[x >> 8] + pop_8_tab[x & u16(0xff)])
 }
 
 // ones_count_32 returns the number of one bits ("population count") in x.
+@[inline]
 pub fn ones_count_32(x u32) int {
 	return ones_count_32_default(x)
 }
 
+@[inline]
 fn ones_count_32_default(x u32) int {
 	return int(pop_8_tab[x >> 24] + pop_8_tab[(x >> 16) & 0xff] + pop_8_tab[(x >> 8) & 0xff] + pop_8_tab[x & u32(0xff)])
 }
 
 // ones_count_64 returns the number of one bits ("population count") in x.
+@[inline]
 pub fn ones_count_64(x u64) int {
 	return ones_count_64_default(x)
 }
@@ -198,6 +221,7 @@ n64 :: u64(64)
 // To rotate x right by k bits, call rotate_left_8(x, -k).
 //
 // This function's execution time does not depend on the inputs.
+@[inline]
 pub fn rotate_left_8(x u8, k int) u8 {
 	s := u8(k) & (n8 - u8(1))
 	return (x << s) | (x >> (n8 - s))
@@ -207,6 +231,7 @@ pub fn rotate_left_8(x u8, k int) u8 {
 // To rotate x right by k bits, call rotate_left_16(x, -k).
 //
 // This function's execution time does not depend on the inputs.
+@[inline]
 pub fn rotate_left_16(x u16, k int) u16 {
 	s := u16(k) & (n16 - u16(1))
 	return (x << s) | (x >> (n16 - s))
@@ -216,6 +241,7 @@ pub fn rotate_left_16(x u16, k int) u16 {
 // To rotate x right by k bits, call rotate_left_32(x, -k).
 //
 // This function's execution time does not depend on the inputs.
+@[inline]
 pub fn rotate_left_32(x u32, k int) u32 {
 	s := u32(k) & (n32 - u32(1))
 	return (x << s) | (x >> (n32 - s))
@@ -225,6 +251,7 @@ pub fn rotate_left_32(x u32, k int) u32 {
 // To rotate x right by k bits, call rotate_left_64(x, -k).
 //
 // This function's execution time does not depend on the inputs.
+@[inline]
 pub fn rotate_left_64(x u64, k int) u64 {
 	s := u64(k) & (n64 - u64(1))
 	return (x << s) | (x >> (n64 - s))
@@ -232,16 +259,19 @@ pub fn rotate_left_64(x u64, k int) u64 {
 
 // --- Reverse ---
 // reverse_8 returns the value of x with its bits in reversed order.
+@[inline]
 pub fn reverse_8(x u8) u8 {
 	return rev_8_tab[x]
 }
 
 // reverse_16 returns the value of x with its bits in reversed order.
+@[inline]
 pub fn reverse_16(x u16) u16 {
 	return u16(rev_8_tab[x >> 8]) | (u16(rev_8_tab[x & u16(0xff)]) << 8)
 }
 
 // reverse_32 returns the value of x with its bits in reversed order.
+@[inline]
 pub fn reverse_32(x u32) u32 {
 	y := (((x >> u32(1)) & (m0 & max_u32)) | ((x & (m0 & max_u32)) << 1))
 	y = (((y >> u32(2)) & (m1 & max_u32)) | ((y & (m1 & max_u32)) << u32(2)))
@@ -250,6 +280,7 @@ pub fn reverse_32(x u32) u32 {
 }
 
 // reverse_64 returns the value of x with its bits in reversed order.
+@[inline]
 pub fn reverse_64(x u64) u64 {
 	y := (((x >> u64(1)) & (m0 & max_u64)) | ((x & (m0 & max_u64)) << 1))
 	y = (((y >> u64(2)) & (m1 & max_u64)) | ((y & (m1 & max_u64)) << 2))
@@ -261,6 +292,7 @@ pub fn reverse_64(x u64) u64 {
 // reverse_bytes_16 returns the value of x with its bytes in reversed order.
 //
 // This function's execution time does not depend on the inputs.
+@[inline]
 pub fn reverse_bytes_16(x u16) u16 {
 	return (x >> 8) | (x << 8)
 }
@@ -268,6 +300,7 @@ pub fn reverse_bytes_16(x u16) u16 {
 // reverse_bytes_32 returns the value of x with its bytes in reversed order.
 //
 // This function's execution time does not depend on the inputs.
+@[inline]
 pub fn reverse_bytes_32(x u32) u32 {
 	y := (((x >> u32(8)) & (m3 & max_u32)) | ((x & (m3 & max_u32)) << u32(8)))
 	return u32((y >> 16) | (y << 16))
@@ -276,6 +309,7 @@ pub fn reverse_bytes_32(x u32) u32 {
 // reverse_bytes_64 returns the value of x with its bytes in reversed order.
 //
 // This function's execution time does not depend on the inputs.
+@[inline]
 pub fn reverse_bytes_64(x u64) u64 {
 	y := (((x >> u64(8)) & (m3 & max_u64)) | ((x & (m3 & max_u64)) << u64(8)))
 	y = (((y >> u64(16)) & (m4 & max_u64)) | ((y & (m4 & max_u64)) << u64(16)))
@@ -284,6 +318,7 @@ pub fn reverse_bytes_64(x u64) u64 {
 
 // --- Len ---
 // len_8 returns the minimum number of bits required to represent x; the result is 0 for x == 0.
+@[inline]
 pub fn len_8(x u8) int {
 	return int(len_8_tab[x])
 }
@@ -454,10 +489,12 @@ pub struct MulAdd64RetRes {
 // half returned in lo.
 //
 // This function's execution time does not depend on the inputs.
+@[inline]
 pub fn mul_32(x u32, y u32) Mul32RetRes {
 	return mul_32_default(x, y)
 }
 
+@[inline]
 fn mul_32_default(x u32, y u32) Mul32RetRes {
 	tmp := u64(x) * u64(y)
 	hi := u32(tmp >> 32)
@@ -473,6 +510,7 @@ fn mul_32_default(x u32, y u32) Mul32RetRes {
 // half returned in lo.
 //
 // This function's execution time does not depend on the inputs.
+@[inline]
 pub fn mul_64(x u64, y u64) Mul64RetRes {
 	return mul_64_default(x, y)
 }
@@ -498,10 +536,12 @@ fn mul_64_default(x u64, y u64) Mul64RetRes {
 // mul_add_32 returns the 64-bit result of x * y + z: (hi, lo) = x * y + z
 // with the result bits' upper half returned in hi and the lower
 // half returned in lo.
+@[inline]
 pub fn mul_add_32(x u32, y u32, z u32) MulAdd32RetRes {
 	return mul_add_32_default(x, y, z)
 }
 
+@[inline]
 fn mul_add_32_default(x u32, y u32, z u32) MulAdd32RetRes {
 	tmp := u64(x) * u64(y) + u64(z)
 	hi := u32(tmp >> 32)
@@ -515,10 +555,12 @@ fn mul_add_32_default(x u32, y u32, z u32) MulAdd32RetRes {
 // mul_add_64 returns the 128-bit result of x * y + z: (hi, lo) = x * y + z
 // with the result bits' upper half returned in hi and the lower
 // half returned in lo.
+@[inline]
 pub fn mul_add_64(x u64, y u64, z u64) MulAdd64RetRes {
 	return mul_add_64_default(x, y, z)
 }
 
+@[inline]
 fn mul_add_64_default(x u64, y u64, z u64) MulAdd64RetRes {
 	hl := mul_64(x, y)
 	h := hl.hi
@@ -547,6 +589,7 @@ pub struct Div64RetRes {
 // quo = (hi, lo)/y, rem = (hi, lo)%y with the dividend bits' upper
 // half in parameter hi and the lower half in parameter lo.
 // div_32 panics for y == 0 (division by zero) or y <= hi (quotient overflow).
+@[inline]
 pub fn div_32(hi u32, lo u32, y u32) Div32RetRes {
 	return div_32_default(hi, lo, y)
 }
@@ -568,6 +611,7 @@ fn div_32_default(hi u32, lo u32, y u32) Div32RetRes {
 // quo = (hi, lo)/y, rem = (hi, lo)%y with the dividend bits' upper
 // half in parameter hi and the lower half in parameter lo.
 // div_64 panics for y == 0 (division by zero) or y <= hi (quotient overflow).
+@[inline]
 pub fn div_64(hi u64, lo u64, y1 u64) Div64RetRes {
 	return div_64_default(hi, lo, y1)
 }
@@ -637,6 +681,7 @@ fn div_64_default(hi u64, lo u64, y1 u64) Div64RetRes {
 // rem_32 returns the remainder of (hi, lo) divided by y. Rem32 panics
 // for y == 0 (division by zero) but, unlike Div32, it doesn't panic
 // on a quotient overflow.
+@[inline]
 pub fn rem_32(hi u32, lo u32, y u32) u32 {
 	return u32(((u64(hi) << 32) | u64(lo)) % u64(y))
 }
@@ -644,6 +689,7 @@ pub fn rem_32(hi u32, lo u32, y u32) u32 {
 // rem_64 returns the remainder of (hi, lo) divided by y. Rem64 panics
 // for y == 0 (division by zero) but, unlike div_64, it doesn't panic
 // on a quotient overflow.
+@[inline]
 pub fn rem_64(hi u64, lo u64, y u64) u64 {
 	// We scale down hi so that hi < y, then use div_64 to compute the
 	// rem with the guarantee that it won't panic on quotient overflow.
@@ -756,6 +802,7 @@ len_8_tab :: [256]u8{
 // f32_bits returns the IEEE 754 binary representation of f,
 // with the sign bit of f and the result in the same bit position.
 // f32_bits(f32_from_bits(x)) == x.
+@[inline]
 pub fn f32_bits(f f32) u32 {
 	p := $to.<u32>(&f)
 	return p
@@ -765,6 +812,7 @@ pub fn f32_bits(f f32) u32 {
 // to the IEEE 754 binary representation b, with the sign bit of b
 // and the result in the same bit position.
 // f32_from_bits(f32_bits(x)) == x.
+@[inline]
 pub fn f32_from_bits(b u32) f32 {
 	p := $to.<f32>(&b)
 	return p
@@ -773,6 +821,7 @@ pub fn f32_from_bits(b u32) f32 {
 // f64_bits returns the IEEE 754 binary representation of f,
 // with the sign bit of f and the result in the same bit position,
 // and f64_bits(f64_from_bits(x)) == x.
+@[inline]
 pub fn f64_bits(f f64) u64 {
 	p := $to.<u64>(&f)
 	return p
@@ -782,6 +831,7 @@ pub fn f64_bits(f f64) u64 {
 // to the IEEE 754 binary representation b, with the sign bit of b
 // and the result in the same bit position.
 // f64_from_bits(f64_bits(x)) == x.
+@[inline]
 pub fn f64_from_bits(b u64) f64 {
 	p := $to.<f64>(&b)
 	return p

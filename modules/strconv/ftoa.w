@@ -82,12 +82,14 @@ fn __bool_to_u64(b bool) u64 {
 }
 
 // __f64_bits returns the IEEE-754 bit pattern of `f`.
+@[inline]
 fn __f64_bits(f f64) u64 {
 	x :: Uf64{f: f}
 	return x.u
 }
 
 // __f32_bits returns the IEEE-754 bit pattern of `f`.
+@[inline]
 fn __f32_bits(f f32) u32 {
 	x :: Uf32{f: f}
 	return x.u
@@ -122,6 +124,7 @@ fn __mul_64(a u64, b u64) Mul64 {
 	return Mul64{hi: hi, lo: lo}
 }
 
+@[inline]
 fn __shift_right_128(v Uint128, shift int) u64 {
 	return (v.hi << u64(64 - shift)) | (v.lo >> u64(shift))
 }
@@ -137,16 +140,19 @@ fn __mul_shift_64(m u64, mul Uint128, shift int) u64 {
 	return __shift_right_128(Uint128{lo: sum_lo, hi: sum_hi}, shift - 64)
 }
 
+@[inline]
 fn __mul_shift_32(m u32, mul u64, ishift int) u32 {
 	r :: __mul_64(u64(m), mul)
 	shifted_sum :: (r.lo >> u64(ishift)) + (r.hi << u64(64 - ishift))
 	return u32(shifted_sum)
 }
 
+@[inline]
 fn __mul_pow5_invdiv_pow2(m u32, q u32, j int) u32 {
 	return __mul_shift_32(m, pow5_inv_split_32[q], j)
 }
 
+@[inline]
 fn __mul_pow5_div_pow2(m u32, i u32, j int) u32 {
 	return __mul_shift_32(m, pow5_split_32[i], j)
 }
@@ -167,6 +173,7 @@ fn __pow5_factor_32(i_v u32) u32 {
 }
 
 // __multiple_of_power_of_five_32 returns `true` if v is divisible by 5^p.
+@[inline]
 fn __multiple_of_power_of_five_32(v u32, p u32) bool {
 	return __pow5_factor_32(v) >= p
 }
@@ -185,21 +192,25 @@ fn __trailing_zeros_32(x u32) u32 {
 }
 
 // __multiple_of_power_of_two_32 returns `true` if v is divisible by 2^p.
+@[inline]
 fn __multiple_of_power_of_two_32(v u32, p u32) bool {
 	return __trailing_zeros_32(v) >= p
 }
 
 // __log10_pow2 returns floor(log_10(2^e)).
+@[inline]
 fn __log10_pow2(e int) u32 {
 	return (u32(e) * u32(78913)) >> u32(18)
 }
 
 // __log10_pow5 returns floor(log_10(5^e)).
+@[inline]
 fn __log10_pow5(e int) u32 {
 	return (u32(e) * u32(732923)) >> u32(20)
 }
 
 // __pow5_bits returns ceil(log_2(5^e)), or 1 if e==0.
+@[inline]
 fn __pow5_bits(e int) int {
 	return int(((u32(e) * u32(1217359)) >> u32(19)) + u32(1))
 }
@@ -219,6 +230,7 @@ fn __pow5_factor_64(v_i u64) u32 {
 	return u32(0)
 }
 
+@[inline]
 fn __multiple_of_power_of_five_64(v u64, p u32) bool {
 	return __pow5_factor_64(v) >= p
 }
@@ -236,6 +248,7 @@ fn __trailing_zeros_64(x u64) u32 {
 	return n
 }
 
+@[inline]
 fn __multiple_of_power_of_two_64(v u64, p u32) bool {
 	return __trailing_zeros_64(v) >= p
 }
@@ -1004,11 +1017,13 @@ pub fn f32_to_str_l(f f32, a mem.Allocator) string {
 }
 
 // ftoa_64 returns `f` in scientific notation with max 17 digits after the dot.
+@[inline]
 pub fn ftoa_64(f f64, a mem.Allocator) string {
 	return f64_to_str(f, 17, a)
 }
 
 // ftoa_32 returns `f` in scientific notation with max 8 digits after the dot.
+@[inline]
 pub fn ftoa_32(f f32, a mem.Allocator) string {
 	return f32_to_str(f, 8, a)
 }

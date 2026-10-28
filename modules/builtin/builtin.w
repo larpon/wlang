@@ -78,6 +78,7 @@ pub struct IErrorExtra {
 }
 
 // error builds an `IError` for, for example: `or { return error('boom') }` or `or { return error('oops', code: 3) }`.
+@[inline]
 pub fn error(message string, e IErrorExtra) IError {
 	return IError{code: e.code, message: message}
 }

@@ -29,6 +29,7 @@ pub fn (s string) substr(start int, end int, a mem.Allocator) string {
 }
 
 // is_empty returns `true` if `s` has no characters.
+@[inline]
 pub fn (s string) is_empty() bool {
 	return s.len == 0
 }
@@ -44,6 +45,7 @@ pub fn cstring_to_wstring(p &u8, a mem.Allocator) string {
 }
 
 // at returns the byte at index `i`.
+@[inline]
 pub fn (s string) at(i int) u8 {
 	$if !@d.no_bounds_checking {
 		if i < 0 || i >= int(s.len) {
@@ -85,56 +87,67 @@ pub fn (s string) repeat(count int, a mem.Allocator) string {
 // int returns the value of the string as an integer.
 // Example: `'1'.int() == 1`
 // NOTE: Base is implied by the prefix (`0x`, `0o`, `0b`, leading `0`)
+@[inline]
 pub fn (s string) int() int {
 	return int(strconv.common_parse_int(s, 0, 32, false, false) or { 0 })
 }
 
 // i64 returns the value of the string as an `i64`.
+@[inline]
 pub fn (s string) i64() i64 {
 	return strconv.common_parse_int(s, 0, 64, false, false) or { 0 }
 }
 
 // i32 returns the value of the string as an `i32`.
+@[inline]
 pub fn (s string) i32() i32 {
 	return i32(strconv.common_parse_int(s, 0, 32, false, false) or { 0 })
 }
 
 // i16 returns the value of the string as an `i16`.
+@[inline]
 pub fn (s string) i16() i16 {
 	return i16(strconv.common_parse_int(s, 0, 16, false, false) or { 0 })
 }
 
 // i8 returns the value of the string as an `i8`.
+@[inline]
 pub fn (s string) i8() i8 {
 	return i8(strconv.common_parse_int(s, 0, 8, false, false) or { 0 })
 }
 
 // u64 returns the value of the string as an `u64`.
+@[inline]
 pub fn (s string) u64() u64 {
 	return strconv.common_parse_uint(s, 0, 64, false, false) or { 0 }
 }
 
 // u32 returns the value of the string as an `u32`.
+@[inline]
 pub fn (s string) u32() u32 {
 	return u32(strconv.common_parse_uint(s, 0, 32, false, false) or { 0 })
 }
 
 // u16 returns the value of the string as an `u16`.
+@[inline]
 pub fn (s string) u16() u16 {
 	return u16(strconv.common_parse_uint(s, 0, 16, false, false) or { 0 })
 }
 
 // u8 returns the value of the string as an `u8`.
+@[inline]
 pub fn (s string) u8() u8 {
 	return u8(strconv.common_parse_uint(s, 0, 8, false, false) or { 0 })
 }
 
 // f64 returns the value of the string as an `f64`.
+@[inline]
 pub fn (s string) f64() f64 {
 	return strconv.atof64(s) or { 0.0 }
 }
 
 // f32 returns the value of the string as an `f32`.
+@[inline]
 pub fn (s string) f32() f32 {
 	return f32(s.f64())
 }
@@ -152,6 +165,7 @@ pub fn (s string) index_u8(c u8) int {
 }
 
 // contains_u8 returns `true` if `s` contains byte `c`.
+@[inline]
 pub fn (s string) contains_u8(c u8) bool {
 	return s.index_u8(c) >= 0
 }
@@ -198,6 +212,7 @@ pub fn (s string) index(needle string) ?int {
 
 // last_index returns the position of the first character of the *last* occurrence of the `needle` string in `s`.
 // It will return `none` if the `needle` string can't be found in `s`.
+@[inline]
 pub fn (s string) last_index(needle string) ?int {
 	idx :: s.__index_last(needle)
 	if idx == -1 {
@@ -691,6 +706,7 @@ pub fn (s string) contains_only(chars string) bool {
 }
 
 // bool returns `true` if the string equals the word "true" it will return `false` otherwise.
+@[inline]
 pub fn (s string) bool() bool {
 	return s == 'true'
 }
@@ -885,6 +901,7 @@ pub fn (s string) split_into_lines(a mem.Allocator) []string {
 // Example: assert 'DEF'.split('') == ['D','E','F']
 // Example: assert 'A B C'.split(' ') == ['A','B','C']
 // NOTE: both array *and* the stringa in it is allocated via `a`
+@[inline]
 pub fn (s string) split(delim string, a mem.Allocator) []string {
 	return s.split_nth(delim, 0, a)
 }
@@ -980,11 +997,13 @@ pub fn (s string) split_any(delim string, a mem.Allocator) []string {
 }
 
 // trim_space returns a copy of `s` with all leading and trailing white space removed.
+@[inline]
 pub fn (s string) trim_space(a mem.Allocator) string {
 	return s.trim(' \n\t\v\f\r', a)
 }
 
 // trim_space_right returns a copy of `s` with all trailing white space removed.
+@[inline]
 pub fn (s string) trim_space_right(a mem.Allocator) string {
 	return s.trim_right(' \n\t\v\f\r', a)
 }

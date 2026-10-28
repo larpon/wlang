@@ -107,6 +107,7 @@ fn (ch &Checker) touch_stmt(id ast.StmtId) {
 	}
 }
 
+@[inline]
 pub fn (c Checker) is_top_level() bool {
 	return c.fn_depth == 0
 }
@@ -448,6 +449,7 @@ fn (c &Cat) check_if_cond(code_ast &ast.Ast, id ast.ExprId) {
 	c.check_operand(code_ast, id, .boolean, 'the `if` condition', code_ast.expr(id).pos)
 }
 
+@[inline]
 fn (c &Cat) cast_targets_bool(tid types.TypeId) bool {
 	rec := c.types_reg.get(c.types_reg.with_refs(tid, 0))
 	return rec.kind == .primitive && rec.data.prim.prim == .bool
@@ -1369,6 +1371,7 @@ fn (c &Cat) fn_return_or_void(tid types.TypeId) types.TypeId {
 	return tid
 }
 
+@[inline]
 fn (c &Cat) arg_type_is_checkable(tid types.TypeId) bool {
 	return !c.types_reg.is_unresolved(tid) && !c.cat_tid_has_poly(tid) && !c.types_reg.has_deferred(tid, types.HasDeferredConfig{})
 }
@@ -1782,6 +1785,7 @@ fn cmp_groups_match(a CmpGroup, b CmpGroup) bool {
 }
 
 // is_untyped_float returns `true` if `id` is an untyped float constant.
+@[inline]
 fn (c &Cat) is_untyped_float(id types.TypeId) bool {
 	rec := c.types_reg.get(id)
 	return rec.kind == .primitive && rec.data.prim.prim == .untyped_float

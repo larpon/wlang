@@ -52,6 +52,7 @@ fn (d &Decoder) decode_c_lzs() !int {
 	return d.bits(4)! + 0x100
 }
 
+@[inline]
 fn (d &Decoder) decode_p_lzs() int {
 	return (d.loc - d.larc_matchpos - c_lzs_magic) & (d.dicsiz - 1)
 }
@@ -73,6 +74,7 @@ fn (d &Decoder) decode_c_lz5() !int {
 	return c
 }
 
+@[inline]
 fn (d &Decoder) decode_p_lz5() int {
 	return (d.loc - d.larc_matchpos - c_lz5_magic) & (d.dicsiz - 1)
 }

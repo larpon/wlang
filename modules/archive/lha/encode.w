@@ -325,6 +325,7 @@ fn (e &Encoder) put_bits(v int, n int) {
 	}
 }
 
+@[inline]
 fn (e &Encoder) put_code(h &huffman.Enc, s int) {
 	e.put_bits(int(h.code[s]), int(h.len[s]))
 }
@@ -337,6 +338,7 @@ fn (e &Encoder) align() ! {
 	return
 }
 
+@[inline]
 fn (e &Encoder) update_hash(b u8) {
 	e.ins_h = ((e.ins_h << c_hash_shift) ^ int(b)) & c_hash_mask
 }

@@ -954,6 +954,7 @@ pub struct ResolveTypeOptions {
 
 // resolve_type returns `tid` with tref/deferred references resolved through the scope tree
 // (the port's analogue of V's `Facts.resolve_type`, id-threaded).
+@[inline]
 pub fn (f &Facts) resolve_type(tid types.TypeId, scope_id string, opts ResolveTypeOptions) types.TypeId {
 	return f.resolve_type_at(tid, scope_id, opts.ptr, opts.alias, opts.nested, int(opts.nested_depth))
 }

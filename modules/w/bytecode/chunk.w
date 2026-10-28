@@ -103,11 +103,13 @@ pub fn (c &Chunk) free() {
 	c.constants.free()
 }
 
+@[inline]
 pub fn (c &Chunk) write(code u8) int {
 	c.code << code
 	return c.code.len - 1
 }
 
+@[inline]
 pub fn (c &Chunk) write_u16(bytes u16) int {
 	c.code << u8((bytes >> 8) & 0xff)
 	c.code << u8(bytes & 0xff)
@@ -122,10 +124,12 @@ pub fn (c &Chunk) write_u32(val u32) int {
 	return c.code.len - 4
 }
 
+@[inline]
 pub fn (c &Chunk) read_u16_from(i int) u16 {
 	return u16((u16(c.code[i]) << 8) | c.code[i + 1])
 }
 
+@[inline]
 pub fn (c &Chunk) read_u32_from(i int) u32 {
 	return (u32(c.code[i]) << 24) | (u32(c.code[i + 1]) << 16) | (u32(c.code[i + 2]) << 8) | u32(c.code[i + 3])
 }
@@ -144,11 +148,13 @@ pub fn (c &Chunk) offset_after(op OpCode) int {
 	return 0
 }
 
+@[inline]
 pub fn (c &Chunk) write_op(op OpCode) int {
 	c.code << u8(op)
 	return c.code.len - 1
 }
 
+@[inline]
 pub fn (c &Chunk) add_constant(v Value) int {
 	c.constants << v
 	return c.constants.len - 1
@@ -172,6 +178,7 @@ pub fn (c &Chunk) add_constant(v Value) int {
 // 	return Chunk.instruction_operands(instruction)
 // }
 
+@[inline]
 pub fn instruction_size(op_code OpCode) int {
 	return 1 + instruction_operands(op_code)
 }

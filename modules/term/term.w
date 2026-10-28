@@ -465,6 +465,7 @@ fn __win_terminal_size(a mem.Allocator) Size {
 
 // get_terminal_size returns the terminal size in columns and rows.
 // If the size can not be queried (not a tty, or `TERM=dumb`), the default 80x25 is returned.
+@[inline]
 pub fn get_terminal_size(a mem.Allocator) Size {
 	$if @os.windows {
 		return __win_terminal_size(a)

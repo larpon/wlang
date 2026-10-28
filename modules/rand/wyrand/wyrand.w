@@ -31,6 +31,7 @@ pub fn (rng &WyRandRNG) seed(seed_data []u32) {
 }
 
 // byte returns a uniformly distributed pseudorandom 8-bit unsigned positive `byte`.
+@[inline]
 pub fn (rng &WyRandRNG) u8() u8 {
 	// Can we extract a value from the buffer?
 	if rng.bytes_left >= 1 {
@@ -48,6 +49,7 @@ pub fn (rng &WyRandRNG) u8() u8 {
 }
 
 // u16 returns a pseudorandom 16bit int in range `[0, 2¹⁶)`.
+@[inline]
 pub fn (rng &WyRandRNG) u16() u16 {
 	if rng.bytes_left >= 2 {
 		rng.bytes_left -= 2
@@ -62,6 +64,7 @@ pub fn (rng &WyRandRNG) u16() u16 {
 }
 
 // u32 returns a pseudorandom 32bit int in range `[0, 2³²)`.
+@[inline]
 pub fn (rng &WyRandRNG) u32() u32 {
 	if rng.bytes_left >= 4 {
 		rng.bytes_left -= 4
@@ -76,6 +79,7 @@ pub fn (rng &WyRandRNG) u32() u32 {
 }
 
 // block_size returns the number of bits that the RNG can produce in a single iteration.
+@[inline]
 pub fn (rng &WyRandRNG) block_size() int {
 	return 64
 }
@@ -114,6 +118,7 @@ fn wymix(a u64, b u64) u64 {
 }
 
 // u64 returns a pseudorandom 64bit int in range `[0, 2⁶⁴)`.
+@[inline]
 pub fn (rng &WyRandRNG) u64() u64 {
 	seed1 := rng.state
 	seed1 += wyp0

@@ -29,11 +29,13 @@ pub c_crc_table_len :: 256
 pub c_crc32_tables_len :: c_crc_slices * c_crc_table_len
 
 // crc32_begin returns the starting CRC-32 accumulator
+@[inline]
 pub fn crc32_begin() u32 {
 	return u32(0xFFFFFFFF)
 }
 
 // crc32_end finalizes an accumulator into the CRC-32 value
+@[inline]
 pub fn crc32_end(crc u32) u32 {
 	return crc ^ u32(0xFFFFFFFF)
 }
@@ -56,6 +58,7 @@ pub fn crc32_update(crc u32, p &u8, n int) u32 {
 }
 
 // crc32 returns complete CRC-32 of `n` bytes at `p`.
+@[inline]
 pub fn crc32(p &u8, n int) u32 {
 	return crc32_end(crc32_update(crc32_begin(), p, n))
 }
@@ -149,6 +152,7 @@ pub fn (c &Crc32) generate_table(poly u32) {
 	}
 }
 
+@[inline]
 pub fn (c &Crc32) polynomial() u32 {
 	return c.poly
 }
@@ -161,11 +165,13 @@ pub fn (c &Crc32) table_entry(k int, i int) !u32 {
 }
 
 // begin returns the starting accumulator for `c`.
+@[inline]
 pub fn (c &Crc32) begin() u32 {
 	return u32(0xFFFFFFFF)
 }
 
 // end finalizes an accumulator into the checksum value.
+@[inline]
 pub fn (c &Crc32) end(crc u32) u32 {
 	return crc ^ u32(0xFFFFFFFF)
 }
@@ -189,6 +195,7 @@ pub fn (c &Crc32) update(crc u32, p &u8, n int) u32 {
 }
 
 // sum returns the complete checksum of the `n` bytes at `p`.
+@[inline]
 pub fn (c &Crc32) sum(p &u8, n int) u32 {
 	return c.end(c.update(c.begin(), p, n))
 }

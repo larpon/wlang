@@ -35,17 +35,20 @@ pub enum Prim {
 }
 
 // prim_is_integer returns `true` for integer primitives (incl. `char`, excl. untyped kinds).
+@[inline]
 pub fn prim_is_integer(p Prim) bool {
 	return p == .i8 || p == .i16 || p == .i32 || p == .int || p == .i64 || p == .isize || p == .u8 || p == .u16 || p == .u32 || p == .u64 || p == .usize || p == .char
 }
 
 // prim_is_float returns `true` for float primitives.
+@[inline]
 pub fn prim_is_float(p Prim) bool {
 	return p == .f32 || p == .f64
 }
 
 // prim_is_number returns `true` for integer and float primitives, untyped kinds included (the
 // host's `w.is_number_kind`).
+@[inline]
 pub fn prim_is_number(p Prim) bool {
 	return prim_is_integer(p) || prim_is_float(p) || p == .untyped_int || p == .untyped_rune || p == .untyped_float
 }
@@ -53,11 +56,13 @@ pub fn prim_is_number(p Prim) bool {
 // prim_is_native_scalar returns `true` for the primitive kinds stored in native (C-ABI)
 // layout (the host's `w.c_native_scalar_primitives`). NOTE: `char` is not one of them, W
 // carries it as a `rune` in the type system.
+@[inline]
 pub fn prim_is_native_scalar(p Prim) bool {
 	return p == .i8 || p == .i16 || p == .i32 || p == .int || p == .i64 || p == .isize || p == .u8 || p == .u16 || p == .u32 || p == .u64 || p == .usize || p == .f32 || p == .f64 || p == .bool
 }
 
 // prim_is_untyped returns `true` for the untyped literal kinds.
+@[inline]
 pub fn prim_is_untyped(p Prim) bool {
 	return p == .untyped_int || p == .untyped_float || p == .untyped_bool || p == .untyped_rune
 }
@@ -104,6 +109,7 @@ pub fn prim_integer_fits(t Prim, signed_value i64, magnitude u64, negative bool)
 }
 
 // prim_is_typed returns `true` for the concrete primitives.
+@[inline]
 pub fn prim_is_typed(p Prim) bool {
 	return p != .unknown && !prim_is_untyped(p)
 }
@@ -435,31 +441,37 @@ pub fn (ts &Types) free() {
 }
 
 // tid_unknown returns the reserved unknown TypeId.
+@[inline]
 pub fn (ts &Types) tid_unknown() TypeId {
 	return 0
 }
 
 // tid_nil returns the singleton `nil` TypeId.
+@[inline]
 pub fn (ts &Types) tid_nil() TypeId {
 	return 1
 }
 
 // tid_void returns the singleton void TypeId.
+@[inline]
 pub fn (ts &Types) tid_void() TypeId {
 	return 2
 }
 
 // tid_string returns the singleton `string` TypeId.
+@[inline]
 pub fn (ts &Types) tid_string() TypeId {
 	return 3
 }
 
 // tid_rune returns the singleton `rune` TypeId.
+@[inline]
 pub fn (ts &Types) tid_rune() TypeId {
 	return 4
 }
 
 // add appends `rec` and returns its TypeId. The arrays of `rec` are allocated via `allocator`, its strings are pooled.
+@[inline]
 pub fn (ts &Types) add(rec TypeRec) TypeId {
 	ts.recs << ts.own_rec_strings(rec)
 	return ts.recs.len - 1
@@ -476,6 +488,7 @@ pub fn (ts &Types) set(id TypeId, rec TypeRec) {
 }
 
 // get returns the record for `id`.
+@[inline]
 pub fn (ts &Types) get(id TypeId) TypeRec {
 	if id < 0 || id >= ts.recs.len {
 		panic('Types.get: TypeId out of range id=${id} len=${ts.recs.len}')
@@ -484,6 +497,7 @@ pub fn (ts &Types) get(id TypeId) TypeRec {
 }
 
 // rec_ref returns a reference to the record for `id`.
+@[inline]
 fn (ts &Types) rec_ref(id TypeId) &TypeRec {
 	if id < 0 || id >= ts.recs.len {
 		panic('Types.rec_ref: TypeId out of range id=${id} len=${ts.recs.len}')
@@ -492,6 +506,7 @@ fn (ts &Types) rec_ref(id TypeId) &TypeRec {
 }
 
 // kind_of returns the kind of type `id` without copying its record.
+@[inline]
 pub fn (ts &Types) kind_of(id TypeId) TypeKind {
 	return ts.rec_ref(id).kind
 }
@@ -593,6 +608,7 @@ pub fn (ts &Types) add_err(msg string) TypeId {
 }
 
 // refs returns the `&` (reference) depth of `id`.
+@[inline]
 pub fn (ts &Types) refs(id TypeId) int {
 	return ts.rec_ref(id).refs
 }
@@ -607,6 +623,7 @@ pub fn (ts &Types) is_builtin_string(id TypeId) bool {
 }
 
 // is_ref returns `true` when `id` is a reference type (`&T`, `&&T`, ...).
+@[inline]
 pub fn (ts &Types) is_ref(id TypeId) bool {
 	return ts.refs(id) > 0
 }
@@ -680,6 +697,7 @@ pub fn (ts &Types) unref(id TypeId) TypeId {
 }
 
 // ref_up returns `id` with reference depth incremented by one (one more `&`).
+@[inline]
 pub fn (ts &Types) ref_up(id TypeId) TypeId {
 	return ts.with_refs(id, ts.refs(id) + 1)
 }
@@ -696,18 +714,21 @@ pub fn (ts &Types) ref_to(id TypeId) ?TypeId {
 }
 
 // is_unresolved returns `true` if `id` is an unresolved type.
+@[inline]
 pub fn (ts &Types) is_unresolved(id TypeId) bool {
 	kind := ts.get(id).kind
 	return kind == .err || kind == .tref || kind == .deferred
 }
 
 // is_unknown returns `true` if `id` is the unknown primitive.
+@[inline]
 pub fn (ts &Types) is_unknown(id TypeId) bool {
 	rec := ts.get(id)
 	return rec.kind == .primitive && rec.data.prim.prim == .unknown
 }
 
 // is_untyped returns `true` if `id` is an untyped literal primitive.
+@[inline]
 pub fn (ts &Types) is_untyped(id TypeId) bool {
 	rec := ts.get(id)
 	return rec.kind == .primitive && prim_is_untyped(rec.data.prim.prim)
@@ -1057,6 +1078,7 @@ pub fn (ts &Types) can_be_assigned_to(actual TypeId, expected TypeId) bool {
 }
 
 // is_rune_type returns `true` for the `rune` type and the builtin `rune` alias.
+@[inline]
 fn (ts &Types) is_rune_type(id TypeId) bool {
 	rec := ts.get(id)
 	return rec.kind == .rune_type || (rec.kind == .alias_type && rec.data.al.ident == w.c_builtin_rune_ident)
@@ -1246,24 +1268,28 @@ pub fn (ts &Types) fqi(id TypeId) ?string {
 $load './types_promotion.w'
 
 // is_void returns `true` if `id` is `void` (not a `&void`).
+@[inline]
 pub fn (ts &Types) is_void(id TypeId) bool {
 	rec := ts.get(id)
 	return rec.kind == .void_type && rec.refs == 0
 }
 
 // is_voidptr returns `true` if `id` is a void pointer (`&void`, `&&void`, ...).
+@[inline]
 pub fn (ts &Types) is_voidptr(id TypeId) bool {
 	rec := ts.get(id)
 	return rec.kind == .void_type && rec.refs > 0
 }
 
 // is_c_byte returns `true` if `id` is `u8` or `char` C byte types.
+@[inline]
 pub fn (ts &Types) is_c_byte(id TypeId) bool {
 	rec := ts.get(id)
 	return rec.kind == .primitive && (rec.data.prim.prim == .u8 || rec.data.prim.prim == .char)
 }
 
 // is_nil returns `true` if `id` is `nil`.
+@[inline]
 pub fn (ts &Types) is_nil(id TypeId) bool {
 	return ts.kind_of(id) == .nil_type
 }

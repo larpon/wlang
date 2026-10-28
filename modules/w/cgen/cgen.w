@@ -78,6 +78,7 @@ pub struct TranspileConfig {
 	allocator       mem.Allocator
 }
 
+@[inline]
 fn (g &Gen) set_ai(i int) {
 	g.ai = i
 	g.a = g.all_asts[i]
@@ -147,6 +148,7 @@ pub struct Gen {
 
 // push_scope opens a new C variable scope (entering a `{ }` block).
 // bounds_checking returns `true` unless the build has `-no-bounds-checking`.
+@[inline]
 fn (g &Gen) bounds_checking() bool {
 	return !g.facts.env.has_define(w.c_no_bounds_checking_define)
 }
@@ -666,6 +668,7 @@ fn c_idents(code string, al mem.Allocator) []string {
 	return out
 }
 
+@[inline]
 fn is_c_ident_char(c u8) bool {
 	return (c >= `a` && c <= `z`) || (c >= `A` && c <= `Z`) || (c >= `0` && c <= `9`) || c == `_`
 }

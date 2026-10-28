@@ -54,22 +54,27 @@ pub fn (rng &PRNG) seed(seed_data []u32) {
 	rng.seed_(rng.obj, seed_data)
 }
 
+@[inline]
 pub fn (rng &PRNG) u8() u8 {
 	return rng.u8_(rng.obj)
 }
 
+@[inline]
 pub fn (rng &PRNG) u16() u16 {
 	return rng.u16_(rng.obj)
 }
 
+@[inline]
 pub fn (rng &PRNG) u32() u32 {
 	return rng.u32_(rng.obj)
 }
 
+@[inline]
 pub fn (rng &PRNG) u64() u64 {
 	return rng.u64_(rng.obj)
 }
 
+@[inline]
 pub fn (rng &PRNG) block_size() int {
 	return rng.block_size_(rng.obj)
 }
@@ -134,6 +139,7 @@ pub fn (rng &$T) read(buf []u8) {
 }
 
 // i32n returns a uniformly distributed pseudorandom 32-bit signed positive `i32` in range `[0, max)`.
+@[inline]
 pub fn (rng &$T) i32n(max i32) !i32 {
 	return i32(rng.intn(max)!)
 }
@@ -219,36 +225,43 @@ pub fn (rng &$T) u64_in_range(min u64, max u64) !u64 {
 }
 
 // i8 returns a (possibly negative) pseudorandom 8-bit `i8`.
+@[inline]
 pub fn (rng &$T) i8() i8 {
 	return i8(rng.u8())
 }
 
 // i16 returns a (possibly negative) pseudorandom 16-bit `i16`.
+@[inline]
 pub fn (rng &$T) i16() i16 {
 	return i16(rng.u16())
 }
 
 // i32 returns a (possibly negative) pseudorandom 32-bit `i32`.
+@[inline]
 pub fn (rng &$T) i32() i32 {
 	return i32(rng.u32())
 }
 
 // int returns a (possibly negative) pseudorandom 32-bit `int`.
+@[inline]
 pub fn (rng &$T) int() int {
 	return int(rng.u32())
 }
 
 // i64 returns a (possibly negative) pseudorandom 64-bit `i64`.
+@[inline]
 pub fn (rng &$T) i64() i64 {
 	return i64(rng.u64())
 }
 
 // int31 returns a positive pseudorandom 31-bit `int`.
+@[inline]
 pub fn (rng &$T) int31() int {
 	return int(rng.u32() & u32(0x7FFFFFFF)) // Set the 32nd bit to 0.
 }
 
 // int63 returns a positive pseudorandom 63-bit `i64`.
+@[inline]
 pub fn (rng &$T) int63() i64 {
 	return i64(rng.u64() & u64(0x7FFFFFFFFFFFFFFF)) // Set the 64th bit to 0.
 }
@@ -303,6 +316,7 @@ ieee754_mantissa_f64_mask :: (u64(1) << 52) - 1 // 52 bits for f64
 
 // f32 returns a pseudorandom `f32` value in range `[0, 1)`
 // using rng.u32() multiplied by an f64 constant.
+@[inline]
 pub fn (rng &$T) f32() f32 {
 	return f32(f64(rng.u32() >> 9) * reciprocal_2_23rd)
 }
@@ -342,6 +356,7 @@ pub fn (rng &$T) f32cp() f32 {
 
 // f64 returns a pseudorandom `f64` value in range `[0, 1)`
 // using rng.u64() multiplied by a constant.
+@[inline]
 pub fn (rng &$T) f64() f64 {
 	return f64(rng.u64() >> 12) * reciprocal_2_52nd
 }
@@ -592,148 +607,177 @@ pub fn (rng &$T) sample(array_ []$U, k int) []$U {
 }
 
 // u8 returns a uniformly distributed pseudorandom 8-bit unsigned positive `u8`.
+@[inline]
 pub fn u8() u8 {
 	return default_rng.u8()
 }
 
 // u16 returns a uniformly distributed pseudorandom 16-bit unsigned positive `u16`.
+@[inline]
 pub fn u16() u16 {
 	return default_rng.u16()
 }
 
 // u32 returns a uniformly distributed `u32` in range `[0, 2³²)`.
+@[inline]
 pub fn u32() u32 {
 	return default_rng.u32()
 }
 
 // u64 returns a uniformly distributed `u64` in range `[0, 2⁶⁴)`.
+@[inline]
 pub fn u64() u64 {
 	return default_rng.u64()
 }
 
 // u32n returns a uniformly distributed pseudorandom 32-bit signed positive `u32` in range `[0, max)`.
+@[inline]
 pub fn u32n(max u32) !u32 {
 	return default_rng.u32n(max)
 }
 
 // u64n returns a uniformly distributed pseudorandom 64-bit signed positive `u64` in range `[0, max)`.
+@[inline]
 pub fn u64n(max u64) !u64 {
 	return default_rng.u64n(max)
 }
 
 // u32_in_range returns a uniformly distributed pseudorandom 32-bit unsigned `u32` in range `[min, max)`.
+@[inline]
 pub fn u32_in_range(min u32, max u32) !u32 {
 	return default_rng.u32_in_range(min, max)
 }
 
 // u64_in_range returns a uniformly distributed pseudorandom 64-bit unsigned `u64` in range `[min, max)`.
+@[inline]
 pub fn u64_in_range(min u64, max u64) !u64 {
 	return default_rng.u64_in_range(min, max)
 }
 
 // i8 returns a uniformly distributed pseudorandom 8-bit signed (possibly negative) `i8`.
+@[inline]
 pub fn i8() i8 {
 	return default_rng.i8()
 }
 
 // i16 returns a uniformly distributed pseudorandom 16-bit signed (possibly negative) `i16`.
+@[inline]
 pub fn i16() i16 {
 	return default_rng.i16()
 }
 
 // i32 returns a uniformly distributed pseudorandom 32-bit signed (possibly negative) `i32`.
+@[inline]
 pub fn i32() i32 {
 	return default_rng.i32()
 }
 
 // int returns a uniformly distributed pseudorandom 32-bit signed (possibly negative) `int`.
+@[inline]
 pub fn int() int {
 	return default_rng.int()
 }
 
 // i32n returns a uniformly distributed pseudorandom 32-bit signed positive `i32` in range `[0, max)`.
+@[inline]
 pub fn i32n(max i32) !i32 {
 	return default_rng.i32n(max)
 }
 
 // intn returns a uniformly distributed pseudorandom 32-bit signed positive `int` in range `[0, max)`.
+@[inline]
 pub fn intn(max int) !int {
 	return default_rng.intn(max)
 }
 
 // int_in_range returns a uniformly distributed pseudorandom  32-bit signed int in range `[min, max)`.
 // Both `min` and `max` can be negative, but we must have `min < max`.
+@[inline]
 pub fn int_in_range(min int, max int) !int {
 	return default_rng.int_in_range(min, max)
 }
 
 // int_in_range returns a uniformly distributed pseudorandom  32-bit signed int in range `[min, max)`.
 // Both `min` and `max` can be negative, but we must have `min < max`.
+@[inline]
 pub fn i32_in_range(min i32, max i32) !i32 {
 	return default_rng.i32_in_range(min, max)
 }
 
 // int31 returns a uniformly distributed pseudorandom 31-bit signed positive `int`.
+@[inline]
 pub fn int31() int {
 	return default_rng.int31()
 }
 
 // i64 returns a uniformly distributed pseudorandom 64-bit signed (possibly negative) `i64`.
+@[inline]
 pub fn i64() i64 {
 	return default_rng.i64()
 }
 
 // i64n returns a uniformly distributed pseudorandom 64-bit signed positive `i64` in range `[0, max)`.
+@[inline]
 pub fn i64n(max i64) !i64 {
 	return default_rng.i64n(max)
 }
 
 // i64_in_range returns a uniformly distributed pseudorandom 64-bit signed `i64` in range `[min, max)`.
+@[inline]
 pub fn i64_in_range(min i64, max i64) !i64 {
 	return default_rng.i64_in_range(min, max)
 }
 
 // int63 returns a uniformly distributed pseudorandom 63-bit signed positive `i64`.
+@[inline]
 pub fn int63() i64 {
 	return default_rng.int63()
 }
 
 // f32 returns a uniformly distributed 32-bit floating point in range `[0, 1)`.
+@[inline]
 pub fn f32() f32 {
 	return default_rng.f32()
 }
 
 // f32cp returns a uniformly distributed 32-bit floating point in range `[0, 1)` with full precision mantissa.
+@[inline]
 pub fn f32cp() f32 {
 	return default_rng.f32cp()
 }
 
 // f64 returns a uniformly distributed 64-bit floating point in range `[0, 1)`.
+@[inline]
 pub fn f64() f64 {
 	return default_rng.f64()
 }
 
 // f64 returns a uniformly distributed 64-bit floating point in range `[0, 1)` with full precision mantissa.
+@[inline]
 pub fn f64cp() f64 {
 	return default_rng.f64cp()
 }
 
 // f32n returns a uniformly distributed 32-bit floating point in range `[0, max)`.
+@[inline]
 pub fn f32n(max f32) !f32 {
 	return default_rng.f32n(max)
 }
 
 // f64n returns a uniformly distributed 64-bit floating point in range `[0, max)`.
+@[inline]
 pub fn f64n(max f64) !f64 {
 	return default_rng.f64n(max)
 }
 
 // f32_in_range returns a uniformly distributed 32-bit floating point in range `[min, max)`.
+@[inline]
 pub fn f32_in_range(min f32, max f32) !f32 {
 	return default_rng.f32_in_range(min, max)
 }
 
 // f64_in_range returns a uniformly distributed 64-bit floating point in range `[min, max)`.
+@[inline]
 pub fn f64_in_range(min f64, max f64) !f64 {
 	return default_rng.f64_in_range(min, max)
 }
@@ -773,6 +817,7 @@ pub fn string_from_set(charset string, len int, a mem.Allocator) string {
 }
 
 // fill_buffer_from_set fills the array `buf` with random characters sampled from the given `charset`
+@[inline]
 pub fn fill_buffer_from_set(charset string, buf []u8) {
 	default_rng.fill_buffer_from_set(charset, buf)
 }
@@ -862,6 +907,7 @@ pub fn uuid_v4(a mem.Allocator) string {
 	return internal_uuid(4, rand_1, rand_2, a)
 }
 
+@[inline]
 fn internal_uuid(version u8, rand_1 u64, rand_2 u64, a mem.Allocator) string {
 	// 0                   1                   2                   3
 	// 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1
@@ -1058,6 +1104,7 @@ fn read_internal(rng &$T, buf []u8) {
 
 sqrt2 :: 1.41421356237309504880168872420969807856967187537694807317667974
 
+@[inline]
 fn msqrt(a f64) f64 {
 	if a == 0 {
 		return a
@@ -1183,10 +1230,12 @@ fn scalbn(x f64, n_ int) f64 {
 	return y * f64_from_bits(u64((0x3ff + n)) << 52)
 }
 
+@[inline]
 fn f64_from_bits(b u64) f64 {
 	return $to.<f64>(&b)
 }
 
+@[inline]
 fn f64_bits(f f64) u64 {
 	return $to.<u64>(&f)
 }

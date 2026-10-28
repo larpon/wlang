@@ -579,6 +579,7 @@ fn (c &Cat) unresolved_fixed_len_expr(t types.TypeId) ?ast.ExprId {
 }
 
 // check_fixed_array_index_bounds reports a CAT error for constant out-of-bounds access.
+@[inline]
 fn (c &Cat) index_left_scope_id(code_ast &ast.Ast, expr ast.Expr) string {
 	left_expr := code_ast.expr(expr.data.index.left)
 	return if left_expr.kind == .ident { left_expr.data.ident.scope_id } else { code_ast.scope_id }

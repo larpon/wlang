@@ -85,27 +85,32 @@ $if @os.macos {
 
 // flag provides a termios flag of the correct size
 // for the underlying C.termios structure
+@[inline]
 pub fn flag(value int) int {
 	return value
 }
 
 // invert is a platform dependant way to bitwise NOT (~) TcFlag
 // as its length varies across platforms
+@[inline]
 pub fn invert(value int) int {
 	return ~value
 }
 
 // tcgetattr is an unsafe wrapper around C.termios and keeps its semantic
+@[inline]
 pub fn tcgetattr(fd int, termios_p &Termios) int {
 	return int(c_tcgetattr(i32(fd), termios_p))
 }
 
 // tcsetattr is an unsafe wrapper around C.termios and keeps its semantic
+@[inline]
 pub fn tcsetattr(fd int, optional_actions int, termios_p &Termios) int {
 	return int(c_tcsetattr(i32(fd), i32(optional_actions), termios_p))
 }
 
 // ioctl is an unsafe wrapper around C.ioctl and keeps its semantic
+@[inline]
 pub fn ioctl(fd int, request u64, arg &void) int {
 	return int(c_ioctl(i32(fd), request, arg))
 }

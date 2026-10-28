@@ -101,16 +101,19 @@ pub fn (a &Ast) reserve_memory_for_tokens(token_count int) {
 	a.stmts.ensure_cap(token_count * 3 / 16)
 }
 
+@[inline]
 pub fn (a &Ast) make_expr(e Expr) ExprId {
 	a.exprs << e
 	return ExprId(a.exprs.len - 1)
 }
 
+@[inline]
 pub fn (a &Ast) make_stmt(s Stmt) StmtId {
 	a.stmts << s
 	return StmtId(a.stmts.len - 1)
 }
 
+@[inline]
 pub fn (a &Ast) expr(id ExprId) Expr {
 	$if !@d.no_bounds_checking {
 		if id >= a.exprs.len {
@@ -120,6 +123,7 @@ pub fn (a &Ast) expr(id ExprId) Expr {
 	return a.exprs[id]
 }
 
+@[inline]
 pub fn (a &Ast) stmt(id StmtId) Stmt {
 	$if !@d.no_bounds_checking {
 		if id >= a.stmts.len {
@@ -130,6 +134,7 @@ pub fn (a &Ast) stmt(id StmtId) Stmt {
 }
 
 // expr_kind returns the kind of expression `id` without copying the node.
+@[inline]
 pub fn (a &Ast) expr_kind(id ExprId) ExprKind {
 	$if !@d.no_bounds_checking {
 		if id >= a.exprs.len {
@@ -140,6 +145,7 @@ pub fn (a &Ast) expr_kind(id ExprId) ExprKind {
 }
 
 // stmt_kind returns the kind of statement `id` without copying the node.
+@[inline]
 pub fn (a &Ast) stmt_kind(id StmtId) StmtKind {
 	$if !@d.no_bounds_checking {
 		if id >= a.stmts.len {
@@ -150,6 +156,7 @@ pub fn (a &Ast) stmt_kind(id StmtId) StmtKind {
 }
 
 // expr_ref returns a reference to expression `id`.
+@[inline]
 pub fn (a &Ast) expr_ref(id ExprId) &Expr {
 	$if !@d.no_bounds_checking {
 		if id >= a.exprs.len {
@@ -160,6 +167,7 @@ pub fn (a &Ast) expr_ref(id ExprId) &Expr {
 }
 
 // stmt_ref returns a reference to statement `id`.
+@[inline]
 pub fn (a &Ast) stmt_ref(id StmtId) &Stmt {
 	$if !@d.no_bounds_checking {
 		if id >= a.stmts.len {
@@ -170,6 +178,7 @@ pub fn (a &Ast) stmt_ref(id StmtId) &Stmt {
 }
 
 // fn_data returns a reference to the data of `.fn_expr` `e`.
+@[inline]
 pub fn (a &Ast) fn_data(e Expr) &FnExprData {
 	$if !@d.no_bounds_checking {
 		if e.kind != .fn_expr || e.data.fn == c_nothing || e.data.fn >= a.fn_datas.len {
@@ -180,6 +189,7 @@ pub fn (a &Ast) fn_data(e Expr) &FnExprData {
 }
 
 // sinter_data returns a reference to the data of `.string_inter` `e`.
+@[inline]
 pub fn (a &Ast) sinter_data(e Expr) &StringInterData {
 	$if !@d.no_bounds_checking {
 		if e.kind != .string_inter || e.data.sinter == c_nothing || e.data.sinter >= a.sinter_datas.len {
@@ -190,6 +200,7 @@ pub fn (a &Ast) sinter_data(e Expr) &StringInterData {
 }
 
 // struct_decl_data returns a reference to the data of `.struct_decl` `s`.
+@[inline]
 pub fn (a &Ast) struct_decl_data(s Stmt) &StructDeclData {
 	$if !@d.no_bounds_checking {
 		if s.kind != .struct_decl || s.data.struct_decl == c_nothing || s.data.struct_decl >= a.struct_decl_datas.len {
@@ -200,6 +211,7 @@ pub fn (a &Ast) struct_decl_data(s Stmt) &StructDeclData {
 }
 
 // enum_decl_data returns a reference to the data of `.enum_decl` `s`.
+@[inline]
 pub fn (a &Ast) enum_decl_data(s Stmt) &EnumDeclData {
 	$if !@d.no_bounds_checking {
 		if s.kind != .enum_decl || s.data.enum_decl == c_nothing || s.data.enum_decl >= a.enum_decl_datas.len {
@@ -210,29 +222,34 @@ pub fn (a &Ast) enum_decl_data(s Stmt) &EnumDeclData {
 }
 
 // add_fn_data adds the fn data `d` and returns its id.
+@[inline]
 pub fn (a &Ast) add_fn_data(d FnExprData) FnDataId {
 	a.fn_datas << d
 	return FnDataId(a.fn_datas.len - 1)
 }
 
 // add_sinter_data adds the string interpolation data `d` and returns its id.
+@[inline]
 pub fn (a &Ast) add_sinter_data(d StringInterData) SinterDataId {
 	a.sinter_datas << d
 	return SinterDataId(a.sinter_datas.len - 1)
 }
 
 // add_struct_decl_data adds the struct declaration data `d` and returns its id.
+@[inline]
 pub fn (a &Ast) add_struct_decl_data(d StructDeclData) StructDeclDataId {
 	a.struct_decl_datas << d
 	return StructDeclDataId(a.struct_decl_datas.len - 1)
 }
 
 // add_enum_decl_data adds the enum declaration data `d` and returns its id.
+@[inline]
 pub fn (a &Ast) add_enum_decl_data(d EnumDeclData) EnumDeclDataId {
 	a.enum_decl_datas << d
 	return EnumDeclDataId(a.enum_decl_datas.len - 1)
 }
 
+@[inline]
 pub fn (a &Ast) set_expr(id ExprId, e Expr) {
 	if id <= 0 || id >= a.exprs.len {
 		panic('Ast.set_expr: ExprId out of range')
@@ -240,6 +257,7 @@ pub fn (a &Ast) set_expr(id ExprId, e Expr) {
 	a.exprs[id] = e
 }
 
+@[inline]
 pub fn (a &Ast) set_stmt(id StmtId, s Stmt) {
 	if id <= 0 || id >= a.stmts.len {
 		panic('Ast.set_stmt: StmtId out of range')
@@ -437,6 +455,7 @@ pub fn (a &Ast) module_ident() string {
 }
 
 // has_errors returns `true` if AST has any errors.
+@[inline]
 pub fn (a &Ast) has_errors() bool {
 	return a.errors.len > 0
 }
@@ -734,11 +753,13 @@ pub fn (a &Ast) copy_stmt_from(src &Ast, src_id StmtId) StmtId {
 }
 
 // copy_expr deep-copies expr `id` within this tree.
+@[inline]
 pub fn (a &Ast) copy_expr(id ExprId) ExprId {
 	return a.copy_expr_from(a, id)
 }
 
 // copy_stmt deep-copies stmt `id` within this tree.
+@[inline]
 pub fn (a &Ast) copy_stmt(id StmtId) StmtId {
 	return a.copy_stmt_from(a, id)
 }

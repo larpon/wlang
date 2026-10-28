@@ -540,6 +540,7 @@ fn (c &Compiler) index_expr(expr ast.Expr) {
 }
 
 // bounds_checking returns `true` unless the build has `-no-bounds-checking`.
+@[inline]
 fn (c &Compiler) bounds_checking() bool {
 	return !c.facts().env.has_define(w.c_no_bounds_checking_define)
 }

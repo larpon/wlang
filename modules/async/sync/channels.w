@@ -115,20 +115,24 @@ pub fn (ch &Channel) close() {
 	// because we can read from a closed channel later.
 }
 
+@[inline]
 pub fn (ch &Channel) len() int {
 	return int(atomic_load_u32(&ch.read_avail))
 }
 
+@[inline]
 pub fn (ch &Channel) closed() bool {
 	return atomic_load_u16(&ch.closed_) != 0
 }
 
+@[inline]
 pub fn (ch &Channel) push(src &void) {
 	if ch.try_push_priv(src, false) == .closed {
 		panic('push on closed channel')
 	}
 }
 
+@[inline]
 pub fn (ch &Channel) try_push(src &void) ChanState {
 	return ch.try_push_priv(src, true)
 }
@@ -291,10 +295,12 @@ fn (ch &Channel) try_push_priv(src &void, no_block bool) ChanState {
 	panic('unknown `try_push_priv` state')
 }
 
+@[inline]
 pub fn (ch &Channel) pop(dest &void) bool {
 	return ch.try_pop_priv(dest, false) == .success
 }
 
+@[inline]
 pub fn (ch &Channel) try_pop(dest &void) ChanState {
 	return ch.try_pop_priv(dest, true)
 }
@@ -568,6 +574,7 @@ pub fn (c Chan.<$T>) close() {
 // try_pop returns `ChanState.success` if an object is popped from the channel.
 // try_pop effectively pops from the channel without waiting for objects to become available.
 // Both the test and pop transaction is done atomically.
+@[inline]
 pub fn (c Chan.<$T>) try_pop(obj &$T) ChanState {
 	return c.ch.try_pop(obj)
 }
@@ -575,6 +582,7 @@ pub fn (c Chan.<$T>) try_pop(obj &$T) ChanState {
 // try_push returns `ChanState.success` if the object is pushed to the channel.
 // try_push effectively both push and test if the transaction `ch <- a` succeeded.
 // Both the test and push transaction is done atomically.
+@[inline]
 pub fn (c Chan.<$T>) try_push(obj $T) ChanState {
 	return c.ch.try_push(&obj)
 }
@@ -586,21 +594,25 @@ pub fn (c Chan.<$T>) str(a mem.Allocator) string {
 }
 
 // __len is `ch.len`, the number of objects in the channel buffer.
+@[inline]
 pub fn (c Chan.<$T>) __len() int {
 	return c.ch.len()
 }
 
 // __closed is `ch.closed`, `true` if the channel is closed.
+@[inline]
 pub fn (c Chan.<$T>) __closed() bool {
 	return c.ch.closed()
 }
 
 // __cap is `ch.cap`, the queue length of the channel.
+@[inline]
 pub fn (c Chan.<$T>) __cap() int {
 	return int(c.ch.cap)
 }
 
 // __popval is `<-ch`.
+@[inline]
 pub fn (c Chan.<$T>) __popval() $T {
 	val := T{}
 	c.ch.try_pop_priv(&val, false)
@@ -608,6 +620,7 @@ pub fn (c Chan.<$T>) __popval() $T {
 }
 
 // __pushval is `ch <- val`.
+@[inline]
 pub fn (c Chan.<$T>) __pushval(val $T) {
 	c.ch.try_push_priv(&val, false)
 }
@@ -638,11 +651,13 @@ pub fn (c Chan.<$T>) __option_pushval(e $T) ! {
 }
 
 // __elem returns a `T` for `select` to transfer an object to/from.
+@[inline]
 pub fn (c Chan.<$T>) __elem(e $T) $T {
 	return e
 }
 
 // __zero_elem returns a zero `T` for `select` to transfer an object into.
+@[inline]
 pub fn (c Chan.<$T>) __zero_elem() $T {
 	return T{}
 }

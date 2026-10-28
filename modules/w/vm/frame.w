@@ -19,6 +19,7 @@ pub struct Frame {
 	context_stack []bytecode.Value // TODO: make it fixed size?? Only used for `push_context { ... }`
 }
 
+@[inline]
 fn (f &Frame) read_byte() u8 {
 	b := f.closure.fun.chunk.code[f.ip]
 	f.ip++

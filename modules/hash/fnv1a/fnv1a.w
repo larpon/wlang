@@ -10,6 +10,7 @@ c_fnv32_offset_basis :: u32(2166136261)
 c_fnv32_prime :: u32(16777619)
 
 // sum32_string returns a fnv1a hash of the string, described by `data`
+@[inline]
 pub fn sum32_string(data string) u32 {
 	hash := c_fnv32_offset_basis
 	for i := 0; i < int(data.len); i++ {
@@ -20,6 +21,7 @@ pub fn sum32_string(data string) u32 {
 
 // sum32 returns a fnv1a hash of the memory block, described by the dynamic
 // byte array `data`.
+@[inline]
 pub fn sum32(data []u8) u32 {
 	hash := c_fnv32_offset_basis
 	for i := 0; i < data.len; i++ {
@@ -30,6 +32,7 @@ pub fn sum32(data []u8) u32 {
 
 // sum32_bytes returns a fnv1a hash of `data_len` bytes starting at
 // the address in the given &byte pointer `data`.
+@[inline]
 pub fn sum32_bytes(data &u8, data_len int) u32 {
 	hash := c_fnv32_offset_basis
 	for i := 0; i < data_len; i++ {
@@ -39,6 +42,7 @@ pub fn sum32_bytes(data &u8, data_len int) u32 {
 }
 
 // sum64_string returns a fnv1a hash of the string, described by `data`
+@[inline]
 pub fn sum64_string(data string) u64 {
 	hash := c_fnv64_offset_basis
 	for i := 0; i < int(data.len); i++ {
@@ -49,6 +53,7 @@ pub fn sum64_string(data string) u64 {
 
 // sum64 returns a fnv1a hash of the memory block, described by the dynamic
 // byte array `data`.
+@[inline]
 pub fn sum64(data []u8) u64 {
 	hash := c_fnv64_offset_basis
 	for i := 0; i < data.len; i++ {
@@ -59,6 +64,7 @@ pub fn sum64(data []u8) u64 {
 
 // sum64_bytes returns a fnv1a hash of `data_len` bytes starting at
 // the address in the given &byte pointer `data`.
+@[inline]
 pub fn sum64_bytes(data &u8, data_len int) u64 {
 	hash := c_fnv64_offset_basis
 	for i := 0; i < data_len; i++ {

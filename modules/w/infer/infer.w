@@ -120,6 +120,7 @@ pub fn (c &Infer) resolve_type(tid types.TypeId, from_scope string) types.TypeId
 // infer_type_from_expr returns the TypeId of `expr` if it can be:
 // 1. inferred from a literal.
 // 2. if the type system already has it recorded.
+@[inline]
 pub fn (c &Infer) infer_type_from_expr(code_ast &ast.Ast, scope_id string, id ast.ExprId) !types.TypeId {
 	return c.infer_type_of_expr(code_ast, scope_id, code_ast.expr(id))!
 }

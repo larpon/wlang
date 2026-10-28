@@ -304,6 +304,7 @@ fn (d &Deflater) align() ! {
 	return
 }
 
+@[inline]
 fn (d &Deflater) update_hash(b u8) {
 	d.ins_h = ((d.ins_h << c_hash_shift) ^ int(b)) & c_hash_mask
 }

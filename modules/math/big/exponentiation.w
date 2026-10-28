@@ -286,6 +286,7 @@ fn (a Integer) exp_binary(x Integer, m Integer) Integer {
 //
 // according to the paper on montgomery multiplication by Shay Gueron, for the
 // case of the exponent being 512 bits a window size of 5 is considered optimal
+@[inline]
 fn get_window_size(n u32) int {
 	return if n > 768 {
 		6

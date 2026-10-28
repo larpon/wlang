@@ -43,31 +43,37 @@ pub fn make_date(year int, month int, day int) u16 {
 }
 
 // time_hour returns hour of a packed MS-DOS timestamp.
+@[inline]
 pub fn time_hour(t u16) int {
 	return int(t >> u16(11)) & 31
 }
 
 // time_minute returns minute of a packed MS-DOS timestamp.
+@[inline]
 pub fn time_minute(t u16) int {
 	return int(t >> u16(5)) & 63
 }
 
 // time_second returns second of a packed MS-DOS timestamp (always even).
+@[inline]
 pub fn time_second(t u16) int {
 	return (int(t) & 31) * 2
 }
 
 // date_year returns year of a packed MS-DOS date.
+@[inline]
 pub fn date_year(d u16) int {
 	return int(d >> u16(9)) + c_epoch_year
 }
 
 // date_month returns month (1-12) of a packed MS-DOS date.
+@[inline]
 pub fn date_month(d u16) int {
 	return int(d >> u16(5)) & 15
 }
 
 // date_day returns day of month of a packed MS-DOS date.
+@[inline]
 pub fn date_day(d u16) int {
 	return int(d) & 31
 }

@@ -112,21 +112,25 @@ pub hour :: i64(3600000000000)
 pub infinite :: Duration(i64(9223372036854775807))
 
 // nanoseconds returns the duration as an integer number of nanoseconds.
+@[inline]
 pub fn (d Duration) nanoseconds() i64 {
 	return i64(d)
 }
 
 // microseconds returns the duration as an integer number of microseconds.
+@[inline]
 pub fn (d Duration) microseconds() i64 {
 	return i64(d) / microsecond
 }
 
 // milliseconds returns the duration as an integer number of milliseconds.
+@[inline]
 pub fn (d Duration) milliseconds() i64 {
 	return i64(d) / millisecond
 }
 
 // seconds returns the duration as a floating point number of seconds.
+@[inline]
 pub fn (d Duration) seconds() f64 {
 	return f64(i64(d)) / f64(second)
 }
@@ -374,21 +378,25 @@ pub fn unix_nanosecond(unix i64, nsec int) Time {
 }
 
 // unix returns the seconds since 1970-01-01 00:00:00 UTC.
+@[inline]
 pub fn (t Time) unix() i64 {
 	return t.unix_secs
 }
 
 // unix_milli returns the UNIX time with millisecond resolution.
+@[inline]
 pub fn (t Time) unix_milli() i64 {
 	return t.unix() * 1_000 + (i64(t.nanosecond) / 1_000_000)
 }
 
 // unix_micro returns the UNIX time with microsecond resolution.
+@[inline]
 pub fn (t Time) unix_micro() i64 {
 	return t.unix() * 1_000_000 + (i64(t.nanosecond) / 1_000)
 }
 
 // unix_nano returns the UNIX time with nanosecond resolution.
+@[inline]
 pub fn (t Time) unix_nano() i64 {
 	// TODO: use i128 here? The following expression overflows for years like 3001:
 	return t.unix() * 1_000_000_000 + i64(t.nanosecond)
