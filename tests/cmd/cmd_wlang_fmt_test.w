@@ -8,20 +8,6 @@ $import os
 $import w.build
 $import w.util.jobs
 
-c_w_fmt_ignore_dir :: [2]string{
-	'tests/cmd/wlang/errors',
-	'tests/errors',
-}
-
-fn is_ignored_dir(rel string) bool {
-	for _, ignore_dir in c_w_fmt_ignore_dir {
-		if rel.starts_with(ignore_dir) {
-			return true
-		}
-	}
-	return false
-}
-
 // List of files relative to the project root that `wlang fmt` does not (yet) formats identical to how the file
 // is at this point in time. A file may be in this list simply because it is not yet formatted - but it may also be
 // here because the formatter breaks or mis-formats the file. It is WIP and a goal to bring this list to zero so the
@@ -60,10 +46,6 @@ fn test_repo_w_files_format_clean() {
 	cmds := []string{@allocator: a}
 	for _, f in w_files {
 		rel := f.substr(int(repo_root.len) + 1, int(f.len), a)
-		if is_ignored_dir(rel) {
-			eprintln('ignoring ${rel} (in ignore list)'@(a))
-			continue
-		}
 		content := os.read_file(f, a) or { panic('${f}: ${err.msg()}') }
 		// NOTE: a plain `.w` name, so every file is formatted the same way regardless of its name
 		tmp := os.join_path(dir, '${cmds.len}.w'@(a), a)
