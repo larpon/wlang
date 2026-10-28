@@ -1,3 +1,4 @@
+// w:fmt off
 $import time
 
 fn main() {

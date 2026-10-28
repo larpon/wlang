@@ -1,4 +1,4 @@
-error_map_empty_literal.w:2:7: error: (expr.w:2137) initialization of empty maps are not allowed. Use #[<type>]<type>{} instead
+error_map_empty_literal.w:3:7: error: (expr.w:2137) initialization of empty maps are not allowed. Use #[<type>]<type>{} instead
 fn main() {
   m := #{}
        ~~~

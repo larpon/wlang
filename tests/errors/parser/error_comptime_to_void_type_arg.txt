@@ -1,4 +1,4 @@
-error_comptime_to_void_type_arg.w:2:12: error: (types.w:253) `void` is only valid as `&void`
+error_comptime_to_void_type_arg.w:3:12: error: (types.w:253) `void` is only valid as `&void`
 fn f(p &void) {
   x := $to.<void>(p)
             ~~~~

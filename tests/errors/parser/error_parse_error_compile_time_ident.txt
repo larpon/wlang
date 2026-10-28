@@ -1,3 +1,4 @@
-error_parse_error_compile_time_ident.w:1:1: error: (stmt.w:1706) unsupported compile time statement $non_existent_compile_time_directive
+error_parse_error_compile_time_ident.w:2:1: error: (stmt.w:1706) unsupported compile time statement $non_existent_compile_time_directive
+// w:fmt off
 $non_existent_compile_time_directive xyz
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

@@ -1,3 +1,4 @@
+// w:fmt off
 fn main() {
 	ch := chan int{cap: 1}
 	select {

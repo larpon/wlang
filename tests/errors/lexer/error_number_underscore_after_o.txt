@@ -1,3 +1,4 @@
-error_number_underscore_after_o.w:1:6: error: "_" cannot follow "o" in number literal: "0o_17"
+error_number_underscore_after_o.w:2:6: error: "_" cannot follow "o" in number literal: "0o_17"
+// w:fmt off
 x := 0o_17
      ~~~~~

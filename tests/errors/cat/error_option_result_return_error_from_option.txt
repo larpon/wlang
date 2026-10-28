@@ -1,3 +1,4 @@
-error_option_result_return_error_from_option.w:1:26: error: returning `error(...)` requires the enclosing function to return a result (`!T`)
+error_option_result_return_error_from_option.w:2:26: error: returning `error(...)` requires the enclosing function to return a result (`!T`)
+// w:fmt off
 fn y() ?u8 { return error('oops', code: 1) }
                          ~

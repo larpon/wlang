@@ -1,3 +1,4 @@
-error_comptime_run_non_call.w:1:7: error: (expr.w:2392) `$run` expects a call, like `$run f()`
+error_comptime_run_non_call.w:2:7: error: (expr.w:2392) `$run` expects a call, like `$run f()`
+// w:fmt off
 a :: $run 1
       ~~~~~

@@ -1,4 +1,5 @@
 compilation failed:
-shadow_f32.w:1:1: error: (stmt.w:391) shadowing of built-in types like `f32` is not allowed
+shadow_f32.w:2:1: error: (stmt.w:391) shadowing of built-in types like `f32` is not allowed
+// w:fmt off
 f32 := 1.0
 ~~~

@@ -1,5 +1,5 @@
 compilation failed:
-result_propagation_on_literal.w:2:8: error: `!` is used for calls that returns a result (`!T`)
+result_propagation_on_literal.w:3:8: error: `!` is used for calls that returns a result (`!T`)
 fn main() {
   x := 5!
         ~

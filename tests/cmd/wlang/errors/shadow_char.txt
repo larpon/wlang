@@ -1,4 +1,5 @@
 compilation failed:
-shadow_char.w:1:1: error: (stmt.w:391) shadowing of built-in types like `char` is not allowed
+shadow_char.w:2:1: error: (stmt.w:391) shadowing of built-in types like `char` is not allowed
+// w:fmt off
 char := 0
 ~~~~

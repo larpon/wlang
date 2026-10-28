@@ -1,4 +1,4 @@
-error_comptime_if_unknown_ident_in_poly_fn.w:2:6: error: "foo" in `$if foo { ... }` is unknown. Declare it as a `::` constant or use `$if @d.foo { ... }` for a `-d` define
+error_comptime_if_unknown_ident_in_poly_fn.w:3:6: error: "foo" in `$if foo { ... }` is unknown. Declare it as a `::` constant or use `$if @d.foo { ... }` for a `-d` define
 fn f(a $T) int {
   $if foo {
       ~~~

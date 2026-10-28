@@ -1,3 +1,4 @@
+// w:fmt off
 union Union {
   f1 int
   f2 string

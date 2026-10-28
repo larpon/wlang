@@ -1,3 +1,4 @@
-error_decl_self.w:1:1: error: (stmt.w:497) can not declare "a" since it contains itself as a value
+error_decl_self.w:2:1: error: (stmt.w:497) can not declare "a" since it contains itself as a value
+// w:fmt off
 a := a // can not declare "a" since it contains itself as a value
 ~~~~~~

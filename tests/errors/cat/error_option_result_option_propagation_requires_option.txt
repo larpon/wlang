@@ -1,4 +1,4 @@
-error_option_result_option_propagation_requires_option.w:2:24: error: cannot propagate this option (`?`) with `!`: the enclosing function does not return an option (`?T`)
+error_option_result_option_propagation_requires_option.w:3:24: error: cannot propagate this option (`?`) with `!`: the enclosing function does not return an option (`?T`)
 fn maybe() ?int { return 5 }
 fn f() int { x := maybe()! }
                        ~

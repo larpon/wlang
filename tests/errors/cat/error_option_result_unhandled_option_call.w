@@ -1,3 +1,4 @@
+// w:fmt off
 struct Res {
 	v int
 }

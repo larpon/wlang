@@ -1,4 +1,5 @@
 compilation failed:
-shadow_bool.w:1:1: error: (stmt.w:391) shadowing of built-in types like `bool` is not allowed
+shadow_bool.w:2:1: error: (stmt.w:391) shadowing of built-in types like `bool` is not allowed
+// w:fmt off
 bool := true
 ~~~~

@@ -1,3 +1,4 @@
-error_method_receiver_fixed_array_double_amp.w:1:10: error: (types.w:319) array element type cannot be a multi-level reference (`&&int`), use a single `&` reference instead.
+error_method_receiver_fixed_array_double_amp.w:2:10: error: (types.w:319) array element type cannot be a multi-level reference (`&&int`), use a single `&` reference instead.
+// w:fmt off
 fn (r [3]&&int) count() int {
          ~

@@ -1,3 +1,4 @@
+// w:fmt off
 struct St {
 	f1 int
 	f2 string

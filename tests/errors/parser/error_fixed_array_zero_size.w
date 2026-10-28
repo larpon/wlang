@@ -1,3 +1,4 @@
+// w:fmt off
 c_list :: [0]string{}
 
 fn main() {

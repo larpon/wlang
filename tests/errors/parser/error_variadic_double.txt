@@ -1,4 +1,4 @@
-error_variadic_double.w:2:18: error: (expr.w:1370) function "bad" cannot declare more than one variadic parameter
+error_variadic_double.w:3:18: error: (expr.w:1370) function "bad" cannot declare more than one variadic parameter
 // two variadic in same fn signature is not allowed
 fn bad(a ...int, b ...int) {
                  ~

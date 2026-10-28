@@ -1,3 +1,4 @@
+// w:fmt off
 // Initializer value count must not exceed the fixed size, even when the size
 // is determined at compile time via Deferred (`$run`).
 fn elements() u8 {

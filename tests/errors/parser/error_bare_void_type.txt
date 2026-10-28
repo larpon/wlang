@@ -1,3 +1,4 @@
-error_bare_void_type.w:1:8: error: (types.w:253) `void` is only valid as `&void`
+error_bare_void_type.w:2:8: error: (types.w:253) `void` is only valid as `&void`
+// w:fmt off
 fn f() void {
        ~~~~

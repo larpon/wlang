@@ -1,3 +1,4 @@
+// w:fmt off
 x :: $if @os.linux {
 	a := 1
 	'abc'

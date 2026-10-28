@@ -1,3 +1,4 @@
+// w:fmt off
 fn f(p &void) int {
 	return $to.<4>(p)
 }

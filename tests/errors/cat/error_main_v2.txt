@@ -1,4 +1,4 @@
-error_main_v2.w:2:1: error: (cat.w:1255) function "main" can not be a closure and may thus not capture variables
+error_main_v2.w:3:1: error: (cat.w:1255) function "main" can not be a closure and may thus not capture variables
 a :: 1
 fn [a] main() {}
 ~~

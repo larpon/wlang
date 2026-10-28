@@ -1,4 +1,4 @@
-error_double_star_power.w:2:13: error: `**` is not a "power of" operator in W
+error_double_star_power.w:3:13: error: `**` is not a "power of" operator in W
 fn main() {
   println(2 ** 10)
             ~~

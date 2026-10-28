@@ -1,4 +1,4 @@
-error_void_value_field.w:9:15: error: `g()` returns no value and can not be used as a value
+error_void_value_field.w:10:15: error: `g()` returns no value and can not be used as a value
 fn main() {
   b := Box{s: g()}
                ~

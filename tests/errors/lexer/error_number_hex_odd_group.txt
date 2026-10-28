@@ -1,3 +1,4 @@
-error_number_hex_odd_group.w:1:6: error: hex literal groups separated by "_" must have an even number of digits: "0xf_f_f_f"
+error_number_hex_odd_group.w:2:6: error: hex literal groups separated by "_" must have an even number of digits: "0xf_f_f_f"
+// w:fmt off
 x := 0xf_f_f_f
      ~~~~~~~~~

@@ -1,4 +1,5 @@
 compilation failed:
-shadow_usize.w:1:1: error: (stmt.w:391) shadowing of built-in types like `usize` is not allowed
+shadow_usize.w:2:1: error: (stmt.w:391) shadowing of built-in types like `usize` is not allowed
+// w:fmt off
 usize := 5
 ~~~~~

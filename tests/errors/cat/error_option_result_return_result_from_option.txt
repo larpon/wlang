@@ -1,4 +1,4 @@
-error_option_result_return_result_from_option.w:2:34: error: the result (`!`) returned by this call must be handled
+error_option_result_return_result_from_option.w:3:34: error: the result (`!`) returned by this call must be handled
 fn can_error() !int { return 5 }
 fn wrap() ?int { return can_error() }
                                  ~

@@ -1,3 +1,4 @@
-error_fixed_array_zero_size.w:1:12: error: fixed array size must be greater than zero, got `0`
+error_fixed_array_zero_size.w:2:12: error: fixed array size must be greater than zero, got `0`
+// w:fmt off
 c_list :: [0]string{}
            ~

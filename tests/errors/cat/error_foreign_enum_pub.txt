@@ -1,4 +1,4 @@
-error_foreign_enum_pub.w:8:5: error: `@[foreign]` enum `ClockId` can not be `pub`
+error_foreign_enum_pub.w:9:5: error: `@[foreign]` enum `ClockId` can not be `pub`
 @[foreign: libc]
 pub enum ClockId {
     ~~~~~~~~~~~~~~

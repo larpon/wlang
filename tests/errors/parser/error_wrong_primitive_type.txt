@@ -1,3 +1,4 @@
-error_wrong_primitive_type.w:1:4: error: (types.w:304) primitive type conversion of "wrong" failed.
+error_wrong_primitive_type.w:2:4: error: (types.w:304) primitive type conversion of "wrong" failed.
+// w:fmt off
 c :wrong: 1
    ~~~~~

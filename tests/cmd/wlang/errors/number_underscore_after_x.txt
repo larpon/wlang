@@ -1,4 +1,5 @@
 compilation failed:
-number_underscore_after_x.w:1:6: error: "_" cannot follow "x" in number literal: "0x_ff"
+number_underscore_after_x.w:2:6: error: "_" cannot follow "x" in number literal: "0x_ff"
+// w:fmt off
 x := 0x_ff
      ~

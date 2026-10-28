@@ -1,3 +1,4 @@
-error_fn_literal_call_missing_second_arg.w:1:27: error: `fn` expects 2 argument(s), got 1
+error_fn_literal_call_missing_second_arg.w:2:27: error: `fn` expects 2 argument(s), got 1
+// w:fmt off
 fn(a int, b int) { a + b }(1)
                           ~

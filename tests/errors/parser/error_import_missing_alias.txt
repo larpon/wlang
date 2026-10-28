@@ -1,3 +1,4 @@
-error_import_missing_alias.w:1:9: error: `$import` with a string path requires `as <alias>`
+error_import_missing_alias.w:2:9: error: `$import` with a string path requires `as <alias>`
+// w:fmt off
 $import './somepath'
         ~~~~~~~~~~~~

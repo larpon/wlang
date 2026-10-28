@@ -1,3 +1,4 @@
-error_comptime_if_expr_unknown_ident.w:1:10: error: "foo" in `$if foo { ... }` is unknown. Declare it as a `::` constant or use `$if @d.foo { ... }` for a `-d` define
+error_comptime_if_expr_unknown_ident.w:2:10: error: "foo" in `$if foo { ... }` is unknown. Declare it as a `::` constant or use `$if @d.foo { ... }` for a `-d` define
+// w:fmt off
 x :: $if foo { 1 } $else { 2 }
          ~~~

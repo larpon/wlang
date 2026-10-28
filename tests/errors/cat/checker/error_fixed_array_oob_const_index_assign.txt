@@ -1,4 +1,4 @@
-error_fixed_array_oob_const_index_assign.w:9:4: error: fixed-size array index 10 out of bounds for `[5]int`
+error_fixed_array_oob_const_index_assign.w:10:4: error: fixed-size array index 10 out of bounds for `[5]int`
   fa := [ne + 1]int{}
   fa[10] = 60
    ~

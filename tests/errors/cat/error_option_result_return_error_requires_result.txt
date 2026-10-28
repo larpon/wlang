@@ -1,3 +1,4 @@
-error_option_result_return_error_requires_result.w:1:26: error: returning `error(...)` requires the enclosing function to return a result (`!T`)
+error_option_result_return_error_requires_result.w:2:26: error: returning `error(...)` requires the enclosing function to return a result (`!T`)
+// w:fmt off
 fn f() int { return error('boom', code: 1) }
                          ~

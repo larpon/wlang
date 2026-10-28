@@ -1,4 +1,4 @@
-error_decl_contain_self.w:2:1: error: (stmt.w:497) can not declare "a" since it contains itself as a value
+error_decl_contain_self.w:3:1: error: (stmt.w:497) can not declare "a" since it contains itself as a value
 x :: 1
 a := x + a // can not declare "a" since it contains itself as a value
 ~~~~~~~~~~

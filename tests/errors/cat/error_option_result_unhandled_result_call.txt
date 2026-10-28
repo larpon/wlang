@@ -1,4 +1,4 @@
-error_option_result_unhandled_result_call.w:3:17: error: the result (`!`) returned by this call must be handled
+error_option_result_unhandled_result_call.w:4:17: error: the result (`!`) returned by this call must be handled
 fn main() {
   x := can_error()
                 ~

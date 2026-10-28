@@ -1,4 +1,5 @@
 compilation failed:
-shadow_string.w:1:1: error: (stmt.w:391) shadowing of built-in types like `string` is not allowed
+shadow_string.w:2:1: error: (stmt.w:391) shadowing of built-in types like `string` is not allowed
+// w:fmt off
 string := 'x'
 ~~~~~~

@@ -1,3 +1,4 @@
+// w:fmt off
 enum Color { red green }
 
 struct Pt {

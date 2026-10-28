@@ -1,4 +1,5 @@
 compilation failed:
-shadow_u64.w:1:1: error: (stmt.w:391) shadowing of built-in types like `u64` is not allowed
+shadow_u64.w:2:1: error: (stmt.w:391) shadowing of built-in types like `u64` is not allowed
+// w:fmt off
 u64 := 5
 ~~~

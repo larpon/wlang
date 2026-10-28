@@ -1,3 +1,4 @@
-error_unknown_token.w:1:8: error: unexpected char "¬"
+error_unknown_token.w:2:8: error: unexpected char "¬"
+// w:fmt off
 fn a() ¬ {}
        ~

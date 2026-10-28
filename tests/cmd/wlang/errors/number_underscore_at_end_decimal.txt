@@ -1,4 +1,5 @@
 compilation failed:
-number_underscore_at_end_decimal.w:1:6: error: number literal cannot end with "_": "123_"
+number_underscore_at_end_decimal.w:2:6: error: number literal cannot end with "_": "123_"
+// w:fmt off
 x := 123_
      ~

@@ -1,4 +1,4 @@
-error_option_result_or_block_bare_error.w:2:27: error: a bare `error(...)` does not handle the failure of this `or { }`
+error_option_result_or_block_bare_error.w:3:27: error: a bare `error(...)` does not handle the failure of this `or { }`
 fn f() !int { return 1 }
 fn main() { n := f() or { error('boom', code: 1) } assert n == 1 }
                           ~~~~~

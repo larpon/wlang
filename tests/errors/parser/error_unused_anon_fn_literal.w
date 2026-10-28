@@ -1,3 +1,4 @@
+// w:fmt off
 fn () {
 	println('never used')
 }

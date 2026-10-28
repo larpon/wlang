@@ -1,4 +1,5 @@
 compilation failed:
-shadow_f64.w:1:1: error: (stmt.w:391) shadowing of built-in types like `f64` is not allowed
+shadow_f64.w:2:1: error: (stmt.w:391) shadowing of built-in types like `f64` is not allowed
+// w:fmt off
 f64 := 1.0
 ~~~

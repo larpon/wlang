@@ -1,4 +1,4 @@
-error_unknown_token_continues.w:5:8: error: unexpected char "¬"
+error_unknown_token_continues.w:6:8: error: unexpected char "¬"
 
 fn c() ¬ {}
        ~

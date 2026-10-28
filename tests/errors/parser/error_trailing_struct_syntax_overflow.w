@@ -1,3 +1,4 @@
+// w:fmt off
 struct C { a int }
 fn f(c C) int { return 0 }
 fn main() {

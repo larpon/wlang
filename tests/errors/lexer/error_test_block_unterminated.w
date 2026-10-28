@@ -1,3 +1,4 @@
+// w:fmt off
 $test {
 	backends: c }
 

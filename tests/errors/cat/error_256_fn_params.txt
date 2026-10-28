@@ -1,4 +1,5 @@
-error_256_fn_params.w:1:1: error: function `hello` declares 255 parameters. Maximum is 254
+error_256_fn_params.w:2:1: error: function `hello` declares 255 parameters. Maximum is 254
+// w:fmt off
 fn hello(
 ~~
 details:

@@ -1,3 +1,4 @@
-error_struct_lowercase.w:1:1: error: struct `bork` must use PascalCase (e.g. `Bork`)
+error_struct_lowercase.w:2:1: error: struct `bork` must use PascalCase (e.g. `Bork`)
+// w:fmt off
 struct bork { a int }
 ~~~~~~

@@ -1,3 +1,4 @@
-error_raw_string_at_marker.w:1:6: error: (expr.w:525) a raw string literal takes no `@` marker
+error_raw_string_at_marker.w:2:6: error: (expr.w:525) a raw string literal takes no `@` marker
+// w:fmt off
 s := r'abc'@temp
      ~~~~~~

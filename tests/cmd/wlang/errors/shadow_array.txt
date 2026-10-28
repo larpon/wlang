@@ -1,4 +1,5 @@
 compilation failed:
-shadow_array.w:1:1: error: (stmt.w:391) shadowing of built-in types like `array` is not allowed
+shadow_array.w:2:1: error: (stmt.w:391) shadowing of built-in types like `array` is not allowed
+// w:fmt off
 array := [1, 2, 3]
 ~~~~~

@@ -1,4 +1,4 @@
-error_comptime_if_expr_value_not_primitive.w:3:2: error: `$if` expression branches with intermediate statements must produce a primitive value (got `string`). Use `$run` for complex comptime evaluations. Transferring heap allocated objects and pointers is not supported, though
+error_comptime_if_expr_value_not_primitive.w:4:2: error: `$if` expression branches with intermediate statements must produce a primitive value (got `string`). Use `$run` for complex comptime evaluations. Transferring heap allocated objects and pointers is not supported, though
   a := 1
   'abc'
   ~~~~~

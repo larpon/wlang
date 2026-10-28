@@ -1,3 +1,4 @@
+// w:fmt off
 libc :: $system_library 'libc'
 
 $c libc {

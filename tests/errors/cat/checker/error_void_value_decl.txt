@@ -1,4 +1,4 @@
-error_void_value_decl.w:5:8: error: `g()` returns no value and can not be used as a value
+error_void_value_decl.w:6:8: error: `g()` returns no value and can not be used as a value
 fn main() {
   x := g()
         ~

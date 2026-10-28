@@ -1,4 +1,4 @@
-error_foreign_symbol_same_as_fn_with_comptime_assert.w:3:40: error: (expr.w:1491) `$foreign` symbol "puts" and function name "puts" are the same. Use just `$foreign libc_mre`
+error_foreign_symbol_same_as_fn_with_comptime_assert.w:4:40: error: (expr.w:1491) `$foreign` symbol "puts" and function name "puts" are the same. Use just `$foreign libc_mre`
 
 fn puts(s &char) int $foreign libc_mre 'puts'
                                        ~~~~~~

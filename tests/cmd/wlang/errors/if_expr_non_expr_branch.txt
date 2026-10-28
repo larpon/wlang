@@ -1,4 +1,5 @@
 compilation failed:
-if_expr_non_expr_branch.w:1:6: error: if expression branch must end with an expression that produces a value
+if_expr_non_expr_branch.w:2:6: error: if expression branch must end with an expression that produces a value
+// w:fmt off
 x :: if true { y := 1 } else { 2 }
      ~~

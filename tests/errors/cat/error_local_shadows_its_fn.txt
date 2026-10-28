@@ -1,3 +1,4 @@
-error_local_shadows_its_fn.w:1:19: error: shadowing of existing type `one` (declared in `error_local_shadows_its_fn.w:1:1`) is not allowed
+error_local_shadows_its_fn.w:2:19: error: shadowing of existing type `one` (declared in `error_local_shadows_its_fn.w:2:1`) is not allowed
+// w:fmt off
 one :: fn() int { one := 1; return one }; one()
                   ~~~

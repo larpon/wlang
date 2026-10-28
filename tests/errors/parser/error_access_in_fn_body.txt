@@ -1,4 +1,4 @@
-error_access_in_fn_body.w:2:2: error: (stmt.w:76) `pub` is only allowed on top-level (module scope) declarations
+error_access_in_fn_body.w:3:2: error: (stmt.w:76) `pub` is only allowed on top-level (module scope) declarations
 fn main() {
   pub x := 1
   ~~~

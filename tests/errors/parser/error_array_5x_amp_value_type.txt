@@ -1,4 +1,4 @@
-error_array_5x_amp_value_type.w:2:9: error: (types.w:319) array element type cannot be a multi-level reference (`&&&&&int`), use a single `&` reference instead.
+error_array_5x_amp_value_type.w:3:9: error: (types.w:319) array element type cannot be a multi-level reference (`&&&&&int`), use a single `&` reference instead.
 fn main() {
   a := []&&&&&int{}
          ~

@@ -1,3 +1,4 @@
+// w:fmt off
 struct St { v int }
 struct Other { z int }
 fn f() !St { return St{v: 1} }

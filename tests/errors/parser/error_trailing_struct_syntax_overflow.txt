@@ -1,4 +1,4 @@
-error_trailing_struct_syntax_overflow.w:4:9: error: (expr.w:969) named argument list of call is longer than the allowed 254
+error_trailing_struct_syntax_overflow.w:5:9: error: (expr.w:969) named argument list of call is longer than the allowed 254
 fn main() {
   _ := f(
         ~

@@ -1,4 +1,4 @@
-error_access_on_foreign.w:3:5: error: (stmt.w:1289) `$foreign` functions can not be `pub`. Wrap them in a W function
+error_access_on_foreign.w:4:5: error: (stmt.w:1289) `$foreign` functions can not be `pub`. Wrap them in a W function
 
 pub fn puts(s &char) int $foreign libc
     ~~

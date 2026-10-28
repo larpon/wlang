@@ -1,4 +1,4 @@
 assert_in_fn.w:2: FAIL: fn foo: assert false
 stack trace:
 [line 2] in foo()
-in file assert_in_fn.w:4
+in file assert_in_fn.w:5

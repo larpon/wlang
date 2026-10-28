@@ -1,4 +1,4 @@
-error_method_on_other_module_type.w:3:7: error: a method can not be declared on `mem.Arena`, a type of the module `mem`
+error_method_on_other_module_type.w:4:7: error: a method can not be declared on `mem.Arena`, a type of the module `mem`
 
 fn (a &mem.Arena) block_count() int {
       ~~~~~~~~~~

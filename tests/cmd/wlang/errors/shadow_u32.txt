@@ -1,4 +1,5 @@
 compilation failed:
-shadow_u32.w:1:1: error: (stmt.w:391) shadowing of built-in types like `u32` is not allowed
+shadow_u32.w:2:1: error: (stmt.w:391) shadowing of built-in types like `u32` is not allowed
+// w:fmt off
 u32 := 5
 ~~~

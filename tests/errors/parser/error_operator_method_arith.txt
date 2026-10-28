@@ -1,4 +1,4 @@
-error_operator_method_arith.w:5:15: error: operator method `+` is not supported, only comparison operators (`==`, `!=`, `<`, `<=`, `>`, `>=`) can be method names
+error_operator_method_arith.w:6:15: error: operator method `+` is not supported, only comparison operators (`==`, `!=`, `<`, `<=`, `>`, `>=`) can be method names
 
 
 fn (a &Point) + (b &Point) &Point {

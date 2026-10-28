@@ -1,3 +1,4 @@
+// w:fmt off
 debug :: false
 
 fn main() {

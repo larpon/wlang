@@ -1,4 +1,5 @@
 compilation failed:
-shadow_i8.w:1:1: error: (stmt.w:391) shadowing of built-in types like `i8` is not allowed
+shadow_i8.w:2:1: error: (stmt.w:391) shadowing of built-in types like `i8` is not allowed
+// w:fmt off
 i8 := 5
 ~~

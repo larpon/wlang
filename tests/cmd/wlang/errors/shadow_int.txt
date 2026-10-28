@@ -1,4 +1,5 @@
 compilation failed:
-shadow_int.w:1:1: error: (stmt.w:391) shadowing of built-in types like `int` is not allowed
+shadow_int.w:2:1: error: (stmt.w:391) shadowing of built-in types like `int` is not allowed
+// w:fmt off
 int := 5
 ~~~

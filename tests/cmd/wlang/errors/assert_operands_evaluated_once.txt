@@ -1,6 +1,6 @@
 calls 1
 calls 2
-assert_operands_evaluated_once.w:23: FAIL: fn foo: assert next() == 99
+assert_operands_evaluated_once.w:24: FAIL: fn foo: assert next() == 99
    left value: 3
   right value: 99
       message: next is 3

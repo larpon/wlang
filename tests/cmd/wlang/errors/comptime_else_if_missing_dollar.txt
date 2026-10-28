@@ -1,5 +1,5 @@
 compilation failed:
-comptime_else_if_missing_dollar.w:6:11: error: unexpected `if` after `$else`, did you mean `$else $if`?
+comptime_else_if_missing_dollar.w:7:11: error: unexpected `if` after `$else`, did you mean `$else $if`?
     println('a')
   } $else if !debug {
           ~~

@@ -1,3 +1,4 @@
-error_number_underscore_at_end.w:1:6: error: number literal cannot end with "_": "0xff_"
+error_number_underscore_at_end.w:2:6: error: number literal cannot end with "_": "0xff_"
+// w:fmt off
 x := 0xff_
      ~~~~~

@@ -1,3 +1,4 @@
-error_enum_lowercase.w:1:1: error: enum `meh` must use PascalCase (e.g. `Meh`)
+error_enum_lowercase.w:2:1: error: enum `meh` must use PascalCase (e.g. `Meh`)
+// w:fmt off
 enum meh { a }
 ~~~~

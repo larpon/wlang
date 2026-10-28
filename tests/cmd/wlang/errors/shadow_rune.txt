@@ -1,4 +1,5 @@
 compilation failed:
-shadow_rune.w:1:1: error: (stmt.w:391) shadowing of built-in types like `rune` is not allowed
+shadow_rune.w:2:1: error: (stmt.w:391) shadowing of built-in types like `rune` is not allowed
+// w:fmt off
 rune := `x`
 ~~~~

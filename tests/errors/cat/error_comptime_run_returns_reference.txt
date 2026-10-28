@@ -1,4 +1,4 @@
-error_comptime_run_returns_reference.w:4:7: error: (comptime_run.w:152) compile time `$run` function "g" returns "&int". Only values of primitives, `string`, structs and fixed-size arrays of those are supported (no references): (comptime_exec.w:517) a reference to "int"
+error_comptime_run_returns_reference.w:5:7: error: (comptime_run.w:152) compile time `$run` function "g" returns "&int". Only values of primitives, `string`, structs and fixed-size arrays of those are supported (no references): (comptime_exec.w:517) a reference to "int"
 }
 x :: $run g()
       ~~~

@@ -1,4 +1,4 @@
-error_unnecessary_cast.w:3:16: error: unnecessary `u8` cast, run `wlang fmt` to remove it
+error_unnecessary_cast.w:4:16: error: unnecessary `u8` cast, run `wlang fmt` to remove it
 fn main() {
   reds := [4]u8{u8(255), u8(80), u8(255), u8(110)}
                ~~~~~~~

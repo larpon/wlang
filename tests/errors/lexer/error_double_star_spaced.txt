@@ -1,4 +1,4 @@
-error_double_star_spaced.w:3:13: error: `**` is not a "power of" operator in W
+error_double_star_spaced.w:4:13: error: `**` is not a "power of" operator in W
   b := 5
   println(2 * *b)
             ~~~

@@ -1,3 +1,4 @@
+// w:fmt off
 fn can_error() !int {
 	return 5
 }

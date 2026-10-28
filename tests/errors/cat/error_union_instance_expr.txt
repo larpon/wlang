@@ -1,4 +1,4 @@
-error_union_instance_expr.w:8:3: error: unknown field `gg` in union literal of type `Union`
+error_union_instance_expr.w:9:3: error: unknown field `gg` in union literal of type `Union`
 u := Union{
   gg: 'hoho' // <- this should error
   ~~

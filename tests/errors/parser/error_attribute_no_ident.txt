@@ -1,3 +1,4 @@
-error_attribute_no_ident.w:1:1: error: (stmt.w:50) expected attribute identifier: expected ".ident" got ".colon"
+error_attribute_no_ident.w:2:1: error: (stmt.w:50) expected attribute identifier: expected ".ident" got ".colon"
+// w:fmt off
 @[: 5]
 ~

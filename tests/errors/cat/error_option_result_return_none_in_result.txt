@@ -1,3 +1,4 @@
-error_option_result_return_none_in_result.w:1:22: error: returning `none` requires the enclosing function to return an option (`?T`)
+error_option_result_return_none_in_result.w:2:22: error: returning `none` requires the enclosing function to return an option (`?T`)
+// w:fmt off
 fn f() !int { return none }
                      ~~~~

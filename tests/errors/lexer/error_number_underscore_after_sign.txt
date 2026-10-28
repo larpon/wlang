@@ -1,3 +1,4 @@
-error_number_underscore_after_sign.w:1:6: error: "_" cannot follow "-" in number literal: "1e-_6"
+error_number_underscore_after_sign.w:2:6: error: "_" cannot follow "-" in number literal: "1e-_6"
+// w:fmt off
 x := 1e-_6
      ~~~~~

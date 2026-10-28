@@ -1,3 +1,4 @@
-error_fn_literal_call_extra_arg.w:1:11: error: `fn` expects 0 argument(s), got 1
+error_fn_literal_call_extra_arg.w:2:11: error: `fn` expects 0 argument(s), got 1
+// w:fmt off
 fn() { 1 }(1)
           ~

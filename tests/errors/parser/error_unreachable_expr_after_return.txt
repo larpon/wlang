@@ -1,4 +1,4 @@
-error_unreachable_expr_after_return.w:3:2: error: unreachable code
+error_unreachable_expr_after_return.w:4:2: error: unreachable code
   return 99
   100
   ~~~
