@@ -154,6 +154,11 @@ fn (dw &DeferWalker) close_frame(code_ast &ast.Ast, body []ast.StmtId, pos w.Pos
 	for i := dw.entries.len - 1; i >= start; i-- {
 		body << dw.make_cleanup(code_ast, dw.entries[i], pos)
 	}
+	dw.pop_frame()
+}
+
+fn (dw &DeferWalker) pop_frame() {
+	start := dw.frame_starts[dw.frame_starts.len - 1]
 	for dw.entries.len > start {
 		_ = dw.entries.pop()
 	}
@@ -712,7 +717,23 @@ fn (dw &DeferWalker) append_all_cleanups(code_ast &ast.Ast, body []ast.StmtId, p
 }
 
 fn (dw &DeferWalker) close_function_frame(code_ast &ast.Ast, body []ast.StmtId, pos w.Pos) {
+	if body.len > 0 && ends_with_return(code_ast, body[body.len - 1]) {
+		dw.pop_frame()
+		return
+	}
 	dw.close_frame(code_ast, body, pos)
+}
+
+// ends_with_return returns `true` if `id` is a `return` or a block ending in one (a `return` from `expand_return`).
+fn ends_with_return(code_ast &ast.Ast, id ast.StmtId) bool {
+	st := code_ast.stmt(id)
+	if st.kind == .return_stmt {
+		return true
+	}
+	if st.kind == .block && st.data.block.body.len > 0 {
+		return ends_with_return(code_ast, st.data.block.body[st.data.block.body.len - 1])
+	}
+	return false
 }
 
 fn (dw &DeferWalker) prepend_preamble(body []ast.StmtId) []ast.StmtId {
