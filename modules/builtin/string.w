@@ -177,10 +177,19 @@ fn (s string) __index(p string) int {
 		return -1
 	}
 	pn :: int(p.len)
-	for i := 0; i <= int(s.len) - pn; i++ {
+	last :: int(s.len) - pn
+	first :: int(*p.str)
+	i := 0
+	for i <= last {
+		hit :: mem.memchr(s.str + i, first, isize(last - i + 1))
+		if hit == nil {
+			return -1
+		}
+		i = int(u64(hit) - u64(s.str))
 		if mem.memcmp(s.str + i, p.str, isize(pn)) == 0 {
 			return i
 		}
+		i++
 	}
 	return -1
 }
