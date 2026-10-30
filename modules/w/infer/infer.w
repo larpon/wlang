@@ -871,21 +871,26 @@ pub fn (c &Infer) infer_branch_result_type(code_ast &ast.Ast, scope_id string, b
 // resolving through the receiver's type scope, or none.
 pub fn (c &Infer) resolve_method_fn_type(code_ast &ast.Ast, scope_id string, callee ast.Expr) ?types.TypeId {
 	left_expr := code_ast.expr(callee.data.ident.left)
+	var_type := types.TypeId(0)
 	if left_expr.kind == .ident {
 		// every module is in it at once, so a var shadows a module of the same name (`dl := ...`)
 		// NOTE: port: the merged module registry stands in for the host's `facts.all_imports`
-		vt := c.facts.find_var(left_expr.data.ident.value, scope_id)
-		if vt <= 0
+		var_type = c.facts.find_var(left_expr.data.ident.value, scope_id)
+		if var_type <= 0
 			&& (c.facts.is_module_ident(left_expr.data.ident.value, scope_id) || left_expr.data.ident.value == w.c_builtin_ident) {
 			return none
 		}
-		if vt > 0 {
-			if c.is_fn_ptr_field(c.facts.resolve_type(vt, scope_id, ptr: false), callee.data.ident.value, scope_id) {
+		if var_type > 0 {
+			if c.is_fn_ptr_field(c.facts.resolve_type(var_type, scope_id, ptr: false), callee.data.ident.value, scope_id) {
 				return none
 			}
 		}
 	}
-	receiver_type := c.infer_type_from_expr(code_ast, scope_id, callee.data.ident.left) or { return none }
+	receiver_type := if var_type > 0 && left_expr.data.ident.scope_id == scope_id {
+		var_type
+	} else {
+		c.infer_type_from_expr(code_ast, scope_id, callee.data.ident.left) or { return none }
+	}
 	ref_resolved := c.facts.resolve_type(receiver_type, scope_id, ptr: false)
 	if c.ts.is_ref(ref_resolved) {
 		base := c.ts.get(c.ts.with_refs(ref_resolved, 0))
