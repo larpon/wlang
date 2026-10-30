@@ -260,7 +260,7 @@ fn __map_meta_greater(m &map, index0 u32, meta0 u32, kvi u32) {
 fn __map_kv_expand(m &map) int {
 	if m.key_values.cap == m.key_values.len {
 		old_cap :: m.key_values.cap
-		m.key_values.cap = m.key_values.cap + (m.key_values.cap >> 3)
+		m.key_values.cap = m.key_values.cap * 2
 		// Grow via alloc+copy+free (arena-safe, like `array.__array_ensure_cap`).
 		new_keys :: m.key_values.allocator.alloc(u64(m.key_values.key_bytes * m.key_values.cap))
 		mem.memcpy(new_keys, m.key_values.keys, isize(m.key_values.key_bytes * old_cap))
