@@ -646,6 +646,7 @@ pub fn (a &Ast) copy_expr_from(src &Ast, src_id ExprId) ExprId {
 			ne.data.call.or_block = a.copy_stmt_from(src, e.data.call.or_block)
 			ne.data.call.exprs = a.copy_expr_arr_from(src, e.data.call.exprs)
 			ne.data.call.poly_args = e.data.call.poly_args.clone(a.allocator)
+			ne.data.call.is_args_rewritten = false
 			// NOTE: the CAT injects a method call's receiver as `exprs[0]` (`is_receiver_injected`)
 			// and the backends read the receiver by comparing it with the callee's left side,
 			// so the copy keeps them the SAME node instead of two copies of it

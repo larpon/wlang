@@ -391,6 +391,9 @@ fn (c &Cat) inject_method_receivers_in_expr(code_ast &ast.Ast, expr_id ast.ExprI
 				c.inject_method_receivers_in_expr(code_ast, arg_id)
 			}
 			c.inject_method_receivers_in_block(code_ast, expr.data.call.or_block)
+			if expr.data.call.is_args_rewritten {
+				return
+			}
 			callee := code_ast.expr(expr.data.call.left)
 			if callee.kind == .member {
 				if expr.data.call.is_receiver_injected
@@ -408,8 +411,12 @@ fn (c &Cat) inject_method_receivers_in_expr(code_ast &ast.Ast, expr_id ast.ExprI
 					code_ast.set_expr(expr_id, patched)
 				}
 			}
-			c.bind_variadic_call(code_ast, expr_id)
-			c.desugar_trailing_struct_syntax(code_ast, expr_id)
+			was_bound := c.bind_variadic_call(code_ast, expr_id)
+			if c.desugar_trailing_struct_syntax(code_ast, expr_id) && was_bound {
+				settled := code_ast.expr(expr_id)
+				settled.data.call.is_args_rewritten = true
+				code_ast.set_expr(expr_id, settled)
+			}
 		}
 		.member {
 			c.inject_method_receivers_in_expr(code_ast, expr.data.ident.left)
@@ -490,12 +497,12 @@ fn (c &Cat) arg_fills_trailing_param(code_ast &ast.Ast, arg ast.ExprId, ptype ty
 
 // bind_variadic_call collects the "middle" arguments of a call to a function with a variadic param into a fixed-size array
 // So signature `fn f(rest ...int)` call `f(a, b, c)` becomes `f([3]int{a, b, c})`
-fn (c &Cat) bind_variadic_call(code_ast &ast.Ast, expr_id ast.ExprId) {
+fn (c &Cat) bind_variadic_call(code_ast &ast.Ast, expr_id ast.ExprId) bool {
 	call := code_ast.expr(expr_id)
 	if call.kind != .call {
-		return
+		return true
 	}
-	fn_type := c.resolve_call_fn_type(code_ast, call) or { return }
+	fn_type := c.resolve_call_fn_type(code_ast, call) or { return false }
 	params := c.types_reg.get(fn_type).data.fnt.params
 	vi := -1
 	for i, p in params {
@@ -505,7 +512,7 @@ fn (c &Cat) bind_variadic_call(code_ast &ast.Ast, expr_id ast.ExprId) {
 		}
 	}
 	if vi < 0 {
-		return
+		return true
 	}
 	args := call.data.call.exprs
 	leading := vi
@@ -513,7 +520,7 @@ fn (c &Cat) bind_variadic_call(code_ast &ast.Ast, expr_id ast.ExprId) {
 		// Idempotency
 		slot := code_ast.expr(args[leading])
 		if slot.kind == .array_init && slot.data.array_ini.is_fixed {
-			return
+			return true
 		}
 	}
 
@@ -534,7 +541,7 @@ fn (c &Cat) bind_variadic_call(code_ast &ast.Ast, expr_id ast.ExprId) {
 	}
 	if args.len < leading + trailing {
 		// Too few arguments, let checker handle it
-		return
+		return true
 	}
 	vararg_count := args.len - leading - trailing
 	vrec := c.types_reg.get(params[vi].tid)
@@ -575,6 +582,7 @@ fn (c &Cat) bind_variadic_call(code_ast &ast.Ast, expr_id ast.ExprId) {
 	patched := call
 	patched.data.call.exprs = new_args
 	code_ast.set_expr(expr_id, patched)
+	return true
 }
 
 // is_method_call returns `true` if `callee` resolves to a method (and not e.g. a fn value field).
@@ -586,10 +594,10 @@ fn (c &Cat) is_method_call(code_ast &ast.Ast, scope_id string, callee ast.Expr) 
 	return true
 }
 
-fn (c &Cat) desugar_trailing_struct_syntax(code_ast &ast.Ast, expr_id ast.ExprId) {
+fn (c &Cat) desugar_trailing_struct_syntax(code_ast &ast.Ast, expr_id ast.ExprId) bool {
 	call := code_ast.expr(expr_id)
 	if call.kind != .call {
-		return
+		return true
 	}
 	user_named := false
 	if call.data.call.exprs.len > 0 {
@@ -602,14 +610,14 @@ fn (c &Cat) desugar_trailing_struct_syntax(code_ast &ast.Ast, expr_id ast.ExprId
 		if user_named {
 			c.make_named_args_error(code_ast, call.pos, 'callee is not a resolvable function')
 		}
-		return
+		return false
 	}
 	params := c.types_reg.get(fn_type).data.fnt.params
 	if params.len == 0 {
 		if user_named {
 			c.make_named_args_error(code_ast, call.pos, 'function takes no arguments')
 		}
-		return
+		return true
 	}
 	call_key := call.data.call.scope_id
 	last_param_resolved := c.types_reg.default_type(c.facts.resolve_type(params[params.len - 1].tid, call_key, ptr: false, alias: true))
@@ -618,7 +626,7 @@ fn (c &Cat) desugar_trailing_struct_syntax(code_ast &ast.Ast, expr_id ast.ExprId
 		if user_named && lrec.kind != .tref {
 			c.make_named_args_error(code_ast, call.pos, 'the last parameter must be a `struct` (got `${c.types_reg.ident(last_param_resolved)}`)'@error)
 		}
-		return
+		return lrec.kind != .tref && lrec.kind != .deferred
 	}
 	struct_ident := lrec.data.st.ident
 	type_scope_id := c.facts.scope_id_of(last_param_resolved, call_key)
@@ -626,7 +634,7 @@ fn (c &Cat) desugar_trailing_struct_syntax(code_ast &ast.Ast, expr_id ast.ExprId
 		if user_named {
 			c.make_named_args_error(code_ast, call.pos, 'could not resolve struct `${struct_ident}`'@error)
 		}
-		return
+		return false
 	}
 	args_len := call.data.call.exprs.len
 	if args_len + 1 == params.len {
@@ -634,13 +642,13 @@ fn (c &Cat) desugar_trailing_struct_syntax(code_ast &ast.Ast, expr_id ast.ExprId
 			c.error_type(code_ast, 'named argument(s) fill the trailing `struct`, but positional argument(s) before it are missing',
 				pos: call.pos
 			)
-			return
+			return true
 		}
 		decl := c.find_struct_decl(code_ast, last_param_resolved) or {
 			c.error_type(code_ast, 'expected ${params.len} argument, but got ${args_len}'@error,
 				pos: call.pos
 			)
-			return
+			return true
 		}
 		if !decl.attributes.has(w.c_attr_params) {
 			c.error_type(code_ast, 'expected ${params.len} argument, but got ${args_len}'@error,
@@ -649,7 +657,7 @@ fn (c &Cat) desugar_trailing_struct_syntax(code_ast &ast.Ast, expr_id ast.ExprId
 					text: 'Adding a `@[params]` attribute to `${struct_ident}` will allow the struct to be omitted (default struct values are then passed)'@error
 				}
 			)
-			return
+			return true
 		}
 		deferred := code_ast.make_expr(ast.Expr{
 			kind: .struct_init
@@ -667,7 +675,7 @@ fn (c &Cat) desugar_trailing_struct_syntax(code_ast &ast.Ast, expr_id ast.ExprId
 		new_args << deferred
 		new_call.data.call.exprs = new_args
 		code_ast.set_expr(expr_id, new_call)
-		return
+		return true
 	}
 	if args_len == params.len {
 		last_id := call.data.call.exprs[call.data.call.exprs.len - 1]
@@ -681,6 +689,7 @@ fn (c &Cat) desugar_trailing_struct_syntax(code_ast &ast.Ast, expr_id ast.ExprId
 			}
 		}
 	}
+	return true
 }
 
 fn (c &Cat) make_named_args_error(code_ast &ast.Ast, pos w.Pos, reason string) {

@@ -911,10 +911,12 @@ pub struct CallData {
 	scope_id             string // the scope id of the call *itself* e.g. `global.main` (if called in script with no main()) or `global.main.main` (if called inside a function called `main`)
 	or_block             StmtId // `or { ... }`
 	propagate            bool // `f()!` / `f()?` bubble error/none up
-	is_receiver_injected bool // `true` if method receiver is in `exprs[0]` (set by the CAT)
 	poly_args            []types.TypeId // `.<T, ...>` arguments
 	is_spawn             bool // `true` if `spawn <call>` is used
 	thread_tid           types.TypeId // (`async`) `thread` type that the `spawn`ed call return, 0 = unresolved
+	// CAT optimization help
+	is_receiver_injected bool // `true` if CAT sat method receiver in `exprs[0]`
+	is_args_rewritten    bool // `true` if CAT argument rewrites are done (optimization)
 }
 
 // <left>[<index>] [or { <block> }]
