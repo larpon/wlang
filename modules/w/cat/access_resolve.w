@@ -9,8 +9,34 @@ $if @d.time_cat || @d.time_all {
 	$import time
 }
 
+struct AccessRevision {
+	facts     &facts.Facts = nil
+	exprs_len int
+	stmts_len int
+	revision  u64
+}
+
+fn (c &Cat) access_revision(code_ast &ast.Ast) AccessRevision {
+	return AccessRevision{
+		facts:     c.facts
+		exprs_len: code_ast.exprs.len
+		stmts_len: code_ast.stmts.len
+		revision:  code_ast.revision
+	}
+}
+
+fn (c &Cat) access_is_current(code_ast &ast.Ast) bool {
+	if code_ast.scope_id !in c.access_revisions || code_ast.scope_id !in c.facts.access_table {
+		return false
+	}
+	return c.access_revisions[code_ast.scope_id] == c.access_revision(code_ast)
+}
+
 // resolve_access records every call, member and identifier access in `code_ast` in `facts.access_table`.
 pub fn (c &Cat) resolve_access(code_ast &ast.Ast) {
+	defer {
+		c.access_revisions[code_ast.scope_id] = c.access_revision(code_ast)
+	}
 	c.collect_const_keys(code_ast, code_ast.body)
 	for _, mod_ast in c.facts.modules {
 		c.collect_const_keys(mod_ast.code_ast, mod_ast.code_ast.body)

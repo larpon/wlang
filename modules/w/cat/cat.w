@@ -108,6 +108,7 @@ pub struct Cat {
 	// dead code removal (access_resolve.w)
 	const_keys                 #[string]bool // key: `<scope_id>.<ident>` of a top level literal declaration
 	const_scopes               #[string]bool // scopes holding any `const_keys` declaration
+	access_revisions           #[string]AccessRevision
 	reachable                  #[string]bool // declaration keys reachable from the program roots
 	// eager poly bake (gen_bake.w): the CAT instantiates `$T` templates and `.<$T>` types into
 	// concrete decls so neither backend bakes (the host's `cat/gen_bake.v` + `gen_bake_poly_type.v`)
@@ -184,6 +185,7 @@ pub fn make(config CatConfig) Cat {
 		typeof_deferred:            #[int]bool{@allocator: config.allocator}
 		const_keys:                 #[string]bool{@allocator: config.allocator}
 		const_scopes:               #[string]bool{@allocator: config.allocator}
+		access_revisions:           #[string]AccessRevision{@allocator: config.allocator}
 		reachable:                  #[string]bool{@allocator: config.allocator}
 		decls:                      make_decls(config.allocator)
 		module_imports:             []&ModuleImportResult{@allocator: config.allocator}
@@ -226,6 +228,7 @@ pub fn (c &Cat) free() {
 	c.rewrite_state.method_recv_temps.free()
 	c.const_keys.free()
 	c.const_scopes.free()
+	c.access_revisions.free()
 	c.reachable.free()
 	c.decls.free(c.allocator)
 	c.module_imports.free()
@@ -601,6 +604,9 @@ pub fn (c &Cat) post_comptime(code_ast &ast.Ast, config FinalizeConfig) {
 			continue
 		}
 		mod_ast := c.module_ast(mk)
+		if c.access_is_current(mod_ast) {
+			continue
+		}
 		c.facts.access_table.free_scope(mod_ast.scope_id)
 		c.const_keys.clear()
 		c.const_scopes.clear()

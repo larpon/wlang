@@ -34,6 +34,7 @@ pub struct Ast {
 	sinter_datas      []StringInterData
 	struct_decl_datas []StructDeclData
 	enum_decl_datas   []EnumDeclData
+	revision          u64
 
 	comments          []Comment // In source order
 	stmt_end_lines    #[StmtId]int // (`.fmt`) line of statement's last token
@@ -255,6 +256,7 @@ pub fn (a &Ast) set_expr(id ExprId, e Expr) {
 		panic('Ast.set_expr: ExprId out of range')
 	}
 	a.exprs[id] = e
+	a.revision++
 }
 
 @[inline]
@@ -263,6 +265,7 @@ pub fn (a &Ast) set_stmt(id StmtId, s Stmt) {
 		panic('Ast.set_stmt: StmtId out of range')
 	}
 	a.stmts[id] = s
+	a.revision++
 }
 
 pub enum MarkKind {
