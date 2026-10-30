@@ -191,6 +191,12 @@ fn __map_keys_eq(m &map, a &void, b &void) bool {
 		}
 		return mem.memcmp(sa.str, sb.str, isize(sa.len)) == 0
 	}
+	if m.key_bytes == 8 {
+		return *(&u64(a)) == *(&u64(b))
+	}
+	if m.key_bytes == 4 {
+		return *(&u32(a)) == *(&u32(b))
+	}
 	return mem.memcmp(a, b, isize(m.key_bytes)) == 0
 }
 
