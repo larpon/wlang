@@ -27,6 +27,7 @@ pub struct BuildConfig {
 	cc        string // explicitly set C compiler (`gcc`, `zig cc` ...)
 	cflags    []string // C compiler flags
 	ldflags   []string // linker flags
+	show_cc   bool // print the C compiler commands (`-show-cc`)
 	reuse     bool
 	prod      bool
 	target_os string // `-os <target_os>`, empty for host compiles
@@ -232,8 +233,11 @@ pub fn build(res CResult, config BuildConfig) !string {
 	}
 	if res.parts.len > 1 && cc_family == .tcc && !config.prod {
 		//compile parts in parallel, then link
-		build_parts(res, cmd, c_path, bin_path, pid_dir, al)!
+		build_parts(res, cmd, c_path, bin_path, pid_dir, config.show_cc, al)!
 	} else {
+		if config.show_cc {
+			println('> C compiler cmd: ${cmd_s}')
+		}
 		comp := os.execute(cmd_s, al)
 		if comp.exit_code != 0 {
 			return error('C compilation failed:\n${comp.output}\n--- command ---\n${cmd_s}'@error)
@@ -272,7 +276,7 @@ pub fn is_cross_arch(target_arch string) bool {
 	return target_arch != '' && target_arch != target.host_arch()
 }
 
-fn build_parts(res CResult, cmd []string, c_path string, bin_path string, dir string, al mem.Allocator) ! {
+fn build_parts(res CResult, cmd []string, c_path string, bin_path string, dir string, show_cc bool, al mem.Allocator) ! {
 	$if @d.time_code {
 		sw := time.new_stopwatch()
 	}
@@ -299,6 +303,9 @@ fn build_parts(res CResult, cmd []string, c_path string, bin_path string, dir st
 				continue
 			}
 			args << f
+		}
+		if show_cc {
+			println('> C compiler cmd: ${cmd[0]} ${args.join(' ', al)}')
 		}
 		pr := os.new_process(cmd[0], al)
 		pr.set_args(args)
@@ -336,6 +343,9 @@ fn build_parts(res CResult, cmd []string, c_path string, bin_path string, dir st
 		link << f
 	}
 	link_s := link.join(' ', al)
+	if show_cc {
+		println('> C compiler cmd: ${link_s}')
+	}
 	comp := os.execute(link_s, al)
 	$if @d.time_code {
 		eprintln('* cc parts and link took ${sw.elapsed().microseconds()}us')

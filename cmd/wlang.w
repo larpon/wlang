@@ -54,6 +54,7 @@ struct CConfig {
 	cc                   string // for explicitly setting the used C compiler
 	cflags               []string // C compiler flags
 	ldflags              []string // linker flags
+	show_cc              bool
 	prod                 bool
 	comptime_backend     w.Backend
 	has_comptime_backend bool
@@ -77,6 +78,7 @@ struct Options {
 	cc               string
 	cflags           []string
 	ldflags          []string
+	show_cc          bool
 	os               string
 	arch             string
 	comptime_backend string
@@ -85,7 +87,7 @@ struct Options {
 	version          bool
 }
 
-c_flags :: [20]cli.Flag{
+c_flags :: [21]cli.Flag{
 	cli.Flag{name: 'help', short: 'h', kind: .toggle, help: 'show this help'},
 	cli.Flag{name: 'version', short: 'v', kind: .toggle, help: 'show the version'},
 	cli.Flag{name: 'interpret', short: 'e', kind: .toggle, help: 'the input is W code, not a file'},
@@ -96,6 +98,7 @@ c_flags :: [20]cli.Flag{
 	cli.Flag{name: 'cc', short: '', kind: .value, help: 'C compiler of the C backend, e.g. `gcc` or `"zig cc"`'},
 	cli.Flag{name: 'cflags', short: '', kind: .list, help: 'C compiler flags'},
 	cli.Flag{name: 'ldflags', short: '', kind: .list, help: 'linker flags'},
+	cli.Flag{name: 'show-cc', short: '', kind: .toggle, help: 'print the C compiler commands'},
 	cli.Flag{name: 'os', short: '', kind: .value, help: 'target OS of a `-o` build (defines `@os.<os>`)'},
 	cli.Flag{name: 'arch', short: '', kind: .value, help: 'target architecture of a `-o` build (defines `@arch.<arch>`)'},
 	cli.Flag{name: 'comptime-backend', short: '', kind: .value, help: 'backend running `\$run` code, `vm` or `c`'},
@@ -130,6 +133,8 @@ fn (o &Options) set(name string, value string) {
 		o.cflags << value
 	} else if name == 'ldflags' {
 		o.ldflags << value
+	} else if name == 'show-cc' {
+		o.show_cc = true
 	} else if name == 'os' {
 		o.os = value
 	} else if name == 'arch' {
@@ -533,6 +538,7 @@ fn main() {
 				cc:                   opt.cc
 				cflags:               opt.cflags
 				ldflags:              opt.ldflags
+				show_cc:              opt.show_cc
 				prod:                 opt.prod
 				comptime_backend:     comptime_backend
 				has_comptime_backend: has_comptime_backend
@@ -560,6 +566,7 @@ fn main() {
 					cc:                   opt.cc
 					cflags:               opt.cflags
 					ldflags:              opt.ldflags
+					show_cc:              opt.show_cc
 					prod:                 opt.prod
 					comptime_backend:     comptime_backend
 					has_comptime_backend: has_comptime_backend
@@ -629,6 +636,7 @@ fn main() {
 				cc:                   opt.cc
 				cflags:               opt.cflags
 				ldflags:              opt.ldflags
+				show_cc:              opt.show_cc
 				prod:                 opt.prod
 				comptime_backend:     comptime_backend
 				has_comptime_backend: has_comptime_backend
@@ -650,6 +658,7 @@ fn main() {
 					cc:                   opt.cc
 					cflags:               opt.cflags
 					ldflags:              opt.ldflags
+					show_cc:              opt.show_cc
 					prod:                 opt.prod
 					comptime_backend:     comptime_backend
 					has_comptime_backend: has_comptime_backend
@@ -769,6 +778,7 @@ fn build_c(input w.Input, config CConfig) !string {
 		cc:        config.cc
 		cflags:    config.cflags
 		ldflags:   config.ldflags
+		show_cc:   config.show_cc
 		prod:      config.prod
 		target_os: config.defines[w.c_target_os_define] or { '' }
 		allocator: al
@@ -804,6 +814,7 @@ struct OutputConfig {
 	cc                   string
 	cflags               []string
 	ldflags              []string
+	show_cc              bool
 	prod                 bool
 	comptime_backend     w.Backend
 	has_comptime_backend bool
@@ -865,6 +876,7 @@ fn build_to_output(input w.Input, config OutputConfig) ! {
 			cc:                   config.cc
 			cflags:               config.cflags
 			ldflags:              config.ldflags
+			show_cc:              config.show_cc
 			prod:                 config.prod
 			comptime_backend:     config.comptime_backend
 			has_comptime_backend: config.has_comptime_backend

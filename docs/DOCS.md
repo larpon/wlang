@@ -90,6 +90,9 @@ cmd/wlang -no-bounds-checking -o path/to/binary path/to/file.w
 
 # Add flags to the C build
 cmd/wlang -cflags -I/opt/include -ldflags -lm -b c run path/to/file.w
+
+# Print the C compiler commands of the C build
+cmd/wlang -show-cc -o path/to/binary path/to/file.w
 ```
 
 ## Comments
