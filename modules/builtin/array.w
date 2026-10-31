@@ -55,7 +55,7 @@ fn __array_fill(a &array, mylen int, init &void) {
 		if n > mylen - filled {
 			n = mylen - filled
 		}
-		mem.memcpy(a.data + a.elem_size * filled, a.data, isize(a.elem_size * n))
+		mem.memcpy(a.data + isize(a.elem_size) * isize(filled), a.data, isize(a.elem_size) * isize(n))
 		filled = filled + n
 	}
 }
@@ -78,12 +78,12 @@ fn __new_array_init_alloc(mylen int, mycap int, elem_size int, elem_type int, in
 
 @[inline]
 fn __array_get_unsafe(a &array, i int) &void {
-	return a.data + i * a.elem_size
+	return a.data + isize(i) * isize(a.elem_size)
 }
 
 @[inline]
 fn __array_set_unsafe(a &array, i int, val &void) {
-	dst := a.data + a.elem_size * i
+	dst := a.data + isize(a.elem_size) * isize(i)
 	// the common element sizes without a call, word copies only between aligned addresses
 	addr_bits := usize(dst) | usize(val)
 	if a.elem_size == 1 {
