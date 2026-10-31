@@ -159,7 +159,7 @@ fn (o &Options) set(name string, value string) {
 struct Cli {
 	opts    Options
 	flags   []string // the `wlang` flags as given (`W_FLAGS` first), to pass them on to another `wlang`
-	command string // `run`, `test`, `fmt`, or `''`
+	command string // `run`, `test`, `fmt`, `self`, or `''`
 	rest    []string // everything after the command (or from the first non flag on), `wlang` does not parse it
 }
 
@@ -178,6 +178,7 @@ fn parse_cli(args []string, al mem.Allocator) !Cli {
 	commands << 'run'
 	commands << 'test'
 	commands << 'fmt'
+	commands << 'self'
 	p := cli.parse(args, flag_table(al), env: 'W_FLAGS', commands: commands, program: 'wlang', allocator: al)!
 	c := Cli{
 		opts:    Options{
@@ -206,6 +207,7 @@ fn usage(al mem.Allocator) string {
        wlang [flags] -e <code> [program arguments]
        wlang [flags] test [test runner flags] <dirs or files>
        wlang fmt [-w | -verify] <file.w | dir> ...
+       wlang [flags] self  (rebuild `wlang` itself from `wlang.w`)
        wlang [flags]  (REPL)
 
 Flags (also read from `W_FLAGS`, a repeated flag takes the last value):', flag_table(al), al)
@@ -262,6 +264,38 @@ fn test_cmd(cl &Cli, al mem.Allocator) ! {
 	}
 	os.setenv('W_TEST_WFLAGS', quoted.join(' ', al), true)
 	os.execvp(wtest, cl.rest, al)!
+}
+
+fn self_source(wlang string, al mem.Allocator) !string {
+	src := os.join_path(os.dir(wlang, al), 'wlang.w', al)
+	if !os.is_file(src, al) {
+		return error('`wlang self`: `${src}` not found beside `${wlang}`'@error)
+	}
+	return src
+}
+
+fn replace_file(src string, dst string, al mem.Allocator) ! {
+	$if @os.windows {
+		dst_old := '${dst}.old'@(al)
+		if os.exists(dst_old, al) {
+			os.rm(dst_old, al)!
+		}
+		os.mv(dst, dst_old, al)!
+		move_file(src, dst, al) or {
+			os.mv(dst_old, dst, al) or {}
+			return err
+		}
+	} $else {
+		move_file(src, dst, al)!
+	}
+}
+
+fn move_file(src string, dst string, al mem.Allocator) ! {
+	os.mv(src, dst, al) or {
+		dst_new := '${dst}.new'@(al)
+		os.mv_by_cp(src, dst_new, allocator: al)!
+		os.mv(dst_new, dst, al)!
+	}
 }
 
 fn parse_defines(raw []string, al mem.Allocator) #[string]string {
@@ -346,6 +380,26 @@ fn main() {
 		return
 	}
 	is_run := cl.command == 'run'
+	self_target := '' // `wlang` that `wlang self` replaces
+	if cl.command == 'self' {
+		if cl.rest.len > 0 || opt.output != '' || opt.interpret {
+			eprintln('`wlang self` takes no input, `-o` or `-e`. Usage: wlang [flags] self')
+			exit(exit_code_cli_usage_error)
+		}
+		self_target = exe.w(allocator: al) or {
+			eprintln(err.msg())
+			exit(1)
+			return
+		}
+		src := self_source(self_target, al) or {
+			eprintln(err.msg())
+			exit(1)
+			return
+		}
+		opt.paths = [src]
+		exe_ext := $if @os.windows { '.exe' } $else { '' }
+		opt.output = os.join_path(os.w_tmp_dir(al), 'wlang_self_${os.getpid()}${exe_ext}'@(al), al)
+	}
 	if opt.save_bc != '' && opt.load_bc != '' {
 		eprintln('-save-bc and -load-bc are mutually exclusive')
 		exit(exit_code_cli_usage_error)
@@ -486,6 +540,12 @@ fn main() {
 			) or {
 				eprintln('output failed:\n${err.msg()}')
 				exit(1)
+			}
+			if self_target != '' {
+				replace_file(opt.output, self_target, al) or {
+					eprintln('`wlang self`: moving `${opt.output}` to `${self_target}` failed:\n${err.msg()}')
+					exit(1)
+				}
 			}
 			return
 		}
