@@ -1,0 +1,4 @@
+error_poly_value_arg_not_integer.w:9:7: error: value argument is not a compile time integer
+fn main() {
+  x := ValueBuf.<name, int>{len: 1}
+       ~~~~~~~~

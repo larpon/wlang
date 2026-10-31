@@ -1,0 +1,4 @@
+error_library_name_not_constant.w:3:1: error: `$library` argument is not a constant string
+
+libc :: $library(lib_name)
+~~~~

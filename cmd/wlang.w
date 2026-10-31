@@ -103,7 +103,7 @@ c_flags :: [20]cli.Flag{
 	cli.Flag{name: 'backtrace', short: '', kind: .toggle, help: 'print a backtrace on panics and failed asserts'},
 	cli.Flag{name: 'no-bounds-checking', short: '', kind: .toggle, help: 'build without array, fixed array and other bounds checks'},
 	cli.Flag{name: 'dump', short: '', kind: .toggle, help: 'dump the compiled bytecode'},
-	cli.Flag{name: 'no-parallel', short: '', kind: .toggle, help: 'compile without threads'},
+	cli.Flag{name: 'no-parallel', short: '', kind: .toggle, help: 'disable runtime parallel logic'},
 	cli.Flag{name: 'save-bc', short: '', kind: .value, help: 'save the compiled bytecode to the path'},
 	cli.Flag{name: 'load-bc', short: '', kind: .value, help: 'run bytecode saved with `-save-bc`'},
 }
@@ -289,7 +289,27 @@ fn backend_from(name string) ?w.Backend {
 	return none
 }
 
+// glibc `mallopt` parameters (`<malloc.h>`)
+// c_m_trim_threshold :: -1
+// c_m_top_pad :: -2
+// c_m_mmap_threshold :: -3
+//
+// $if @os.linux {
+// 	fn c_mallopt(param int, value int) int $foreign libc 'mallopt'
+// }
+
+// tune_malloc keeps the memory a compile frees for its next allocations. By default glibc gives big blocks back
+// to the OS at once, and the growing arrays of a compile pay a page fault for all pages again.
+// fn tune_malloc() {
+// 	$if @os.linux {
+// 		c_mallopt(c_m_mmap_threshold, 33554432)
+// 		c_mallopt(c_m_trim_threshold, 1073741824)
+// 		c_mallopt(c_m_top_pad, 67108864)
+// 	}
+// }
+
 fn main() {
+	// tune_malloc() // TODO: may or may not be worth the complexity - also see process_nix / posix_* functions
 	al := mem.default_allocator()
 	// `wlang` is *the* W executable. Setting it here allows for child processes to locate it via `W_EXE`
 	// TODO: this is not as straightforward as first thought. Maybe `exe.w` should be different?

@@ -18,7 +18,7 @@ pub fn make(config Config) Lexer {
 	return Lexer{
 		config: config
 		buffer: config.buffer // source.bytes()
-		lexeme: strings.new_builder(128, config.allocator)
+		lexeme: strings.new_builder(0, config.allocator) // NOTE: currently only `$c` blocks build a lexeme...
 		errors: []w.WError{@allocator: config.allocator}
 	}
 }
@@ -44,7 +44,7 @@ pub struct Lexer {
 	col             int
 	line            int = 1
 	lexeme          strings.Builder
-	prev            token.Token
+	prev_kind       token.Kind // kind of previous lexed token
 	stats           Stats
 	// `$c <lib> { ... }` block // TODO: this is a bit *meh*. Should probably be real language syntax...
 	in_c_directive  bool
@@ -102,7 +102,8 @@ pub fn (l &Lexer) lex_all() []token.Token {
 	tokens := []token.Token{cap: int(l.buffer.len) / 4 + 16, @allocator: l.config.allocator} // estimate / preallocate token amount to minimize grow allocations
 	keep_ignored := l.config.keep_ignored
 	for !l.done() {
-		tok := l.lex()
+		tok := l.lex_token()
+		l.prev_kind = tok.kind
 		if keep_ignored || !tok.kind.is_ignorable() {
 			tokens << tok
 		}
@@ -138,37 +139,68 @@ pub fn (l &Lexer) match(ch u8, ch_expect u8) bool {
 // cur returns the character currently lexed.
 @[inline]
 pub fn (l &Lexer) cur() u8 {
-	return l.buffer[l.index] or { `\0` }
+	if l.index >= 0 && l.index < int(l.buffer.len) {
+		return l.buffer.data[l.index]
+	}
+	return `\0`
 }
 
 @[inline]
 pub fn (l &Lexer) peek(n i8) u8 {
-	return l.buffer[l.index + n] or { `\0` }
+	i := l.index + int(n)
+	if i >= 0 && i < int(l.buffer.len) {
+		return l.buffer.data[i]
+	}
+	return `\0`
 }
 
 pub fn (l &Lexer) lex() token.Token {
-	defer {
-		l.prev = $returned
-	}
+	tok := l.lex_token()
+	l.prev_kind = tok.kind
+	return tok
+}
+
+// lex_token lexes the next token.
+fn (l &Lexer) lex_token() token.Token {
 	if l.pending_c_block {
 		l.pending_c_block = false
 		return l.c_block()
 	}
-	for !l.done() {
-		ch := l.next()
+	src_len := int(l.buffer.len)
+	src := l.buffer.data
+	for l.index + 1 < src_len {
+		// read bytes directly as this loop runs for all bytes between tokens...
+		l.index++
+		l.col++
+		ch := src[l.index]
 
 		// NOTE: keep these above the `match` below for performance reasons...
-		if ch == `r` && is_string_quote(l.peek(1)) {
+		if ch == `r` && l.index + 1 < src_len && (src[l.index + 1] == `'` || src[l.index + 1] == `"`) {
 			return l.raw_string()
-		} else if is_alpha(ch) {
+		} else if (ch >= `a` && ch <= `z`) || (ch >= `A` && ch <= `Z`) || ch == `_` {
 			return l.identifier()
 		} else if ch == ` ` || ch == `\t` || ch == `\r` {
+			if !l.config.keep_ignored {
+				// whitespace runs are skipped at once without making a token
+				i := l.index + 1
+				for i < src_len && (src[i] == ` ` || src[i] == `\t` || src[i] == `\r`) {
+					i++
+				}
+				l.col += i - 1 - l.index
+				l.index = i - 1
+				l.prev_kind = .whitespace
+				continue
+			}
 			pos := l.pos()
 			return token.make(.whitespace, l.view(pos), pos)
 		} else if ch == `\n` {
 			pos := l.pos()
 			l.col = 0
 			l.line++
+			if !l.config.keep_ignored {
+				l.prev_kind = .nl
+				continue
+			}
 			return token.make(.nl, '\n', pos)
 		} else if ch.is_digit() {
 			tok := l.number()
@@ -180,7 +212,13 @@ pub fn (l &Lexer) lex() token.Token {
 			return l.strings()
 		}
 
-		pos := l.pos()
+		pos := w.Pos{
+			input_id: l.config.input_id
+			index:    l.index
+			line:     l.line
+			len:      1
+			col:      l.col
+		}
 
 		// Single char tokens
 		match ch {
@@ -396,6 +434,11 @@ pub fn (l &Lexer) lex() token.Token {
 			// return token.make(.unknown, ch_ascii, l.pos())
 		}
 	}
+	if l.index < src_len {
+		// TODO: have method for this?: past the last byte to avoid `next()` / step
+		l.col++
+		l.index = src_len
+	}
 	return token.make(.eof, '', l.pos())
 }
 
@@ -503,22 +546,38 @@ pub fn (l &Lexer) number() token.Token {
 }
 
 pub fn (l &Lexer) identifier() token.Token {
-	pos := l.pos()
-	ch_cur := l.cur()
-	if !is_alpha(ch_cur) {
-		l.error('(${@code.file}:${@code.line}) unexpected start of identifier "${ch_cur.ascii_str(l.config.allocator)}"', pos)
+	// NOTE: currently hottest path of the lexer...
+	start := l.index
+	pos := w.Pos{
+		input_id: l.config.input_id
+		index:    start
+		line:     l.line
+		len:      1
+		col:      l.col
 	}
-	for is_alpha(l.peek(1)) || l.peek(1).is_digit() {
-		l.next()
+	buf := l.buffer.data
+	n := int(l.buffer.len)
+	i := start + 1
+	for i < n {
+		c := buf[i]
+		if !((c >= `a` && c <= `z`) || (c >= `A` && c <= `Z`) || (c >= `0` && c <= `9`) || c == `_`) {
+			break
+		}
+		i++
 	}
-	lexeme := l.view(pos)
-	if l.prev.kind in [.dollar, .at] {
+	l.col += i - 1 - start
+	l.index = i - 1
+	lexeme := string{
+		str: buf + start
+		len: u32(i - start)
+	}
+	if l.prev_kind == .dollar || l.prev_kind == .at {
 		// compile time is always `$<ident>`, even keywords
 		match lexeme {
 			'load' { l.stats.comptime_load_count++ }
 			'code' { l.stats.comptime_code_count++ }
 			'import' { l.stats.comptime_import_count++ }
-			'c', 'test' { l.in_c_directive = l.prev.kind == .dollar }
+			'c', 'test' { l.in_c_directive = l.prev_kind == .dollar }
 			else {}
 		}
 		return token.make(.ident, lexeme, pos)
@@ -583,15 +642,18 @@ pub fn (l &Lexer) inline_comment() token.Token {
 	} else if l.peek(1) != `/` {
 		l.error('(${@code.file}:${@code.line}) unexpected 2nd start of inline comment "${l.peek(1).ascii_str(l.config.allocator)}"', pos)
 	}
-	for !l.done() {
-		l.next()
-		// terminate before the next newline, or at end of input (which may be a comment)
-		if l.peek(1) == `\n` || l.index + 1 >= l.buffer.len {
-			return token.make(.comment, l.view(pos), pos)
-		}
+	// terminate before next newline, or at end of input (which may be a comment)
+	buf := l.buffer.data
+	n := int(l.buffer.len)
+	i := l.index + 2
+	for i < n && buf[i] != `\n` {
+		i++
 	}
-	l.error('(${@code.file}:${@code.line}) unknown inline comment "${l.view(pos)}"', pos)
-	return token.make(.error, '', l.pos())
+	if i - 1 > l.index {
+		l.col += i - 1 - l.index
+		l.index = i - 1
+	}
+	return token.make(.comment, l.view(pos), pos)
 }
 
 pub fn (l &Lexer) block_comment() token.Token {

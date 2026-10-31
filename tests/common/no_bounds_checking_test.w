@@ -38,3 +38,18 @@ fn test_fixed_array_index_past_len_is_not_checked() {
 	assert fixed_at(&s, 3) == 42
 	assert fixed_ref_at(&s.f, 3) == 42
 }
+
+fn next_index(calls &int) int {
+	*calls += 1
+	return 1
+}
+
+fn test_nested_array_index_is_evaluated_once() {
+	calls := 0
+	x := [[1, 2], [3, 4]]
+	assert x[next_index(&calls)][0] == 3
+	assert calls == 1
+	x[1].free()
+	x[0].free()
+	x.free()
+}

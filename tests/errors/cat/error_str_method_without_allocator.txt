@@ -1,0 +1,4 @@
+error_str_method_without_allocator.w:5:1: error: `str` method must take a `mem.Allocator` as its last argument
+
+fn (p &Point) str() string {
+~~

@@ -26,11 +26,17 @@ fn test_chunk_state_of_struct_with_one_field() {
 	offset := context_init_offset(ch)
 	const_offset := context_init_constants_count(ch)
 	assert ops(ch, offset, a) == [
-		bytecode.OpCode.global_addr, .zero, .frame_addr, .dup,
-		.constant, .store, .load, .store,
-		.global_addr, .load, .pop, .return,
+		bytecode.OpCode.global_addr,
+		.zero,
+		.frame_addr,
+		.load,
+		.store,
+		.global_addr,
+		.load,
+		.pop,
+		.return,
 	]
-	assert ch.constants.len == const_offset + 1
+	assert ch.constants.len == const_offset
 
 	cpres.run()
 	assert cpres.vm.format_value(cpres.vm.stack_last_popped()) == 'Struct {\n  f1: 0\n}'
@@ -85,11 +91,10 @@ fn test_chunk_state_of_struct_with_two_fields_one_init() {
 	const_offset := context_init_constants_count(ch)
 	assert ops(ch, offset, a) == [
 		bytecode.OpCode.global_addr, .zero, .frame_addr, .dup,
-		.constant, .store, .dup, .field,
 		.constant, .store, .load, .store,
 		.global_addr, .load, .pop, .return,
 	]
-	assert ch.constants.len == const_offset + 2
+	assert ch.constants.len == const_offset + 1
 
 	cpres.run()
 	assert cpres.vm.format_value(cpres.vm.stack_last_popped()) == 'Struct {\n  f1: 1\n  f2: \'\'\n}'
@@ -153,25 +158,15 @@ fn test_chunk_state_of_struct_with_one_field_access() {
 	offset := context_init_offset(ch)
 	const_offset := context_init_constants_count(ch)
 	assert ops(ch, offset, a) == [
-		bytecode.OpCode.global_addr,
-		.zero,
-		.frame_addr,
-		.dup,
-		.constant,
-		.store,
-		.load,
-		.store,
-		.global_addr,
-		.load,
-		.constant,
-		.store,
-		.global_addr,
-		.load,
-		.load,
-		.pop,
-		.return,
+		bytecode.OpCode.global_addr, .zero,
+		.frame_addr, .load,
+		.store, .global_addr,
+		.load, .constant,
+		.store, .global_addr,
+		.load, .load,
+		.pop, .return,
 	]
-	assert ch.constants.len == const_offset + 2
+	assert ch.constants.len == const_offset + 1
 
 	cpres.run()
 	assert is_value(cpres.vm.stack_last_popped(), 1)
@@ -196,13 +191,25 @@ fn test_chunk_state_of_struct_with_one_field_one_method_no_receiver_use() {
 	offset := context_init_offset(ch)
 	const_offset := context_init_constants_count(ch)
 	assert ops(ch, offset, a) == [
-		bytecode.OpCode.closure, .set_global, .global_addr, .zero,
-		.frame_addr, .dup, .constant, .store,
-		.load, .store, .global_addr, .load,
-		.load, .pop, .get_global, .global_addr,
-		.load, .call, .pop, .return,
+		bytecode.OpCode.closure,
+		.set_global,
+		.global_addr,
+		.zero,
+		.frame_addr,
+		.load,
+		.store,
+		.global_addr,
+		.load,
+		.load,
+		.pop,
+		.get_global,
+		.global_addr,
+		.load,
+		.call,
+		.pop,
+		.return,
 	]
-	assert ch.constants.len == const_offset + 2
+	assert ch.constants.len == const_offset + 1
 
 	cpres.run()
 	assert is_value(cpres.vm.stack_last_popped(), 42)

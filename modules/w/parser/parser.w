@@ -123,7 +123,7 @@ pub struct Parser {
 	// `@[foreign: <lib>]`/`@[typedef]` type names and declared type names, so lowercase
 	// C type idents are accepted in type position (NOTE: name lists, not V's scoped maps)
 	foreign_type_names   []string
-	declared_type_idents []string
+	declared_type_idents []string // declared type names `w.is_type_ident` does not know (lower case)
 	allocator            mem.Allocator
 	test_file            TestFileInfo // `.test` mode
 }
@@ -197,14 +197,30 @@ pub fn (p &Parser) token_at(i int) token.Token {
 @[inline]
 pub fn (p &Parser) done() bool {
 	// return p.index >= p.tokens.len
-	return p.cur().kind == .eof
+	return p.cur_kind() == .eof
+}
+
+// cur_kind returns the kind of the current token, without copying the token.
+@[inline]
+pub fn (p &Parser) cur_kind() token.Kind {
+	if p.mode == .fmt {
+		p.comment()
+	}
+	if p.index < 0 || p.index >= p.tokens.len {
+		return .eof
+	}
+	return (&token.Token(p.tokens.data + isize(p.index) * isize(p.tokens.elem_size))).kind
 }
 
 // cur returns the token currently parsed.
-@[inline]
 pub fn (p &Parser) cur() token.Token {
-	p.comment()
-	return p.token_at(p.index)
+	if p.mode == .fmt {
+		p.comment()
+	}
+	if p.index < 0 || p.index >= p.tokens.len {
+		return token.eof()
+	}
+	return p.tokens[p.index]
 }
 
 // comment skips over, but collects, the comments at the current token (in `.fmt` mode).
@@ -252,29 +268,49 @@ pub fn (p &Parser) prev() token.Token {
 	return token.unknown()
 }
 
-// next forwards the parser by 1 token while the token is not ignored, then return it.
-pub fn (p &Parser) next() token.Token {
+// next forwards the parser by 1 token while the token is not ignored.
+pub fn (p &Parser) next() {
 	p.index++
 	for {
-		cur := p.cur()
-		if cur.kind == .lcbr {
+		kind := p.cur_kind()
+		if kind == .lcbr {
 			p.state.depth++
-		} else if cur.kind == .rcbr {
+		} else if kind == .rcbr {
 			p.state.depth--
 		}
-		if p.is_skipped(cur.kind) {
+		if p.is_skipped(kind) {
 			p.index++
 			continue
 		}
-		return cur
+		return
 	}
-	return token.eof()
 }
 
 // at_combined_ident returns `true` if the current token is of `kind` and the next is `.ident` where `<ident>.lexeme == name`.
 @[inline]
 pub fn (p &Parser) at_combined_ident(kind token.Kind, name string) bool {
-	return p.cur().kind == kind && p.peek(1).kind == .ident && p.peek(1).lexeme == name
+	return p.cur_kind() == kind && p.peek_kind(1) == .ident && p.peek(1).lexeme == name
+}
+
+// peek_kind is the kind of `peek(n)` (without copying the token).
+pub fn (p &Parser) peek_kind(n i8) token.Kind {
+	i := p.index + int(n)
+	for {
+		if i < 0 || i >= p.tokens.len {
+			return .eof
+		}
+		k := (&token.Token(p.tokens.data + isize(i) * isize(p.tokens.elem_size))).kind
+		if is_ignored(k) {
+			if n > 0 {
+				i++
+			} else {
+				i--
+			}
+			continue
+		}
+		return k
+	}
+	return .eof
 }
 
 pub fn (p &Parser) peek(n i8) token.Token {
@@ -323,24 +359,26 @@ pub fn (p &Parser) peek_over_index(n i8, index_limit int) int {
 // check returns `true` if the current token matches `expected`, `false` otherwise.
 @[inline]
 pub fn (p &Parser) check(expected token.Kind) bool {
-	return p.cur().kind == expected
+	return p.cur_kind() == expected
 }
 
 // expect advances to the next token if the current token matches `expect`
 // the next token is returned.
 pub fn (p &Parser) expect(expect token.Kind) !token.Token {
-	cur := p.cur()
-	if expect == cur.kind {
-		return p.next()
+	kind := p.cur_kind()
+	if expect == kind {
+		p.next()
+		return p.cur()
 	}
-	return error('expected "${expect}" got "${cur.kind}"'@error)
+	return error('expected "${expect}" got "${kind}"'@error)
 }
 
 pub fn (p &Parser) expect_any(expects ...token.Kind) !token.Token {
 	cur := p.cur()
 	for expect in expects {
 		if expect == cur.kind {
-			return p.next()
+			p.next()
+			return p.cur()
 		}
 	}
 	return error('(${@code.file}:${@code.line}) expected any of ${expects} got "${cur.kind}"'@error)
@@ -349,7 +387,7 @@ pub fn (p &Parser) expect_any(expects ...token.Kind) !token.Token {
 // match advances to the next token if the current token matches `kind`
 // the next token is returned.
 pub fn (p &Parser) match(kind token.Kind) bool {
-	if kind == p.cur().kind {
+	if kind == p.cur_kind() {
 		p.next()
 		return true
 	}

@@ -235,9 +235,11 @@ pub fn transpile_c(config Config) !cgen.CResult {
 	host_defines.delete(w.c_target_arch_define)
 
 	host_arena := mem.make_arena(grow: true, label: 'w-host-pass-arena')
+
 	transpile_c_pass(Config{
 		...config
 		defines:   host_defines
+		cc:        ''
 		allocator: host_arena.allocator()
 	}, exec_results) or { cgen.CResult{} }
 	host_arena.free()
@@ -318,7 +320,13 @@ fn transpile_c_pass(config Config, exec_results &cat.ComptimeExecResults) !cgen.
 	}
 	acat.free()
 
-	res := cgen.transpile(code_ast, f, allocator: al)
+	$if @d.time_code {
+		sw_cgen := time.new_stopwatch()
+	}
+	res := cgen.transpile(code_ast, f, is_split_build: cgen.is_split_build(config.cc, config.prod, config.parallel, al), allocator: al)
+	$if @d.time_code {
+		eprintln('* cgen transpile took ${sw_cgen.elapsed().microseconds()}us')
+	}
 	code_ast.free()
 	f.free_module_asts()
 	f.free()

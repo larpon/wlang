@@ -1,0 +1,4 @@
+error_for_range_float_bounds.w:2:11: error: range bounds must be integers, not `f64`
+fn main() {
+  for i in 0.5..2 {
+           ~~~

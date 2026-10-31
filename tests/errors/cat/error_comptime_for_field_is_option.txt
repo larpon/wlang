@@ -1,0 +1,4 @@
+error_comptime_for_field_is_option.w:7:12: error: `f.is_option` is only known for `$for` methods
+  $for f in $typeof(Gadget).fields {
+    println(f.is_option)
+             ~

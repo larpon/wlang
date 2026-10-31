@@ -1,0 +1,4 @@
+error_comptime_for_field_return_type.w:7:12: error: `f.return_type` is not a member of a `$for` item
+  $for f in $typeof(Gadget).fields {
+    println(f.return_type.name)
+             ~

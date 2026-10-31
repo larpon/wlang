@@ -1,0 +1,4 @@
+error_poly_value_param_bound_to_type.w:12:15: error: cannot bind value parameter `$N` of "first" to type `int`
+  x := ValueBuf.<3, int>{len: 1}
+  println(first(x, 2))
+               ~

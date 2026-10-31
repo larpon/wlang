@@ -1,0 +1,4 @@
+error_variadic_element_assign.w:2:8: error: cannot assign to an element of variadic parameter `xs`, variadics are immutable
+fn f(xs ...int) {
+  xs[0] = 2
+        ~

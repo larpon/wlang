@@ -1,4 +1,4 @@
-error_test_block_unterminated.w:2:7: error: (lexer.w:569) block is missing a closing `}` (`}` needs to be on a separate line)
+error_test_block_unterminated.w:2:7: error: (lexer.w:626) block is missing a closing `}` (`}` needs to be on a separate line)
 // w:fmt off
 $test {
       ~

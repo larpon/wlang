@@ -1,0 +1,4 @@
+error_redeclaration_poly_receiver_method.w:5:1: error: redeclaration of method `describe` (declared in `error_redeclaration_poly_receiver_method.w:1:1`) is not allowed
+
+fn (r &$T) describe() string {
+~~

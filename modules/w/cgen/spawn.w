@@ -15,7 +15,7 @@ struct SpawnTarget {
 	fn_key       string // W fn key behind `c_name`
 }
 
-fn (g &Gen) gen_spawn(e ast.Expr) string {
+fn (g &Gen) gen_spawn(e &ast.Expr) string {
 	al := g.allocator
 	ts := g.types_reg
 	thread_type := e.data.call.thread_tid
@@ -59,8 +59,8 @@ fn (g &Gen) gen_spawn(e ast.Expr) string {
 	}
 	callee := if by_value { 'a->fn' } else { target.c_name }
 	fb := strings.new_builder(256, al)
-	g.protos.writeln('static void* ${wrapper}(void* p);')
-	fb.writeln('static void* ${wrapper}(void* p) {')
+	g.protos.writeln('void* ${wrapper}(void* p);')
+	fb.writeln('void* ${wrapper}(void* p) {')
 	fb.writeln('\t${arg_struct}* a = (${arg_struct}*)p;')
 	fb.writeln('\t${c_ty_context} ${c_ctx_own_var} = *a->ctx;')
 	fb.writeln('\t${c_ty_context}* ${c_ctx_var} = &${c_ctx_own_var};')
@@ -110,7 +110,7 @@ fn (g &Gen) gen_spawn(e ast.Expr) string {
 		g.line(pb, '${ctx_var}->ret = ${ret_var};')
 	}
 	start := g.unique_fn_c_name('${w.c_async_scope_id}.${w.c_async_thread_start_fn}')
-	handle_type := mangle(c_prefix_type, w.c_async_handle_ident, al)
+	handle_type := g.mangled_type(w.c_async_handle_ident)
 	g.line(pb, '${handle_type} ${handle_var}_raw = ${start}(${c_ctx_var}, (void*)${wrapper}, (void*)${ctx_var});')
 	g.line(pb, 'uintptr_t ${handle_var} = ${handle_var}_raw.${c_field(w.c_async_thread_handle_field, al)};')
 
@@ -130,7 +130,7 @@ fn (g &Gen) gen_spawn(e ast.Expr) string {
 	return '((${thread_c}){ .${handle_field} = ${handle_var}, .${result_field} = ${ret_var} })'@(al)
 }
 
-fn (g &Gen) spawn_target(e ast.Expr) ?SpawnTarget {
+fn (g &Gen) spawn_target(e &ast.Expr) ?SpawnTarget {
 	al := g.allocator
 	ts := g.types_reg
 	n := e.data.call.exprs.len
@@ -192,13 +192,13 @@ fn (g &Gen) spawn_target(e ast.Expr) ?SpawnTarget {
 	}
 }
 
-fn (g &Gen) spawn_callee_key(e ast.Expr) string {
+fn (g &Gen) spawn_callee_key(e &ast.Expr) string {
 	callee := g.a.expr(e.data.call.left)
 	if callee.kind == .ident {
 		return g.resolve_fn_key(callee.data.ident.value, callee.data.ident.scope_id) or { '' }
 	}
 	if callee.kind == .member {
-		return g.member_call_key(e.data.call.left, callee) or { '' }
+		return g.member_call_key(e.data.call.left, &callee) or { '' }
 	}
 	return ''
 }
@@ -212,7 +212,7 @@ fn (g &Gen) spawn_arg(target SpawnTarget, i int, arg ast.ExprId) string {
 	return g.coerce_arg(arg, t)
 }
 
-fn (g &Gen) gen_discarded_spawn(b &strings.Builder, e ast.Expr) {
+fn (g &Gen) gen_discarded_spawn(b &strings.Builder, e &ast.Expr) {
 	al := g.allocator
 	s := g.gen_spawn(e)
 	g.flush_pending(b)
@@ -226,6 +226,6 @@ fn (g &Gen) gen_discarded_spawn(b &strings.Builder, e ast.Expr) {
 	g.line(b, '${g.c_type(thread_type)} ${tmp_name} = ${s};')
 	detach := g.unique_fn_c_name('${w.c_async_scope_id}.${w.c_async_thread_detach_fn}')
 	handle_field := c_field(w.c_async_thread_handle_field, al)
-	handle_type := mangle(c_prefix_type, w.c_async_handle_ident, al)
+	handle_type := g.mangled_type(w.c_async_handle_ident)
 	g.line(b, '${detach}(${c_ctx_var}, (${handle_type}){ .${handle_field} = ${tmp_name}.${handle_field} });')
 }

@@ -1,4 +1,4 @@
-error_raw_string_unterminated.w:2:6: error: (lexer.w:471) unterminated raw string "r'abc
+error_raw_string_unterminated.w:2:6: error: (lexer.w:512) unterminated raw string "r'abc
 // w:fmt off
 "
 s := r'abc

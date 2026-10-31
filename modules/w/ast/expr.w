@@ -224,10 +224,17 @@ pub fn (a &Ast) expr_lookup_ident(id ExprId, ident string, cfg LookupIdentConfig
 		return c_nothing
 	}
 	if e.kind == .array_init {
-		for _, expr_id in e.data.array_ini.exprs {
+		ai := e.data.array_ini
+		for _, expr_id in ai.exprs {
 			found := a.expr_lookup_ident(expr_id, ident, cfg)
 			if found != c_nothing {
 				return found
+			}
+		}
+		for _, field_id in [4]ExprId{ai.len_id, ai.cap_id, ai.init_id, ai.alloc_id} {
+			ffound := a.expr_lookup_ident(field_id, ident, cfg)
+			if ffound != c_nothing {
+				return ffound
 			}
 		}
 		return c_nothing
@@ -864,11 +871,11 @@ pub fn instance_key_ident(ts &types.Types, tid types.TypeId) string {
 	if rec.kind == .fixed_array && rec.refs == 0 {
 		return ts.intern('[${rec.data.fa.len}]${instance_key_ident(ts, rec.data.fa.value_type)}'@(ts.base_allocator))
 	}
-	if (rec.kind != .tref && rec.kind != .deferred) || rec.data.named.poly_args.len == 0 {
+	if (rec.kind != .tref && rec.kind != .deferred) || rec.data.type_name.poly_args.len == 0 {
 		return ts.ident(tid)
 	}
 	out := '${ts.bare_ident(tid)}.<' // interim scratch, the final key interns below
-	for i, pa in rec.data.named.poly_args {
+	for i, pa in rec.data.type_name.poly_args {
 		if i > 0 {
 			grown := '${out}, '
 			context.@allocator.free(out.str)
@@ -921,9 +928,10 @@ pub struct CallData {
 
 // <left>[<index>] [or { <block> }]
 pub struct IndexData {
-	left     ExprId
-	right    ExprId
-	or_block StmtId // 0 = no `or { }` block
+	left       ExprId
+	right      ExprId
+	or_block   StmtId // 0 = no `or { }` block
+	is_checked bool // CAT checked bounds
 }
 
 // left_most returns the expression "to the left most of" `id`.
@@ -1221,4 +1229,28 @@ pub struct ChanData {
 	or_block  StmtId
 	propagate bool
 	branches  []SelectBranch // `.select`
+}
+
+// or_block_of returns `or { }` block of call `expr` or of call assigned by `expr`, or `c_nothing`.
+pub fn (a &Ast) or_block_of(expr Expr) StmtId {
+	if expr.kind == .call {
+		return expr.data.call.or_block
+	}
+	if expr.kind == .assign {
+		right := a.expr(expr.data.infix.right)
+		if right.kind == .call {
+			return right.data.call.or_block
+		}
+	}
+	return c_nothing
+}
+
+// is_value_param returns `true` if `name` is a value parameter like `\$N int` of `f`.
+pub fn (f &FnExprData) is_value_param(name string) bool {
+	for _, param in f.poly_params {
+		if param.ident == name {
+			return param.is_value
+		}
+	}
+	return false
 }

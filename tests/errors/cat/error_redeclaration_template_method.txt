@@ -1,0 +1,4 @@
+error_redeclaration_template_method.w:9:1: error: redeclaration of method `get` (declared in `error_redeclaration_template_method.w:5:1`) is not allowed
+
+fn (b &Box.<$T>) get() $T {
+~~

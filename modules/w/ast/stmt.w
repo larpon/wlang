@@ -598,3 +598,8 @@ pub fn (a &[4]Attribute) clear() {
 		a[i] = Attribute{}
 	}
 }
+
+// value_expr returns value of declaration or expression statement `s`, or `c_nothing`.
+pub fn (s &Stmt) value_expr() ExprId {
+	return if s.kind == .decl { s.data.decl.value } else { s.data.es.expr }
+}

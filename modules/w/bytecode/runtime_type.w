@@ -130,6 +130,9 @@ pub fn (rtt &RtTypeTable) register_type(t types.TypeId) u16 {
 	if rec.kind == .poly_param || rec.kind == .poly_value || rec.kind == .err {
 		return u16(c_rt_none)
 	}
+	if rec.kind == .alias_type {
+		return rtt.register_type(ts.unwrap_alias(t))
+	}
 	if rec.kind == .deferred || rec.kind == .tref {
 		// A reference to a type declared elsewhere.
 		looked_up := rtt.resolved(t, scope_id_of(ts, t))
@@ -185,7 +188,7 @@ fn (rtt &RtTypeTable) build(t types.TypeId, key string) RtType {
 			elem:  elem
 		}
 	}
-	base := ts.unwrap_option_result(ts.unwrap_alias(t))
+	base := ts.unwrap_alias(ts.unwrap_option_result(ts.unwrap_alias(t)))
 	if ts.is_ref(base) {
 		return rtt.build(base, key)
 	}
@@ -382,7 +385,7 @@ fn (rtt &RtTypeTable) register_fields(fields []types.TypeField, scope_id string)
 fn scope_id_of(ts &types.Types, t types.TypeId) string {
 	rec := ts.get(t)
 	if rec.kind == .deferred || rec.kind == .tref {
-		return rec.data.named.scope_id
+		return rec.data.type_name.scope_id
 	}
 	return w.c_global_ident
 }
@@ -459,7 +462,7 @@ fn (rtt &RtTypeTable) key(t types.TypeId) string {
 		al.free(inner.str)
 		return r
 	}
-	base := ts.unwrap_option_result(ts.unwrap_alias(t))
+	base := ts.unwrap_alias(ts.unwrap_option_result(ts.unwrap_alias(t)))
 	if ts.refs(base) > 0 {
 		return rtt.key(base)
 	}

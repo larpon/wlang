@@ -1,0 +1,4 @@
+error_struct_init_duplicate_field.w:9:3: error: duplicate field `x` in struct literal of type `Point`
+    x: 1
+    x: 2
+    ~

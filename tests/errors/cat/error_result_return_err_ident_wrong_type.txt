@@ -1,0 +1,4 @@
+error_result_return_err_ident_wrong_type.w:3:9: error: cannot return value of type `string` from function declared to return `int`. Use an explicit cast like `int(<expr>)`
+  err := 'oops'
+  return err
+         ~~~

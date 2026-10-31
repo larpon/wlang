@@ -9,7 +9,7 @@ fn (g &Gen) gen_expr(id ast.ExprId) string {
 	if id == ast.c_nothing {
 		return '0'
 	}
-	e := g.a.expr(id)
+	e := g.a.expr_ref(id)
 	return match e.kind {
 		.basic_lit {
 			g.gen_basic_lit(e)
@@ -51,13 +51,13 @@ fn (g &Gen) gen_expr(id ast.ExprId) string {
 			g.gen_struct_init(e)
 		}
 		.if_expr {
-			g.gen_if_expr(e)
+			g.gen_if_expr(id, e)
 		}
 		.array_init {
 			g.gen_fixed_array_init(e)
 		}
 		.fn_expr {
-			g.unique_fn_c_name(ast.fn_scope_id(g.types_reg, g.a.fn_data(e)))
+			g.unique_fn_c_name(ast.fn_scope_id(g.types_reg, g.a.fn_data(*e)))
 		}
 		.comptime_expr {
 			g.gen_comptime_expr(e)
@@ -69,7 +69,7 @@ fn (g &Gen) gen_expr(id ast.ExprId) string {
 }
 
 // gen_cast emits a cast.
-fn (g &Gen) gen_cast(e ast.Expr) string {
+fn (g &Gen) gen_cast(e &ast.Expr) string {
 	ct := g.c_type(e.data.group.tid)
 	inner := g.a.expr(e.data.group.left)
 	if inner.kind == .ident && g.types_reg.is_ref(g.unalias_type(g.resolve_type(e.data.group.tid))) {
@@ -83,7 +83,7 @@ fn (g &Gen) gen_cast(e ast.Expr) string {
 }
 
 // gen_assign_expr emits an assignment.
-fn (g &Gen) gen_assign_expr(e ast.Expr) string {
+fn (g &Gen) gen_assign_expr(e &ast.Expr) string {
 	left := g.a.expr(e.data.infix.left)
 	if left.kind == .ident && left.data.ident.value == w.c_ignore_ident {
 		// `_ := <right expr>`
@@ -98,26 +98,33 @@ fn (g &Gen) gen_assign_expr(e ast.Expr) string {
 // gen_comptime_expr emits a C form of a compile-time expression.
 // HACK: TODO We leave a unresolved `$sizeof` expression for `cgen` to emit as `sizeof(<C type>)`... :( *urgh*
 // See also: Cat.make_type_size_expr
-fn (g &Gen) gen_comptime_expr(e ast.Expr) string {
+fn (g &Gen) gen_comptime_expr(e &ast.Expr) string {
 	if e.data.ct.ct_ident == .sizeof && e.data.ct.poly_args.len == 1 {
 		return 'sizeof(${g.c_type(e.data.ct.poly_args[0])})'@(g.allocator)
 	}
 	panic('(${@code.file}:${@code.line}) unexpected compile time expression "${int(e.data.ct.ct_ident)}"')
 }
 
-fn (g &Gen) gen_basic_lit(e ast.Expr) string {
+fn (g &Gen) gen_basic_lit(e &ast.Expr) string {
 	al := g.allocator
 	lit := e.data.lit
 	return match lit.lit_kind {
 		.integer {
-			c_integer_literal(lit.value, al)
+			if lit.lit_type in [4]types.Prim{.i64, .u64, .isize, .usize} {
+				// 64 bit wide: `1 << 63` must not be computed in a C `int`
+				'((${c_prim(lit.lit_type)})${c_integer_literal(lit.value, al)})'@(al)
+			} else {
+				c_integer_literal(lit.value, al)
+			}
 		}
 		.float {
 			v := lit.value.replace('_', '', al)
-			if v.contains('.') || v.contains('e') || v.contains('E') {
-				v
+			f := if v.contains('.') || v.contains('e') || v.contains('E') { v } else { '${v}.0'@(al) }
+			// an `f32` literal keeps `f32` arithmetic in `f32`, as the VM computes it
+			if lit.lit_type == .f32 {
+				'${f}f'@(al)
 			} else {
-				'${v}.0'@(al)
+				f
 			}
 		}
 		.bool {
@@ -140,7 +147,7 @@ fn (g &Gen) gen_string_value(value string) string {
 	return 'W_STR(${lit}, ${value.len})'@(g.allocator)
 }
 
-fn (g &Gen) gen_ident(e ast.Expr) string {
+fn (g &Gen) gen_ident(e &ast.Expr) string {
 	al := g.allocator
 	value := e.data.ident.value
 	if value == 'nil' {
@@ -157,22 +164,22 @@ fn (g &Gen) gen_ident(e ast.Expr) string {
 			return fv.symbol
 		}
 	}
-	if key := g.resolve_fn_key(value, e.data.ident.scope_id) {
-		if value !in g.local_types {
+	if value !in g.local_types {
+		if key := g.resolve_fn_key(value, e.data.ident.scope_id) {
 			return g.unique_fn_c_name(key)
 		}
 	}
 	if g.ref_params[value] {
 		// `array`/`map` as references like in the VM
-		return '(*${mangle(c_prefix_var, value, al)})'@(al)
+		return '(*${g.mangled_var(value)})'@(al)
 	}
 	if name := g.global_c_name(value, e.data.ident.scope_id) {
 		return name
 	}
-	return mangle(c_prefix_var, value, al)
+	return g.mangled_var(value)
 }
 
-fn (g &Gen) gen_infix(e ast.Expr) string {
+fn (g &Gen) gen_infix(e &ast.Expr) string {
 	if e.data.infix.operator.kind == .and || e.data.infix.operator.kind == .or {
 		return g.gen_logical_chain(e)
 	}
@@ -224,10 +231,10 @@ fn (g &Gen) gen_infix(e ast.Expr) string {
 	return '(${left} ${op} ${right})'@(al)
 }
 
-fn (g &Gen) gen_logical_chain(e ast.Expr) string {
+fn (g &Gen) gen_logical_chain(e &ast.Expr) string {
 	al := g.allocator
 	expr_ids := []ast.Expr{cap: 8, @allocator: al}
-	cur := e
+	cur := *e
 	for cur.kind == .infix && (cur.data.infix.operator.kind == .and || cur.data.infix.operator.kind == .or) {
 		expr_ids << cur
 		cur = g.a.expr(cur.data.infix.left)
@@ -370,7 +377,7 @@ struct AmpDepthRetRes {
 }
 
 // NOTE: port: W has no tuples
-fn (g &Gen) amp_depth(e ast.Expr) AmpDepthRetRes {
+fn (g &Gen) amp_depth(e &ast.Expr) AmpDepthRetRes {
 	depth := 1
 	cur_id := e.data.prefix.right
 	for {
@@ -410,7 +417,7 @@ fn (g &Gen) is_from_context(id ast.ExprId) bool {
 	}
 }
 
-fn (g &Gen) gen_prefix(e ast.Expr) string {
+fn (g &Gen) gen_prefix(e &ast.Expr) string {
 	al := g.allocator
 	ts := g.types_reg
 	op := if e.data.prefix.operator.lexeme == 'not' { '!' } else { e.data.prefix.operator.lexeme }
@@ -457,23 +464,27 @@ fn (g &Gen) gen_prefix(e ast.Expr) string {
 	return '(${op}${g.gen_expr(e.data.prefix.right)})'@(al)
 }
 
-fn (g &Gen) gen_member(e ast.Expr) string {
+fn (g &Gen) gen_member(e &ast.Expr) string {
 	al := g.allocator
 	ts := g.types_reg
 	ident := e.data.ident.value
 	left := g.a.expr(e.data.ident.left)
-	// `EnumType.field` (incl. alias to enum)
-	if left.kind == .ident {
+
+	cat_t := g.a.expr_type(e.data.ident.left)
+	is_value := cat_t > 0 && ts.kind_of(ts.unwrap_alias(cat_t)) != .enum_type
+	if !is_value && left.kind == .ident {
 		if enum_name := g.enum_c_type_name(left.data.ident.value, left.data.ident.scope_id) {
 			return '${enum_name}_${ident}'@(al)
 		}
 	}
 	// `module.Enum.field` (e.g. `mem.AllocatorMode.alloc`)
-	if name := g.module_enum_field(e) {
-		return name
+	if !is_value {
+		if name := g.module_enum_field(e) {
+			return name
+		}
 	}
 	// `module.const` (e.g. `math.pi`) and `module.fn` as a value (e.g. `term.gray`)
-	if left.kind == .ident {
+	if !is_value && left.kind == .ident {
 		if name := g.module_member(left, ident) {
 			return name
 		}
@@ -502,8 +513,7 @@ fn (g &Gen) gen_member(e ast.Expr) string {
 			return g.unique_fn_c_name(key)
 		}
 	}
-	arrow := if ts.is_ref(g.unalias_type(left_t)) { '->' } else { '.' }
-	return '(${g.gen_expr(e.data.ident.left)})${arrow}${c_field(ident, al)}'@(al)
+	return '${g.member_prefix(g.gen_expr(e.data.ident.left), left_t)}${c_field(ident, al)}'@(al)
 }
 
 fn (g &Gen) module_member(mod_ident ast.Expr, ident string) ?string {
@@ -530,7 +540,7 @@ fn (g &Gen) module_member(mod_ident ast.Expr, ident string) ?string {
 	return none
 }
 
-fn (g &Gen) module_enum_field(e ast.Expr) ?string {
+fn (g &Gen) module_enum_field(e &ast.Expr) ?string {
 	ts := g.types_reg
 	leftmost := g.a.expr(g.a.left_most(e.data.ident.left))
 	left := g.a.expr(e.data.ident.left)
@@ -578,7 +588,7 @@ fn (g &Gen) enum_c_type_name(ident string, scope_id string) ?string {
 	return name
 }
 
-fn (g &Gen) gen_index(e ast.Expr) string {
+fn (g &Gen) gen_index(e &ast.Expr) string {
 	al := g.allocator
 	ts := g.types_reg
 	left_t := g.infer(e.data.index.left)
@@ -593,8 +603,25 @@ fn (g &Gen) gen_index(e ast.Expr) string {
 
 	if brec.kind == .array {
 		et := g.c_ptr_type(brec.data.wrap.value_type)
-		arr := if ts.is_ref(g.unalias_type(left_t)) { '*(${left})'@(al) } else { left }
-		return '(*(${et})w_array_at(${arr}, ${idx}))'@(al)
+		arr_p := ''
+		if ts.is_ref(g.unalias_type(left_t)) {
+			arr_p = '(${left})'@(al)
+		} else if g.is_addressable_arg(e.data.index.left) {
+			// an addressable array is not copied
+			arr_p = '&(${left})'@(al)
+		}
+		if arr_p != '' {
+			if !g.bounds_checking() || e.data.index.is_checked {
+				if g.a.expr_kind(e.data.index.left) == .ident {
+					return '(*(${et})((uint8_t*)(${arr_p})->data + (int64_t)(${idx}) * (${arr_p})->elem_size))'@(al)
+				}
+				n := g.new_tmp()
+				return '(*({ const w_array* ${n}a = ${arr_p}; (${et})((uint8_t*)${n}a->data + (int64_t)(${idx}) * ${n}a->elem_size); }))'@(al)
+			}
+			n := g.new_tmp()
+			return '(*({ const w_array* ${n}a = ${arr_p}; int64_t ${n}i = (${idx}); if (${n}i < 0 || ${n}i >= ${n}a->len) w_array_oob(${n}i, ${n}a->len); (${et})((uint8_t*)${n}a->data + ${n}i * ${n}a->elem_size); }))'@(al)
+		}
+		return '(*(${et})w_array_at(${left}, ${idx}))'@(al)
 	}
 
 	if brec.kind == .fixed_array {
@@ -608,18 +635,16 @@ fn (g &Gen) gen_index(e ast.Expr) string {
 				}
 			}
 		}
-		arrow := if ts.is_ref(g.unalias_type(left_t)) { '->' } else { '.' }
-		return '(${left})${arrow}data[${idx}]'@(al)
+		return '${g.member_prefix(left, left_t)}data[${idx}]'@(al)
 	}
 
 	if brec.kind == .string_type {
-		arrow := if ts.is_ref(g.unalias_type(left_t)) { '->' } else { '.' }
-		return '(${left})${arrow}str[${idx}]'@(al)
+		return '${g.member_prefix(left, left_t)}str[${idx}]'@(al)
 	}
 	return '(${left})[${idx}]'@(al)
 }
 
-fn (g &Gen) fixed_array_type(e ast.Expr) types.TypeId {
+fn (g &Gen) fixed_array_type(e &ast.Expr) types.TypeId {
 	ts := g.types_reg
 	ai := e.data.array_ini
 	if ts.kind_of(ai.tid) == .fixed_array {
@@ -635,7 +660,7 @@ fn (g &Gen) fixed_array_type(e ast.Expr) types.TypeId {
 	return ts.add_fixed_array(ai.tid, n, ast.c_nothing)
 }
 
-fn (g &Gen) gen_fixed_array_init(e ast.Expr) string {
+fn (g &Gen) gen_fixed_array_init(e &ast.Expr) string {
 	al := g.allocator
 	fa := g.fixed_array_type(e)
 	name := g.fixed_array_name(fa)
@@ -751,7 +776,7 @@ fn (g &Gen) find_struct_or_union_type(ident string, t types.TypeId) ?FindStructO
 	return none
 }
 
-fn (g &Gen) init_c_name(e ast.Expr) string {
+fn (g &Gen) init_c_name(e &ast.Expr) string {
 	si := e.data.struct_ini
 	if g.clashing_type_names[si.value] {
 		scope_id := if si.origin_scope_id != '' { si.origin_scope_id } else { g.cur_scope }
@@ -763,7 +788,7 @@ fn (g &Gen) init_c_name(e ast.Expr) string {
 	return g.type_c_name(si.value)
 }
 
-fn (g &Gen) gen_struct_init(e ast.Expr) string {
+fn (g &Gen) gen_struct_init(e &ast.Expr) string {
 	al := g.allocator
 	prim := types.prim_from_ident(e.data.struct_ini.value)
 	if prim != .unknown && e.data.struct_ini.kvs.len == 0 {
@@ -791,7 +816,7 @@ fn (g &Gen) gen_struct_init(e ast.Expr) string {
 	return '((${ct}){ ${parts.clone(al)} })'@(al)
 }
 
-fn (g &Gen) gen_if_expr(e ast.Expr) string {
+fn (g &Gen) gen_if_expr(id ast.ExprId, e &ast.Expr) string {
 	al := g.allocator
 	ie := e.data.if
 	// Ternary form for simple `if cond { a } else { b }` expressions
@@ -806,7 +831,10 @@ fn (g &Gen) gen_if_expr(e ast.Expr) string {
 		}
 	}
 	// .. or statement expression
-	t := g.infer_if_result(e)
+	t := g.a.expr_type(id)
+	if t <= 0 || g.types_reg.is_untyped(t) {
+		t = g.infer_if_result(e)
+	}
 	tmp_name := g.new_tmp()
 	sb := strings.new_builder(256, al)
 	saved := g.indent
@@ -899,7 +927,7 @@ fn (g &Gen) last_block_expr(body_id ast.StmtId) ?ast.ExprId {
 	return none
 }
 
-fn (g &Gen) infer_if_result(e ast.Expr) types.TypeId {
+fn (g &Gen) infer_if_result(e &ast.Expr) types.TypeId {
 	if t := g.branch_result_type(e.data.if.body) {
 		return t
 	}
@@ -927,14 +955,14 @@ fn (g &Gen) branch_result_type(body_id ast.StmtId) ?types.TypeId {
 	return t
 }
 
-fn (g &Gen) gen_call(e ast.Expr) string {
+fn (g &Gen) gen_call(e &ast.Expr) string {
 	if e.data.call.is_spawn {
 		return g.gen_spawn(e)
 	}
 	if e.data.call.propagate || e.data.call.or_block != ast.c_nothing {
 		if crt := g.call_return_type(e) {
 			if is_opt_res(g.types_reg, crt) {
-				return g.unwrap_call_into_temp(e, crt)
+				return g.unwrap_call_into_temp(*e, crt)
 			}
 		}
 	}
@@ -949,7 +977,7 @@ fn (g &Gen) gen_call(e ast.Expr) string {
 	return raw
 }
 
-fn (g &Gen) gen_call_raw(e ast.Expr) string {
+fn (g &Gen) gen_call_raw(e &ast.Expr) string {
 	al := g.allocator
 	ts := g.types_reg
 	callee := g.a.expr(e.data.call.left)
@@ -959,10 +987,10 @@ fn (g &Gen) gen_call_raw(e ast.Expr) string {
 			return g.emit_resolved_call(key, e.data.call.exprs)
 		}
 	} else if callee.kind == .member {
-		if key := g.member_call_key(e.data.call.left, callee) {
+		if key := g.member_call_key(e.data.call.left, &callee) {
 			return g.emit_resolved_call(key, e.data.call.exprs)
 		}
-		g.check_member_call_field(callee)
+		g.check_member_call_field(&callee)
 	}
 
 	// *all* W functions take `context` as first param...
@@ -988,7 +1016,7 @@ fn (g &Gen) gen_call_raw(e ast.Expr) string {
 	return '${g.gen_expr(e.data.call.left)}(${args.clone(al)})'@(al)
 }
 
-fn (g &Gen) check_member_call_field(e ast.Expr) {
+fn (g &Gen) check_member_call_field(e &ast.Expr) {
 	ts := g.types_reg
 	recv := ts.with_refs(ts.unwrap_alias(g.resolve_type(g.infer(e.data.ident.left))), 0)
 	rrec := ts.get(recv)
@@ -1119,7 +1147,7 @@ fn (g &Gen) foreign_symbol(ident string, scope_id string) ?string {
 	return if fe.foreign_symbol != '' { fe.foreign_symbol } else { fe.value }
 }
 
-fn (g &Gen) member_call_key(id ast.ExprId, e ast.Expr) ?string {
+fn (g &Gen) member_call_key(id ast.ExprId, e &ast.Expr) ?string {
 	if access := g.facts.access_table.access_of(g.a.scope_id, id) {
 		if access.method_scope_id != '' && g.fn_keys[access.method_scope_id] {
 			return access.method_scope_id

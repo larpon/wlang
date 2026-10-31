@@ -38,6 +38,7 @@ pub c_ignore_ident :: '_'
 pub c_builtin_ierror_ident :: 'IError' // builtin error struct type for `err` in `or { }` blocks
 pub c_deferred_struct_type_ident :: '<deferred>' // struct init "type" placeholder for named arguments
 pub c_defer_returned_ident :: '__w_defer_returned' // variable `$returned` is desugared to
+pub c_defer_returned_err_ident :: '__w_defer_returned_err' // error returned by a `return error(...)` with active defers
 pub c_poly_modify_fn_prefix :: '__w_modify_' // temp fn ident prefix for `$modify` comptime block
 pub c_unused_scope_id :: '<:unused:>'
 
@@ -96,6 +97,7 @@ pub enum MemberKind {
 }
 
 pub c_op_method_idents :: [6]string{'==', '!=', '<', '<=', '>', '>='} // valid operator ("overload") method names (e.g. `fn (a &Foo) == (b &Foo) bool`)
+pub c_arith_op_method_idents :: [5]string{'+', '-', '*', '/', '%'} // valid arithmetic operator method names
 
 // c_const_mutating_methods are builtin `array`/`map` methods that modify the receiver
 pub c_const_mutating_methods :: [10]string{

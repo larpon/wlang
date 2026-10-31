@@ -165,6 +165,19 @@ pub fn (f &Facts) insert(scope_id string, obj ObjectRec) bool {
 	return true
 }
 
+// insert_owned is `Fact.insert` but for objects whose strings live as long as the facts.
+pub fn (f &Facts) insert_owned(scope_id string, obj ObjectRec) bool {
+	si := f.scope_index(scope_id)
+	obj_pos := f.scopes[si].obj_pos
+	if obj_pos[obj.ident] > 0 {
+		return false
+	}
+	f.scopes[si].objects << obj
+	obj_pos[obj.ident] = f.scopes[si].objects.len
+	f.scopes[si].obj_pos = obj_pos
+	return true
+}
+
 // update replaces the object named `obj.ident` in `scope_id`. Returns `false` when absent.
 pub fn (f &Facts) update(scope_id string, obj ObjectRec) bool {
 	si := f.scope_index(scope_id)

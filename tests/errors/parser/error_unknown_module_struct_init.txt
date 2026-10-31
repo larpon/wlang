@@ -1,0 +1,4 @@
+error_unknown_module_struct_init.w:3:7: error: (expr.w:367) unknown module "strings", did you `$import strings`?
+fn main() {
+  b := strings.Builder{len: 0}
+       ~~~~~~~

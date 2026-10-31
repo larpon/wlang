@@ -335,10 +335,12 @@ pub struct Token {
 
 // make returns a `Token` with `pos.len` set from `lexeme`.
 pub fn make(kind Kind, lexeme string, pos w.Pos) Token {
+	p := pos
+	p.len = int(lexeme.len)
 	return Token{
 		kind:   kind
 		lexeme: lexeme
-		pos:    pos.with_len(int(lexeme.len))
+		pos:    p
 	}
 }
 

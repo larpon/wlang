@@ -1,0 +1,4 @@
+error_pointer_index_float.w:3:12: error: pointer index must be an integer, not `f64`
+  p := &u8(c'abc')
+  println(p[1.5])
+            ~~~

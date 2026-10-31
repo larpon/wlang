@@ -8,12 +8,12 @@ $import w.types
 
 // resolve_type resolves `Deferred`/`TRef` placeholders to their concrete type via facts.
 fn (g &Gen) resolve_type(t types.TypeId) types.TypeId {
-	rec := g.types_reg.get(t)
+	rec := g.types_reg.rec_ref(t)
 	match rec.kind {
 		.deferred, .tref {
 			// TODO: this should NOT be needed:
 			// panic('${@FILE_LINE} all types should be fully resolved at this point FIX ME')
-			to := g.facts.find_type(rec.data.named.ident, rec.data.named.scope_id, skip_type_scopes: true)
+			to := g.facts.find_type(rec.data.type_name.ident, rec.data.type_name.scope_id, skip_type_scopes: true)
 			if to > 0 {
 				return g.resolve_type(g.types_reg.with_refs(to, rec.refs))
 			}
@@ -29,10 +29,20 @@ fn (g &Gen) unalias_type(t types.TypeId) types.TypeId {
 	resolved := g.resolve_type(t)
 	rec := g.types_reg.get(resolved)
 	if rec.kind == .alias_type {
-		target := g.resolve_type(rec.data.al.value_type)
+		target := g.unalias_type(rec.data.al.value_type)
 		return g.types_reg.with_refs(target, g.types_reg.get(target).refs + rec.refs)
 	}
 	return resolved
+}
+
+// member_prefix returns C code `left` followed by `.` or `->` for a member access, dereferencing all but one ref.
+fn (g &Gen) member_prefix(left string, left_t types.TypeId) string {
+	al := g.allocator
+	refs := g.types_reg.refs(g.unalias_type(left_t))
+	if refs == 0 {
+		return '(${left}).'@(al)
+	}
+	return '(${'*'.repeat(refs - 1, al)}(${left}))->'@(al)
 }
 
 fn (g &Gen) fixed_array_name(fa types.TypeId) string {
@@ -56,7 +66,7 @@ fn (g &Gen) type_c_name(ident string) string {
 		g.mark_foreign_type_lib_used(ident)
 		return g.foreign_c_names[ident] or { ident }
 	}
-	return mangle(c_prefix_type, ident, g.allocator)
+	return g.mangled_type(ident)
 }
 
 fn (g &Gen) mark_foreign_type_lib_used(ident string) {
@@ -120,7 +130,7 @@ fn (g &Gen) collect_clashing_type_names() {
 				}
 				key := '${sd.ident}|${sd.scope_id}'@(al)
 				if key !in g.clash_c_names {
-					g.clash_c_names[key] = mangle(c_prefix_type, '${sd.scope_id}.${sd.ident}', al)
+					g.clash_c_names[key] = g.mangled_type('${sd.scope_id}.${sd.ident}')
 				}
 			}
 			if stmt.kind == .alias_decl {
@@ -130,7 +140,7 @@ fn (g &Gen) collect_clashing_type_names() {
 				}
 				key := g.alias_key(ad.ident, ad.target_tid)
 				if key !in g.clash_c_names {
-					g.clash_c_names[key] = mangle(c_prefix_type, '${ad.scope_id}.${ad.ident}', al)
+					g.clash_c_names[key] = g.mangled_type('${ad.scope_id}.${ad.ident}')
 				}
 			}
 		}
@@ -146,9 +156,9 @@ fn (g &Gen) alias_key(ident string, target types.TypeId) string {
 // alias_c_name returns the C typedef name of an `alias`.
 fn (g &Gen) alias_c_name(ident string, target types.TypeId) string {
 	if !g.clashing_type_names[ident] {
-		return mangle(c_prefix_type, ident, g.allocator)
+		return g.mangled_type(ident)
 	}
-	return g.clash_c_names[g.alias_key(ident, target)] or { mangle(c_prefix_type, ident, g.allocator) }
+	return g.clash_c_names[g.alias_key(ident, target)] or { g.mangled_type(ident) }
 }
 
 fn (g &Gen) clash_safe_c_name(ident string, t types.TypeId) string {
@@ -166,7 +176,7 @@ fn (g &Gen) clash_safe_c_name(ident string, t types.TypeId) string {
 		return g.enum_c_name(ident, rrec.data.en.scope_id)
 	}
 	if !g.clashing_type_names[ident] {
-		return mangle(c_prefix_type, ident, g.allocator)
+		return g.mangled_type(ident)
 	}
 	if rrec.kind != .struct_type && rrec.kind != .union_type {
 		panic('(${@code.file}:${@code.line}) "${ident}" resolved to a "${g.types_reg.ident(resolved)}", not a struct or union')
@@ -184,15 +194,15 @@ fn (g &Gen) clash_safe_c_name(ident string, t types.TypeId) string {
 fn (g &Gen) enum_c_name(ident string, scope_id string) string {
 	al := g.allocator
 	if !g.clashing_type_names[ident] {
-		return mangle(c_prefix_type, ident, al)
+		return g.mangled_type(ident)
 	}
 	key := '${scope_id}|${ident}'@(al)
 	if cached := g.enum_c_names[key] {
 		return cached
 	}
-	name := mangle(c_prefix_type, ident, al)
+	name := g.mangled_type(ident)
 	if _ := g.enum_decl_in(ident, scope_id) {
-		name = mangle(c_prefix_type, '${scope_id}.${ident}', al)
+		name = g.mangled_type('${scope_id}.${ident}')
 	}
 	g.enum_c_names[key] = name
 	return name
@@ -254,7 +264,8 @@ c_field_keywords :: [29]string{
 // c_field returns the C safe field name for `ident` (e.g. `@allocator` -> `allocator`).
 fn c_field(ident string, al mem.Allocator) string {
 	bare := if ident.starts_with('@') { w.str_view(ident, 1, int(ident.len)) } else { ident }
-	if bare in c_field_keywords {
+	// C keywords are short
+	if bare.len <= 8 && bare in c_field_keywords {
 		return '${bare}_'@(al)
 	}
 	return bare
@@ -285,6 +296,26 @@ fn mangle_op_segments(s string, al mem.Allocator) string {
 	joined := out.clone(al)
 	out.free()
 	return joined
+}
+
+// mangled_var is `mangle(c_prefix_var, s)`, made once per name.
+fn (g &Gen) mangled_var(s string) string {
+	if s in g.var_mangles {
+		return g.var_mangles[s]
+	}
+	m := mangle(c_prefix_var, s, g.allocator)
+	g.var_mangles[s] = m
+	return m
+}
+
+// mangled_type is `mangle(c_prefix_type, s)`, made once per name.
+fn (g &Gen) mangled_type(s string) string {
+	if s in g.type_mangles {
+		return g.type_mangles[s]
+	}
+	m := mangle(c_prefix_type, s, g.allocator)
+	g.type_mangles[s] = m
+	return m
 }
 
 fn mangle(prefix string, s_in string, al mem.Allocator) string {
@@ -325,6 +356,7 @@ fn (g &Gen) add_global_c_name(key string) {
 		name = '${base}_${n}'@(al)
 	}
 	g.global_c_names[key] = name
+	g.global_idents[key.all_after_last('.', g.allocator)] = true
 	g.global_c_keys[name] = key
 }
 
@@ -539,7 +571,7 @@ fn (g &Gen) emit_enum(s ast.Stmt) {
 }
 
 fn (g &Gen) typedef_tag(ident string) string {
-	return mangle(c_prefix_type, ident, g.allocator)
+	return g.mangled_type(ident)
 }
 
 fn (g &Gen) emit_struct_or_union_type(s ast.Stmt) {

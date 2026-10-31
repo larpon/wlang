@@ -83,7 +83,25 @@ fn __array_get_unsafe(a &array, i int) &void {
 
 @[inline]
 fn __array_set_unsafe(a &array, i int, val &void) {
-	mem.memcpy(a.data + a.elem_size * i, val, isize(a.elem_size))
+	dst := a.data + a.elem_size * i
+	// the common element sizes without a call, word copies only between aligned addresses
+	addr_bits := usize(dst) | usize(val)
+	if a.elem_size == 1 {
+		*(&u8(dst)) = *(&u8(val))
+	} else if a.elem_size == 4 && addr_bits % 4 == 0 {
+		*(&u32(dst)) = *(&u32(val))
+	} else if addr_bits % 8 == 0 && a.elem_size == 8 {
+		*(&u64(dst)) = *(&u64(val))
+	} else if addr_bits % 8 == 0 && a.elem_size == 16 {
+		*(&u64(dst)) = *(&u64(val))
+		*(&u64(dst + 8)) = *(&u64(val + 8))
+	} else if addr_bits % 8 == 0 && a.elem_size <= 64 && a.elem_size % 8 == 0 {
+		for off := 0; off < a.elem_size; off += 8 {
+			*(&u64(dst + off)) = *(&u64(val + off))
+		}
+	} else {
+		mem.memcpy(dst, val, isize(a.elem_size))
+	}
 }
 
 // __array_exists returns `true` if the value at `pelem` matches an element of `a`.
@@ -137,7 +155,9 @@ pub fn (a &array) ensure_cap(required int) {
 // NOTE: Used as desugar call in CAT for `arr << val`.
 @[inline]
 fn (a &array) __push(val &void) {
-	__array_ensure_cap(a, a.len + 1)
+	if a.len >= a.cap {
+		__array_ensure_cap(a, a.len + 1)
+	}
 	__array_set_unsafe(a, a.len, val)
 	a.len = a.len + 1
 }

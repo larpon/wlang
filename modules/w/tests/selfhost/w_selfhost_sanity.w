@@ -13,8 +13,6 @@ fn run_sanity(src string, al mem.Allocator) []w.WError {
 	code_ast := ast.new_ast(al)
 	ts := types.new_types(al)
 	fs := facts.new_facts(ts, al)
-	pr := parser.make(tokens: toks, code_ast: code_ast, types_reg: ts, facts: fs, allocator: al)
-	pr.parse()
 	env := w.BuildEnv{
 		backend: .c
 	}
@@ -24,13 +22,16 @@ fn run_sanity(src string, al mem.Allocator) []w.WError {
 		facts:     fs
 		allocator: al
 	)
+	ct.pre_parse(include_builtin: true) or { panic(err.msg()) }
+	pr := parser.make(tokens: toks, code_ast: code_ast, types_reg: ts, facts: fs, allocator: al)
+	pr.parse()
 
-	ct.finalize(code_ast, stages: int(cat.FinalizeStage.comptime) | int(cat.FinalizeStage.sanity_checks))
+	ct.finalize(code_ast)
 	return code_ast.errors
 }
 
 fn main() {
-	arena := mem.make_arena(cap: 1048576)
+	arena := mem.make_arena(cap: 268435456)
 	al := arena.allocator()
 
 	missing := run_sanity("libm :: \$system_library 'libm'

@@ -1,0 +1,4 @@
+error_poly_value_param_conflict.w:13:18: error: cannot bind value parameter `$N` of "buf_lens": argument 2 has `4` but another argument is already using `$N` as `3`
+  z := ValueBuf.<4, int>{len: 2}
+  println(buf_lens(x, z))
+                  ~

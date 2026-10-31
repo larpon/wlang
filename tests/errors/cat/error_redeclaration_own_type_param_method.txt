@@ -1,0 +1,4 @@
+error_redeclaration_own_type_param_method.w:9:1: error: redeclaration of method `pick` (declared in `error_redeclaration_own_type_param_method.w:5:1`) is not allowed
+
+fn (p &Point) pick(v $T) $T {
+~~

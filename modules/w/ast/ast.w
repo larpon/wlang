@@ -2,6 +2,7 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 $import mem
 $import w
+$import w.types
 
 // W uses a "flat" AST approach in contrast to traditional tree-based ASTs.
 
@@ -25,6 +26,7 @@ pub struct Ast {
 	kind              AstType
 	body              []StmtId
 	errors            []w.WError
+	expr_types        []types.TypeId // 0 = unknown
 	scope_id          string
 	// node "pools" - index 0 is reserved (sentinel)
 	exprs             []Expr
@@ -34,7 +36,6 @@ pub struct Ast {
 	sinter_datas      []StringInterData
 	struct_decl_datas []StructDeclData
 	enum_decl_datas   []EnumDeclData
-	revision          u64
 
 	comments          []Comment // In source order
 	stmt_end_lines    #[StmtId]int // (`.fmt`) line of statement's last token
@@ -117,65 +118,83 @@ pub fn (a &Ast) make_stmt(s Stmt) StmtId {
 @[inline]
 pub fn (a &Ast) expr(id ExprId) Expr {
 	$if !@d.no_bounds_checking {
-		if id >= a.exprs.len {
+		if int(id) >= int(a.exprs.len) {
 			panic('Ast.expr: ExprId out of range')
 		}
 	}
-	return a.exprs[id]
+
+	// return a.exprs[id]
+
+	return *(&Expr(a.exprs.data + isize(id) * isize(a.exprs.elem_size)))
 }
 
 @[inline]
 pub fn (a &Ast) stmt(id StmtId) Stmt {
 	$if !@d.no_bounds_checking {
-		if id >= a.stmts.len {
+		if int(id) >= int(a.stmts.len) {
 			panic('Ast.stmt: StmtId out of range')
 		}
 	}
-	return a.stmts[id]
+
+	// return a.stmts[id]
+
+	return *(&Stmt(a.stmts.data + isize(id) * isize(a.stmts.elem_size)))
 }
 
 // expr_kind returns the kind of expression `id` without copying the node.
 @[inline]
 pub fn (a &Ast) expr_kind(id ExprId) ExprKind {
 	$if !@d.no_bounds_checking {
-		if id >= a.exprs.len {
+		if int(id) >= int(a.exprs.len) {
 			panic('Ast.expr_kind: ExprId out of range')
 		}
 	}
-	return a.exprs[id].kind
+
+	// return a.exprs[id].kind
+
+	return (&Expr(a.exprs.data + isize(id) * isize(a.exprs.elem_size))).kind
 }
 
 // stmt_kind returns the kind of statement `id` without copying the node.
 @[inline]
 pub fn (a &Ast) stmt_kind(id StmtId) StmtKind {
 	$if !@d.no_bounds_checking {
-		if id >= a.stmts.len {
+		if int(id) >= int(a.stmts.len) {
 			panic('Ast.stmt_kind: StmtId out of range')
 		}
 	}
-	return a.stmts[id].kind
+
+	// return a.stmts[id].kind
+
+	return (&Stmt(a.stmts.data + isize(id) * isize(a.stmts.elem_size))).kind
 }
 
-// expr_ref returns a reference to expression `id`.
+// expr_ref returns a reference to expression `id` (NOTE: only valid until `a.exprs` grows!)
 @[inline]
 pub fn (a &Ast) expr_ref(id ExprId) &Expr {
 	$if !@d.no_bounds_checking {
-		if id >= a.exprs.len {
+		if int(id) >= int(a.exprs.len) {
 			panic('Ast.expr_ref: ExprId out of range')
 		}
 	}
-	return &a.exprs[id]
+
+	// return &a.exprs[id]
+
+	return &Expr(a.exprs.data + isize(id) * isize(a.exprs.elem_size))
 }
 
-// stmt_ref returns a reference to statement `id`.
+// stmt_ref returns a reference to statement `id` (NOTE: only valid until `a.stmts` grows!)
 @[inline]
 pub fn (a &Ast) stmt_ref(id StmtId) &Stmt {
 	$if !@d.no_bounds_checking {
-		if id >= a.stmts.len {
+		if int(id) >= int(a.stmts.len) {
 			panic('Ast.stmt_ref: StmtId out of range')
 		}
 	}
-	return &a.stmts[id]
+
+	// return &a.stmts[id]
+
+	return &Stmt(a.stmts.data + isize(id) * isize(a.stmts.elem_size))
 }
 
 // fn_data returns a reference to the data of `.fn_expr` `e`.
@@ -256,7 +275,6 @@ pub fn (a &Ast) set_expr(id ExprId, e Expr) {
 		panic('Ast.set_expr: ExprId out of range')
 	}
 	a.exprs[id] = e
-	a.revision++
 }
 
 @[inline]
@@ -265,7 +283,6 @@ pub fn (a &Ast) set_stmt(id StmtId, s Stmt) {
 		panic('Ast.set_stmt: StmtId out of range')
 	}
 	a.stmts[id] = s
-	a.revision++
 }
 
 pub enum MarkKind {
@@ -848,4 +865,13 @@ pub fn is_module_init_stmt(code_ast &Ast, id StmtId) bool {
 	}
 	e := code_ast.expr(stmt.data.es.expr)
 	return e.kind == .call || e.kind == .assign
+}
+
+// expr_type returns type id of expression `id`, or 0 if not known.
+@[inline]
+pub fn (a &Ast) expr_type(id ExprId) types.TypeId {
+	if int(id) < int(a.expr_types.len) {
+		return a.expr_types[int(id)]
+	}
+	return 0
 }

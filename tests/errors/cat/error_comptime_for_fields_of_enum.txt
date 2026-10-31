@@ -1,0 +1,4 @@
+error_comptime_for_fields_of_enum.w:6:2: error: `.fields` iteration requires a struct or union type, `Color` is `.enum`
+fn main() {
+  $for f in $typeof(Color).fields {
+  ~~~~

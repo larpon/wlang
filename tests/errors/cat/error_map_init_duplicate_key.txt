@@ -1,0 +1,4 @@
+error_map_init_duplicate_key.w:5:3: error: duplicate key `a` in map literal
+    'b': 2
+    'a': 3
+    ~~~

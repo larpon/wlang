@@ -10,6 +10,19 @@ fn c_kill(pid int, sig int) int $foreign libc 'kill'
 
 fn c_waitpid(pid int, wstatus &int, options int) int $foreign libc 'waitpid'
 
+// fn c_posix_spawn(pid &int, path &char, file_actions &void, attrp &void, argv &&char, envp &&char) int $foreign libc 'posix_spawn'
+
+// fn c_posix_spawn_file_actions_init(fa &void) int $foreign libc 'posix_spawn_file_actions_init'
+
+// fn c_posix_spawn_file_actions_adddup2(fa &void, fd int, newfd int) int $foreign libc 'posix_spawn_file_actions_adddup2'
+
+// fn c_posix_spawn_file_actions_addclose(fa &void, fd int) int $foreign libc 'posix_spawn_file_actions_addclose'
+
+// fn c_posix_spawn_file_actions_destroy(fa &void) int $foreign libc 'posix_spawn_file_actions_destroy'
+
+// c_spawn_file_actions_size is the size reserved for a C `posix_spawn_file_actions_t`, 80 bytes with glibc.
+// c_spawn_file_actions_size :: 256
+
 // TODO: needs a C header parser:
 // C `<signal.h>` `SIGKILL`, `SIGTERM`, `SIGSTOP`, `SIGCONT` and `<sys/wait.h>` `WNOHANG`
 c_sigkill :: 9
@@ -26,6 +39,14 @@ fn (p &Process) unix_spawn_process() int {
 		dont_care = c_pipe(&pipeset[4]) // pipe read end 4 <- 5 pipe write end
 		_ = dont_care // using `_` directly on each above `pipe` fails to avoid C compiler generate an `-Wunused-result` warning
 	}
+	// NOTE: `posix_spawn` does not copy the parent's address space like `fork` does, it may only pay off with a big
+	// parent heap, e.g. with `tune_malloc` (`cmd/wlang.w`), so it is disabled for now.
+	// if !p.use_pgroup && p.work_folder == '' {
+	// 	// `posix_spawn` does not copy the address space like `fork` does: no copy-on-write faults for a big parent
+	// 	if pid := p.unix_posix_spawn(pipeset) {
+	// 		return pid
+	// 	}
+	// }
 	pid := fork()
 	if pid != 0 {
 		// This is the parent process after the fork.
@@ -137,3 +158,51 @@ fn (p &Process) impl_check_pid_status(exit_early_on_ret0 bool, waitpid_options i
 	p.code = pret
 	return false
 }
+
+// // unix_posix_spawn starts the process with `posix_spawn` (the standard I/O redirected to `pipeset` with
+// // `use_stdio_ctl`), `none` if it fails.
+// fn (p &Process) unix_posix_spawn(pipeset [6]int) ?int {
+// 	t := p.arena.allocator()
+// 	fa := t.alloc(u64(c_spawn_file_actions_size))
+// 	c_posix_spawn_file_actions_init(fa)
+// 	defer {
+// 		c_posix_spawn_file_actions_destroy(fa)
+// 	}
+// 	if p.use_stdio_ctl {
+// 		// as the `fork` child does: the parent ends closed, the child ends as its stdio
+// 		c_posix_spawn_file_actions_addclose(fa, pipeset[1])
+// 		c_posix_spawn_file_actions_addclose(fa, pipeset[2])
+// 		c_posix_spawn_file_actions_addclose(fa, pipeset[4])
+// 		c_posix_spawn_file_actions_adddup2(fa, pipeset[0], 0)
+// 		c_posix_spawn_file_actions_adddup2(fa, pipeset[3], 1)
+// 		c_posix_spawn_file_actions_adddup2(fa, pipeset[5], 2)
+// 		c_posix_spawn_file_actions_addclose(fa, pipeset[0])
+// 		c_posix_spawn_file_actions_addclose(fa, pipeset[3])
+// 		c_posix_spawn_file_actions_addclose(fa, pipeset[5])
+// 	}
+// 	cargv := []&char{cap: p.args.len + 2, @allocator: t}
+// 	cargv << &char(p.filename.str)
+// 	for i in 0..p.args.len {
+// 		cargv << &char(p.args[i].str)
+// 	}
+// 	cargv << &char(nil)
+// 	cenvs := []&char{cap: p.env.len + 1, @allocator: t}
+// 	for i in 0..p.env.len {
+// 		cenvs << &char(p.env[i].str)
+// 	}
+// 	cenvs << &char(nil)
+// 	pid := 0
+// 	if c_posix_spawn(&pid, &char(p.filename.str), fa, nil, &&char(cargv.data), &&char(cenvs.data)) != 0 {
+// 		return none
+// 	}
+// 	if p.use_stdio_ctl {
+// 		p.stdio_fd[0] = pipeset[1] // store the write end of child's in
+// 		p.stdio_fd[1] = pipeset[2] // store the read end of child's out
+// 		p.stdio_fd[2] = pipeset[4] // store the read end of child's err
+// 		// close the rest of the pipe fds, the parent does not need them
+// 		fd_close(pipeset[0])
+// 		fd_close(pipeset[3])
+// 		fd_close(pipeset[5])
+// 	}
+// 	return pid
+// }

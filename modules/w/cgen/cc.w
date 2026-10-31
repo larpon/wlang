@@ -3,6 +3,7 @@
 $import mem
 $import os
 $import strings
+$import time
 $import w
 $import w.target
 
@@ -105,7 +106,7 @@ pub fn prod_cflags(cc CCompiler, target_os string, al mem.Allocator) []string {
 			out << '-Ofast'
 		}
 		.tcc {
-			// tcc does not optimize
+			// NOTE: tcc does not inline/optimize
 		}
 		.msvc, .emcc, .unknown {
 			out << '-O2'
@@ -229,9 +230,14 @@ pub fn build(res CResult, config BuildConfig) !string {
 	$if @d.trace_cc {
 		eprintln('cc: ${cmd_s}')
 	}
-	comp := os.execute(cmd_s, al)
-	if comp.exit_code != 0 {
-		return error('C compilation failed:\n${comp.output}\n--- command ---\n${cmd_s}'@error)
+	if res.parts.len > 1 && cc_family == .tcc && !config.prod {
+		//compile parts in parallel, then link
+		build_parts(res, cmd, c_path, bin_path, pid_dir, al)!
+	} else {
+		comp := os.execute(cmd_s, al)
+		if comp.exit_code != 0 {
+			return error('C compilation failed:\n${comp.output}\n--- command ---\n${cmd_s}'@error)
+		}
 	}
 	os.mv(c_path, os.join_path(work, '${config.base}.c'@(al), al), al) or {}
 	os.rmdir(pid_dir, al) or {}
@@ -243,6 +249,19 @@ pub fn build(res CResult, config BuildConfig) !string {
 	return bin_path
 }
 
+// is_split_build returns `true` if `build` compiles in parallel with C compiler `cc`.
+// Disabled with `-no-parallel` (`is_parallel` false) or a compiler built with `-d no_parallel`.
+pub fn is_split_build(cc string, prod bool, is_parallel bool, al mem.Allocator) bool {
+	$if @d.no_parallel {
+		return false
+	}
+	if prod || !is_parallel {
+		return false
+	}
+	cmd := cc_command(cc, prod, al) or { return false }
+	return determine_cc(cmd[0], al) == .tcc
+}
+
 // is_cross_os returns `true` if `target_os` is set and differs from the OS this compiler runs on.
 pub fn is_cross_os(target_os string) bool {
 	return target_os != '' && target_os != os.user_os()
@@ -251,4 +270,115 @@ pub fn is_cross_os(target_os string) bool {
 // is_cross_arch returns `true` if `target_arch` is set and differs from the architecture this compiler runs on.
 pub fn is_cross_arch(target_arch string) bool {
 	return target_arch != '' && target_arch != target.host_arch()
+}
+
+fn build_parts(res CResult, cmd []string, c_path string, bin_path string, dir string, al mem.Allocator) ! {
+	$if @d.time_code {
+		sw := time.new_stopwatch()
+	}
+	objs := []string{cap: res.parts.len, @allocator: al}
+	part_cs := []string{cap: res.parts.len, @allocator: al}
+	for i, part in res.parts {
+		part_c := os.join_path(dir, 'part_${i}.c'@(al), al)
+		os.write_file(part_c, part, al)!
+		part_cs << part_c
+		objs << os.join_path(dir, 'part_${i}.o'@(al), al)
+	}
+
+	procs := []&os.Process{cap: res.parts.len, @allocator: al}
+	for i, part_c in part_cs {
+		args := []string{@allocator: al}
+		args << '-c'
+		args << part_c
+		args << '-o'
+		args << objs[i]
+
+		for j := 1; j < cmd.len; j++ {
+			f := cmd[j]
+			if f == c_path || f == bin_path || f == '-o' || f.starts_with('-l') || f.starts_with('-L') || f.starts_with('-Wl') {
+				continue
+			}
+			args << f
+		}
+		pr := os.new_process(cmd[0], al)
+		pr.set_args(args)
+		pr.set_redirect_stdio()
+		pr.run()
+		procs << pr
+	}
+	failed := ''
+	for i, pr in procs {
+		out := compile_errors(pr, al)
+		pr.wait()
+		if pr.code != 0 && failed == '' {
+			failed = 'C compilation of part ${i} failed:\n${out}'@(al)
+		}
+		pr.close()
+		pr.free()
+	}
+	if failed != '' {
+		rm_files(part_cs, objs, al)
+		return error(failed)
+	}
+	$if @d.time_code {
+		eprintln('* cc parts took ${sw.elapsed().microseconds()}us')
+	}
+	link := []string{@allocator: al}
+	link << cmd[0]
+	for _, o in objs {
+		link << o
+	}
+	for j := 1; j < cmd.len; j++ {
+		f := cmd[j]
+		if f == c_path {
+			continue
+		}
+		link << f
+	}
+	link_s := link.join(' ', al)
+	comp := os.execute(link_s, al)
+	$if @d.time_code {
+		eprintln('* cc parts and link took ${sw.elapsed().microseconds()}us')
+	}
+	rm_files(part_cs, objs, al)
+	if comp.exit_code != 0 {
+		return error('C compilation failed:\n${comp.output}\n--- command ---\n${link_s}'@error)
+	}
+}
+
+// compile_errors returns the stderr output of `pr`.
+fn compile_errors(pr &os.Process, al mem.Allocator) string {
+	errs := strings.new_builder(256, al)
+	for pr.is_alive() {
+		is_idle := true
+		if out := pr.pipe_read(.stdout, al) {
+			al.free(out.str)
+			is_idle = false
+		}
+		if err_out := pr.pipe_read(.stderr, al) {
+			errs.write_string(err_out)
+			al.free(err_out.str)
+			is_idle = false
+		}
+		if is_idle {
+			time.sleep(time.millisecond)
+		}
+	}
+	out_rest := pr.stdout_slurp(al)
+	al.free(out_rest.str)
+	err_rest := pr.stderr_slurp(al)
+	errs.write_string(err_rest)
+	al.free(err_rest.str)
+	res := errs.clone(al)
+	errs.free()
+	return res
+}
+
+fn rm_files(paths []string, more_paths []string, al mem.Allocator) {
+	for _, path in paths {
+		os.rm(path, al) or {}
+	}
+	for _, path in more_paths {
+		os.rm(path, al) or {}
+	}
 }

@@ -151,6 +151,7 @@ c_define_output_cases :: [
 	// NOTE: the above file `$load` this one
 	DefineOutputCase{file: 'loaded_const_in_string_inter.w', defines: ['-d', 'cut_off=3']},
 	DefineOutputCase{file: 'module_global_unused_call_dropped.w', defines: ['-d', 'unused_init_panics']},
+	DefineOutputCase{file: 'float_define_is_true.w', defines: ['-d', 'auto_quit=0.2']},
 ]
 
 fn test_defines_output() {

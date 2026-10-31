@@ -27,7 +27,7 @@ pub fn (c &Infer) map_concrete(tid types.TypeId, scope_id string) types.TypeId {
 	rt := c.facts.resolve_type(tid, scope_id, ptr: false, alias: true)
 	drec := c.ts.get(rt)
 	if drec.kind == .deferred {
-		ft := c.facts.find_type(drec.data.named.ident, drec.data.named.scope_id)
+		ft := c.facts.find_type(drec.data.type_name.ident, drec.data.type_name.scope_id)
 		if ft > 0 {
 			found := c.facts.resolve_type(ft, scope_id, ptr: false, alias: true)
 			rt = c.ts.with_refs(found, c.ts.refs(found) + drec.refs)
@@ -64,9 +64,9 @@ pub fn (c &Infer) resolve_type(tid types.TypeId, from_scope string) types.TypeId
 			return c.ts.with_refs(c.ts.add_fixed_array(c.resolve_type(rec.data.fa.value_type, from_scope), rec.data.fa.len, rec.data.fa.len_expr), rec.refs)
 		}
 		.deferred {
-			lookup := if rec.data.named.scope_id != '' { rec.data.named.scope_id } else { from_scope }
-			r := c.facts.find_object(rec.data.named.ident, lookup,
-				module_local:     rec.data.named.has_module_prefix
+			lookup := if rec.data.type_name.scope_id != '' { rec.data.type_name.scope_id } else { from_scope }
+			r := c.facts.find_object(rec.data.type_name.ident, lookup,
+				module_local:     rec.data.type_name.has_module_prefix
 				skip_type_scopes: true
 			)
 			if !r.found() {
@@ -77,7 +77,7 @@ pub fn (c &Infer) resolve_type(tid types.TypeId, from_scope string) types.TypeId
 				rkind := c.ts.kind_of(obj.tid)
 				// NOTE: For types that can have fields and methods we use TRef (so they can be updated)
 				if rkind == .struct_type || rkind == .union_type || rkind == .enum_type || rkind == .alias_type {
-					return c.ts.add_tref(c.facts.scopes[r.si].name, rec.data.named.ident, rec.refs)
+					return c.ts.add_tref(c.facts.scopes[r.si].name, rec.data.type_name.ident, rec.refs)
 				}
 				return c.ts.with_refs(obj.tid, c.ts.refs(obj.tid) + rec.refs)
 			}
@@ -157,7 +157,7 @@ pub fn (c &Infer) infer_type_of_expr(code_ast &ast.Ast, scope_id string, expr as
 			return c.ts.add(types.TypeRec{
 				kind: .deferred
 				data: types.TypeData{
-					named: types.NamedData{
+					type_name: types.TypeNameData{
 						scope_id:  expr.data.struct_ini.origin_scope_id
 						ident:     expr.data.struct_ini.value
 						poly_args: expr.data.struct_ini.poly_args.clone(c.ts.allocator)
@@ -384,7 +384,7 @@ fn (c &Infer) infer_addr_of(code_ast &ast.Ast, scope_id string, right_id ast.Exp
 				kind: .deferred
 				refs: 1
 				data: types.TypeData{
-					named: types.NamedData{
+					type_name: types.TypeNameData{
 						scope_id:  init_scope
 						ident:     right.data.struct_ini.value
 						poly_args: right.data.struct_ini.poly_args.clone(c.ts.allocator)

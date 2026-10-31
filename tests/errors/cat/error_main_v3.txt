@@ -1,3 +1,3 @@
-error_main_v3.w:1:1: error: (cat.w:1260) function "main" can not take parameters
+error_main_v3.w:1:1: error: (cat.w:371) function "main" can not take parameters
 fn main(a int) {}
 ~~

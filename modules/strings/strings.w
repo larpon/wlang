@@ -18,6 +18,12 @@ pub fn new_builder(cap int, allocator mem.Allocator) Builder {
 // write_byte writes a single byte to the string/bytes that is getting built.
 @[inline]
 pub fn (b &Builder) write_byte(c u8) {
+	if b.len < b.cap {
+		p := &u8(b.data)
+		p[b.len] = c
+		b.len++
+		return
+	}
 	b << c
 }
 

@@ -2,7 +2,7 @@ fn first(s string) u8 {
 	return s[0]
 }
 
-struct Named {
+struct Person {
 	name string
 }
 
@@ -19,7 +19,7 @@ fn test_string_index() {
 
 	assert first('xyz') == `x`
 
-	n := Named{name: 'wlang'}
+	n := Person{name: 'wlang'}
 	assert n.name[0] == `w`
 	assert n.name[4] == `g`
 

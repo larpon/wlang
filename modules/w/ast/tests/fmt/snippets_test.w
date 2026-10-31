@@ -154,3 +154,11 @@ fn test_assert_message() {
 		'assert x==1': 'assert x == 1'
 	})
 }
+
+fn test_poly_value_arg_is_echoed_as_written() {
+	expect_formatted(#{
+		'x := ValueBuf.<size, int>{}': 'x := ValueBuf.<size, int>{}'
+		'y := ValueBuf.<4, int>{}': 'y := ValueBuf.<4, int>{}'
+		'z := ValueBuf.<size * 2, int>{}': 'z := ValueBuf.<size * 2, int>{}'
+	})
+}

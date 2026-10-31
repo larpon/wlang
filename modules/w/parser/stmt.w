@@ -43,16 +43,16 @@ fn (p &Parser) stmt_no_prelude() ast.StmtId {
 	tok := p.cur()
 
 	// Attribute `@[<ident>(: <expr>;)]` checks
-	if tok.kind == .at && p.peek(1).kind == .lsbr {
+	if tok.kind == .at && p.peek_kind(1) == .lsbr {
 		attr_start_pos := tok.pos
-		for tok.kind == .at && p.peek(1).kind == .lsbr {
+		for tok.kind == .at && p.peek_kind(1) == .lsbr {
 			p.attributes() or {
 				return p.error_stmt('(${@code.file}:${@code.line}) ${err.msg()}'@error, pos: attr_start_pos)
 			}
 			tok = p.cur()
 		}
 		// `pub` can be between attributes and declaration (`@[params] pub struct`)
-		decl_kind := if tok.kind == .key_pub { p.peek(1).kind } else { tok.kind }
+		decl_kind := if tok.kind == .key_pub { p.peek_kind(1) } else { tok.kind }
 		if decl_kind !in [4]token.Kind{.key_struct, .key_union, .key_enum, .key_fn} {
 			attr_idents := p.state.attributes.collect_idents(p.allocator)
 			idents := attr_idents.join(', ', p.allocator)
@@ -79,7 +79,7 @@ fn (p &Parser) stmt_no_prelude() ast.StmtId {
 		}
 		p.next() // consume `pub`
 		tok = p.cur()
-		is_pub_decl := tok.kind == .ident && p.peek(1).kind in [3]token.Kind{.decl_assign, .colon_colon, .colon}
+		is_pub_decl := tok.kind == .ident && p.peek_kind(1) in [3]token.Kind{.decl_assign, .colon_colon, .colon}
 		valid_after_pub := is_pub_decl || tok.kind in [5]token.Kind{.key_fn, .key_struct, .key_union, .key_enum, .key_alias}
 		if !valid_after_pub {
 			return p.error_stmt('(${@code.file}:${@code.line}) `pub` must precede a `fn`, `struct`, `union`, `enum`, `alias` or `::`/`:=` declaration, got `${tok.kind}`'@error,
@@ -94,10 +94,10 @@ fn (p &Parser) stmt_no_prelude() ast.StmtId {
 			return p.assert_stmt()
 		}
 		.ident {
-			peek_kind := p.peek(1).kind
+			peek_kind := p.peek_kind(1)
 
 			// `<label>: for ...`
-			if peek_kind == .colon && p.peek(2).kind == .key_for {
+			if peek_kind == .colon && p.peek_kind(2) == .key_for {
 				return p.labeled_for_stmt()
 			}
 			// ident := / :: / :<type>= / :<type>:
@@ -278,6 +278,10 @@ fn (p &Parser) register_foreign_type(ident string) {
 
 // register_declared_type registers `ident` as a declared type name.
 fn (p &Parser) register_declared_type(ident string) {
+	if w.is_type_ident(ident) {
+		// `is_type_ident` knows it without the list
+		return
+	}
 	for _, t in p.declared_type_idents {
 		if t == ident {
 			return
@@ -310,7 +314,7 @@ pub fn (p &Parser) block_stmt(config BlockStmtConfig) ast.StmtId {
 	}
 	if config.is_scoped {
 		p.state.anonymous++
-		p.facts.scope_enter(p.facts.intern('#${p.state.anonymous}'@(p.allocator)))
+		p.facts.scope_enter(p.facts.intern('#${p.state.anonymous}'@(p.facts.allocator)))
 	}
 	defer {
 		if config.is_scoped {
@@ -454,14 +458,14 @@ pub fn (p &Parser) decl_stmt() ast.StmtId {
 		}
 		foreign_lib = lib_tok.lexeme
 		// The `fn`` in `$foreign <lib> fn '<getter>'`
-		if p.cur().kind == .key_fn && p.cur().pos.line == lib_tok.pos.line {
+		if p.cur_kind() == .key_fn && p.cur().pos.line == lib_tok.pos.line {
 			foreign_getter = true
 			p.next() // fn
 		}
 		// `'<sym>'` is optional, defaults to the W ident.
 		// NOTE: cloned, a token lexeme is a source buffer slice and `dlsym` reads a C string
 		foreign_symbol = ident.lexeme.clone(p.code_ast.allocator)
-		if p.cur().kind == .string {
+		if p.cur_kind() == .string {
 			sym_tok := p.cur()
 			p.expect(.string) or {
 				return p.error_stmt('(${@code.file}:${@code.line}) error parsing `\$foreign ${lib_tok.lexeme}` symbol literal: ${err.msg()}'@error,
@@ -555,7 +559,7 @@ pub fn (p &Parser) assert_stmt() ast.StmtId {
 	expr := p.expr(.lowest)
 	expr_end := p.index
 	message := ast.c_nothing
-	if p.cur().kind == .comma {
+	if p.cur_kind() == .comma {
 		p.next()
 		message = p.expr(.lowest)
 	}
@@ -579,7 +583,7 @@ pub fn (p &Parser) if_expr(is_expr bool) ast.ExprId {
 
 	// Option/result unwrap: `if x := f() { /* x is the unwrapped value */ }`
 	unwrap_ident := ''
-	if p.cur().kind == .ident && p.peek(1).kind == .decl_assign {
+	if p.cur_kind() == .ident && p.peek_kind(1) == .decl_assign {
 		unwrap_ident = p.cur().lexeme
 		p.next() // consume the unwrap identifier
 		p.next() // consume `:=`
@@ -592,7 +596,7 @@ pub fn (p &Parser) if_expr(is_expr bool) ast.ExprId {
 	body_stmt := p.block_stmt()
 
 	elseif := []ast.ElseIf{@allocator: p.code_ast.allocator}
-	for !p.done() && p.cur().kind == .key_else && p.peek(1).kind == .key_if {
+	for !p.done() && p.cur_kind() == .key_else && p.peek_kind(1) == .key_if {
 		elseif_pos := p.cur().pos
 		p.expect(.key_else) or {
 			return p.error_expr('(${@code.file}:${@code.line}) could not parse else in else if expression ${err.msg()}'@error,
@@ -655,7 +659,7 @@ pub fn (p &Parser) match_expr(is_expr bool) ast.ExprId {
 	}
 
 	// Parse first case
-	if p.cur().kind == .rcbr || p.cur().kind == .key_else {
+	if p.cur_kind() == .rcbr || p.cur_kind() == .key_else {
 		return p.error_expr('(${@code.file}:${@code.line}) match expression must have at least one case'@error,
 			pos: p.cur().pos
 		)
@@ -666,7 +670,7 @@ pub fn (p &Parser) match_expr(is_expr bool) ast.ExprId {
 
 	// Parse remaining cases as else-if branches
 	elseif := []ast.ElseIf{@allocator: p.code_ast.allocator}
-	for !p.done() && p.cur().kind != .rcbr && p.cur().kind != .key_else {
+	for !p.done() && p.cur_kind() != .rcbr && p.cur_kind() != .key_else {
 		elseif_pos := p.cur().pos
 		elseif_cond := p.match_case_cond(match_expr_id)
 		elseif_body := p.block_stmt()
@@ -782,7 +786,7 @@ pub fn (p &Parser) comptime_if_expr(is_expr bool) ast.ExprId {
 				cond: p.expr(.lowest)
 				body: p.block_stmt()
 			}
-		} else if p.cur().kind == .key_if {
+		} else if p.cur_kind() == .key_if {
 			return p.error_expr('unexpected `if` after `\$else`, did you mean `\$else \$if`?',
 				pos: p.cur().pos
 			)
@@ -792,7 +796,7 @@ pub fn (p &Parser) comptime_if_expr(is_expr bool) ast.ExprId {
 		}
 	}
 
-	if p.cur().kind == .key_else {
+	if p.cur_kind() == .key_else {
 		return p.error_expr('unexpected `else` after `\$if` body, did you mean `\$else`?',
 			pos: p.cur().pos
 		)
@@ -835,7 +839,7 @@ pub fn (p &Parser) for_stmt() ast.StmtId {
 	}
 
 	p.state.anonymous++
-	p.facts.scope_enter(p.facts.intern('for#${p.state.anonymous}'@(p.allocator)))
+	p.facts.scope_enter(p.facts.intern('for#${p.state.anonymous}'@(p.facts.allocator)))
 	defer {
 		p.facts.scope_leave()
 	}
@@ -843,7 +847,7 @@ pub fn (p &Parser) for_stmt() ast.StmtId {
 	// `for <ident> in <start>..<end> { <body> }`  (range)
 	// `for <ident> in <iterable> { <body> }`  (array)
 	// `for <ident>, <ident> in <iterable> { <body> }`  (array with index)
-	is_for_in := p.cur().kind == .ident && p.peek(1).kind in [2]token.Kind{.key_in, .comma}
+	is_for_in := p.cur_kind() == .ident && p.peek_kind(1) in [2]token.Kind{.key_in, .comma}
 	if is_for_in {
 		first_tok := p.cur()
 		p.expect(.ident) or {
@@ -853,7 +857,7 @@ pub fn (p &Parser) for_stmt() ast.StmtId {
 		}
 		key_ident := ''
 		val_ident := first_tok.lexeme
-		if p.cur().kind == .comma {
+		if p.cur_kind() == .comma {
 			p.expect(.comma) or {
 				return p.error_stmt('(${@code.file}:${@code.line}) expected `,` in for-in idents: ${err.msg()}'@error,
 					pos: p.cur().pos
@@ -874,7 +878,7 @@ pub fn (p &Parser) for_stmt() ast.StmtId {
 			)
 		}
 		start_expr := p.expr(.lowest)
-		if p.cur().kind == .dot_dot {
+		if p.cur_kind() == .dot_dot {
 			if key_ident != '' {
 				return p.error_stmt('index variable is not allowed with range `for`',
 					pos: first_tok.pos
@@ -919,7 +923,7 @@ pub fn (p &Parser) for_stmt() ast.StmtId {
 
 	// infinite loop
 	// `for <{block stmt}>`
-	if p.cur().kind == .lcbr {
+	if p.cur_kind() == .lcbr {
 		body_stmt := p.block_stmt(is_scoped: false)
 		cond_expr := p.code_ast.make_expr(ast.Expr{
 			kind: .basic_lit
@@ -955,7 +959,7 @@ pub fn (p &Parser) for_stmt() ast.StmtId {
 	if !p.match(.semicolon) {
 		// `for <expr> <{block stmt}>`
 		init_stmt := p.code_ast.stmt(init)
-		if init_stmt.kind != .expr_stmt || p.cur().kind != .lcbr {
+		if init_stmt.kind != .expr_stmt || p.cur_kind() != .lcbr {
 			return p.error_stmt('(${@code.file}:${@code.line}) could not parse for statement *initializer* expression'@error,
 				pos: p.cur().pos
 			)
@@ -1085,7 +1089,7 @@ pub fn (p &Parser) return_stmt() ast.StmtId {
 		)
 	}
 	expr := ast.c_nothing
-	if p.cur().kind != .rcbr && p.cur().kind != .eof {
+	if p.cur_kind() != .rcbr && p.cur_kind() != .eof {
 		expr = p.expr(.lowest)
 	}
 
@@ -1339,7 +1343,7 @@ pub fn (p &Parser) struct_field_decl() !ast.StructField {
 	start_pos := cur.pos
 
 	// `@<ident>` field name (e.g. `context.@allocator`)
-	is_at := cur.kind == .at && p.peek(1).kind == .ident
+	is_at := cur.kind == .at && p.peek_kind(1) == .ident
 	if is_at {
 		p.next() // consume `@`
 		cur = p.cur()
@@ -1359,7 +1363,7 @@ pub fn (p &Parser) struct_field_decl() !ast.StructField {
 	}
 
 	// trailing `@[...]` field attributes (`field int @[attr]`)
-	for p.cur().kind == .at && p.peek(1).kind == .lsbr {
+	for p.cur_kind() == .at && p.peek_kind(1) == .lsbr {
 		p.attributes()!
 	}
 	field_attrs := p.take_attributes()
@@ -1378,14 +1382,14 @@ pub fn (p &Parser) struct_field_decl() !ast.StructField {
 // enum_decl_stmt parses `enum Name [as <type>] { field [= expr] ... }`
 pub fn (p &Parser) parse_poly_param_decls() []ast.PolyParamDecl {
 	params := []ast.PolyParamDecl{@allocator: p.code_ast.allocator}
-	if !(p.cur().kind == .dot && p.peek(1).kind == .lt) {
+	if !(p.cur_kind() == .dot && p.peek_kind(1) == .lt) {
 		return params
 	}
 	p.next() // consume `.`
 	p.next() // consume `<`
 	for !p.done() {
 		if !p.at_poly_param() {
-			p.record_error('(${@code.file}:${@code.line}) expected a `\$T` polymorphic parameter in the `.<...>` list, got "${p.cur().kind}"'@error,
+			p.record_error('(${@code.file}:${@code.line}) expected a `\$T` polymorphic parameter in the `.<...>` list, got "${p.cur_kind()}"'@error,
 				pos: p.cur().pos
 			)
 			break
@@ -1396,7 +1400,7 @@ pub fn (p &Parser) parse_poly_param_decls() []ast.PolyParamDecl {
 		tpd := ast.PolyParamDecl{
 			ident: name
 		}
-		if p.cur().kind !in [4]token.Kind{.comma, .gt, .right_shift, .ge} {
+		if p.cur_kind() !in [4]token.Kind{.comma, .gt, .right_shift, .ge} {
 			tpd.is_value = true
 			tpd.value_type = p.type()
 		}
@@ -1466,7 +1470,7 @@ pub fn (p &Parser) enum_decl_stmt() ast.StmtId {
 
 		field_pos := p.cur().pos
 		// NOTE: Allow keywords in enum field names (e.g. `.nil`, `.true`, `.return`)
-		if !(p.cur().kind == .ident || p.cur().kind.is_keyword()) {
+		if !(p.cur_kind() == .ident || p.cur_kind().is_keyword()) {
 			return p.error_stmt('(${@code.file}:${@code.line}) expected enum field name'@error,
 				pos: field_pos
 			)
@@ -1726,7 +1730,7 @@ fn (p &Parser) comptime_for_stmt(start_pos w.Pos) ast.StmtId {
 		)
 	}
 	p.state.anonymous++
-	p.facts.scope_enter(p.facts.intern('#${p.state.anonymous}'@(p.allocator)))
+	p.facts.scope_enter(p.facts.intern('#${p.state.anonymous}'@(p.facts.allocator)))
 	defer {
 		p.facts.scope_leave()
 	}
@@ -1806,10 +1810,11 @@ fn (p &Parser) c_block(lib string, body string, pos w.Pos) {
 			start = end + 1
 			continue
 		}
-		line := body.substr(start, end, p.allocator)
+		// handed to facts (facts should also free it) so we use the facts allocator
+		line := body.substr(start, end, p.facts.allocator)
 		start = end + 1
 		if line.starts_with('//') {
-			p.allocator.free(line.str)
+			p.facts.allocator.free(line.str)
 			continue
 		}
 		if line.starts_with('\$flag') {
@@ -1832,8 +1837,8 @@ fn (p &Parser) c_block(lib string, body string, pos w.Pos) {
 				continue
 			}
 			tag := line.substr(i + 1, sp, p.allocator)
-			text := line.substr(sp + 1, int(line.len), p.allocator)
-			// `record_c_flag` copies nothing: the facts own `text` (freed in `Facts.free`)
+			text := line.substr(sp + 1, int(line.len), p.facts.allocator)
+			// `record_c_flag` copies nothing. facts own `text` (freed in `Facts.free`)
 			if tag == w.c_cflag_tag {
 				p.facts.record_c_flag(.cflag, lib, text, pos)
 			} else if tag == w.c_ldflag_tag {
@@ -1842,10 +1847,10 @@ fn (p &Parser) c_block(lib string, body string, pos w.Pos) {
 				p.record_error('(${@code.file}:${@code.line}) `\$flag` in `\$c ${lib}` must be `.c` or `.ld`, got `.${tag}`'@error,
 					pos: pos
 				)
-				p.allocator.free(text.str)
+				p.facts.allocator.free(text.str)
 			}
 			p.allocator.free(tag.str)
-			p.allocator.free(line.str)
+			p.facts.allocator.free(line.str)
 			continue
 		}
 		if line.starts_with('#') {
@@ -1858,7 +1863,7 @@ fn (p &Parser) c_block(lib string, body string, pos w.Pos) {
 				text: 'a `\$c` block accepts only `#include`/`#define`/... lines and `\$flag .c`/`\$flag .ld`'
 			}
 		)
-		p.allocator.free(line.str)
+		p.facts.allocator.free(line.str)
 	}
 }
 

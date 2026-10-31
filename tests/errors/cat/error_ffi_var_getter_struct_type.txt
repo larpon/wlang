@@ -1,4 +1,4 @@
-error_ffi_var_getter_struct_type.w:4:1: error: (types.w:2169) `$foreign libc fn 'get_point'` for "p": getter vars must be a primitive type (int, u32, f64, ...), got "Point"
+error_ffi_var_getter_struct_type.w:4:1: error: (types.w:341) `$foreign libc fn 'get_point'` for "p": getter vars must be a primitive type (int, u32, f64, ...), got "Point"
 struct Point { x int; y int }
 p :Point: $foreign libc fn 'get_point'
 ~

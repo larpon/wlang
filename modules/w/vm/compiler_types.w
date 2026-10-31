@@ -325,6 +325,12 @@ pub fn (c &Compiler) frame_context_offset() u32 {
 
 // scan_addr_taken records every ident (`&<ident>`) taken an address of in the program.
 fn (c &Compiler) scan_addr_taken() {
+	if c.facts().addr_taken_known {
+		for ident, _ in c.facts().addr_taken {
+			c.addr_taken[ident] = true
+		}
+		return
+	}
 	if c.ast == nil {
 		return
 	}
@@ -465,6 +471,11 @@ fn (c &Compiler) emit_member_field_access(expr ast.Expr, ident string) {
 
 // base_type_id returns the runtime type of the value `expr_id` evaluates to
 fn (c &Compiler) base_type_id(expr_id ast.ExprId, scope_id string) u16 {
+	// the CAT typed all expressions
+	cat_t := c.ast.expr_type(expr_id)
+	if cat_t > 0 {
+		return c.rt_type_id(cat_t, scope_id)
+	}
 	expr := c.ast.expr(expr_id)
 	tid := c.expr_type_of(expr, scope_id)
 	if tid != u16(bytecode.c_rt_none) {
@@ -573,9 +584,9 @@ fn (c &Compiler) emit_addr_of_symbol(symbol Symbol, pos w.Pos) {
 	}
 }
 
-// emit_load_pointee emits a load op for reading the value `expr` (a `&T`) points at.
-fn (c &Compiler) emit_load_pointee(expr ast.Expr, scope_id string) {
-	ptr_tid := c.expr_type_of(expr, scope_id)
+// emit_load_pointee emits load op for reading value of where `expr_id` (`&T`) points to.
+fn (c &Compiler) emit_load_pointee(expr_id ast.ExprId, scope_id string) {
+	ptr_tid := c.base_type_id(expr_id, scope_id)
 	pointee := u16(bytecode.c_rt_none)
 	if ptr_tid != u16(bytecode.c_rt_none) {
 		rt := c.rt_types().get(ptr_tid)
@@ -646,7 +657,7 @@ fn resolve_type_ref(f &facts.Facts, t types.TypeId, scope_id string) types.TypeI
 	if ts.kind_of(bare) != .deferred {
 		return resolved
 	}
-	deferred := ts.get(bare).data.named
+	deferred := ts.get(bare).data.type_name
 	for _, scope in [deferred.scope_id, key, w.c_global_ident] {
 		if scope == '' {
 			continue

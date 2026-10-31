@@ -1,0 +1,4 @@
+error_poly_fn_value_param_given_type.w:6:19: error: type argument 1 of polymorphic function "fixed_len" must be a compile time value for `$N`
+fn main() {
+  println(fixed_len.<int>([3]int{}))
+                   ~

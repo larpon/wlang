@@ -1,0 +1,4 @@
+error_comptime_if_bool_eq_int.w:2:11: error: (comptime.w:564) compile time operator can not mix a bool with a number
+fn main() {
+  $if true == 1 {
+           ~~

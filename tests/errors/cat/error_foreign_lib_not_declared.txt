@@ -1,0 +1,3 @@
+error_foreign_lib_not_declared.w:1:1: error: `$foreign nolib` for `c_puts`: library `nolib` is not declared, declare it via `$system_library` / `$library`
+fn c_puts(s &u8) int $foreign nolib 'puts'
+~~

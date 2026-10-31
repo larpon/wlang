@@ -302,6 +302,16 @@ fn (c &Compiler) call_returns_option_result(expr ast.Expr) bool {
 	if expr.kind != .call {
 		return false
 	}
+	ts := c.types_reg()
+	ct := c.ast.expr_type(expr.data.call.left)
+	if ct > 0 && ts.kind_of(ts.unwrap_alias(ct)) == .fn_type {
+		rt := ts.get(ts.unwrap_alias(ct)).data.fnt.return_type
+		if rt == types.c_tid_nothing {
+			return false
+		}
+		k := ts.kind_of(rt)
+		return k == .option || k == .result
+	}
 	callee := c.ast.expr(expr.data.call.left)
 	if callee.kind != .ident || expr.data.call.scope_id == '' {
 		return false
@@ -311,7 +321,6 @@ fn (c &Compiler) call_returns_option_result(expr ast.Expr) bool {
 	if t <= 0 {
 		return false
 	}
-	ts := c.types_reg()
 	resolved := c.facts().resolve_type(t, expr.data.call.scope_id, ptr: false)
 	if ts.kind_of(resolved) != .fn_type {
 		return false

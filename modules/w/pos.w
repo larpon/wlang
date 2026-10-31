@@ -14,6 +14,11 @@ pub fn (p Pos) str(a mem.Allocator) string {
 	return p.flat(a)
 }
 
+// is_after returns `true` if `p` is in a later input than `other`, or after it in the same input.
+pub fn (p Pos) is_after(other Pos) bool {
+	return p.input_id > other.input_id || (p.input_id == other.input_id && p.index > other.index)
+}
+
 // with_len returns a copy of `p` with length adjusted to `len`.
 pub fn (p Pos) with_len(len int) Pos {
 	return Pos{

@@ -175,8 +175,8 @@ fn test_chunk_state_of_empty_array_init_expression() {
 	ch := cpres.chunk()
 
 	assert ops(ch, offset, a) == [
-		bytecode.OpCode.global_addr, .get_global, .constant, .constant, .constant, .constant,
-		.call, .store, .global_addr, .load, .pop, .return,
+		bytecode.OpCode.get_global, .constant, .constant, .constant,
+		.constant, .call, .pop, .return,
 	]
 	assert ch.constants.len == const_offset + 4
 

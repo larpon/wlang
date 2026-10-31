@@ -4,6 +4,9 @@ $import strings
 $import w.ast
 $import w.types
 
+// gen_comptime_result writes the C code storing value of `$run` result `expr` to file `argv[1]`. A primitive is
+// `p<integer>` (a float its IEEE bits as `f64`), a string `s<len>:<bytes>`, a struct or fixed-size array `n<count>`
+// followed by its items, all ending with a newline.
 fn (g &Gen) gen_comptime_result(b &strings.Builder, expr ast.ExprId) {
 	cr := g.comptime_result
 	if cr.type == 0 {
@@ -13,7 +16,6 @@ fn (g &Gen) gen_comptime_result(b &strings.Builder, expr ast.ExprId) {
 	g.flush_pending(b)
 	rt := g.resolve_type(cr.type)
 	g.line(b, '${g.c_type(rt)} __w_ctr = ${s};')
-	// Result file is passed as `argv[1]` to support reusable binaries...
 	g.line(b, 'FILE* __w_ctrf = argc > 1 ? fopen(argv[1], "wb") : (FILE*)0;')
 	g.line(b, 'if (!__w_ctrf) { return 1; }')
 	g.gen_comptime_result_value(b, rt, '__w_ctr', 0)
@@ -28,6 +30,9 @@ fn (g &Gen) gen_comptime_result_value(b &strings.Builder, t types.TypeId, v stri
 	match rec.kind {
 		.primitive {
 			g.line(b, '${comptime_result_write(v, rec.data.prim.prim)} fputc(0x0a, __w_ctrf);'@(al))
+		}
+		.rune_type {
+			g.line(b, '${comptime_result_write(v, .u32)} fputc(0x0a, __w_ctrf);'@(al))
 		}
 		.string_type {
 			g.line(b, 'fprintf(__w_ctrf, "s%lld:", (long long)(${v}).len); fwrite((${v}).str, 1, (${v}).len, __w_ctrf); fputc(0x0a, __w_ctrf);'@(al))
@@ -47,17 +52,17 @@ fn (g &Gen) gen_comptime_result_value(b &strings.Builder, t types.TypeId, v stri
 			}
 		}
 		else {
-			g.line(b, '/* TODO comptime result: ${ts.ident(rt)} */'@(al))
+			panic('(${@code.file}:${@code.line}) unexpected `\$run` result type "${ts.ident(rt)}"')
 		}
 	}
 }
 
 fn comptime_result_write(v string, t types.Prim) string {
 	if t == .bool || t == .untyped_bool {
-		return 'fputs(${v} ? "ptrue" : "pfalse", __w_ctrf);'
+		return 'fputs(${v} ? "p1" : "p0", __w_ctrf);'
 	}
 	if types.prim_is_float_kind(t) {
-		return 'fprintf(__w_ctrf, "p%.17g", (double)(${v}));'
+		return '{ double __w_ctrd = (double)(${v}); unsigned long long __w_ctrb; memcpy(&__w_ctrb, &__w_ctrd, 8); fprintf(__w_ctrf, "p%llu", __w_ctrb); }'
 	}
 	if types.prim_is_unsigned_integer(t) {
 		return 'fprintf(__w_ctrf, "p%llu", (unsigned long long)(${v}));'

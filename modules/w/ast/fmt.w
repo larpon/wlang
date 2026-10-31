@@ -2107,23 +2107,24 @@ pub fn (f &Fmt) type(a &Ast, tid types.TypeId) string {
 			return '${refs}${rec.data.al.ident}'@(al)
 		}
 		.deferred {
-			named := rec.data.named
+			type_name_data := rec.data.type_name
 			// `thread` / `thread T` / `chan T`
-			if named.scope_id == w.c_sync_scope_id && named.ident == w.c_sync_chan_ident && named.poly_args.len == 1 {
-				return '${refs}chan ${f.type(a, named.poly_args[0])}'@(al)
+			if type_name_data.scope_id == w.c_sync_scope_id && type_name_data.ident == w.c_sync_chan_ident
+				&& type_name_data.poly_args.len == 1 {
+				return '${refs}chan ${f.type(a, type_name_data.poly_args[0])}'@(al)
 			}
-			if named.scope_id == w.c_async_scope_id {
-				if named.ident == w.c_async_void_thread_ident {
+			if type_name_data.scope_id == w.c_async_scope_id {
+				if type_name_data.ident == w.c_async_void_thread_ident {
 					return '${refs}${w.c_thread_type_ident}'@(al)
 				}
-				if named.ident == w.c_async_thread_ident && named.poly_args.len == 1 {
-					return '${refs}${w.c_thread_type_ident} ${f.type(a, named.poly_args[0])}'@(al)
+				if type_name_data.ident == w.c_async_thread_ident && type_name_data.poly_args.len == 1 {
+					return '${refs}${w.c_thread_type_ident} ${f.type(a, type_name_data.poly_args[0])}'@(al)
 				}
 			}
-			return '${refs}${named.ident}${f.poly_args_str(a, named.poly_args)}'@(al)
+			return '${refs}${type_name_data.ident}${f.poly_args_str(a, type_name_data.poly_args)}'@(al)
 		}
 		.tref {
-			return '${refs}${rec.data.named.ident}'@(al)
+			return '${refs}${rec.data.type_name.ident}'@(al)
 		}
 		.fixed_array {
 			size := if rec.data.fa.len_expr != c_nothing {
@@ -2147,9 +2148,12 @@ pub fn (f &Fmt) type(a &Ast, tid types.TypeId) string {
 			return '!${f.type(a, rec.data.wrap.value_type)}'@(al)
 		}
 		.poly_param {
-			return '${refs}\$${rec.data.named.ident}'@(al)
+			return '${refs}\$${rec.data.type_name.ident}'@(al)
 		}
 		.poly_value {
+			if rec.data.poly.expr != 0 {
+				return f.expr(a, rec.data.poly.expr)
+			}
 			return '${rec.data.poly.value}'@(al)
 		}
 		.fn_type {

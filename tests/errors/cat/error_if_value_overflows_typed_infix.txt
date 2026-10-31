@@ -1,0 +1,4 @@
+error_if_value_overflows_typed_infix.w:3:24: error: constant `300` overflows `u8`
+  is_big := true
+  small := (if is_big { 300 } else { 2 }) + u8(1)
+                        ~~~

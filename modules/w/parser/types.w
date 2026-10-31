@@ -27,11 +27,11 @@ pub fn (p &Parser) fn_type() !types.TypeId {
 		return error('(${@code.file}:${@code.line}) failed parsing function type: ${err.msg()}'@error)
 	}
 	parameters := []types.ParamRec{@allocator: p.types_reg.allocator}
-	for p.cur().kind != .rpar {
+	for p.cur_kind() != .rpar {
 		// Detect `<ident> <type>`. <ident> is allowed for users to communicate intend. For example:
 		// `alias Fn = fn (user_data &void, ptr &void)` which would otherwise be: `alias Fn = fn (&void, &void)`
 		param_ident := ''
-		if p.cur().kind == .ident && p.peek(1).kind in [4]token.Kind{.ident, .amp, .lsbr, .key_fn} {
+		if p.cur_kind() == .ident && p.peek_kind(1) in [4]token.Kind{.ident, .amp, .lsbr, .key_fn} {
 			param_ident = p.cur().lexeme
 			p.match(.ident)
 		}
@@ -55,9 +55,9 @@ pub fn (p &Parser) fn_type() !types.TypeId {
 	return_type := p.types_reg.tid_void()
 	if p.cur().pos.line != rpar_line {
 		// no return type, the next line is e.g. the next struct field
-	} else if p.cur().kind == .not {
+	} else if p.cur_kind() == .not {
 		p.next()
-		inner := if p.cur().kind in c_value_type_start_kinds || p.at_poly_param() {
+		inner := if p.cur_kind() in c_value_type_start_kinds || p.at_poly_param() {
 			p.type()
 		} else {
 			p.types_reg.tid_void()
@@ -66,9 +66,9 @@ pub fn (p &Parser) fn_type() !types.TypeId {
 			kind: .result
 			data: types.TypeData{wrap: types.WrapData{value_type: inner}}
 		})
-	} else if p.cur().kind == .question {
+	} else if p.cur_kind() == .question {
 		p.next()
-		inner := if p.cur().kind in c_value_type_start_kinds || p.at_poly_param() {
+		inner := if p.cur_kind() in c_value_type_start_kinds || p.at_poly_param() {
 			p.type()
 		} else {
 			p.types_reg.tid_void()
@@ -77,7 +77,7 @@ pub fn (p &Parser) fn_type() !types.TypeId {
 			kind: .option
 			data: types.TypeData{wrap: types.WrapData{value_type: inner}}
 		})
-	} else if p.cur().kind in c_value_type_start_kinds || p.at_poly_param() {
+	} else if p.cur_kind() in c_value_type_start_kinds || p.at_poly_param() {
 		return_type = p.type()
 	}
 
@@ -98,7 +98,7 @@ fn (p &Parser) thread_type() types.TypeId {
 		return p.types_reg.add(types.TypeRec{
 			kind: .deferred
 			data: types.TypeData{
-				named: types.NamedData{
+				type_name: types.TypeNameData{
 					scope_id:  w.c_async_scope_id
 					ident:     w.c_async_thread_ident
 					poly_args: poly_args
@@ -112,7 +112,7 @@ fn (p &Parser) thread_type() types.TypeId {
 // at_poly_param returns `true` when the parser is at a `$T` polymorphic type parameter
 // (a `$` followed by a single uppercase ascii letter).
 pub fn (p &Parser) at_poly_param() bool {
-	if p.cur().kind != .dollar || p.peek(1).kind != .ident {
+	if p.cur_kind() != .dollar || p.peek_kind(1) != .ident {
 		return false
 	}
 	lex := p.peek(1).lexeme
@@ -121,7 +121,7 @@ pub fn (p &Parser) at_poly_param() bool {
 
 // parse_opt_poly_args parses an (optional) `.<T, ...>` polymorphic type argument list, allocated via `al`.
 pub fn (p &Parser) parse_opt_poly_args(al mem.Allocator) []types.TypeId {
-	if !(p.cur().kind == .dot && p.peek(1).kind == .lt) {
+	if !(p.cur_kind() == .dot && p.peek_kind(1) == .lt) {
 		return []types.TypeId{@allocator: al}
 	}
 	p.next() // consume `.`
@@ -191,7 +191,7 @@ pub fn (p &Parser) type() types.TypeId {
 			return p.error_type('(${@code.file}:${@code.line}) ${err.msg()}'@error, pos: pos)
 		}
 	} else if p.match(.amp) {
-		if p.cur().kind == .ident && p.cur().lexeme == w.c_builtin_void_ident {
+		if p.cur_kind() == .ident && p.cur().lexeme == w.c_builtin_void_ident {
 			p.next()
 			return p.types_reg.ref_up(p.types_reg.tid_void())
 		}
@@ -239,10 +239,10 @@ pub fn (p &Parser) type() types.TypeId {
 		tp_tok := p.cur()
 		p.next() // consume ident
 		return p.types_reg.add_poly_param(tp_tok.lexeme)
-	} else if p.cur().kind == .key_chan {
+	} else if p.cur_kind() == .key_chan {
 		// `chan T` (`sync.Chan.<T>`)
 		return p.chan_type()
-	} else if p.cur().kind == .ident && p.cur().lexeme == w.c_thread_type_ident {
+	} else if p.cur_kind() == .ident && p.cur().lexeme == w.c_thread_type_ident {
 		// `thread` / `thread T` type of `spawn`ed call
 		return p.thread_type()
 	}
@@ -262,14 +262,14 @@ pub fn (p &Parser) type() types.TypeId {
 			return p.types_reg.add(types.TypeRec{
 				kind: .deferred
 				data: types.TypeData{
-					named: types.NamedData{
+					type_name: types.TypeNameData{
 						scope_id:  p.facts.cur_scope_id()
 						ident:     type_ident.lexeme
 						poly_args: p.parse_opt_poly_args(p.types_reg.allocator)
 					}
 				}
 			})
-		} else if p.is_import(type_ident.lexeme) && p.cur().kind == .dot && p.peek(1).kind == .ident
+		} else if p.is_import(type_ident.lexeme) && p.cur_kind() == .dot && p.peek_kind(1) == .ident
 			&& p.is_type_ident(p.peek(1).lexeme) {
 			// `<module>.<Type>`, e.g. `mem.Allocator`
 			mod_alias := type_ident.lexeme
@@ -278,14 +278,14 @@ pub fn (p &Parser) type() types.TypeId {
 			module_id := p.cur()
 			p.match(.ident)
 			ident := if p.mode == .fmt {
-				p.facts.intern('${mod_alias}.${module_id.lexeme}'@(p.allocator))
+				p.facts.intern('${mod_alias}.${module_id.lexeme}'@(p.facts.allocator))
 			} else {
 				module_id.lexeme
 			}
 			return p.types_reg.add(types.TypeRec{
 				kind: .deferred
 				data: types.TypeData{
-					named: types.NamedData{
+					type_name: types.TypeNameData{
 						scope_id:          p.module_qualified_scope_id(mod_alias)
 						ident:             ident
 						poly_args:         p.parse_opt_poly_args(p.types_reg.allocator)
@@ -293,7 +293,7 @@ pub fn (p &Parser) type() types.TypeId {
 					}
 				}
 			})
-		} else if p.cur().kind == .dot && p.peek(1).kind == .ident && !p.is_import(type_ident.lexeme) {
+		} else if p.cur_kind() == .dot && p.peek_kind(1) == .ident && !p.is_import(type_ident.lexeme) {
 			// `<module>.<Type>` where `<module>` is not `$import`ed...
 			return p.error_type('(${@code.file}:${@code.line}) unknown module "${type_ident.lexeme}", did you `\$import ${type_ident.lexeme}`?'@error,
 				pos: pos
@@ -307,7 +307,7 @@ pub fn (p &Parser) type() types.TypeId {
 		}
 		return p.types_reg.add_primitive(primitive_type)
 	}
-	return p.error_type('(${@code.file}:${@code.line}) could not parse primitive type from "${p.cur().kind}". Use, for example, `variable int` instead of just `variable`.'@error,
+	return p.error_type('(${@code.file}:${@code.line}) could not parse primitive type from "${p.cur_kind()}". Use, for example, `variable int` instead of just `variable`.'@error,
 		pos: pos
 	)
 }
@@ -326,7 +326,7 @@ pub fn (p &Parser) check_array_value_type(value_type types.TypeId, pos w.Pos) bo
 
 fn (p &Parser) module_qualified_scope_id(mod_alias string) string {
 	if p.mode == .fmt {
-		return p.facts.intern('${w.c_global_ident}.${mod_alias}'@(p.allocator))
+		return p.facts.intern('${w.c_global_ident}.${mod_alias}'@(p.facts.allocator))
 	}
-	return p.facts.intern('${p.facts.cur_scope_id()}${w.c_scope_qualifier}${mod_alias}'@(p.allocator))
+	return p.facts.intern('${p.facts.cur_scope_id()}${w.c_scope_qualifier}${mod_alias}'@(p.facts.allocator))
 }

@@ -10,7 +10,7 @@ enum Color {
 	green
 }
 
-struct Named {
+struct Person {
 	name string
 	at   Pt
 }
@@ -29,7 +29,7 @@ fn label() string {
 }
 
 fn nested() string {
-	n := Named{name: 'a', at: Pt{x: 1, y: 2}}
+	n := Person{name: 'a', at: Pt{x: 1, y: 2}}
 	return '${n.at.x} in ${n}'
 }
 

@@ -60,6 +60,19 @@ fn rune_literal_bytes(s string, al mem.Allocator) []u8 {
 }
 
 fn c_integer_literal(value string, al mem.Allocator) string {
+	if value.len > 0 && value.len <= 9 && (value.len == 1 || value.str[0] != `0`) {
+		plain := true
+		for i := 0; i < int(value.len); i++ {
+			ch := value.str[i]
+			if ch < `0` || ch > `9` {
+				plain = false
+				break
+			}
+		}
+		if plain {
+			return value
+		}
+	}
 	v := value.replace('_', '', al)
 	parsed := w.parse_integer_literal(v, al) or { return v }
 	if parsed.magnitude > u64(9223372036854775807) {

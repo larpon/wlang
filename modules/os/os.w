@@ -8,6 +8,8 @@ $c libc {
 	#ifndef _WIN32
 	#include <sys/stat.h>
 	#include <errno.h>
+	#include <signal.h>
+	#include <sys/wait.h>
 	#endif
 	$flag .ld -lc
 }

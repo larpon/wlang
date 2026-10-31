@@ -26,7 +26,7 @@ fn (p &Parser) chan_type() types.TypeId {
 	return p.types_reg.add(types.TypeRec{
 		kind: .deferred
 		data: types.TypeData{
-			named: types.NamedData{
+			type_name: types.TypeNameData{
 				scope_id:  w.c_sync_scope_id
 				ident:     w.c_sync_chan_ident
 				poly_args: poly_args
@@ -150,13 +150,13 @@ fn (p &Parser) chan_or_suffix(or_block ast.StmtId) ChanOrSuffix {
 			or_block: or_block
 		}
 	}
-	if p.cur().kind == .key_or {
+	if p.cur_kind() == .key_or {
 		p.next() // consume `or`
 		return ChanOrSuffix{
 			or_block: p.block_stmt()
 		}
 	}
-	if p.cur().kind in [2]token.Kind{.not, .question} && p.cur().pos.line == p.prev().pos.line {
+	if p.cur_kind() in [2]token.Kind{.not, .question} && p.cur().pos.line == p.prev().pos.line {
 		p.next() // consume `!` / `?`
 		return ChanOrSuffix{
 			propagate: true
@@ -178,7 +178,7 @@ pub fn chan_init_expr(p &Parser) ast.ExprId {
 	}
 	cap := ast.c_nothing
 	for !p.check(.rcbr) && !p.done() {
-		if p.cur().kind != .ident || p.peek(1).kind != .colon {
+		if p.cur_kind() != .ident || p.peek_kind(1) != .colon {
 			return p.error_expr('(${@code.file}:${@code.line}) channel initializer expects a `${w.c_chan_cap_field}: <expr>` entry'@error,
 				pos: start_pos.extend(p.cur().pos)
 			)
@@ -341,7 +341,7 @@ pub fn select_expr(p &Parser) ast.ExprId {
 		branch := ast.SelectBranch{
 			pos: branch_pos
 		}
-		if p.cur().kind == .key_else {
+		if p.cur_kind() == .key_else {
 			if has_timeout {
 				p.errors << w.make_error(.parser, 'timeout `> t` and `else` are mutually exclusive `select` keys',
 					pos: branch_pos
@@ -358,7 +358,7 @@ pub fn select_expr(p &Parser) ast.ExprId {
 		} else {
 			saved_in_select_head := p.state.in_select_head
 			p.state.in_select_head = true
-			if p.cur().kind == .ident && p.peek(1).kind == .decl_assign {
+			if p.cur_kind() == .ident && p.peek_kind(1) == .decl_assign {
 				branch.kind = ast.SelectBranchKind.pop_decl
 				branch.ident = p.cur().lexeme
 				p.next() // consume ident

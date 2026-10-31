@@ -20,6 +20,10 @@ fn (g &Gen) new_tmp() string {
 
 fn (g &Gen) infer(id ast.ExprId) types.TypeId {
 	ts := g.types_reg
+	ct := g.a.expr_type(id)
+	if ct > 0 && !ts.is_untyped(ct) && !ts.is_unresolved(ct) && ts.kind_of(ct) != .poly_param {
+		return g.resolve_type(ct)
+	}
 	e := g.a.expr(id)
 	match e.kind {
 		.ident {
@@ -29,7 +33,7 @@ fn (g &Gen) infer(id ast.ExprId) types.TypeId {
 				}
 			}
 			gname := g.global_c_name(e.data.ident.value, e.data.ident.scope_id) or {
-				mangle(c_prefix_var, e.data.ident.value, g.allocator)
+				g.mangled_var(e.data.ident.value)
 			}
 			if gt := g.global_types[gname] {
 				if !ts.is_unknown(gt) {
@@ -56,7 +60,7 @@ fn (g &Gen) infer(id ast.ExprId) types.TypeId {
 		}
 		.array_init {
 			if e.data.array_ini.is_fixed {
-				return g.fixed_array_type(e)
+				return g.fixed_array_type(&e)
 			}
 		}
 		.group {
@@ -72,7 +76,7 @@ fn (g &Gen) infer(id ast.ExprId) types.TypeId {
 				}
 				'&' {
 					// `&&ident`, `&&&&ident`, ... N derefs (even depth 2N)
-					amp := g.amp_depth(e)
+					amp := g.amp_depth(&e)
 					if amp.depth % 2 == 0 {
 						t := g.infer(amp.inner)
 						for _ in 0..amp.depth / 2 {
@@ -165,7 +169,7 @@ fn (g &Gen) infer(id ast.ExprId) types.TypeId {
 				}
 			}
 			if rt == 0 {
-				rt = g.call_return_type(e) or { 0 }
+				rt = g.call_return_type(&e) or { 0 }
 			}
 			if rt != 0 {
 				resolved := g.resolve_type(rt)
@@ -191,7 +195,7 @@ fn (g &Gen) module_scope_id(ident ast.Expr) ?string {
 	return module_ast.scope_id
 }
 
-fn (g &Gen) call_return_type(e ast.Expr) ?types.TypeId {
+fn (g &Gen) call_return_type(e &ast.Expr) ?types.TypeId {
 	ts := g.types_reg
 	if e.data.call.is_spawn {
 		// `spawn f()` is a `thread` and not what `f` returns
@@ -271,6 +275,9 @@ fn (g &Gen) promote_ref_param_type(t types.TypeId) types.TypeId {
 }
 
 fn (g &Gen) resolve_fn_key(ident string, scope_id string) ?string {
+	if ident !in g.fn_names {
+		return none
+	}
 	// NOTE: port: the host splits `scope_id` into its parts, the port walks the `.` positions
 	n := int(scope_id.len)
 	end := n
@@ -293,7 +300,7 @@ fn (g &Gen) resolve_fn_key(ident string, scope_id string) ?string {
 
 // global_c_name returns the C name of the global `ident` seen from `scope_id`.
 fn (g &Gen) global_c_name(ident string, scope_id_in string) ?string {
-	if ident in g.local_types {
+	if ident !in g.global_idents || ident in g.local_types {
 		return none
 	}
 	scope_id := if scope_id_in != '' { scope_id_in } else { g.cur_scope }
@@ -359,7 +366,7 @@ fn (g &Gen) emit_global_decl(st ast.Stmt) {
 			} else {
 				// NOTE: Bind symbol as private C name aliased to the real symbol
 				// This is to avoid `extern` never clashes with a system header declaration (e.g. `stdout`, declared `FILE*` in <stdio.h>)
-				cname := mangle(c_prefix_var, s.ident, al)
+				cname := g.mangled_var(s.ident)
 				g.foreign_vars[s.ident] = ForeignVar{
 					symbol:    cname
 					is_getter: false
@@ -454,7 +461,7 @@ fn (g &Gen) emit_fn(fe ast.Expr) {
 	for i, p in f.params {
 		pt := g.effective_param_type(g.a.fn_data(fe), i)
 		params.write_string(', ')
-		params.write_string(g.c_decl(pt, mangle(c_prefix_var, p.ident, al)))
+		params.write_string(g.c_decl(pt, g.mangled_var(p.ident)))
 		g.local_types[p.ident] = g.resolve_type(p.tid)
 
 		if ts.is_ref(pt) && !ts.is_ref(p.tid) {
@@ -474,12 +481,13 @@ fn (g &Gen) emit_fn(fe ast.Expr) {
 	}
 	g.protos.writeln('${sig};')
 	// NOTE: `inline` only on the definition (C99 6.7.4)
-	def_prefix := if f.attributes.has(w.c_attr_inline) { '${c_kw_inline} ' } else { '' }
+	// NOTE: tcc does not inline/optimize
+	def_prefix := if g.facts.env.prod && f.attributes.has(w.c_attr_inline) { '${c_kw_inline} ' } else { '' }
 
 	// Use `argc`/`argv` if no `@d.__w_args` is defined
 	if key == '${w.c_global_ident}.${w.c_arguments_fn_ident}' && f.params.len == 1
 		&& !g.facts.env.has_define(w.c_program_args_define) {
-		g.emit_runtime_arguments(sig, mangle(c_prefix_var, f.params[0].ident, al))
+		g.emit_runtime_arguments(sig, g.mangled_var(f.params[0].ident))
 		return
 	}
 
@@ -492,7 +500,7 @@ fn (g &Gen) emit_fn(fe ast.Expr) {
 	g.declared_scopes = []#[string]bool{cap: 16, @allocator: al}
 	g.declared_scopes << #[string]bool{@allocator: al}
 	for _, p in f.params {
-		g.mark_declared(mangle(c_prefix_var, p.ident, al))
+		g.mark_declared(g.mangled_var(p.ident))
 	}
 	saved_owns_ctx := g.owns_ctx
 	g.owns_ctx = false
@@ -564,9 +572,9 @@ fn (g &Gen) c_callback(key string, ptr_type string) string {
 		}
 		pstr := if f.params.len == 0 { c_ty_void } else { params.clone(al) }
 		call := '${name}(${args.clone(al)});'@(al)
-		g.globals.writeln('static ${c_ty_context} ${saved_ctx};')
-		g.protos.writeln('static ${ret} ${tramp}(${pstr});')
-		g.fns.writeln('static ${ret} ${tramp}(${pstr}) {')
+		g.globals.writeln('${c_ty_context} ${saved_ctx};')
+		g.protos.writeln('${ret} ${tramp}(${pstr});')
+		g.fns.writeln('${ret} ${tramp}(${pstr}) {')
 		g.fns.writeln('\t${c_ty_context} ${c_ctx_own_var} = ${saved_ctx};')
 		if ret == c_ty_void {
 			g.fns.writeln('\t${call}')
@@ -584,8 +592,8 @@ fn (g &Gen) c_callback(key string, ptr_type string) string {
 fn (g &Gen) emit_runtime_arguments(sig string, aname string) {
 	g.uses_runtime_args = true
 	// NOTE: these are declared in globals section (before fn bodies) in `main`...
-	g.globals.writeln('static ${c_ty_i32} __w_prog_argc;')
-	g.globals.writeln('static ${c_ty_u8}** __w_prog_argv;')
+	g.globals.writeln('${c_ty_i32} __w_prog_argc;')
+	g.globals.writeln('${c_ty_u8}** __w_prog_argv;')
 	g.fns.writeln('${sig} {')
 	// every element is a copy allocated via `a` (or `context.@allocator`), like the W body does
 	al := g.allocator
@@ -626,9 +634,9 @@ fn (g &Gen) gen_stmt(b &strings.Builder, id ast.StmtId) {
 		.expr_stmt {
 			e := g.a.expr(stmt.data.es.expr)
 			if e.kind == .if_expr {
-				g.gen_if(b, e, '')
+				g.gen_if(b, &e, '')
 			} else if e.kind == .call && e.data.call.is_spawn {
-				g.gen_discarded_spawn(b, e)
+				g.gen_discarded_spawn(b, &e)
 			} else if g.try_discarded_or_call(b, e) {
 				// or-block emitted with no temporary
 			} else {
@@ -749,7 +757,7 @@ fn (g &Gen) gen_decl_stmt(b &strings.Builder, st ast.Stmt) {
 		}
 		return
 	}
-	name := mangle(c_prefix_var, s.ident, al)
+	name := g.mangled_var(s.ident)
 	if !ts.is_unknown(t) {
 		g.local_types[s.ident] = t
 	}
@@ -772,7 +780,7 @@ fn (g &Gen) gen_decl_stmt(b &strings.Builder, st ast.Stmt) {
 }
 
 // is_exhaustive_enum_match returns `true` if `e` is a `match` on an enum *without* an `else` branch.
-fn (g &Gen) is_exhaustive_enum_match(e ast.Expr) bool {
+fn (g &Gen) is_exhaustive_enum_match(e &ast.Expr) bool {
 	if e.data.if.match_expr == ast.c_nothing || e.data.if.else_id != ast.c_nothing {
 		return false
 	}
@@ -781,7 +789,7 @@ fn (g &Gen) is_exhaustive_enum_match(e ast.Expr) bool {
 	return !ts.is_ref(t) && ts.kind_of(t) == .enum_type
 }
 
-fn (g &Gen) gen_if(b &strings.Builder, e ast.Expr, assign_to string) {
+fn (g &Gen) gen_if(b &strings.Builder, e &ast.Expr, assign_to string) {
 	// `if x := opt_or_result() { ... } else { ... }` (option/result unwrap).
 	if e.data.if.unwrap_ident != '' {
 		g.gen_if_unwrap(b, e, assign_to)
@@ -878,23 +886,23 @@ fn (g &Gen) is_call_to_no_return(id ast.ExprId) bool {
 }
 
 // gen_if_unwrap emits `if x := opt() { body } else { else }`.
-fn (g &Gen) gen_if_unwrap(b &strings.Builder, e ast.Expr, assign_to string) {
+fn (g &Gen) gen_if_unwrap(b &strings.Builder, e &ast.Expr, assign_to string) {
 	ts := g.types_reg
 	cond := g.a.expr(e.data.if.cond)
 	inner := if cond.kind == .call {
-		crt := g.call_return_type(cond) or { ts.tid_unknown() }
+		crt := g.call_return_type(&cond) or { ts.tid_unknown() }
 		ts.unwrap_option_result(crt)
 	} else {
 		ts.unwrap_option_result(g.infer(e.data.if.cond))
 	}
 	res := g.result_type_name(inner)
 	tmp_name := g.new_tmp()
-	cond_c := if cond.kind == .call { g.gen_call_raw(cond) } else { g.gen_expr(e.data.if.cond) }
+	cond_c := if cond.kind == .call { g.gen_call_raw(&cond) } else { g.gen_expr(e.data.if.cond) }
 	g.line(b, '${res} ${tmp_name} = ${cond_c};')
 	g.line(b, 'if (${tmp_name}.${c_res_state} == ${c_res_state_ok}) {')
 	g.indent++
 	if e.data.if.unwrap_ident != '_' {
-		g.line(b, '${g.c_decl(inner, mangle(c_prefix_var, e.data.if.unwrap_ident, g.allocator))} = ${tmp_name}.${c_res_val};')
+		g.line(b, '${g.c_decl(inner, g.mangled_var(e.data.if.unwrap_ident))} = ${tmp_name}.${c_res_val};')
 	}
 	g.gen_branch_body(b, e.data.if.body, assign_to)
 	g.indent--
@@ -916,7 +924,7 @@ fn (g &Gen) inline_stmt(id ast.StmtId) string {
 			if !g.types_reg.is_unknown(t) {
 				g.local_types[st.data.decl.ident] = t
 			}
-			name := mangle(c_prefix_var, st.data.decl.ident, g.allocator)
+			name := g.mangled_var(st.data.decl.ident)
 			if st.data.decl.value == ast.c_nothing {
 				return g.c_decl(t, name)
 			}
@@ -996,7 +1004,7 @@ fn (g &Gen) gen_for_loop(b &strings.Builder, st ast.Stmt, c_label string) {
 			ident := if s.ident == w.c_ignore_ident {
 				g.new_tmp()
 			} else {
-				mangle(c_prefix_var, s.ident, g.allocator)
+				g.mangled_var(s.ident)
 			}
 			start_t := g.infer(s.cond)
 			ct := g.c_type(start_t)

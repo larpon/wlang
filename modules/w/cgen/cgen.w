@@ -23,6 +23,7 @@ static void w_print_backtrace(void) {}
 
 pub struct CResult {
 	source    string // the full C source // TODO: not viable longterm...
+	parts     []string // the same program as C files compiled separately (in parallel) and linked, empty if it is one
 	cflags    []string
 	ldflags   []string
 	backtrace bool // `-backtrace`, `build` adds the C compiler flags `w_print_backtrace` needs
@@ -38,8 +39,13 @@ pub fn (r CResult) clone(al mem.Allocator) CResult {
 	for _, f in r.ldflags {
 		ldflags << f.clone(al)
 	}
+	parts := []string{cap: r.parts.len, @allocator: al}
+	for _, p in r.parts {
+		parts << p.clone(al)
+	}
 	return CResult{
 		source:    r.source.clone(al)
+		parts:     parts
 		cflags:    cflags
 		ldflags:   ldflags
 		backtrace: r.backtrace
@@ -49,6 +55,10 @@ pub fn (r CResult) clone(al mem.Allocator) CResult {
 // free frees `r`, allocated via `al` (see `transpile`).
 pub fn (r CResult) free(al mem.Allocator) {
 	free_nonempty(r.source, al)
+	for _, p in r.parts {
+		free_nonempty(p, al)
+	}
+	r.parts.free()
 	for _, f in r.cflags {
 		free_nonempty(f, al)
 	}
@@ -75,6 +85,7 @@ pub struct ComptimeResult {
 @[params]
 pub struct TranspileConfig {
 	comptime_result ComptimeResult
+	is_split_build  bool // see `is_split_build`
 	allocator       mem.Allocator
 }
 
@@ -86,6 +97,7 @@ fn (g &Gen) set_ai(i int) {
 
 pub struct Gen {
 	loop_labels         #[string]string
+	is_split_build      bool
 	a                   &ast.Ast = nil
 	facts               &facts.Facts = nil
 	layout              target.DataLayout // filled from `facts` in `transpile`
@@ -108,6 +120,7 @@ pub struct Gen {
 	indent              int
 	tmp                 int
 	fn_keys             #[string]bool // set of all function scope_id() keys
+	fn_names            #[string]bool // last segments of `fn_keys` (fast miss in `resolve_fn_key`)
 	suffix_keys         #[string]string // `.<Type>.<method>` suffix -> first `fn_keys`
 	suffix_ready        bool // `suffix_keys` is complete (see `index_suffix_keys`)
 	type_scopes         #[string]string // struct/union/enum ident -> the scope id it is declared in
@@ -138,6 +151,9 @@ pub struct Gen {
 	local_types         #[string]types.TypeId // ident -> type for locals/params in the current function (CAT does not always type desugared temps)
 	global_types        #[string]types.TypeId // C name -> type for top-level globals (persists across functions)
 	global_c_names      #[string]string // "<scope_id>.<ident>" of a global -> unique C name
+	global_idents       #[string]bool // the idents of `global_c_names` (other idents are no globals)
+	var_mangles         #[string]string // `mangled_var` results
+	type_mangles        #[string]string // `mangled_type` results
 	global_c_keys       #[string]string // C global name -> "<scope_id>.<ident>"
 	ref_params          #[string]bool // params declared as value map/array but passed as a C pointer (W reference types)
 	used_foreign_libs   #[string]bool // FFI libraries whose `$foreign` symbols are actually emitted
@@ -226,6 +242,7 @@ fn transpile_with(code_ast &ast.Ast, code_facts &facts.Facts, config TranspileCo
 	g := &Gen{
 		a:                   code_ast
 		comptime_result:     config.comptime_result
+		is_split_build:      config.is_split_build
 		facts:               code_facts
 		types_reg:           code_facts.types_reg
 		inferrer:            infer.make_infer(code_facts, code_facts.types_reg)
@@ -240,6 +257,7 @@ fn transpile_with(code_ast &ast.Ast, code_facts &facts.Facts, config TranspileCo
 		code_init_b:         strings.new_builder(1024, al)
 		pending:             strings.new_builder(256, al)
 		fn_keys:             #[string]bool{@allocator: al}
+		fn_names:            #[string]bool{@allocator: al}
 		loop_labels:         #[string]string{@allocator: al}
 		suffix_keys:         #[string]string{@allocator: al}
 		type_scopes:         #[string]string{@allocator: al}
@@ -262,6 +280,9 @@ fn transpile_with(code_ast &ast.Ast, code_facts &facts.Facts, config TranspileCo
 		local_types:         #[string]types.TypeId{@allocator: al}
 		global_types:        #[string]types.TypeId{@allocator: al}
 		global_c_names:      #[string]string{@allocator: al}
+		global_idents:       #[string]bool{@allocator: al}
+		var_mangles:         #[string]string{@allocator: al}
+		type_mangles:        #[string]string{@allocator: al}
 		global_c_keys:       #[string]string{@allocator: al}
 		ref_params:          #[string]bool{@allocator: al}
 		used_foreign_libs:   #[string]bool{@allocator: al}
@@ -308,6 +329,7 @@ fn (g &Gen) run() CResult {
 				if val.kind == .fn_expr {
 					key := ast.fn_scope_id(g.types_reg, g.a.fn_data(val))
 					g.fn_keys[key] = true
+					g.fn_names[facts.last_scope_segment(key)] = true
 					g.fn_defs[key] = FnDef{
 						ai: idx
 						fe: stmt.data.decl.value
@@ -372,18 +394,22 @@ fn (g &Gen) run() CResult {
 	for idx, ai in g.all_asts {
 		g.set_ai(idx)
 		for eid := ast.ExprId(1); eid < ai.exprs.len; eid++ {
-			e := ai.expr(eid)
-			if e.kind != .fn_expr || ai.fn_data(e).is_method {
+			if ai.expr_kind(eid) != .fn_expr {
 				continue
 			}
-			if ai.fn_data(e).is_anonymous && ai.fn_data(e).value == '' {
-				ai.fn_data(e).value = '_anon_${eid}'@(ai.allocator)
+			fd := ai.fn_data(ai.expr(eid))
+			if fd.is_method {
+				continue
 			}
-			key := ast.fn_scope_id(g.types_reg, ai.fn_data(e))
+			if fd.is_anonymous && fd.value == '' {
+				fd.value = '_anon_${eid}'@(ai.allocator)
+			}
+			key := ast.fn_scope_id(g.types_reg, fd)
 			if key in g.fn_keys {
 				continue
 			}
 			g.fn_keys[key] = true
+			g.fn_names[facts.last_scope_segment(key)] = true
 			g.fn_defs[key] = FnDef{
 				ai: idx
 				fe: eid
@@ -488,7 +514,7 @@ fn (g &Gen) run() CResult {
 						g.ref_params.clear()
 						g.cur_scope = ai.scope_id
 						g.indent = 1
-						if g.comptime_result.type != 0 && sid == ai.body[ai.body.len - 1] && stmt.kind == .expr_stmt {
+						if g.comptime_result.type != 0 && sid == ai.body[ai.body.len - 1] && stmt.kind == .return_stmt {
 							g.gen_comptime_result(&g.init_b, stmt.data.es.expr)
 						} else {
 							g.gen_stmt(&g.init_b, sid)
@@ -517,12 +543,17 @@ fn (g &Gen) run() CResult {
 	}
 	g.set_ai(main_ai)
 
-	globals_text := g.globals.clone(al)
-	fns_text := g.fns.clone(al)
+	// views of the builders (they live as long as `g`): the output is copied once, into `out`
+	globals_text := builder_view(g.globals)
+	fns_text := builder_view(g.fns)
 	g.init_b.write_bytes(g.code_init_b)
 	g.code_init_b.clear()
-	init_text := g.init_b.clone(al)
-	included := g.emit_referenced_nested_fns('${globals_text}${fns_text}${init_text}'@(al))
+	init_text := builder_view(g.init_b)
+	included := if g.comptime_result.type != 0 {
+		g.emit_referenced_nested_fns('${globals_text}${fns_text}${init_text}'@(al))
+	} else {
+		EmitReferencedNestedFnsRetRes{}
+	}
 	included_protos := included.protos
 	included_fns := included.bodies
 
@@ -530,7 +561,7 @@ fn (g &Gen) run() CResult {
 	cflags := flags.cflags
 	ldflags := flags.ldflags
 
-	out := strings.new_builder(16384, al)
+	out := strings.new_builder(int(g.defines_b.len + g.prologue.len + g.types_b.len + g.protos.len) + int(globals_text.len + fns_text.len + init_text.len + included_protos.len + included_fns.len) + 16384, al)
 	out.writeln('// Generated by the W C transpiler. Do not edit.')
 	out.write_bytes(g.defines_b)
 	out.write_bytes(g.prologue)
@@ -550,10 +581,12 @@ fn (g &Gen) run() CResult {
 	out.writeln('static inline bool w_cmp_ne_iu(int64_t a, uint64_t b) { return a < 0 ? true  : (uint64_t)a != b; }')
 	if g.bounds_checking() {
 		out.writeln('static inline void* w_array_at(w_array a, int64_t i) { if (i < 0 || i >= a.len) { fprintf(stderr, "--- W panic ---\\narray index %lld out of range 0..%lld\\n", (long long)i, (long long)a.len); exit(1); } return (uint8_t*)a.data + i * a.elem_size; }')
+		out.writeln('static void w_array_oob(int64_t i, int64_t len) { fprintf(stderr, "--- W panic ---\\narray index %lld out of range 0..%lld\\n", (long long)i, (long long)len); exit(1); }')
 	} else {
 		out.writeln('static inline void* w_array_at(w_array a, int64_t i) { return (uint8_t*)a.data + i * a.elem_size; }')
 	}
 	out.writeln('')
+	head_len := int(out.len)
 	out.write_string(globals_text)
 	out.writeln('')
 	out.write_bytes(g.protos)
@@ -577,12 +610,106 @@ fn (g &Gen) run() CResult {
 	out.writeln('\treturn 0;')
 	out.writeln('}')
 
+	source := out.clone(al)
+	parts := []string{@allocator: al}
+	if g.is_split_build && c_parts > 1 && fns_text.len > c_parts_min_bytes {
+		// first part contains globals, `main` and nested fns, the others declare the globals.
+		// All parts contain the types and prototypes, `emit_fn` emits no `static` or `inline` fns.
+		head := w.str_view(source, 0, head_len)
+		protos := g.protos.clone(al)
+		chunks := c_split_fns(fns_text, c_parts, al)
+		main_start := source.index('\nint main(int argc, char** argv) {') or { int(source.len) }
+		main_text := w.str_view(source, main_start, int(source.len))
+		for i, chunk in chunks {
+			p := strings.new_builder(int(head.len) + int(protos.len) + int(chunk.len) + 4096, al)
+			p.write_string(head)
+			p.write_string(c_globals(globals_text, i > 0, al))
+			p.writeln('')
+			p.write_string(protos)
+			p.write_string(included_protos)
+			p.writeln('')
+			p.write_string(chunk)
+			if i == 0 {
+				p.write_string(included_fns)
+				p.write_string(main_text)
+			}
+			parts << p.clone(al)
+			p.free()
+		}
+	}
 	return CResult{
-		source:    out.clone(al)
+		source:    source
+		parts:     parts
 		cflags:    cflags
 		ldflags:   ldflags
 		backtrace: g.facts.env.has_define(w.c_backtrace_define)
 	}
+}
+
+// c_parts is how many C files a program is compiled as, in parallel. More parts do not compile faster: all parts
+// parse the same types and prototypes. c_parts_min_bytes is the fn code size below which a program stays one file.
+c_parts :: 3
+c_parts_min_bytes :: 262144
+
+// builder_view returns the bytes of `b` as a string, valid while `b` is not changed.
+fn builder_view(b strings.Builder) string {
+	return string{
+		str: &u8(b.data)
+		len: u32(b.len)
+	}
+}
+
+// c_globals returns the global variable definitions `globals` (one per line), as `extern` declarations if
+// `is_extern`.
+fn c_globals(globals string, is_extern bool, al mem.Allocator) string {
+	b := strings.new_builder(int(globals.len) * 2 + 16, al)
+	start := 0
+	n := int(globals.len)
+	for start < n {
+		end := start
+		for end < n && globals.str[end] != `\n` {
+			end++
+		}
+		line := w.str_view(globals, start, end)
+		if line.starts_with('static ') {
+			line = w.str_view(line, 7, int(line.len))
+		}
+		if line.len > 0 {
+			if is_extern {
+				b.write_string('extern ')
+			}
+			b.write_string(line)
+		}
+		b.write_byte(`\n`)
+		start = end + 1
+	}
+	s := b.clone(al)
+	b.free()
+	return s
+}
+
+// c_split_fns splits the fn definitions `fns` into `n` parts of about the same size, between top-level fns.
+fn c_split_fns(fns string, n int, al mem.Allocator) []string {
+	out := []string{cap: n, @allocator: al}
+	start := 0
+	total := int(fns.len)
+	for k := 1; k < n; k++ {
+		cut_at := total * k / n
+		if cut_at <= start {
+			continue
+		}
+		// the end of a top-level fn: `}` at the start of a line
+		rest := w.str_view(fns, cut_at, total)
+		at := rest.index('\n}\n') or { -1 }
+		if at < 0 {
+			break
+		}
+		cut := cut_at + at
+		out << w.str_view(fns, start, cut + 3)
+		start = cut + 3
+	}
+	out << w.str_view(fns, start, total)
+	return out
 }
 
 struct EmitReferencedNestedFnsRetRes {

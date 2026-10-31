@@ -1398,15 +1398,16 @@ fn planets() [2]Planet {
 celestials :: $run planets() // constant `[2]Planet`, nothing to `free`
 ```
 
-Comptime (`$run`, `$if`, ...) code is executed by a comptime backend mechanism as the program
-compiles. The comptime backend used is implicitly selected from the runtime backend.
-If some compile time constructs fail, an alternative backend is used.
+`$run` is executed by a comptime backend *while* the program compiles.
+`$if`, `$for` and other compile time constructs are statically evaluated by the compiler.
 
-Using `-b c` thus builds both runtime and compile time code via the C backend.
+The comptime backend used is the runtime backend unless `-comptime-backend` is passed.
+
+If the C comptime backend fails, `$run` will fall back to using the VM.
 
 ```sh
-wlang -b c run program.w                            # comptime code compiled with the C backend
-wlang -b c -comptime-backend vm run program.w      # comptime code interpreted by the VM
+wlang -b c run program.w                            # `$run` code compiled with the C backend
+wlang -b c -comptime-backend vm run program.w      # `$run` code interpreted by the VM
 ```
 
 ### Printing and errors at compile time

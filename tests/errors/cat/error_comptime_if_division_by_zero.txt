@@ -1,0 +1,4 @@
+error_comptime_if_division_by_zero.w:2:12: error: (comptime.w:585) compile time division by zero
+fn main() {
+  $if 7 % 0 == 0 {
+            ~~

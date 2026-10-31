@@ -1,0 +1,4 @@
+error_array_literal_later_element_type.w:2:19: error: cannot use a value of type `string` as array element of type `u8`
+fn main() {
+  bytes :[]u8= [1, 'x', 2]
+                   ~~~

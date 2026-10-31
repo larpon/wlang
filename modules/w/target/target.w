@@ -109,9 +109,8 @@ pub fn host_arch() string {
 }
 
 // host returns the data layout of the host this compiler runs on.
-// NOTE: a `wasm32_emcc` build keeps the 64-bit layout for its VM (the browser playground)
 pub fn host() DataLayout {
-	$if @arch.arm32 || @arch.i386 {
+	$if @arch.arm32 || @arch.i386 || @arch.wasm32 {
 		return ilp32()
 	}
 	return host_64()

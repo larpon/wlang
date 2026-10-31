@@ -116,6 +116,13 @@ pub fn prim_is_typed(p Prim) bool {
 
 // prim_from_ident returns the primitive kind for a type name, or `Prim.unknown`.
 pub fn prim_from_ident(ident string) Prim {
+	if ident.len < 2 || ident.len > 5 {
+		return .unknown
+	}
+	first := ident.str[0]
+	if first != `i` && first != `u` && first != `f` && first != `c` && first != `b` {
+		return .unknown
+	}
 	return match ident {
 		'i8' { .i8 }
 		'i16' { .i16 }
@@ -216,8 +223,8 @@ pub struct PrimData {
 	prim Prim
 }
 
-// NamedData is the data of a tref/deferred/poly_param: a name and its definition scope.
-pub struct NamedData {
+// TypeNameData is the name and definition scope of a tref, deferred or poly_param type.
+pub struct TypeNameData {
 	ident             string
 	scope_id          string
 	poly_args         []TypeId // `.<T, ...>` TypeIds, empty otherwise
@@ -250,6 +257,7 @@ pub struct EnumData {
 pub struct AliasData {
 	ident      string
 	value_type TypeId
+	scope_id   string
 }
 
 // WrapData is the data of an array/option/result: one wrapped value TypeId.
@@ -302,18 +310,18 @@ pub struct ErrData {
 // TypeData is the tagged-union data of a `TypeRec`; `TypeRec.kind` selects the
 // live member. Kinds with no data (nil/void/string/rune) leave it defaulted.
 pub union TypeData {
-	prim  PrimData // primitive
-	named NamedData // tref, deferred, poly_param
-	poly  PolyValueData // poly_value
-	st    StructData // struct_type, union_type
-	en    EnumData // enum_type
-	al    AliasData // alias_type
-	wrap  WrapData // array, option, result
-	fa    FixedArrayData // fixed_array
-	mp    MapData // map_type
-	fnt   FnData // fn_type
-	ffi   FFIData // ffi_lib
-	err   ErrData // err
+	prim      PrimData // primitive
+	type_name TypeNameData // tref, deferred, poly_param
+	poly      PolyValueData // poly_value
+	st        StructData // struct_type, union_type
+	en        EnumData // enum_type
+	al        AliasData // alias_type
+	wrap      WrapData // array, option, result
+	fa        FixedArrayData // fixed_array
+	mp        MapData // map_type
+	fnt       FnData // fn_type
+	ffi       FFIData // ffi_lib
+	err       ErrData // err
 }
 
 // TypeRec is one type record: a `kind` tag, the common `&` depth `refs`, and a
@@ -396,8 +404,8 @@ pub fn (ts &Types) intern_copy(s string) string {
 fn (ts &Types) own_rec_strings(rec TypeRec) TypeRec {
 	out := rec
 	if rec.kind == .tref || rec.kind == .deferred || rec.kind == .poly_param {
-		out.data.named.ident = ts.intern_copy(rec.data.named.ident)
-		out.data.named.scope_id = ts.intern_copy(rec.data.named.scope_id)
+		out.data.type_name.ident = ts.intern_copy(rec.data.type_name.ident)
+		out.data.type_name.scope_id = ts.intern_copy(rec.data.type_name.scope_id)
 	} else if rec.kind == .struct_type || rec.kind == .union_type {
 		out.data.st.ident = ts.intern_copy(rec.data.st.ident)
 		out.data.st.scope_id = ts.intern_copy(rec.data.st.scope_id)
@@ -412,6 +420,7 @@ fn (ts &Types) own_rec_strings(rec TypeRec) TypeRec {
 		}
 	} else if rec.kind == .alias_type {
 		out.data.al.ident = ts.intern_copy(rec.data.al.ident)
+		out.data.al.scope_id = ts.intern_copy(rec.data.al.scope_id)
 	} else if rec.kind == .fn_type {
 		for i := 0; i < out.data.fnt.params.len; i++ {
 			out.data.fnt.params[i].ident = ts.intern_copy(out.data.fnt.params[i].ident)
@@ -493,16 +502,16 @@ pub fn (ts &Types) get(id TypeId) TypeRec {
 	if id < 0 || id >= ts.recs.len {
 		panic('Types.get: TypeId out of range id=${id} len=${ts.recs.len}')
 	}
-	return ts.recs[id]
+	return *(&TypeRec(ts.recs.data + isize(id) * isize(ts.recs.elem_size)))
 }
 
-// rec_ref returns a reference to the record for `id`.
+// rec_ref returns the record of `id` without copying it, valid until a type is added.
 @[inline]
-fn (ts &Types) rec_ref(id TypeId) &TypeRec {
+pub fn (ts &Types) rec_ref(id TypeId) &TypeRec {
 	if id < 0 || id >= ts.recs.len {
 		panic('Types.rec_ref: TypeId out of range id=${id} len=${ts.recs.len}')
 	}
-	return &ts.recs[id]
+	return &TypeRec(ts.recs.data + isize(id) * isize(ts.recs.elem_size))
 }
 
 // kind_of returns the kind of type `id` without copying its record.
@@ -527,7 +536,7 @@ pub fn (ts &Types) add_tref(scope_id string, ident string, refs int) TypeId {
 	return ts.add(TypeRec{
 		kind: .tref
 		refs: refs
-		data: TypeData{named: NamedData{scope_id: scope_id, ident: ident}}
+		data: TypeData{type_name: TypeNameData{scope_id: scope_id, ident: ident}}
 	})
 }
 
@@ -536,7 +545,7 @@ pub fn (ts &Types) add_deferred(scope_id string, ident string, refs int) TypeId 
 	return ts.add(TypeRec{
 		kind: .deferred
 		refs: refs
-		data: TypeData{named: NamedData{scope_id: scope_id, ident: ident}}
+		data: TypeData{type_name: TypeNameData{scope_id: scope_id, ident: ident}}
 	})
 }
 
@@ -544,7 +553,7 @@ pub fn (ts &Types) add_deferred(scope_id string, ident string, refs int) TypeId 
 pub fn (ts &Types) add_poly_param(ident string) TypeId {
 	return ts.add(TypeRec{
 		kind: .poly_param
-		data: TypeData{named: NamedData{ident: ident}}
+		data: TypeData{type_name: TypeNameData{ident: ident}}
 	})
 }
 
@@ -716,7 +725,7 @@ pub fn (ts &Types) ref_to(id TypeId) ?TypeId {
 // is_unresolved returns `true` if `id` is an unresolved type.
 @[inline]
 pub fn (ts &Types) is_unresolved(id TypeId) bool {
-	kind := ts.get(id).kind
+	kind := ts.rec_ref(id).kind
 	return kind == .err || kind == .tref || kind == .deferred
 }
 
@@ -730,7 +739,7 @@ pub fn (ts &Types) is_unknown(id TypeId) bool {
 // is_untyped returns `true` if `id` is an untyped literal primitive.
 @[inline]
 pub fn (ts &Types) is_untyped(id TypeId) bool {
-	rec := ts.get(id)
+	rec := ts.rec_ref(id)
 	return rec.kind == .primitive && prim_is_untyped(rec.data.prim.prim)
 }
 
@@ -776,9 +785,16 @@ pub fn (ts &Types) default_type(id TypeId) TypeId {
 
 // unwrap_alias returns the (recursively resolved) target of an alias, or `id`.
 pub fn (ts &Types) unwrap_alias(id TypeId) TypeId {
-	rec := ts.get(id)
+	rec := ts.rec_ref(id)
 	if rec.kind == .alias_type {
-		return ts.unwrap_alias(rec.data.al.value_type)
+		// `ts.add` of the recursion can move `rec`
+		alias_refs := rec.refs
+		inner := ts.unwrap_alias(rec.data.al.value_type)
+		if alias_refs > 0 {
+			// `&Alias` is a reference to the alias target
+			return ts.with_refs(inner, ts.get(inner).refs + alias_refs)
+		}
+		return inner
 	}
 	return id
 }
@@ -804,7 +820,7 @@ pub fn (ts &Types) has_deferred(id TypeId, config HasDeferredConfig) bool {
 	rec := ts.rec_ref(id)
 	match rec.kind {
 		.deferred {
-			return !config.fixed_array_only && !(config.ignore_poly_args && rec.data.named.poly_args.len > 0)
+			return !config.fixed_array_only && !(config.ignore_poly_args && rec.data.type_name.poly_args.len > 0)
 		}
 		.poly_param {
 			return !config.fixed_array_only && !config.deferred_only
@@ -822,11 +838,7 @@ pub fn (ts &Types) has_deferred(id TypeId, config HasDeferredConfig) bool {
 			return ts.has_deferred(rec.data.al.value_type, config)
 		}
 		.struct_type, .union_type {
-			for _, f in rec.data.st.fields {
-				if ts.has_deferred(f.tid, config) {
-					return true
-				}
-			}
+			// a declared struct or union has its fields resolved and may refer to itself
 			return false
 		}
 		.fn_type {
@@ -857,7 +869,7 @@ pub fn (ts &Types) first_deferred(id TypeId, config HasDeferredConfig) ?TypeId {
 	}
 	rec := ts.get(id)
 	if rec.kind == .deferred {
-		if config.fixed_array_only || (config.ignore_poly_args && rec.data.named.poly_args.len > 0) {
+		if config.fixed_array_only || (config.ignore_poly_args && rec.data.type_name.poly_args.len > 0) {
 			return none
 		}
 		return id
@@ -878,11 +890,7 @@ pub fn (ts &Types) first_deferred(id TypeId, config HasDeferredConfig) ?TypeId {
 		return ts.first_deferred(rec.data.al.value_type, config)
 	}
 	if rec.kind == .struct_type || rec.kind == .union_type {
-		for _, f in rec.data.st.fields {
-			if d := ts.first_deferred(f.tid, config) {
-				return d
-			}
-		}
+		// a declared struct or union has its fields resolved and may refer to itself
 		return none
 	}
 	if rec.kind == .fn_type {
@@ -940,7 +948,7 @@ pub fn (ts &Types) scalar_prim(id TypeId) ?Prim {
 pub fn (ts &Types) first_named_ref(id TypeId) ?TypeId {
 	rec := ts.get(id)
 	if rec.kind == .tref || rec.kind == .deferred {
-		if rec.data.named.poly_args.len > 0 {
+		if rec.data.type_name.poly_args.len > 0 {
 			return none
 		}
 		return id
@@ -1169,10 +1177,10 @@ pub fn (ts &Types) bare_ident(id TypeId) string {
 	}
 	// The named kinds each carry their name in their own data variant.
 	if rec.kind == .tref || rec.kind == .deferred {
-		return rec.data.named.ident
+		return rec.data.type_name.ident
 	}
 	if rec.kind == .poly_param {
-		return ts.intern('$${rec.data.named.ident}'@(ts.base_allocator))
+		return ts.intern('$${rec.data.type_name.ident}'@(ts.base_allocator))
 	}
 	if rec.kind == .poly_value {
 		return ts.intern('${rec.data.poly.value}'@(ts.base_allocator))
@@ -1270,7 +1278,7 @@ $load './types_promotion.w'
 // is_void returns `true` if `id` is `void` (not a `&void`).
 @[inline]
 pub fn (ts &Types) is_void(id TypeId) bool {
-	rec := ts.get(id)
+	rec := ts.rec_ref(id)
 	return rec.kind == .void_type && rec.refs == 0
 }
 

@@ -1,0 +1,4 @@
+error_foreign_lib_not_a_library.w:3:1: error: `$foreign notlib` for `c_puts`: `notlib` is not a library declared via `$system_library` / `$library`
+
+fn c_puts(s &u8) int $foreign notlib 'puts'
+~~

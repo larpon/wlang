@@ -847,6 +847,12 @@ fn (c &Compiler) emit_call_option_result_handling(expr ast.Expr) {
 	// TODO: can this be fixed in the CAT?
 	// NOTE: shadow the `err` in nested `x() or { y() or {} return err }`
 	shadowed_err := c.shadow_var(w.c_or_err_ident)
+	if ierror_type := c.type_id_of_ident(w.c_builtin_ierror_ident, w.c_global_ident) {
+		// the slot contains the address of the `IError` in the call's frame storage
+		err_symbol := shadowed_err.symbol
+		err_symbol.type_id = ierror_type
+		c.symbols[w.c_or_err_ident] = err_symbol
+	}
 	c.emit_set_var(shadowed_err.symbol)
 	c.or_block_value(expr.data.call.or_block) // run the handler, leaving its result value on the stack
 	c.unshadow_var(w.c_or_err_ident, shadowed_err)
@@ -1036,7 +1042,7 @@ fn (c &Compiler) const_enum_cast_value(expr ast.Expr) ?ConstEnumCastValueRetRes 
 	}
 	resolved := target
 	if ts.kind_of(target) == .tref {
-		resolved = c.facts().resolve_type(target, ts.get(target).data.named.scope_id, ptr: false, alias: true)
+		resolved = c.facts().resolve_type(target, ts.get(target).data.type_name.scope_id, ptr: false, alias: true)
 	}
 	if ts.kind_of(resolved) != .enum_type {
 		return none
@@ -1063,12 +1069,14 @@ fn (c &Compiler) prefix_expr(expr ast.Expr) {
 		// &&&&ident (depth 4): load + 2 derefs
 		// Odd depth >= 3: error (addr_of on a stack value is not supported)
 		depth := 1
-		cur := c.ast.expr(expr.data.prefix.right)
+		cur_id := expr.data.prefix.right
+		cur := c.ast.expr(cur_id)
 		for {
 			if cur.kind == .prefix {
 				if cur.data.prefix.operator.kind == .amp {
 					depth += 1
-					cur = c.ast.expr(cur.data.prefix.right)
+					cur_id = cur.data.prefix.right
+					cur = c.ast.expr(cur_id)
 					continue
 				}
 			}
@@ -1095,7 +1103,7 @@ fn (c &Compiler) prefix_expr(expr ast.Expr) {
 				}
 				c.load_symbol(symbol)
 				for _ in 0..depth / 2 {
-					c.emit_load_pointee(cur, cur.data.ident.scope_id)
+					c.emit_load_pointee(cur_id, cur.data.ident.scope_id)
 				}
 			} else {
 				// &&&ident, &&&&&ident, ... - cannot take address of a dereferenced value
@@ -1136,7 +1144,7 @@ fn (c &Compiler) prefix_expr(expr ast.Expr) {
 		} else if operator.kind == .bit_not {
 			c.emit_op(.bit_not)
 		} else if operator.kind == .star {
-			c.emit_load_pointee(c.ast.expr(expr.data.prefix.right), c.ast.scope_id)
+			c.emit_load_pointee(expr.data.prefix.right, c.ast.scope_id)
 		} else {
 			c.error('only "-", "!", "~", "&" and "*" allowed in front of expressions',
 				pos: operator.pos
@@ -1576,8 +1584,8 @@ fn (c &Compiler) member_expr(expr ast.Expr, id ast.ExprId) {
 				}
 			} else if obj_rec.kind == .tref {
 				// Variable whose type is a TRef - resolve to actual type
-				tref_found := c.facts().find_type_or_error(obj_rec.data.named.ident, scope_id) or {
-					panic('(${@code.file}:${@code.line}) could not resolve TRef "${obj_rec.data.named.ident}": ${err.msg()}')
+				tref_found := c.facts().find_type_or_error(obj_rec.data.type_name.ident, scope_id) or {
+					panic('(${@code.file}:${@code.line}) could not resolve TRef "${obj_rec.data.type_name.ident}": ${err.msg()}')
 				}
 				resolved_type := tref_found.tid
 				resolved_scope := tref_found.scope_name
@@ -1601,7 +1609,7 @@ fn (c &Compiler) member_expr(expr ast.Expr, id ast.ExprId) {
 						c.emit_method_global(c.method_scope_id_of(resolved_scope, rrec.data.en.ident, ident), expr.pos)
 					}
 				} else {
-					panic('(${@code.file}:${@code.line}) expected struct, union or enum type for TRef "${obj_rec.data.named.ident}" but got "${rrec.kind}"')
+					panic('(${@code.file}:${@code.line}) expected struct, union or enum type for TRef "${obj_rec.data.type_name.ident}" but got "${rrec.kind}"')
 				}
 			} else if obj_rec.kind == .fixed_array {
 				c.emit_fixed_array_member(obj_type, false, expr, ident)
@@ -1813,6 +1821,12 @@ or how much can be done at run time...')
 			panic('(${@code.file}:${@code.line}) member access on cast to "${ts.ident(left_expr.data.group.tid)}" is not supported')
 		}
 	} else {
+		// field of the value type of any other left side, like `(*p).field` or a call result
+		c.expr(expr.data.ident.left)
+		base_tid := c.base_type_id(expr.data.ident.left, scope_id)
+		if base_tid != u16(bytecode.c_rt_none) && c.emit_field_read(base_tid, ident, expr.pos) {
+			return
+		}
 		panic('(${@code.file}:${@code.line}) unexpected type "${left_expr.kind}" of left hand side of `MemberExpr` of member ${ident}')
 	}
 }

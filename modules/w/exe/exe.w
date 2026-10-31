@@ -53,7 +53,8 @@ pub fn w(config WEXEConfig) !string {
 // The root directory is the directory containing `modules/` and `cmd/`.
 // Priorities are:
 // * `W_ROOT` (if set, `wlang` registers itself with `setenv: true`)
-// * parent of the directory of the executable starting the process - if it has `modules/builtin`
+// * parent of the directory of the executable starting the process (if `modules/builtin` exists)
+// * current working directory (if `modules/builtin` exists)
 pub fn root(config WEXEConfig) !string {
 	a :: __pick_allocator(config.allocator, context.@allocator)
 	env := os.getenv('W_ROOT', a) or { ''.clone(a) }
@@ -73,7 +74,15 @@ pub fn root(config WEXEConfig) !string {
 	a.free(builtin.str)
 	if !is_root {
 		a.free(r.str)
-		return error('no W root found, set `W_ROOT` to the directory holding `modules/`'@error)
+		wd := os.getwd(a)
+		wd_builtin := os.join_path(wd, 'modules', 'builtin', a)
+		is_wd_root := os.is_dir(wd_builtin, a)
+		a.free(wd_builtin.str)
+		if !is_wd_root {
+			a.free(wd.str)
+			return error('no W root found, set `W_ROOT` to the directory holding `modules/`'@error)
+		}
+		r = wd
 	}
 	if config.setenv {
 		os.setenv('W_ROOT', r, true)

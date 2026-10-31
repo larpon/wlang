@@ -153,7 +153,12 @@ pub fn (c &Compiler) decl_stmt(stmt ast.Stmt) {
 
 	decl_tid := u16(bytecode.c_rt_none)
 	if value_expr.kind != .fn_expr {
-		decl_tid = c.var_type_id(stmt.data.decl.ident, stmt.data.decl.scope_id)
+		if stmt.data.decl.type_hint_tid > 0 {
+			decl_tid = c.rt_type_id(stmt.data.decl.type_hint_tid, stmt.data.decl.scope_id)
+		}
+		if decl_tid == u16(bytecode.c_rt_none) {
+			decl_tid = c.var_type_id(stmt.data.decl.ident, stmt.data.decl.scope_id)
+		}
 		if decl_tid == u16(bytecode.c_rt_none) {
 			decl_tid = c.expr_type_id(value, stmt.data.decl.scope_id)
 		}
@@ -221,6 +226,15 @@ pub fn (c &Compiler) print_stmt(stmt ast.Stmt) {
 	c.emit_op_byte(.print, u8(stmt.data.print.print_kind))
 }
 
+// is_ierror_var returns `true` if `expr` is a variable of builtin type `IError`.
+fn (c &Compiler) is_ierror_var(expr ast.Expr) bool {
+	if expr.kind != .ident {
+		return false
+	}
+	ierror_type := c.type_id_of_ident(w.c_builtin_ierror_ident, w.c_global_ident) or { return false }
+	return c.expr_type_of(expr, expr.data.ident.scope_id) == ierror_type
+}
+
 pub fn (c &Compiler) return_stmt(stmt ast.Stmt) {
 	if stmt.data.es.expr == ast.c_nothing {
 		c.emit_op(.return)
@@ -241,7 +255,7 @@ pub fn (c &Compiler) return_stmt(stmt ast.Stmt) {
 		return
 	}
 
-	if ret_kind == .result && expr.kind == .ident && expr.data.ident.value == w.c_or_err_ident {
+	if ret_kind == .result && c.is_ierror_var(expr) {
 		c.expr(stmt.data.es.expr)
 		c.emit_op(.return_err)
 		return

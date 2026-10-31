@@ -121,3 +121,37 @@ fn test_o_flag_conflicts() {
 	res_no_input := os.execute('"${w_bin}" -o "${out}"'@(a), a)
 	assert res_no_input.exit_code == 64, 'expected usage error for -o without input, got:\n${res_no_input.output}'
 }
+
+fn test_o_c_source_wasm32_emcc_is_arch_wasm32() {
+	a := context.temp_allocator
+	w_bin := build.w(name: 'w_o_flag_test', allocator: a) or { panic(err.msg()) }
+	prog := os.join_path(work_dir(a), 'emcc_arch.w', a)
+	os.write_file(prog, 'fn main() {\n\t\$if @arch.wasm32 {\n\t\tprintln("arch is wasm32")\n\t} \$else {\n\t\tprintln("arch is not wasm32")\n\t}\n}\n', a) or {
+		panic(err.msg())
+	}
+	out := os.join_path(work_dir(a), 'emcc_arch.c', a)
+
+	res := os.execute('"${w_bin}" -os wasm32_emcc -o "${out}" "${prog}"'@(a), a)
+	assert res.exit_code == 0, 'expected success for -os wasm32_emcc -o ${out}, got:\n${res.output}'
+	source := os.read_file(out, a) or { panic(err.msg()) }
+	assert source.contains('arch is wasm32'), 'expected the `@arch.wasm32` branch in:\n${out}'
+	assert !source.contains('arch is not wasm32'), 'expected no `\$else` branch in:\n${out}'
+}
+
+fn test_o_c_source_wasm32_emcc_uses_run_results_of_host() {
+	a := context.temp_allocator
+	w_bin := build.w(name: 'w_o_flag_test', allocator: a) or { panic(err.msg()) }
+	prog := os.join_path(work_dir(a), 'emcc_run.w', a)
+	os.write_file(prog, 'struct Point {\n\tx    int\n\tname string\n}\n\nfn make_point() Point {\n\treturn Point{\n\t\tx:    3\n\t\tname: "point name"\n\t}\n}\n\nfn greeting() string {\n\treturn "hello from run"\n}\n\nfn negative() i32 {\n\treturn -123457\n}\n\nfn digits() [3]int {\n\treturn [3]int{7001, 7002, 7003}\n}\n\np :: \$run make_point()\ng :: \$run greeting()\nn :: \$run negative()\nd :: \$run digits()\n\nfn main() {\n\tprintln(g)\n\tprintln(p.name)\n\tprintln(p.x)\n\tprintln(n)\n\tprintln(d[1])\n}\n', a) or {
+		panic(err.msg())
+	}
+	out := os.join_path(work_dir(a), 'emcc_run.c', a)
+
+	res := os.execute('"${w_bin}" -os wasm32_emcc -o "${out}" "${prog}"'@(a), a)
+	assert res.exit_code == 0, 'expected success for -os wasm32_emcc -o ${out}, got:\n${res.output}'
+	source := os.read_file(out, a) or { panic(err.msg()) }
+	assert source.contains('hello from run')
+	assert source.contains('point name')
+	assert source.contains('-123457')
+	assert source.contains('7002')
+}

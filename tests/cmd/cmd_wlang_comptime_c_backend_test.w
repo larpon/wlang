@@ -86,3 +86,28 @@ fn test_comptime_c_backend_no_vm_fallback() {
 	}
 	assert errs.len == 0, errs.join('\n', a)
 }
+
+c_comptime_backend_choice_source :: '\$import os\n\nfirst_pid :: \$run os.getpid()\nsecond_pid :: \$run os.getpid()\n\nfn main() {\n\tprintln(if first_pid == second_pid { \'vm\' } else { \'c\' })\n}\n'
+
+fn test_comptime_backend_choice() {
+	a := context.temp_allocator
+	w_bin := build.w(name: 'w_for_comptime_c_backend_test', allocator: a) or { panic(err.msg()) }
+	src := os.join_path(os.w_tmp_dir(a), 'comptime_backend_choice_${os.getpid()}.w'@(a), a)
+	os.write_file(src, c_comptime_backend_choice_source, a) or { panic(err.msg()) }
+	defer {
+		os.rm(src, a) or {}
+	}
+	expected := #{
+		'-b c': 'c'
+		'-b c -comptime-backend c': 'c'
+		'-b c -comptime-backend vm': 'vm'
+		'-b vm': 'vm'
+		'-b vm -comptime-backend c': 'c'
+		'-b vm -comptime-backend vm': 'vm'
+	}
+	for flags, backend in expected {
+		res := os.execute('"${w_bin}" ${flags} run "${src}" 2>&1'@(a), a)
+		assert res.exit_code == 0, '${flags}: ${res.output}'
+		assert res.output.trim_space(a) == backend, '${flags}: ${res.output}'
+	}
+}

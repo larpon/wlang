@@ -1,4 +1,4 @@
-error_map_iteration_single_ident.w:2:1: error: (rewrite_map.w:1201) map iteration requires both a key and a value variable: `for k, v in m {}`. Use `_` for unused ones
+error_map_iteration_single_ident.w:2:1: error: (check.w:756) map iteration requires both a key and a value variable: `for k, v in m {}`. Use `_` for unused ones
 m := #{1: 2}
 for k in m {
 ~~~

@@ -68,10 +68,10 @@ pub fn enum_value_shorthand(a &Ast, ts &types.Types, id ExprId, hint types.TypeI
 	}
 	rec := ts.get(hint)
 	type_ident := if rec.kind == .deferred {
-		if rec.data.named.poly_args.len > 0 {
+		if rec.data.type_name.poly_args.len > 0 {
 			return none
 		}
-		rec.data.named.ident
+		rec.data.type_name.ident
 	} else if rec.kind == .enum_type {
 		rec.data.en.ident
 	} else {

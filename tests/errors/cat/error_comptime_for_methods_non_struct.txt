@@ -1,4 +1,4 @@
-error_comptime_for_methods_non_struct.w:2:2: error: (comptime.w:1486) `.methods` iteration requires a struct, union or enum type, `int` is `.primitive`
+error_comptime_for_methods_non_struct.w:2:2: error: (typeinfo.w:499) `.methods` iteration requires a struct, union or enum type, `int` is `.primitive`
 fn main() {
   $for m in $typeof(int).methods {
   ~~~~

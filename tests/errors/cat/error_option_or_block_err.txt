@@ -1,0 +1,4 @@
+error_option_or_block_err.w:10:11: error: undefined identifier `err`
+  x := find(0) or {
+    println(err)
+            ~~~

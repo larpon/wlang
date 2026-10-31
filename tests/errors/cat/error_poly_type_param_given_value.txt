@@ -1,0 +1,4 @@
+error_poly_type_param_given_value.w:6:7: error: `Box` expects a type for `$T`, got a compile time value
+fn main() {
+  b := Box.<3>{}
+       ~~~

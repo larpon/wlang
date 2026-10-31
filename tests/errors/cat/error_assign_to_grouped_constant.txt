@@ -1,0 +1,4 @@
+error_assign_to_grouped_constant.w:4:10: error: cannot assign to constant `limit` (declared with `::`)
+fn main() {
+  (limit) = 2
+          ~

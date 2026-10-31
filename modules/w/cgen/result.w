@@ -21,6 +21,7 @@ fn (g &Gen) result_type_name(inner_in types.TypeId) string {
 	name := 'w_res_${id}'@(al)
 	if !g.emitted[name] {
 		g.emitted[name] = true
+		g.emit_type_by_ident(w.c_builtin_ierror_ident, '')
 		if !is_void {
 			g.ensure_type_emitted(inner)
 		}
@@ -48,6 +49,11 @@ fn (g &Gen) cur_result_name() ?string {
 	return none
 }
 
+// is_ierror returns `true` if `t` is builtin `IError`.
+fn (g &Gen) is_ierror(t types.TypeId) bool {
+	return g.unalias_type(t) == g.unalias_type(g.facts.find_type(w.c_builtin_ierror_ident, w.c_global_ident))
+}
+
 fn (g &Gen) gen_result_return(b &strings.Builder, stmt ast.Stmt, rt types.TypeId) {
 	ts := g.types_reg
 	name := g.result_type_name(ts.unwrap_option_result(rt))
@@ -69,15 +75,15 @@ fn (g &Gen) gen_result_return(b &strings.Builder, stmt ast.Stmt, rt types.TypeId
 		return
 	}
 
-	if is_result && expr.kind == .ident && expr.data.ident.value == w.c_or_err_ident {
+	if is_result && g.is_ierror(g.infer(stmt.data.es.expr)) {
 		g.line(b, 'return (${name}){ .${c_res_state} = ${c_res_state_err}, .${c_res_err} = ${g.gen_expr(stmt.data.es.expr)} };')
 		return
 	}
 
 	if expr.kind == .call && expr.data.call.or_block == ast.c_nothing {
-		if crt := g.call_return_type(expr) {
+		if crt := g.call_return_type(&expr) {
 			if is_opt_res(ts, crt) {
-				s := g.gen_call_raw(expr)
+				s := g.gen_call_raw(&expr)
 				g.flush_pending(b)
 				g.line(b, 'return ${s};')
 				return
@@ -102,17 +108,17 @@ fn (g &Gen) try_unwrap_decl(b &strings.Builder, st ast.Stmt) bool {
 	if !call.data.call.propagate && call.data.call.or_block == ast.c_nothing {
 		return false
 	}
-	crt := g.call_return_type(call) or { return false }
+	crt := g.call_return_type(&call) or { return false }
 	if !is_opt_res(ts, crt) {
 		return false
 	}
 	inner := ts.unwrap_option_result(crt)
 	res_name := g.result_type_name(inner)
 	tmp_name := g.new_tmp()
-	call_s := g.gen_call_raw(call)
+	call_s := g.gen_call_raw(&call)
 	g.flush_pending(b)
 	g.line(b, '${res_name} ${tmp_name} = ${call_s};')
-	name := mangle(c_prefix_var, s.ident, g.allocator)
+	name := g.mangled_var(s.ident)
 	is_ignore := s.ident == '_'
 	if !is_ignore {
 		g.mark_declared(name)
@@ -152,7 +158,7 @@ fn (g &Gen) try_discarded_or_call(b &strings.Builder, call ast.Expr) bool {
 	if call.data.call.propagate || call.data.call.or_block == ast.c_nothing {
 		return false
 	}
-	crt := g.call_return_type(call) or { return false }
+	crt := g.call_return_type(&call) or { return false }
 	if !is_opt_res(ts, crt) {
 		return false
 	}
@@ -162,7 +168,7 @@ fn (g &Gen) try_discarded_or_call(b &strings.Builder, call ast.Expr) bool {
 	}
 	res_name := g.result_type_name(inner)
 	tmp_name := g.new_tmp()
-	call_s := g.gen_call_raw(call)
+	call_s := g.gen_call_raw(&call)
 	g.flush_pending(b)
 	g.line(b, '${res_name} ${tmp_name} = ${call_s};')
 	g.line(b, 'if (${tmp_name}.${c_res_state} != ${c_res_state_ok}) {')
@@ -191,7 +197,7 @@ fn (g &Gen) unwrap_call_into_temp(call ast.Expr, crt types.TypeId) string {
 	res_name := g.result_type_name(inner)
 	tmp_name := g.new_tmp()
 	val := if is_void { '(void)0' } else { g.new_tmp() }
-	call_s := g.gen_call_raw(call)
+	call_s := g.gen_call_raw(&call)
 	pb := strings.new_builder(128, al)
 	// NOTE: temps *before* this call (`a() or { 0 } == b() or { 0 }`) should not be flushed into the `or` below
 	g.flush_pending(pb)

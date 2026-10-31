@@ -35,7 +35,7 @@ fn test_chunk_state_of_logical_or_expression_1() {
 	assert ch.code.slice_view(offset + 8, offset + 9) == [u8(bytecode.OpCode.pop)]
 	assert ch.code.slice_view(offset + 9, offset + 10) == [u8(bytecode.OpCode.return)]
 
-	assert ch.constants.len == const_offset + 0
+	assert ch.constants.len == const_offset
 	cpres.run()
 
 	assert is_value(cpres.vm.stack_last_popped(), true)
@@ -69,7 +69,7 @@ fn test_chunk_state_of_logical_or_expression_2() {
 	assert ch.code.slice_view(offset + 8, offset + 9) == [u8(bytecode.OpCode.pop)]
 	assert ch.code.slice_view(offset + 9, offset + 10) == [u8(bytecode.OpCode.return)]
 
-	assert ch.constants.len == const_offset + 0
+	assert ch.constants.len == const_offset
 	cpres.run()
 
 	assert is_value(cpres.vm.stack_last_popped(), true)
@@ -103,7 +103,7 @@ fn test_chunk_state_of_logical_or_expression_3() {
 	assert ch.code.slice_view(offset + 8, offset + 9) == [u8(bytecode.OpCode.pop)]
 	assert ch.code.slice_view(offset + 9, offset + 10) == [u8(bytecode.OpCode.return)]
 
-	assert ch.constants.len == const_offset + 0
+	assert ch.constants.len == const_offset
 	cpres.run()
 
 	assert is_value(cpres.vm.stack_last_popped(), false)
@@ -137,7 +137,7 @@ fn test_chunk_state_of_logical_and_expression_1() {
 	assert ch.code.slice_view(offset + 8, offset + 9) == [u8(bytecode.OpCode.pop)]
 	assert ch.code.slice_view(offset + 9, offset + 10) == [u8(bytecode.OpCode.return)]
 
-	assert ch.constants.len == const_offset + 0
+	assert ch.constants.len == const_offset
 	cpres.run()
 
 	assert is_value(cpres.vm.stack_last_popped(), false)
@@ -171,7 +171,7 @@ fn test_chunk_state_of_logical_and_expression_2() {
 	assert ch.code.slice_view(offset + 8, offset + 9) == [u8(bytecode.OpCode.pop)]
 	assert ch.code.slice_view(offset + 9, offset + 10) == [u8(bytecode.OpCode.return)]
 
-	assert ch.constants.len == const_offset + 0
+	assert ch.constants.len == const_offset
 	cpres.run()
 
 	assert is_value(cpres.vm.stack_last_popped(), true)
@@ -205,7 +205,7 @@ fn test_chunk_state_of_logical_and_expression_3() {
 	assert ch.code.slice_view(offset + 8, offset + 9) == [u8(bytecode.OpCode.pop)]
 	assert ch.code.slice_view(offset + 9, offset + 10) == [u8(bytecode.OpCode.return)]
 
-	assert ch.constants.len == const_offset + 0
+	assert ch.constants.len == const_offset
 	cpres.run()
 
 	assert is_value(cpres.vm.stack_last_popped(), false)

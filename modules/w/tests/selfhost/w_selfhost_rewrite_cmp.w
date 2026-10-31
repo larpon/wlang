@@ -8,7 +8,7 @@ $import w.parser
 $import w.types
 
 fn main() {
-	arena := mem.make_arena(cap: 2097152)
+	arena := mem.make_arena(cap: 268435456)
 	al := arena.allocator()
 	src := 'struct Pt { x int }
 r := Pt{x: 1} == Pt{x: 2}
@@ -24,14 +24,14 @@ if q { } else if Uo{x: 5} == Uo{x: 6} { }'
 	code_ast := ast.new_ast(al)
 	ts := types.new_types(al)
 	fs := facts.new_facts(ts, al)
-	pr := parser.make(tokens: toks, code_ast: code_ast, types_reg: ts, facts: fs, allocator: al)
-	pr.parse()
 	env := w.BuildEnv{}
 	fs.env = &env
 	ct := cat.make(types_reg: ts, facts: fs, allocator: al)
-
-	ct.resolve_types(code_ast)
-	ct.generate_auto_methods(code_ast)
+	ct.pre_parse(include_builtin: true) or { panic(err.msg()) }
+	pr := parser.make(tokens: toks, code_ast: code_ast, types_reg: ts, facts: fs, allocator: al)
+	pr.parse()
+	ct.finalize(code_ast)
+	assert code_ast.errors.len == 0
 
 	found := 0
 	for _, sid in code_ast.body {
@@ -45,7 +45,7 @@ if q { } else if Uo{x: 5} == Uo{x: 6} { }'
 			assert ve.kind == .call
 			callee := code_ast.expr(ve.data.call.left)
 			assert callee.kind == .member
-			assert callee.data.ident.value == 'eq'
+			assert callee.data.ident.value == 'eq_Pt'
 			assert code_ast.expr(callee.data.ident.left).data.ident.value == 'cmp'
 		}
 		if st.data.decl.ident == 'n' {
@@ -67,33 +67,31 @@ if q { } else if Uo{x: 5} == Uo{x: 6} { }'
 			assert callee.kind == .member
 			assert callee.data.ident.value == '=='
 		}
-		if st.data.decl.ident.starts_with('__cmp_opnd_') {
-			found++
-		}
 	}
-	assert found == 6
+	assert found == 4
 
-	for_preludes := 0
-	elseif_preludes := 0
+	// conditions compare through calls too
+	for_calls := 0
+	elseif_calls := 0
 	for _, sid in code_ast.body {
 		st := code_ast.stmt(sid)
-		if st.kind == .for_stmt && st.data.for.prelude.len > 0 {
-			for_preludes++
+		if st.kind == .for_stmt && code_ast.expr(st.data.for.cond).kind == .call {
+			for_calls++
 		}
 		if st.kind == .expr_stmt {
 			e := code_ast.expr(st.data.es.expr)
 			if e.kind == .if_expr {
 				for _, ei in e.data.if.elseif {
-					if ei.prelude.len > 0 {
-						elseif_preludes++
+					if code_ast.expr(ei.cond).kind == .call {
+						elseif_calls++
 					}
 				}
 			}
 		}
 	}
-	assert for_preludes == 1
-	assert elseif_preludes == 1
-	assert ct.rewrite_state.cmp_rewritten
+	assert for_calls == 1
+	assert elseif_calls == 1
+	assert ct.rewrite_state.is_cmp_rewritten
 	println('rewrite_cmp OK')
 	arena.free()
 }

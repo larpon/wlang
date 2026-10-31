@@ -189,7 +189,7 @@ fn test_chunk_state_of_not_true() {
 	assert ch.code.slice_view(offset + 1, offset + 2) == [u8(bytecode.OpCode.not)]
 	assert ch.code.slice_view(offset + 2, offset + 3) == [u8(bytecode.OpCode.pop)]
 	assert ch.code.slice_view(offset + 3, offset + 4) == [u8(bytecode.OpCode.return)]
-	assert ch.constants.len == const_offset + 0
+	assert ch.constants.len == const_offset
 
 	cpres.run()
 

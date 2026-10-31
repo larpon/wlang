@@ -1,0 +1,5 @@
+unusedimportmod.w:1:1: error: unused import "os"
+$import os
+~~~~~~~
+details:
+the module is imported by `$import '../test_modules/unusedimportmod'` at error_module_unused_import.w:1:1

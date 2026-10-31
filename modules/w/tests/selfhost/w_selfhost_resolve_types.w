@@ -27,14 +27,16 @@ r := a == b'
 	pr.parse()
 
 	ct.finalize(code_ast,
-		stages: int(cat.FinalizeStage.prepare) | int(cat.FinalizeStage.comptime) | int(cat.FinalizeStage.resolve_types)
+		stages: int(cat.FinalizeStage.prepare) | int(cat.FinalizeStage.resolve_types) | int(cat.FinalizeStage.checker)
 	)
 
-	ta := fs.find_var('a', 'global.main')
-	assert ta > 0
-	assert ts.kind_of(ta) == .struct_type || ts.kind_of(ts.unwrap_alias(ta)) == .deferred || ts.bare_ident(ta) == 'Pt'
 	for _, sid in code_ast.body {
 		st := code_ast.stmt(sid)
+		if st.kind == .decl && st.data.decl.ident == 'a' {
+			ta := code_ast.expr_type(st.data.decl.value)
+			assert ta > 0
+			assert ts.kind_of(ta) == .struct_type && ts.bare_ident(ta) == 'Pt'
+		}
 		if st.kind == .decl && st.data.decl.ident == 'r' {
 			ve := code_ast.expr(st.data.decl.value)
 			assert ve.kind == .call
@@ -44,7 +46,7 @@ r := a == b'
 			assert callee.data.ident.value == 'eq_Pt'
 		}
 	}
-	assert ct.rewrite_state.cmp_rewritten
+	assert ct.rewrite_state.is_cmp_rewritten
 	println('resolve_types OK')
 	arena.free()
 }

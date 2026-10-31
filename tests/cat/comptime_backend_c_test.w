@@ -102,7 +102,7 @@ fn test_comptime_backends_agree() {
 
 fn test_comptime_run_rejects_non_value_results() {
 	sources := #{
-		'struct Node {\n\tvalue int\n\tnext  &Node\n}\n\nfn make() Node {\n\treturn Node{}\n}\n\nx :: \$run make()\n\nfn main() {\n\tprintln(x.value)\n}\n': 'field "Node.next": (comptime_exec.w:'
+		'struct Node {\n\tvalue int\n\tnext  &Node\n}\n\nfn make() Node {\n\treturn Node{}\n}\n\nx :: \$run make()\n\nfn main() {\n\tprintln(x.value)\n}\n': 'field "Node.next": (run.w:'
 		'struct Row {\n\tcells [2][]int\n}\n\nfn make() Row {\n\treturn Row{}\n}\n\nx :: \$run make()\n\nfn main() {\n\tprintln(x.cells.len)\n}\n': '"[]int" is not a primitive, `string`, struct or fixed-size array'
 	}
 	for source, reason in sources {

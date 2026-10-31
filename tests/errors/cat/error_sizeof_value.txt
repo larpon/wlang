@@ -1,0 +1,4 @@
+error_sizeof_value.w:3:11: error: `$sizeof` expects a type, e.g. `$sizeof(int)`; the size of a value is `$typeof(x).size`
+  x := 1
+  println($sizeof(x))
+           ~~~~~~

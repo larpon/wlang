@@ -20,23 +20,43 @@ struct TypeCheck {
 
 // type_desc returns `id` as W source.
 fn type_desc(ts &types.Types, id types.TypeId) string {
+	return type_desc_at(ts, id, false)
+}
+
+// type_desc_at is `type_desc` that describes a declared type as `tref(...)` if `is_nested`.
+fn type_desc_at(ts &types.Types, id types.TypeId, is_nested bool) string {
 	rec := ts.get(id)
+	if is_nested {
+		refs := '&'.repeat(rec.refs, context.temp_allocator)
+		match rec.kind {
+			.struct_type, .union_type {
+				return '${refs}tref(${rec.data.st.scope_id}.${rec.data.st.ident})'@temp
+			}
+			.enum_type {
+				return '${refs}tref(${rec.data.en.scope_id}.${rec.data.en.ident})'@temp
+			}
+			.alias_type {
+				return '${refs}tref(${rec.data.al.scope_id}.${rec.data.al.ident})'@temp
+			}
+			else {}
+		}
+	}
 	refs := ''
 	for _ in 0..rec.refs {
 		refs = '${refs}&'@temp
 	}
 	if rec.kind == .alias_type {
-		return '${refs}alias ${rec.data.al.ident} = ${type_desc(ts, rec.data.al.value_type)}'@temp
+		return '${refs}alias ${rec.data.al.ident} = ${type_desc_at(ts, rec.data.al.value_type, true)}'@temp
 	}
 	if rec.kind == .tref || rec.kind == .deferred {
 		kind := if rec.kind == .tref { 'tref' } else { 'deferred' }
-		return '${refs}${kind}(${rec.data.named.scope_id}.${rec.data.named.ident})'@temp
+		return '${refs}${kind}(${rec.data.type_name.scope_id}.${rec.data.type_name.ident})'@temp
 	}
 	if rec.kind == .struct_type || rec.kind == .union_type {
 		keyword := if rec.kind == .struct_type { 'struct' } else { 'union' }
 		fields := ''
 		for _, f in rec.data.st.fields {
-			fields = '${fields} ${f.ident} ${type_desc(ts, f.tid)}'@temp
+			fields = '${fields} ${f.ident} ${type_desc_at(ts, f.tid, true)}'@temp
 		}
 		return '${refs}${keyword} ${rec.data.st.scope_id}.${rec.data.st.ident} {${fields} }'@temp
 	}
@@ -45,12 +65,12 @@ fn type_desc(ts &types.Types, id types.TypeId) string {
 		for i, p in rec.data.fnt.params {
 			sep := if i > 0 { ', ' } else { '' }
 			name := if p.ident != '' { '${p.ident} '@temp } else { '' }
-			params = '${params}${sep}${name}${type_desc(ts, p.tid)}'@temp
+			params = '${params}${sep}${name}${type_desc_at(ts, p.tid, true)}'@temp
 		}
 		if rec.data.fnt.return_type == types.c_tid_nothing || ts.is_void(rec.data.fnt.return_type) {
 			return '${refs}fn (${params})'@temp
 		}
-		return '${refs}fn (${params}) ${type_desc(ts, rec.data.fnt.return_type)}'@temp
+		return '${refs}fn (${params}) ${type_desc_at(ts, rec.data.fnt.return_type, true)}'@temp
 	}
 	return ts.ident(id)
 }

@@ -1,0 +1,6 @@
+mainfnmod.w:5:1: error: module `mainfnmod` can not define a `main` function, only the program can
+
+fn main() {}
+~~
+details:
+the module is imported by `$import '../test_modules/mainfnmod'` at error_module_defines_main.w:1:1

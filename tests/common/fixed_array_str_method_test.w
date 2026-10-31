@@ -9,7 +9,7 @@ struct Pt {
 	x int
 }
 
-struct NamedPts {
+struct LabeledPts {
 	attrs [2]Pt
 	name  string
 }
@@ -34,7 +34,7 @@ fn test_fixed_array_str_method() {
 	pts := [2]Pt{Pt{x: 7}, Pt{x: 9}}
 	println('${pts}'@temp)
 
-	h := NamedPts{
+	h := LabeledPts{
 		name: 'h'
 	}
 	h.attrs[0] = Pt{x: 1}

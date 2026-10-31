@@ -1,0 +1,4 @@
+error_poly_fn_too_many_type_args.w:6:12: error: too many type arguments for polymorphic function "id": got 2, it has 1 type parameter(s)
+fn main() {
+  println(id.<int, int>(1))
+            ~

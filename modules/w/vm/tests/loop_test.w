@@ -152,7 +152,7 @@ fn test_chunk_state_of_infinite_for_loop_with_break() {
 	assert ch.code.slice_view(offset + 17, offset + 18) == [u8(bytecode.OpCode.pop)]
 	assert ch.code.slice_view(offset + 18, offset + 19) == [u8(bytecode.OpCode.return)]
 
-	assert ch.constants.len == const_offset + 0
+	assert ch.constants.len == const_offset
 	cpres.run()
 
 	assert is_value(cpres.vm.stack_last_popped(), true) // the de-sugared `true` in `for true {`
@@ -187,7 +187,7 @@ fn test_chunk_state_of_for_loop_with_continue() {
 	assert ch.code.slice_view(offset + 17, offset + 18) == [u8(bytecode.OpCode.pop)]
 	assert ch.code.slice_view(offset + 18, offset + 19) == [u8(bytecode.OpCode.return)]
 
-	assert ch.constants.len == const_offset + 0
+	assert ch.constants.len == const_offset
 
 	// Infinite loop, so we do not run the code
 	// cpres.run()
