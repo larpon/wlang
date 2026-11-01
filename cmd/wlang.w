@@ -32,6 +32,8 @@ fn w_version_string() string {
 	return 'wlang v${version} ${res.output.trim_space()}'
 }
 
+c_sub_commands :: w_sub_commands() // TODO: currently cleaned up by OS we need a strategy for these...
+
 @[params]
 struct VMConfig {
 	dump                 bool
@@ -69,7 +71,7 @@ struct Options {
 	load             []string
 	define           []string
 	no_parallel      bool
-	paths            []string // the input and the program arguments, without a command
+	paths            []string // the input and the program arguments, without a sub command
 	interpret        bool
 	save_bc          string
 	load_bc          string
@@ -160,12 +162,12 @@ fn (o &Options) set(name string, value string) {
 	}
 }
 
-// Cli is the parsed command line of `wlang`.
-struct Cli {
-	opts    Options
-	flags   []string // the `wlang` flags as given (`W_FLAGS` first), to pass them on to another `wlang`
-	command string // `run`, `test`, `fmt`, `self`, or `''`
-	rest    []string // everything after the command (or from the first non flag on), `wlang` does not parse it
+// CLI is the parsed command line of `wlang`.
+struct CLI {
+	opts        Options
+	flags       []string // the `wlang` flags as given (`W_FLAGS` first), to pass them on to another `wlang`
+	sub_command string // `run`, `test`, `fmt`, `self`, or `''`
+	rest        []string // everything after the sub command (or from the first non flag on), `wlang` does not parse it
 }
 
 // flag_table returns `c_flags` as an array for `cli`.
@@ -177,29 +179,34 @@ fn flag_table(al mem.Allocator) []cli.Flag {
 	return out
 }
 
+fn w_sub_commands(alloc mem.Allocator) []string {
+	a := __pick_allocator(alloc, context.@allocator)
+	sub_commands := []string{@allocator: a}
+	sub_commands << 'run'
+	sub_commands << 'test'
+	sub_commands << 'fmt'
+	sub_commands << 'self'
+	return sub_commands
+}
+
 // parse_cli parses `W_FLAGS` and the command line `args` (minus executable), see `cli.parse`.
-fn parse_cli(args []string, al mem.Allocator) !Cli {
-	commands := []string{@allocator: al}
-	commands << 'run'
-	commands << 'test'
-	commands << 'fmt'
-	commands << 'self'
-	p := cli.parse(args, flag_table(al), env: 'W_FLAGS', commands: commands, program: 'wlang', allocator: al)!
-	c := Cli{
-		opts:    Options{
+fn parse_cli(args []string, al mem.Allocator) !CLI {
+	p := cli.parse(args, flag_table(al), env: 'W_FLAGS', sub_commands: c_sub_commands, program: 'wlang', allocator: al)!
+	c := CLI{
+		opts:        Options{
 			load:    []string{@allocator: al}
 			define:  []string{@allocator: al}
 			cflags:  []string{@allocator: al}
 			ldflags: []string{@allocator: al}
 		}
-		flags:   p.flags
-		command: p.command
-		rest:    p.rest
+		flags:       p.flags
+		sub_command: p.sub_command
+		rest:        p.rest
 	}
 	for _, v in p.values {
 		c.opts.set(v.name, v.value)
 	}
-	if c.command == '' {
+	if c.sub_command == '' {
 		c.opts.paths = c.rest
 	}
 	return c
@@ -218,8 +225,8 @@ fn usage(al mem.Allocator) string {
 Flags (also read from `W_FLAGS`, a repeated flag takes the last value):', flag_table(al), al)
 }
 
-// test_cmd runs `cmd/wtest` (building it first if needed) with the arguments after `test`.
-fn test_cmd(cl &Cli, al mem.Allocator) ! {
+// test_sub_command runs `cmd/wtest` (building it first if needed) with the arguments after `test`.
+fn test_sub_command(cl &CLI, al mem.Allocator) ! {
 	wlang := exe.w(allocator: al)!
 
 	root := exe.root(allocator: al) or { os.getwd(al) }
@@ -370,23 +377,23 @@ fn main() {
 		println(usage(al))
 		exit(0)
 	}
-	if cl.command == 'fmt' {
-		fmt_cmd(cl.rest, al) or {
+	if cl.sub_command == 'fmt' {
+		fmt_sub_command(cl.rest, al) or {
 			eprintln('fmt failed:\n${err.msg()}')
 			exit(1)
 		}
 		return
 	}
-	if cl.command == 'test' {
-		test_cmd(&cl, al) or {
+	if cl.sub_command == 'test' {
+		test_sub_command(&cl, al) or {
 			eprintln('test failed:\n${err.msg()}'@(al))
 			exit(1)
 		}
 		return
 	}
-	is_run := cl.command == 'run'
+	is_run := cl.sub_command == 'run'
 	self_target := '' // `wlang` that `wlang self` replaces
-	if cl.command == 'self' {
+	if cl.sub_command == 'self' {
 		if cl.rest.len > 0 || opt.output != '' || opt.interpret {
 			eprintln('`wlang self` takes no input, `-o` or `-e`. Usage: wlang [flags] self')
 			exit(exit_code_cli_usage_error)
@@ -1041,8 +1048,8 @@ fn run_repl(opt Options, al mem.Allocator) ! {
 	}
 }
 
-// fmt_cmd implements `wlang fmt [-w | -verify] <file.w | dir | . | ..> ...`.
-fn fmt_cmd(args []string, al mem.Allocator) ! {
+// fmt_sub_command implements `wlang fmt [-w | -verify] <file.w | dir | . | ..> ...`.
+fn fmt_sub_command(args []string, al mem.Allocator) ! {
 	// NOTE: port: V's `write`, a W local can not shadow the builtin `write` fn
 	in_place := false
 	is_verify := false // exit(1) if input(s) is not formatted

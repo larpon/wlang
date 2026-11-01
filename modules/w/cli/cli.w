@@ -22,18 +22,18 @@ pub struct Value {
 }
 
 pub struct Parsed {
-	values  []Value
-	flags   []string
-	command string
-	rest    []string
+	values      []Value
+	flags       []string
+	sub_command string
+	rest        []string
 }
 
 @[params]
 pub struct ParseConfig {
-	env       string
-	commands  []string
-	program   string
-	allocator mem.Allocator
+	env          string
+	sub_commands []string
+	program      string
+	allocator    mem.Allocator
 }
 
 // find returns the `Flag` `arg` of `flags`, or `none`.
@@ -73,8 +73,8 @@ pub fn parse(args []string, flags []Flag, config ParseConfig) !Parsed {
 		arg := all[i]
 		if arg.len < 2 || arg[0] != `-` {
 			first := i
-			if arg in config.commands {
-				p.command = arg
+			if arg in config.sub_commands {
+				p.sub_command = arg
 				first = i + 1
 			}
 			for j := first; j < all.len; j++ {
