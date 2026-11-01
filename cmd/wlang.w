@@ -225,8 +225,8 @@ fn usage(al mem.Allocator) string {
 Flags (also read from `W_FLAGS`, a repeated flag takes the last value):', flag_table(al), al)
 }
 
-// test_sub_command runs `cmd/wtest` (building it first if needed) with the arguments after `test`.
-fn test_sub_command(cl &CLI, al mem.Allocator) ! {
+// run_test_sub_command runs `cmd/wtest` (building it first if needed) with the arguments after `test`.
+fn run_test_sub_command(cl &CLI, al mem.Allocator) ! {
 	wlang := exe.w(allocator: al)!
 
 	root := exe.root(allocator: al) or { os.getwd(al) }
@@ -377,14 +377,14 @@ fn main() {
 		exit(0)
 	}
 	if cl.sub_command == 'fmt' {
-		fmt_sub_command(cl.rest, al) or {
+		run_fmt_sub_command(cl.rest, al) or {
 			eprintln('fmt failed:\n${err.msg()}')
 			exit(1)
 		}
 		return
 	}
 	if cl.sub_command == 'test' {
-		test_sub_command(&cl, al) or {
+		run_test_sub_command(&cl, al) or {
 			eprintln('test failed:\n${err.msg()}'@(al))
 			exit(1)
 		}
@@ -1047,8 +1047,8 @@ fn run_repl(opt Options, al mem.Allocator) ! {
 	}
 }
 
-// fmt_sub_command implements `wlang fmt [-w | -verify] <file.w | dir | . | ..> ...`.
-fn fmt_sub_command(args []string, al mem.Allocator) ! {
+// run_fmt_sub_command runs `wlang fmt [-w | -verify] <file.w | dir | . | ..> ...`.
+fn run_fmt_sub_command(args []string, al mem.Allocator) ! {
 	in_place := false
 	is_verify := false // exit(1) if input(s) is not formatted
 	paths := []string{@allocator: al}
