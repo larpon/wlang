@@ -665,11 +665,7 @@ fn (g &Gen) gen_fixed_array_init(e &ast.Expr) string {
 	name := g.fixed_array_name(fa)
 	fa_rec := g.types_reg.get(fa)
 	n := if fa_rec.data.fa.len < 0 { 0 } else { fa_rec.data.fa.len }
-	fill := if e.data.array_ini.init_id != ast.c_nothing {
-		g.gen_expr(e.data.array_ini.init_id)
-	} else {
-		g.gen_type_default(fa_rec.data.fa.value_type)
-	}
+	fill := if e.data.array_ini.init_id != ast.c_nothing { g.gen_expr(e.data.array_ini.init_id) } else { '' }
 	if n == 0 {
 		return '((${name}){0})'@(al)
 	}
@@ -680,8 +676,10 @@ fn (g &Gen) gen_fixed_array_init(e &ast.Expr) string {
 		}
 		if i < e.data.array_ini.exprs.len {
 			elems.write_string(g.gen_expr(e.data.array_ini.exprs[i]))
-		} else {
+		} else if e.data.array_ini.init_id != ast.c_nothing {
 			elems.write_string(fill)
+		} else {
+			panic('(${@code.file}:${@code.line}) fixed array init with ${e.data.array_ini.exprs.len} of ${n} elements should have been filled by the CAT')
 		}
 	}
 	return '((${name}){ .data = { ${elems.clone(al)} } })'@(al)

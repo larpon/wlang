@@ -127,6 +127,7 @@ fn (c &Cat) defer_block_label(sid ast.StmtId, is_fn_body bool, is_loop_body bool
 				} else {
 					c.defer_scopes[int(c.defer_scopes.len) - 1].defers << child.data.defer.stmt_body
 				}
+				a.set_stmt(child_sid, ast.Stmt{kind: .semicolon, pos: child.pos}) // body runs at scope exit
 				continue
 			}
 			.return_stmt {

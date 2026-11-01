@@ -466,6 +466,8 @@ fn (c &Cat) instantiate_fn_or_method(sym Sym, env &PolyEnv, pos w.Pos, mangle_me
 	st := a.stmt(sid)
 	fn_id := st.data.decl.value
 	fn_data := a.fn_data(a.expr(fn_id))
+	a.delete_stmt(fn_data.modify_body) // `$modify` of template was run for this instance - it is not needed anymore
+	fn_data.modify_body = ast.c_nothing
 	name := c.poly_mangle(fn_data.value, env)
 	if !fn_data.is_method || mangle_method_name {
 		// types with equal names from different modules mangle alike

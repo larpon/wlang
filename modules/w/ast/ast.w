@@ -284,6 +284,42 @@ pub fn (a &Ast) set_stmt(id StmtId, s Stmt) {
 	a.stmts[id] = s
 }
 
+// move_expr moves expression `from` to `to` (`from` is replaced with a `nil` literal).
+pub fn (a &Ast) move_expr(from ExprId, to ExprId) {
+	a.set_expr(to, a.expr(from))
+	a.set_nil(from)
+}
+
+// move_comptime_if_value moves value `from` of taken branch to compile time `$if` expression `to` + deletes the `if`.
+pub fn (a &Ast) move_comptime_if_value(from ExprId, to ExprId) {
+	if_id := a.expr(to).data.ct.left
+	a.move_expr(from, to)
+	a.delete_expr(if_id)
+}
+
+// delete_comptime_if deletes all of compile time `if` expression `id` *except* branch `taken`.
+pub fn (a &Ast) delete_comptime_if(id ExprId, taken StmtId) {
+	if_data := a.expr(id).data.if
+	a.delete_expr(if_data.cond)
+	if if_data.body != taken {
+		a.delete_stmt(if_data.body)
+	}
+	for _, elseif in if_data.elseif {
+		a.delete_expr(elseif.cond)
+		if elseif.body != taken {
+			a.delete_stmt(elseif.body)
+		}
+	}
+	if if_data.else_id != taken {
+		a.delete_stmt(if_data.else_id)
+	}
+}
+
+// set_nil replaces expression `id` with a `nil` literal.
+pub fn (a &Ast) set_nil(id ExprId) {
+	a.set_expr(id, Expr{kind: .nil_lit, pos: a.expr(id).pos})
+}
+
 pub enum MarkKind {
 	deleted
 	context_init_end // NOTE: NO-OP used to mark the end of the implicit `context`, used for easier testing of byte code

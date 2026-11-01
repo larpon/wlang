@@ -909,6 +909,7 @@ fn (c &Cat) rewrite_in(id ast.ExprId, e ast.Expr) {
 		if result == ast.c_nothing {
 			result = c.make_bool(false, pos)
 		}
+		a.set_nil(infix.right) // elements are compared one by one
 	} else {
 		c.rewrite_expr(infix.right)
 		if c.ts.kind_of(right_type) == .map_type {
@@ -1684,6 +1685,11 @@ fn (c &Cat) rewrite_array_init(id ast.ExprId, e ast.Expr) {
 	tid := c.type_of(id)
 	if init_data.is_fixed {
 		fixed_data := c.ts.get(c.type_of_unaliased(tid)).data.fa
+		if init_data.len_id != ast.c_nothing && a.expr_kind(init_data.len_id) != .basic_lit {
+			// fixed-array length is a constant of the type
+			a.delete_expr(init_data.len_id)
+			a.set_expr(init_data.len_id, a.expr(c.make_int(fixed_data.len, .int, pos)))
+		}
 		if init_data.init_id == ast.c_nothing && int(init_data.exprs.len) < fixed_data.len {
 			exprs := []ast.ExprId{cap: fixed_data.len, @allocator: a.allocator}
 			for _, elem_id in init_data.exprs {

@@ -454,6 +454,7 @@ fn (c &Cat) check_infix(id ast.ExprId, e ast.Expr, expected_type types.TypeId) t
 					data: ast.ExprData{prefix: ast.PrefixData{operator: op_token(.not, '!', e.pos), right: chain}}
 				}, 0)
 			}
+			a.set_nil(infix.right) // elements are compared one by one
 			a.set_expr(id, a.expr(chain))
 			return c.check_expr_kind(id, expected_type)
 		}

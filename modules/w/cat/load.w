@@ -172,9 +172,12 @@ fn (c &Cat) expand_top(unit &Unit, scope_id string, stmts []ast.StmtId, out []as
 							out << sid
 							continue
 						}
-						if body := c.comptime_if_branch(unit, scope_id, a.stmt(comptime_data.stmt_body).data.es.expr) {
-							inner := a.stmt(body).data.block.body.clone(c.allocator)
-							c.move_decls_to_scope(a, inner, a.stmt(body).data.block.scope_id, scope_id)
+						if_id := a.stmt(comptime_data.stmt_body).data.es.expr
+						taken := c.comptime_if_branch(unit, scope_id, if_id) or { ast.c_nothing }
+						a.delete_comptime_if(if_id, taken)
+						if taken != ast.c_nothing {
+							inner := a.stmt(taken).data.block.body.clone(c.allocator)
+							c.move_decls_to_scope(a, inner, a.stmt(taken).data.block.scope_id, scope_id)
 							for _, inner_sid in inner {
 								unit.comptime_if_stmts[int(inner_sid)] = true
 							}
@@ -196,6 +199,7 @@ fn (c &Cat) expand_top(unit &Unit, scope_id string, stmts []ast.StmtId, out []as
 							continue
 						}
 						c.comptime_print(unit, scope_id, comptime_data.ct_ident, a.stmt(comptime_data.stmt_body).data.es.expr, st.pos)
+						a.delete_stmt(comptime_data.stmt_body)
 					}
 					else {
 						out << sid
@@ -430,7 +434,7 @@ fn (c &Cat) inline_comptime_if_fn(unit &Unit, scope_id string, sid ast.StmtId) {
 	if fn_id == ast.c_nothing || a.expr_kind(fn_id) != .fn_expr || !a.fn_data(a.expr(fn_id)).is_anonymous {
 		return
 	}
-	a.set_expr(decl.value, a.expr(fn_id))
+	a.move_comptime_if_value(fn_id, decl.value)
 	fn_data := a.fn_data(a.expr(decl.value))
 	fn_data.value = decl.ident
 	fn_data.is_anonymous = false

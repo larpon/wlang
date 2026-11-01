@@ -139,7 +139,7 @@ fn (c &Cat) check_typeof_expr(id ast.ExprId, e ast.Expr) types.TypeId {
 	source := c.typeinfo_source(tid, false)
 	literal_id := c.parse_expr_source(source, e.pos) or { return 0 }
 	a := c.fn_ctx.unit.code_ast
-	a.set_expr(id, a.expr(literal_id))
+	a.move_expr(literal_id, id)
 	return c.check_expr_kind(id, 0)
 }
 
@@ -477,7 +477,7 @@ fn (c &Cat) rewrite_for_item_member(id ast.ExprId, item ComptimeForItem, name st
 			source := c.typeinfo_source(item.tid, false)
 			c.typeinfo_self = 0
 			literal_id := c.parse_expr_source('&${source}'@(c.allocator), pos) or { return 0 }
-			a.set_expr(id, a.expr(literal_id))
+			a.move_expr(literal_id, id)
 			return c.check_expr_kind(id, 0)
 		}
 		'attributes' {
@@ -486,15 +486,16 @@ fn (c &Cat) rewrite_for_item_member(id ast.ExprId, item ComptimeForItem, name st
 				items = "${items}'${escape_raw(attr, c.allocator)}', "@(c.allocator)
 			}
 			string_tid := c.ts.tid_string()
-			literal_id := c.make_expr(ast.Expr{
-				kind: .array_init
-				pos:  pos
-				data: ast.ExprData{array_ini: ast.ArrayInitData{tid: string_tid}}
-			}, c.ts.add_array(string_tid))
-			if items != '' {
-				literal_id = c.parse_expr_source('[${items}]'@(c.allocator), pos) or { return 0 }
+			literal_id := if items != '' {
+				c.parse_expr_source('[${items}]'@(c.allocator), pos) or { return 0 }
+			} else {
+				c.make_expr(ast.Expr{
+					kind: .array_init
+					pos:  pos
+					data: ast.ExprData{array_ini: ast.ArrayInitData{tid: string_tid}}
+				}, c.ts.add_array(string_tid))
 			}
-			a.set_expr(id, a.expr(literal_id))
+			a.move_expr(literal_id, id)
 			return c.check_expr_kind(id, 0)
 		}
 		else {}
@@ -583,7 +584,7 @@ fn (c &Cat) comptime_for(sid ast.StmtId, st ast.Stmt) {
 	for _, item in items {
 		body_copy := a.copy_stmt(for_data.stmt_body)
 		if a.stmt_kind(body_copy) == .block {
-			// all unrolled bodies get own scopes so their locals do not collide
+			// all unrolled bodies get own scopes so locals do not collide
 			a.stmt_ref(body_copy).data.block.is_scoped = true
 			body_scope := a.stmt(body_copy).data.block.scope_id
 			c.rescope_stmt(a, body_copy, Rescope{
@@ -601,6 +602,8 @@ fn (c &Cat) comptime_for(sid ast.StmtId, st ast.Stmt) {
 		pos:  st.pos
 		data: ast.StmtData{block: ast.BlockData{body: body, is_scoped: false, scope_id: c.cur_scope()}}
 	})
+
+	a.delete_stmt(st.data.ct.stmt_body) // unrolled bodies are copies
 }
 
 // type_field_attrs returns attribute strings of all fields of struct `struct_tid`.

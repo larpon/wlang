@@ -1268,10 +1268,11 @@ fn (c &Cat) check_array_init(id ast.ExprId, e ast.Expr, expected_type types.Type
 	expected_unaliased := c.type_of_unaliased(expected_type)
 	if !init.is_fixed && init.tid <= 0 && expected_unaliased > 0 && c.type_ref_count(expected_unaliased) == 0
 		&& c.ts.kind_of(expected_unaliased) == .fixed_array {
-		init_expr := a.expr_ref(id)
-		init_expr.data.array_ini.is_fixed = true
-		init_expr.data.array_ini.tid = expected_unaliased
-		init = a.expr(id).data.array_ini
+		fixed_init := a.expr(id)
+		fixed_init.data.array_ini.is_fixed = true
+		fixed_init.data.array_ini.tid = expected_unaliased
+		a.set_expr(id, fixed_init)
+		init = fixed_init.data.array_ini
 	}
 	if init.is_fixed {
 		fixed_type := c.type_resolve_in(init.tid, unit.scope_id, e.pos, 'type', ' in fixed size array initializer')
@@ -1476,13 +1477,13 @@ fn (c &Cat) resolve_comptime_expr(id ast.ExprId, e ast.Expr, expected_type types
 			return c.to_concrete_type(comptime.left, expr_type)
 		}
 		.if {
-			body := c.comptime_if_branch(unit, unit.scope_id, comptime.left) or { return 0 }
-			body = c.comptime_taken_block(unit, body)
+			taken := c.comptime_if_branch(unit, unit.scope_id, comptime.left) or { return 0 }
+			body := c.comptime_taken_block(unit, taken)
 			body_stmt := a.stmt(body)
 			if body_stmt.kind == .block && body_stmt.data.block.body.len == 1
 				&& a.stmt_kind(body_stmt.data.block.body[0]) == .expr_stmt {
 				value_id := a.stmt(body_stmt.data.block.body[0]).data.es.expr
-				a.set_expr(id, a.expr(value_id))
+				a.move_comptime_if_value(value_id, id)
 				return c.check_expr_kind(id, expected_type)
 			}
 			if body_stmt.kind == .block && body_stmt.data.block.body.len == 1 {
@@ -1490,7 +1491,7 @@ fn (c &Cat) resolve_comptime_expr(id ast.ExprId, e ast.Expr, expected_type types
 				only := a.stmt(body_stmt.data.block.body[0])
 				if only.kind == .decl && only.data.decl.value != ast.c_nothing && a.expr_kind(only.data.decl.value) == .fn_expr
 					&& a.fn_data(a.expr(only.data.decl.value)).is_anonymous {
-					a.set_expr(id, a.expr(only.data.decl.value))
+					a.move_comptime_if_value(only.data.decl.value, id)
 					return c.check_expr_kind(id, expected_type)
 				}
 			}
@@ -1504,6 +1505,7 @@ fn (c &Cat) resolve_comptime_expr(id ast.ExprId, e ast.Expr, expected_type types
 				}
 			}
 			// a branch with statements becomes a plain `if true { ... }` value
+			a.delete_comptime_if(comptime.left, taken)
 			a.set_expr(id, ast.Expr{
 				kind: .if_expr
 				pos:  e.pos

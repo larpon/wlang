@@ -309,7 +309,7 @@ fn (c &Cat) run_exec(run Run) {
 			value: c.run_literal_source(&literal_fmt, a, lit, run_unit.scope_id)
 		}
 	}
-	a.set_expr(run.expr, a.expr(lit))
+	a.move_expr(lit, run.expr)
 	c.set_type(run.expr, tid)
 	// program uses the value instead of code computing it
 	c.use_edges.delete(run.key)
@@ -369,7 +369,7 @@ fn (c &Cat) run_reuse(run Run, tid types.TypeId, value string, pos w.Pos) {
 		return
 	}
 	a := run.unit.code_ast
-	a.set_expr(run.expr, a.expr(lit))
+	a.move_expr(lit, run.expr)
 	c.check_expr(run.expr, tid)
 	c.use_edges.delete(run.key)
 	c.fn_ctx.pre_stmts = []ast.StmtId{@allocator: a.allocator}

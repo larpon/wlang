@@ -83,6 +83,7 @@ fn (c &Cat) prune_unit(unit &Unit, live #[string]bool) {
 		if st.kind == .decl && st.data.decl.value != ast.c_nothing && a.expr_kind(st.data.decl.value) == .comptime_expr {
 			comptime_ident := a.expr(st.data.decl.value).data.ct.ct_ident
 			if comptime_ident == .system_library || comptime_ident == .library {
+				a.delete_stmt(sid)
 				continue
 			}
 		}
@@ -103,11 +104,10 @@ fn (c &Cat) prune_unit(unit &Unit, live #[string]bool) {
 				// method lookups must not find it either
 				c.facts.remove_unused_method(key, decl_fn.value)
 			}
+		}
+		if a.stmt_kind(sid) == .decl {
 			// NOTE: all fn nodes in the tree are emitted
-			a.set_expr(decl.value, ast.Expr{
-				kind: .mark
-				data: ast.ExprData{mark: ast.MarkData{mark_kind: .deleted}}
-			})
+			a.delete_expr(decl.value)
 		}
 	}
 	if unit.is_program {
@@ -120,10 +120,11 @@ fn (c &Cat) prune_unit(unit &Unit, live #[string]bool) {
 
 	for i := 1; i < int(a.exprs.len); i++ {
 		if a.expr_kind(ast.ExprId(i)) == .fn_expr && !unit.rewritten_exprs.get(ast.ExprId(i)) {
-			a.exprs[i] = ast.Expr{
+			// NOTE: only the fn node, a fn in a field default is a template
+			a.set_expr(ast.ExprId(i), ast.Expr{
 				kind: .mark
 				data: ast.ExprData{mark: ast.MarkData{mark_kind: .deleted}}
-			}
+			})
 		}
 	}
 }

@@ -468,10 +468,13 @@ fn (c &Cat) resolve_comptime_stmt(sid ast.StmtId, st ast.Stmt) {
 	comptime_data := st.data.ct
 	match comptime_data.ct_ident {
 		.if {
-			taken := c.comptime_if_branch(unit, comptime_data.scope_id, a.stmt(comptime_data.stmt_body).data.es.expr) or {
+			if_id := a.stmt(comptime_data.stmt_body).data.es.expr
+			taken := c.comptime_if_branch(unit, comptime_data.scope_id, if_id) or {
 				a.set_stmt(sid, ast.Stmt{kind: .semicolon, pos: st.pos})
+				a.delete_comptime_if(if_id, ast.c_nothing)
 				return
 			}
+			a.delete_comptime_if(if_id, taken)
 			taken_st := a.stmt(taken)
 			if taken_st.kind == .block {
 				taken_st.data.block.is_scoped = false
@@ -499,6 +502,7 @@ fn (c &Cat) resolve_comptime_stmt(sid ast.StmtId, st ast.Stmt) {
 		}
 		.println, .print, .eprintln, .eprint, .error {
 			c.comptime_print(unit, comptime_data.scope_id, comptime_data.ct_ident, a.stmt(comptime_data.stmt_body).data.es.expr, st.pos)
+			a.delete_stmt(comptime_data.stmt_body)
 			a.set_stmt(sid, ast.Stmt{kind: .semicolon, pos: st.pos})
 		}
 		.for {
