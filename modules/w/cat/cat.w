@@ -118,7 +118,9 @@ pub struct Cat {
 	overflow_pos          w.Pos // error position for constants that do not fit, e.g. a cast, if set
 	typeinfo_self         types.TypeId // struct of the field `TypeInfo` being made, references to it get no `elem`
 	comptime_block_locals #[string]ast.ExprId // values of locals of a `$if` branch run at compile time
-	run_array_lens        []RunArrayLen // fixed-size array types whose length is a `$run` constant
+	delayed_decls         []DelayedDecl
+	declaring_decls       []DelayedDecl
+	running_const_keys    #[string]bool
 	checking_keys         #[string]bool // keys of declarations being checked
 	rewrite_later         []Sym // checked declarations to rewrite after their checking ends
 	unknown_type_suffix   string // appended to `unknown type` errors, e.g. ` for \`x\``
@@ -181,6 +183,7 @@ pub struct Cat {
 	rewrite_state         RewriteState
 	has_errors            bool
 	is_values_declared    bool // all units went through `declare_values`, so `$foreign` libraries are known
+	is_decl_delayed       bool // a type of the declaration being declared needs a `$run` constant
 }
 
 // make returns a CAT made with `config`.
@@ -217,7 +220,9 @@ pub fn make(config CatConfig) Cat {
 		single_letter_types:   []SingleLetterType{@allocator: allocator}
 		typing_pos:            #[string]w.Pos{@allocator: allocator}
 		file_imports:          []FileImport{@allocator: allocator}
-		run_array_lens:        []RunArrayLen{@allocator: allocator}
+		delayed_decls:         []DelayedDecl{@allocator: allocator}
+		declaring_decls:       []DelayedDecl{@allocator: allocator}
+		running_const_keys:    #[string]bool{@allocator: allocator}
 		checking_keys:         #[string]bool{@allocator: allocator}
 		rewrite_later:         []Sym{@allocator: allocator}
 		module_files:          #[string]string{@allocator: allocator}

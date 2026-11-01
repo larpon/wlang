@@ -360,8 +360,16 @@ fn (c &Cat) check_ident(id ast.ExprId, e ast.Expr) types.TypeId {
 		c.fn_ctx.unit.code_ast.set_expr(id, c.comptime_literal(ComptimeValue{kind: .int, int_value: poly_value}, e.pos))
 		return c.ts.add_primitive(.untyped_int)
 	}
-	if sym := c.lookup_top(c.unit_of_scope(e.data.ident.scope_id), name) {
+	unit := c.unit_of_scope(e.data.ident.scope_id)
+	if sym := c.lookup_top(unit, name) {
 		return c.sym_value_type(sym, e.pos)
+	}
+	if c.is_declaring_ident(unit, name) {
+		c.error('dependency cycle: type of `${name}` is dependent on a `\$run` constant that also depends on `${name}`'@error, e.pos)
+		return 0
+	}
+	if c.declare_delayed_ident(unit, name) {
+		return c.check_ident(id, e)
 	}
 	if c.facts.is_module_ident(name, e.data.ident.scope_id) {
 		c.error('module `${name}` can not be used as a value'@error, e.pos)

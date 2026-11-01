@@ -50,28 +50,14 @@ fn (c &Cat) type_resolve(tid types.TypeId, scope_id string, pos w.Pos) types.Typ
 			length := rec.data.fa.len
 			if length < 0 && rec.data.fa.len_expr != 0 {
 				unit := c.unit_of_scope(scope_id)
-				if c.is_array_len_from_run(unit, scope_id, ast.ExprId(rec.data.fa.len_expr)) {
-					// length is known after `$run` runs, before code is checked
-					deferred := c.ts.add(types.TypeRec{
-						kind: .fixed_array
-						refs: rec.refs
-						data: types.TypeData{
-							fa: types.FixedArrayData{
-								value_type: inner
-								len:        -1
-								len_expr:   rec.data.fa.len_expr
-							}
-						}
-					})
-					c.run_array_lens << RunArrayLen{
-						tid:      deferred
-						unit:     unit
-						scope_id: scope_id
-						pos:      pos
-					}
-					return deferred
-				}
 				len_value := c.make_comptime_value_eval(unit, scope_id, rec.data.fa.len_expr, false) or {
+					if c.is_decl_delayed {
+						return tid
+					}
+					if c.has_errors && c.has_run_const(unit, scope_id, ast.ExprId(rec.data.fa.len_expr)) {
+						// `$run` of length failed with an error
+						return 0
+					}
 					c.error_details('fixed-size array length is not a compile time constant'@error, pos, 'a length has to be a literal, a `::` constant, arithmetic of constants, or the `.len` of a constant')
 					return 0
 				}

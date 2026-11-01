@@ -186,6 +186,88 @@ fn (c &Cat) declare_all() {
 		c.declare_values(unit)
 	}
 	c.is_values_declared = true
+	c.declare_delayed()
+}
+
+// DelayedDecl is a declaration depending on a `$run` constant.
+struct DelayedDecl {
+	unit &Unit = nil
+	sid  ast.StmtId
+}
+
+fn (c &Cat) declare_delayed() {
+	if c.delayed_decls.len == 0 {
+		return
+	}
+	values := []DelayedDecl{@allocator: c.allocator}
+	types_decls := []DelayedDecl{@allocator: c.allocator}
+	for _, decl in c.delayed_decls {
+		if decl.unit.code_ast.stmt_kind(decl.sid) == .decl {
+			values << decl
+		} else {
+			types_decls << decl
+		}
+	}
+	c.delayed_decls = values
+	for _, decl in types_decls {
+		c.resolve_type_decl(decl.unit, decl.sid)
+	}
+	c.refreshed_upto = 0
+	c.refresh_ref_copies()
+	for c.delayed_decls.len > 0 {
+		c.declare_delayed_value(0)
+	}
+}
+
+// declare_delayed_value declares delayed fn or global `index` of `delayed_decls`.
+fn (c &Cat) declare_delayed_value(index int) {
+	decl := c.delayed_decls[index]
+	c.delayed_decls.delete(index)
+	c.declaring_decls << decl
+	c.declare_value(decl.unit, decl.sid)
+	c.declaring_decls.pop()
+}
+
+fn (c &Cat) is_declaring_ident(unit &Unit, name string) bool {
+	for _, decl in c.declaring_decls {
+		if c.is_delayed_ident(decl, unit, name) {
+			return true
+		}
+	}
+	return false
+}
+
+fn (c &Cat) declare_delayed_ident(unit &Unit, name string) bool {
+	for i, decl in c.delayed_decls {
+		if c.is_delayed_ident(decl, unit, name) {
+			c.declare_delayed_value(i)
+			return true
+		}
+	}
+	return false
+}
+
+// is_delayed_ident returns `true` if delayed declaration `decl` declares `name` of `unit`.
+fn (c &Cat) is_delayed_ident(decl DelayedDecl, unit &Unit, name string) bool {
+	decl_data := decl.unit.code_ast.stmt(decl.sid).data.decl
+	if decl_data.ident != name {
+		return false
+	}
+	decl_unit := c.unit_for_decl(decl.unit, decl_data.scope_id)
+	return decl_unit == unit || decl_unit == c.builtin
+}
+
+// is_delayed returns `true` and delays declaration `sid` of `unit`.
+fn (c &Cat) is_delayed(unit &Unit, sid ast.StmtId) bool {
+	if !c.is_decl_delayed {
+		return false
+	}
+	c.is_decl_delayed = false
+	c.delayed_decls << DelayedDecl{
+		unit: unit
+		sid:  sid
+	}
+	return true
 }
 
 // declare_types registers the struct, union, enum and alias declarations of `unit`.
@@ -292,120 +374,140 @@ fn (c &Cat) insert_object(scope_id string, obj facts.ObjectRec) {
 }
 
 fn (c &Cat) resolve_type_decls(unit &Unit) {
+	for _, sid in unit.code_ast.body {
+		c.resolve_type_decl(unit, sid)
+	}
+}
+
+// resolve_type_decl resolves the types used by struct, union, enum or alias declaration `sid`.
+fn (c &Cat) resolve_type_decl(unit &Unit, sid ast.StmtId) {
 	a := unit.code_ast
-	for _, sid in a.body {
-		st := a.stmt(sid)
-		match st.kind {
-			.struct_decl {
-				struct_data := a.struct_decl_data(st)
-				if struct_data.poly_params.len > 0 {
-					continue
+	st := a.stmt(sid)
+	c.is_decl_delayed = false
+	match st.kind {
+		.struct_decl {
+			struct_data := a.struct_decl_data(st)
+			if struct_data.poly_params.len > 0 {
+				return
+			}
+			decl_unit := c.unit_for_decl(unit, struct_data.scope_id)
+			tid := decl_unit.syms[struct_data.ident].tid
+			fields := []types.TypeField{cap: int(struct_data.struct_fields.len), @allocator: c.ts.allocator}
+			for i, field in struct_data.struct_fields {
+				field_tid := c.type_resolve_in(field.tid, struct_data.scope_id, field.pos, 'type', ' for field `${field.ident}`'@(c.allocator))
+				struct_data.struct_fields[i].tid = field_tid
+				fields << types.TypeField{
+					ident:        field.ident
+					tid:          field_tid
+					default_expr: field.default_id
 				}
-				decl_unit := c.unit_for_decl(unit, struct_data.scope_id)
-				tid := decl_unit.syms[struct_data.ident].tid
-				fields := []types.TypeField{cap: int(struct_data.struct_fields.len), @allocator: c.ts.allocator}
-				for i, field in struct_data.struct_fields {
-					field_tid := c.type_resolve_in(field.tid, struct_data.scope_id, field.pos, 'type', ' for field `${field.ident}`'@(c.allocator))
-					struct_data.struct_fields[i].tid = field_tid
-					fields << types.TypeField{
-						ident:        field.ident
-						tid:          field_tid
-						default_expr: field.default_id
-					}
-				}
-				rec := c.ts.get(tid)
-				rec.data.st.fields = fields
-				c.ts.set(tid, rec)
 			}
-			.enum_decl {
-				enum_data := a.enum_decl_data(st)
-				decl_unit := c.unit_for_decl(unit, enum_data.scope_id)
-				c.type_resolve_enum(decl_unit.syms[enum_data.ident].tid)
+			if c.is_delayed(unit, sid) {
+				return
 			}
-			.alias_decl {
-				alias_data := st.data.alias_decl
-				decl_unit := c.unit_for_decl(unit, alias_data.scope_id)
-				c.resolve_alias(decl_unit.syms[alias_data.ident])
-			}
-			else {
-				// values are resolved by `declare_values`
-			}
+			rec := c.ts.get(tid)
+			rec.data.st.fields = fields
+			c.ts.set(tid, rec)
+		}
+		.enum_decl {
+			enum_data := a.enum_decl_data(st)
+			decl_unit := c.unit_for_decl(unit, enum_data.scope_id)
+			c.type_resolve_enum(decl_unit.syms[enum_data.ident].tid)
+			c.is_delayed(unit, sid)
+		}
+		.alias_decl {
+			alias_data := st.data.alias_decl
+			decl_unit := c.unit_for_decl(unit, alias_data.scope_id)
+			c.resolve_alias(decl_unit.syms[alias_data.ident])
+			c.is_delayed(unit, sid)
+		}
+		else {
+			// values are resolved by `declare_values`
 		}
 	}
 }
 
 // declare_values registers the fns, methods and globals of `unit`.
 fn (c &Cat) declare_values(unit &Unit) {
+	for _, sid in unit.code_ast.body {
+		if unit.code_ast.stmt_kind(sid) == .decl {
+			c.declare_value(unit, sid)
+		}
+	}
+}
+
+// declare_value registers the fn, method or global of declaration `sid`.
+fn (c &Cat) declare_value(unit &Unit, sid ast.StmtId) {
 	a := unit.code_ast
-	for _, sid in a.body {
-		st := a.stmt(sid)
-		if st.kind != .decl {
-			continue
+	st := a.stmt(sid)
+	c.is_decl_delayed = false
+	decl := st.data.decl
+	decl_unit := c.unit_for_decl(unit, decl.scope_id)
+	if decl.value != ast.c_nothing && a.expr_kind(decl.value) == .fn_expr {
+		c.declare_fn(decl_unit, sid, decl.value)
+		c.is_delayed(unit, sid)
+		return
+	}
+	key := c.facts.intern('${decl.scope_id}.${decl.ident}'@(c.facts.allocator))
+	tid := types.TypeId(0)
+	if decl.type_hint_tid > 0 {
+		tid = c.type_resolve(decl.type_hint_tid, decl.scope_id, st.pos)
+		if c.is_delayed(unit, sid) {
+			return
 		}
-		decl := st.data.decl
-		decl_unit := c.unit_for_decl(unit, decl.scope_id)
-		if decl.value != ast.c_nothing && a.expr_kind(decl.value) == .fn_expr {
-			c.declare_fn(decl_unit, sid, decl.value)
-			continue
-		}
-		key := c.facts.intern('${decl.scope_id}.${decl.ident}'@(c.facts.allocator))
-		tid := types.TypeId(0)
-		if decl.type_hint_tid > 0 {
-			tid = c.type_resolve(decl.type_hint_tid, decl.scope_id, st.pos)
-			a.stmt_ref(sid).data.decl.type_hint_tid = tid
-		}
-		if decl.value != ast.c_nothing && a.expr_kind(decl.value) == .comptime_expr {
-			comptime_data := a.expr(decl.value).data.ct
-			if comptime_data.ct_ident == .system_library || comptime_data.ct_ident == .library {
-				lib_name := c.comptime_string(decl_unit, decl.scope_id, comptime_data.left) or {
-					directive := if comptime_data.ct_ident == .library { '\$library' } else { '\$system_library' }
-					c.error('`${directive}` argument is not a constant string'@error, st.pos)
-					decl.ident
-				}
-				decl_unit.ffi_libs[decl.ident] = FFILib{
-					name:      lib_name
-					is_system: comptime_data.ct_ident == .system_library
-				}
-				tid = c.ts.add(types.TypeRec{
-					kind: .ffi_lib
-					data: types.TypeData{
-						ffi: types.FFIData{
-							ident:    decl.ident
-							ffi_user: comptime_data.ct_ident == .library
-						}
-					}
-				})
+		a.stmt_ref(sid).data.decl.type_hint_tid = tid
+	}
+	if decl.value != ast.c_nothing && a.expr_kind(decl.value) == .comptime_expr {
+		comptime_data := a.expr(decl.value).data.ct
+		if comptime_data.ct_ident == .system_library || comptime_data.ct_ident == .library {
+			lib_name := c.comptime_string(decl_unit, decl.scope_id, comptime_data.left) or {
+				directive := if comptime_data.ct_ident == .library { '\$library' } else { '\$system_library' }
+				c.error('`${directive}` argument is not a constant string'@error, st.pos)
+				decl.ident
 			}
-		}
-		if decl.foreign_lib != '' && tid > 0 && decl.foreign_getter {
-			c.check_foreign_getter(decl, tid, st.pos)
-		}
-		is_added := c.add_sym(decl_unit, decl.ident, Sym{
-			kind:          .variable
-			tid:           tid
-			unit:          decl_unit
-			stmt:          sid
-			expr:          decl.value
-			decl_scope_id: decl.scope_id
-			key:           key
-			is_pub:        decl.is_pub
-			is_const:      decl.hints.has(.const)
-			pos:           st.pos
-		})
-		if !is_added || tid <= 0 {
-			continue
-		}
-		if decl.foreign_lib != '' {
-			c.insert_object(decl.scope_id, facts.ObjectRec{
-				kind:    .var_obj
-				ident:   decl.ident
-				tid:     tid
-				hints:   decl.hints
-				foreign: c.foreign_of(decl_unit, decl.foreign_lib, if decl.foreign_symbol != '' { decl.foreign_symbol } else { decl.ident }, decl.foreign_getter)
+			decl_unit.ffi_libs[decl.ident] = FFILib{
+				name:      lib_name
+				is_system: comptime_data.ct_ident == .system_library
+			}
+			tid = c.ts.add(types.TypeRec{
+				kind: .ffi_lib
+				data: types.TypeData{
+					ffi: types.FFIData{
+						ident:    decl.ident
+						ffi_user: comptime_data.ct_ident == .library
+					}
+				}
 			})
-		} else {
-			c.insert_object(decl.scope_id, facts.ObjectRec{kind: .var_obj, ident: decl.ident, tid: tid, hints: decl.hints})
 		}
+	}
+	if decl.foreign_lib != '' && tid > 0 && decl.foreign_getter {
+		c.check_foreign_getter(decl, tid, st.pos)
+	}
+	is_added := c.add_sym(decl_unit, decl.ident, Sym{
+		kind:          .variable
+		tid:           tid
+		unit:          decl_unit
+		stmt:          sid
+		expr:          decl.value
+		decl_scope_id: decl.scope_id
+		key:           key
+		is_pub:        decl.is_pub
+		is_const:      decl.hints.has(.const)
+		pos:           st.pos
+	})
+	if !is_added || tid <= 0 {
+		return
+	}
+	if decl.foreign_lib != '' {
+		c.insert_object(decl.scope_id, facts.ObjectRec{
+			kind:    .var_obj
+			ident:   decl.ident
+			tid:     tid
+			hints:   decl.hints
+			foreign: c.foreign_of(decl_unit, decl.foreign_lib, if decl.foreign_symbol != '' { decl.foreign_symbol } else { decl.ident }, decl.foreign_getter)
+		})
+	} else {
+		c.insert_object(decl.scope_id, facts.ObjectRec{kind: .var_obj, ident: decl.ident, tid: tid, hints: decl.hints})
 	}
 }
 
@@ -469,6 +571,9 @@ fn (c &Cat) declare_fn(unit &Unit, sid ast.StmtId, fn_expr ast.ExprId) {
 	tid := types.TypeId(0)
 	if !is_poly {
 		tid = c.fn_type(unit, fn_data, st.pos)
+		if c.is_decl_delayed {
+			return
+		}
 	}
 	key := ast.fn_scope_id(c.ts, fn_data)
 	sym := Sym{
@@ -675,7 +780,9 @@ fn (c &Cat) type_resolve_enum(tid types.TypeId) {
 	for _, field in enum_decl.enum_fields {
 		if field.value_id != ast.c_nothing {
 			value := c.make_comptime_value_eval(sym.unit, enum_decl.scope_id, field.value_id, false) or {
-				c.error(err.msg(), field.pos)
+				if !c.is_decl_delayed {
+					c.error(err.msg(), field.pos)
+				}
 				ComptimeValue{}
 			}
 			next = value.int_value
@@ -685,6 +792,11 @@ fn (c &Cat) type_resolve_enum(tid types.TypeId) {
 			value: next
 		}
 		next++
+	}
+	if c.is_decl_delayed {
+		c.resolved_enums.delete(tid)
+		c.cur_enum_fields = saved
+		return
 	}
 	rec := c.ts.get(tid)
 	rec.data.en.enum_fields = c.cur_enum_fields
@@ -704,6 +816,10 @@ fn (c &Cat) resolve_alias(sym Sym) {
 	}
 	alias_data := st.data.alias_decl
 	target := c.type_resolve(alias_data.target_tid, alias_data.scope_id, st.pos)
+	if c.is_decl_delayed {
+		c.resolved_aliases.delete(sym.tid)
+		return
+	}
 	a.stmt_ref(sym.stmt).data.alias_decl.target_tid = target
 	rec := c.ts.get(sym.tid)
 	rec.data.al.value_type = target

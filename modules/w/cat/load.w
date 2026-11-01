@@ -168,7 +168,7 @@ fn (c &Cat) expand_top(unit &Unit, scope_id string, stmts []ast.StmtId, out []as
 						c.import_module(scope_id, a.stmt(comptime_data.stmt_body).data.import, st.pos)
 					}
 					.if {
-						if c.is_array_len_from_run(unit, scope_id, a.expr(a.stmt(comptime_data.stmt_body).data.es.expr).data.if.cond) {
+						if c.has_run_const(unit, scope_id, a.expr(a.stmt(comptime_data.stmt_body).data.es.expr).data.if.cond) {
 							out << sid
 							continue
 						}
@@ -191,7 +191,7 @@ fn (c &Cat) expand_top(unit &Unit, scope_id string, stmts []ast.StmtId, out []as
 						loaded.free()
 					}
 					.println, .print, .eprintln, .eprint, .error {
-						if c.is_array_len_from_run(unit, scope_id, a.stmt(comptime_data.stmt_body).data.es.expr) {
+						if c.has_run_const(unit, scope_id, a.stmt(comptime_data.stmt_body).data.es.expr) {
 							out << sid
 							continue
 						}

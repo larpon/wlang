@@ -23,16 +23,8 @@ pub struct Run {
 	key  string // declaration key of `$run` call in reachability graph
 }
 
-// RunArrayLen is a fixed-size array type whose length is a `$run` constant.
-struct RunArrayLen {
-	tid      types.TypeId
-	unit     &Unit = nil
-	scope_id string
-	pos      w.Pos
-}
-
-// is_array_len_from_run returns `true` if the array length `id` uses a `::` constant set by `$run`.
-fn (c &Cat) is_array_len_from_run(unit &Unit, scope_id string, id ast.ExprId) bool {
+// has_run_const returns `true` if `id` uses a `::` constant set by `$run`.
+fn (c &Cat) has_run_const(unit &Unit, scope_id string, id ast.ExprId) bool {
 	a := unit.code_ast
 	e := a.expr(id)
 	match e.kind {
@@ -42,21 +34,21 @@ fn (c &Cat) is_array_len_from_run(unit &Unit, scope_id string, id ast.ExprId) bo
 			return const_expr.kind == .comptime_expr && const_expr.data.ct.ct_ident == .run
 		}
 		.group {
-			return c.is_array_len_from_run(unit, scope_id, e.data.group.left)
+			return c.has_run_const(unit, scope_id, e.data.group.left)
 		}
 		.infix {
-			is_left_from_run := c.is_array_len_from_run(unit, scope_id, e.data.infix.left)
-			is_right_from_run := c.is_array_len_from_run(unit, scope_id, e.data.infix.right)
-			return is_left_from_run || is_right_from_run
+			has_left_run := c.has_run_const(unit, scope_id, e.data.infix.left)
+			has_right_run := c.has_run_const(unit, scope_id, e.data.infix.right)
+			return has_left_run || has_right_run
 		}
 		.string_inter {
-			is_from_run := false
+			has_run := false
 			for _, part_id in a.sinter_data(e).exprs {
-				if c.is_array_len_from_run(unit, scope_id, part_id) {
-					is_from_run = true
+				if c.has_run_const(unit, scope_id, part_id) {
+					has_run = true
 				}
 			}
-			return is_from_run
+			return has_run
 		}
 		else {
 			return false
@@ -64,91 +56,45 @@ fn (c &Cat) is_array_len_from_run(unit &Unit, scope_id string, id ast.ExprId) bo
 	}
 }
 
-// run_array_lens_early runs `$run` constants used by fixed-size array lengths before code is checked
-// and sets the lengths.
-fn (c &Cat) run_array_lens_early() {
-	// all top-level `x :: $run f()` run now, fixed-size array lengths can use them
-	run_consts := []Sym{@allocator: c.allocator}
-	for _, unit in c.units {
-		for ident, const_id in unit.comptime_consts {
-			const_expr := unit.code_ast.expr(const_id)
-			if const_expr.kind == .comptime_expr && const_expr.data.ct.ct_ident == .run {
-				if sym := c.lookup_top(unit, ident) {
-					run_consts << sym
-				}
-			}
-		}
-	}
-	if run_consts.len == 0 {
+// run_comptime_const runs the `$run` of top-level constant `ident` if its value `const_id` is not known yet.
+fn (c &Cat) run_comptime_const(unit &Unit, ident string, const_id ast.ExprId) ! {
+	const_unit := if ident in unit.comptime_consts { unit } else { c.program }
+	if !c.is_run_expr(const_unit, const_id) {
 		return
 	}
-	c.layout = c.facts.data_layout()
-	for _, sym in run_consts {
-		c.require_root(sym)
+	if !c.is_values_declared {
+		c.is_decl_delayed = true
+		return error('`\$run` constant `${ident}` is used before all declarations are known'@error)
 	}
+	sym := c.lookup_top(const_unit, ident) or { return error('unknown `\$run` constant `${ident}`'@error) }
+	if sym.key in c.running_const_keys {
+		return error('`\$run` constant `${ident}` depends on its own value'@error)
+	}
+	c.running_const_keys[sym.key] = true
+	saved := c.fn_ctx
+	had_errors := c.has_errors
+	c.layout = c.facts.data_layout()
+	c.require_root(sym)
 	c.check_queued_decls()
 	c.rewrite_pending()
 	c.prepare_entry()
 	c.check_queued_decls()
 	c.rewrite_pending()
-	c.run_comptime()
-	if c.has_errors {
-		return
+	c.fn_ctx = saved
+	if had_errors || !c.has_errors {
+		c.run_comptime()
+		c.fn_ctx = saved
 	}
-	for _, array_len in c.run_array_lens {
-		rec := c.ts.get(array_len.tid)
-		len_value := c.make_comptime_value_eval(array_len.unit, array_len.scope_id, ast.ExprId(rec.data.fa.len_expr), false) or {
-			c.error_details('fixed-size array length is not a compile time constant'@error, array_len.pos, 'a length has to be a literal, a `::` constant, arithmetic of constants, or the `.len` of a constant')
-			continue
-		}
-		if len_value.int_value <= 0 {
-			c.error('fixed array size must be greater than zero, got `${len_value.int_value}`'@error, array_len.pos)
-			continue
-		}
-		c.ts.set(array_len.tid, types.TypeRec{
-			...rec
-			data: types.TypeData{
-				fa: types.FixedArrayData{
-					value_type: rec.data.fa.value_type
-					len:        int(len_value.int_value)
-					len_expr:   rec.data.fa.len_expr
-				}
-			}
-		})
+	c.running_const_keys.delete(sym.key)
+	if c.is_run_expr(const_unit, const_id) {
+		return error('`\$run` constant `${ident}` has no value'@error)
 	}
-	// methods of those array types are found by type name, and it changed with the length
-	patched := #[types.TypeId]bool{@allocator: c.allocator}
-	for _, array_len in c.run_array_lens {
-		patched[array_len.tid] = true
-	}
-	moved_keys := []string{@allocator: c.allocator}
-	for method_key, method in c.methods {
-		fn_type := c.ts.get(method.tid)
-		if fn_type.kind == .fn_type && fn_type.data.fnt.params.len > 0
-			&& c.ts.with_refs(fn_type.data.fnt.params[0].tid, 0) in patched {
-			moved_keys << method_key
-		}
-	}
-	for _, old_key in moved_keys {
-		method := c.methods[old_key]
-		fn_data := method.unit.code_ast.fn_data(method.unit.code_ast.expr(method.expr))
-		key := ast.fn_scope_id(c.ts, fn_data)
-		type_scope := facts.parent_scope_id(key)
-		new_key := c.method_key(type_scope, fn_data.value)
-		if new_key == old_key {
-			continue
-		}
-		c.methods.delete(old_key)
-		if new_key in c.methods {
-			c.method_redeclaration_error(fn_data.value, c.methods[new_key], method)
-			continue
-		}
-		c.methods[new_key] = Sym{
-			...method
-			key: key
-		}
-		c.insert_object(type_scope, facts.ObjectRec{kind: .fn_obj, ident: fn_data.value, tid: method.tid})
-	}
+}
+
+// is_run_expr returns `true` if `id` of `unit` is a `$run` expression.
+fn (c &Cat) is_run_expr(unit &Unit, id ast.ExprId) bool {
+	e := unit.code_ast.expr(id)
+	return e.kind == .comptime_expr && e.data.ct.ct_ident == .run
 }
 
 // make_comptime_value_run_call runs fn call `id` of compile time code like a `$if` condition on the VM and returns its value.

@@ -88,7 +88,6 @@ fn (c &Cat) check_program() {
 	}
 	unit := c.program
 	a := unit.code_ast
-	c.run_array_lens_early()
 	// program declarations are always checked, so all their errors show up
 	for _, sym in unit.syms {
 		if (sym.kind == .function && !sym.is_poly) || sym.kind == .variable {

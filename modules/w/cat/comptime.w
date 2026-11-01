@@ -354,6 +354,7 @@ fn (c &Cat) make_comptime_value_eval(unit &Unit, scope_id string, id ast.ExprId,
 				}
 			}
 			if const_id := c.comptime_const_value(unit, e.data.ident.value) {
+				c.run_comptime_const(unit, e.data.ident.value, const_id)!
 				return c.make_comptime_value_eval(unit, scope_id, const_id, in_if)
 			}
 			if in_if && e.data.ident.value in unit.comptime_vars {

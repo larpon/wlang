@@ -1,0 +1,4 @@
+error_comptime_run_const_len_uses_itself.w:6:9: error: dependency cycle: type of `sizes` is dependent on a `$run` constant that also depends on `sizes`
+fn size() int {
+  return sizes().len
+         ~~~~~
