@@ -91,7 +91,6 @@ fn c_octal_escape(sb &strings.Builder, c u8) {
 	sb.write_byte(u8(`0`) + (c & 7))
 }
 
-// NOTE: port: the host also returns the byte count, which is `value.len` - W has no tuples
 fn c_string_literal(value string, al mem.Allocator) string {
 	sb := strings.new_builder(int(value.len) + 2, al)
 	sb.write_byte(`"`)
@@ -135,7 +134,6 @@ fn c_string_literal(value string, al mem.Allocator) string {
 	return out
 }
 
-// NOTE: port: the host also returns the byte count, which is always `1` - W has no tuples
 fn c_char_literal(value string, al mem.Allocator) string {
 	bytes := rune_literal_bytes(value, al)
 	defer {

@@ -716,7 +716,6 @@ pub fn (a &Ast) spread_field(sie Expr) ?KeyValue {
 }
 
 // delete_spread_field deletes the first `...<expr>` init field found.
-// NOTE: port: the host mutates the init in place, the port's `Expr` is a value and comes back updated
 pub fn (a &Ast) delete_spread_field(sie Expr) Expr {
 	for i, kv in sie.data.struct_ini.kvs {
 		key := a.expr(kv.key)
@@ -745,7 +744,6 @@ pub fn (a &Ast) has_field(sie Expr, ident string) bool {
 	return false
 }
 
-// NOTE: port: the host mutates the init in place, the port's `Expr` is a value and comes back updated
 pub fn (a &Ast) add_field(sie Expr, ident string, scope_id string, expr ExprId) Expr {
 	assert ident != ''
 	assert a.has_field(sie, ident) == false
@@ -845,7 +843,6 @@ pub struct FnExprData {
 
 // fn_scope_id returns the fn's own scope id, `<scope>.<Receiver>.<ident>` for methods. A `&`
 // primitive/void receiver keeps its `&` depth (`&u8`), like the host's `method_receiver_ident`.
-// NOTE: port: the host's `FnExpr.scope_id()` (with `scope_type_key`)
 pub fn fn_scope_id(ts &types.Types, fd &FnExprData) string {
 	if fd.is_method && fd.params.len > 0 {
 		tid := fd.params[0].tid
@@ -891,7 +888,6 @@ pub fn instance_key_ident(ts &types.Types, tid types.TypeId) string {
 }
 
 // fn_expr_type returns the fn type of the fn expression `fe`.
-// NOTE: port: the host's `FnExpr.type()` returns it by value, the port registers it in `ts`
 pub fn fn_expr_type(ts &types.Types, fd &FnExprData) types.TypeId {
 	params := []types.ParamRec{cap: fd.params.len, @allocator: ts.allocator}
 	for _, p in fd.params {
@@ -949,7 +945,6 @@ pub fn (a &Ast) left_most(id ExprId) ExprId {
 
 // member_ident_path returns the dotted path of an `a.b.c` chain of idents.
 // member_ident_path returns `none` for invalid chains or chains that has mixed in calls() etc.
-// NOTE: port: the path is allocated with `al` and the caller owns it, the host uses the GC
 pub fn (a &Ast) member_ident_path(id ExprId, al mem.Allocator) ?string {
 	e := a.expr(id)
 	if e.kind == .ident {
@@ -1036,7 +1031,6 @@ pub fn expr_literal_string(e Expr) ?string {
 	return none
 }
 
-// NOTE: port: the host takes the type by value, the port threads the registry and the TypeId
 pub fn type_default_value_expr(a &Ast, ts &types.Types, tid types.TypeId, origin_scope_id string) ExprId {
 	assert origin_scope_id != ''
 	if ts.is_ref(tid) {

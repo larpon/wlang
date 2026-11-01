@@ -426,7 +426,6 @@ fn (c &Compiler) elem_stride(type_id u16) u32 {
 }
 
 // index_elem_type returns the element type of `base_tid` and whether the index goes through the builtin `array` type.
-// NOTE: port: W has no tuples
 fn (c &Compiler) index_elem_type(base_tid u16) ?IndexElemTypeRetRes {
 	rt := c.rt_types().get(base_tid)
 	if rt.kind == .ptr {
@@ -628,7 +627,6 @@ fn (c &Compiler) is_aggregate_type(type_id u16) bool {
 }
 
 // expr_type_id returns the runtime type id of `expr`, or `c_rt_none` if it can not be inferred.
-// NOTE: port: takes the id, the host's takes the node (`expr_type_of` takes the node)
 @[inline]
 fn (c &Compiler) expr_type_id(id ast.ExprId, scope_id string) u16 {
 	return c.expr_type_of(c.ast.expr(id), scope_id)
@@ -673,7 +671,6 @@ fn resolve_type_ref(f &facts.Facts, t types.TypeId, scope_id string) types.TypeI
 	return resolved
 }
 
-// NOTE: port: the host's `fn_type.params.map(variadic_param_type(it))`
 fn (c &Compiler) fn_param_types(fn_tid types.TypeId) []types.TypeId {
 	params := c.types_reg().get(fn_tid).data.fnt.params
 	out := []types.TypeId{cap: params.len, @allocator: c.config.allocator}

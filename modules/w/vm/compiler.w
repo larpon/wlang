@@ -78,7 +78,7 @@ pub struct Compiler {
 	fun                 bytecode.Fn
 	fun_type            bytecode.FnType
 
-	cur_return_type     types.TypeId // return type of currently compiled function/method, NOTE: port: `0` = none (W has no option fields)
+	cur_return_type     types.TypeId // return type of currently compiled function/method
 	cur_callee_receiver ast.ExprId = ast.c_nothing // currently compiled receiver (`args[0]` injection)
 	//
 	i_last_op           int
@@ -123,7 +123,6 @@ pub fn (c &Compiler) memory() &Memory {
 }
 
 // compile compiles the AST/ExprId/StmtId `node` into it's VM chunk representation. Call `c.chunk/0` to get the compiled `Chunk`.
-// NOTE: port: the `ast.AST` arm of the host's `compile(node ast.Node)`, `compile_stmt` is the `StmtId` arm
 pub fn (c &Compiler) compile(node &ast.Ast) ! {
 	c.fun.chunk.init()
 
@@ -261,7 +260,7 @@ c_non_value_scopes :[5]Scope: [Scope.member, .struct, .enum, .union, .alias]
 pub struct VarConfig {
 	scope     Scope
 	is_const  bool
-	has_scope bool // NOTE: port: W has no option fields, the host's `scope ?Scope`
+	has_scope bool
 }
 
 pub fn (c &Compiler) load_symbol(symbol Symbol) {
@@ -429,7 +428,6 @@ pub fn (c &Compiler) undefine_var(ident string) {
 }
 
 // shadow_var define `ident` and returns the symbol it shadows, or `none`.
-// NOTE: port: W has no tuples
 pub fn (c &Compiler) shadow_var(ident string) ShadowVarRetRes {
 	prev := Symbol{}
 	has_prev := false
@@ -500,7 +498,6 @@ pub fn (c &Compiler) emit_method_global(method_scope_id string, pos w.Pos) {
 // resolve_module_var resolves `ident` while compiling a *module* type AST.
 fn (c &Compiler) resolve_module_var(ident string) !Symbol {
 	if c.ast != nil && c.ast.kind == .module {
-		// NOTE: port: W's `if x := <call> { }` takes an option only, not a result
 		found := true
 		sym := c.resolve_var(ident) or {
 			found = false
@@ -612,7 +609,6 @@ fn (c &Compiler) stmt_allocates_global(module_name string, code_ast &ast.Ast, st
 		if module_name != w.c_builtin_ident {
 			scope_id := ast.fn_scope_id(c.types_reg(), code_ast.fn_data(value))
 			if code_ast.fn_data(value).is_method {
-				// NOTE: port: the merged module registry stands in for the host's `facts.all_imports`
 				return c.facts().is_module_key(module_name) || c.facts().access_table.is_method_needed(scope_id)
 			}
 			return c.facts().solver.in_cycle(scope_id)
@@ -950,7 +946,6 @@ pub fn make_compiler(config CompilerConfig) Compiler {
 	return c
 }
 
-// NOTE: port: the compiled chunk (`chunk()`) is not freed, it moves into the `bytecode.Fn` the caller makes
 pub fn (c &Compiler) shutdown() {
 	c.symbols.free()
 	c.free_symbols.free()
@@ -999,14 +994,12 @@ fn (c &Compiler) types_reg() &types.Types {
 	return c.config.types_reg
 }
 
-// NOTE: port: the host's `compile(node ast.Node)` `ast.StmtId` arm (see `compile`)
 pub fn (c &Compiler) compile_stmt(id ast.StmtId) ! {
 	c.fun.chunk.init()
 	c.stmt(id)
 	c.compile_end()
 }
 
-// NOTE: port: the tail the host's `compile` runs after its `match node`
 fn (c &Compiler) compile_end() {
 	if !c.is_last_op(.return_value) && !c.is_last_op(.return) {
 		c.emit_op(.return) // NOTE: makes sure functions *always* have a return as their last instruction
@@ -1017,7 +1010,6 @@ fn (c &Compiler) compile_end() {
 	c.continues.clear()
 }
 
-// NOTE: port: the port's scope objects tell a type from a fn (`fn_obj`), the host's `find_type` finds both
 fn (c &Compiler) find_type(ident string, scope_id string) types.TypeId {
 	r := c.facts().find_object(ident, scope_id)
 	if !r.found() {

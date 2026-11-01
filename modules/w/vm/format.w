@@ -149,7 +149,6 @@ fn (v &VM) elem_stride(type_id u16) u32 {
 }
 
 // array_type returns `(data, len, elem_size)` of the builtin `array` type at `addr`.
-// NOTE: port: W has no tuples
 fn (v &VM) array_type(addr u64, type_id u16) ?ArrayTypeRetRes {
 	rt := v.memory().rt_types.get(type_id)
 	data_field := rt.field(w.c_array_data_field)!

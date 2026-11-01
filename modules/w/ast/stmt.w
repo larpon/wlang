@@ -59,7 +59,6 @@ pub enum LoopStyle {
 	for_in_array
 }
 
-// NOTE: port: returns the found ExprId (`c_nothing` = not found), the host returns the `Expr`
 pub fn (a &Ast) stmt_lookup_ident(sid StmtId, ident string, cfg LookupIdentConfig) ExprId {
 	if sid == c_nothing {
 		return c_nothing
@@ -450,7 +449,6 @@ pub struct StructDeclData {
 	hints         w.Hints = .const
 }
 
-// NOTE: port: the host's `UnionOrStructDeclStmt.type()` returns it by value, the port registers it in `ts`
 pub fn struct_decl_type(ts &types.Types, sds &StructDeclData) types.TypeId {
 	fields := []types.TypeField{cap: sds.struct_fields.len, @allocator: ts.allocator}
 	for _, field in sds.struct_fields {

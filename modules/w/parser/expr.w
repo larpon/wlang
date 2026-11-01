@@ -572,7 +572,6 @@ fn (p &Parser) at_string_marker(tok token.Token) bool {
 
 // string_at_marker parses postfix `@(<allocator>)`, `@temp`, `@error` or `@comptime`.
 // string_at_marker returns the allocator expression and a `bool` for which was written (`@temp`/`@error`/`@comptime`).
-// NOTE: port: W has no tuples
 fn (p &Parser) string_at_marker() StringAtMarkerRetRes {
 	p.next() // now on `@`
 	at := p.cur()

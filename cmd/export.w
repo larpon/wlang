@@ -7,8 +7,6 @@
 // Currently works by embedding compiled W VM bytecode and letting a V wrapper boot a W VM at runtime and read in,
 // then execute that W VM bytcode...
 // Crude and simple but works surprisingly well if you are willing to accept size and performance tradeoffs.
-// NOTE: port: the wrapper is a W program built with the W compiler's C backend (`--wlang`), it embeds the files
-// at compile time via `$run` (W has no `$embed_file`)
 //
 // Embedding extra files into the binary:
 //      --embed-lib PATH[:KEY]            embeds a dynamic library into the resulting binary.
@@ -28,8 +26,6 @@
 // cmd/export -o hello_world examples/hello_world.w
 // cmd/export -o aos tests/cmd/wlang/array_of_structs.w
 // cmd/export --prod -o breaker --embed-lib=libSDL3.so examples/sdl/sdl_brick_breaker.w
-// NOTE: port: the wrapper is built in the parent directory of the `export` executable's directory (the repository
-// root for `cmd/export`), the W compiler resolves `$import w.code` from `modules/` there
 $import mem
 $import flag
 $import os
@@ -49,7 +45,7 @@ struct Options {
 	embed_payload_lib []string
 	keep              bool
 	prod              bool
-	wlang             string // NOTE: port: the W compiler building the wrapper (V: `gc`, passed to `v -gc <mode>`), `wlang` next to the `export` executable per default
+	wlang             string
 	cflags            string
 	verbose           bool @[short: v]
 	paths             []string @[tail]
@@ -177,7 +173,6 @@ fn gen_w_wrapper(embeds []Embed, work_dir string, al mem.Allocator) string {
 		b.writeln('}')
 		b.writeln('')
 	}
-	// NOTE: port: `$embed_file`: every embed is a compile time `$run` blob, `wexport_bytes` is a `[]u8` view of one
 	b.writeln('fn wexport_read(path string) string {')
 	b.writeln('\treturn os.read_file(path) or {')
 	b.writeln('\t\teprintln(\'${c_exe_name} embed "\${path}": \${err.msg()}\')'@(al))
@@ -201,7 +196,6 @@ fn gen_w_wrapper(embeds []Embed, work_dir string, al mem.Allocator) string {
 	b.writeln('wexport_program :: \$run wexport_read(\'${esc_wbc}\')'@(al))
 	b.writeln('')
 	if has_resolver {
-		// NOTE: port: W has no capturing closures, the resolver reads a module global
 		b.writeln('lib_paths := #[string]string{@allocator: mem.default_allocator()}')
 		b.writeln('')
 		b.writeln('fn wexport_resolver(lib_key string) !string {')
@@ -245,7 +239,6 @@ fn gen_w_wrapper(embeds []Embed, work_dir string, al mem.Allocator) string {
 	}
 	b.writeln('\t\tallocator: al')
 	b.writeln('\t}')
-	// NOTE: port: W has no tuples, `ran.loaded` holds the VM
 	b.writeln('\tran := code.run_wbc(bc, cfg) or {')
 	b.writeln('\t\teprintln(err.msg())')
 	b.writeln('\t\texit(1)')
@@ -279,7 +272,6 @@ fn print_usage(al mem.Allocator) {
 }
 
 // prepare_embeds copies each embed into `work_dir/<name>` for V's `$embed_file`.
-// NOTE: port: for the wrapper's `$run` blobs (W has no `$embed_file`)
 fn prepare_embeds(embeds []Embed, work_dir string, verbose bool, al mem.Allocator) ! {
 	for _, e in embeds {
 		if !os.is_file(e.src, al) {
@@ -327,7 +319,6 @@ fn main() {
 	}
 	defines := parse_defines(opt.define, al)
 
-	// NOTE: port: W has no `map`/`it`
 	embeds := []Embed{@allocator: al}
 	for _, spec in opt.embed_lib {
 		embeds << parse_embed_spec(spec, .lib, al)
@@ -345,8 +336,6 @@ fn main() {
 		os.file_name(input_path, al).all_before_last('.', al)
 	}
 
-	// NOTE: port: `real_path` returns the path unchanged if it does not exist yet, the wrapper is built in another
-	// directory, so a relative path is made absolute here
 	out_path_abs := os.real_path(out_path, al)
 	if !out_path_abs.starts_with('/') {
 		out_path_abs = os.join_path_single(os.getwd(al), out_path_abs, al)
@@ -426,7 +415,6 @@ fn main() {
 }
 
 // embeds_any returns `true` if an embed in `embeds` is of `kind`.
-// NOTE: port: the host's `embeds.any(it.kind == kind)`, W has no `any`/`it`
 fn embeds_any(embeds []Embed, kind EmbedKind) bool {
 	for _, e in embeds {
 		if e.kind == kind {

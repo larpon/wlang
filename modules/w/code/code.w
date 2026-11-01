@@ -30,7 +30,7 @@ pub struct Config {
 	prod                 bool
 	comptime_backend     w.Backend // backend that runs `$run`/`$if` comptime code (defaults to the target backend)
 	cc                   string // C compiler
-	has_comptime_backend bool // NOTE: port: W has no option struct fields, `false` is the host's `none`
+	has_comptime_backend bool
 	allocator            mem.Allocator
 }
 
@@ -45,7 +45,6 @@ fn (config Config) to_finalize_config() cat.FinalizeConfig {
 	}
 }
 
-// NOTE: port: W has no tuples
 pub fn interpret(config Config) !InterpretRetRes {
 	$if @d.time_code || @d.time_all {
 		sw := time.new_stopwatch()
@@ -87,7 +86,6 @@ pub fn interpret(config Config) !InterpretRetRes {
 	}
 }
 
-// NOTE: port: W has no tuples
 pub fn compile(config Config) !CompileRetRes {
 	$if @d.time_code || @d.time_all {
 		sw := time.new_stopwatch()
@@ -158,11 +156,9 @@ pub fn compile(config Config) !CompileRetRes {
 		return error(errors_text(f, p.errors, al))
 	}
 	if code_ast.errors.len > 0 {
-		// NOTE: port: errors the parser records on the tree itself (`ast.error_at`)
 		return error(errors_text(f, code_ast.errors, al))
 	}
 	p.free()
-	// NOTE: port: the tree copies every string it keeps, lexemes die with the tokens
 	token.free_lexemes(tokens, src_buf, al)
 	tokens.free()
 
@@ -345,7 +341,6 @@ pub fn to_wbc(config Config) !wbc.WByteCode {
 
 // load_wbc loads a `.wbc` byte buffer and returns a VM ready to run.
 // NOTE: The Memory used by the loaded constants is owned by the returned VM.
-// NOTE: port: W has no tuples
 pub fn load_wbc(buf wbc.WByteCode, vm_config vm.Config) !LoadRetRes {
 	al := __pick_allocator(vm_config.allocator, context.@allocator)
 	ts := types.new_types(al)
@@ -370,7 +365,6 @@ pub fn load_wbc(buf wbc.WByteCode, vm_config vm.Config) !LoadRetRes {
 }
 
 // run_wbc executes the `.wbc` byte buffer `buf`.
-// NOTE: port: W has no tuples
 pub fn run_wbc(buf wbc.WByteCode, vm_config vm.Config) !RunLoadedRetRes {
 	l := load_wbc(buf, vm_config)!
 	return run_wbc_program(l)
@@ -385,7 +379,6 @@ pub fn save_to_stream(config Config, s &iostream.IOStream) ! {
 }
 
 // load_from_stream load a `.wbc` byte stream from `s` and returns a VM and a Closure ready to execute.
-// NOTE: port: W has no tuples
 pub fn load_from_stream(s &iostream.IOStream, vm_config vm.Config) !LoadRetRes {
 	al := __pick_allocator(vm_config.allocator, context.@allocator)
 	ts := types.new_types(al)
@@ -410,7 +403,6 @@ pub fn load_from_stream(s &iostream.IOStream, vm_config vm.Config) !LoadRetRes {
 }
 
 // run_from_stream loads + executes `.wbc` bytecode from `s`.
-// NOTE: port: W has no tuples
 pub fn run_from_stream(s &iostream.IOStream, vm_config vm.Config) !RunLoadedRetRes {
 	l := load_from_stream(s, vm_config)!
 	return run_wbc_program(l)
@@ -442,7 +434,6 @@ pub struct InterpretRetRes {
 	compiled CompileRetRes
 }
 
-// NOTE: port: the host's `v.shutdown()`. The VM's `Memory` is the compiler's, `CompileRetRes.free` shuts it down
 pub fn (i &InterpretRetRes) shutdown() {
 	i.vm.shutdown(memory: false)
 	i.compiled.free()
@@ -492,8 +483,6 @@ pub struct RunLoadedRetRes {
 	loaded LoadRetRes
 }
 
-// NOTE: port: W has no tuples
-// NOTE: port: the part `run_wbc` and `run_from_stream` share, the host repeats it
 fn run_wbc_program(l LoadRetRes) !RunLoadedRetRes {
 	v := &l.vm
 	v.stack_push(v.closure_value(l.closure))

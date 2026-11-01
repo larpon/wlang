@@ -1026,7 +1026,6 @@ fn (c &Compiler) if_expr_as(expr ast.Expr, as_value bool) {
 	c.patch_jumps_to(c.exits, exits_from, after_else_pos)
 }
 
-// NOTE: port: W has no tuples
 fn (c &Compiler) const_enum_cast_value(expr ast.Expr) ?ConstEnumCastValueRetRes {
 	ts := c.types_reg()
 	target := ts.unwrap_alias(expr.data.group.tid)
@@ -1059,7 +1058,6 @@ fn (c &Compiler) const_enum_cast_value(expr ast.Expr) ?ConstEnumCastValueRetRes 
 	return none
 }
 
-// NOTE: port: the long arms of the host's `expr` match are fns of their own (`prefix_expr`, ...)
 fn (c &Compiler) prefix_expr(expr ast.Expr) {
 	operator := expr.data.prefix.operator
 	if operator.kind == .amp {
@@ -1438,7 +1436,6 @@ fn (c &Compiler) union_or_struct_init_expr(expr ast.Expr) {
 	c.emit_op_short(.load, type_id)
 }
 
-// NOTE: port: the host builds the id inline at each use
 fn (c &Compiler) method_scope_id_of(scope string, type_ident string, method string) string {
 	return c.facts().intern('${scope}.${type_ident}.${method}'@(c.facts().allocator))
 }
@@ -1912,7 +1909,6 @@ fn (c &Compiler) c_callback_sig_byte(t types.TypeId, ident ast.Expr) ?u8 {
 	return none
 }
 
-// NOTE: port: W has no `goto`, the host's `goto todo_goto` is the fall through to `compile_callee`
 fn (c &Compiler) call_ident_expr(expr ast.Expr, callee ast.Expr) {
 	call := expr.data.call
 	arg_count := call.exprs.len

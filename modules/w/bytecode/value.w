@@ -411,7 +411,6 @@ pub fn (f &FFISymbol) is_fn(ts &types.Types) bool {
 	return ts.kind_of(f.type) == .fn_type
 }
 
-// NOTE: port: W has no static methods `FFISymbol.make_fn`
 pub fn ffi_symbol_make_fn(ts &types.Types, name string, fn_type types.TypeId) FFISymbol {
 	foreign := ts.get(fn_type).data.fnt.foreign
 	if foreign.type == 0 {
@@ -431,7 +430,6 @@ pub fn ffi_symbol_make_fn(ts &types.Types, name string, fn_type types.TypeId) FF
 	}
 }
 
-// NOTE: port: W has no static methods `FFISymbol.make_var`
 pub fn ffi_symbol_make_var(ts &types.Types, name string, type types.TypeId, foreign types.Foreign) FFISymbol {
 	assert ts.kind_of(type) != .fn_type, '(${@code.file}:${@code.line}) FFISymbol.make_var("${name}"): type is FnType, use FFISymbol.make_fn instead'
 	return FFISymbol{

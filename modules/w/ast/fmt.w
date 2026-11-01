@@ -890,7 +890,6 @@ fn is_wfmt_mark_line(line []u8, mark string) bool {
 }
 
 // format formats `code_ast`. `source` is the source code / buffer the AST was parsed from.
-// NOTE: port: the host's `Fmt.format` static fn, `ts` and `a` are the port's additions
 pub fn format(code_ast &Ast, ts &types.Types, source []u8, a mem.Allocator) string {
 	f := Fmt{
 		comments:   []Comment{@allocator: a}
@@ -1185,7 +1184,6 @@ pub fn (f &Fmt) walk(a &Ast, id StmtId) string {
 			sb.write_string('${indents}${pub_str}${w.c_keyword_alias_ident} ${ad.ident} = ${f.type(a, ad.target_tid)}${f.trailing(stmt.pos.line)}\n'@(al))
 		}
 		.error_stmt {
-			// NOTE: port: an error statement carries no text, the parser reports it
 			sb.write_string('${indents} // Error\n'@(al))
 		}
 		.semicolon {
@@ -1307,7 +1305,6 @@ struct SplitLogicalRetRes {
 	parts []ChainPart
 }
 
-// NOTE: port: W has no tuples
 fn (f &Fmt) split_logical(a &Ast, e Expr) SplitLogicalRetRes {
 	al := f.allocator
 	prec := e.data.infix.operator.precedence()
@@ -1388,7 +1385,6 @@ fn (f &Fmt) match_case_value(a &Ast, match_id ExprId, cond_id ExprId) string {
 }
 
 // poly_args_str formats a `.<T, ...>` type argument list, `''` if `poly_args` is empty.
-// NOTE: port: the host builds it inline where it is used
 fn (f &Fmt) poly_args_str(a &Ast, poly_args []types.TypeId) string {
 	al := f.allocator
 	if poly_args.len == 0 {
@@ -1402,7 +1398,6 @@ fn (f &Fmt) poly_args_str(a &Ast, poly_args []types.TypeId) string {
 }
 
 // or_str formats the ` or { ... }` block `or_block`.
-// NOTE: port: the host repeats it for calls and indexing
 fn (f &Fmt) or_str(a &Ast, or_block StmtId) string {
 	al := f.allocator
 	if inline := f.inline_block(a, or_block) {
@@ -1633,7 +1628,6 @@ fn (f &Fmt) chan_expr(a &Ast, e Expr) string {
 }
 
 // struct_init formats a struct/union init, the `UnionOrStructInitExpr` arm of the host's `expr`.
-// NOTE: port: the arms of `expr` that are longer than a few lines are fns of their own
 fn (f &Fmt) struct_init(a &Ast, e Expr) string {
 	al := f.allocator
 	si := e.data.struct_ini
@@ -2193,7 +2187,6 @@ fn (f &Fmt) fn_type_ident(a &Ast, tid types.TypeId) string {
 	return sb.clone(al)
 }
 
-// NOTE: port: `void` is a type kind of its own (`.void_type`), not a primitive
 pub fn (f &Fmt) w_type(p types.Prim) string {
 	return types.prim_name(p)
 }

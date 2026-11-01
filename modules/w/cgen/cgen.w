@@ -81,7 +81,6 @@ pub struct ComptimeResult {
 	type types.TypeId
 }
 
-// NOTE: port: W has no option struct fields, a `comptime_result` with `type == 0` is `none`
 @[params]
 pub struct TranspileConfig {
 	comptime_result ComptimeResult
@@ -132,7 +131,7 @@ pub struct Gen {
 	cur_scope           string // current scope id
 
 	all_asts            []&ast.Ast // main AST + every module AST
-	ai                  int // NOTE: port: the index of `a` in `all_asts`
+	ai                  int
 
 	comptime_result     ComptimeResult // set for CAT comptime (`$run`, `$if`, ...) compile results
 
@@ -215,7 +214,6 @@ struct ForeignVar {
 }
 
 // FnDef records where a function is defined.
-// NOTE: port: `fe` is the `FnExpr`'s ExprId, the host copies the node
 struct FnDef {
 	ai int // index into `all_asts`
 	fe ast.ExprId
@@ -438,7 +436,6 @@ fn (g &Gen) run() CResult {
 				}
 				keyword := if sd.is_union { c_kw_union } else { c_kw_struct }
 				if g.typedef_types[sd.ident] {
-					// NOTE: port: `alias` is a W keyword
 					alias_name := sd.ident
 					if fwd[alias_name] {
 						continue
@@ -485,7 +482,6 @@ fn (g &Gen) run() CResult {
 		g.set_ai(idx)
 		is_main := idx == main_ai
 		if is_main {
-			// NOTE: port: V's `Builder.str()` empties the builder
 			g.init_b.write_bytes(g.code_init_b)
 			g.code_init_b.clear()
 		}
@@ -717,7 +713,6 @@ struct EmitReferencedNestedFnsRetRes {
 	bodies string
 }
 
-// NOTE: port: W has no tuples
 fn (g &Gen) emit_referenced_nested_fns(code string) EmitReferencedNestedFnsRetRes {
 	al := g.allocator
 	if g.comptime_result.type == 0 {
@@ -817,7 +812,6 @@ fn c_directive(text string, al mem.Allocator) string {
 	return rest.substr(0, end, al)
 }
 
-// NOTE: port: W has no tuples
 fn (g &Gen) collect_flags() CollectFlagsRetRes {
 	al := g.allocator
 	cflags := []string{@allocator: al}

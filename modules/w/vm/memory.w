@@ -17,7 +17,7 @@ pub struct Memory {
 	cstrings          #[u64]string // map cstring literal's address to text (for `wbc` serialization of `&u8` constants)
 	globals_data_size u32
 	rt_types          bytecode.RtTypeTable // runtime type table
-	fn_refs           []&void // NOTE: port: W addition, the `bytecode.Fn` code objects of `code_object_value`
+	fn_refs           []&void
 	ptr_prim_tids     [64]u16
 	allocator         mem.Allocator
 }

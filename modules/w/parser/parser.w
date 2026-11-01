@@ -224,7 +224,6 @@ pub fn (p &Parser) cur() token.Token {
 }
 
 // comment skips over, but collects, the comments at the current token (in `.fmt` mode).
-// NOTE: port: the host's `ignore` token list is `is_skipped`
 pub fn (p &Parser) comment() {
 	if p.mode == .fmt {
 		// Skip over, but collect, comments
@@ -246,7 +245,6 @@ pub fn (p &Parser) comment() {
 }
 
 // is_skipped returns `true` if `k` is a token `next` steps over: comments are kept in `.fmt` mode
-// NOTE: port: the host's `k in p.ignore`
 fn (p &Parser) is_skipped(k token.Kind) bool {
 	if p.mode == .fmt {
 		return k == .whitespace || k == .nl

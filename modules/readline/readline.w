@@ -26,7 +26,6 @@ fn c_kill(pid i32, sig i32) i32 $foreign libc 'kill'
 
 fn c_fflush(stream &void) int $foreign libc 'fflush'
 
-// NOTE: port: the host reads it from `<signal.h>` (`C.SIGSTOP`)
 $if @os.macos {
 	c_sigstop :: i32(17)
 } $else {

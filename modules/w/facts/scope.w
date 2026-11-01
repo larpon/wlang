@@ -7,7 +7,6 @@ $import w
 pub struct Scope {
 	name    string // full dot separated path, e.g. `global.main.main`
 	objects []ObjectRec
-	// NOTE: port: `objects` is a `map[string]types.Object` in V
 	obj_pos #[string]int // object ident -> position in `objects` + 1
 	imports #[string]string // `$import` alias -> module key (`global.<key>`)
 	parent  int = -1 // pool index of the `parent_scope_id` scope, `-1` for `global`
@@ -213,7 +212,6 @@ pub fn (f &Facts) remove_from_scope(scope_id string, ident string) bool {
 }
 
 // remove_unused_method removes the method `ident` from its struct scope and its own scope `method_scope_id`.
-// NOTE: port: the host's `Facts.mark(.unused)` of a method. The pool entry stays, only lookups lose it
 pub fn (f &Facts) remove_unused_method(method_scope_id string, ident string) {
 	last_dot := last_dot_index(method_scope_id)
 	if last_dot < 0 {

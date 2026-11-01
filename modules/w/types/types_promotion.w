@@ -154,7 +154,6 @@ pub fn (ts &Types) can_be_promoted_to(actual TypeId, expected TypeId) bool {
 
 // combine_arithmetic_type returns the type of an infix (arithmetic/bitwise) expression over the
 // operands `lt`/`rt`.
-// NOTE: port: the primitive half of the host's `combine_arithmetic_types(lt Type, rt Type) Type`
 pub fn (ts &Types) combine_arithmetic_type(lt TypeId, rt TypeId) TypeId {
 	lrec := ts.get(lt)
 	rrec := ts.get(rt)

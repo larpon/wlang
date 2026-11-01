@@ -8,7 +8,6 @@ $import w.types
 
 pub alias ExprId = u32 // represents indicies in Ast.exprs
 pub alias StmtId = u32 // represents indicies in Ast.stmts
-// NOTE: port: the large node data live in pools of their own, so `Expr`/`Stmt` stay small
 pub alias FnDataId = u32 // represents indicies in Ast.fn_datas
 pub alias SinterDataId = u32 // represents indicies in Ast.sinter_datas
 pub alias StructDeclDataId = u32 // represents indicies in Ast.struct_decl_datas
@@ -482,7 +481,6 @@ pub fn (a &Ast) has_errors() bool {
 
 // merge merges `other` `AST` into this `AST`.
 // merge returns the offset-adjusted body `StmtId`.
-// NOTE: port: the host appends `other`'s pools with offset ids, the port copies the body's subtrees
 pub fn (a &Ast) merge(other &Ast) []StmtId {
 	body := []StmtId{cap: other.body.len, @allocator: a.allocator}
 	for _, id in other.body {
@@ -576,7 +574,6 @@ fn (a &Ast) copy_enum_fields_from(src &Ast, fields []EnumFieldDecl) []EnumFieldD
 }
 
 // copy_expr_from copies expr (+ children) from `src_id` in `src` into `a`.
-// NOTE: port: from another tree, the copy gets strings of its own, so each tree can be freed separately
 pub fn (a &Ast) copy_expr_from(src &Ast, src_id ExprId) ExprId {
 	if src_id == c_nothing {
 		return c_nothing

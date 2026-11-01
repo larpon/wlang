@@ -93,7 +93,6 @@ fn run_parser(file string, a mem.Allocator) ![]w.WError {
 		code_ast.dump(ts)
 	}
 
-	// NOTE: port: errors the parser records on the tree itself (`ast.error_at`)
 	parse_errors := []w.WError{@allocator: a}
 	for _, werr in p.errors {
 		parse_errors << werr

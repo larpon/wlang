@@ -651,7 +651,6 @@ fn (g &Gen) emit_layout_asserts(s ast.Stmt, keyword string, name string) {
 			tid:   ft
 		}
 	}
-	// NOTE: port: the host builds a by-value `types.Struct`/`types.Union` here
 	types_type := g.types_reg.add(types.TypeRec{
 		kind: if sd.is_union { types.TypeKind.union_type } else { types.TypeKind.struct_type }
 		data: types.TypeData{

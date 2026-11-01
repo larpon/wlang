@@ -28,7 +28,7 @@ $if @os.linux || @os.wasm32_emcc {
 	errno :int: $foreign libc fn '_errno'
 }
 
-// NOTE: port: the host reads these from `<fcntl.h>` (`C.O_RDONLY`, ...)
+// TODO: needs a C header parser:
 $if @os.macos {
 	c_o_rdonly :: i32(0x0000)
 	c_o_wronly :: i32(0x0001)

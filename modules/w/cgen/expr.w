@@ -376,7 +376,6 @@ struct AmpDepthRetRes {
 	inner ast.ExprId
 }
 
-// NOTE: port: W has no tuples
 fn (g &Gen) amp_depth(e &ast.Expr) AmpDepthRetRes {
 	depth := 1
 	cur_id := e.data.prefix.right
@@ -747,7 +746,6 @@ struct FindStructOrUnionTypeRetRes {
 	sid ast.StmtId
 }
 
-// NOTE: port: W has no tuples
 fn (g &Gen) find_struct_or_union_type(ident string, t types.TypeId) ?FindStructOrUnionTypeRetRes {
 	name_clashes := g.clashing_type_names[ident]
 	resolved := g.types_reg.with_refs(g.resolve_type(t), 0)
@@ -1242,7 +1240,6 @@ struct TypeScopeIdentRetRes {
 	ident string
 }
 
-// NOTE: port: W has no tuples
 fn (g &Gen) type_scope_ident(t types.TypeId) ?TypeScopeIdentRetRes {
 	ts := g.types_reg
 	base := ts.with_refs(t, 0)

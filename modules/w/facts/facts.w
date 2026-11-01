@@ -61,7 +61,6 @@ pub struct ObjectRec {
 	tid     types.TypeId // var type / fn signature / the type itself
 	// the host's `Var.hints`/`Var.foreign`, flattened
 	hints   w.Hints
-	// NOTE: port: W has no option fields, the host's `Var.foreign ?Foreign`, `foreign.type == 0` = none
 	foreign types.Foreign
 }
 
@@ -424,7 +423,6 @@ pub fn (f &Facts) apply_module_import(d ModuleFacts, module_key string) {
 	d.module_scopes.free()
 	own := []string{cap: d.scopes.len, @allocator: f.allocator}
 	for _, sc in d.scopes {
-		// NOTE: port: scopes `transfer_scopes` copied in come back with the import, they belong to other modules
 		if !(sc.name in nested) && !(sc.name in d.transferred) {
 			own << sc.name
 		}
@@ -508,7 +506,6 @@ pub fn (f &Facts) merge(src &Facts, config MergeConfig) {
 			f.merge_scope_objects(s.name, s)
 			continue
 		}
-		// NOTE: port: a new or transferred scope moves over, the host adds or shares the `&Scope`
 		si := f.scope_index(s.name)
 		f.scopes[si].objects.free()
 		f.scopes[si].obj_pos.free()
@@ -552,7 +549,6 @@ pub fn (f &Facts) merge(src &Facts, config MergeConfig) {
 	src.c_flags.free()
 	src.c_flags = kept
 
-	// NOTE: port: the host keeps no `@[foreign]` layout of a nested `$import`/`$load`
 	f.copy_inputs_from(src)
 	for k, layout in src.foreign_layouts {
 		if !(k in f.foreign_layouts) {
@@ -631,7 +627,6 @@ pub fn (f &Facts) free() {
 // record_c_flag records a single entry of a `$c <lib> { ... }` block.
 // `@code.root` resolves to *entry file*'s directory.
 // `@code.dir` resolves to directory of the *source file* the `$flag` is in.
-// NOTE: port: `f` owns `text` (freed in `Facts.free`)
 pub fn (f &Facts) record_c_flag(kind CFlagKind, lib string, text string, pos w.Pos) {
 	if kind == .line && !text.starts_with('#') {
 		panic('(${@code.file}:${@code.line}) a `\$c` raw C line must start with `#`, got `${text}`')
@@ -896,7 +891,6 @@ fn (f &Facts) is_fn_body_scope(si int) bool {
 }
 
 // module_of returns the AST of module `alias`, or `none`.
-// NOTE: port: `alias` is a W keyword, the host's `alias` parameter is `alias_name`
 pub fn (f &Facts) module_of(alias_name string) ?&ast.Ast {
 	if alias_name !in f.modules {
 		return none
@@ -905,7 +899,6 @@ pub fn (f &Facts) module_of(alias_name string) ?&ast.Ast {
 }
 
 // module_aliases returns the aliases of the merged modules in import order (dependencies first).
-// NOTE: port: the host's `facts.modules.keys()`, W maps have no `keys()`
 pub fn (f &Facts) module_aliases(al mem.Allocator) []string {
 	aliases := []string{cap: f.modules.len, @allocator: al}
 	for mod_alias, _ in f.modules {
@@ -958,8 +951,6 @@ pub struct FindTypeOrErrorRetRes {
 }
 
 // find_type_or_error returns the type of `ident` looked up from `scope_id` and the scope it is declared in.
-// NOTE: port: a fn object answers too, the host's scope objects are `types.FnType`s
-// NOTE: port: W has no tuples
 pub fn (f &Facts) find_type_or_error(ident string, scope_id string, config FindConfig) !FindTypeOrErrorRetRes {
 	r := f.find_object(ident, scope_id, config)
 	if r.found() {
@@ -1053,7 +1044,6 @@ fn (f &Facts) resolve_field_type(tid types.TypeId, scope_id string, ptr bool, fo
 }
 
 // NOTE: keep private - all type resolving should go through `resolve_type`.
-// NOTE: port: registers a record only if a child type resolved to something else, the host rebuilds by value
 fn (f &Facts) resolve_nested(t types.TypeId, scope_id string, ptr bool, follow_alias bool, nested_depth int) types.TypeId {
 	// guard against self referencing types
 	if nested_depth >= c_resolve_nested_max_depth {
@@ -1490,7 +1480,6 @@ pub fn (f &Facts) find_var(ident string, scope_id string) types.TypeId {
 
 // object_tid returns the type of the object `r` locates as `find_object` returns it: a variable
 // whose type is a `TRef` has the type it references (`config.refs` keeps the `TRef`).
-// NOTE: port: `ObjRef` is a location, `object_tid` is the type the host's returned object carries
 pub fn (f &Facts) object_tid(r ObjRef, config FindConfig) types.TypeId {
 	obj := f.object_at(r.si, r.oi)
 	if config.refs || obj.kind != .var_obj || obj.tid <= 0 {

@@ -27,7 +27,6 @@ fn is_str_quote(ch u8) bool {
 }
 
 // parse_string_interpolation parses an interpolated `lexeme` into decoded literal "values".
-// NOTE: port: W has no tuples
 fn parse_string_interpolation(lexeme string, allocator mem.Allocator) ParseStringInterpolationRetRes {
 	if int(lexeme.len) < 2 {
 		return ParseStringInterpolationRetRes{}

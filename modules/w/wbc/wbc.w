@@ -449,7 +449,7 @@ struct Lib {
 // SaveCtx interns strings, identifiers, libraries, FFI symbols and fns while saving.
 struct SaveCtx {
 	mem        &vm.Memory = nil
-	ts         &types.Types = nil // NOTE: port: W addition, the id-indexed registry behind every TypeId
+	ts         &types.Types = nil
 
 	strt_index #[string]int
 	strt_order []string
@@ -797,7 +797,7 @@ fn verify_host_compat(flags u32, value_width u8) ! {
 // LoadCtx carries the decoded pools while loading.
 struct LoadCtx {
 	mem       &vm.Memory = nil
-	ts        &types.Types = nil // NOTE: port: W addition, the registry decoded types are added to
+	ts        &types.Types = nil
 	strt      []string
 	idnt      []string
 	libs      []types.TypeId // ffi_lib TypeIds (the V host carries `types.FFILib` values)

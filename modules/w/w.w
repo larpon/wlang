@@ -593,7 +593,6 @@ pub struct ParseIntegerLiteralRetRes {
 // parse_integer_literal parses an integer literal (with `_` separators and any of the
 // `0x` / `0b` / `0o` prefixes plus an optional leading `-`) into a signed value, its
 // magnitude and the sign.
-// NOTE: port: W has no tuples
 pub fn parse_integer_literal(s string, a mem.Allocator) ?ParseIntegerLiteralRetRes {
 	negative := s.starts_with('-')
 	digits := if negative { s.trim_string_left('-', a) } else { s }

@@ -36,8 +36,8 @@ pub struct Config {
 	facts                      &facts.Facts = nil
 	memory                     &Memory = nil // NOTE: VM allocates one if nil...
 	ffi_user_lib_resolver      FFIUserLibResolver = nil // Resolve a dynamic library through this, if all else fails
-	has_context                bool // NOTE: port: W addition - `facts.has_context` when no `facts` is given
-	capture                    bool // NOTE: port: W addition (test aid, like the old boxed VM's `echo`/`output`): collect `print` output into `VM.output` instead of writing to the streams
+	has_context                bool
+	capture                    bool
 	types_reg                  &types.Types = nil
 	allocator                  mem.Allocator
 }
@@ -86,7 +86,6 @@ pub fn (v &VM) closure_value(closure bytecode.Closure) bytecode.Value {
 	return bytecode.code_object_value(.closure, ref)
 }
 
-// NOTE: port: W has no tuples
 fn (v &VM) return_aggregate(frame &Frame, value bytecode.Value) ReturnAggregateRetRes {
 	if value.type != .agg {
 		return ReturnAggregateRetRes{

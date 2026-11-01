@@ -16,6 +16,7 @@ pub c_stdin_fd :: 0
 pub c_stdout_fd :: 1
 pub c_stderr_fd :: 2
 
+// TODO: needs a C header parser:
 // C `<fcntl.h>` `_O_BINARY` on Windows
 c_o_binary :: 0x8000
 

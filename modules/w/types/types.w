@@ -282,7 +282,6 @@ pub struct MapData {
 pub struct FnData {
 	params      []ParamRec
 	return_type TypeId // 0 = none ("void")
-	// NOTE: port: W has no option fields, the host's `FnType.foreign ?Foreign`, `foreign.type == 0` = none
 	foreign     Foreign
 	is_noreturn bool // `@[noreturn]`
 }
@@ -595,7 +594,6 @@ pub fn (ts &Types) add_fn(params []ParamRec, return_type TypeId, refs int) TypeI
 }
 
 // add_fn_like registers `fn (params) rt` like fn type `like` (its `foreign`, `is_noreturn`) and returns its TypeId.
-// NOTE: port: the host's `FnType{...t, params: .., return_type: ..}`
 pub fn (ts &Types) add_fn_like(like TypeId, params []ParamRec, return_type TypeId, refs int) TypeId {
 	return ts.add(TypeRec{
 		kind: .fn_type

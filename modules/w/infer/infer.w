@@ -874,7 +874,6 @@ pub fn (c &Infer) resolve_method_fn_type(code_ast &ast.Ast, scope_id string, cal
 	var_type := types.TypeId(0)
 	if left_expr.kind == .ident {
 		// every module is in it at once, so a var shadows a module of the same name (`dl := ...`)
-		// NOTE: port: the merged module registry stands in for the host's `facts.all_imports`
 		var_type = c.facts.find_var(left_expr.data.ident.value, scope_id)
 		if var_type <= 0
 			&& (c.facts.is_module_ident(left_expr.data.ident.value, scope_id) || left_expr.data.ident.value == w.c_builtin_ident) {
@@ -959,7 +958,6 @@ pub fn (c &Infer) resolve_method_fn_type(code_ast &ast.Ast, scope_id string, cal
 		}
 	}
 	// an integer primitive receiver falls back to the `u8`, then the `int` builtin method
-	// NOTE: port: a deliberate port semantic (`docs/MISSING.md`), the host rejects the call
 	prec := c.ts.get(c.ts.with_refs(resolved, 0))
 	if prec.kind == .primitive
 		&& (types.prim_is_integer(prec.data.prim.prim) || prec.data.prim.prim == .untyped_int || prec.data.prim.prim == .untyped_rune) {
@@ -975,7 +973,6 @@ pub fn (c &Infer) resolve_method_fn_type(code_ast &ast.Ast, scope_id string, cal
 
 // method_fn_tid returns the fn type of method `ident` found from method scope `scope_id`, or -1.
 // type_method_fn_type returns the fn type of method `method` if `left` is a type (not a variable), `-1` otherwise.
-// NOTE: port: the host's `find_type_or_error(.., var_refs: false)`
 fn (c &Infer) type_method_fn_type(left ast.Expr, method string, scope_id string) types.TypeId {
 	if c.facts.find_var(left.data.ident.value, left.data.ident.scope_id) > 0 {
 		return -1
@@ -1017,7 +1014,6 @@ fn (c &Infer) method_fn_tid(ident string, scope_id string) types.TypeId {
 }
 
 // is_fn_ptr_field returns `true` if `tid` is a struct/union whose field `ident` contains a fn value.
-// NOTE: port: the host's `types.Type.is_fn_ptr_field`, over a TypeId (field types resolve through facts)
 pub fn (c &Infer) is_fn_ptr_field(tid types.TypeId, ident string, scope_id string) bool {
 	resolved := c.facts.resolve_type(tid, scope_id, ptr: false, alias: true)
 	rec := c.ts.get(resolved)

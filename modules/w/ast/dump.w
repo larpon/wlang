@@ -223,7 +223,6 @@ fn (a &Ast) dump_stmt(ts &types.Types, id StmtId, depth int, label string, al me
 			eprintln('${ind}}'@(al))
 		}
 		.defer_stmt {
-			// NOTE: port: the host's `DeferMode` is the `defer_fn_mode` flag
 			mode := if stmt.data.defer.defer_fn_mode { 'function' } else { 'scoped' }
 			eprintln('${ind}${label}DeferStmt{'@(al))
 			eprintln('${ind}    mode: .${mode}'@(al))

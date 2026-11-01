@@ -324,7 +324,6 @@ fn parse_defines(raw []string, al mem.Allocator) #[string]string {
 }
 
 // backend_from returns the `w.Backend` named `name`.
-// NOTE: port: V's `w.Backend.from(name)`, a W enum has no `from`
 fn backend_from(name string) ?w.Backend {
 	if name == 'vm' {
 		return w.Backend.vm
@@ -1050,7 +1049,6 @@ fn run_repl(opt Options, al mem.Allocator) ! {
 
 // fmt_sub_command implements `wlang fmt [-w | -verify] <file.w | dir | . | ..> ...`.
 fn fmt_sub_command(args []string, al mem.Allocator) ! {
-	// NOTE: port: V's `write`, a W local can not shadow the builtin `write` fn
 	in_place := false
 	is_verify := false // exit(1) if input(s) is not formatted
 	paths := []string{@allocator: al}
@@ -1119,7 +1117,6 @@ fn format_w_file(path string, al mem.Allocator) !string {
 		return input_u8.buffer_u8.bytestr(al)
 	}
 
-	// NOTE: port: the port's lexer drops comments and whitespace unless asked to keep them
 	l := lexer.make(input_id: input_id, buffer: input_u8.buffer_u8, keep_ignored: true, allocator: al)
 	tokens := l.lex_all()
 	if l.errors.len > 0 {

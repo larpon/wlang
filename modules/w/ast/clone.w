@@ -1,7 +1,6 @@
 // Copyright(C) 2026 Lars Pontoppidan. All rights reserved.
 // Use of this source code is governed by an MIT license file distributed with this software package
 
-// NOTE: port: host copies every node. `free` == host `free_deep`
 pub fn (a &Ast) clone_deep() &Ast {
 	c := new_ast(a.base_allocator)
 	c.kind = a.kind

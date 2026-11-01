@@ -13,7 +13,6 @@ pub struct ArrayInitElemHintRetRes {
 
 // array_init_elem_hint returns the element type `e`s entries are checked against and `true` if
 // the first entry is the one stating that type (`[e1, e2]` infers it from `e1`).
-// NOTE: port: W has no tuples
 pub fn array_init_elem_hint(a &Ast, ts &types.Types, e Expr) ArrayInitElemHintRetRes {
 	ai := e.data.array_ini
 	if ai.is_fixed {
@@ -49,7 +48,6 @@ pub struct MapInitKvHintRetRes {
 }
 
 // map_init_kv_hint returns the key and value types `e`s pairs *after the first pairs* (that dictates the types).
-// NOTE: port: W has no tuples
 pub fn map_init_kv_hint(a &Ast, e Expr) MapInitKvHintRetRes {
 	if e.data.map_ini.kvs.len == 0 {
 		// `#[<key>]<value>{}` has no pairs to check

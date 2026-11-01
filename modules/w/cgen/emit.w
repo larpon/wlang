@@ -278,7 +278,6 @@ fn (g &Gen) resolve_fn_key(ident string, scope_id string) ?string {
 	if ident !in g.fn_names {
 		return none
 	}
-	// NOTE: port: the host splits `scope_id` into its parts, the port walks the `.` positions
 	n := int(scope_id.len)
 	end := n
 	for end > 0 {
