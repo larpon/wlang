@@ -80,9 +80,8 @@ pub struct CFlag {
 
 // ModuleAst is one imported module: its alias name ('' for the builtin module) and its `ast.Ast`.
 pub struct ModuleAst {
-	alias_name    string
-	code_ast      &ast.Ast = nil
-	register_only bool // register decls/sigs but compile no bytecode (the C backend's builtin merge)
+	alias_name string
+	code_ast   &ast.Ast = nil
 }
 
 // free_module_asts frees the `ast.Ast` of every module.
@@ -92,16 +91,6 @@ pub fn (f &Facts) free_module_asts() {
 			m.code_ast.free()
 		}
 	}
-}
-
-// module_alias_for returns the module alias whose AST has scope id `ast_scope_id`.
-pub fn (f &Facts) module_alias_for(ast_scope_id string) ?string {
-	for mk, m in f.modules {
-		if m.code_ast.scope_id == ast_scope_id {
-			return mk
-		}
-	}
-	return none
 }
 
 // is_module_ident returns `true` if `ident` is a module identifier in scope `scope_id`.
@@ -134,7 +123,7 @@ pub fn (f &Facts) is_imported_module(alias_name string, scope_id string) bool {
 
 // imported_module_key returns the key of the module `$import`ed as `alias_name` visible in scope `scope_id`, or `none`.
 pub fn (f &Facts) imported_module_key(alias_name string, scope_id string) ?string {
-	if !f.aliases_copied && alias_name !in f.alias_names {
+	if alias_name !in f.alias_names {
 		return none
 	}
 	sid := scope_id
@@ -201,13 +190,10 @@ pub struct Facts {
 	key_dirty        bool // optimize help for `cur_scope_id`
 	code             Code
 	stats            Stats // active stats for the *current* parsed/finalized AST
-	ast_stats        #[string]Stats
-	module_scopes    #[string][]string // key: module key -> names of the scopes its import made (its scope table)
 	c_flags          []CFlag
 	addr_taken       #[string]bool // `x`/`f` of `&x`, `&x.f`, `&x[i]`
 	addr_taken_known bool
 	alias_names      #[string]bool // module alias names (`y` in `$import x as y`)
-	aliases_copied   bool // `alias_names` may miss imports copied from other facts
 	foreign_layouts  #[string]target.CLayout // Layout declared by `@[foreign: <lib>; size: <bytes>]`, key: `<scope_id>.<ident>`
 	access_table     #[string]&AccessTable // key = the AST's scope_id
 	types_reg        &types.Types = nil
@@ -217,21 +203,12 @@ pub struct Facts {
 
 	nested_resolving #[string]types.TypeId
 	nested_cut       #[types.TypeId]bool
-	owner            &Facts = nil
-
-	transferred      #[string]bool
 	allocator        mem.Allocator
 }
 
 // new_facts returns a heap allocated `Facts` with the `global` scope and the builtin types pre-registered.
 pub fn new_facts(types_reg &types.Types, allocator mem.Allocator) &Facts {
-	return make_facts(types_reg, allocator, nil)
-}
-
-// make_facts returns a heap allocated `Facts` interning into `owner`'s pool (its own if `nil`).
-fn make_facts(types_reg &types.Types, allocator mem.Allocator, owner &Facts) &Facts {
 	f := &Facts{
-		owner:            owner
 		types_reg:        types_reg
 		inputs:           []w.Input{cap: 4, @allocator: allocator}
 		modules:          #[string]ModuleAst{@allocator: allocator}
@@ -240,8 +217,6 @@ fn make_facts(types_reg &types.Types, allocator mem.Allocator, owner &Facts) &Fa
 		scope_ids:        []string{cap: 32, @allocator: allocator}
 		scope_id_pos:     #[string]int{@allocator: allocator}
 		key:              []string{cap: 8, @allocator: allocator}
-		ast_stats:        #[string]Stats{@allocator: allocator}
-		module_scopes:    #[string][]string{@allocator: allocator}
 		c_flags:          []CFlag{@allocator: allocator}
 		addr_taken:       #[string]bool{@allocator: allocator}
 		alias_names:      #[string]bool{@allocator: allocator}
@@ -251,7 +226,6 @@ fn make_facts(types_reg &types.Types, allocator mem.Allocator, owner &Facts) &Fa
 		nested_resolved:  #[string]types.TypeId{@allocator: allocator}
 		nested_resolving: #[string]types.TypeId{@allocator: allocator}
 		nested_cut:       #[types.TypeId]bool{@allocator: allocator}
-		transferred:      #[string]bool{@allocator: allocator}
 		allocator:        allocator
 		@allocator:       allocator
 	}
@@ -287,296 +261,6 @@ pub fn (f &Facts) init_builtin_types() {
 	f.insert(w.c_global_ident, ObjectRec{kind: .type_obj, ident: 'nil', tid: f.types_reg.tid_nil()})
 }
 
-c_builtin_scope_sub :: 'global.builtin.' // `w.c_builtin_scope` + `.`
-
-// new_module_facts returns the `Facts` of a module being imported (the host's `Facts.new()` in
-// `comptime_import_module`), interning into the root `Facts` of `owner`.
-pub fn new_module_facts(owner &Facts) &Facts {
-	f := make_facts(owner.types_reg, owner.allocator, owner.root())
-	f.env = owner.env
-	return f
-}
-
-// root returns the `Facts` that owns the interned scope paths and the `nested` resolve caches.
-pub fn (f &Facts) root() &Facts {
-	if f.owner != nil {
-		return f.owner
-	}
-	return f
-}
-
-// transfer_scope copies the scope `name` of `src` into `f` (the host shares the `&Scope`).
-pub fn (f &Facts) transfer_scope(src &Facts, name string) {
-	spos := src.scope_pos[name]
-	if spos == 0 {
-		return
-	}
-	si := f.scope_index(name)
-	f.scopes[si].objects.free()
-	f.scopes[si].obj_pos.free()
-	f.scopes[si].objects = src.scopes[spos - 1].objects.clone(f.allocator)
-	f.scopes[si].obj_pos = src.scopes[spos - 1].obj_pos.clone(f.allocator)
-	f.scopes[si].imports.free()
-	f.scopes[si].imports = src.scopes[spos - 1].imports.clone(f.allocator)
-	f.aliases_copied = true
-	f.transferred[name] = true
-}
-
-// transfer_object copies the object `ident` of the `src` scope `scope_id` into the same scope of `f`.
-pub fn (f &Facts) transfer_object(src &Facts, scope_id string, ident string) {
-	r := src.find_in_scope(ident, scope_id)
-	if r.found() {
-		f.insert(scope_id, src.object_at(r.si, r.oi))
-	}
-}
-
-@[params]
-pub struct MergeConfig {
-	add_stats bool = true
-}
-
-pub struct ModuleFacts {
-	scopes          []Scope
-	transferred     #[string]bool
-	solver          dag.Solver
-	modules         #[string]ModuleAst
-	ast_stats       #[string]Stats
-	stats           Stats
-	code            Code
-	c_flags         []CFlag
-	foreign_layouts #[string]target.CLayout
-	inputs          []w.Input
-	module_scopes   #[string][]string
-}
-
-pub fn (f &Facts) module_facts(parent &Facts, module_key string) ModuleFacts {
-	al := f.allocator
-	d := ModuleFacts{
-		scopes:          []Scope{cap: f.scopes.len, @allocator: al}
-		transferred:     #[string]bool{@allocator: al}
-		solver:          f.solver
-		modules:         #[string]ModuleAst{@allocator: al}
-		ast_stats:       #[string]Stats{@allocator: al}
-		stats:           f.stats
-		code:            f.code
-		c_flags:         f.c_flags
-		foreign_layouts: #[string]target.CLayout{@allocator: al}
-		inputs:          []w.Input{@allocator: al}
-		module_scopes:   #[string][]string{@allocator: al}
-	}
-	f.solver = dag.make(al)
-	f.c_flags = []CFlag{@allocator: al}
-	for i, sc in f.scopes {
-		if sc.name.starts_with(c_builtin_scope_sub) {
-			continue
-		}
-		d.scopes << sc
-		if sc.name in f.transferred {
-			d.transferred[sc.name] = true
-		}
-		f.scopes[i].objects = []ObjectRec{}
-		f.scopes[i].obj_pos = #[string]int{}
-		f.scopes[i].imports = #[string]string{}
-	}
-	for mk, m in f.modules {
-		if mk == module_key {
-			continue
-		}
-		if mk in parent.modules {
-			// an empty AST does not replace module (could be all templates)
-			if m.code_ast.body.len == 0 || parent.modules[mk].code_ast == m.code_ast {
-				continue
-			}
-		}
-		d.modules[mk] = m
-	}
-	for mk, st in f.ast_stats {
-		if mk != module_key {
-			d.ast_stats[mk] = st
-		}
-	}
-	for k, layout in f.foreign_layouts {
-		d.foreign_layouts[k] = layout
-	}
-	for i := parent.inputs.len; i < f.inputs.len; i++ {
-		d.inputs << f.inputs[i]
-	}
-	for mk, names in f.module_scopes {
-		if !(mk in parent.module_scopes) {
-			d.module_scopes[mk] = names.clone(al)
-		}
-	}
-	return d
-}
-
-pub fn (f &Facts) apply_module_import(d ModuleFacts, module_key string) {
-	nested := #[string]bool{@allocator: f.allocator}
-	for mk, names in d.module_scopes {
-		if mk in f.module_scopes {
-			f.module_scopes[mk].free()
-		}
-		f.module_scopes[mk] = names
-		for _, name in names {
-			nested[name] = true
-		}
-	}
-	d.module_scopes.free()
-	own := []string{cap: d.scopes.len, @allocator: f.allocator}
-	for _, sc in d.scopes {
-		if !(sc.name in nested) && !(sc.name in d.transferred) {
-			own << sc.name
-		}
-	}
-	nested.free()
-	if module_key in f.module_scopes {
-		f.module_scopes[module_key].free()
-	}
-	f.module_scopes[module_key] = own
-	for i, sc in d.scopes {
-		// global.builtin top-level objects to global
-		if sc.name == w.c_builtin_scope {
-			f.merge_scope_objects(w.c_global_ident, sc)
-		} else if f.scope_pos[sc.name] > 0 && !(sc.name in d.transferred) {
-			f.merge_scope_objects(sc.name, sc)
-		} else {
-			// a new or transferred scope moves over
-			si := f.scope_index(sc.name)
-			f.scopes[si].objects.free()
-			f.scopes[si].obj_pos.free()
-			f.scopes[si].imports.free()
-			f.scopes[si].objects = sc.objects
-			f.scopes[si].obj_pos = sc.obj_pos
-			f.scopes[si].imports = sc.imports
-			f.aliases_copied = true
-			continue
-		}
-		d.scopes[i].objects.free()
-		d.scopes[i].obj_pos.free()
-		d.scopes[i].imports.free()
-	}
-	d.scopes.free()
-	d.transferred.free()
-	f.solver.merge(d.solver)
-	d.solver.free()
-	for mk, m in d.modules {
-		f.modules[mk] = m
-	}
-	d.modules.free()
-	f.code.merge(d.code)
-	for mk, st in d.ast_stats {
-		f.ast_stats[mk] = st
-	}
-	d.ast_stats.free()
-	if !(module_key in f.ast_stats) {
-		f.ast_stats[module_key] = d.stats
-	}
-	for _, cf in d.c_flags {
-		if f.has_c_flag(cf) {
-			f.allocator.free(cf.text.str)
-		} else {
-			f.c_flags << cf
-		}
-	}
-	d.c_flags.free()
-	for k, layout in d.foreign_layouts {
-		if !(k in f.foreign_layouts) {
-			f.foreign_layouts[k] = layout
-		}
-	}
-	d.foreign_layouts.free()
-	for _, input in d.inputs {
-		f.inputs << input
-	}
-	d.inputs.free()
-}
-
-// merge merges module `Facts` `src` into `f`, `src` is left to `free`.
-pub fn (f &Facts) merge(src &Facts, config MergeConfig) {
-	for i, s in src.scopes {
-		// global.builtin top-level objects to global
-		if s.name == w.c_builtin_scope {
-			f.merge_scope_objects(w.c_global_ident, s)
-			continue
-		}
-		if s.name.starts_with(c_builtin_scope_sub) {
-			continue
-		}
-		dpos := f.scope_pos[s.name]
-		if dpos > 0 && !(s.name in src.transferred) {
-			f.merge_scope_objects(s.name, s)
-			continue
-		}
-		si := f.scope_index(s.name)
-		f.scopes[si].objects.free()
-		f.scopes[si].obj_pos.free()
-		f.scopes[si].imports.free()
-		f.scopes[si].objects = s.objects
-		f.scopes[si].obj_pos = s.obj_pos
-		f.scopes[si].imports = s.imports
-		f.aliases_copied = true
-		src.scopes[i].objects = []ObjectRec{}
-		src.scopes[i].obj_pos = #[string]int{}
-		src.scopes[i].imports = #[string]string{}
-	}
-
-	f.solver.merge(src.solver)
-
-	for mk, src_mod in src.modules {
-		if !(mk in f.modules) {
-			f.modules[mk] = src_mod
-		}
-	}
-
-	f.code.merge(src.code)
-
-	if config.add_stats {
-		f.stats.add(src.stats)
-	}
-	for mk, src_ast_stats in src.ast_stats {
-		if !(mk in f.ast_stats) {
-			f.ast_stats[mk] = src_ast_stats
-		}
-	}
-
-	kept := []CFlag{@allocator: src.allocator}
-	for _, cf in src.c_flags {
-		if f.has_c_flag(cf) {
-			kept << cf
-		} else {
-			f.c_flags << cf
-		}
-	}
-	src.c_flags.free()
-	src.c_flags = kept
-
-	f.copy_inputs_from(src)
-	for k, layout in src.foreign_layouts {
-		if !(k in f.foreign_layouts) {
-			f.foreign_layouts[k] = layout
-		}
-	}
-}
-
-// merge_scope_objects adds the objects of `src` missing in the scope `scope_id` (the host's `Scope.merge`, first wins).
-fn (f &Facts) merge_scope_objects(scope_id string, src Scope) {
-	for _, obj in src.objects {
-		f.insert(scope_id, obj)
-	}
-	for alias_name, mod_key in src.imports {
-		f.add_module_alias(scope_id, alias_name, mod_key)
-	}
-}
-
-// has_c_flag returns `true` if `cf` is recorded in `f`.
-fn (f &Facts) has_c_flag(cf CFlag) bool {
-	for _, have in f.c_flags {
-		if have.kind == cf.kind && have.lib == cf.lib && have.text == cf.text {
-			return true
-		}
-	}
-	return false
-}
-
 // free frees every facts owned resource, including the interned scope paths.
 // Views into them (AST scope ids, scope names) are invalid afterwards.
 pub fn (f &Facts) free() {
@@ -600,11 +284,6 @@ pub fn (f &Facts) free() {
 	}
 	f.c_flags.free()
 	f.inputs.free()
-	f.ast_stats.free()
-	for _, names in f.module_scopes {
-		names.free()
-	}
-	f.module_scopes.free()
 	f.foreign_layouts.free()
 	f.access_table.free_tables()
 	f.solver.free()
@@ -617,7 +296,6 @@ pub fn (f &Facts) free() {
 	}
 	f.nested_resolving.free()
 	f.nested_cut.free()
-	f.transferred.free()
 	f.addr_taken.free()
 	f.alias_names.free()
 	al := f.allocator
@@ -646,84 +324,6 @@ pub fn (f &Facts) record_c_flag(kind CFlagKind, lib string, text string, pos w.P
 	}
 }
 
-pub fn (f &Facts) update_usage(parent_scope_id string, ident_scope_id string, call_usage Usage) {
-	f.add_synthetic(w.c_main_fn_scope_id, Access{
-		kind:            .fn_call
-		parent_scope_id: parent_scope_id
-		target_scope_id: ident_scope_id
-		contrib:         call_usage
-	}, f.allocator)
-}
-
-// TODO: this is currently only used for some last stage sanity checks
-pub fn (f &Facts) calls() #[string]Usage {
-	call_s := #[string]Usage{@allocator: f.allocator}
-	for _, t in f.access_table {
-		for _, a in t.access {
-			f.merge_access_into(call_s, a)
-		}
-		for _, a in t.synthetic {
-			f.merge_access_into(call_s, a)
-		}
-	}
-	return call_s
-}
-
-fn (f &Facts) merge_access_into(call_s #[string]Usage, a Access) {
-	if a.target_scope_id == '' {
-		return
-	}
-	if a.kind == .const_ref || a.kind == .type_ref {
-		// currently only const / type references are tracked for reachability
-		return
-	}
-	if a.contrib.references == 0 && a.contrib.rt_calls == 0 && a.contrib.ct_calls == 0 {
-		// E.g. `.field` currently have no usage tracking
-		return
-	}
-
-	key := parent_scope_id(a.target_scope_id)
-	ident := last_scope_segment(a.target_scope_id)
-	// TODO: type hint is needed, an untyped `if` expression declaration loses its string type for the `${lookup}` interpolation below
-	lookup :string: if key != '' { key } else { a.target_scope_id }
-	// NOTE: the host looks the target up with `find_type_or_error`, where a fn declaration
-	// is a `types.FnType` object; the port's scope objects carry the TypeId instead
-	r := f.find_object(ident, lookup)
-	if !r.found() {
-		// NOTE: leave this panic alone. It is a good at revealing / checking for missing types.
-		//
-		// Often the panic can be "worked around" in higher layers of the code.
-		// For example: call sites should avoid calling `Facts.calls()` on an AST / program that has errors
-		panic('(${@code.file}:${@code.line}) unknown type: could not find object identifier "${ident}" from scope id "${lookup}"')
-	}
-	ident_tid := f.object_at(r.si, r.oi).tid
-	if ident_tid <= 0 || f.types_reg == nil {
-		return
-	}
-	if f.types_reg.kind_of(ident_tid) != .fn_type {
-		return
-	}
-	usage := if a.target_scope_id in call_s {
-		call_s[a.target_scope_id]
-	} else {
-		Usage{}
-	}
-	is_recursive := usage.is_recursive || a.parent_scope_id == a.target_scope_id
-	call_s[a.target_scope_id] = Usage{
-		is_recursive: is_recursive
-		references:   usage.references + a.contrib.references
-		rt_calls:     usage.rt_calls + a.contrib.rt_calls
-		ct_calls:     usage.ct_calls + a.contrib.ct_calls
-	}
-}
-
-// copy_inputs_from copies the input registry from src into f so that input_ids
-// stamped by src's lexer can be resolved by f (e.g. for relative $load paths).
-pub fn (f &Facts) copy_inputs_from(src &Facts) {
-	f.inputs.free()
-	f.inputs = src.inputs.clone(f.allocator)
-}
-
 pub fn (f &Facts) register_input(input w.Input) w.InputId {
 	// NOTE: for files, reuse id if it is already registered
 	if input.type == .file {
@@ -747,19 +347,6 @@ pub fn (f &Facts) get_input(id w.InputId) ?w.Input {
 		return none
 	}
 	return f.inputs[i]
-}
-
-// WARNING:only use for the specific parallel jobs in `do_parse_job` in `cat/parallel_notd_no_parallel.v`...
-// set_input_parallel_use_only stores `input` at fixed `id` slots so inputs in Facts in worker threads resolves the
-// same input_ids as the Facts that registered the input...
-pub fn (f &Facts) set_input_parallel_use_only(id w.InputId, input w.Input) {
-	if id == 0 {
-		return
-	}
-	for f.inputs.len < int(id) {
-		f.inputs << w.Input{}
-	}
-	f.inputs[int(id) - 1] = input
 }
 
 // code_root returns the absolute directory of the "main" input file (same as `@code.root`).
@@ -896,15 +483,6 @@ pub fn (f &Facts) module_of(alias_name string) ?&ast.Ast {
 		return none
 	}
 	return f.modules[alias_name].code_ast
-}
-
-// module_aliases returns the aliases of the merged modules in import order (dependencies first).
-pub fn (f &Facts) module_aliases(al mem.Allocator) []string {
-	aliases := []string{cap: f.modules.len, @allocator: al}
-	for mod_alias, _ in f.modules {
-		aliases << mod_alias
-	}
-	return aliases
 }
 
 // module_ast_of returns the AST of the module `alias_name` in scope `scope_id` (see `module_key_of`).
@@ -1050,24 +628,24 @@ fn (f &Facts) resolve_nested(t types.TypeId, scope_id string, ptr bool, follow_a
 		return t
 	}
 	key := '${t}|${scope_id}|${ptr}|${follow_alias}'
-	if key in f.root().nested_resolved {
-		cached := f.root().nested_resolved[key]
+	if key in f.nested_resolved {
+		cached := f.nested_resolved[key]
 		context.@allocator.free(key.str)
 		return cached
 	}
-	if key in f.root().nested_resolving {
-		f.root().nested_cut[t] = true
+	if key in f.nested_resolving {
+		f.nested_cut[t] = true
 		context.@allocator.free(key.str)
 		return t
 	}
 	resolved := f.resolve_nested_uncached(t, key, scope_id, ptr, follow_alias, nested_depth)
 	visited := #[types.TypeId]bool{@allocator: context.@allocator}
 	if f.nested_is_resolved(resolved, visited) {
-		if key in f.root().nested_resolved {
+		if key in f.nested_resolved {
 			// a recursive resolve of the same type stored it already
-			f.root().nested_resolved[key] = resolved
+			f.nested_resolved[key] = resolved
 		} else {
-			f.root().nested_resolved[key.clone(f.allocator)] = resolved
+			f.nested_resolved[key.clone(f.allocator)] = resolved
 		}
 	}
 	visited.free()
@@ -1077,9 +655,9 @@ fn (f &Facts) resolve_nested(t types.TypeId, scope_id string, ptr bool, follow_a
 
 // nested_resolving_done drops `key` from the records a `nested` resolve is building.
 fn (f &Facts) nested_resolving_done(key string) {
-	for k, _ in f.root().nested_resolving {
+	for k, _ in f.nested_resolving {
 		if k == key {
-			f.root().nested_resolving.delete(k)
+			f.nested_resolving.delete(k)
 			f.allocator.free(k.str)
 			return
 		}
@@ -1088,7 +666,7 @@ fn (f &Facts) nested_resolving_done(key string) {
 
 // nested_is_resolved returns `true` if `t` holds no `TRef`/`Deferred` a `nested` resolve would resolve.
 fn (f &Facts) nested_is_resolved(t types.TypeId, visited #[types.TypeId]bool) bool {
-	if t in visited || t in f.root().nested_cut {
+	if t in visited || t in f.nested_cut {
 		return true
 	}
 	visited[t] = true
@@ -1146,7 +724,7 @@ fn (f &Facts) resolve_nested_uncached(t types.TypeId, key string, scope_id strin
 	rec := ts.get(t)
 	match rec.kind {
 		.struct_type, .union_type {
-			f.root().nested_resolving[key.clone(f.allocator)] = t
+			f.nested_resolving[key.clone(f.allocator)] = t
 			fields := []types.TypeField{cap: rec.data.st.fields.len, @allocator: f.types_reg.allocator}
 			changed := false
 			for _, fld in rec.data.st.fields {
@@ -1160,7 +738,7 @@ fn (f &Facts) resolve_nested_uncached(t types.TypeId, key string, scope_id strin
 					default_expr: fld.default_expr
 				}
 			}
-			f.root().nested_resolving_done(key)
+			f.nested_resolving_done(key)
 			if !changed {
 				fields.free()
 				return t
@@ -1242,7 +820,6 @@ pub struct MemberInfo {
 	kind            MemberKind
 	type_scope_id   string
 	method_scope_id string
-	via_alias       bool
 }
 
 // scope_id_of returns the scope id the type `tid` owns (where its methods live), or ''.
@@ -1324,12 +901,12 @@ fn (f &Facts) type_has_field(tid types.TypeId, member string) bool {
 // resolve_member resolves `member` on receiver type `recv_tid`: a field of the type, else a
 // method in the type's scope (id-threaded port of `facts.v`'s `resolve_member`).
 pub fn (f &Facts) resolve_member(recv_tid types.TypeId, member string, scope_id string) ?MemberInfo {
-	if info := f.try_resolve_member_at(recv_tid, member, scope_id, false) {
+	if info := f.try_resolve_member_at(recv_tid, member, scope_id) {
 		return info
 	}
 	unwrapped := f.resolve_type(recv_tid, scope_id, alias: true)
 	if unwrapped != recv_tid {
-		if info := f.try_resolve_member_at(unwrapped, member, scope_id, true) {
+		if info := f.try_resolve_member_at(unwrapped, member, scope_id) {
 			return info
 		}
 	}
@@ -1337,7 +914,7 @@ pub fn (f &Facts) resolve_member(recv_tid types.TypeId, member string, scope_id 
 }
 
 // try_resolve_member_at resolves `member` directly in `tid`'s own scope.
-fn (f &Facts) try_resolve_member_at(tid types.TypeId, member string, scope_id string, via_alias bool) ?MemberInfo {
+fn (f &Facts) try_resolve_member_at(tid types.TypeId, member string, scope_id string) ?MemberInfo {
 	ts := f.types_reg
 	if ts.kind_of(tid) == .array {
 		ar := f.find_object(w.c_builtin_array_ident, scope_id)
@@ -1348,7 +925,6 @@ fn (f &Facts) try_resolve_member_at(tid types.TypeId, member string, scope_id st
 				return MemberInfo{
 					kind:          .field
 					type_scope_id: builtin_scope_id
-					via_alias:     via_alias
 				}
 			}
 			if f.find_in_scope(member, builtin_scope_id).found() {
@@ -1356,7 +932,6 @@ fn (f &Facts) try_resolve_member_at(tid types.TypeId, member string, scope_id st
 					kind:            .method
 					type_scope_id:   builtin_scope_id
 					method_scope_id: f.intern('${builtin_scope_id}.${member}'@(f.allocator))
-					via_alias:       via_alias
 				}
 			}
 		}
@@ -1371,7 +946,6 @@ fn (f &Facts) try_resolve_member_at(tid types.TypeId, member string, scope_id st
 		return MemberInfo{
 			kind:          .field
 			type_scope_id: type_scope_id
-			via_alias:     via_alias
 		}
 	}
 	m := f.find_in_scope(member, type_scope_id)
@@ -1382,7 +956,6 @@ fn (f &Facts) try_resolve_member_at(tid types.TypeId, member string, scope_id st
 				kind:            .method
 				type_scope_id:   type_scope_id
 				method_scope_id: f.intern('${type_scope_id}.${member}'@(f.allocator))
-				via_alias:       via_alias
 			}
 		}
 	}
@@ -1525,4 +1098,3 @@ pub fn (f &Facts) find_fn_tid(ident string, scope_id string, config FindConfig) 
 $load './scope.w'
 $load './stats.w'
 $load './access_table.w'
-$load './reachable.w'

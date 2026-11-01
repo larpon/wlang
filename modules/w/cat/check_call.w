@@ -992,7 +992,6 @@ fn (c &Cat) check_type_member(id ast.ExprId, tid types.TypeId, name string, pos 
 				c.set_member_access(id, facts.Access{
 					kind:          .enum_value
 					enum_ident:    rec.data.en.ident
-					enum_field:    name
 					enum_value:    field.value
 					type_scope_id: rec.data.en.scope_id
 				})

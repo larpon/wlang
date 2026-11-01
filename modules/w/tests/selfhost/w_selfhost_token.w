@@ -86,9 +86,6 @@ fn main() {
 
 	e := token.eof()
 	assert e.kind == .eof
-	et := token.error_token('boom')
-	assert et.kind == .error
-	assert et.lexeme == 'boom'
 
 	p2 := pos.with_len(7)
 	assert p2.len == 7

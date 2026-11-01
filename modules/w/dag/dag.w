@@ -53,13 +53,6 @@ pub fn (s &Solver) add_once(id string, dependencies []string) {
 	}
 }
 
-// merge adds the graph of `src` to `s`.
-pub fn (s &Solver) merge(src Solver) {
-	for id, dependencies in src.graph {
-		s.add_once(id, dependencies)
-	}
-}
-
 // add_to adds 'dependencies' to `id` in the graph
 pub fn (s &Solver) add_to(id string, dependencies []string) {
 	if id !in s.graph {
@@ -68,12 +61,6 @@ pub fn (s &Solver) add_to(id string, dependencies []string) {
 	for _, dependency in dependencies {
 		s.graph[id] << dependency.clone(s.allocator)
 	}
-}
-
-// reset_traversal clears the resolve state, so `resolve` can run again.
-pub fn (s &Solver) reset_traversal() {
-	s.resolved.clear()
-	s.state.clear()
 }
 
 // in_cycle returns `true` if `id` can reach itself through the graph.

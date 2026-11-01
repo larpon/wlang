@@ -328,12 +328,6 @@ pub fn (p &Parser) peek(n i8) token.Token {
 	return token.eof()
 }
 
-// peek_over returns the first token at, or after, `index_limit + 1` counting `n` from the current index.
-@[inline]
-pub fn (p &Parser) peek_over(n i8, index_limit int) token.Token {
-	return p.token_at(p.peek_over_index(n, index_limit))
-}
-
 // peek_over_index is `peek_over` returning the token index instead of the token.
 pub fn (p &Parser) peek_over_index(n i8, index_limit int) int {
 	i := p.index + n
@@ -457,10 +451,6 @@ pub fn (p &Parser) record_error(msg string, error_config w.WErrorConfig) {
 
 pub fn (p &Parser) make_w_error(msg string, error_config w.WErrorConfig) w.WError {
 	return w.make_error(.parser, msg, error_config)
-}
-
-pub fn (p &Parser) last_error() w.WError {
-	return p.errors[p.errors.len - 1]
 }
 
 $load './utils.w'

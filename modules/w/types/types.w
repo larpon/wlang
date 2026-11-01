@@ -635,23 +635,6 @@ pub fn (ts &Types) is_ref(id TypeId) bool {
 	return ts.refs(id) > 0
 }
 
-@[params]
-pub struct ValueTypeConfig {
-	containers bool = true // `false` = exclude (fixed-size) arrays and maps
-}
-
-// is_value_type returns `true` if `id` is a value.
-pub fn (ts &Types) is_value_type(id TypeId, config ValueTypeConfig) bool {
-	if ts.refs(id) > 0 {
-		return false
-	}
-	kind := ts.kind_of(id)
-	if kind == .array || kind == .fixed_array || kind == .map_type {
-		return config.containers
-	}
-	return kind == .primitive || kind == .string_type || kind == .rune_type || kind == .struct_type || kind == .union_type || kind == .enum_type
-}
-
 // with_refs returns a TypeId like `id` but with reference depth `n`.
 pub fn (ts &Types) with_refs(id TypeId, n int) TypeId {
 	if ts.rec_ref(id).refs == n {
@@ -859,56 +842,6 @@ pub fn (ts &Types) has_deferred(id TypeId, config HasDeferredConfig) bool {
 	}
 }
 
-// first_deferred returns the first `Deferred` in `id`'s tree, or `none` (host `Type.first_deferred`).
-// NOTE: walks what `has_deferred` walks, keep the two in sync.
-pub fn (ts &Types) first_deferred(id TypeId, config HasDeferredConfig) ?TypeId {
-	if id <= 0 {
-		return none
-	}
-	rec := ts.get(id)
-	if rec.kind == .deferred {
-		if config.fixed_array_only || (config.ignore_poly_args && rec.data.type_name.poly_args.len > 0) {
-			return none
-		}
-		return id
-	}
-	if rec.kind == .array || rec.kind == .option || rec.kind == .result {
-		return ts.first_deferred(rec.data.wrap.value_type, config)
-	}
-	if rec.kind == .fixed_array {
-		return ts.first_deferred(rec.data.fa.value_type, config)
-	}
-	if rec.kind == .map_type {
-		if d := ts.first_deferred(rec.data.mp.key_type, config) {
-			return d
-		}
-		return ts.first_deferred(rec.data.mp.value_type, config)
-	}
-	if rec.kind == .alias_type {
-		return ts.first_deferred(rec.data.al.value_type, config)
-	}
-	if rec.kind == .struct_type || rec.kind == .union_type {
-		// a declared struct or union has its fields resolved and may refer to itself
-		return none
-	}
-	if rec.kind == .fn_type {
-		for _, p in rec.data.fnt.params {
-			if d := ts.first_deferred(p.tid, config) {
-				return d
-			}
-		}
-		ret := ts.get(rec.data.fnt.return_type)
-		if rec.data.fnt.return_type != c_tid_nothing && (ret.kind != .void_type || ret.refs > 0) {
-			return ts.first_deferred(rec.data.fnt.return_type, config)
-		}
-		return none
-	}
-	return none
-}
-
-// first_named_ref returns the first tref/deferred TypeId in `id`'s tree, or `none`.
-// References carrying `.<...>` arguments are skipped (the host's `first_deferred` with
-// `ignore_poly_args`). NOTE: walks what `has_deferred` walks, keep the two in sync.
 // native_scalar_prim returns the primitive kind of `id` when it is a scalar primitive stored
 // in native (C-ABI) layout, `none` otherwise (the host's `Type.native_scalar_wtype`).
 pub fn (ts &Types) native_scalar_prim(id TypeId) ?Prim {
@@ -926,68 +859,6 @@ pub fn (ts &Types) native_scalar_prim(id TypeId) ?Prim {
 		return none
 	}
 	return rec.data.prim.prim
-}
-
-// scalar_prim returns the primitive kind of `id` when it is a scalar primitive, `none`
-// otherwise (the host's `Type.scalar_wtype`, any scalar primitive and not only the C-ABI
-// layout ones).
-pub fn (ts &Types) scalar_prim(id TypeId) ?Prim {
-	base := ts.unwrap_alias(id)
-	if ts.is_ref(base) {
-		return none
-	}
-	rec := ts.get(base)
-	if rec.kind != .primitive {
-		return none
-	}
-	return rec.data.prim.prim
-}
-
-pub fn (ts &Types) first_named_ref(id TypeId) ?TypeId {
-	rec := ts.get(id)
-	if rec.kind == .tref || rec.kind == .deferred {
-		if rec.data.type_name.poly_args.len > 0 {
-			return none
-		}
-		return id
-	}
-	if rec.kind == .array || rec.kind == .option || rec.kind == .result {
-		return ts.first_named_ref(rec.data.wrap.value_type)
-	}
-	if rec.kind == .fixed_array {
-		return ts.first_named_ref(rec.data.fa.value_type)
-	}
-	if rec.kind == .map_type {
-		if f := ts.first_named_ref(rec.data.mp.key_type) {
-			return f
-		}
-		return ts.first_named_ref(rec.data.mp.value_type)
-	}
-	if rec.kind == .alias_type {
-		return ts.first_named_ref(rec.data.al.value_type)
-	}
-	if rec.kind == .struct_type || rec.kind == .union_type {
-		for _, f in rec.data.st.fields {
-			if fr := ts.first_named_ref(f.tid) {
-				return fr
-			}
-		}
-		return none
-	}
-	if rec.kind == .fn_type {
-		if rec.data.fnt.return_type != c_tid_nothing {
-			if fr := ts.first_named_ref(rec.data.fnt.return_type) {
-				return fr
-			}
-		}
-		for _, p in rec.data.fnt.params {
-			if fr := ts.first_named_ref(p.tid) {
-				return fr
-			}
-		}
-		return none
-	}
-	return none
 }
 
 // has_field returns `true` if struct/union/enum `id` has a field named `ident`.
@@ -1285,13 +1156,6 @@ pub fn (ts &Types) is_void(id TypeId) bool {
 pub fn (ts &Types) is_voidptr(id TypeId) bool {
 	rec := ts.get(id)
 	return rec.kind == .void_type && rec.refs > 0
-}
-
-// is_c_byte returns `true` if `id` is `u8` or `char` C byte types.
-@[inline]
-pub fn (ts &Types) is_c_byte(id TypeId) bool {
-	rec := ts.get(id)
-	return rec.kind == .primitive && (rec.data.prim.prim == .u8 || rec.data.prim.prim == .char)
 }
 
 // is_nil returns `true` if `id` is `nil`.

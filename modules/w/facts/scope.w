@@ -41,9 +41,6 @@ pub fn (f &Facts) cur_scope_id() string {
 // `s` must be allocated via the facts allocator, a pooled duplicate is freed.
 // Interned paths live until `Facts.free`, so storing them anywhere is safe.
 pub fn (f &Facts) intern(s string) string {
-	if f.owner != nil {
-		return f.owner.intern(s)
-	}
 	pos := f.scope_id_pos[s]
 	if pos > 0 {
 		sid := f.scope_ids[pos - 1]
@@ -58,9 +55,6 @@ pub fn (f &Facts) intern(s string) string {
 }
 
 pub fn (f &Facts) intern_copy(s string) string {
-	if f.owner != nil {
-		return f.owner.intern_copy(s)
-	}
 	if s.len == 0 {
 		return s
 	}
@@ -86,14 +80,6 @@ pub fn (f &Facts) scope_enter(segment string) {
 	f.key_dirty = true
 }
 
-// default_key resets the current scope path to the host's `c_default_key`, `global.main`.
-pub fn (f &Facts) default_key() {
-	f.key.clear()
-	f.key << w.c_global_ident
-	f.key << w.c_main_fn_ident
-	f.key_dirty = true
-}
-
 // set_key makes `scope_id` the current scope path (host's `reset_for_pass(key: ...)`).
 pub fn (f &Facts) set_key(path string) {
 	scope_id := f.intern(path.clone(f.allocator))
@@ -104,16 +90,6 @@ pub fn (f &Facts) set_key(path string) {
 			f.key << w.str_view(scope_id, start, i)
 			start = i + 1
 		}
-	}
-	f.key_dirty = true
-}
-
-// module_key makes `mod` the module segment of the current scope path (`global.<mod>...`).
-pub fn (f &Facts) module_key(mod string) {
-	if f.key.len < 2 {
-		f.key << mod
-	} else {
-		f.key[1] = mod
 	}
 	f.key_dirty = true
 }

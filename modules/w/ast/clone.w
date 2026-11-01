@@ -1,16 +1,6 @@
 // Copyright(C) 2026 Lars Pontoppidan. All rights reserved.
 // Use of this source code is governed by an MIT license file distributed with this software package
 
-pub fn (a &Ast) clone_deep() &Ast {
-	c := new_ast(a.base_allocator)
-	c.kind = a.kind
-	c.scope_id = a.scope_id
-	for _, sid in a.body {
-		c.body << c.copy_stmt_from(a, sid)
-	}
-	return c
-}
-
 // own_copy returns a copy of `s` in the tree's arena.
 fn (a &Ast) own_copy(s string) string {
 	if s.len == 0 {

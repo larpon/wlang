@@ -327,32 +327,6 @@ fn (a &Ast) write_expr_or_unknown(b &strings.Builder, ts &types.Types, id ExprId
 	a.write_expr_scope_string(b, ts, id)
 }
 
-// stmt_type_name returns the host's `type_name()` of a statement of kind `k` (e.g. `w.ast.DeclStmt`).
-pub fn stmt_type_name(k StmtKind) string {
-	return match k {
-		.error_stmt { 'w.ast.ErrorStmt' }
-		.assert_stmt { 'w.ast.AssertStmt' }
-		.print_stmt { 'w.ast.PrintStmt' }
-		.block { 'w.ast.BlockStmt' }
-		.expr_stmt { 'w.ast.ExprStmt' }
-		.decl { 'w.ast.DeclStmt' }
-		.for_stmt { 'w.ast.ForStmt' }
-		.break_stmt { 'w.ast.BreakStmt' }
-		.continue_stmt { 'w.ast.ContinueStmt' }
-		.return_stmt { 'w.ast.ReturnStmt' }
-		.struct_decl { 'w.ast.UnionOrStructDeclStmt' }
-		.enum_decl { 'w.ast.EnumDeclStmt' }
-		.alias_decl { 'w.ast.AliasDeclStmt' }
-		.semicolon { 'w.ast.SemicolonStmt' }
-		.comptime_stmt { 'w.ast.CompTimeStmt' }
-		.c_block { 'w.ast.CBlockStmt' }
-		.import_stmt { 'w.ast.ImportStmt' }
-		.context_push { 'w.ast.ContextPushStmt' }
-		.defer_stmt { 'w.ast.DeferStmt' }
-		.mark { 'w.ast.MarkStmt' }
-	}
-}
-
 // `assert a == 0, 'a is zero'`
 pub struct ExprStmtData {
 	expr     ExprId // `a == 0`

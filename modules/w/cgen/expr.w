@@ -685,60 +685,6 @@ fn (g &Gen) gen_fixed_array_init(e &ast.Expr) string {
 	return '((${name}){ .data = { ${elems.clone(al)} } })'@(al)
 }
 
-fn (g &Gen) gen_type_default(t_in types.TypeId) string {
-	al := g.allocator
-	ts := g.types_reg
-	t := g.resolve_type(t_in)
-	if ts.is_ref(t) {
-		return '((void*)0)'
-	}
-	base := ts.unwrap_alias(t)
-	brec := ts.get(base)
-	match brec.kind {
-		.primitive {
-			p := brec.data.prim.prim
-			if p == .f32 || p == .f64 || p == .untyped_float {
-				return '0.0'
-			}
-			if p == .bool || p == .untyped_bool {
-				return 'false'
-			}
-			return '0'
-		}
-		.string_type {
-			return '((w_string){0})'
-		}
-		.struct_type, .union_type {
-			if found := g.find_struct_or_union_type(brec.data.st.ident, base) {
-				saved := g.ai
-				g.set_ai(found.ai)
-				parts := strings.new_builder(64, al)
-				sd := g.a.struct_decl_data(g.a.stmt(found.sid))
-				for i, f in sd.struct_fields {
-					v := if f.default_id != ast.c_nothing {
-						g.gen_expr(f.default_id)
-					} else {
-						g.gen_type_default(f.tid)
-					}
-					if i > 0 {
-						parts.write_string(', ')
-					}
-					parts.write_string('.${c_field(f.ident, al)} = ${v}')
-				}
-				g.set_ai(saved)
-				if sd.struct_fields.len == 0 {
-					return '((${g.clash_safe_c_name(brec.data.st.ident, base)}){0})'@(al)
-				}
-				return '((${g.clash_safe_c_name(brec.data.st.ident, base)}){ ${parts.clone(al)} })'@(al)
-			}
-			return '((${g.clash_safe_c_name(brec.data.st.ident, base)}){0})'@(al)
-		}
-		else {
-			return '((${g.c_type(base)}){0})'@(al)
-		}
-	}
-}
-
 struct FindStructOrUnionTypeRetRes {
 	ai  int
 	sid ast.StmtId

@@ -1114,7 +1114,6 @@ fn (c &Cat) rewrite_enum_value(id ast.ExprId, e ast.Expr) {
 			c.set_member_access(id, facts.Access{
 				kind:          .enum_value
 				enum_ident:    rec.ident
-				enum_field:    field.ident
 				enum_value:    field.value
 				type_scope_id: rec.scope_id
 			})

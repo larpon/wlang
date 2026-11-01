@@ -132,9 +132,9 @@ fn main() {
 	assert code_ast.fn_data(fe).params[1].ident == 'b'
 
 	// errors
-	assert !code_ast.has_errors()
+	assert code_ast.errors.len == 0
 	code_ast.error_at('boom', pos)
-	assert code_ast.has_errors()
+	assert code_ast.errors.len > 0
 	assert code_ast.errors[0].area == .ast
 
 	arena.free()

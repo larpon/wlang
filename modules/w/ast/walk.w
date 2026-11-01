@@ -209,31 +209,6 @@ pub fn (a &Ast) stmt_stmts(id StmtId, al mem.Allocator) []StmtId {
 	return drop_nothing_stmts(ids)
 }
 
-// fn_literals_in returns the fn literals in `id`.
-pub fn (a &Ast) fn_literals_in(id ExprId, al mem.Allocator) []ExprId {
-	alloc :: __pick_allocator(al, context.@allocator)
-	found := []ExprId{@allocator: alloc}
-	todo := []ExprId{cap: 8, @allocator: alloc}
-	todo << id
-	for todo.len > 0 {
-		cur := todo.pop()
-		if cur == c_nothing {
-			continue
-		}
-		if a.expr(cur).kind == .fn_expr {
-			found << cur
-			continue
-		}
-		children := a.child_exprs(cur, alloc)
-		for _, child in children {
-			todo << child
-		}
-		children.free()
-	}
-	todo.free()
-	return found
-}
-
 // drop_nothing_stmts removes the `c_nothing` entries of `ids`.
 fn drop_nothing_stmts(ids []StmtId) []StmtId {
 	kept := 0

@@ -13,7 +13,6 @@ pub enum WErrorArea as u8 {
 
 pub struct WError {
 	area    WErrorArea
-	origin  string
 	text    string
 	pos     Pos
 	details Details

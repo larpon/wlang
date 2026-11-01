@@ -504,21 +504,6 @@ pub fn (a &Ast) error_at(msg string, pos w.Pos) {
 	a.errors << w.WError{area: .ast, text: msg, pos: pos}
 }
 
-// module_ident returns the module name of a module tree, '' for the program and the builtin module.
-pub fn (a &Ast) module_ident() string {
-	dot := a.scope_id.last_index('.') or { -1 }
-	if a.kind != .module || dot < 0 {
-		return ''
-	}
-	return w.str_view(a.scope_id, dot + 1, int(a.scope_id.len))
-}
-
-// has_errors returns `true` if AST has any errors.
-@[inline]
-pub fn (a &Ast) has_errors() bool {
-	return a.errors.len > 0
-}
-
 // merge merges `other` `AST` into this `AST`.
 // merge returns the offset-adjusted body `StmtId`.
 pub fn (a &Ast) merge(other &Ast) []StmtId {
@@ -703,7 +688,6 @@ pub fn (a &Ast) copy_expr_from(src &Ast, src_id ExprId) ExprId {
 			ne.data.call.or_block = a.copy_stmt_from(src, e.data.call.or_block)
 			ne.data.call.exprs = a.copy_expr_arr_from(src, e.data.call.exprs)
 			ne.data.call.poly_args = e.data.call.poly_args.clone(a.allocator)
-			ne.data.call.is_args_rewritten = false
 			// NOTE: the CAT injects a method call's receiver as `exprs[0]` (`is_receiver_injected`)
 			// and the backends read the receiver by comparing it with the callee's left side,
 			// so the copy keeps them the SAME node instead of two copies of it

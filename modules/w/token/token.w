@@ -371,11 +371,6 @@ pub fn unknown() Token {
 	return Token{kind: .unknown}
 }
 
-// error_token returns an error `Token` carrying `msg` as its lexeme.
-pub fn error_token(msg string) Token {
-	return Token{kind: .error, lexeme: msg}
-}
-
 // Representation of highest and lowest precedence
 pub enum Precedence {
 	lowest

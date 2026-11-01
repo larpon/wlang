@@ -33,19 +33,12 @@ pub struct Config {
 	keep_ignored bool
 }
 
-pub struct Stats {
-	comptime_load_count   u16
-	comptime_code_count   u16
-	comptime_import_count u16
-}
-
 pub struct Lexer {
 	index           int = -1
 	col             int
 	line            int = 1
 	lexeme          strings.Builder
 	prev_kind       token.Kind // kind of previous lexed token
-	stats           Stats
 	// `$c <lib> { ... }` block // TODO: this is a bit *meh*. Should probably be real language syntax...
 	in_c_directive  bool
 	pending_c_block bool
@@ -574,9 +567,6 @@ pub fn (l &Lexer) identifier() token.Token {
 	if l.prev_kind == .dollar || l.prev_kind == .at {
 		// compile time is always `$<ident>`, even keywords
 		match lexeme {
-			'load' { l.stats.comptime_load_count++ }
-			'code' { l.stats.comptime_code_count++ }
-			'import' { l.stats.comptime_import_count++ }
 			'c', 'test' { l.in_c_directive = l.prev_kind == .dollar }
 			else {}
 		}
