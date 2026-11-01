@@ -576,10 +576,7 @@ fn (r &Readline) delete_word_left() {
 		}
 	}
 
-	// NOTE: port: V's `delete_many(r.cursor, orig_cursor - r.cursor)`
-	for k := 0; k < orig_cursor - r.cursor; k++ {
-		r.current.delete(r.cursor)
-	}
+	r.current.delete_many(r.cursor, orig_cursor - r.cursor)
 	r.refresh_line()
 	r.completion_clear()
 }
