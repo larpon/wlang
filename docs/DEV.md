@@ -44,11 +44,10 @@ should be fixed in `fmt`.
 ## Next up TODO
 
 * Add a way to list `### Function attributes` (add note to in DOCS.md) that W supports, destinct between known/user provided in that list
+* add tests that verify W can be built with all `-d ...` variants
+* add `wlang.w` option to view all `-d` that a program has (maybe categorized if some are in builtin / modules etc.??)
 * fix formatting of `cmd_wlang_defines_test.w` (long struct cases)
 * verify that `w_flags: ...` works in `ffi_libc_typedef_struct_ptr_arg_linux_test.w` ...
-* add `wlang.w` option to view all `-d` that a program has (maybe categorized if some are in builtin / modules etc.??)
-* 1feee459dde3 maybe conflicts with the leak free compile or some other stuff??
-* add 1:1 ports of V's `executable` and `executable_fallback` and `wd_at_startup`
 * Decide if `T` in decls `fn f(v $T) !$T {` should always be `$T` instead of just `T`??
 * the `for x in <fixed array>` desugar registers the temp as a dynamic array?
 * `__new_lazy_arena` returned `&Arena` over a *local*? only work because the VM secretly heap-allocates `&local`?
@@ -58,28 +57,10 @@ should be fixed in `fmt`.
 * move `fn in_range(p usize, base usize, cap u64) bool` ... to `mem` module?
 * remove facts.stats.all_imports it is not much in use anymore, or?...
 * A faster ("less string based") scope / scope_id system ...
-* comptime_top_level has *a lot* in common with the comptime walk functions they Should share logic somehow
-* add tests that verify W can be built with all `-d ...` variants
 * enforce wrapping of `$foreign` functions (e.g. `fn SDL_Init(flags u32) bool $foreign libsdl` -> `error: foreign functions like "SDL_Init" can only be used in the file they are declared. Make a W wrapper of the function to use it outside the file`)
 * consider `push-context` (kebab if multi word builtin command)
 * docs generator
 * Make sanity checks for orphaned AST nodes (likely happening during CAT comptime/rewrites).
-* Lots of tests uses `$if @os.linux {` for comptime tests which is not good on future platforms, it should be other
-  deterministic `-d` flags or done in `_linux.` type files
-* Many (Cat) methods validate id inputs, first thing like:
-  ```w
-    if expr_id == ast.c_nothing {
-        return
-    }
-  ```
-  or
-  ```w
-    if stmt !is ast.BlockStmt {
-        return none
-    }
-  ```
-  Where the caller should have checked before calling. They should ideally be `assert`s so the checks has no runtime
-  cost in prod builds and the burden must be laid on call sites to call methods correctly.
 
 ## Long term / whishlist
 
