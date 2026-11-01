@@ -42,7 +42,6 @@ fn abs2(a int, b int) int {
 
 // levenshtein_distance uses the Levenshtein Distance algorithm to calculate
 // the distance between between two strings `a` and `b` (lower is closer).
-@[direct_array_access]
 pub fn levenshtein_distance(a string, b string) int {
 	if a.len == 0 {
 		return int(b.len)
@@ -125,7 +124,6 @@ pub fn dice_coefficient(s1 string, s2 string) f32 {
 
 // hamming_distance uses the Hamming Distance algorithm to calculate
 // the distance between two strings `a` and `b` (lower is closer).
-@[direct_array_access]
 pub fn hamming_distance(a string, b string) int {
 	if a.len == 0 && b.len == 0 {
 		return 0
@@ -155,7 +153,6 @@ pub fn hamming_similarity(a string, b string) f32 {
 // jaro_similarity uses the Jaro Distance algorithm to calculate
 // the distance between two strings `a` and `b`.
 // It returns a coefficient between 0.0 (not similar) and 1.0 (exact match).
-@[direct_array_access]
 pub fn jaro_similarity(a string, b string) f64 {
 	a_len := int(a.len)
 	b_len := int(b.len)
@@ -227,7 +224,6 @@ pub fn jaro_similarity(a string, b string) f64 {
 // The scaling factor(`p=0.1`) in Jaro-Winkler gives higher weight to prefix
 // similarities, making it especially effective for cases where slight misspellings
 // or prefixes are common.
-@[direct_array_access]
 pub fn jaro_winkler_similarity(a string, b string) f64 {
 	// Maximum of 4 characters are allowed in prefix
 	lmax := min2(4, min2(int(a.len), int(b.len)))
