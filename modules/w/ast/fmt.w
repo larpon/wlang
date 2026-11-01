@@ -1,6 +1,7 @@
 // Copyright(C) 2025-2026 Lars Pontoppidan. All rights reserved.
 // Use of this source code is governed by an MIT license file distributed with this software package
 
+$import encoding.utf8
 $import mem
 $import strings
 $import w
@@ -66,27 +67,13 @@ fn (f &Fmt) inter_part(sd &StringInterData, i int) string {
 	return f.escape_string_value(value, d)
 }
 
-// utf8_validate returns `true` if the `len` bytes at `data` are one valid UTF-8 sequence.
-// NOTE: port: V's `encoding.utf8.validate`
-fn utf8_validate(data &u8, len int) bool {
-	if len < 2 || len > 4 {
-		return false
-	}
-	for i := 1; i < len; i++ {
-		if (data[i] & u8(0xc0)) != u8(0x80) {
-			return false
-		}
-	}
-	return true
-}
-
 fn (f &Fmt) escape_string_value(value string, delim u8) string {
 	sb := strings.new_builder(int(value.len) + 8, f.allocator)
 	for i := 0; i < int(value.len); i++ {
 		c := value.str[i]
 		if c >= u8(0x80) {
 			seq_len := c.utf8_char_len()
-			if seq_len > 1 && i + seq_len <= int(value.len) && utf8_validate(value.str + i, seq_len) {
+			if seq_len > 1 && i + seq_len <= int(value.len) && utf8.validate(value.str + i, seq_len) {
 				sb.write_ptr(value.str + i, seq_len)
 				i += seq_len - 1
 			} else {
