@@ -19,7 +19,7 @@ $import w.parser
 $import w.facts
 $import w.types
 
-version :: '0.0.1'
+version :: '0.1.0'
 version_info :: $run w_version_string()
 exit_code_cli_usage_error :: 64 // "Command-line usage error"
 
