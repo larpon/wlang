@@ -25,6 +25,7 @@ fn test_read_write_files() {
 	back := os.read_file(out_txt, a) or { panic('read back failed: ${err.msg()}') }
 	assert back.len == text.len
 	assert back == text
+	assert u64(text.len) == os.file_size(out_txt, a)
 
 	out_bin :: os.join_path_single(tmp, 'w_os_rw_copy_${pid}.bin'@(a), a)
 	os.write_bytes(out_bin, bytes, a) or { panic('write_bytes failed: ${err.msg()}') }
