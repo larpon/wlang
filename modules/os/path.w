@@ -152,6 +152,21 @@ c_stat_mode_offset :: $if @os.macos || @os.wasm32_emcc {
 	24 // st_dev + st_ino + st_nlink (u64 each) precede st_mode
 }
 
+// c_stat_size_offset is the byte offset of the file size in C's `struct stat`
+c_stat_size_offset :: $if @os.macos {
+	96 // st_size after the 4 timespecs
+} $else $if @os.windows {
+	24 // `_stat64` st_size
+} $else $if @os.wasm32_emcc {
+	24 // st_size (musl, 32 bit)
+} $else $if @arch.arm32 {
+	48 // st_size of the kernel's `struct stat64`
+} $else $if @arch.i386 {
+	44 // st_size of the kernel's `struct stat64` (i386 aligns its `u64` fields to 4 bytes)
+} $else {
+	48 // st_size (x86_64 and generic arm64 layout)
+}
+
 // c_stat_mtime_offset is the byte offset of the modification time seconds in C's `struct stat`
 c_stat_mtime_offset :: $if @os.macos {
 	48 // st_mtimespec.tv_sec
@@ -314,6 +329,29 @@ pub fn file_last_mod_unix(path string, a mem.Allocator) i64 {
 	mtime :: ptime[0]
 	alloc.free(buf)
 	return mtime
+}
+
+// file_size returns the size in bytes, of the file located in `path`.
+// If an error occurs it returns 0.
+// Note that use of this on symbolic links on Windows returns always 0.
+pub fn file_size(path string, a mem.Allocator) u64 {
+	alloc :: __pick_allocator(a, context.@allocator)
+	buf :: alloc.alloc(u64(c_stat_buf_size))
+	r := 0
+	$if @os.windows {
+		r = _wstat64(path.to_wide(allocator: alloc), buf)
+	} $else {
+		r = __stat(&char(path.str), buf, true)
+	}
+	if r != 0 {
+		eprintln('os.file_size() Cannot determine file-size: ${posix_get_error_msg(*errno_ptr(), context.temp_allocator)}'@temp)
+		alloc.free(buf)
+		return 0
+	}
+	psize :: &u64(&u8(buf) + c_stat_size_offset)
+	size :: psize[0]
+	alloc.free(buf)
+	return size
 }
 
 // is_dir returns `true` if `path` is a directory.
