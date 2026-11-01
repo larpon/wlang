@@ -270,16 +270,20 @@ pub fn (a &Ast) add_enum_decl_data(d EnumDeclData) EnumDeclDataId {
 
 @[inline]
 pub fn (a &Ast) set_expr(id ExprId, e Expr) {
-	if id <= 0 || id >= a.exprs.len {
-		panic('Ast.set_expr: ExprId out of range')
+	$if !@d.no_bounds_checking {
+		if id <= 0 || id >= a.exprs.len {
+			panic('Ast.set_expr: ExprId out of range')
+		}
 	}
 	a.exprs[id] = e
 }
 
 @[inline]
 pub fn (a &Ast) set_stmt(id StmtId, s Stmt) {
-	if id <= 0 || id >= a.stmts.len {
-		panic('Ast.set_stmt: StmtId out of range')
+	$if !@d.no_bounds_checking {
+		if id <= 0 || id >= a.stmts.len {
+			panic('Ast.set_stmt: StmtId out of range')
+		}
 	}
 	a.stmts[id] = s
 }
