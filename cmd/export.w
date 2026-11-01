@@ -164,8 +164,7 @@ fn gen_w_wrapper(embeds []Embed, work_dir string, al mem.Allocator) string {
 		b.writeln('\texe := os.executable(al)')
 		b.writeln('\texe_dir := os.dir(exe, al)')
 		b.writeln('\tp := os.join_path_single(exe_dir, name, al)')
-		// NOTE: port: W's `os` has no `file_size`, the size is the byte count of the file
-		b.writeln('\tneeds_write := !os.exists(p, al) || (os.read_bytes(p, al) or { []u8{} }).len != bytes.len')
+		b.writeln('\tneeds_write := !os.exists(p, al) || os.file_size(p, al) != u64(bytes.len)')
 		b.writeln('\tif needs_write {')
 		b.writeln('\t\tos.write_bytes(p, bytes, al)!')
 		b.writeln('\t}')
@@ -278,8 +277,7 @@ fn prepare_embeds(embeds []Embed, work_dir string, verbose bool, al mem.Allocato
 			return error('embed not found: "${e.src}"'@error)
 		}
 		dest := os.join_path_single(work_dir, e.name, al)
-		// NOTE: port: W's `os` has no `abs_path`, `real_path` also resolves symlinks
-		if os.real_path(e.src, al) == os.real_path(dest, al) {
+		if os.abs_path(e.src, al) == os.abs_path(dest, al) {
 			if verbose {
 				eprintln('> embed: ${e.src} (already found, skipped)'@(al))
 			}
@@ -409,8 +407,7 @@ fn main() {
 	} else {
 		eprintln('> kept workdir: ${work_dir}'@(al))
 	}
-	// NOTE: port: W's `os` has no `file_size`, the size is the byte count of the file
-	bin_size := (os.read_bytes(out_path_abs, al) or { []u8{} }).len
+	bin_size := os.file_size(out_path_abs, al)
 	eprintln('> exported: ${out_path_abs} (${bin_size} bytes)'@(al))
 }
 
