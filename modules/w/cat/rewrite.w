@@ -1688,7 +1688,8 @@ fn (c &Cat) rewrite_array_init(id ast.ExprId, e ast.Expr) {
 		if init_data.len_id != ast.c_nothing && a.expr_kind(init_data.len_id) != .basic_lit {
 			// fixed-array length is a constant of the type
 			a.delete_expr(init_data.len_id)
-			a.set_expr(init_data.len_id, a.expr(c.make_int(fixed_data.len, .int, pos)))
+			len_id := c.make_int(fixed_data.len, .int, pos)
+			a.expr_ref(id).data.array_ini.len_id = len_id
 		}
 		if init_data.init_id == ast.c_nothing && int(init_data.exprs.len) < fixed_data.len {
 			exprs := []ast.ExprId{cap: fixed_data.len, @allocator: a.allocator}
