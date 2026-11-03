@@ -300,8 +300,8 @@ fn mangle_op_segments(s string, al mem.Allocator) string {
 
 // mangled_var is `mangle(c_prefix_var, s)`, made once per name.
 fn (g &Gen) mangled_var(s string) string {
-	if s in g.var_mangles {
-		return g.var_mangles[s]
+	if m := g.var_mangles[s] {
+		return m
 	}
 	m := mangle(c_prefix_var, s, g.allocator)
 	g.var_mangles[s] = m
@@ -310,8 +310,8 @@ fn (g &Gen) mangled_var(s string) string {
 
 // mangled_type is `mangle(c_prefix_type, s)`, made once per name.
 fn (g &Gen) mangled_type(s string) string {
-	if s in g.type_mangles {
-		return g.type_mangles[s]
+	if m := g.type_mangles[s] {
+		return m
 	}
 	m := mangle(c_prefix_type, s, g.allocator)
 	g.type_mangles[s] = m
@@ -761,82 +761,56 @@ fn (g &Gen) ensure_type_emitted(t_in types.TypeId) {
 	}
 }
 
+// add_type_decl adds type declaration `at` of `ident` in `scope_id` to `decls`.
+fn (g &Gen) add_type_decl(decls #[string]TypeDeclAt, ident string, scope_id string, at TypeDeclAt) {
+	if ident !in decls {
+		decls[ident] = at
+	}
+	scoped_key := '${ident}|${scope_id}'@(g.allocator)
+	if scoped_key !in decls {
+		decls[scoped_key] = at
+	}
+}
+
+// find_type_decl returns the declaration of `ident` in `scope_id` in `decls`, or `none`.
+fn (g &Gen) find_type_decl(decls #[string]TypeDeclAt, ident string, scope_id string) ?TypeDeclAt {
+	if scope_id != '' {
+		scoped_key := '${ident}|${scope_id}'@temp
+		if scoped_key in decls {
+			return decls[scoped_key]
+		}
+	}
+	if ident in decls {
+		return decls[ident]
+	}
+	return none
+}
+
 // emit_type_by_ident emits the struct/union `ident` declared in `scope_id`.
 fn (g &Gen) emit_type_by_ident(ident string, scope_id string) {
-	for _, scoped in [2]bool{true, false} {
-		if scoped && scope_id == '' {
-			continue
-		}
-		saved_ai_10 := g.ai
-		defer {
-			g.set_ai(saved_ai_10)
-		}
-		for i, ai in g.all_asts {
-			g.set_ai(i)
-			for _, sid in ai.body {
-				if g.a.stmt_kind(sid) != .struct_decl {
-					continue
-				}
-				sref := g.a.stmt_ref(sid)
-				if g.a.struct_decl_data(*sref).ident == ident && (!scoped || g.a.struct_decl_data(*sref).scope_id == scope_id) {
-					stmt := *sref
-					saved := g.ai
-					g.set_ai(i)
-					g.emit_struct_or_union_type(stmt)
-					g.set_ai(saved)
-					return
-				}
-			}
-		}
-		g.set_ai(saved_ai_10)
-	}
+	at := g.find_type_decl(g.struct_decls, ident, scope_id) or { return }
+	saved := g.ai
+	g.set_ai(at.ai)
+	g.emit_struct_or_union_type(g.a.stmt(at.sid))
+	g.set_ai(saved)
 }
 
 // emit_enum_by_ident emits the enum `ident` declared in `scope_id`, see `emit_type_by_ident`.
 fn (g &Gen) emit_enum_by_ident(ident string, scope_id string) {
-	for _, scoped in [2]bool{true, false} {
-		if scoped && scope_id == '' {
-			continue
-		}
-		saved_ai_11 := g.ai
-		defer {
-			g.set_ai(saved_ai_11)
-		}
-		for i, ai in g.all_asts {
-			g.set_ai(i)
-			for _, sid in ai.body {
-				stmt := g.a.stmt(sid)
-				if stmt.kind == .enum_decl && g.a.enum_decl_data(stmt).ident == ident
-					&& (!scoped || g.a.enum_decl_data(stmt).scope_id == scope_id) {
-					saved := g.ai
-					g.set_ai(i)
-					g.emit_enum(stmt)
-					g.set_ai(saved)
-					return
-				}
-			}
-		}
-		g.set_ai(saved_ai_11)
-	}
+	at := g.find_type_decl(g.enum_decls, ident, scope_id) or { return }
+	saved := g.ai
+	g.set_ai(at.ai)
+	g.emit_enum(g.a.stmt(at.sid))
+	g.set_ai(saved)
 }
 
 fn (g &Gen) emit_alias_by_ident(ident string) {
-	saved_ai_12 := g.ai
-	defer {
-		g.set_ai(saved_ai_12)
+	if ident !in g.alias_decls {
+		return
 	}
-	for i, ai in g.all_asts {
-		g.set_ai(i)
-		for _, sid in ai.body {
-			stmt := g.a.stmt(sid)
-			if stmt.kind == .alias_decl && stmt.data.alias_decl.ident == ident {
-				saved := g.ai
-				g.set_ai(i)
-				g.emit_alias(stmt)
-				g.set_ai(saved)
-				return
-			}
-		}
-	}
-	g.set_ai(saved_ai_12)
+	at := g.alias_decls[ident]
+	saved := g.ai
+	g.set_ai(at.ai)
+	g.emit_alias(g.a.stmt(at.sid))
+	g.set_ai(saved)
 }

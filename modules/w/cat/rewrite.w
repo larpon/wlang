@@ -1599,7 +1599,8 @@ fn (c &Cat) rewrite_for_in(sid ast.StmtId, st ast.Stmt) {
 	body_scope := a.stmt(for_data.stmt_body).data.block.scope_id
 	arr := for_data.cond
 	arr_type := iter_type
-	if a.expr_kind(arr) != .ident {
+	is_tmp_arr := a.expr_kind(arr) != .ident
+	if is_tmp_arr {
 		arr = c.make_tmp_decl('for_arr_', arr, iter_type, pos)
 	}
 	arr_ident := a.expr(arr).data.ident
@@ -1648,7 +1649,9 @@ fn (c &Cat) rewrite_for_in(sid ast.StmtId, st ast.Stmt) {
 		}
 	} else if for_data.ident != '' && for_data.ident != w.c_ignore_ident {
 		elem_type := c.type_of_elem(base)
-		head << c.make_decl(for_data.ident, c.make_index(c.make_ident(arr_ident.value, arr_ident.scope_id, arr_type, pos), c.make_ident(index_ident, body_scope, int_type, pos), elem_type, pos), elem_type, body_scope, pos)
+		elem := c.make_index(c.make_ident(arr_ident.value, arr_ident.scope_id, arr_type, pos), c.make_ident(index_ident, body_scope, int_type, pos), elem_type, pos)
+		a.expr_ref(elem).data.index.is_checked = is_tmp_arr && c.ts.kind_of(base) == .array
+		head << c.make_decl(for_data.ident, elem, elem_type, body_scope, pos)
 	}
 	c.rewrite_block(for_data.stmt_body)
 	body := a.stmt(for_data.stmt_body).data.block.body

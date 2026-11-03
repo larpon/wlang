@@ -524,7 +524,7 @@ fn (c &Compiler) index_expr(expr ast.Expr) {
 		// `&[]T` through the pointer
 		c.emit_op_short(.load, base_rt.elem)
 	}
-	checked := c.bounds_checking()
+	checked := c.bounds_checking() && !expr.data.index.is_checked
 	if through_array && !checked {
 		array_tid := if base_rt.kind == .ptr { base_rt.elem } else { base_tid }
 		data_tid := c.emit_field_addr(array_tid, w.c_array_data_field, expr.pos)

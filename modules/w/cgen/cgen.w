@@ -125,6 +125,9 @@ pub struct Gen {
 	type_scopes         #[string]string // struct/union/enum ident -> the scope id it is declared in
 	enum_c_names        #[string]string // scope_id.ident -> enum C name
 	emitted             #[string]bool // structs/enums already emitted
+	struct_decls        #[string]TypeDeclAt // `ident` and `ident|scope_id` -> first struct/union declaration
+	enum_decls          #[string]TypeDeclAt // `ident` and `ident|scope_id` -> first enum declaration
+	alias_decls         #[string]TypeDeclAt // `ident` -> first alias declaration
 	struct_depth        int
 	elem_types          []types.TypeId
 	cur_ret             types.TypeId // return type of the function currently being emitted
@@ -219,6 +222,11 @@ struct FnDef {
 	fe ast.ExprId
 }
 
+struct TypeDeclAt {
+	ai  int // index into `all_asts`
+	sid ast.StmtId
+}
+
 // transpile returns the C source (and build flags) for the AST `code_ast`, allocated via `config.allocator`.
 pub fn transpile(code_ast &ast.Ast, code_facts &facts.Facts, config TranspileConfig) CResult {
 	// the generator allocates everything in an arena, only the result is copied out
@@ -261,6 +269,9 @@ fn transpile_with(code_ast &ast.Ast, code_facts &facts.Facts, config TranspileCo
 		type_scopes:         #[string]string{@allocator: al}
 		enum_c_names:        #[string]string{@allocator: al}
 		emitted:             #[string]bool{@allocator: al}
+		struct_decls:        #[string]TypeDeclAt{@allocator: al}
+		enum_decls:          #[string]TypeDeclAt{@allocator: al}
+		alias_decls:         #[string]TypeDeclAt{@allocator: al}
 		elem_types:          []types.TypeId{@allocator: al}
 		all_asts:            []&ast.Ast{@allocator: al}
 		fn_defs:             #[string]FnDef{@allocator: al}
@@ -333,8 +344,16 @@ fn (g &Gen) run() CResult {
 						fe: stmt.data.decl.value
 					}
 				}
+			} else if stmt.kind == .alias_decl {
+				if stmt.data.alias_decl.ident !in g.alias_decls {
+					g.alias_decls[stmt.data.alias_decl.ident] = TypeDeclAt{
+						ai:  idx
+						sid: sid
+					}
+				}
 			} else if stmt.kind == .enum_decl {
 				ed := g.a.enum_decl_data(stmt)
+				g.add_type_decl(g.enum_decls, ed.ident, ed.scope_id, TypeDeclAt{ai: idx, sid: sid})
 				if ed.ident !in g.type_scopes {
 					g.type_scopes[ed.ident] = ed.scope_id
 				}
@@ -356,6 +375,7 @@ fn (g &Gen) run() CResult {
 				}
 			} else if stmt.kind == .struct_decl {
 				sd := g.a.struct_decl_data(stmt)
+				g.add_type_decl(g.struct_decls, sd.ident, sd.scope_id, TypeDeclAt{ai: idx, sid: sid})
 				if sd.ident !in g.type_scopes {
 					g.type_scopes[sd.ident] = sd.scope_id
 				}
