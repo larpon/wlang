@@ -201,6 +201,9 @@ pub fn bind_double(stmt &void, idx int, v f64) int {
 // bind_text binds `s` to placeholder `idx` (1-based) of `stmt`.
 // NOTE: `s` is bound without a copy and must outlive the statement.
 pub fn bind_text(stmt &void, idx int, s string) int {
+	if s.str == nil {
+		return sqlite3_bind_text(stmt, idx, c'', 0, nil)
+	}
 	return sqlite3_bind_text(stmt, idx, &char(s.str), int(s.len), nil)
 }
 
