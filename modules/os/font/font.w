@@ -23,12 +23,28 @@ fn debug_font_println(s string) {
 	}
 }
 
+pub alias FilterFn = fn (path string) bool
+
+@[params]
+pub struct DefaultConfig {
+	filter    FilterFn = filter_fn_is_not_ttc
+	allocator mem.Allocator
+}
+
+pub fn filter_fn_is_not_ttc(path string) bool {
+	return !path.contains('.ttc')
+}
+
+pub fn filter_fn_is_ttf(path string) bool {
+	return path.ends_with('.ttf')
+}
+
 // default returns an absolute path the default system TTF font.
 // If the env variable `W_DEFAULT_FONT` is set this is used instead.
-// NOTE: the returned path is allocated via `a`.
+// NOTE: the returned path is allocated via `config.allocator`.
 // NOTE: that, in some cases, the function calls out to external OS programs so running this in a hot loop is not advised.
-pub fn default(a mem.Allocator) string {
-	alloc :: __pick_allocator(a, context.@allocator)
+pub fn default(config DefaultConfig) string {
+	alloc :: __pick_allocator(config.allocator, context.@allocator)
 	env_font :: os.getenv('W_DEFAULT_FONT', alloc) or { ''.clone(alloc) }
 	if env_font != '' && os.exists(env_font, alloc) {
 		return env_font
@@ -115,7 +131,7 @@ pub fn default(a mem.Allocator) string {
 	if fm.exit_code == 0 {
 		lines :: fm.output.split('\n', alloc)
 		for l in lines {
-			if !l.contains('.ttc') {
+			if config.filter(l) && os.is_file(l, alloc) {
 				debug_font_println('Using font "${l}"'@temp)
 				res = l.clone(alloc)
 				break
