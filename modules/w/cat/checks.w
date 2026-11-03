@@ -826,7 +826,7 @@ fn (c &Cat) check_unnecessary_cast(id ast.ExprId, elem_tid types.TypeId) {
 		return
 	}
 	type_name := c.type_source_name(elem_tid)
-	c.error('unnecessary `${type_name}` cast, run `wlang fmt` to remove it'@error, w.Pos{
+	c.error('unnecessary `${type_name}` cast. Use W\'s formatter `fmt` to remove it'@error, w.Pos{
 		...e.pos
 		index: e.pos.index - int(type_name.len)
 		col:   e.pos.col - int(type_name.len)

@@ -3,6 +3,7 @@
 $import mem
 $import os
 $import w.build
+$import w.exe
 
 fn build_w(a mem.Allocator) string {
 	return build.w(name: 'w_arguments_test', allocator: a) or { panic(err.msg()) }
@@ -14,7 +15,7 @@ fn test_arguments_picks_up_args() {
 	code := 'fn main() { for a in arguments() { println(a) } }'
 	res := os.execute('"${w_bin}" -e \'${code}\' alpha beta gamma'@(a), a)
 	assert res.exit_code == 0, res.output
-	assert res.output == 'wlang\nalpha\nbeta\ngamma\n', res.output
+	assert res.output == '${exe.name(a)}\nalpha\nbeta\ngamma\n'@(a), res.output
 }
 
 fn test_arguments_none() {
@@ -55,7 +56,7 @@ fn test_bare_file_without_run_errors() {
 	}
 	res := os.execute('"${w_bin}" "${w_file}"'@(a), a)
 	assert res.exit_code != 0, 'expected non-zero exit for bare file invocation, got:\n${res.output}'
-	assert res.output.contains('use `wlang run <file.w>` to build and run W programs'), res.output
+	assert res.output.contains('use `${exe.name(a)} run <file.w>` to build and run W programs'@(a)), res.output
 }
 
 fn test_flags_after_run_error() {
@@ -82,5 +83,5 @@ fn test_dash_program_args_after_input_pass_through() {
 	code := 'fn main() { for a in arguments() { println(a) } }'
 	res := os.execute('"${w_bin}" run \'${code}\' --verbose -x foo'@(a), a)
 	assert res.exit_code == 0, res.output
-	assert res.output == 'wlang\n--verbose\n-x\nfoo\n', res.output
+	assert res.output == '${exe.name(a)}\n--verbose\n-x\nfoo\n'@(a), res.output
 }

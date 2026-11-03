@@ -191,7 +191,7 @@ fn w_sub_commands(alloc mem.Allocator) []string {
 
 // parse_cli parses `W_FLAGS` and the command line `args` (minus executable), see `cli.parse`.
 fn parse_cli(args []string, al mem.Allocator) !CLI {
-	p := cli.parse(args, flag_table(al), env: 'W_FLAGS', sub_commands: c_sub_commands, program: 'wlang', allocator: al)!
+	p := cli.parse(args, flag_table(al), env: 'W_FLAGS', sub_commands: c_sub_commands, program: exe.name(al), allocator: al)!
 	c := CLI{
 		opts:        Options{
 			load:    []string{@allocator: al}
@@ -214,13 +214,14 @@ fn parse_cli(args []string, al mem.Allocator) !CLI {
 
 // usage returns the `wlang -h` text.
 fn usage(al mem.Allocator) string {
-	return cli.usage('Usage: wlang [flags] run <file.w> [program arguments]
-       wlang [flags] -o <output> <file.w>
-       wlang [flags] -e <code> [program arguments]
-       wlang [flags] test [test runner flags] <dirs or files>
-       wlang fmt [-w | -verify] <file.w | dir> ...
-       wlang [flags] self  (rebuild `wlang` itself from `wlang.w`)
-       wlang [flags]  (REPL)
+	exe_name := exe.name(al)
+	return cli.usage('Usage: ${exe_name} [flags] run <file.w> [program arguments]
+       ${exe_name} [flags] -o <output> <file.w>
+       ${exe_name} [flags] -e <code> [program arguments]
+       ${exe_name} [flags] test [test runner flags] <dirs or files>
+       ${exe_name} fmt [-w | -verify] <file.w | dir> ...
+       ${exe_name} [flags] self  (rebuild `${exe_name}` itself from `wlang.w`)
+       ${exe_name} [flags]  (REPL)
 
 Flags (also read from `W_FLAGS`, a repeated flag takes the last value):', flag_table(al), al)
 }
@@ -239,7 +240,7 @@ fn run_test_sub_command(cl &CLI, al mem.Allocator) ! {
 		}
 	}
 	if cmd_dir == '' {
-		return error('`wtest.w` not found beside `wlang`, in `./cmd` or in `${root}/cmd`'@error)
+		return error('`wtest.w` not found beside `${exe.name(al)}`, in `./cmd` or in `${root}/cmd`'@error)
 	}
 	wtest_src := os.join_path(cmd_dir, 'wtest.w', al)
 	wtest := os.join_path(cmd_dir, 'wtest', al)
@@ -281,7 +282,7 @@ fn run_test_sub_command(cl &CLI, al mem.Allocator) ! {
 fn self_source(wlang string, al mem.Allocator) !string {
 	src := os.join_path(os.dir(wlang, al), 'wlang.w', al)
 	if !os.is_file(src, al) {
-		return error('`wlang self`: `${src}` not found beside `${wlang}`'@error)
+		return error('`${exe.name(al)} self`: `${src}` not found beside `${wlang}`'@error)
 	}
 	return src
 }
@@ -394,7 +395,8 @@ fn main() {
 	self_target := '' // `wlang` that `wlang self` replaces
 	if cl.sub_command == 'self' {
 		if cl.rest.len > 0 || opt.output != '' || opt.interpret {
-			eprintln('`wlang self` takes no input, `-o` or `-e`. Usage: wlang [flags] self')
+			exe_name := exe.name(al)
+			eprintln('`${exe_name} self` takes no input, `-o` or `-e`. Usage: ${exe_name} [flags] self'@(al))
 			exit(exit_code_cli_usage_error)
 		}
 		self_target = exe.w(allocator: al) or {
@@ -478,19 +480,20 @@ fn main() {
 	if is_run {
 		// The input (file or code string) is the arg right after `run` and can not, currently, start with `-`.
 		if cl.rest.len == 0 {
-			eprintln('`wlang run` requires a file or code argument. Usage: wlang <flags> run <file.w> [args]')
+			exe_name := exe.name(al)
+			eprintln('`${exe_name} run` requires a file or code argument. Usage: ${exe_name} <flags> run <file.w> [args]'@(al))
 			exit(exit_code_cli_usage_error)
 		}
 		file_path_or_code = cl.rest[0]
 		if file_path_or_code.starts_with('-') {
-			eprintln('flags must appear before `run`; found `${file_path_or_code}` after `run`. Usage: wlang <flags> run <file.w> [args]')
+			eprintln('flags must appear before `run`; found `${file_path_or_code}` after `run`. Usage: ${exe.name(al)} <flags> run <file.w> [args]')
 			exit(exit_code_cli_usage_error)
 		}
 		program_args = cl.rest.slice_clone(1, cl.rest.len, al)
 	} else {
 		if opt.paths.len == 0 {
 			if opt.output != '' {
-				eprintln('-o/-output requires an input file. Usage: wlang -o <path> <file.w>')
+				eprintln('-o/-output requires an input file. Usage: ${exe.name(al)} -o <path> <file.w>'@(al))
 				exit(exit_code_cli_usage_error)
 			}
 			run_repl(opt, al) or {
@@ -500,7 +503,7 @@ fn main() {
 			return
 		}
 		if !opt.interpret && opt.output == '' {
-			eprintln('use `wlang run <file.w>` to build and run W programs')
+			eprintln('use `${exe.name(al)} run <file.w>` to build and run W programs'@(al))
 			exit(exit_code_cli_usage_error)
 		}
 		file_path_or_code = opt.paths[0]
@@ -555,7 +558,7 @@ fn main() {
 			}
 			if self_target != '' {
 				replace_file(opt.output, self_target, al) or {
-					eprintln('`wlang self`: moving `${opt.output}` to `${self_target}` failed:\n${err.msg()}')
+					eprintln('`${exe.name(al)} self`: moving `${opt.output}` to `${self_target}` failed:\n${err.msg()}')
 					exit(1)
 				}
 			}
@@ -617,10 +620,10 @@ fn main() {
 		}
 	} else {
 		if !opt.interpret && file_path_or_code.ends_with('.w') {
-			eprintln('It looks like you are trying to compile a file that does not exist. Use `wlang -e` to force W into interpreter mode')
+			eprintln('It looks like you are trying to compile a file that does not exist. Use `${exe.name(al)} -e` to force W into interpreter mode'@(al))
 			exit(1)
 		}
-		arg_list := ['wlang']
+		arg_list := [exe.name(al)]
 		for _, a in program_args {
 			arg_list << a
 		}
@@ -749,7 +752,7 @@ fn build_c(input w.Input, config CConfig) !string {
 	}
 	defs := config.defines.clone(al)
 	if config.bake_args {
-		prog_name := if input.type == .file { input.source } else { 'wlang' }
+		prog_name := if input.type == .file { input.source } else { exe.name(al) }
 		arg_list := [prog_name]
 		for _, a in config.program_args {
 			arg_list << a
@@ -1058,14 +1061,14 @@ fn run_fmt_sub_command(args []string, al mem.Allocator) ! {
 		} else if arg == '-verify' {
 			is_verify = true
 		} else if arg == '-h' || arg == '-help' {
-			println('Usage: wlang fmt [-w | -verify] <file.w | dir | . | ..> ...')
+			println('Usage: ${exe.name(al)} fmt [-w | -verify] <file.w | dir | . | ..> ...'@(al))
 			return
 		} else {
 			paths << arg
 		}
 	}
 	if paths.len == 0 {
-		return error('no input paths given. Usage: wlang fmt [-w | -verify] <file.w | dir | . | ..> ...')
+		return error('no input paths given. Usage: ${exe.name(al)} fmt [-w | -verify] <file.w | dir | . | ..> ...')
 	}
 	files := []string{@allocator: al}
 	for _, path in paths {

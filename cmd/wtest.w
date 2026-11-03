@@ -44,7 +44,7 @@ fn flag_table(a mem.Allocator) []cli.Flag {
 
 // parse_options parses the `wlang test` arguments `args` (without the executable), flags first, then the paths.
 fn parse_options(args []string, a mem.Allocator) !Options {
-	p := cli.parse(args, flag_table(a), program: 'wlang test', allocator: a)!
+	p := cli.parse(args, flag_table(a), program: '${exe.name(a)} test'@(a), allocator: a)!
 	opt := Options{
 		paths: p.rest
 	}
@@ -240,7 +240,8 @@ fn main() {
 		return
 	}
 	if opt.help || opt.paths.len == 0 {
-		println(cli.usage('Usage: wlang [wlang flags] test [flags] <dirs or files>\n\nFlags:', flag_table(a), a))
+		exe_name := exe.name(a)
+		println(cli.usage('Usage: ${exe_name} [${exe_name} flags] test [flags] <dirs or files>\n\nFlags:'@(a), flag_table(a), a))
 		exit(if opt.help { 0 } else { 64 })
 	}
 	backends := []string{@allocator: a}

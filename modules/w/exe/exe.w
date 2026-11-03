@@ -49,6 +49,16 @@ pub fn w(config WEXEConfig) !string {
 	return found
 }
 
+// name returns the file name of the W executable without `.exe`, or `wlang` if none is found.
+pub fn name(a mem.Allocator) string {
+	path := w(allocator: a) or { return 'wlang'.clone(a) }
+	file := os.file_name(path, a)
+	a.free(path.str)
+	res := file.trim_string_right('.exe', a)
+	a.free(file.str)
+	return res
+}
+
 // root returns the W root directory, or an error if none is found.
 // The root directory is the directory containing `modules/` and `cmd/`.
 // Priorities are:
