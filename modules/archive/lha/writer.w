@@ -123,7 +123,7 @@ fn (w &Writer) encoder(level int) !&Encoder {
 
 // copy_stored streams `n` bytes from `src` into the writer as-is returning the CRC-16.
 fn (w &Writer) copy_stored(src &io.Reader, at u64, n u64, name string, index int) !u16 {
-	chunk :: w.opts.chunk()
+	chunk :: w.opts.effective_chunk_size()
 	buf := &u8(w.allocator.alloc(u64(chunk)))
 	if buf == nil {
 		return error('lha: failed allocating ${chunk} bytes for the copy buffer'@error, code: c_err_io)

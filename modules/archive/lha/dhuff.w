@@ -324,9 +324,9 @@ fn (d &Decoder) walk_dyn(root int) !int {
 	c := int(t.child[root])
 	steps := 0
 	for c > 0 {
-		d.need(1)!
-		bit :: d.peek(1)
-		d.drop(1)
+		d.ensure_bits(1)!
+		bit :: d.peek_bits(1)
+		d.skip_bits(1)
 		c = int(t.child[c - bit])
 		steps++
 		if steps > c_dyn_treesize {
@@ -343,7 +343,7 @@ fn (d &Decoder) decode_c_dyn() !int {
 	}
 	d.dyn.update_c(c)
 	if c == d.dyn.n1 {
-		c = c + d.bits(8)!
+		c = c + d.read_bits(8)!
 	}
 	return c
 }
@@ -356,5 +356,5 @@ fn (d &Decoder) decode_p_dyn() !int {
 		return error('lha: offset tree yielded out of range ${c}'@error, code: c_err_bad_format)
 	}
 	d.dyn.update_p(c)
-	return (c << 6) + d.bits(6)!
+	return (c << 6) + d.read_bits(6)!
 }

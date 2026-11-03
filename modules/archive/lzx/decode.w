@@ -98,7 +98,7 @@ pub struct Decoder {
 // new_decoder returns a `Decoder` (decompressor) reading from `src`.
 pub fn new_decoder(src &io.Reader, opts Options) !&Decoder {
 	alloc :: __pick_allocator(opts.allocator, context.@allocator)
-	chunk :: opts.chunk()
+	chunk :: opts.effective_chunk_size()
 	outcap :: c_window + chunk + 2 * c_max_match
 	inbuf := &u8(alloc.alloc(u64(chunk)))
 	out := &u8(alloc.alloc(u64(outcap)))
@@ -208,9 +208,9 @@ pub fn (d &Decoder) reset(at u64, packed u64) {
 	d.avail = 0
 }
 
-// fill reads in the next chunk of compressed input.
-// fill returns `false` if at the end of the stream.
-fn (d &Decoder) fill() !bool {
+// fill_input reads in the next chunk of compressed input.
+// fill_input returns `false` if at the end of the stream.
+fn (d &Decoder) fill_input() !bool {
 	if d.src_at >= d.src_end {
 		d.inlen = 0
 		d.inpos = 0
@@ -231,7 +231,7 @@ fn (d &Decoder) fill() !bool {
 // next_byte returns the next raw byte of stream, `0` if nothing left.
 fn (d &Decoder) next_byte() !int {
 	if d.inpos >= d.inlen {
-		more :: d.fill()!
+		more :: d.fill_input()!
 		if !more {
 			return 0
 		}
@@ -250,7 +250,7 @@ fn (d &Decoder) refill() ! {
 	return
 }
 
-fn (d &Decoder) drop(n int) ! {
+fn (d &Decoder) skip_bits(n int) ! {
 	d.control = d.control >> u32(n)
 	d.shift = d.shift - n
 	if d.shift < 0 {
@@ -272,17 +272,16 @@ fn (d &Decoder) drop_one() ! {
 	return
 }
 
-// peek returns the next `n` bits
 @[inline]
-fn (d &Decoder) peek(n int) int {
+fn (d &Decoder) peek_bits(n int) int {
 	return int(d.control & c_low_mask[n])
 }
 
-// bits returns the next `n` bits (`n` up to 16) with least significant bit first.
+// read_bits returns the next `n` bits (`n` up to 16) with least significant bit first.
 @[inline]
-fn (d &Decoder) bits(n int) !int {
-	v :: d.peek(n)
-	d.drop(n)!
+fn (d &Decoder) read_bits(n int) !int {
+	v :: d.peek_bits(n)
+	d.skip_bits(n)!
 	return v
 }
 
@@ -378,7 +377,7 @@ fn make_table(n int, bits int, lengths &u8, table &u16, table_size int) ! {
 }
 
 fn (d &Decoder) read_length_symbol() !int {
-	sym := int(d.length_table[d.peek(c_length_bits)])
+	sym := int(d.length_table[d.peek_bits(c_length_bits)])
 	if sym >= c_num_lengths {
 		// Longer than the direct part
 		steps := 0
@@ -390,10 +389,10 @@ fn (d &Decoder) read_length_symbol() !int {
 				return error('lzx: code length went past the end of its table', code: c_err_bad_format)
 			}
 		}
-		d.drop(c_length_bits)!
+		d.skip_bits(c_length_bits)!
 		return sym
 	}
-	d.drop(int(d.length_len[sym]))!
+	d.skip_bits(int(d.length_len[sym]))!
 	return sym
 }
 
@@ -401,20 +400,20 @@ fn (d &Decoder) read_block_header() ! {
 	if d.shift < 0 {
 		d.refill()!
 	}
-	d.method = d.peek(3)
-	d.drop(3)!
+	d.method = d.peek_bits(3)
+	d.skip_bits(3)!
 
 	if d.method == c_method_offsets {
 		for i in 0..c_num_offsets {
-			d.offset_len[i] = u8(d.peek(3))
-			d.drop(3)!
+			d.offset_len[i] = u8(d.peek_bits(3))
+			d.skip_bits(3)!
 		}
 		make_table(c_num_offsets, c_offset_bits, d.offset_len, d.offset_table, c_offset_table_size)!
 	}
 
-	hi :: d.bits(8)!
-	mid :: d.bits(8)!
-	lo :: d.bits(8)!
+	hi :: d.read_bits(8)!
+	mid :: d.read_bits(8)!
+	lo :: d.read_bits(8)!
 	d.block_left = (hi << 16) + (mid << 8) + lo
 
 	if d.method == c_method_same_tables {
@@ -426,8 +425,8 @@ fn (d &Decoder) read_block_header() ! {
 	max_symbol := 256
 	for {
 		for i in 0..c_num_lengths {
-			d.length_len[i] = u8(d.peek(4))
-			d.drop(4)!
+			d.length_len[i] = u8(d.peek_bits(4))
+			d.skip_bits(4)!
 		}
 		make_table(c_num_lengths, c_length_bits, d.length_len, d.length_table, c_length_table_size)!
 
@@ -440,8 +439,8 @@ fn (d &Decoder) read_block_header() ! {
 					width = 6 - fix
 					count = 19
 				}
-				count = count + d.peek(width) + fix
-				d.drop(width)!
+				count = count + d.peek_bits(width) + fix
+				d.skip_bits(width)!
 				for pos < max_symbol && count > 0 {
 					d.literal_len[pos] = u8(0)
 					pos++
@@ -450,7 +449,7 @@ fn (d &Decoder) read_block_header() ! {
 				continue
 			}
 			if sym == 19 {
-				count := d.peek(1) + 3 + fix
+				count := d.peek_bits(1) + 3 + fix
 				d.drop_one()!
 				next :: d.read_length_symbol()!
 				v :: c_delta[int(d.literal_len[pos]) + 17 - next]
@@ -475,9 +474,9 @@ fn (d &Decoder) read_block_header() ! {
 }
 
 fn (d &Decoder) read_literal_symbol() !int {
-	sym := int(d.literal_table[d.peek(c_literal_bits)])
+	sym := int(d.literal_table[d.peek_bits(c_literal_bits)])
 	if sym >= c_num_literals {
-		d.drop(c_literal_bits)!
+		d.skip_bits(c_literal_bits)!
 		steps := 0
 		for sym >= c_num_literals {
 			sym = int(d.literal_table[(int(d.control) & 1) + (sym << 1)])
@@ -489,7 +488,7 @@ fn (d &Decoder) read_literal_symbol() !int {
 		}
 		return sym
 	}
-	d.drop(int(d.literal_len[sym]))!
+	d.skip_bits(int(d.literal_len[sym]))!
 	return sym
 }
 
@@ -509,21 +508,21 @@ fn (d &Decoder) decrunch(stop int) ! {
 		extra := int(c_extra_bits[slot])
 		if extra >= 3 && d.method == c_method_offsets {
 			rest :: extra - 3
-			off = off + (d.peek(rest) << 3)
-			d.drop(rest)!
-			code :: int(d.offset_table[d.peek(c_offset_bits)])
+			off = off + (d.peek_bits(rest) << 3)
+			d.skip_bits(rest)!
+			code :: int(d.offset_table[d.peek_bits(c_offset_bits)])
 			if code >= c_num_offsets {
 				return error('lzx: offset code out of range', code: c_err_bad_format)
 			}
 			off = off + code
-			d.drop(int(d.offset_len[code]))!
+			d.skip_bits(int(d.offset_len[code]))!
 		} else {
-			off = off + d.peek(extra)
+			off = off + d.peek_bits(extra)
 			if off == 0 {
 				// Slot 0 with no extra bits repeats the previous offset
 				off = d.last_offset
 			}
-			d.drop(extra)!
+			d.skip_bits(extra)!
 		}
 		if off < 1 || off > c_window {
 			return error('lzx: match offset ${off} outside ${c_window} byte window'@error, code: c_err_bad_format)
@@ -533,8 +532,8 @@ fn (d &Decoder) decrunch(stop int) ! {
 		lslot :: (s >> 5) & 15
 		len := int(c_slot_base[lslot]) + 3
 		lextra :: int(c_extra_bits[lslot])
-		len = len + d.peek(lextra)
-		d.drop(lextra)!
+		len = len + d.peek_bits(lextra)
+		d.skip_bits(lextra)!
 
 		if off > d.wpos {
 			return error('lzx: match offset ${off} before start of data'@error, code: c_err_bad_format)

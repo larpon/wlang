@@ -33,7 +33,7 @@ fn (d &Decoder) prefill_lz5() {
 // next_byte returns the next raw byte of member, `0` if nothing left.
 fn (d &Decoder) next_byte() !int {
 	if d.inpos >= d.inlen {
-		more :: d.fill()!
+		more :: d.fill_input()!
 		if !more {
 			return 0
 		}
@@ -45,11 +45,11 @@ fn (d &Decoder) next_byte() !int {
 }
 
 fn (d &Decoder) decode_c_lzs() !int {
-	if d.bits(1)! != 0 {
-		return d.bits(8)!
+	if d.read_bits(1)! != 0 {
+		return d.read_bits(8)!
 	}
-	d.larc_matchpos = d.bits(11)!
-	return d.bits(4)! + 0x100
+	d.larc_matchpos = d.read_bits(11)!
+	return d.read_bits(4)! + 0x100
 }
 
 @[inline]

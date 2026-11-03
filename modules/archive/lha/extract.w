@@ -16,7 +16,7 @@ fn (r &Reader) decoder(dst &io.Writer) !&Decoder {
 }
 
 fn (r &Reader) copy_stored(at u64, n u64, dst &io.Writer, e Entry, index int) !u16 {
-	chunk :: r.opts.chunk()
+	chunk :: r.opts.effective_chunk_size()
 	buf := &u8(r.allocator.alloc(u64(chunk)))
 	if buf == nil {
 		return error('lha: could not allocate ${chunk} byte copy buffer'@error, code: c_err_io)

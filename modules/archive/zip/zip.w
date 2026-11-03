@@ -123,7 +123,7 @@ pub struct Options {
 	verify_crc  bool = true // check CRC-32 while extracting
 }
 
-fn (o &Options) chunk() int {
+fn (o &Options) effective_chunk_size() int {
 	if o.chunk_size < 1024 {
 		return c_default_chunk_size
 	}

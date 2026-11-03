@@ -15,7 +15,7 @@ fn (r &Reader) decoder() !&Decoder {
 }
 
 fn (r &Reader) copy_stored(at u64, n u64, dst &io.Writer, e Entry, index int) !u32 {
-	chunk :: r.opts.chunk()
+	chunk :: r.opts.effective_chunk_size()
 	buf := &u8(r.allocator.alloc(u64(chunk)))
 	if buf == nil {
 		return error('lzx: failed allocating ${chunk} byte copy buffer'@error, code: c_err_io)

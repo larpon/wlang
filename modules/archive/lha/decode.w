@@ -68,7 +68,7 @@ pub struct Decoder {
 // new_decoder returns a `Decoder` (decompressor) reading from `src` and writing to `dst`.
 pub fn new_decoder(src &io.Reader, dst &io.Writer, opts Options) !&Decoder {
 	alloc :: __pick_allocator(opts.allocator, context.@allocator)
-	chunk :: opts.chunk()
+	chunk :: opts.effective_chunk_size()
 	outcap :: c_max_dicsiz + chunk + c_maxmatch
 	inbuf := &u8(alloc.alloc(u64(chunk)))
 	out := &u8(alloc.alloc(u64(outcap)))
@@ -263,9 +263,9 @@ pub fn (d &Decoder) free() {
 	a.free(d)
 }
 
-// fill reads in the next chunk of compressed input.
-// fill returns `false` if at the end of the member.
-fn (d &Decoder) fill() !bool {
+// fill_input reads in the next chunk of compressed input.
+// fill_input returns `false` if at the end of the member.
+fn (d &Decoder) fill_input() !bool {
 	if d.src_at >= d.src_end {
 		d.inlen = 0
 		d.inpos = 0
@@ -286,7 +286,7 @@ fn (d &Decoder) fill() !bool {
 fn (d &Decoder) refill() ! {
 	for d.bitcnt <= 56 {
 		if d.inpos >= d.inlen {
-			more :: d.fill()!
+			more :: d.fill_input()!
 			if !more {
 				// LHa feeds zero bytes past the end of member?
 				d.bitcnt = 64
@@ -301,35 +301,34 @@ fn (d &Decoder) refill() ! {
 	return
 }
 
-fn (d &Decoder) peek(n int) int {
+fn (d &Decoder) peek_bits(n int) int {
 	if n == 0 {
 		return 0
 	}
 	return int(d.bitbuf >> u64(64 - n))
 }
 
-// drop drops `n` bits.
 @[inline]
-fn (d &Decoder) drop(n int) {
+fn (d &Decoder) skip_bits(n int) {
 	d.bitbuf = d.bitbuf << u64(n)
 	d.bitcnt = d.bitcnt - n
 }
 
-fn (d &Decoder) need(n int) ! {
+fn (d &Decoder) ensure_bits(n int) ! {
 	if d.bitcnt < n {
 		d.refill()!
 	}
 	return
 }
 
-// bits returns the next `n` bits (`n` up to 16) with most significant bit first.
-fn (d &Decoder) bits(n int) !int {
+// read_bits returns the next `n` bits (`n` up to 16) with most significant bit first.
+fn (d &Decoder) read_bits(n int) !int {
 	if n == 0 {
 		return 0
 	}
-	d.need(n)!
-	v :: d.peek(n)
-	d.drop(n)
+	d.ensure_bits(n)!
+	v :: d.peek_bits(n)
+	d.skip_bits(n)
 	return v
 }
 
@@ -337,10 +336,10 @@ fn (d &Decoder) decode_sym(h &huffman.Decode) !int {
 	if h.single >= 0 {
 		return h.single
 	}
-	d.need(huffman.c_max_code_bits)!
-	e :: h.fast[d.peek(h.fast_bits)]
+	d.ensure_bits(huffman.c_max_code_bits)!
+	e :: h.fast[d.peek_bits(h.fast_bits)]
 	if e != u16(0) {
-		d.drop(int(e) >> h.fast_bits)
+		d.skip_bits(int(e) >> h.fast_bits)
 		return int(e & h.fast_mask)
 	}
 
@@ -348,8 +347,8 @@ fn (d &Decoder) decode_sym(h &huffman.Decode) !int {
 	first := 0
 	index := 0
 	for l in 1..huffman.c_max_code_bits + 1 {
-		code = code | d.peek(1)
-		d.drop(1)
+		code = code | d.peek_bits(1)
+		d.skip_bits(1)
 		cnt :: int(h.count[l])
 		if code - first < cnt {
 			return int(h.symbol[index + (code - first)])
@@ -365,9 +364,9 @@ fn (d &Decoder) decode_sym(h &huffman.Decode) !int {
 //
 // `i_special` index does splicing (`-1` = no splice)
 fn (d &Decoder) read_pt_len(nn int, nbit int, i_special int) ! {
-	n :: d.bits(nbit)!
+	n :: d.read_bits(nbit)!
 	if n == 0 {
-		d.pos.set_single(d.bits(nbit)!)
+		d.pos.set_single(d.read_bits(nbit)!)
 		return
 	}
 	if n > nn {
@@ -375,24 +374,24 @@ fn (d &Decoder) read_pt_len(nn int, nbit int, i_special int) ! {
 	}
 	i := 0
 	for i < n {
-		c := d.bits(3)!
+		c := d.read_bits(3)!
 		if c == 7 {
 			// 7 is `1110`, 8 is `11110`, ... one more `1` per length + einding `0`
-			d.need(1)!
-			for d.peek(1) == 1 {
-				d.drop(1)
+			d.ensure_bits(1)!
+			for d.peek_bits(1) == 1 {
+				d.skip_bits(1)
 				c++
 				if c > huffman.c_max_code_bits {
 					return error('lha: code length run past ${huffman.c_max_code_bits} bits'@error, code: c_err_bad_format)
 				}
-				d.need(1)!
+				d.ensure_bits(1)!
 			}
-			d.drop(1)
+			d.skip_bits(1)
 		}
 		d.lens[i] = u8(c)
 		i++
 		if i == i_special {
-			z := d.bits(2)!
+			z := d.read_bits(2)!
 			for z > 0 && i < nn {
 				d.lens[i] = u8(0)
 				i++
@@ -409,9 +408,9 @@ fn (d &Decoder) read_pt_len(nn int, nbit int, i_special int) ! {
 }
 
 fn (d &Decoder) read_c_len() ! {
-	n :: d.bits(c_cbit)!
+	n :: d.read_bits(c_cbit)!
 	if n == 0 {
-		d.lit.set_single(d.bits(c_cbit)!)
+		d.lit.set_single(d.read_bits(c_cbit)!)
 		return
 	}
 	if n > c_nc {
@@ -423,9 +422,9 @@ fn (d &Decoder) read_c_len() ! {
 		if c <= 2 {
 			run := 1
 			if c == 1 {
-				run = d.bits(4)! + 3
+				run = d.read_bits(4)! + 3
 			} else if c == 2 {
-				run = d.bits(c_cbit)! + 20
+				run = d.read_bits(c_cbit)! + 20
 			}
 			for run > 0 && i < c_nc {
 				d.lens[i] = u8(0)
@@ -447,7 +446,7 @@ fn (d &Decoder) read_c_len() ! {
 
 fn (d &Decoder) decode_c_st1() !int {
 	if d.blocksize == 0 {
-		d.blocksize = d.bits(16)!
+		d.blocksize = d.read_bits(16)!
 		if d.blocksize == 0 {
 			return error('lha: compressed data contains block with 0 symbols', code: c_err_bad_format)
 		}
@@ -467,7 +466,7 @@ fn (d &Decoder) decode_p_st1() !int {
 	if j > c_max_dicbit {
 		return error('lha: offset code ${j} is > format limit'@error, code: c_err_bad_format)
 	}
-	return (1 << (j - 1)) + d.bits(j - 1)!
+	return (1 << (j - 1)) + d.read_bits(j - 1)!
 }
 
 fn (d &Decoder) decode_c() !int {
@@ -504,8 +503,8 @@ fn (d &Decoder) decode_p() !int {
 	return d.decode_p_st1()!
 }
 
-// flush hands everything decoded since the last `flush()` to the writer and forward the "window".
-fn (d &Decoder) flush(slide bool) ! {
+// flush_window hands everything decoded since the last `flush_window()` to the writer and forward the "window".
+fn (d &Decoder) flush_window(slide bool) ! {
 	n :: d.wpos - d.flushed
 	if n > 0 {
 		d.crc = crc.crc16_update(d.crc, d.out + d.flushed, n)
@@ -539,11 +538,11 @@ fn (d &Decoder) flush(slide bool) ! {
 	return
 }
 
-fn (d &Decoder) room(n int) ! {
+fn (d &Decoder) ensure_window_space(n int) ! {
 	if d.wpos + n <= d.outcap {
 		return
 	}
-	d.flush(true)!
+	d.flush_window(true)!
 	if d.wpos + n > d.outcap {
 		return error('lha: decompression window overflow (${n} bytes needed)'@error, code: c_err_generic)
 	}
@@ -559,7 +558,7 @@ pub fn (d &Decoder) run() ! {
 	for d.produced < d.expected {
 		c :: d.decode_c()!
 		if c < 256 {
-			d.room(1)!
+			d.ensure_window_space(1)!
 			d.out[d.wpos] = u8(c)
 			d.wpos++
 			d.produced = d.produced + u64(1)
@@ -578,7 +577,7 @@ pub fn (d &Decoder) run() ! {
 		if u64(len) > left {
 			len = int(left)
 		}
-		d.room(len)!
+		d.ensure_window_space(len)!
 		from :: d.wpos - dist
 		if dist >= len {
 			mem.memcpy(d.out + d.wpos, d.out + from, isize(len))
@@ -591,7 +590,7 @@ pub fn (d &Decoder) run() ! {
 		d.produced = d.produced + u64(len)
 		d.loc = (d.loc + len) & mask
 	}
-	d.flush(false)!
+	d.flush_window(false)!
 	d.done = true
 	return
 }

@@ -179,7 +179,7 @@ pub struct Options {
 	verify_names bool = true // check the CRC-32 a member header carries for itself
 }
 
-fn (o &Options) chunk() int {
+fn (o &Options) effective_chunk_size() int {
 	if o.chunk_size < 1024 {
 		return c_default_chunk_size
 	}

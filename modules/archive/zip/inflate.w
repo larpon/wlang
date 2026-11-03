@@ -119,7 +119,7 @@ pub struct Inflater {
 // new_inflater builds a decompressor reading from `src` and writing to `dst`.
 pub fn new_inflater(src &io.Reader, dst &io.Writer, opts Options) !&Inflater {
 	alloc :: __pick_allocator(opts.allocator, context.@allocator)
-	chunk :: opts.chunk()
+	chunk :: opts.effective_chunk_size()
 	outcap :: c_window_size + chunk + c_max_match
 	inbuf := &u8(alloc.alloc(u64(chunk)))
 	out := &u8(alloc.alloc(u64(outcap)))
@@ -235,9 +235,9 @@ pub fn (z &Inflater) free() {
 	z.allocator.free(z)
 }
 
-// fill reads in next chunk of compressed input.
-// fill returns `false` if at the end of the stream.
-fn (z &Inflater) fill() !bool {
+// fill_input reads in next chunk of compressed input.
+// fill_input returns `false` if at the end of the stream.
+fn (z &Inflater) fill_input() !bool {
 	if z.src_at >= z.src_end {
 		z.inlen = 0
 		z.inpos = 0
@@ -258,7 +258,7 @@ fn (z &Inflater) fill() !bool {
 fn (z &Inflater) refill() ! {
 	for z.bitcnt <= 56 {
 		if z.inpos >= z.inlen {
-			more :: z.fill()!
+			more :: z.fill_input()!
 			if !more {
 				return
 			}
@@ -271,7 +271,7 @@ fn (z &Inflater) refill() ! {
 	return
 }
 
-fn (z &Inflater) need(n int) ! {
+fn (z &Inflater) ensure_bits(n int) ! {
 	if z.bitcnt >= n {
 		return
 	}
@@ -282,19 +282,19 @@ fn (z &Inflater) need(n int) ! {
 	return
 }
 
-// bits returns the next `n` bits (`n` up to 32), least significant bit first.
-fn (z &Inflater) bits(n int) !int {
+// read_bits returns the next `n` bits (`n` up to 32), least significant bit first.
+fn (z &Inflater) read_bits(n int) !int {
 	if n == 0 {
 		return 0
 	}
-	z.need(n)!
+	z.ensure_bits(n)!
 	v :: int(z.bitbuf & ((u64(1) << u64(n)) - u64(1)))
 	z.bitbuf = z.bitbuf >> u64(n)
 	z.bitcnt = z.bitcnt - n
 	return v
 }
 
-fn (z &Inflater) decode(h &huffman.Decode) !int {
+fn (z &Inflater) decode_symbol(h &huffman.Decode) !int {
 	if z.bitcnt < c_max_bits {
 		z.refill()!
 	}
@@ -312,7 +312,7 @@ fn (z &Inflater) decode(h &huffman.Decode) !int {
 	first := 0
 	index := 0
 	for l in 1..16 {
-		z.need(1)!
+		z.ensure_bits(1)!
 		code = code | int(z.bitbuf & u64(1))
 		z.bitbuf = z.bitbuf >> u64(1)
 		z.bitcnt = z.bitcnt - 1
@@ -327,8 +327,8 @@ fn (z &Inflater) decode(h &huffman.Decode) !int {
 	return error('zip: invalid Huffman code in the compressed data', code: c_err_bad_format)
 }
 
-// flush flushes everything since last `flush()`, then forward the "window".
-fn (z &Inflater) flush(slide bool) ! {
+// flush_window flushes everything since last `flush_window()`, then forward the "window".
+fn (z &Inflater) flush_window(slide bool) ! {
 	n :: z.wpos - z.flushed
 	if n > 0 {
 		z.crc = crc.crc32_update(z.crc, z.out + z.flushed, n)
@@ -362,31 +362,31 @@ fn (z &Inflater) flush(slide bool) ! {
 	return
 }
 
-fn (z &Inflater) room(n int) ! {
+fn (z &Inflater) ensure_window_space(n int) ! {
 	if z.wpos + n <= z.outcap {
 		return
 	}
-	z.flush(true)!
+	z.flush_window(true)!
 	if z.wpos + n > z.outcap {
 		return error('zip: decompression window overflow (${n} bytes needed)'@error, code: c_err_generic)
 	}
 	return
 }
 
-fn (z &Inflater) stored() ! {
+fn (z &Inflater) copy_stored_block() ! {
 	// Discard rest of current byte
 	drop :: z.bitcnt & 7
 	z.bitbuf = z.bitbuf >> u64(drop)
 	z.bitcnt = z.bitcnt - drop
 
-	len :: z.bits(16)!
-	nlen :: z.bits(16)!
+	len :: z.read_bits(16)!
+	nlen :: z.read_bits(16)!
 	if len != (nlen ^ 0xFFFF) {
 		return error('zip: stored block length check failed (${len} vs ${nlen})'@error, code: c_err_bad_format)
 	}
 	left := len
 	for left > 0 {
-		z.room(1)!
+		z.ensure_window_space(1)!
 		space := z.outcap - z.wpos
 		if space > left {
 			space = left
@@ -400,7 +400,7 @@ fn (z &Inflater) stored() ! {
 		}
 		for took < space {
 			if z.inpos >= z.inlen {
-				more :: z.fill()!
+				more :: z.fill_input()!
 				if !more {
 					return error('zip: stored block is truncated', code: c_err_bad_format)
 				}
@@ -437,10 +437,10 @@ fn fixed_lit_lengths(lengths &u8) {
 	}
 }
 
-fn (z &Inflater) dynamic(lengths &u8) ! {
-	hlit :: z.bits(5)! + 257
-	hdist :: z.bits(5)! + 1
-	hclen :: z.bits(4)! + 4
+fn (z &Inflater) read_dynamic_trees(lengths &u8) ! {
+	hlit :: z.read_bits(5)! + 257
+	hdist :: z.read_bits(5)! + 1
+	hclen :: z.read_bits(4)! + 4
 	if hlit > c_num_lit_codes - 2 || hdist > c_num_dist_codes - 2 {
 		return error('zip: dynamic block declares too many codes (${hlit} literal, ${hdist} distance)'@error, code: c_err_bad_format)
 	}
@@ -448,7 +448,7 @@ fn (z &Inflater) dynamic(lengths &u8) ! {
 		lengths[i] = u8(0)
 	}
 	for i in 0..hclen {
-		lengths[int(c_clen_order[i])] = u8(z.bits(3)!)
+		lengths[int(c_clen_order[i])] = u8(z.read_bits(3)!)
 	}
 	z.lit.build(lengths, c_num_clen_codes)!
 
@@ -456,7 +456,7 @@ fn (z &Inflater) dynamic(lengths &u8) ! {
 	total :: hlit + hdist
 	n := 0
 	for n < total {
-		sym :: z.decode(z.lit)!
+		sym :: z.decode_symbol(z.lit)!
 		if sym < 16 {
 			lengths[n] = u8(sym)
 			n++
@@ -465,7 +465,7 @@ fn (z &Inflater) dynamic(lengths &u8) ! {
 				return error('zip: dynamic block repeats a code length before there is one', code: c_err_bad_format)
 			}
 			prev :: lengths[n - 1]
-			rep :: 3 + z.bits(2)!
+			rep :: 3 + z.read_bits(2)!
 			if n + rep > total {
 				return error('zip: dynamic block code length repeat runs past the end', code: c_err_bad_format)
 			}
@@ -474,7 +474,7 @@ fn (z &Inflater) dynamic(lengths &u8) ! {
 				n++
 			}
 		} else if sym == 17 {
-			rep :: 3 + z.bits(3)!
+			rep :: 3 + z.read_bits(3)!
 			if n + rep > total {
 				return error('zip: dynamic block zero run runs past the end', code: c_err_bad_format)
 			}
@@ -483,7 +483,7 @@ fn (z &Inflater) dynamic(lengths &u8) ! {
 				n++
 			}
 		} else {
-			rep :: 11 + z.bits(7)!
+			rep :: 11 + z.read_bits(7)!
 			if n + rep > total {
 				return error('zip: dynamic block zero run runs past the end', code: c_err_bad_format)
 			}
@@ -501,12 +501,12 @@ fn (z &Inflater) dynamic(lengths &u8) ! {
 	return
 }
 
-// block decodes one Huffman coded block (fixed or dynamic) until its end-of-block symbol.
-fn (z &Inflater) block() ! {
+// inflate_block decodes one Huffman coded block (fixed or dynamic) until its end-of-block symbol.
+fn (z &Inflater) inflate_block() ! {
 	for {
-		sym :: z.decode(z.lit)!
+		sym :: z.decode_symbol(z.lit)!
 		if sym < 256 {
-			z.room(1)!
+			z.ensure_window_space(1)!
 			z.out[z.wpos] = u8(sym)
 			z.wpos++
 			continue
@@ -518,15 +518,15 @@ fn (z &Inflater) block() ! {
 		if li >= 29 {
 			return error('zip: invalid length code ${sym} in the compressed data'@error, code: c_err_bad_format)
 		}
-		len := int(c_length_base[li]) + z.bits(int(c_length_extra[li]))!
+		len := int(c_length_base[li]) + z.read_bits(int(c_length_extra[li]))!
 
-		dsym :: z.decode(z.dist)!
+		dsym :: z.decode_symbol(z.dist)!
 		if dsym >= 30 {
 			return error('zip: invalid distance code ${dsym} in the compressed data'@error, code: c_err_bad_format)
 		}
-		dist :: int(c_dist_base[dsym]) + z.bits(int(c_dist_extra[dsym]))!
+		dist :: int(c_dist_base[dsym]) + z.read_bits(int(c_dist_extra[dsym]))!
 
-		z.room(len)!
+		z.ensure_window_space(len)!
 		if dist > z.wpos {
 			return error('zip: match distance ${dist} reaches before the start of the data'@error, code: c_err_bad_format)
 		}
@@ -553,10 +553,10 @@ pub fn (z &Inflater) run() ! {
 		z.allocator.free(lengths)
 	}
 	for {
-		final :: z.bits(1)!
-		btype :: z.bits(2)!
+		final :: z.read_bits(1)!
+		btype :: z.read_bits(2)!
 		if btype == 0 {
-			z.stored()!
+			z.copy_stored_block()!
 		} else if btype == 1 {
 			fixed_lit_lengths(lengths)
 			z.lit.build(lengths, c_num_lit_codes)!
@@ -564,10 +564,10 @@ pub fn (z &Inflater) run() ! {
 				lengths[i] = u8(5)
 			}
 			z.dist.build(lengths, c_num_dist_codes)!
-			z.block()!
+			z.inflate_block()!
 		} else if btype == 2 {
-			z.dynamic(lengths)!
-			z.block()!
+			z.read_dynamic_trees(lengths)!
+			z.inflate_block()!
 		} else {
 			return error('zip: reserved DEFLATE block type 3 in the compressed data', code: c_err_bad_format)
 		}
@@ -575,7 +575,7 @@ pub fn (z &Inflater) run() ! {
 			break
 		}
 	}
-	z.flush(false)!
+	z.flush_window(false)!
 	z.done = true
 	return
 }

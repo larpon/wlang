@@ -168,7 +168,7 @@ fn (w &Writer) deflater(level int) !&Deflater {
 
 // copy_stored streams `n` bytes from `src` into the writer as-is returning CRC-32.
 fn (w &Writer) copy_stored(src &io.Reader, at u64, n u64, name string, index int) !u32 {
-	chunk :: w.opts.chunk()
+	chunk :: w.opts.effective_chunk_size()
 	buf := &u8(w.allocator.alloc(u64(chunk)))
 	if buf == nil {
 		return error('zip: cannot allocate a ${chunk} byte copy buffer'@error, code: c_err_io)
