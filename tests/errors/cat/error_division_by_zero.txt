@@ -1,0 +1,4 @@
+error_division_by_zero.w:3:14: error: division by zero
+  x := 7
+  println(x / 0)
+              ~

@@ -592,6 +592,11 @@ fn (c &Cat) check_infix(id ast.ExprId, e ast.Expr, expected_type types.TypeId) t
 		c.error('operator `${infix.operator.lexeme}` is not defined for `${c.type_source_name(bad_type)}`'@error, e.pos)
 		return left_type
 	}
+	if (operator == .slash || operator == .mod) && c.is_integer(left_type) && c.is_integer(right_type)
+		&& c.is_zero_int_literal(infix.right) {
+		c.error('division by zero'@error, a.expr(infix.right).pos)
+		return left_type
+	}
 	if is_shift {
 		c.to_concrete_type(infix.right, right_type)
 		return left_type
@@ -654,6 +659,20 @@ fn (c &Cat) is_float_literal_expr(id ast.ExprId) bool {
 fn (c &Cat) is_int_literal(id ast.ExprId) bool {
 	e := c.fn_ctx.unit.code_ast.expr(id)
 	return e.kind == .basic_lit && e.data.lit.lit_kind == ast.BasicLitKind.integer
+}
+
+// is_zero_int_literal returns `true` if `id` is an integer literal of value `0`, in parentheses or not.
+fn (c &Cat) is_zero_int_literal(id ast.ExprId) bool {
+	a := c.fn_ctx.unit.code_ast
+	inner := id
+	for a.expr_kind(inner) == .group {
+		inner = a.expr(inner).data.group.left
+	}
+	if !c.is_int_literal(inner) {
+		return false
+	}
+	parsed := w.parse_integer_literal(a.expr(inner).data.lit.value, c.allocator) or { return false }
+	return parsed.magnitude == 0
 }
 
 // has_same_fields returns `true` if structs `left` and `right` have same fields.
