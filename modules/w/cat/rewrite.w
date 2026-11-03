@@ -1029,7 +1029,7 @@ fn (c &Cat) type_zero_value(tid types.TypeId, pos w.Pos) ast.ExprId {
 	}
 	if prim != .unknown {
 		zero := c.make_int(0, prim, pos)
-		if types.prim_is_float(prim) {
+		if prim.is_float() {
 			a.expr_ref(zero).data.lit.lit_kind = ast.BasicLitKind.float
 			a.expr_ref(zero).data.lit.value = '0.0'
 		}

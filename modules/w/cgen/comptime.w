@@ -61,10 +61,10 @@ fn comptime_result_write(v string, t types.Prim) string {
 	if t == .bool || t == .untyped_bool {
 		return 'fputs(${v} ? "p1" : "p0", __w_ctrf);'
 	}
-	if types.prim_is_float_kind(t) {
+	if t.is_float_kind() {
 		return '{ double __w_ctrd = (double)(${v}); unsigned long long __w_ctrb; memcpy(&__w_ctrb, &__w_ctrd, 8); fprintf(__w_ctrf, "p%llu", __w_ctrb); }'
 	}
-	if types.prim_is_unsigned_integer(t) {
+	if t.is_unsigned_integer() {
 		return 'fprintf(__w_ctrf, "p%llu", (unsigned long long)(${v}));'
 	}
 	return 'fprintf(__w_ctrf, "p%lld", (long long)(${v}));'

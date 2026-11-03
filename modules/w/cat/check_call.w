@@ -704,7 +704,7 @@ fn (c &Cat) type_scope_uncached(base_type types.TypeId) string {
 			return 'global.map'
 		}
 		.primitive {
-			return c.facts.intern('global.${types.prim_name(rec.data.prim.prim)}'@(allocator))
+			return c.facts.intern('global.${rec.data.prim.prim.name()}'@(allocator))
 		}
 		else {}
 	}

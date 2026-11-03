@@ -293,10 +293,10 @@ fn (g &Gen) mixed_int_cmp(op string, left string, right string, lt types.TypeId,
 	lb := ts.get(ts.with_refs(ts.unwrap_alias(g.resolve_type(lt)), 0))
 	rb := ts.get(ts.with_refs(ts.unwrap_alias(g.resolve_type(rt)), 0))
 	if lb.kind == .primitive && rb.kind == .primitive {
-		if types.prim_is_signed_integer(lb.data.prim.prim) && types.prim_is_unsigned_integer(rb.data.prim.prim) {
+		if lb.data.prim.prim.is_signed_integer() && rb.data.prim.prim.is_unsigned_integer() {
 			return '${mixed_cmp_helper(op)}((${c_ty_i64})(${left}), (${c_ty_u64})(${right}))'@(g.allocator)
 		}
-		if types.prim_is_unsigned_integer(lb.data.prim.prim) && types.prim_is_signed_integer(rb.data.prim.prim) {
+		if lb.data.prim.prim.is_unsigned_integer() && rb.data.prim.prim.is_signed_integer() {
 			// Swap operands (and the operator) to the (signed, unsigned) helper form.
 			return '${mixed_cmp_helper(swap_cmp_op(op))}((${c_ty_i64})(${right}), (${c_ty_u64})(${left}))'@(g.allocator)
 		}

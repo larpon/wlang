@@ -1159,7 +1159,7 @@ pub fn (f &Fmt) walk(a &Ast, id StmtId) string {
 			fields.write_string(f.leading_comments(stmt.pos.index + stmt.pos.len - 1, indents))
 			f.indent--
 			indents = f.indents()
-			as_str := if ed.as_prim != .int { ' as ${types.prim_name(ed.as_prim)}'@(al) } else { '' }
+			as_str := if ed.as_prim != .int { ' as ${ed.as_prim.name()}'@(al) } else { '' }
 			pub_str := if ed.is_pub { w.c_pub_decl_prefix } else { '' }
 			tps := f.poly_param_decls(a, ed.poly_params)
 			attr := if s := f.attributes_str(a, ed.attributes) { '${indents}${s}\n'@(al) } else { '' }
@@ -2175,5 +2175,5 @@ fn (f &Fmt) fn_type_ident(a &Ast, tid types.TypeId) string {
 }
 
 pub fn (f &Fmt) w_type(p types.Prim) string {
-	return types.prim_name(p)
+	return p.name()
 }

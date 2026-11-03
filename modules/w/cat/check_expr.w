@@ -183,14 +183,14 @@ fn (c &Cat) check_basic_lit(id ast.ExprId, e ast.Expr, expected_type types.TypeI
 	match lit.lit_kind {
 		.integer {
 			if c.type_ref_count(expected_type) == 0
-				&& (types.prim_is_integer(c.type_prim(expected_type)) || types.prim_is_float(c.type_prim(expected_type))) {
+				&& (c.type_prim(expected_type).is_integer() || c.type_prim(expected_type).is_float()) {
 				c.convert_type(id, c.ts.add_primitive(.untyped_int), expected_type)
 				return expected_type
 			}
 			return c.ts.add_primitive(.untyped_int)
 		}
 		.float {
-			if c.type_ref_count(expected_type) == 0 && types.prim_is_float(c.type_prim(expected_type)) {
+			if c.type_ref_count(expected_type) == 0 && c.type_prim(expected_type).is_float() {
 				c.convert_type(id, c.ts.add_primitive(.untyped_float), expected_type)
 				return expected_type
 			}
@@ -203,7 +203,7 @@ fn (c &Cat) check_basic_lit(id ast.ExprId, e ast.Expr, expected_type types.TypeI
 			return c.ts.add_primitive(.untyped_bool)
 		}
 		.rune {
-			if c.type_ref_count(expected_type) == 0 && types.prim_is_integer(c.type_prim(expected_type)) {
+			if c.type_ref_count(expected_type) == 0 && c.type_prim(expected_type).is_integer() {
 				c.convert_type(id, c.ts.add_primitive(.untyped_rune), expected_type)
 				return expected_type
 			}
@@ -232,13 +232,13 @@ fn (c &Cat) convert_type(id ast.ExprId, from types.TypeId, to types.TypeId) {
 	match e.kind {
 		.basic_lit {
 			if e.data.lit.lit_kind == .integer || e.data.lit.lit_kind == .rune {
-				if e.data.lit.lit_kind == .integer && types.prim_is_integer(prim) {
+				if e.data.lit.lit_kind == .integer && prim.is_integer() {
 					c.check_int_fits(e.data.lit.value, false, prim, e.pos)
 				}
-				if e.data.lit.lit_kind == .integer || types.prim_is_integer(prim) {
+				if e.data.lit.lit_kind == .integer || prim.is_integer() {
 					a.expr_ref(id).data.lit.lit_type = prim
 				}
-			} else if e.data.lit.lit_kind == .float && types.prim_is_float(prim) {
+			} else if e.data.lit.lit_kind == .float && prim.is_float() {
 				a.expr_ref(id).data.lit.lit_type = prim
 			}
 			c.set_type(id, to)
@@ -246,7 +246,7 @@ fn (c &Cat) convert_type(id ast.ExprId, from types.TypeId, to types.TypeId) {
 		.prefix {
 			right := e.data.prefix.right
 			if e.data.prefix.operator.kind == .dash && a.expr_kind(right) == .basic_lit
-				&& a.expr(right).data.lit.lit_kind == .integer && types.prim_is_integer(prim) {
+				&& a.expr(right).data.lit.lit_kind == .integer && prim.is_integer() {
 				c.check_int_fits(a.expr(right).data.lit.value, true, prim, a.expr(id).pos)
 				a.expr_ref(right).data.lit.lit_type = prim
 				c.set_type(right, to)
@@ -1324,10 +1324,10 @@ fn (c &Cat) wide_literal_type(id ast.ExprId) ?types.TypeId {
 	}
 	parsed := w.parse_integer_literal(lit.data.lit.value, c.allocator) or { return none }
 	value := if negative { -parsed.signed } else { parsed.signed }
-	if types.prim_integer_fits(.int, value, parsed.magnitude, negative != parsed.negative) {
+	if types.Prim.int.integer_fits(value, parsed.magnitude, negative != parsed.negative) {
 		return none
 	}
-	if types.prim_integer_fits(.i64, value, parsed.magnitude, negative != parsed.negative) {
+	if types.Prim.i64.integer_fits(value, parsed.magnitude, negative != parsed.negative) {
 		return c.ts.add_primitive(.i64)
 	}
 	return c.ts.add_primitive(.u64)

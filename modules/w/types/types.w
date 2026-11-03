@@ -34,36 +34,36 @@ pub enum Prim {
 	untyped_rune
 }
 
-// prim_is_integer returns `true` for integer primitives (incl. `char`, excl. untyped kinds).
+// is_integer returns `true` for integer primitives (incl. `char`, excl. untyped kinds).
 @[inline]
-pub fn prim_is_integer(p Prim) bool {
+pub fn (p Prim) is_integer() bool {
 	return p == .i8 || p == .i16 || p == .i32 || p == .int || p == .i64 || p == .isize || p == .u8 || p == .u16 || p == .u32 || p == .u64 || p == .usize || p == .char
 }
 
-// prim_is_float returns `true` for float primitives.
+// is_float returns `true` for float primitives.
 @[inline]
-pub fn prim_is_float(p Prim) bool {
+pub fn (p Prim) is_float() bool {
 	return p == .f32 || p == .f64
 }
 
-// prim_is_number returns `true` for integer and float primitives, untyped kinds included (the
+// is_number returns `true` for integer and float primitives, untyped kinds included (the
 // host's `w.is_number_kind`).
 @[inline]
-pub fn prim_is_number(p Prim) bool {
-	return prim_is_integer(p) || prim_is_float(p) || p == .untyped_int || p == .untyped_rune || p == .untyped_float
+pub fn (p Prim) is_number() bool {
+	return p.is_integer() || p.is_float() || p == .untyped_int || p == .untyped_rune || p == .untyped_float
 }
 
-// prim_is_native_scalar returns `true` for the primitive kinds stored in native (C-ABI)
+// is_native_scalar returns `true` for the primitive kinds stored in native (C-ABI)
 // layout (the host's `w.c_native_scalar_primitives`). NOTE: `char` is not one of them, W
 // carries it as a `rune` in the type system.
 @[inline]
-pub fn prim_is_native_scalar(p Prim) bool {
+pub fn (p Prim) is_native_scalar() bool {
 	return p == .i8 || p == .i16 || p == .i32 || p == .int || p == .i64 || p == .isize || p == .u8 || p == .u16 || p == .u32 || p == .u64 || p == .usize || p == .f32 || p == .f64 || p == .bool
 }
 
-// prim_is_untyped returns `true` for the untyped literal kinds.
+// is_untyped returns `true` for the untyped literal kinds.
 @[inline]
-pub fn prim_is_untyped(p Prim) bool {
+pub fn (p Prim) is_untyped() bool {
 	return p == .untyped_int || p == .untyped_float || p == .untyped_bool || p == .untyped_rune
 }
 
@@ -80,8 +80,8 @@ pub c_u16_max :u64: 65535
 pub c_u32_max :u64: 4294967295
 pub c_u64_max :u64: 18446744073709551615
 
-// prim_integer_fits returns `true` if `signed_value` fits into the primitive type `t` value range.
-pub fn prim_integer_fits(t Prim, signed_value i64, magnitude u64, negative bool) bool {
+// integer_fits returns `true` if `signed_value` fits into the primitive type `t` value range.
+pub fn (t Prim) integer_fits(signed_value i64, magnitude u64, negative bool) bool {
 	if negative {
 		return match t {
 			.i8 { signed_value >= c_i8_min }
@@ -108,10 +108,10 @@ pub fn prim_integer_fits(t Prim, signed_value i64, magnitude u64, negative bool)
 	}
 }
 
-// prim_is_typed returns `true` for the concrete primitives.
+// is_typed returns `true` for the concrete primitives.
 @[inline]
-pub fn prim_is_typed(p Prim) bool {
-	return p != .unknown && !prim_is_untyped(p)
+pub fn (p Prim) is_typed() bool {
+	return p != .unknown && !p.is_untyped()
 }
 
 // prim_from_ident returns the primitive kind for a type name, or `Prim.unknown`.
@@ -143,8 +143,8 @@ pub fn prim_from_ident(ident string) Prim {
 	}
 }
 
-// prim_name returns the W source name of `p`.
-pub fn prim_name(p Prim) string {
+// name returns the W source name of `p`.
+pub fn (p Prim) name() string {
 	return match p {
 		.i8 { 'i8' }
 		.i16 { 'i16' }
@@ -721,7 +721,7 @@ pub fn (ts &Types) is_unknown(id TypeId) bool {
 @[inline]
 pub fn (ts &Types) is_untyped(id TypeId) bool {
 	rec := ts.rec_ref(id)
-	return rec.kind == .primitive && prim_is_untyped(rec.data.prim.prim)
+	return rec.kind == .primitive && rec.data.prim.prim.is_untyped()
 }
 
 // default_type returns the typed form of a maybe-untyped `id`
@@ -855,7 +855,7 @@ pub fn (ts &Types) native_scalar_prim(id TypeId) ?Prim {
 	if rec.refs > 0 || rec.kind != .primitive {
 		return none
 	}
-	if !prim_is_native_scalar(rec.data.prim.prim) {
+	if !rec.data.prim.prim.is_native_scalar() {
 		return none
 	}
 	return rec.data.prim.prim
@@ -910,16 +910,16 @@ pub fn (ts &Types) accepts_untyped(expected TypeId, up Prim) bool {
 	if rec.kind == .primitive {
 		ep := rec.data.prim.prim
 		if up == .untyped_int {
-			return prim_is_integer(ep) || prim_is_float(ep)
+			return ep.is_integer() || ep.is_float()
 		}
 		if up == .untyped_float {
-			return prim_is_float(ep)
+			return ep.is_float()
 		}
 		if up == .untyped_bool {
 			return ep == .bool
 		}
 		if up == .untyped_rune {
-			return prim_is_integer(ep)
+			return ep.is_integer()
 		}
 		return false
 	}
@@ -938,7 +938,7 @@ pub fn (ts &Types) can_be_assigned_to(actual TypeId, expected TypeId) bool {
 	exp := ts.unwrap_alias(expected)
 	act := ts.unwrap_alias(actual)
 	act_rec := ts.get(act)
-	if act_rec.kind == .primitive && prim_is_untyped(act_rec.data.prim.prim) {
+	if act_rec.kind == .primitive && act_rec.data.prim.prim.is_untyped() {
 		return ts.accepts_untyped(exp, act_rec.data.prim.prim)
 	}
 	exp_rec := ts.get(exp)
@@ -1003,7 +1003,7 @@ pub fn (ts &Types) ident(id TypeId) string {
 pub fn (ts &Types) bare_ident(id TypeId) string {
 	rec := ts.get(id)
 	if rec.kind == .primitive {
-		return prim_name(rec.data.prim.prim)
+		return rec.data.prim.prim.name()
 	}
 	if rec.kind == .string_type {
 		return 'string'

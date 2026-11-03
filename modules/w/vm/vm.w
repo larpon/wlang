@@ -1125,13 +1125,13 @@ pub fn (v &VM) execute() !RunResult {
 					v.runtime_error('(${@code.file}:${@code.line}) element access through a null pointer in "${frame.closure.fun.name}" at ip ${frame.ip}'@error)
 					return RunResult.runtime_error
 				}
-				v.stack_push(bytecode.pointer_value(base.addr() + u64(bytecode.numeric_to_i64(index)) * u64(stride), u16(bytecode.c_rt_none)))
+				v.stack_push(bytecode.pointer_value(base.addr() + u64(index.numeric_to_i64()) * u64(stride), u16(bytecode.c_rt_none)))
 			}
 			.array_index {
 				elem_tid := frame.read_type_id()
 				index := v.stack_pop()
 				arr := v.stack_pop()
-				addr := v.array_elem_addr(arr, int(bytecode.numeric_to_i64(index)), elem_tid) or {
+				addr := v.array_elem_addr(arr, int(index.numeric_to_i64()), elem_tid) or {
 					if err.code == c_err_code_index_out_of_range {
 						v.w_panic(err.msg())
 					}
@@ -1286,7 +1286,7 @@ pub fn (v &VM) execute() !RunResult {
 					continue
 				}
 				if is_ref && raw.is_integer() {
-					ptr := bytecode.pointer_value(bytecode.numeric_to_u64(raw), v.memory().ptr_type_id(target))
+					ptr := bytecode.pointer_value(raw.numeric_to_u64(), v.memory().ptr_type_id(target))
 					$if @d.debug_execution {
 						eprintln('${v.instruction_header(frame, instruction)} stack << ${ptr.debug()} (&${target.str().trim_string_left('.')} from a ${raw.type_name()} address)'@temp)
 					}

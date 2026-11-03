@@ -213,7 +213,7 @@ fn (c &Cat) unaliased_ref_count(tid types.TypeId) int {
 
 @[inline]
 fn (c &Cat) is_untyped(tid types.TypeId) bool {
-	return types.prim_is_untyped(c.type_prim(tid))
+	return c.type_prim(tid).is_untyped()
 }
 
 @[inline]
@@ -234,17 +234,17 @@ fn (c &Cat) is_bool(tid types.TypeId) bool {
 @[inline]
 fn (c &Cat) is_integer(tid types.TypeId) bool {
 	prim := c.type_prim(tid)
-	return types.prim_is_integer(prim) || prim == .untyped_int || prim == .untyped_rune
+	return prim.is_integer() || prim == .untyped_int || prim == .untyped_rune
 }
 
 @[inline]
 fn (c &Cat) is_float(tid types.TypeId) bool {
-	return c.type_ref_count(tid) == 0 && types.prim_is_float(c.type_prim(tid))
+	return c.type_ref_count(tid) == 0 && c.type_prim(tid).is_float()
 }
 
 @[inline]
 fn (c &Cat) is_number(tid types.TypeId) bool {
-	return types.prim_is_number(c.type_prim(tid))
+	return c.type_prim(tid).is_number()
 }
 
 // type_of_default returns default type of untyped `tid`, e.g. `int` for an untyped int, otherwise `tid`.

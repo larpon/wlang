@@ -469,7 +469,7 @@ fn (rtt &RtTypeTable) type_key(t types.TypeId) string {
 	rec := ts.get(base)
 	match rec.kind {
 		.primitive {
-			return 'p:${types.prim_name(rec.data.prim.prim)}'@(al)
+			return 'p:${rec.data.prim.prim.name()}'@(al)
 		}
 		.rune_type {
 			return w.c_builtin_rune_ident.clone(al)

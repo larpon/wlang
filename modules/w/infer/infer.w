@@ -803,7 +803,7 @@ fn (c &Infer) infer_index(code_ast &ast.Ast, scope_id string, expr ast.Expr) !ty
 			if urec.kind == .void_type {
 				return c.ts.add_primitive(.u8)
 			}
-			if urec.kind == .primitive && !types.prim_is_typed(urec.data.prim.prim) {
+			if urec.kind == .primitive && !urec.data.prim.prim.is_typed() {
 				return c.ts.add_primitive(.u8)
 			}
 		}
@@ -960,7 +960,7 @@ pub fn (c &Infer) resolve_method_fn_type(code_ast &ast.Ast, scope_id string, cal
 	// an integer primitive receiver falls back to the `u8`, then the `int` builtin method
 	prec := c.ts.get(c.ts.with_refs(resolved, 0))
 	if prec.kind == .primitive
-		&& (types.prim_is_integer(prec.data.prim.prim) || prec.data.prim.prim == .untyped_int || prec.data.prim.prim == .untyped_rune) {
+		&& (prec.data.prim.prim.is_integer() || prec.data.prim.prim == .untyped_int || prec.data.prim.prim == .untyped_rune) {
 		for _, owner in [2]string{'global.u8', 'global.int'} {
 			ft := c.method_fn_tid(callee.data.ident.value, owner)
 			if ft > 0 {

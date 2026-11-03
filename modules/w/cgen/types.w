@@ -390,7 +390,7 @@ fn c_prim(t types.Prim) string {
 		.f32 { c_ty_f32 }
 		.f64, .untyped_float { c_ty_f64 }
 		.untyped_rune { c_ty_u32 }
-		else { panic('(${@code.file}:${@code.line}) no C type for primitive "${types.prim_name(t)}"') }
+		else { panic('(${@code.file}:${@code.line}) no C type for primitive "${t.name()}"') }
 	}
 }
 

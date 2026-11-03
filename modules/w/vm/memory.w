@@ -292,10 +292,10 @@ pub fn copy_aggregate(dst u64, src u64, size u32) {
 // value_add returns `l + r` for pointer arithmetic and numbers.
 pub fn (m &Memory) value_add(l bytecode.Value, r bytecode.Value) bytecode.Value {
 	if l.type == .ptr {
-		return bytecode.pointer_value(l.addr() + u64(bytecode.numeric_to_i64(r)), l.type_id)
+		return bytecode.pointer_value(l.addr() + u64(r.numeric_to_i64()), l.type_id)
 	}
 	if r.type == .ptr {
-		return bytecode.pointer_value(u64(bytecode.numeric_to_i64(l)) + r.addr(), r.type_id)
+		return bytecode.pointer_value(u64(l.numeric_to_i64()) + r.addr(), r.type_id)
 	}
 	if !l.is_numeric() || !r.is_numeric() {
 		panic('(${@code.file}:${@code.line}) Memory.value_add can not add (${l.type_name()} + ${r.type_name()}) "${l.literal()}" + "${r.literal()}"')
@@ -304,21 +304,21 @@ pub fn (m &Memory) value_add(l bytecode.Value, r bytecode.Value) bytecode.Value 
 		return m.value_add(r, l)
 	}
 	if l.is_float() || r.is_float() {
-		return bytecode.float_value(l, r, bytecode.numeric_to_f64(l) + bytecode.numeric_to_f64(r))
+		return bytecode.float_value(l, r, l.numeric_to_f64() + r.numeric_to_f64())
 	}
 	return match l.type {
-		.i8 { bytecode.value_of(i8(l.as_i8() + i8(bytecode.numeric_to_i64(r)))) }
-		.i16 { bytecode.value_of(i16(l.as_i16() + i16(bytecode.numeric_to_i64(r)))) }
-		.i32 { bytecode.value_of(i32(l.as_i32() + i32(bytecode.numeric_to_i64(r)))) }
-		.int { bytecode.value_of(int(l.as_int() + int(bytecode.numeric_to_i64(r)))) }
-		.i64 { bytecode.value_of(i64(l.as_i64() + bytecode.numeric_to_i64(r))) }
-		.isize { bytecode.value_of(isize(l.as_isize() + isize(bytecode.numeric_to_i64(r)))) }
-		.u8 { bytecode.value_of(u8(l.as_u8() + u8(bytecode.numeric_to_i64(r)))) }
-		.u16 { bytecode.value_of(u16(l.as_u16() + u16(bytecode.numeric_to_i64(r)))) }
-		.u32 { bytecode.value_of(u32(l.as_u32() + u32(bytecode.numeric_to_i64(r)))) }
-		.u64 { bytecode.value_of(u64(l.as_u64() + u64(bytecode.numeric_to_i64(r)))) }
-		.usize { bytecode.value_of(usize(l.as_usize() + usize(bytecode.numeric_to_i64(r)))) }
-		else { bytecode.value_of(i64(bytecode.numeric_to_i64(l) + bytecode.numeric_to_i64(r))) }
+		.i8 { bytecode.value_of(i8(l.as_i8() + i8(r.numeric_to_i64()))) }
+		.i16 { bytecode.value_of(i16(l.as_i16() + i16(r.numeric_to_i64()))) }
+		.i32 { bytecode.value_of(i32(l.as_i32() + i32(r.numeric_to_i64()))) }
+		.int { bytecode.value_of(int(l.as_int() + int(r.numeric_to_i64()))) }
+		.i64 { bytecode.value_of(i64(l.as_i64() + r.numeric_to_i64())) }
+		.isize { bytecode.value_of(isize(l.as_isize() + isize(r.numeric_to_i64()))) }
+		.u8 { bytecode.value_of(u8(l.as_u8() + u8(r.numeric_to_i64()))) }
+		.u16 { bytecode.value_of(u16(l.as_u16() + u16(r.numeric_to_i64()))) }
+		.u32 { bytecode.value_of(u32(l.as_u32() + u32(r.numeric_to_i64()))) }
+		.u64 { bytecode.value_of(u64(l.as_u64() + u64(r.numeric_to_i64()))) }
+		.usize { bytecode.value_of(usize(l.as_usize() + usize(r.numeric_to_i64()))) }
+		else { bytecode.value_of(i64(l.numeric_to_i64() + r.numeric_to_i64())) }
 	}
 }
 

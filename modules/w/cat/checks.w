@@ -666,14 +666,14 @@ fn snake_case(ident string, allocator mem.Allocator) string {
 // check_int_fits checks that integer literal `value`, negated if `negative`, fits `prim`.
 fn (c &Cat) check_int_fits(value string, negative bool, prim types.Prim, pos w.Pos) {
 	literal := w.parse_integer_literal(value, c.allocator) or { return }
-	if !types.prim_integer_fits(prim, if negative { -literal.signed } else { literal.signed }, literal.magnitude, negative != literal.negative) {
+	if !prim.integer_fits(if negative { -literal.signed } else { literal.signed }, literal.magnitude, negative != literal.negative) {
 		lit := if negative { '-${value}'@(c.allocator) } else { value }
 		if c.overflow_pos.line > 0 {
-			c.error('constant `${lit}` overflows `${types.prim_name(prim)}`'@error, c.overflow_pos)
+			c.error('constant `${lit}` overflows `${prim.name()}`'@error, c.overflow_pos)
 		} else if c.array_literal_depth > 0 {
-			c.error_details('constant `${lit}` overflows `${types.prim_name(prim)}`'@error, pos, 'Use a value that fits `${types.prim_name(prim)}`'@(c.allocator))
+			c.error_details('constant `${lit}` overflows `${prim.name()}`'@error, pos, 'Use a value that fits `${prim.name()}`'@(c.allocator))
 		} else {
-			c.error('constant `${lit}` overflows `${types.prim_name(prim)}`'@error, pos)
+			c.error('constant `${lit}` overflows `${prim.name()}`'@error, pos)
 		}
 	}
 }

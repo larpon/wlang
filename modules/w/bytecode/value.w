@@ -243,7 +243,7 @@ pub fn (v Value) addr() u64 {
 		.ptr, .agg { v.value.addr }
 		.fn, .closure, .ffi_symbol { u64(v.value.ref) }
 		.nil { u64(0) }
-		else { numeric_to_u64(v) }
+		else { v.numeric_to_u64() }
 	}
 }
 
@@ -530,51 +530,51 @@ pub fn write_native_primitive(ptr &void, t types.Prim, v Value) {
 	match t {
 		.i8 {
 			p := &i8(ptr)
-			*p = i8(numeric_to_i64(v))
+			*p = i8(v.numeric_to_i64())
 		}
 		.i16 {
 			p := &i16(ptr)
-			*p = i16(numeric_to_i64(v))
+			*p = i16(v.numeric_to_i64())
 		}
 		.i32, .int {
 			p := &i32(ptr)
-			*p = i32(numeric_to_i64(v))
+			*p = i32(v.numeric_to_i64())
 		}
 		.u8, .char {
 			p := &u8(ptr)
-			*p = u8(numeric_to_u64(v))
+			*p = u8(v.numeric_to_u64())
 		}
 		.u16 {
 			p := &u16(ptr)
-			*p = u16(numeric_to_u64(v))
+			*p = u16(v.numeric_to_u64())
 		}
 		.u32 {
 			p := &u32(ptr)
-			*p = u32(numeric_to_u64(v))
+			*p = u32(v.numeric_to_u64())
 		}
 		.i64 {
 			p := &i64(ptr)
-			*p = numeric_to_i64(v)
+			*p = v.numeric_to_i64()
 		}
 		.isize {
 			p := &isize(ptr)
-			*p = isize(numeric_to_i64(v))
+			*p = isize(v.numeric_to_i64())
 		}
 		.u64 {
 			p := &u64(ptr)
-			*p = numeric_to_u64(v)
+			*p = v.numeric_to_u64()
 		}
 		.usize {
 			p := &usize(ptr)
-			*p = usize(numeric_to_u64(v))
+			*p = usize(v.numeric_to_u64())
 		}
 		.f32 {
 			p := &f32(ptr)
-			*p = f32(numeric_to_f64(v))
+			*p = f32(v.numeric_to_f64())
 		}
 		.f64 {
 			p := &f64(ptr)
-			*p = numeric_to_f64(v)
+			*p = v.numeric_to_f64()
 		}
 		.bool {
 			p := &u8(ptr)
@@ -694,7 +694,7 @@ pub fn (v Value) not() Value {
 pub fn (v Value) negate() Value {
 	if v.type.is_unsigned() {
 		// Negating an unsigned value wraps, like C does
-		return narrow_u(v.type, ~numeric_to_u64(v) + 1)
+		return narrow_u(v.type, ~v.numeric_to_u64() + 1)
 	}
 	return match v.type {
 		.i8 { value_of(-v.as_i8()) }
@@ -749,15 +749,15 @@ pub fn value_eq(a &Value, b &Value) bool {
 		return a.type == b.type && a.as_bool() == b.as_bool()
 	}
 	if a.is_float() || b.is_float() {
-		return numeric_to_f64(*a) == numeric_to_f64(*b)
+		return (*a).numeric_to_f64() == (*b).numeric_to_f64()
 	}
 	if a.is_signed_negative() != b.is_signed_negative() {
 		return false
 	}
-	return numeric_to_i64(*a) == numeric_to_i64(*b)
+	return (*a).numeric_to_i64() == (*b).numeric_to_i64()
 }
 
-pub fn numeric_to_f64(v Value) f64 {
+pub fn (v Value) numeric_to_f64() f64 {
 	return match v.type {
 		.i8 {
 			f64(v.as_i8())
@@ -807,7 +807,7 @@ pub fn numeric_to_f64(v Value) f64 {
 	}
 }
 
-pub fn numeric_to_u64(v Value) u64 {
+pub fn (v Value) numeric_to_u64() u64 {
 	return match v.type {
 		.i8 {
 			u64(v.as_i8())
@@ -863,7 +863,7 @@ pub fn numeric_to_u64(v Value) u64 {
 	}
 }
 
-pub fn numeric_to_i64(v Value) i64 {
+pub fn (v Value) numeric_to_i64() i64 {
 	return match v.type {
 		.i8 {
 			i64(v.as_i8())
@@ -922,24 +922,24 @@ pub fn numeric_to_i64(v Value) i64 {
 // cast_to casts`v` to primitive kind `target`.
 pub fn (v Value) cast_to(target types.Prim) Value {
 	if target == .char {
-		return value_of(u8(numeric_to_u64(v)))
+		return value_of(u8(v.numeric_to_u64()))
 	}
 	return match value_type_of(target) {
-		.i8 { value_of(i8(numeric_to_i64(v))) }
-		.i16 { value_of(i16(numeric_to_i64(v))) }
-		.i32 { value_of(i32(numeric_to_i64(v))) }
-		.int { value_of(int(numeric_to_i64(v))) }
-		.i64 { value_of(numeric_to_i64(v)) }
-		.isize { value_of(isize(numeric_to_i64(v))) }
-		.u8 { value_of(u8(numeric_to_u64(v))) }
-		.u16 { value_of(u16(numeric_to_u64(v))) }
-		.u32 { value_of(u32(numeric_to_u64(v))) }
-		.u64 { value_of(numeric_to_u64(v)) }
-		.usize { value_of(usize(numeric_to_u64(v))) }
-		.f32 { value_of(f32(numeric_to_f64(v))) }
-		.f64 { value_of(numeric_to_f64(v)) }
-		.rune { value_of(rune(u32(numeric_to_u64(v)))) }
-		.bool { value_of(numeric_to_u64(v) != 0) }
+		.i8 { value_of(i8(v.numeric_to_i64())) }
+		.i16 { value_of(i16(v.numeric_to_i64())) }
+		.i32 { value_of(i32(v.numeric_to_i64())) }
+		.int { value_of(int(v.numeric_to_i64())) }
+		.i64 { value_of(v.numeric_to_i64()) }
+		.isize { value_of(isize(v.numeric_to_i64())) }
+		.u8 { value_of(u8(v.numeric_to_u64())) }
+		.u16 { value_of(u16(v.numeric_to_u64())) }
+		.u32 { value_of(u32(v.numeric_to_u64())) }
+		.u64 { value_of(v.numeric_to_u64()) }
+		.usize { value_of(usize(v.numeric_to_u64())) }
+		.f32 { value_of(f32(v.numeric_to_f64())) }
+		.f64 { value_of(v.numeric_to_f64()) }
+		.rune { value_of(rune(u32(v.numeric_to_u64()))) }
+		.bool { value_of(v.numeric_to_u64() != 0) }
 		else { panic('(${@code.file}:${@code.line}) can not cast to "${target}"') }
 	}
 }
@@ -995,10 +995,10 @@ pub fn (v Value) is_signed_negative() bool {
 
 // numeric_cmp returns `-1`, `0` or `1`.
 // NOTE: NaN is reported as `0`
-pub fn numeric_cmp(l Value, r Value) int {
+pub fn (l Value) numeric_cmp(r Value) int {
 	if l.is_float() || r.is_float() {
-		lf := numeric_to_f64(l)
-		rf := numeric_to_f64(r)
+		lf := l.numeric_to_f64()
+		rf := r.numeric_to_f64()
 		if lf < rf {
 			return -1
 		}
@@ -1013,8 +1013,8 @@ pub fn numeric_cmp(l Value, r Value) int {
 		return if l_neg { -1 } else { 1 }
 	}
 	if l_neg {
-		li := numeric_to_i64(l)
-		ri := numeric_to_i64(r)
+		li := l.numeric_to_i64()
+		ri := r.numeric_to_i64()
 		return if li < ri {
 			-1
 		} else if li > ri {
@@ -1023,8 +1023,8 @@ pub fn numeric_cmp(l Value, r Value) int {
 			0
 		}
 	}
-	lu := numeric_to_u64(l)
-	ru := numeric_to_u64(r)
+	lu := l.numeric_to_u64()
+	ru := r.numeric_to_u64()
 	return if lu < ru {
 		-1
 	} else if lu > ru {
@@ -1120,82 +1120,82 @@ pub fn result_type(l Value, r Value) ValueType {
 
 pub fn (l Value) subtract(r Value) Value {
 	if l.type == .ptr {
-		return pointer_value(l.addr() - u64(numeric_to_i64(r)), l.type_id)
+		return pointer_value(l.addr() - u64(r.numeric_to_i64()), l.type_id)
 	}
 	require_numeric(l, r, '-')
 	if l.is_float() || r.is_float() {
-		return float_value(l, r, numeric_to_f64(l) - numeric_to_f64(r))
+		return float_value(l, r, l.numeric_to_f64() - r.numeric_to_f64())
 	}
-	return narrow_i(result_type(l, r), numeric_to_i64(l) - numeric_to_i64(r))
+	return narrow_i(result_type(l, r), l.numeric_to_i64() - r.numeric_to_i64())
 }
 
 pub fn (l Value) multiply(r Value) Value {
 	require_numeric(l, r, '*')
 	if l.is_float() || r.is_float() {
-		return float_value(l, r, numeric_to_f64(l) * numeric_to_f64(r))
+		return float_value(l, r, l.numeric_to_f64() * r.numeric_to_f64())
 	}
-	return narrow_i(result_type(l, r), numeric_to_i64(l) * numeric_to_i64(r))
+	return narrow_i(result_type(l, r), l.numeric_to_i64() * r.numeric_to_i64())
 }
 
 pub fn (l Value) divide(r Value) Value {
 	require_numeric(l, r, '/')
 	if l.is_float() || r.is_float() {
-		return float_value(l, r, numeric_to_f64(l) / numeric_to_f64(r))
+		return float_value(l, r, l.numeric_to_f64() / r.numeric_to_f64())
 	}
 	t := result_type(l, r)
 	if t.is_unsigned() {
-		return narrow_u(t, numeric_to_u64(l) / numeric_to_u64(r))
+		return narrow_u(t, l.numeric_to_u64() / r.numeric_to_u64())
 	}
-	return narrow_i(t, numeric_to_i64(l) / numeric_to_i64(r))
+	return narrow_i(t, l.numeric_to_i64() / r.numeric_to_i64())
 }
 
 pub fn (l Value) remainder(r Value) Value {
 	require_numeric(l, r, '%')
 	t := result_type(l, r)
 	if t.is_unsigned() {
-		return narrow_u(t, numeric_to_u64(l) % numeric_to_u64(r))
+		return narrow_u(t, l.numeric_to_u64() % r.numeric_to_u64())
 	}
-	return narrow_i(t, numeric_to_i64(l) % numeric_to_i64(r))
+	return narrow_i(t, l.numeric_to_i64() % r.numeric_to_i64())
 }
 
 @[inline]
 pub fn (l Value) bit_and(r Value) Value {
 	require_numeric(l, r, '&')
-	return narrow_u(result_type(l, r), numeric_to_u64(l) & numeric_to_u64(r))
+	return narrow_u(result_type(l, r), l.numeric_to_u64() & r.numeric_to_u64())
 }
 
 @[inline]
 pub fn (l Value) bit_or(r Value) Value {
 	require_numeric(l, r, '|')
-	return narrow_u(result_type(l, r), numeric_to_u64(l) | numeric_to_u64(r))
+	return narrow_u(result_type(l, r), l.numeric_to_u64() | r.numeric_to_u64())
 }
 
 @[inline]
 pub fn (l Value) bit_xor(r Value) Value {
 	require_numeric(l, r, '^')
-	return narrow_u(result_type(l, r), numeric_to_u64(l) ^ numeric_to_u64(r))
+	return narrow_u(result_type(l, r), l.numeric_to_u64() ^ r.numeric_to_u64())
 }
 
 pub fn (v Value) bit_not() Value {
 	if !v.is_numeric() {
 		panic('(${@code.file}:${@code.line}) can not apply (~${v.type_name()}) "${v.literal()}"')
 	}
-	return narrow_u(v.type, ~numeric_to_u64(v))
+	return narrow_u(v.type, ~v.numeric_to_u64())
 }
 
 @[inline]
 pub fn (l Value) shl(r Value) Value {
 	require_numeric(l, r, '<<')
-	return narrow_u(l.type, numeric_to_u64(l) << numeric_to_u64(r))
+	return narrow_u(l.type, l.numeric_to_u64() << r.numeric_to_u64())
 }
 
 // shr keeps the sign of a signed left operand (arithmetic shift), `ushr` never does.
 pub fn (l Value) shr(r Value) Value {
 	require_numeric(l, r, '>>')
 	if l.type.is_unsigned() {
-		return narrow_u(l.type, numeric_to_u64(l) >> numeric_to_u64(r))
+		return narrow_u(l.type, l.numeric_to_u64() >> r.numeric_to_u64())
 	}
-	return narrow_i(l.type, numeric_to_i64(l) >> numeric_to_u64(r))
+	return narrow_i(l.type, l.numeric_to_i64() >> r.numeric_to_u64())
 }
 
 // ushr shifts the left operand as an unsigned value *of its own width*, so `int(-1) >>> 28` is 15 (and not a sign "filled" result).
@@ -1203,7 +1203,7 @@ pub fn (l Value) ushr(r Value) Value {
 	require_numeric(l, r, '>>>')
 	bits := l.type.bit_width()
 	mask := if bits >= 64 { ~u64(0) } else { (u64(1) << bits) - 1 }
-	return narrow_u(l.type, (numeric_to_u64(l) & mask) >> numeric_to_u64(r))
+	return narrow_u(l.type, (l.numeric_to_u64() & mask) >> r.numeric_to_u64())
 }
 
 // is_unordered returns `true` if `l` or `r` is a float NaN.
@@ -1211,8 +1211,8 @@ fn is_unordered(l Value, r Value) bool {
 	if !l.is_float() && !r.is_float() {
 		return false
 	}
-	lf := numeric_to_f64(l)
-	rf := numeric_to_f64(r)
+	lf := l.numeric_to_f64()
+	rf := r.numeric_to_f64()
 	return lf != lf || rf != rf
 }
 
@@ -1221,7 +1221,7 @@ pub fn (l Value) lt(r Value) Value {
 	if is_unordered(l, r) {
 		return value_of(false)
 	}
-	return value_of(numeric_cmp(l, r) < 0)
+	return value_of(l.numeric_cmp(r) < 0)
 }
 
 // gt returns `l > r`.
@@ -1229,7 +1229,7 @@ pub fn (l Value) gt(r Value) Value {
 	if is_unordered(l, r) {
 		return value_of(false)
 	}
-	return value_of(numeric_cmp(l, r) > 0)
+	return value_of(l.numeric_cmp(r) > 0)
 }
 
 // le returns `l <= r`.
@@ -1237,7 +1237,7 @@ pub fn (l Value) le(r Value) Value {
 	if is_unordered(l, r) {
 		return value_of(false)
 	}
-	return value_of(numeric_cmp(l, r) <= 0)
+	return value_of(l.numeric_cmp(r) <= 0)
 }
 
 // ge returns `l >= r`.
@@ -1245,7 +1245,7 @@ pub fn (l Value) ge(r Value) Value {
 	if is_unordered(l, r) {
 		return value_of(false)
 	}
-	return value_of(numeric_cmp(l, r) >= 0)
+	return value_of(l.numeric_cmp(r) >= 0)
 }
 
 // arg_as_int returns the element at `index` cast to `int`.
@@ -1253,5 +1253,5 @@ pub fn arg_as_int(args []Value, index int) int {
 	if index >= args.len {
 		return 0
 	}
-	return int(numeric_to_i64(args[index]))
+	return int(args[index].numeric_to_i64())
 }

@@ -731,7 +731,7 @@ fn c_callback_handler(cif &void, ret &void, args &void, user_data &void) {
 		}
 		.i8, .i16, .i32, .int, .i64, .isize {
 			p := &i64(ret)
-			*p = bytecode.numeric_to_i64(result)
+			*p = result.numeric_to_i64()
 		}
 		.bool {
 			p := &u64(ret)
@@ -739,7 +739,7 @@ fn c_callback_handler(cif &void, ret &void, args &void, user_data &void) {
 		}
 		else {
 			p := &u64(ret)
-			*p = bytecode.numeric_to_u64(result)
+			*p = result.numeric_to_u64()
 		}
 	}
 }

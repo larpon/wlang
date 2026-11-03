@@ -338,7 +338,7 @@ fn (buf WByteCode) encode_type(tid types.TypeId, ctx &SaveCtx) ! {
 		}
 		.primitive {
 			kind := type_from_prim(rec.data.prim.prim) or {
-				return error('(${@code.file}:${@code.line}) primitive conversion of ${types.prim_name(rec.data.prim.prim)} failed: ${err.msg()}'@error)
+				return error('(${@code.file}:${@code.line}) primitive conversion of ${rec.data.prim.prim.name()} failed: ${err.msg()}'@error)
 			}
 			buf << u8(kind)
 		}
@@ -1259,7 +1259,7 @@ fn type_from_prim(t types.Prim) !Type {
 		}
 		.unknown, .untyped_bool, .untyped_int, .untyped_rune, .untyped_float {
 			// NOTE: please keep this exhaustive so adding a new `types.Prim` variant will get noticed
-			return error('(${@code.file}:${@code.line}) unexpected "${types.prim_name(t)}" from W type'@error)
+			return error('(${@code.file}:${@code.line}) unexpected "${t.name()}" from W type'@error)
 		}
 	}
 	return error('(${@code.file}:${@code.line}) unreachable'@error)

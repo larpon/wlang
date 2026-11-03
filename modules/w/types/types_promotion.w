@@ -28,9 +28,9 @@ pub fn v_promotion_rank(kind Prim) int {
 	// V's `int_literal`
 }
 
-// prim_is_float_kind returns `true` if `p` is a typed or untyped float (host `w.is_float_kind`).
+// is_float_kind returns `true` if `p` is a typed or untyped float (host `w.is_float_kind`).
 @[inline]
-pub fn prim_is_float_kind(p Prim) bool {
+pub fn (p Prim) is_float_kind() bool {
 	return p == .f32 || p == .f64 || p == .untyped_float
 }
 
@@ -38,20 +38,20 @@ pub fn prim_is_float_kind(p Prim) bool {
 // over primitive operands `lp`/`rp`. Mirrors `types.combine_arithmetic_types`; the caller
 // handles non-primitive operands.
 pub fn combine_arithmetic_types(lp Prim, rp Prim) Prim {
-	l_float := prim_is_float_kind(lp)
-	r_float := prim_is_float_kind(rp)
-	l_int := prim_is_integer(lp) || lp == .untyped_int || lp == .untyped_rune
-	r_int := prim_is_integer(rp) || rp == .untyped_int || rp == .untyped_rune
+	l_float := lp.is_float_kind()
+	r_float := rp.is_float_kind()
+	l_int := lp.is_integer() || lp == .untyped_int || lp == .untyped_rune
+	r_int := rp.is_integer() || rp == .untyped_int || rp == .untyped_rune
 	if l_float && r_int {
 		return lp
 	}
 	if r_float && l_int {
 		return rp
 	}
-	if !prim_is_untyped(lp) {
+	if !lp.is_untyped() {
 		return lp
 	}
-	if !prim_is_untyped(rp) {
+	if !rp.is_untyped() {
 		return rp
 	}
 	if lp == .untyped_float || rp == .untyped_float {
@@ -93,11 +93,11 @@ pub fn promote_num(left Prim, right Prim) ?Prim {
 	if hi == .untyped_int {
 		return lo
 	} else if hi == .untyped_float {
-		if prim_is_float_kind(lo) {
+		if lo.is_float_kind() {
 			return lo
 		}
 		return none
-	} else if prim_is_float_kind(hi) {
+	} else if hi.is_float_kind() {
 		if hi == .f32 {
 			if lo == .i64 || lo == .u64 {
 				return none
@@ -157,20 +157,20 @@ pub fn (ts &Types) can_be_promoted_to(actual TypeId, expected TypeId) bool {
 pub fn (ts &Types) combine_arithmetic_type(lt TypeId, rt TypeId) TypeId {
 	lrec := ts.get(lt)
 	rrec := ts.get(rt)
-	l_float := lrec.kind == .primitive && prim_is_float_kind(lrec.data.prim.prim)
-	r_float := rrec.kind == .primitive && prim_is_float_kind(rrec.data.prim.prim)
-	l_int := lrec.kind == .primitive && prim_is_integer_kind(lrec.data.prim.prim)
-	r_int := rrec.kind == .primitive && prim_is_integer_kind(rrec.data.prim.prim)
+	l_float := lrec.kind == .primitive && lrec.data.prim.prim.is_float_kind()
+	r_float := rrec.kind == .primitive && rrec.data.prim.prim.is_float_kind()
+	l_int := lrec.kind == .primitive && lrec.data.prim.prim.is_integer_kind()
+	r_int := rrec.kind == .primitive && rrec.data.prim.prim.is_integer_kind()
 	if l_float && r_int {
 		return lt
 	}
 	if r_float && l_int {
 		return rt
 	}
-	if lrec.kind != .primitive || !prim_is_untyped(lrec.data.prim.prim) {
+	if lrec.kind != .primitive || !lrec.data.prim.prim.is_untyped() {
 		return lt
 	}
-	if rrec.kind != .primitive || !prim_is_untyped(rrec.data.prim.prim) {
+	if rrec.kind != .primitive || !rrec.data.prim.prim.is_untyped() {
 		return rt
 	}
 	if lrec.data.prim.prim == .untyped_float || rrec.data.prim.prim == .untyped_float {
@@ -179,20 +179,20 @@ pub fn (ts &Types) combine_arithmetic_type(lt TypeId, rt TypeId) TypeId {
 	return lt
 }
 
-// prim_is_integer_kind returns `true` if `p` is a typed or untyped integer (host `w.is_integer_kind`).
+// is_integer_kind returns `true` if `p` is a typed or untyped integer (host `w.is_integer_kind`).
 @[inline]
-pub fn prim_is_integer_kind(p Prim) bool {
-	return prim_is_integer(p) || p == .untyped_int || p == .untyped_rune
+pub fn (p Prim) is_integer_kind() bool {
+	return p.is_integer() || p == .untyped_int || p == .untyped_rune
 }
 
-// prim_is_signed_integer returns `true` if `p` is a signed integer (host `w.Type.is_signed_integer`).
+// is_signed_integer returns `true` if `p` is a signed integer (host `w.Type.is_signed_integer`).
 @[inline]
-pub fn prim_is_signed_integer(p Prim) bool {
+pub fn (p Prim) is_signed_integer() bool {
 	return p == .i8 || p == .i16 || p == .i32 || p == .int || p == .i64 || p == .isize || p == .untyped_int
 }
 
-// prim_is_unsigned_integer returns `true` if `p` is an unsigned integer (host `w.Type.is_unsigned_integer`).
+// is_unsigned_integer returns `true` if `p` is an unsigned integer (host `w.Type.is_unsigned_integer`).
 @[inline]
-pub fn prim_is_unsigned_integer(p Prim) bool {
+pub fn (p Prim) is_unsigned_integer() bool {
 	return p == .u8 || p == .u16 || p == .u32 || p == .u64 || p == .usize || p == .char || p == .untyped_rune
 }

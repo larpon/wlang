@@ -304,16 +304,16 @@ fn (n &Net) send(len int, to net.Addr) {
 	if len <= 0 {
 		return
 	}
-	net.udp_send_to(&n.sock, n.tx, len, to) or { 0 }
+	n.sock.send_to(n.tx, len, to) or { 0 }
 }
 
 fn (n &Net) poll(from &net.Addr) int {
-	got := net.udp_recv_from(&n.sock, n.rx, from) or { 0 }
+	got := n.sock.recv_from(n.rx, from) or { 0 }
 	return got
 }
 
 fn (n &Net) close() {
-	net.udp_close(&n.sock)
+	n.sock.close()
 }
 
 // stop sends a "goodbye" and close the socket.

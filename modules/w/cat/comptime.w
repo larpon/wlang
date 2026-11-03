@@ -471,16 +471,16 @@ fn (c &Cat) make_comptime_value_eval(unit &Unit, scope_id string, id ast.ExprId,
 // make_comptime_value_cast returns `value` converted to primitive type `tid` like C converts it, or `value` for other types.
 fn (c &Cat) make_comptime_value_cast(value ComptimeValue, tid types.TypeId) !ComptimeValue {
 	prim := c.type_prim(tid)
-	if prim == .unknown || types.prim_is_untyped(prim) {
+	if prim == .unknown || prim.is_untyped() {
 		return value
 	}
 	if value.kind != .bool && value.kind != .int && value.kind != .float {
-		return error('(${@code.file}:${@code.line}) compile time cast to `${types.prim_name(prim)}` requires a number or bool'@error)
+		return error('(${@code.file}:${@code.line}) compile time cast to `${prim.name()}` requires a number or bool'@error)
 	}
 	if prim == .bool {
 		return make_comptime_value_bool(value.is_true())
 	}
-	if types.prim_is_float(prim) {
+	if prim.is_float() {
 		float_value := if value.kind == .float { value.float_value } else { f64(value.as_int()) }
 		return ComptimeValue{
 			kind:        .float
@@ -492,7 +492,7 @@ fn (c &Cat) make_comptime_value_cast(value ComptimeValue, tid types.TypeId) !Com
 	if bits > 0 && bits < 64 {
 		mask := (i64(1) << bits) - 1
 		int_value = int_value & mask
-		if types.prim_is_signed_integer(prim) && int_value & (i64(1) << (bits - 1)) != 0 {
+		if prim.is_signed_integer() && int_value & (i64(1) << (bits - 1)) != 0 {
 			int_value = int_value | ~mask
 		}
 	}

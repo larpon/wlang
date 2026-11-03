@@ -182,7 +182,7 @@ fn (a &Ast) dump_stmt(ts &types.Types, id StmtId, depth int, label string, al me
 		.enum_decl {
 			eprintln('${ind}${label}EnumDeclStmt{'@(al))
 			eprintln('${ind}    ident: \'${a.enum_decl_data(stmt).ident}\''@(al))
-			eprintln('${ind}    as_type: \'${types.prim_name(a.enum_decl_data(stmt).as_prim)}\''@(al))
+			eprintln('${ind}    as_type: \'${(a.enum_decl_data(stmt).as_prim).name()}\''@(al))
 			for _, field in a.enum_decl_data(stmt).enum_fields {
 				eprintln('${ind}    EnumField{'@(al))
 				eprintln('${ind}        ident: \'${field.ident}\''@(al))

@@ -632,13 +632,13 @@ fn (c &Cat) read_run_result(reader &RunResultReader, ptr &u8, tid types.TypeId) 
 	if prim != .unknown {
 		text := reader.read_text(`p`, `\n`)!
 		value := bytecode.Value{}
-		if types.prim_is_signed_integer(prim) {
+		if prim.is_signed_integer() {
 			value = bytecode.value_of(strconv.common_parse_int(text, 10, 64, true, true)!)
 		} else {
 			bits := strconv.common_parse_uint(text, 10, 64, true, true)!
 			if prim == .bool {
 				value = bytecode.value_of(bits != 0)
-			} else if types.prim_is_float_kind(prim) {
+			} else if prim.is_float_kind() {
 				value = bytecode.value_of(*&f64(&bits))
 			} else {
 				value = bytecode.value_of(bits)
@@ -837,7 +837,7 @@ fn (c &Cat) make_mem_literal(ptr &u8, tid types.TypeId, pos w.Pos) ?ast.ExprId {
 			4 { bits = u64(*&u32(ptr)) }
 			else { bits = *&u64(ptr) }
 		}
-		if types.prim_is_signed_integer(prim) {
+		if prim.is_signed_integer() {
 			bits = match size {
 				1 { u64(i64(i8(u8(bits)))) }
 				2 { u64(i64(i16(u16(bits)))) }

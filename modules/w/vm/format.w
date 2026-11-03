@@ -43,7 +43,7 @@ fn (v &VM) format_value_depth(value bytecode.Value, depth int) string {
 }
 
 fn (v &VM) format_enum(rt bytecode.RtType, value bytecode.Value) string {
-	number := bytecode.numeric_to_i64(value)
+	number := value.numeric_to_i64()
 	for _, f in rt.fields {
 		if i64(f.offset) == number {
 			return '.${f.name}'

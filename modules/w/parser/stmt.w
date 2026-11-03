@@ -1445,7 +1445,7 @@ pub fn (p &Parser) enum_decl_stmt() ast.StmtId {
 			)
 		}
 		as_type = types.prim_from_ident(type_tok.lexeme)
-		if !types.prim_is_integer(as_type) {
+		if !as_type.is_integer() {
 			return p.error_stmt('(${@code.file}:${@code.line}) enum backing type must be an integer primitive, got "${type_tok.lexeme}"'@error,
 				pos: type_pos
 			)

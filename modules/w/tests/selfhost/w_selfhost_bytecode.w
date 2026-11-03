@@ -35,7 +35,7 @@ fn main() {
 	v := bytecode.value_of(-5)
 	assert v.type == .int
 	assert v.as_int() == -5
-	assert bytecode.numeric_to_i64(v) == -5
+	assert v.numeric_to_i64() == -5
 	assert v.is_numeric()
 	assert v.is_integer()
 	assert !v.is_float()
@@ -65,7 +65,7 @@ fn main() {
 	assert bytecode.value_of(u8(1)).negate().as_u8() == 255
 	// comparisons promote signed/unsigned correctly
 	assert bytecode.value_of(-1).lt(bytecode.value_of(u64(18446744073709551615))).as_bool()
-	assert bytecode.numeric_cmp(bytecode.value_of(3), bytecode.value_of(f64(3.5))) == -1
+	assert bytecode.value_of(3).numeric_cmp(bytecode.value_of(f64(3.5))) == -1
 
 	// values compare like the host's `Value.==`
 	eq_int :bytecode.Value: bytecode.value_of(3)

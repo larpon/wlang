@@ -559,8 +559,8 @@ pub fn (s &UdpSocket) local_addr() !Addr {
 	return addr_from_sockaddr(&sa)
 }
 
-// udp_send_to writes the first `len` bytes of `buf` to `to` and returns the number of bytes sent.
-pub fn udp_send_to(s &UdpSocket, buf []u8, len int, to Addr) !int {
+// send_to writes the first `len` bytes of `buf` to `to` and returns the number of bytes sent.
+pub fn (s &UdpSocket) send_to(buf []u8, len int, to Addr) !int {
 	if len <= 0 {
 		return 0
 	}
@@ -576,15 +576,9 @@ pub fn udp_send_to(s &UdpSocket, buf []u8, len int, to Addr) !int {
 	return int(n)
 }
 
-// send_to writes the first `len` bytes of `buf` to `to` and returns the number of bytes sent.
-pub fn (s &UdpSocket) send_to(buf []u8, len int, to Addr) !int {
-	sent :: udp_send_to(s, buf, len, to)!
-	return sent
-}
-
-// udp_recv_from reads a datagram into `buf` without blocking and returns the byte count.
-// udp_recv_from returns 0 when no datagram is waiting. `from` receives the sender's address and can be `nil`.
-pub fn udp_recv_from(s &UdpSocket, buf []u8, from &Addr) !int {
+// recv_from reads a datagram into `buf` without blocking and returns the byte count.
+// recv_from returns 0 if no datagram is waiting. `from` receives the sender's address and can be `nil`.
+pub fn (s &UdpSocket) recv_from(buf []u8, from &Addr) !int {
 	sa := sockaddr_in{}
 	len := u32(16)
 	n :: recvfrom_dontwait(s.fd, buf.data, usize(buf.len), &sa, &len)
@@ -602,24 +596,12 @@ pub fn udp_recv_from(s &UdpSocket, buf []u8, from &Addr) !int {
 	return int(n)
 }
 
-// recv_from reads a datagram into `buf` without blocking and returns the byte count.
-// recv_from returns 0 when no datagram is waiting. `from` receives the sender's address.
-pub fn (s &UdpSocket) recv_from(buf []u8, from &Addr) !int {
-	got :: udp_recv_from(s, buf, from)!
-	return got
-}
-
-// udp_close releases the socket descriptor.
-pub fn udp_close(s &UdpSocket) {
+// close releases the socket descriptor.
+pub fn (s &UdpSocket) close() {
 	if s.fd >= 0 {
 		c_close(s.fd)
 		s.fd = -1
 	}
-}
-
-// close releases the socket descriptor.
-pub fn (s &UdpSocket) close() {
-	udp_close(s)
 }
 
 // str returns a readable form of the socket.

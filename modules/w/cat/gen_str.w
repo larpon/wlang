@@ -211,7 +211,7 @@ fn (c &Cat) fmt_value(id ast.ExprId, tid types.TypeId, fmt string, pos w.Pos) as
 	width_arg := c.make_int(width, .int, pos)
 	left_arg := c.make_bool(is_left_aligned, pos)
 	zero_arg := c.make_bool(is_zero_padded, pos)
-	is_float := types.prim_is_float(c.type_prim(tid))
+	is_float := c.type_prim(tid).is_float()
 	match verb {
 		`x`, `X`, `o`, `b` {
 			base := match verb {

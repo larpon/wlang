@@ -162,7 +162,7 @@ fn (c &Cat) typeinfo_source(tid types.TypeId, deep bool) string {
 	allocator := c.allocator
 	kind := c.typeinfo_kind(tid)
 	size := if kind == .void || kind == .fn { 0 } else { c.type_layout_size(tid) }
-	is_signed := types.prim_is_signed_integer(c.type_prim(tid)) || types.prim_is_float(c.type_prim(tid))
+	is_signed := c.type_prim(tid).is_signed_integer() || c.type_prim(tid).is_float()
 	out := "TypeInfo{kind: TypeInfoKind${kind}, name: '${c.typeinfo_name(tid)}', size: ${size}, is_signed: ${is_signed}"@(allocator)
 	unaliased := c.type_of_unaliased(tid)
 	rec := c.ts.get(c.ts.with_refs(unaliased, 0))
@@ -221,7 +221,7 @@ fn (c &Cat) typeinfo_source(tid types.TypeId, deep bool) string {
 fn (c &Cat) subtype_source(tid types.TypeId) string {
 	kind := c.typeinfo_kind(tid)
 	size := if kind == .void || kind == .fn { 0 } else { c.type_layout_size(tid) }
-	is_signed := types.prim_is_signed_integer(c.type_prim(tid)) || types.prim_is_float(c.type_prim(tid))
+	is_signed := c.type_prim(tid).is_signed_integer() || c.type_prim(tid).is_float()
 	length := if c.type_kind(tid) == .fixed_array && c.type_ref_count(tid) == 0 { c.ts.get(c.type_of_unaliased(tid)).data.fa.len } else { 0 }
 	return "SubTypeInfo{kind: TypeInfoKind${kind}, name: '${c.typeinfo_name(tid)}', size: ${size}, is_signed: ${is_signed}, length: ${length}}"@(c.allocator)
 }
@@ -383,7 +383,7 @@ fn (c &Cat) make_comptime_value_typeinfo_member(tid types.TypeId, name string) !
 			}
 		}
 		'is_signed' {
-			return make_comptime_value_bool(types.prim_is_signed_integer(c.type_prim(tid)) || types.prim_is_float(c.type_prim(tid)))
+			return make_comptime_value_bool(c.type_prim(tid).is_signed_integer() || c.type_prim(tid).is_float())
 		}
 		'length' {
 			if c.type_kind(tid) == .fixed_array {

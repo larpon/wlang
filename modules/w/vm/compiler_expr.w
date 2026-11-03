@@ -1847,7 +1847,7 @@ fn (c &Compiler) cast_expr(expr ast.Expr) {
 		// `&Type(x)`
 		pointee := ts.with_refs(target, trec.refs - 1)
 		prec := ts.get(pointee)
-		if prec.kind == .primitive && prec.refs == 0 && types.prim_is_typed(prec.data.prim.prim) {
+		if prec.kind == .primitive && prec.refs == 0 && prec.data.prim.prim.is_typed() {
 			c.emit_op_byte(.cast, u8(prec.data.prim.prim))
 			c.emit_byte(1)
 		} else if prec.kind == .void_type {
@@ -1900,7 +1900,7 @@ fn (c &Compiler) c_callback_sig_byte(t types.TypeId, ident ast.Expr) ?u8 {
 	if rec.refs > 0 {
 		return bytecode.c_callback_ptr
 	}
-	if rec.kind == .primitive && types.prim_is_typed(rec.data.prim.prim) {
+	if rec.kind == .primitive && rec.data.prim.prim.is_typed() {
 		return u8(rec.data.prim.prim)
 	}
 	c.error('(${@code.file}:${@code.line}) `${ident.data.ident.value}` can not be a C callback, `${ts.ident(t)}` is not a primitive or a reference'@error,

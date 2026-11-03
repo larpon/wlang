@@ -18,12 +18,12 @@ fn (c &Cat) can_assign(from types.TypeId, to types.TypeId) bool {
 	}
 	from_prim := c.type_prim(from_unaliased)
 	to_prim := c.type_prim(to_unaliased)
-	if types.prim_is_untyped(from_prim) {
+	if from_prim.is_untyped() {
 		match from_prim {
-			.untyped_int { return types.prim_is_number(to_prim) && !types.prim_is_untyped(to_prim) }
-			.untyped_float { return types.prim_is_float(to_prim) }
+			.untyped_int { return to_prim.is_number() && !to_prim.is_untyped() }
+			.untyped_float { return to_prim.is_float() }
 			.untyped_bool { return to_prim == .bool }
-			.untyped_rune { return types.prim_is_integer(to_prim) }
+			.untyped_rune { return to_prim.is_integer() }
 			else { return false }
 		}
 	}
@@ -197,7 +197,7 @@ fn (c &Cat) check_field_value(id ast.ExprId, from types.TypeId, to types.TypeId,
 	if !c.check_has_value(id, from) {
 		return
 	}
-	if c.can_assign(from, to) || (types.prim_is_integer(c.type_prim(from)) && types.prim_is_integer(c.type_prim(to))) {
+	if c.can_assign(from, to) || (c.type_prim(from).is_integer() && c.type_prim(to).is_integer()) {
 		c.convert_type(id, from, to)
 		return
 	}

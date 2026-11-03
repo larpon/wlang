@@ -54,7 +54,7 @@ fn (g &Gen) infer(id ast.ExprId) types.TypeId {
 			// A C string literal `c'...'` is a `&char`, not a `string`.
 			if e.data.lit.lit_kind == .cstring {
 				return ts.with_refs(ts.add_primitive(.char), 1)
-			} else if e.data.lit.lit_kind == .integer && types.prim_is_integer(e.data.lit.lit_type) {
+			} else if e.data.lit.lit_kind == .integer && e.data.lit.lit_type.is_integer() {
 				return ts.add_primitive(e.data.lit.lit_type)
 			}
 		}

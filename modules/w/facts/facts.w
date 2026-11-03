@@ -254,7 +254,7 @@ pub fn (f &Facts) init_builtin_types() {
 	// they are defined as a builtin structs in modules/builtin/*.
 	// Type annotations are handled by the short-circuit in parser/types.v.
 	for _, prim in [15]types.Prim{.bool, .i8, .i16, .i32, .int, .i64, .u8, .u16, .u32, .u64, .f32, .f64, .isize, .usize, .char} {
-		f.insert(w.c_global_ident, ObjectRec{kind: .type_obj, ident: types.prim_name(prim), tid: f.types_reg.add_primitive(prim)})
+		f.insert(w.c_global_ident, ObjectRec{kind: .type_obj, ident: prim.name(), tid: f.types_reg.add_primitive(prim)})
 	}
 	// `void` is special in that it should ONLY occur together with `&` for `&void` void pointers.
 	f.insert(w.c_global_ident, ObjectRec{kind: .type_obj, ident: w.c_builtin_void_ident, tid: f.types_reg.tid_void()})
@@ -861,7 +861,7 @@ pub fn (f &Facts) scope_id_of(tid types.TypeId, from_scope string) string {
 		return f.intern('${rec.data.en.scope_id}.${rec.data.en.ident}'@(f.allocator))
 	}
 	if rec.kind == .primitive {
-		return f.intern('${w.c_global_ident}.${types.prim_name(rec.data.prim.prim)}'@(f.allocator))
+		return f.intern('${w.c_global_ident}.${rec.data.prim.prim.name()}'@(f.allocator))
 	}
 	if rec.kind == .alias_type {
 		ident := rec.data.al.ident
