@@ -205,8 +205,8 @@ pub fn (r &Readline) read_line_utf8(prompt string) ![]rune {
 	for {
 		c_fflush(os.stdout())
 		c := r.read_char()!
-		a := r.analyse(c)
-		if r.execute(a, c) {
+		a := r.action_for_byte(c)
+		if r.execute_action(a, c) {
 			break
 		}
 	}
@@ -259,7 +259,7 @@ pub fn read_line(prompt string, a mem.Allocator) !string {
 	return s
 }
 
-fn (r &Readline) analyse(c int) Action {
+fn (r &Readline) action_for_byte(c int) Action {
 	if c > 255 {
 		return Action.insert_character
 	}
@@ -381,7 +381,7 @@ fn (r &Readline) analyse_extended_control_no_eat(last_c u8) Action {
 	return .nothing
 }
 
-fn (r &Readline) execute(a Action, c int) bool {
+fn (r &Readline) execute_action(a Action, c int) bool {
 	match a {
 		.eof { return r.eof() }
 		.insert_character { r.insert_character(c) }
@@ -400,8 +400,8 @@ fn (r &Readline) execute(a Action, c int) bool {
 		.history_next { r.history_next() }
 		.overwrite { r.switch_overwrite() }
 		.clear_screen { r.clear_screen() }
-		.suspend { r.suspend() }
-		.completion { r.completion() }
+		.suspend { r.suspend_process() }
+		.completion { r.complete_tab() }
 		else {}
 	}
 	return false
@@ -694,7 +694,7 @@ fn (r &Readline) history_next() {
 	r.refresh_line()
 }
 
-fn (r &Readline) completion() {
+fn (r &Readline) complete_tab() {
 	al := r.allocator
 	// check if completion is used
 	if r.completion_list.len == 0 {
@@ -742,7 +742,7 @@ fn (r &Readline) completion_clear() {
 	r.last_completion_offset = 0
 }
 
-fn (r &Readline) suspend() {
+fn (r &Readline) suspend_process() {
 	$if @os.windows {
 		return
 	} $else {
