@@ -5,12 +5,12 @@ $import strings
 
 hex_digits :: '0123456789abcdef'
 
-fn put_hex2(sb &strings.Builder, b u8) {
+fn put_hex2(sb strings.Builder, b u8) {
 	sb.write_byte(hex_digits[int(b) >> 4])
 	sb.write_byte(hex_digits[int(b) & 15])
 }
 
-fn put_hex8(sb &strings.Builder, v int) {
+fn put_hex8(sb strings.Builder, v int) {
 	for i := 7; i >= 0; i-- {
 		sb.write_byte(hex_digits[(v >> (i * 4)) & 15])
 	}
@@ -44,12 +44,12 @@ fn main() {
 	sb := strings.new_builder(96)
 	for row := start; row < start + count; row += 16 {
 		sb.clear()
-		put_hex8(&sb, row)
+		put_hex8(sb, row)
 		sb.write_byte(u8(32))
 		sb.write_byte(u8(32))
 		for c := 0; c < 16; c++ {
 			if row + c < start + count {
-				put_hex2(&sb, data[row + c])
+				put_hex2(sb, data[row + c])
 			} else {
 				sb.write_byte(u8(32))
 				sb.write_byte(u8(32))

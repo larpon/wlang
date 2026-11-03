@@ -20,7 +20,7 @@ fn give(n int, al mem.Allocator) !Bb {
 	return out
 }
 
-fn (b &Bb) sum() int {
+fn (b Bb) sum() int {
 	s := 0
 	for _, x in b {
 		s += int(x)

@@ -256,7 +256,7 @@ pub fn (a &Ast) expr_lookup_ident(id ExprId, ident string, cfg LookupIdentConfig
 	return c_nothing
 }
 
-fn (a &Ast) write_expr_scope_string(b &strings.Builder, ts &types.Types, id ExprId) {
+fn (a &Ast) write_expr_scope_string(b strings.Builder, ts &types.Types, id ExprId) {
 	e := a.expr(id)
 	match e.kind {
 		.error_expr {

@@ -1264,7 +1264,7 @@ fn (g &Gen) find_fn_data(key string) ?&ast.FnExprData {
 	return none
 }
 
-fn (g &Gen) gen_print(b &strings.Builder, st ast.Stmt) {
+fn (g &Gen) gen_print(b strings.Builder, st ast.Stmt) {
 	ts := g.types_reg
 	s := st.data.print
 	stream := if s.print_kind == .eprint || s.print_kind == .eprintln { 'stderr' } else { 'stdout' }

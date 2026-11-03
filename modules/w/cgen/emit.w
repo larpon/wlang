@@ -6,7 +6,7 @@ $import w.ast
 $import w.token
 $import w.types
 
-fn (g &Gen) line(b &strings.Builder, s string) {
+fn (g &Gen) line(b strings.Builder, s string) {
 	for _ in 0..g.indent {
 		b.write_byte(`\t`)
 	}
@@ -400,11 +400,11 @@ fn (g &Gen) emit_global_decl(st ast.Stmt) {
 		// NOTE: module globals that run code at init (`rand.default_rng` needs `time`'s consts)
 		// TODO: fix this somehow
 		if g.ai != g.main_ai && !ast.is_simple_init_expr(g.a, s.value) {
-			g.flush_pending(&g.code_init_b)
-			g.line(&g.code_init_b, '${name} = ${val_s};')
+			g.flush_pending(g.code_init_b)
+			g.line(g.code_init_b, '${name} = ${val_s};')
 		} else {
-			g.flush_pending(&g.init_b)
-			g.line(&g.init_b, '${name} = ${val_s};')
+			g.flush_pending(g.init_b)
+			g.line(g.init_b, '${name} = ${val_s};')
 		}
 		g.indent = 0
 	}
@@ -606,7 +606,7 @@ fn (g &Gen) emit_runtime_arguments(sig string, aname string) {
 	g.fns.writeln('}')
 }
 
-fn (g &Gen) gen_stmt(b &strings.Builder, id ast.StmtId) {
+fn (g &Gen) gen_stmt(b strings.Builder, id ast.StmtId) {
 	stmt := g.a.stmt(id)
 	match stmt.kind {
 		.block {
@@ -729,7 +729,7 @@ fn (g &Gen) is_bare_collection_struct(t types.TypeId) bool {
 	return false
 }
 
-fn (g &Gen) gen_decl_stmt(b &strings.Builder, st ast.Stmt) {
+fn (g &Gen) gen_decl_stmt(b strings.Builder, st ast.Stmt) {
 	al := g.allocator
 	ts := g.types_reg
 	s := st.data.decl
@@ -785,7 +785,7 @@ fn (g &Gen) is_exhaustive_enum_match(e &ast.Expr) bool {
 	return !ts.is_ref(t) && ts.kind_of(t) == .enum_type
 }
 
-fn (g &Gen) gen_if(b &strings.Builder, e &ast.Expr, assign_to string) {
+fn (g &Gen) gen_if(b strings.Builder, e &ast.Expr, assign_to string) {
 	// `if x := opt_or_result() { ... } else { ... }` (option/result unwrap).
 	if e.data.if.unwrap_ident != '' {
 		g.gen_if_unwrap(b, e, assign_to)
@@ -834,7 +834,7 @@ fn (g &Gen) gen_if(b &strings.Builder, e &ast.Expr, assign_to string) {
 
 // gen_branch_body emits a branch block. When `assign_to` is set, the branch's trailing
 // expression value is assigned to it (if-expression form).
-fn (g &Gen) gen_branch_body(b &strings.Builder, body_id ast.StmtId, assign_to string) {
+fn (g &Gen) gen_branch_body(b strings.Builder, body_id ast.StmtId, assign_to string) {
 	g.push_scope()
 	defer {
 		g.pop_scope()
@@ -881,7 +881,7 @@ fn (g &Gen) is_call_to_no_return(id ast.ExprId) bool {
 	return false
 }
 
-fn (g &Gen) gen_if_unwrap(b &strings.Builder, e &ast.Expr, assign_to string) {
+fn (g &Gen) gen_if_unwrap(b strings.Builder, e &ast.Expr, assign_to string) {
 	ts := g.types_reg
 	cond := g.a.expr(e.data.if.cond)
 	inner := if cond.kind == .call {
@@ -934,7 +934,7 @@ fn (g &Gen) inline_stmt(id ast.StmtId) string {
 	}
 }
 
-fn (g &Gen) gen_for(b &strings.Builder, st ast.Stmt) {
+fn (g &Gen) gen_for(b strings.Builder, st ast.Stmt) {
 	s := st.data.for
 	if s.label == '' {
 		g.gen_for_loop(b, st, '')
@@ -953,7 +953,7 @@ fn (g &Gen) gen_for(b &strings.Builder, st ast.Stmt) {
 	}
 }
 
-fn (g &Gen) gen_for_loop(b &strings.Builder, st ast.Stmt, c_label string) {
+fn (g &Gen) gen_for_loop(b strings.Builder, st ast.Stmt, c_label string) {
 	s := st.data.for
 	match s.style {
 		.while {
@@ -1021,7 +1021,7 @@ fn (g &Gen) gen_for_loop(b &strings.Builder, st ast.Stmt, c_label string) {
 	}
 }
 
-fn (g &Gen) gen_for_prelude_and_cond(b &strings.Builder, s ast.ForData, cond string) {
+fn (g &Gen) gen_for_prelude_and_cond(b strings.Builder, s ast.ForData, cond string) {
 	for _, sid in s.prelude {
 		g.gen_stmt(b, sid)
 	}
@@ -1031,7 +1031,7 @@ fn (g &Gen) gen_for_prelude_and_cond(b &strings.Builder, s ast.ForData, cond str
 	}
 }
 
-fn (g &Gen) gen_for_body(b &strings.Builder, body_id ast.StmtId, c_label string) {
+fn (g &Gen) gen_for_body(b strings.Builder, body_id ast.StmtId, c_label string) {
 	g.push_scope()
 	defer {
 		g.pop_scope()

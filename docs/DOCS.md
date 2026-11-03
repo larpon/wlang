@@ -1084,8 +1084,10 @@ alias Callback = fn (x int) int
 An alias can not name another alias, and can not be `&[]T` (arrays are always references, use `[]T`).
 
 An `alias` has access to the methods of the type it is an alias for.
-A method declared on the `alias` itself, can, by default, not shadow methods of the original type
-*unless* the method has the `@[shadow]` attribute:
+Arrays and maps are always passed by reference in W, so a parameter or method receiver of an `alias`
+of an array or map is declared as by-value (`fn (b Bytes) total() int`). This is a W quirk.
+`alias` methods, can, by default, not shadow methods of the original type *unless* the method has
+the `@[shadow]` attribute:
 
 ```w
 alias Celsius = f64

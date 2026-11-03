@@ -54,7 +54,7 @@ fn (g &Gen) is_ierror(t types.TypeId) bool {
 	return g.unalias_type(t) == g.unalias_type(g.facts.find_type(w.c_builtin_ierror_ident, w.c_global_ident))
 }
 
-fn (g &Gen) gen_result_return(b &strings.Builder, stmt ast.Stmt, rt types.TypeId) {
+fn (g &Gen) gen_result_return(b strings.Builder, stmt ast.Stmt, rt types.TypeId) {
 	ts := g.types_reg
 	name := g.result_type_name(ts.unwrap_option_result(rt))
 	is_result := ts.kind_of(rt) == .result
@@ -95,7 +95,7 @@ fn (g &Gen) gen_result_return(b &strings.Builder, stmt ast.Stmt, rt types.TypeId
 	g.line(b, 'return (${name}){ .${c_res_state} = ${c_res_state_ok}, .${c_res_val} = ${s} };')
 }
 
-fn (g &Gen) try_unwrap_decl(b &strings.Builder, st ast.Stmt) bool {
+fn (g &Gen) try_unwrap_decl(b strings.Builder, st ast.Stmt) bool {
 	ts := g.types_reg
 	s := st.data.decl
 	if s.value == ast.c_nothing {
@@ -150,7 +150,7 @@ fn (g &Gen) try_unwrap_decl(b &strings.Builder, st ast.Stmt) bool {
 	return true
 }
 
-fn (g &Gen) try_discarded_or_call(b &strings.Builder, call ast.Expr) bool {
+fn (g &Gen) try_discarded_or_call(b strings.Builder, call ast.Expr) bool {
 	ts := g.types_reg
 	if call.kind != .call {
 		return false
@@ -180,7 +180,7 @@ fn (g &Gen) try_discarded_or_call(b &strings.Builder, call ast.Expr) bool {
 	return true
 }
 
-fn (g &Gen) flush_pending(b &strings.Builder) {
+fn (g &Gen) flush_pending(b strings.Builder) {
 	if g.pending.len == 0 {
 		return
 	}
@@ -230,7 +230,7 @@ fn (g &Gen) unwrap_call_into_temp(call ast.Expr, crt types.TypeId) string {
 	return val
 }
 
-fn (g &Gen) emit_propagate(b &strings.Builder, tmp_name string) {
+fn (g &Gen) emit_propagate(b strings.Builder, tmp_name string) {
 	if cur := g.cur_result_name() {
 		g.line(b, 'if (${tmp_name}.${c_res_state} != ${c_res_state_ok}) return (${cur}){ .${c_res_state} = ${tmp_name}.${c_res_state}, .${c_res_err} = ${tmp_name}.${c_res_err} };')
 	} else {

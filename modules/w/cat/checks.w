@@ -366,6 +366,28 @@ fn (c &Cat) check_foreign_lib(unit &Unit, lib string, ident string, pos w.Pos) {
 	}
 }
 
+// check_param_not_ref_to_array_or_map checks that `param` is not a reference to an array or map, or an alias of one.
+fn (c &Cat) check_param_not_ref_to_array_or_map(param ast.FnParam, is_receiver bool) {
+	unaliased := c.type_of_unaliased(param.tid)
+	if c.type_ref_count(unaliased) == 0 {
+		return
+	}
+	unaliased_kind := c.ts.kind_of(unaliased)
+	if unaliased_kind != .array && unaliased_kind != .map_type {
+		return
+	}
+	container := if unaliased_kind == .array { 'Arrays' } else { 'Maps' }
+	role := if is_receiver { 'receiver' } else { 'parameter' }
+	if c.ts.kind_of(c.ts.with_refs(param.tid, 0)) == .alias_type {
+		alias_name := c.type_source_name(c.ts.with_refs(param.tid, 0))
+		c.error_details('${role} `${param.ident}` cannot be `${c.type_source_name(param.tid)}`. ${container} are always passed by reference'@error, param.pos, 'use `${param.ident} ${alias_name}` instead'@(c.allocator))
+	} else if unaliased_kind == .array {
+		c.error('${role} `${param.ident}` cannot be `&[]Type`. Arrays are always passed by reference, use `[]Type` instead'@error, param.pos)
+	} else {
+		c.error('${role} `${param.ident}` cannot be `&#[K]V`. Maps are always passed by reference, use `#[K]V` instead'@error, param.pos)
+	}
+}
+
 // check_fn_signature checks signature of a top-level fn or method.
 fn (c &Cat) check_fn_signature(unit &Unit, st ast.Stmt, fn_data &ast.FnExprData) {
 	if unit.is_program && !fn_data.is_method && fn_data.value == w.c_main_fn_ident {
@@ -405,21 +427,17 @@ fn (c &Cat) check_fn_signature(unit &Unit, st ast.Stmt, fn_data &ast.FnExprData)
 		c.error('`@[noreturn]` functions cannot have a return type'@error, st.pos.with_len(2))
 	}
 	for i, param in fn_data.params {
-		if i == 0 && fn_data.is_method {
+		is_receiver := i == 0 && fn_data.is_method
+		c.check_param_not_ref_to_array_or_map(param, is_receiver)
+		if is_receiver {
 			continue
 		}
-		rec := c.ts.get(param.tid)
 		if fn_data.foreign_lib == '' && c.is_foreign_unsized(param.tid) {
 			c.foreign_size_error('parameter `${param.ident}` of `${fn_data.value}`', param.tid, param.pos)
 		}
 		if c.unaliased_ref_count(param.tid) > 0 && c.has_struct_attr(param.tid, w.c_attr_params) {
 			base := c.type_source_name(c.ts.with_refs(c.type_of_unaliased(param.tid), 0))
 			c.error_details('`@[params]` struct `${base}` must not be passed by reference'@error, param.pos, 'use `${param.ident} ${base}` instead of `${param.ident} ${c.type_source_name(param.tid)}`'@(c.allocator))
-		}
-		if rec.refs > 0 && rec.kind == .array {
-			c.error('parameter `${param.ident}` cannot be `&[]Type`. Arrays are always passed by reference, use `[]Type` instead'@error, param.pos)
-		} else if rec.refs > 0 && rec.kind == .map_type {
-			c.error('parameter `${param.ident}` cannot be `&#[K]V`. Maps are always passed by reference, use `#[K]V` instead'@error, param.pos)
 		}
 	}
 	if !fn_data.is_method || fn_data.params.len == 0 || fn_data.poly_params.len > 0 || c.has_poly_params(fn_data) {

@@ -17,7 +17,7 @@ pub fn new_builder(cap int, allocator mem.Allocator) Builder {
 
 // write_byte writes a single byte to the string/bytes that is getting built.
 @[inline]
-pub fn (b &Builder) write_byte(c u8) {
+pub fn (b Builder) write_byte(c u8) {
 	if b.len < b.cap {
 		p := &u8(b.data)
 		p[b.len] = c
@@ -28,7 +28,7 @@ pub fn (b &Builder) write_byte(c u8) {
 }
 
 // write_ptr writes `len` bytes from `p` to the string/bytes that is getting built.
-pub fn (b &Builder) write_ptr(p &u8, len int) {
+pub fn (b Builder) write_ptr(p &u8, len int) {
 	if len <= 0 {
 		return
 	}
@@ -40,45 +40,45 @@ pub fn (b &Builder) write_ptr(p &u8, len int) {
 
 // write_string writes the bytes of `s` to the builder using `memcpy`.
 @[inline]
-pub fn (b &Builder) write_string(s string) {
+pub fn (b Builder) write_string(s string) {
 	b.write_ptr(s.str, int(s.len))
 }
 
 // writeln writes the bytes of `s` followed by a newline.
 @[inline]
-pub fn (b &Builder) writeln(s string) {
+pub fn (b Builder) writeln(s string) {
 	b.write_ptr(s.str, int(s.len))
 	b << u8(10)
 }
 
 // write_bytes writes the bytes of `data` to the builder using `memcpy`.
-pub fn (b &Builder) write_bytes(data []u8) {
+pub fn (b Builder) write_bytes(data []u8) {
 	b.write_ptr(&u8(data.data), int(data.len))
 }
 
 // write_u8 writes a single byte to the string/bytes that is getting built.
 @[inline]
-pub fn (b &Builder) write_u8(data u8) {
+pub fn (b Builder) write_u8(data u8) {
 	b << data
 }
 
 // write_rune writes the `rune` `r` to the string/bytes that is getting built.
 // TODO: UTF-8 support, only ASCII range is currently supported.
 @[inline]
-pub fn (b &Builder) write_rune(r rune) {
+pub fn (b Builder) write_rune(r rune) {
 	b << u8(r)
 }
 
 // clear resets the builder length to zero, keeping its capacity for reuse.
 @[shadow; inline]
-pub fn (b &Builder) clear() {
+pub fn (b Builder) clear() {
 	b.len = 0
 }
 
 // clone returns a copy of the builder's bytes (via `allocator`) as a NULL terminated W string.
 // NOTE: The returned string is independent of `b`
 @[shadow]
-pub fn (b &Builder) clone(allocator mem.Allocator) string {
+pub fn (b Builder) clone(allocator mem.Allocator) string {
 	// TODO: find a nice `if allocator { ... } else { context.@allocator ... }` scheme, apply everywhere...
 	// alloc :: __pick_allocator(allocator, context.@allocator)
 	new_str := allocator.alloc(u64(b.len + 1))

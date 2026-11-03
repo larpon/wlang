@@ -1,0 +1,6 @@
+error_ref_alias_of_array_param.w:3:8: error: parameter `b` cannot be `&Bytes`. Arrays are always passed by reference
+
+fn sum(b &Bytes) int {
+       ~
+details:
+use `b Bytes` instead

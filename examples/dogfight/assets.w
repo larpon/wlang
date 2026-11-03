@@ -23,13 +23,13 @@ assets_format :: 1
 assets_magic :: 'DFA1'
 
 // put_u16 appends `v` *big endian* (Amiga stores everything BE)
-fn put_u16(sb &strings.Builder, v int) {
+fn put_u16(sb strings.Builder, v int) {
 	sb.write_byte(u8((v >> 8) & 0xff))
 	sb.write_byte(u8(v & 0xff))
 }
 
 // put_u32 appends `v` *big endian*
-fn put_u32(sb &strings.Builder, v int) {
+fn put_u32(sb strings.Builder, v int) {
 	sb.write_byte(u8((v >> 24) & 0xff))
 	sb.write_byte(u8((v >> 16) & 0xff))
 	sb.write_byte(u8((v >> 8) & 0xff))
@@ -37,18 +37,18 @@ fn put_u32(sb &strings.Builder, v int) {
 }
 
 // put_palette appends a color count + 4 bytes (red, green, blue, alpha) per color to `sb`.
-fn put_palette(sb &strings.Builder, pal []u8) {
+fn put_palette(sb strings.Builder, pal []u8) {
 	put_u16(sb, int(pal.len) / 4)
 	sb.write_bytes(pal)
 }
 
-fn put_picture(sb &strings.Builder, p Picture) {
+fn put_picture(sb strings.Builder, p Picture) {
 	put_u16(sb, p.w)
 	put_u16(sb, p.h)
 	sb.write_bytes(p.px)
 }
 
-fn put_bank(sb &strings.Builder, bank Bank) {
+fn put_bank(sb strings.Builder, bank Bank) {
 	n :: int(bank.images.len)
 	put_u16(sb, n)
 	for i := 0; i < n; i++ {

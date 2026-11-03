@@ -211,7 +211,7 @@ fn (g &Gen) spawn_arg(target SpawnTarget, i int, arg ast.ExprId) string {
 	return g.coerce_arg(arg, t)
 }
 
-fn (g &Gen) gen_discarded_spawn(b &strings.Builder, e &ast.Expr) {
+fn (g &Gen) gen_discarded_spawn(b strings.Builder, e &ast.Expr) {
 	al := g.allocator
 	s := g.gen_spawn(e)
 	g.flush_pending(b)

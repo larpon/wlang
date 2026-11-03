@@ -527,9 +527,9 @@ fn (g &Gen) run() CResult {
 						g.cur_scope = ai.scope_id
 						g.indent = 1
 						if g.comptime_result.type != 0 && sid == ai.body[ai.body.len - 1] && stmt.kind == .return_stmt {
-							g.gen_comptime_result(&g.init_b, stmt.data.es.expr)
+							g.gen_comptime_result(g.init_b, stmt.data.es.expr)
 						} else {
-							g.gen_stmt(&g.init_b, sid)
+							g.gen_stmt(g.init_b, sid)
 						}
 						g.indent = 0
 					} else if ast.is_module_init_stmt(ai, sid) {
@@ -538,7 +538,7 @@ fn (g &Gen) run() CResult {
 						g.ref_params.clear()
 						g.cur_scope = ai.scope_id
 						g.indent = 1
-						g.gen_stmt(&g.code_init_b, sid)
+						g.gen_stmt(g.code_init_b, sid)
 						g.indent = 0
 					}
 				}

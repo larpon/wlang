@@ -84,7 +84,7 @@ fn c_integer_literal(value string, al mem.Allocator) string {
 	return '${parsed.signed}'@(al)
 }
 
-fn c_octal_escape(sb &strings.Builder, c u8) {
+fn c_octal_escape(sb strings.Builder, c u8) {
 	sb.write_byte(`\\`)
 	sb.write_byte(u8(`0`) + (c >> 6))
 	sb.write_byte(u8(`0`) + ((c >> 3) & 7))

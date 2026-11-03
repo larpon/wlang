@@ -133,7 +133,7 @@ pub fn (a &Ast) scope_string(ts &types.Types, al mem.Allocator) string {
 	return out
 }
 
-fn (a &Ast) write_stmt_scope_string(b &strings.Builder, ts &types.Types, id StmtId) {
+fn (a &Ast) write_stmt_scope_string(b strings.Builder, ts &types.Types, id StmtId) {
 	s := a.stmt(id)
 	match s.kind {
 		.error_stmt {
@@ -262,7 +262,7 @@ fn (a &Ast) write_stmt_scope_string(b &strings.Builder, ts &types.Types, id Stmt
 	}
 }
 
-fn (a &Ast) write_for_scope_string(b &strings.Builder, ts &types.Types, s Stmt) {
+fn (a &Ast) write_for_scope_string(b strings.Builder, ts &types.Types, s Stmt) {
 	f := s.data.for
 	match f.style {
 		.for_in_range {
@@ -317,7 +317,7 @@ fn (a &Ast) write_for_scope_string(b &strings.Builder, ts &types.Types, s Stmt) 
 }
 
 // write_expr_or_unknown writes the scope string of `id`, or `?` for no expression.
-fn (a &Ast) write_expr_or_unknown(b &strings.Builder, ts &types.Types, id ExprId) {
+fn (a &Ast) write_expr_or_unknown(b strings.Builder, ts &types.Types, id ExprId) {
 	if id == c_nothing {
 		b.write_string('?')
 		return

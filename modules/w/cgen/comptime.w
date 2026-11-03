@@ -7,7 +7,7 @@ $import w.types
 // gen_comptime_result writes the C code storing value of `$run` result `expr` to file `argv[1]`. A primitive is
 // `p<integer>` (a float its IEEE bits as `f64`), a string `s<len>:<bytes>`, a struct or fixed-size array `n<count>`
 // followed by its items, all ending with a newline.
-fn (g &Gen) gen_comptime_result(b &strings.Builder, expr ast.ExprId) {
+fn (g &Gen) gen_comptime_result(b strings.Builder, expr ast.ExprId) {
 	cr := g.comptime_result
 	if cr.type == 0 {
 		return
@@ -22,7 +22,7 @@ fn (g &Gen) gen_comptime_result(b &strings.Builder, expr ast.ExprId) {
 	g.line(b, 'fclose(__w_ctrf);')
 }
 
-fn (g &Gen) gen_comptime_result_value(b &strings.Builder, t types.TypeId, v string, depth int) {
+fn (g &Gen) gen_comptime_result_value(b strings.Builder, t types.TypeId, v string, depth int) {
 	ts := g.types_reg
 	al := g.allocator
 	rt := g.resolve_type(t)
