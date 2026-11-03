@@ -237,8 +237,8 @@ fn test_last_popped_values_of_functions_with_various_arguments() {
 		arena.free()
 	}
 	a := arena.allocator()
-	assert is_value(last_popped('one_arg :: fn(a int) { return a }; one_arg(24)', a), 24)
-	assert is_value(last_popped('one_arg :: fn(a int) { return a + 1 }; one_arg(24)', a), 25)
+	assert is_value(last_popped('one_arg :: fn(a int) int { return a }; one_arg(24)', a), 24)
+	assert is_value(last_popped('one_arg :: fn(a int) int { return a + 1 }; one_arg(24)', a), 25)
 }
 
 fn test_chunk_state_one_arg_no_body() {
@@ -334,7 +334,7 @@ fn test_chunk_state_multiple_args_no_body() {
 }
 
 fn test_chunk_state_one_arg_with_body() {
-	code := 'one_arg :: fn(a int) { return a }; one_arg(24)'
+	code := 'one_arg :: fn(a int) int { return a }; one_arg(24)'
 	arena := mem.make_arena(cap: c_arena_cap)
 	defer {
 		arena.free()
@@ -456,7 +456,7 @@ fn test_last_popped_values_of_function_calls_with_no_arguments() {
 }
 
 fn test_chunk_state_of_calling_function_directly_after_short_declaration() {
-	code := 'fn a() { return 24 }()'
+	code := 'fn a() int { return 24 }()'
 	arena := mem.make_arena(cap: c_arena_cap)
 	defer {
 		arena.free()
@@ -543,7 +543,7 @@ fn test_chunk_state_of_calling_function_directly_after_short_declaration() {
 }
 
 fn test_chunk_state_of_calling_no_arg_function_after_declaration() {
-	code := 'no_arg :: fn () { return 24 }; no_arg()'
+	code := 'no_arg :: fn () int { return 24 }; no_arg()'
 	arena := mem.make_arena(cap: c_arena_cap)
 	defer {
 		arena.free()
@@ -586,7 +586,7 @@ fn test_chunk_state_of_calling_no_arg_function_after_declaration() {
 }
 
 fn test_chunk_state_of_calling_anonymous_function_directly_after_short_declaration() {
-	code := 'fn () { return 24 }()'
+	code := 'fn () int { return 24 }()'
 	arena := mem.make_arena(cap: c_arena_cap)
 	defer {
 		arena.free()

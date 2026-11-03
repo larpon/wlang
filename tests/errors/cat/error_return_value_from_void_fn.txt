@@ -1,0 +1,4 @@
+error_return_value_from_void_fn.w:3:9: error: unexpected return value, `log_value` does not return a value
+  println(a)
+  return a
+         ~

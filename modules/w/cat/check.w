@@ -213,6 +213,9 @@ fn (c &Cat) check_fn(sym Sym) {
 	c.check_block(fn_data.body)
 	if c.fn_ctx.is_noreturn {
 		c.check_noreturn_end(fn_data.body)
+	} else if fn_data.foreign_lib == '' && fn_data.return_tid > 0
+		&& !c.is_void(c.type_of_option_value(fn_data.return_tid)) {
+		c.check_return_end(fn_data.value, fn_data.body, fn_data.return_tid, a.expr(sym.expr).pos)
 	}
 	c.fn_ctx.locals.free()
 	c.fn_ctx = saved
@@ -776,7 +779,9 @@ fn (c &Cat) check_return_stmt(st ast.Stmt) {
 		return
 	}
 	if return_tid <= 0 || c.is_void(return_tid) {
-		// a value returned from a fn without a return type is dropped
+		if !c.is_void(tid) {
+			c.error('unexpected return value, `${c.fn_ctx.fn_name}` does not return a value'@error, e.pos)
+		}
 		return
 	}
 	if c.ts.kind_of(return_tid) == .result && c.type_of_unaliased(tid) == c.type_of_builtin(w.c_builtin_ierror_ident) {

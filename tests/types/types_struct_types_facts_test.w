@@ -28,7 +28,7 @@ fn test_struct_types() {
 		TypeCheck{ident: 'a', expected_type_ident: 'St1m1r', expected_hints: .const, expected_type_desc: 'struct global.main.St1m1r { }'},
 		TypeCheck{ident: 'St1m1r', expected_kind: .type_obj, expected_type_ident: 'St1m1r', expected_type_desc: 'struct global.main.St1m1r { }'},
 	])
-	expect_types('struct St2m {}; fn (s St2m) m1() { return 0 }; fn (s St2m) m2() { return 0 }; a :: St2m{}; a.m1(); a.m2()', [
+	expect_types('struct St2m {}; fn (s St2m) m1() int { return 0 }; fn (s St2m) m2() int { return 0 }; a :: St2m{}; a.m1(); a.m2()', [
 		TypeCheck{ident: 'a', expected_type_ident: 'St2m', expected_hints: .const, expected_type_desc: 'struct global.main.St2m { }'},
 		TypeCheck{ident: 'St2m', expected_kind: .type_obj, expected_type_ident: 'St2m', expected_type_desc: 'struct global.main.St2m { }'},
 	])

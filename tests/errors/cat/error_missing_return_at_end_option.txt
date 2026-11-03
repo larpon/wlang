@@ -1,0 +1,3 @@
+error_missing_return_at_end_option.w:1:1: error: missing `return` at the end of `find`, the function returns `?int`
+fn find(a int) ?int {
+~~

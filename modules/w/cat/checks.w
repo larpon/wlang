@@ -888,6 +888,62 @@ fn (c &Cat) check_local_name(ident string, scope_id string, pos w.Pos, kind Loca
 	}
 }
 
+// check_return_end checks that fn `name` returning `return_tid` evntually does / ends in a `return`.
+fn (c &Cat) check_return_end(name string, body ast.StmtId, return_tid types.TypeId, pos w.Pos) {
+	if c.is_guaranteed_to_return(body) {
+		return
+	}
+	c.error('missing `return` at the end of `${name}`, the function returns `${c.type_source_name(return_tid)}`'@error, pos)
+}
+
+fn (c &Cat) is_guaranteed_to_return(sid ast.StmtId) bool {
+	if sid == ast.c_nothing {
+		return false
+	}
+	a := c.fn_ctx.unit.code_ast
+	st := a.stmt(sid)
+	match st.kind {
+		.return_stmt, .comptime_stmt {
+			return true
+		}
+		.block {
+			for _, child in st.data.block.body {
+				if c.is_guaranteed_to_return(child) {
+					return true
+				}
+			}
+		}
+		.for_stmt {
+			// TODO: `for {}` technically never ends without a `break` - not checked here
+			cond := st.data.for.cond
+			return st.data.for.init == ast.c_nothing && (cond == ast.c_nothing || (a.expr(cond).kind == .basic_lit && a.expr(cond).data.lit.value == 'true'))
+		}
+		.expr_stmt {
+			id := st.data.es.expr
+			if a.expr_kind(id) == .call {
+				return c.is_noreturn_call(id)
+			}
+			if a.expr_kind(id) == .if_expr {
+				if_data := a.expr(id).data.if
+				if if_data.else_id == ast.c_nothing && if_data.match_expr == ast.c_nothing {
+					return false
+				}
+				if !c.is_guaranteed_to_return(if_data.body) {
+					return false
+				}
+				for _, else_if in if_data.elseif {
+					if !c.is_guaranteed_to_return(else_if.body) {
+						return false
+					}
+				}
+				return if_data.else_id == ast.c_nothing || c.is_guaranteed_to_return(if_data.else_id)
+			}
+		}
+		else {}
+	}
+	return false
+}
+
 // check_noreturn_end checks that `@[noreturn]` fn `body` ends with a call of another `@[noreturn]` fn or `for {}`.
 fn (c &Cat) check_noreturn_end(body ast.StmtId) {
 	a := c.fn_ctx.unit.code_ast
