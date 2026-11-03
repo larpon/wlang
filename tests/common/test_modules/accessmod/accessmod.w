@@ -13,3 +13,11 @@ pub struct Box {
 pub fn make_box(v int) Box {
 	return Box{v: v}
 }
+
+pub fn (b &Box) value() int {
+	return b.peek()
+}
+
+fn (b &Box) peek() int {
+	return b.v
+}

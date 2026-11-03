@@ -299,7 +299,9 @@ fn build_parts(res CResult, cmd []string, c_path string, bin_path string, dir st
 
 		for j := 1; j < cmd.len; j++ {
 			f := cmd[j]
-			if f == c_path || f == bin_path || f == '-o' || f.starts_with('-l') || f.starts_with('-L') || f.starts_with('-Wl') {
+			// `.c` files of `$flag .c` are compiled by the link command
+			if f == c_path || f == bin_path || f == '-o' || f.starts_with('-l') || f.starts_with('-L') || f.starts_with('-Wl')
+				|| f.ends_with('.c') {
 				continue
 			}
 			args << f

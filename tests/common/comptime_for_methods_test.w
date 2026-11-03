@@ -48,6 +48,22 @@ fn (c Color) is_red() bool {
 
 alias CounterFn = fn (c &Counter) int
 
+struct Gauge {
+	level int
+}
+
+pub fn (g &Gauge) read() int {
+	return g.level
+}
+
+fn (g &Gauge) calibrate() {
+	g.level = 0
+}
+
+pub fn (g &Gauge) is_full() bool {
+	return g.level >= 100
+}
+
 fn method_names(v &$T) string {
 	s := ''
 	$for m in $typeof(T).methods {
@@ -127,4 +143,18 @@ fn test_enum_methods() {
 fn test_module_type_methods() {
 	sw := time.new_stopwatch()
 	assert method_names(&sw) == ' start restart stop pause elapsed'
+}
+
+fn test_method_is_pub() {
+	public := ''
+	private := ''
+	$for m in $typeof(Gauge).methods {
+		$if m.is_pub {
+			public = '${public} ${m.name}'@temp
+		} $else {
+			private = '${private} ${m.name}'@temp
+		}
+	}
+	assert public == ' read is_full'
+	assert private == ' calibrate'
 }

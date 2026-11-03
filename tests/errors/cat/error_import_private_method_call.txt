@@ -1,0 +1,4 @@
+error_import_private_method_call.w:5:7: error: `accessmod.Box.peek` is private to module `accessmod`. Make it `pub` to export it
+  b := accessmod.make_box(7)
+  _ = b.peek()
+       ~

@@ -238,6 +238,7 @@ fn (c &Cat) find_callee(id ast.ExprId, e ast.Expr) ?Callee {
 			return none
 		}
 		if method := c.find_method(left_type, name) {
+			c.check_method_is_visible(method, callee_expr.pos)
 			if method.is_poly {
 				method_type := c.poly_method_call(id, method, left_type)
 				if method_type <= 0 {
@@ -711,6 +712,20 @@ fn (c &Cat) type_scope_uncached(base_type types.TypeId) string {
 	return ''
 }
 
+fn (c &Cat) is_method_visible(method Sym) bool {
+	return method.is_pub || method.unit == nil || method.unit.is_program || method.unit == c.fn_ctx.unit || is_operator_ident(facts.last_scope_segment(method.key)) || method.key in c.gen_str_keys
+}
+
+fn (c &Cat) check_method_is_visible(method Sym, pos w.Pos) {
+	if c.is_method_visible(method) {
+		return
+	}
+	module_name := method.unit.key
+	type_name := facts.last_scope_segment(facts.parent_scope_id(method.key))
+	method_name := facts.last_scope_segment(method.key)
+	c.error_at('`${module_name}.${type_name}.${method_name}` is private to module `${module_name}`. Make it `pub` to export it'@error, pos)
+}
+
 // find_method returns method `name` of receiver type `recv` seen from the unit being checked, or `none`.
 fn (c &Cat) find_method(recv types.TypeId, name string) ?Sym {
 	name_id := c.name_id(name)
@@ -969,6 +984,7 @@ fn (c &Cat) check_member(id ast.ExprId, e ast.Expr, expected_type types.TypeId) 
 		return field_type
 	}
 	if method := c.find_method(left_type, name) {
+		c.check_method_is_visible(method, e.pos)
 		c.use_decl(method)
 		c.set_member_access(id, facts.Access{
 			kind:            .method
@@ -1001,7 +1017,7 @@ fn (c &Cat) check_type_member(id ast.ExprId, tid types.TypeId, name string, pos 
 			}
 		}
 		if method := c.find_method(tid, name) {
-			return c.check_method_value(id, method)
+			return c.check_method_value(id, method, pos)
 		}
 		c.error('enum `${c.type_enum_name(unaliased)}` has no field `.${name}`'@error, w.Pos{
 			...pos
@@ -1011,7 +1027,7 @@ fn (c &Cat) check_type_member(id ast.ExprId, tid types.TypeId, name string, pos 
 		return 0
 	}
 	if method := c.find_method(tid, name) {
-		return c.check_method_value(id, method)
+		return c.check_method_value(id, method, pos)
 	}
 	c.error('`${c.type_source_name(tid)}.${name}` is reserved for static methods, W has no static methods'@error, pos)
 	return 0
@@ -1045,7 +1061,8 @@ fn (c &Cat) unwrap_module_group(id ast.ExprId) bool {
 }
 
 // check_method_value checks `Type.method` used as a fn value and returns its fn type.
-fn (c &Cat) check_method_value(id ast.ExprId, method Sym) types.TypeId {
+fn (c &Cat) check_method_value(id ast.ExprId, method Sym, pos w.Pos) types.TypeId {
+	c.check_method_is_visible(method, pos)
 	c.use_decl(method)
 	c.set_member_access(id, facts.Access{
 		kind:            .method

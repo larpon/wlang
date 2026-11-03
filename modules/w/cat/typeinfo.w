@@ -12,14 +12,15 @@ pub enum ComptimeForItemKind {
 }
 
 pub struct ComptimeForItem {
-	ident string
-	kind  ComptimeForItemKind
-	name  string
-	tid   types.TypeId // field type or method fn type
-	value i64 // variant value
-	attrs []string
-	owner types.TypeId
-	index int // field index
+	ident  string
+	kind   ComptimeForItemKind
+	name   string
+	tid    types.TypeId // field type or method fn type
+	value  i64 // variant value
+	attrs  []string
+	owner  types.TypeId
+	index  int // field index
+	is_pub bool
 }
 
 fn (c &Cat) typeinfo_kind(tid types.TypeId) TypeInfoKind {
@@ -436,6 +437,10 @@ fn (c &Cat) make_comptime_value_item_member(item ComptimeForItem, name string) !
 				int_value: c.type_field_offset(item.owner, item.index)
 			}
 		}
+		'is_pub' {
+			c.item_method_tid(item, name)!
+			return make_comptime_value_bool(item.is_pub)
+		}
 		'is_option', 'is_result' {
 			return_tid := c.item_return_type(item, name)!
 			expected_kind := if name == 'is_option' { types.TypeKind.option } else { types.TypeKind.result }
@@ -463,7 +468,7 @@ fn (c &Cat) item_return_type(item ComptimeForItem, member string) !types.TypeId 
 fn (c &Cat) rewrite_for_item_member(id ast.ExprId, item ComptimeForItem, name string, pos w.Pos) types.TypeId {
 	a := c.fn_ctx.unit.code_ast
 	match name {
-		'name', 'value', 'offset', 'is_option', 'is_result' {
+		'name', 'value', 'offset', 'is_pub', 'is_option', 'is_result' {
 			value := c.make_comptime_value_item_member(item, name) or {
 				c.error(err.msg(), pos)
 				return 0
@@ -562,15 +567,17 @@ fn (c &Cat) comptime_for(sid ast.StmtId, st ast.Stmt) {
 			prefix := '${c.type_scope(base)}.'@(c.allocator)
 			for method_key, method in c.methods {
 				if method_key.starts_with(prefix) && method.unit.code_ast.expr(method.expr).kind == .fn_expr
-					&& method.key !in c.gen_str_keys && !is_operator_ident(facts.last_scope_segment(method_key)) {
+					&& method.key !in c.gen_str_keys && !is_operator_ident(facts.last_scope_segment(method_key))
+					&& c.is_method_visible(method) {
 					method_fn := method.unit.code_ast.fn_data(method.unit.code_ast.expr(method.expr))
 					items << ComptimeForItem{
-						ident: for_data.ident
-						kind:  .method
-						name:  facts.last_scope_segment(method_key)
-						tid:   method.tid
-						owner: base
-						attrs: c.attr_strings(method.unit, method_fn.attributes)
+						ident:  for_data.ident
+						kind:   .method
+						name:   facts.last_scope_segment(method_key)
+						tid:    method.tid
+						owner:  base
+						attrs:  c.attr_strings(method.unit, method_fn.attributes)
+						is_pub: method_fn.is_pub
 					}
 				}
 			}
