@@ -1265,7 +1265,7 @@ fn type_from_prim(t types.Prim) !Type {
 	return error('(${@code.file}:${@code.line}) unreachable'@error)
 }
 
-fn (t Type) prim() !types.Prim {
+fn (t Type) prim_type() !types.Prim {
 	match t {
 		.bool {
 			return types.Prim.bool
@@ -1344,7 +1344,7 @@ fn decode_type_body(r &Reader, ctx &LoadCtx, raw u8, refs u8) !types.TypeId {
 			return ts.with_refs(ts.tid_rune(), int(refs))
 		}
 		.bool, .i8, .i16, .i32, .int, .i64, .isize, .u8, .u16, .u32, .u64, .usize, .f32, .f64, .char {
-			wt := wbc_type.prim() or {
+			wt := wbc_type.prim_type() or {
 				return error('(${@code.file}:${@code.line}) decode_type_body: kind ${wbc_type}: ${err.msg()}'@error)
 			}
 			return ts.with_refs(ts.add_primitive(wt), int(refs))

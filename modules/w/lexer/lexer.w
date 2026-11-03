@@ -67,9 +67,9 @@ pub fn (l &Lexer) pos() w.Pos {
 	}
 }
 
-// view returns the `buffer` bytes from `pos.index` to, and including, the byte the lexer is at.
+// buffer_view returns the `buffer` bytes from `pos.index` to, and including, the byte the lexer is at.
 // NOTE: careful since the returned string is "borrowed" from `buffer` and *not* NUL terminated.
-fn (l &Lexer) view(pos w.Pos) string {
+fn (l &Lexer) buffer_view(pos w.Pos) string {
 	start := if pos.index < 0 { 0 } else { pos.index }
 	buf_len := int(l.buffer.len)
 	end := if l.index + 1 > buf_len { buf_len } else { l.index + 1 }
@@ -184,7 +184,7 @@ fn (l &Lexer) lex_token() token.Token {
 				continue
 			}
 			pos := l.pos()
-			return token.make(.whitespace, l.view(pos), pos)
+			return token.make(.whitespace, l.buffer_view(pos), pos)
 		} else if ch == `\n` {
 			pos := l.pos()
 			l.col = 0
@@ -487,12 +487,12 @@ pub fn (l &Lexer) strings() token.Token {
 
 		if ch == quote_start {
 			if is_rune_quote(ch) {
-				return token.make(.rune, l.view(pos), pos)
+				return token.make(.rune, l.buffer_view(pos), pos)
 			}
-			return token.make(.string, l.view(pos), pos)
+			return token.make(.string, l.buffer_view(pos), pos)
 		}
 	}
-	l.error('(${@code.file}:${@code.line}) unterminated ${if is_rune { 'rune' } else { 'string' }} "${l.view(pos)}"', pos)
+	l.error('(${@code.file}:${@code.line}) unterminated ${if is_rune { 'rune' } else { 'string' }} "${l.buffer_view(pos)}"', pos)
 	return token.make(.error, '', l.pos())
 }
 
@@ -504,10 +504,10 @@ pub fn (l &Lexer) raw_string() token.Token {
 		ch := l.next()
 		l.track_newline(ch)
 		if ch == quote {
-			return token.make(.string, l.view(pos), pos)
+			return token.make(.string, l.buffer_view(pos), pos)
 		}
 	}
-	l.error('(${@code.file}:${@code.line}) unterminated raw string "${l.view(pos)}"', pos)
+	l.error('(${@code.file}:${@code.line}) unterminated raw string "${l.buffer_view(pos)}"', pos)
 	return token.make(.error, '', l.pos())
 }
 
@@ -519,7 +519,7 @@ pub fn (l &Lexer) number() token.Token {
 	}
 	ch_peek_1 := l.peek(1)
 	if !is_number(ch_peek_1) || (ch_peek_1 == `.` && l.peek(2) == `.`) {
-		return token.make(.number, l.view(pos), pos)
+		return token.make(.number, l.buffer_view(pos), pos)
 	}
 	for !l.done() {
 		ch := l.next()
@@ -530,10 +530,10 @@ pub fn (l &Lexer) number() token.Token {
 			ch_peek_1 = l.peek(1)
 		}
 		if !is_number(ch_peek_1) || (ch_peek_1 == `.` && l.peek(2) == `.`) {
-			return token.make(.number, l.view(pos), pos)
+			return token.make(.number, l.buffer_view(pos), pos)
 		}
 	}
-	l.error('(${@code.file}:${@code.line}) unknown number "${l.view(pos)}"', pos)
+	l.error('(${@code.file}:${@code.line}) unknown number "${l.buffer_view(pos)}"', pos)
 	return token.make(.error, '', l.pos())
 }
 
@@ -642,7 +642,7 @@ pub fn (l &Lexer) inline_comment() token.Token {
 		l.col += i - 1 - l.index
 		l.index = i - 1
 	}
-	return token.make(.comment, l.view(pos), pos)
+	return token.make(.comment, l.buffer_view(pos), pos)
 }
 
 pub fn (l &Lexer) block_comment() token.Token {
@@ -667,11 +667,11 @@ pub fn (l &Lexer) block_comment() token.Token {
 		if ch == `*` && l.match(l.peek(1), `/`) {
 			balance--
 			if balance == 0 {
-				return token.make(.comment, l.view(pos), pos)
+				return token.make(.comment, l.buffer_view(pos), pos)
 			}
 		}
 	}
-	l.error('(${@code.file}:${@code.line}) unbalanced block comment "${l.view(pos)}"', pos)
+	l.error('(${@code.file}:${@code.line}) unbalanced block comment "${l.buffer_view(pos)}"', pos)
 	return token.make(.error, '', l.pos())
 }
 

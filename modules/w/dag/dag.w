@@ -104,17 +104,17 @@ pub struct ResolveConfig {
 pub fn (s &Solver) resolve(config ResolveConfig) ![]string {
 	for _, node in config.visit_first {
 		if node in s.graph {
-			s.visit(node, config.allow_cyclic)!
+			s.visit_node(node, config.allow_cyclic)!
 		}
 	}
 	for node, _ in s.graph {
-		s.visit(node, config.allow_cyclic)!
+		s.visit_node(node, config.allow_cyclic)!
 	}
 
 	return s.resolved
 }
 
-fn (s &Solver) visit(node string, allow_cyclic bool) ! {
+fn (s &Solver) visit_node(node string, allow_cyclic bool) ! {
 	st := s.state[node]
 	if st == u8(2) {
 		return
@@ -128,7 +128,7 @@ fn (s &Solver) visit(node string, allow_cyclic bool) ! {
 
 	deps := s.graph[node]
 	for _, dep in deps {
-		s.visit(dep, allow_cyclic)!
+		s.visit_node(dep, allow_cyclic)!
 	}
 
 	s.state[node] = u8(2)
