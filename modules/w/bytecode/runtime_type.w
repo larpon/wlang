@@ -135,7 +135,7 @@ pub fn (rtt &RtTypeTable) register_type(t types.TypeId) u16 {
 	}
 	if rec.kind == .deferred || rec.kind == .tref {
 		// A reference to a type declared elsewhere.
-		looked_up := rtt.resolved(t, scope_id_of(ts, t))
+		looked_up := rtt.resolve_type_refs(t, scope_id_of(ts, t))
 		lrec := ts.get(looked_up)
 		if lrec.kind != .deferred && lrec.kind != .tref {
 			return rtt.register_type(looked_up)
@@ -145,7 +145,7 @@ pub fn (rtt &RtTypeTable) register_type(t types.TypeId) u16 {
 			return u16(c_rt_none)
 		}
 	}
-	key := rtt.key(t)
+	key := rtt.type_key(t)
 	if key in rtt.by_key {
 		id := rtt.by_key[key]
 		context.@allocator.free(key.str)
@@ -162,18 +162,18 @@ pub fn (rtt &RtTypeTable) register_type(t types.TypeId) u16 {
 		kind:  .none
 		ident: kept
 	}
-	built := rtt.build(t, kept)
+	built := rtt.build_rt_type(t, kept)
 	rtt.types[id] = built
 	return id
 }
 
-// build builds `t` as an `RtType`.
-fn (rtt &RtTypeTable) build(t types.TypeId, key string) RtType {
+// build_rt_type builds `t` as an `RtType`.
+fn (rtt &RtTypeTable) build_rt_type(t types.TypeId, key string) RtType {
 	ts := rtt.types_reg
 	dl := rtt.layout
 	if ts.is_ref(t) {
 		// Self referencing declarations (`next &Node` inside `Node`)
-		pointee := rtt.resolved(ts.unref(t), scope_id_of(ts, t))
+		pointee := rtt.resolve_type_refs(ts.unref(t), scope_id_of(ts, t))
 		elem := u16(c_rt_none)
 		prec := ts.get(ts.unwrap_alias(pointee))
 		if !(prec.kind == .void_type && prec.refs == 0) && !ts.is_unknown(pointee) && prec.kind != .deferred
@@ -190,18 +190,18 @@ fn (rtt &RtTypeTable) build(t types.TypeId, key string) RtType {
 	}
 	base := ts.unwrap_alias(ts.unwrap_option_result(ts.unwrap_alias(t)))
 	if ts.is_ref(base) {
-		return rtt.build(base, key)
+		return rtt.build_rt_type(base, key)
 	}
 	brec := ts.get(base)
 	if brec.kind == .tref || brec.kind == .deferred {
-		looked_up := rtt.resolved(base, scope_id_of(ts, base))
+		looked_up := rtt.resolve_type_refs(base, scope_id_of(ts, base))
 		lkind := ts.kind_of(looked_up)
 		if lkind != .tref && lkind != .deferred {
-			return rtt.build(looked_up, key)
+			return rtt.build_rt_type(looked_up, key)
 		}
 	}
 	if brec.kind == .struct_type && brec.data.st.ident == w.c_builtin_string_ident {
-		return rtt.build(ts.tid_string(), key)
+		return rtt.build_rt_type(ts.tid_string(), key)
 	}
 	rec := ts.get(base)
 	match rec.kind {
@@ -246,7 +246,7 @@ fn (rtt &RtTypeTable) build(t types.TypeId, key string) RtType {
 			for _, f in rec.data.st.fields {
 				fields << RtField{
 					name:    f.ident
-					type_id: rtt.register_type(rtt.resolved(f.tid, rec.data.st.scope_id))
+					type_id: rtt.register_type(rtt.resolve_type_refs(f.tid, rec.data.st.scope_id))
 					offset:  0
 				}
 			}
@@ -280,7 +280,7 @@ fn (rtt &RtTypeTable) build(t types.TypeId, key string) RtType {
 		}
 		.fixed_array {
 			// element is first, then size
-			elem := rtt.register_type(rtt.resolved(rec.data.fa.value_type, scope_id_of(ts, rec.data.fa.value_type)))
+			elem := rtt.register_type(rtt.resolve_type_refs(rec.data.fa.value_type, scope_id_of(ts, rec.data.fa.value_type)))
 			elem_rt := rtt.get(elem)
 			elem_align := if elem_rt.align > 0 { elem_rt.align } else { u32(1) }
 			stride := ((elem_rt.size + elem_align - 1) / elem_align) * elem_align
@@ -364,7 +364,7 @@ fn (rtt &RtTypeTable) register_fields(fields []types.TypeField, scope_id string)
 	for _, f in fields {
 		resolved << types.TypeField{
 			ident: f.ident
-			tid:   rtt.resolved(f.tid, scope_id)
+			tid:   rtt.resolve_type_refs(f.tid, scope_id)
 		}
 	}
 	offsets := rtt.layout.field_offsets(ts, resolved, rtt.allocator)
@@ -390,8 +390,8 @@ fn scope_id_of(ts &types.Types, t types.TypeId) string {
 	return w.c_global_ident
 }
 
-// resolved returns `t` with type references resolved.
-fn (rtt &RtTypeTable) resolved(t types.TypeId, scope_id string) types.TypeId {
+// resolve_type_refs returns `t` with type references resolved.
+fn (rtt &RtTypeTable) resolve_type_refs(t types.TypeId, scope_id string) types.TypeId {
 	if rtt.resolve == nil {
 		return t
 	}
@@ -449,14 +449,14 @@ fn (rtt &RtTypeTable) resolved_type(types_type types.TypeId, scope_id string) ty
 	return types_type
 }
 
-// key returns the registered key of `t`.
-fn (rtt &RtTypeTable) key(t types.TypeId) string {
+// type_key returns the registered key of `t`.
+fn (rtt &RtTypeTable) type_key(t types.TypeId) string {
 	ts := rtt.types_reg
 	al := context.@allocator
 	refs := ts.refs(t)
 	if refs > 0 {
 		amp := '&'.repeat(refs, al)
-		inner := rtt.key(ts.with_refs(t, 0))
+		inner := rtt.type_key(ts.with_refs(t, 0))
 		r := '${amp}${inner}'@(al)
 		al.free(amp.str)
 		al.free(inner.str)
@@ -464,7 +464,7 @@ fn (rtt &RtTypeTable) key(t types.TypeId) string {
 	}
 	base := ts.unwrap_alias(ts.unwrap_option_result(ts.unwrap_alias(t)))
 	if ts.refs(base) > 0 {
-		return rtt.key(base)
+		return rtt.type_key(base)
 	}
 	rec := ts.get(base)
 	match rec.kind {
@@ -502,20 +502,20 @@ fn (rtt &RtTypeTable) key(t types.TypeId) string {
 			return 'enum:${rec.data.en.ident}'@(al)
 		}
 		.array {
-			inner := rtt.key(rec.data.wrap.value_type)
+			inner := rtt.type_key(rec.data.wrap.value_type)
 			r := '[]${inner}'@(al)
 			al.free(inner.str)
 			return r
 		}
 		.fixed_array {
-			inner := rtt.key(rec.data.fa.value_type)
+			inner := rtt.type_key(rec.data.fa.value_type)
 			r := '[${rec.data.fa.len}]${inner}'@(al)
 			al.free(inner.str)
 			return r
 		}
 		.map_type {
-			kk := rtt.key(rec.data.mp.key_type)
-			vk := rtt.key(rec.data.mp.value_type)
+			kk := rtt.type_key(rec.data.mp.key_type)
+			vk := rtt.type_key(rec.data.mp.value_type)
 			r := '#[${kk}]${vk}'@(al)
 			al.free(kk.str)
 			al.free(vk.str)
