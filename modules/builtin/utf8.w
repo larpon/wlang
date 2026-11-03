@@ -22,7 +22,6 @@ fn WideCharToMultiByte(codepage u32, flags u32, src &u16, src_len int, dst &char
 
 fn wcslen(s &u16) usize $foreign msvcrt
 
-// __utf8_decode returns the code point of the `clen`-byte UTF-8 sequence at `p[off..]`.
 fn __utf8_decode(p &u8, off int, clen int) u32 {
 	if clen == 1 {
 		return u32(p[off])

@@ -14,7 +14,6 @@ fn (r &Reader) decoder() !&Decoder {
 	return r.dec
 }
 
-// copy_stored copies `n` raw bytes from `at` to `dst`.
 fn (r &Reader) copy_stored(at u64, n u64, dst &io.Writer, e Entry, index int) !u32 {
 	chunk :: r.opts.chunk()
 	buf := &u8(r.allocator.alloc(u64(chunk)))
@@ -119,7 +118,6 @@ pub fn (r &Reader) extract_to_bytes(i int) ![]u8 {
 	return writer_take(dst, r.allocator)
 }
 
-// writer_take copies `s`'s bytes into array allocated by `a`.
 fn writer_take(s &io.Writer, a mem.Allocator) []u8 {
 	n :: int(s.size())
 	out := []u8{len: n, @allocator: a}

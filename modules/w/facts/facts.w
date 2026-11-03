@@ -388,7 +388,6 @@ pub struct FindConfig {
 	skip_fns         bool // skip fn declarations
 }
 
-// has_dot returns `true` if `s` contains a `.`.
 fn has_dot(s string) bool {
 	for i := 0; i < int(s.len); i = i + 1 {
 		if s.at(i) == u8(46) { // `.`
@@ -884,7 +883,6 @@ pub fn (f &Facts) scope_id_of(tid types.TypeId, from_scope string) string {
 	return ''
 }
 
-// type_has_field returns `true` if struct/union `tid` has a field named `member`.
 fn (f &Facts) type_has_field(tid types.TypeId, member string) bool {
 	ts := f.types_reg
 	rec := ts.get(tid)

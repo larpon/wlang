@@ -82,7 +82,6 @@ pub fn new_reader_from_bytes(b []u8, a mem.Allocator) !&Reader {
 	return new_reader_from_memory(&u8(b.data), u64(b.len), a)!
 }
 
-// stream_size returns the size in bytes of the open file `fp`.
 fn stream_size(fp &void) !u64 {
 	if os.fseek(fp, i64(0), os.c_seek_end) != 0 {
 		return error('io: can not seek to end of stream')
@@ -210,7 +209,6 @@ pub fn new_writer_to_memory(cap u64, a mem.Allocator) !&Writer {
 	}
 }
 
-// grow grows `w` by `need` bytes.
 fn (w &Writer) grow(need u64) ! {
 	if need <= w.cap {
 		return

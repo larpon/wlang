@@ -10,7 +10,6 @@ pub fn (c rune) str(a mem.Allocator) string {
 	return __utf8_encode_rune(u32(c), a)
 }
 
-// __utf8_encode_rune returns the UTF-8 encoding of code point `c` as a `string`.
 fn __utf8_encode_rune(c u32, a mem.Allocator) string {
 	alloc :: __pick_allocator(a, context.@allocator)
 	n :: rune(c).length_in_bytes()

@@ -77,7 +77,6 @@ pub fn url_decode_str(data string, a mem.Allocator) string {
 	return decode_str(padded, alloc)
 }
 
-// __encode returns the `n` bytes at `src` encoded with the standard (or `url`) alphabet.
 fn __encode(src &u8, n int, url bool, alloc mem.Allocator) string {
 	table :: if url { c_url_enc_table } else { c_enc_table }
 	size := 4 * ((n + 2) / 3)
@@ -176,7 +175,6 @@ fn __digit(c u8) u8 {
 	return 0
 }
 
-// __url_padded returns a copy of `data` padded with `=` to a multiple of 4 characters.
 fn __url_padded(data string, alloc mem.Allocator) string {
 	n :: int(data.len)
 	pad :: match n % 4 {

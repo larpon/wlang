@@ -294,7 +294,6 @@ fn (z &Inflater) bits(n int) !int {
 	return v
 }
 
-// decode reads one Huffman symbol from the stream.
 fn (z &Inflater) decode(h &huffman.Decode) !int {
 	if z.bitcnt < c_max_bits {
 		z.refill()!
@@ -363,7 +362,6 @@ fn (z &Inflater) flush(slide bool) ! {
 	return
 }
 
-// room makes room for at least `n` bytes can be written to the output "window".
 fn (z &Inflater) room(n int) ! {
 	if z.wpos + n <= z.outcap {
 		return
@@ -375,7 +373,6 @@ fn (z &Inflater) room(n int) ! {
 	return
 }
 
-// stored copies an uncompressed block.
 fn (z &Inflater) stored() ! {
 	// Discard rest of current byte
 	drop :: z.bitcnt & 7
@@ -440,7 +437,6 @@ fn fixed_lit_lengths(lengths &u8) {
 	}
 }
 
-// dynamic reads a dynamic block's header and build two Huffman trees.
 fn (z &Inflater) dynamic(lengths &u8) ! {
 	hlit :: z.bits(5)! + 257
 	hdist :: z.bits(5)! + 1
@@ -612,7 +608,6 @@ pub fn inflate_bytes(b []u8, opts Options) ![]u8 {
 	return writer_take(dst, alloc)
 }
 
-// writer_take copies a memory writer's bytes into an array, allocated by `a`.
 fn writer_take(s &io.Writer, a mem.Allocator) []u8 {
 	n :: int(s.size())
 	out := []u8{len: n, @allocator: a}

@@ -5,7 +5,6 @@ $load './lexer_test_helpers.w'
 
 c_arena_cap :: u64(16 * 1024 * 1024)
 
-// comments returns the comment tokens of `source`.
 fn comments(source string, a mem.Allocator) []token.Token {
 	res := []token.Token{@allocator: a}
 	for _, tok in lex(source, a) {

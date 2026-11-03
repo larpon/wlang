@@ -63,7 +63,6 @@ fn same(a []u8, b []u8) bool {
 	return true
 }
 
-// check unpacks archive and compare against what went into it...
 fn check(archive []u8, m lha.Method, al mem.Allocator) ! {
 	r :: lha.new_bytes_reader(archive, allocator: al)!
 	assert r.len() == 3

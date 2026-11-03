@@ -8,17 +8,14 @@ $c libc {
 // c_malloc / c_calloc / c_realloc / c_free are the libc allocation functions the default allocator uses.
 // TODO: figure out all this memory/allocator mess
 
-// c_malloc is the raw libc `malloc`.
 fn c_malloc(size usize) &void $foreign libc 'malloc'
 
 // c_calloc is the raw libc `calloc` (allocates `num * size` zero-initialized bytes).
 // C signature: `void *calloc(size_t num, size_t size);`
 fn c_calloc(num usize, size usize) &void $foreign libc 'calloc'
 
-// c_realloc is the raw libc `realloc`.
 fn c_realloc(ptr &void, size usize) &void $foreign libc 'realloc'
 
-// c_free is the raw libc `free`.
 fn c_free(ptr &void) $foreign libc 'free'
 
 // malloc allocates `size` (uninitialized) bytes.
@@ -132,7 +129,6 @@ $if @d.trace_allocators {
 	}
 }
 
-// __default_allocator_proc is `AllocatorFn` for the default allocator callback.
 fn __default_allocator_proc(user_data &void, mode AllocatorMode, size u64, ptr &void) &void {
 	return match mode {
 		.alloc {

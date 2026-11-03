@@ -121,7 +121,6 @@ pub fn (q &Query.<$T>) offset(n int) &Query.<$T> {
 	return q
 }
 
-// cols_csv returns the mapped columns of `T` as a comma separated list.
 fn (q &Query.<$T>) cols_csv(alloc mem.Allocator) string {
 	b := strings.new_builder(64, alloc)
 	first := true
@@ -147,7 +146,6 @@ fn (q &Query.<$T>) cols_csv(alloc mem.Allocator) string {
 	return out
 }
 
-// build_select returns the SQL `SELECT` statement for the current chain state.
 fn (q &Query.<$T>) build_select(sel string, alloc mem.Allocator) string {
 	b := strings.new_builder(128, alloc)
 	b.write_string('SELECT ')

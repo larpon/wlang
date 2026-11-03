@@ -46,8 +46,6 @@ fn interpret_code(source string) {
 	res.shutdown()
 }
 
-// test_ffi_libc_malloc_allocates_and_free_releases_virtual_memory checks that `mem.malloc` on the VM
-// increases the process virtual memory and `mem.free` returns it to the OS.
 fn test_ffi_libc_malloc_allocates_and_free_releases_virtual_memory() {
 	// 256MB is above glibc's MMAP_THRESHOLD (~128KB), so malloc uses mmap().
 	alloc_size :: 256 * 1024 * 1024

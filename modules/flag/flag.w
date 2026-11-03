@@ -186,7 +186,6 @@ pub struct FlagMapper.<$T> {
 	allocator   mem.Allocator
 }
 
-// contains_int returns `true` if `a` holds `v`.
 fn contains_int(a []int, v int) bool {
 	for x in a {
 		if x == v {
@@ -196,7 +195,6 @@ fn contains_int(a []int, v int) bool {
 	return false
 }
 
-// attrs_value returns the value of the attribute `name`, if present.
 fn attrs_value(attrs []Attr, name string) ?string {
 	for attr in attrs {
 		if attr.name == name {
@@ -206,7 +204,6 @@ fn attrs_value(attrs []Attr, name string) ?string {
 	return none
 }
 
-// next_arg returns the argument that follows the flag in `flag_ctx`, or an error if `input` has none.
 fn next_arg(flag_ctx FlagContext, input []string) !string {
 	if flag_ctx.pos + 1 >= input.len {
 		return error('flag `${flag_ctx.raw}` needs an argument'@error)
@@ -214,7 +211,6 @@ fn next_arg(flag_ctx FlagContext, input []string) !string {
 	return flag_ctx.next
 }
 
-// int_fits returns `true` if the integer in `s` is in range of the W integer type `type_name`.
 fn int_fits(s string, type_name string) bool {
 	v := s.i64()
 	return match type_name {
@@ -231,7 +227,6 @@ fn int_fits(s string, type_name string) bool {
 	// `i64` fits any integer literal W can parse
 }
 
-// check_int checks that `raw`, from the flag `flag_raw`, is an integer that fits `field`'s type.
 fn check_int(raw string, type_name string, flag_raw string, struct_name string, field_name string) ! {
 	if !raw.is_int() {
 		return error('can not assign non-integer value `${raw}` from flag `${flag_raw}` to `${struct_name}.${field_name}`'@error)
@@ -329,7 +324,6 @@ pub fn (fm &FlagMapper.<$T>) no_matches() []string {
 	return non_matching
 }
 
-// field_flag returns the identified flag mapped to the field `field_name`, if any.
 fn (fm &FlagMapper.<$T>) field_flag(field_name string) ?FlagData {
 	for f in fm.field_flags {
 		if f.field_name == field_name {
@@ -339,7 +333,6 @@ fn (fm &FlagMapper.<$T>) field_flag(field_name string) ?FlagData {
 	return none
 }
 
-// has_field_flag returns `true` if the field `field_name` already has an identified flag.
 fn (fm &FlagMapper.<$T>) has_field_flag(field_name string) bool {
 	for f in fm.field_flags {
 		if f.field_name == field_name {
@@ -360,7 +353,6 @@ fn (fm &FlagMapper.<$T>) set_field_flag(fd FlagData) {
 	fm.field_flags << fd
 }
 
-// query_flag_with_name returns the identified flag with (user) `name`, if any.
 fn (fm &FlagMapper.<$T>) query_flag_with_name(name string) ?FlagData {
 	for f in fm.field_flags {
 		if f.name == name {
@@ -370,7 +362,6 @@ fn (fm &FlagMapper.<$T>) query_flag_with_name(name string) ?FlagData {
 	return none
 }
 
-// get_struct_info returns the reflection data of the struct `T` (name, attributes and fields).
 fn (fm &FlagMapper.<$T>) get_struct_info() !StructInfo {
 	alloc :: fm.allocator
 	struct_fields := []StructField{@allocator: alloc}
@@ -827,7 +818,6 @@ pub fn (fm &FlagMapper.<$T>) to_doc(dc DocConfig) !string {
 	return docs.join('\n', alloc)
 }
 
-// longest_line_width returns the width in bytes of the longest `\n` separated line in `s`.
 fn longest_line_width(s string) int {
 	longest := 0
 	cur := 0
@@ -1097,8 +1087,6 @@ pub fn (fm &FlagMapper.<$T>) to_struct(defaults T) !T {
 	return result
 }
 
-// map_w returns `true` if the W style flag in `flag_ctx` can be mapped to `field`.
-// map_w adds data of the match in the internal structures for further processing if applicable
 fn (fm &FlagMapper.<$T>) map_w(flag_ctx FlagContext, field StructField) !bool {
 	flag_raw := flag_ctx.raw
 	flag_name := flag_ctx.name
@@ -1154,8 +1142,6 @@ fn (fm &FlagMapper.<$T>) map_w(flag_ctx FlagContext, field StructField) !bool {
 	return false
 }
 
-// map_v_flag_parser_short returns `true` if the V `flag.FlagParser` short (-) flag in `flag_ctx` can be mapped to `field`.
-// map_v_flag_parser_short adds data of the match in the internal structures for further processing if applicable
 fn (fm &FlagMapper.<$T>) map_v_flag_parser_short(flag_ctx FlagContext, field StructField) !bool {
 	flag_raw := flag_ctx.raw
 	flag_name := flag_ctx.name
@@ -1214,8 +1200,6 @@ fn (fm &FlagMapper.<$T>) map_v_flag_parser_short(flag_ctx FlagContext, field Str
 	return false
 }
 
-// map_v_flag_parser_long returns `true` if the V `flag.FlagParser` long (--) style flag in `flag_ctx` can be mapped to `field`.
-// map_v_flag_parser_long adds data of the match in the internal structures for further processing if applicable
 fn (fm &FlagMapper.<$T>) map_v_flag_parser_long(flag_ctx FlagContext, field StructField) !bool {
 	flag_raw := flag_ctx.raw
 	flag_name := flag_ctx.name
@@ -1270,8 +1254,6 @@ fn (fm &FlagMapper.<$T>) map_v_flag_parser_long(flag_ctx FlagContext, field Stru
 	return false
 }
 
-// map_go_flag_short returns `true` if the GO short style flag in `flag_ctx` can be mapped to `field`.
-// map_go_flag_short adds data of the match in the internal structures for further processing if applicable
 fn (fm &FlagMapper.<$T>) map_go_flag_short(flag_ctx FlagContext, field StructField) !bool {
 	flag_raw := flag_ctx.raw
 	flag_name := flag_ctx.name
@@ -1327,8 +1309,6 @@ fn (fm &FlagMapper.<$T>) map_go_flag_short(flag_ctx FlagContext, field StructFie
 	return false
 }
 
-// map_go_flag_long returns `true` if the GO long style flag in `flag_ctx` can be mapped to `field`.
-// map_go_flag_long adds data of the match in the internal structures for further processing if applicable
 fn (fm &FlagMapper.<$T>) map_go_flag_long(flag_ctx FlagContext, field StructField) !bool {
 	flag_raw := flag_ctx.raw
 	flag_name := flag_ctx.name
@@ -1388,8 +1368,6 @@ fn (fm &FlagMapper.<$T>) map_go_flag_long(flag_ctx FlagContext, field StructFiel
 	return false
 }
 
-// map_gnu_long returns `true` if the GNU (long) style flag in `flag_ctx` can be mapped to `field`.
-// map_gnu_long adds data of the match in the internal structures for further processing if applicable
 fn (fm &FlagMapper.<$T>) map_gnu_long(flag_ctx FlagContext, field StructField) !bool {
 	flag_raw := flag_ctx.raw
 	flag_name := flag_ctx.name
@@ -1711,8 +1689,6 @@ fn (fm &FlagMapper.<$T>) map_posix_short(flag_ctx FlagContext, field StructField
 	return false
 }
 
-// map_cmd_exe returns `true` if the CMD.EXE style flag in `flag_ctx` can be mapped to `field`.
-// map_cmd_exe adds data of the match in the internal structures for further processing if applicable
 fn (fm &FlagMapper.<$T>) map_cmd_exe(flag_ctx FlagContext, field StructField) !bool {
 	flag_raw := flag_ctx.raw
 	flag_name := flag_ctx.name

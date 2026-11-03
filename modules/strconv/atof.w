@@ -18,7 +18,6 @@ struct U96 {
 	b0 u32
 }
 
-// lsr96 returns `s` shifted right one bit.
 fn lsr96(s U96) U96 {
 	return U96{
 		b2: s.b2 >> 1
@@ -27,7 +26,6 @@ fn lsr96(s U96) U96 {
 	}
 }
 
-// lsl96 returns `s` shifted left one bit.
 fn lsl96(s U96) U96 {
 	return U96{
 		b2: (s.b2 << 1) | ((s.b1 & (u32(1) << 31)) >> 31)
@@ -36,7 +34,6 @@ fn lsl96(s U96) U96 {
 	}
 }
 
-// add96 returns the 96 bit sum of `s` and `d`.
 fn add96(s U96, d U96) U96 {
 	w0 := u64(s.b0) + u64(d.b0)
 	w1 := (w0 >> u64(32)) + u64(s.b1) + u64(d.b1)
@@ -69,7 +66,6 @@ struct ParserRes {
 	pn    PrepNumber
 }
 
-// parser parses `s` into a number.
 fn parser(s string) ParserRes {
 	digx := 0
 	result := ParserState.ok

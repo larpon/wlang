@@ -153,7 +153,6 @@ pub fn (l &Lexer) lex() token.Token {
 	return tok
 }
 
-// lex_token lexes the next token.
 fn (l &Lexer) lex_token() token.Token {
 	if l.pending_c_block {
 		l.pending_c_block = false

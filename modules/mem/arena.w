@@ -75,7 +75,6 @@ fn __arena_copy(np &void, ptr &void, old_size u64, size u64) {
 	memcpy(np, ptr, isize(n))
 }
 
-// __arena_resize resizes the arena `ar`.
 fn __arena_resize(ar &Arena, ptr &void, size u64, lazy bool) &void {
 	aligned := __align_up(size, c_arena_alignment)
 	if aligned == 0 {
@@ -424,7 +423,6 @@ $if @backend.c {
 	}
 }
 
-// __free_lazy_arena releases the lazy arena behind `a`.
 fn __free_lazy_arena(a Allocator) {
 	if a.on_alloc != __lazy_arena_proc {
 		return

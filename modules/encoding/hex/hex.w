@@ -69,7 +69,6 @@ pub fn encode(bytes []u8, a mem.Allocator) string {
 	}
 }
 
-// __char2nibble converts an ASCII hex character to its hex value.
 fn __char2nibble(b u8) !u8 {
 	if b >= u8(`0`) && b <= u8(`9`) {
 		return b - u8(`0`)

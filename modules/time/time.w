@@ -51,7 +51,6 @@ $if @os.windows {
 // c_filetime_unix_epoch is the 1970-01-01 UTC unix epoch in 100 nanosecond `FILETIME` intervals since 1601-01-01.
 c_filetime_unix_epoch :: u64(116444736000000000)
 
-// __clock_gettime fills `ts` with the time of the clock `clk` (C's `clock_gettime`).
 fn __clock_gettime(clk int, ts &timespec) {
 	$if @os.windows {
 		if clk == c_clock_monotonic {
@@ -82,7 +81,6 @@ fn c_errno_bsd() &int $foreign libc '__error'
 
 fn c_errno_windows() &int $foreign libc '_errno'
 
-// errno returns the calling thread's C `errno`.
 fn errno() int {
 	$if @os.macos || @os.freebsd || @os.openbsd {
 		return c_errno_bsd()[0]

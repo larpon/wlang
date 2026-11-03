@@ -234,7 +234,6 @@ fn mut_assign(s &string, value string, a mem.Allocator) {
 	*s = value.clone(alloc)
 }
 
-// __free_str frees `s`'s buffer if it has one.
 fn __free_str(s string, a mem.Allocator) {
 	if s.len > 0 {
 		alloc :: __pick_allocator(a, context.@allocator)

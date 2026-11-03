@@ -209,7 +209,6 @@ pub fn (a &Ast) stmt_stmts(id StmtId, al mem.Allocator) []StmtId {
 	return drop_nothing_stmts(ids)
 }
 
-// drop_nothing_stmts removes the `c_nothing` entries of `ids`.
 fn drop_nothing_stmts(ids []StmtId) []StmtId {
 	kept := 0
 	for i := 0; i < ids.len; i++ {
@@ -224,7 +223,6 @@ fn drop_nothing_stmts(ids []StmtId) []StmtId {
 	return ids
 }
 
-// drop_nothing removes the `c_nothing` entries of `ids`.
 fn drop_nothing(ids []ExprId) []ExprId {
 	kept := 0
 	for i := 0; i < ids.len; i++ {

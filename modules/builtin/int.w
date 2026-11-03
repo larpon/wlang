@@ -26,7 +26,6 @@ fn __u64_to_str(n u64, a mem.Allocator) string {
 	return string{str: buf, len: u32(slen)}
 }
 
-// __i64_to_str builds the decimal `string` of the signed `n`, prepending `-` for negatives.
 fn __i64_to_str(n i64, a mem.Allocator) string {
 	alloc :: __pick_allocator(a, context.@allocator)
 	max :: 21 // 20 digits + sign
@@ -71,7 +70,6 @@ fn __u64_to_hex(nn u64, len int, a mem.Allocator) string {
 	return string{str: buf, len: u32(len)}
 }
 
-// __u64_to_hex_no_leading_zeros builds a hexadecimal `string` of `nn` without leading zeros (port of V's helper).
 fn __u64_to_hex_no_leading_zeros(nn u64, len int, a mem.Allocator) string {
 	alloc :: __pick_allocator(a, context.@allocator)
 	buf := alloc.alloc(u64(len + 1)) // &u8

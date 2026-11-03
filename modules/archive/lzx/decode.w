@@ -250,7 +250,6 @@ fn (d &Decoder) refill() ! {
 	return
 }
 
-// drop drops `n` bits.
 fn (d &Decoder) drop(n int) ! {
 	d.control = d.control >> u32(n)
 	d.shift = d.shift - n
@@ -260,7 +259,6 @@ fn (d &Decoder) drop(n int) ! {
 	return
 }
 
-// drop_one drops one bit
 fn (d &Decoder) drop_one() ! {
 	if d.shift == 0 {
 		d.shift = 15
@@ -288,7 +286,6 @@ fn (d &Decoder) bits(n int) !int {
 	return v
 }
 
-// make_table builds a decoding table from `n` code lengths.
 fn make_table(n int, bits int, lengths &u8, table &u16, table_size int) ! {
 	mask := 1 << bits
 	table_mask :: mask
@@ -380,7 +377,6 @@ fn make_table(n int, bits int, lengths &u8, table &u16, table_size int) ! {
 	return
 }
 
-// read_length_symbol reads one symbol of the code that codes the literal lengths.
 fn (d &Decoder) read_length_symbol() !int {
 	sym := int(d.length_table[d.peek(c_length_bits)])
 	if sym >= c_num_lengths {
@@ -401,7 +397,6 @@ fn (d &Decoder) read_length_symbol() !int {
 	return sym
 }
 
-// read_block_header reads method, code tables and length of next block.
 fn (d &Decoder) read_block_header() ! {
 	if d.shift < 0 {
 		d.refill()!
@@ -479,7 +474,6 @@ fn (d &Decoder) read_block_header() ! {
 	return
 }
 
-// read_literal_symbol reads one literal or match symbol.
 fn (d &Decoder) read_literal_symbol() !int {
 	sym := int(d.literal_table[d.peek(c_literal_bits)])
 	if sym >= c_num_literals {

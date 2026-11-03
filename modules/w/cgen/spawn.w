@@ -203,7 +203,6 @@ fn (g &Gen) spawn_callee_key(e &ast.Expr) string {
 	return ''
 }
 
-// spawn_arg returns the C value of argument `i` as the thread's argument struct holds it.
 fn (g &Gen) spawn_arg(target SpawnTarget, i int, arg ast.ExprId) string {
 	t := target.param_wtypes[i]
 	if t == types.c_tid_nothing {

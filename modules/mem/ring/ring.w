@@ -140,7 +140,6 @@ fn __ring_resize(r &Ring, ptr &void, size u64) &void {
 	return __ring_alloc(r, size)
 }
 
-// __ring_proc is the `AllocatorFn` of a `Ring`.
 fn __ring_proc(user_data &void, mode mem.AllocatorMode, size u64, ptr &void) &void {
 	r :: &Ring(user_data)
 	return match mode {

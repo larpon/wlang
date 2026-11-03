@@ -11,7 +11,6 @@ struct Config {
 	version_str string @[long: version]
 }
 
-// tail_of returns `a` without its first element.
 fn tail_of(a []string) []string {
 	out := []string{cap: a.len - 1}
 	for i := 1; i < a.len; i++ {

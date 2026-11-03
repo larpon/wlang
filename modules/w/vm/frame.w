@@ -50,7 +50,6 @@ fn (f &Frame) read_u32() u32 {
 	return b
 }
 
-// read_type_id reads a runtime type id operand.
 fn (f &Frame) read_type_id() u16 {
 	return f.read_short()
 }

@@ -6,7 +6,6 @@ $import w.lexer
 $import w.parser
 $import w.types
 
-// scope_string returns the scope string of the program parsed from `source`.
 fn scope_string(source string, a mem.Allocator) string {
 	l := lexer.make(buffer: source.bytes(a), input_id: 0, allocator: a)
 	toks := l.lex_all()

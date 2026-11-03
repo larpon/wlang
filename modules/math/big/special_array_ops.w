@@ -24,7 +24,6 @@ fn (i &Integer) shrink_tail_zeros() {
 	i.digits.len = alen
 }
 
-// debug_u64_str output a `[]u64`
 fn debug_u64_str(a []u64) string {
 	sb := strings.new_builder(30)
 	sb.write_string('[')

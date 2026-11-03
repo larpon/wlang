@@ -116,8 +116,6 @@ iota_round_constants :: [
 	0x8000000080008008,
 ]
 
-// kaccak_p_1600_24 performs 24 rounnds on a 1600 bit state.
-//
 fn (s &State) kaccak_p_1600_24() {
 	b := [5][5]Lane{}
 	for round_index in 0..24 {

@@ -514,7 +514,6 @@ pub fn (a &Ast) merge(other &Ast) []StmtId {
 	return body
 }
 
-// copy_expr_arr deep-copies each ExprId in `ids` into fresh nodes.
 fn (a &Ast) copy_expr_arr_from(src &Ast, ids []ExprId) []ExprId {
 	out := []ExprId{cap: ids.len, @allocator: a.allocator}
 	for _, id in ids {
@@ -523,7 +522,6 @@ fn (a &Ast) copy_expr_arr_from(src &Ast, ids []ExprId) []ExprId {
 	return out
 }
 
-// copy_stmt_arr deep-copies each StmtId in `ids` into fresh nodes.
 fn (a &Ast) copy_stmt_arr_from(src &Ast, ids []StmtId) []StmtId {
 	out := []StmtId{cap: ids.len, @allocator: a.allocator}
 	for _, id in ids {
@@ -532,7 +530,6 @@ fn (a &Ast) copy_stmt_arr_from(src &Ast, ids []StmtId) []StmtId {
 	return out
 }
 
-// copy_kvs deep-copies key/value pairs.
 fn (a &Ast) copy_kvs_from(src &Ast, kvs []KeyValue) []KeyValue {
 	out := []KeyValue{cap: kvs.len, @allocator: a.allocator}
 	for _, kv in kvs {
@@ -544,7 +541,6 @@ fn (a &Ast) copy_kvs_from(src &Ast, kvs []KeyValue) []KeyValue {
 	return out
 }
 
-// copy_elseifs deep-copies match/if else-if arms (cond + body + prelude).
 fn (a &Ast) copy_elseifs_from(src &Ast, arms []ElseIf) []ElseIf {
 	out := []ElseIf{cap: arms.len, @allocator: a.allocator}
 	for _, el in arms {

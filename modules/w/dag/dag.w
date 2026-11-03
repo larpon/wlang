@@ -114,7 +114,6 @@ pub fn (s &Solver) resolve(config ResolveConfig) ![]string {
 	return s.resolved
 }
 
-// visit visits each node in the graph recursively.
 fn (s &Solver) visit(node string, allow_cyclic bool) ! {
 	st := s.state[node]
 	if st == u8(2) {

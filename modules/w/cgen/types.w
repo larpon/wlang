@@ -6,7 +6,6 @@ $import w
 $import w.ast
 $import w.types
 
-// resolve_type resolves `Deferred`/`TRef` placeholders to their concrete type via facts.
 fn (g &Gen) resolve_type(t types.TypeId) types.TypeId {
 	rec := g.types_reg.rec_ref(t)
 	match rec.kind {
@@ -148,12 +147,10 @@ fn (g &Gen) collect_clashing_type_names() {
 	g.set_ai(saved_ai_8)
 }
 
-// alias_key returns the `clash_c_names` key of an `alias`.
 fn (g &Gen) alias_key(ident string, target types.TypeId) string {
 	return '${ident}#alias:${g.types_reg.ident(g.resolve_type(target))}'@(g.allocator)
 }
 
-// alias_c_name returns the C typedef name of an `alias`.
 fn (g &Gen) alias_c_name(ident string, target types.TypeId) string {
 	if !g.clashing_type_names[ident] {
 		return g.mangled_type(ident)
@@ -190,7 +187,6 @@ fn (g &Gen) clash_safe_c_name(ident string, t types.TypeId) string {
 	return name
 }
 
-// enum_c_name returns the C name of the enum `ident` declared in `scope_id`.
 fn (g &Gen) enum_c_name(ident string, scope_id string) string {
 	al := g.allocator
 	if !g.clashing_type_names[ident] {
@@ -208,7 +204,6 @@ fn (g &Gen) enum_c_name(ident string, scope_id string) string {
 	return name
 }
 
-// enum_decl_in returns the enum `ident` declared in `scope_id`.
 fn (g &Gen) enum_decl_in(ident string, scope_id string) ?&ast.EnumDeclData {
 	saved_ai_9 := g.ai
 	defer {
@@ -761,7 +756,6 @@ fn (g &Gen) ensure_type_emitted(t_in types.TypeId) {
 	}
 }
 
-// add_type_decl adds type declaration `at` of `ident` in `scope_id` to `decls`.
 fn (g &Gen) add_type_decl(decls #[string]TypeDeclAt, ident string, scope_id string, at TypeDeclAt) {
 	if ident !in decls {
 		decls[ident] = at
@@ -772,7 +766,6 @@ fn (g &Gen) add_type_decl(decls #[string]TypeDeclAt, ident string, scope_id stri
 	}
 }
 
-// find_type_decl returns the declaration of `ident` in `scope_id` in `decls`, or `none`.
 fn (g &Gen) find_type_decl(decls #[string]TypeDeclAt, ident string, scope_id string) ?TypeDeclAt {
 	if scope_id != '' {
 		scoped_key := '${ident}|${scope_id}'@temp
@@ -786,7 +779,6 @@ fn (g &Gen) find_type_decl(decls #[string]TypeDeclAt, ident string, scope_id str
 	return none
 }
 
-// emit_type_by_ident emits the struct/union `ident` declared in `scope_id`.
 fn (g &Gen) emit_type_by_ident(ident string, scope_id string) {
 	at := g.find_type_decl(g.struct_decls, ident, scope_id) or { return }
 	saved := g.ai
@@ -795,7 +787,6 @@ fn (g &Gen) emit_type_by_ident(ident string, scope_id string) {
 	g.set_ai(saved)
 }
 
-// emit_enum_by_ident emits the enum `ident` declared in `scope_id`, see `emit_type_by_ident`.
 fn (g &Gen) emit_enum_by_ident(ident string, scope_id string) {
 	at := g.find_type_decl(g.enum_decls, ident, scope_id) or { return }
 	saved := g.ai

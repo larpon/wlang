@@ -7,7 +7,6 @@ $import hash.crc
 $import os
 $import archive.member
 
-// data_offset returns where `e`'s compressed bytes start.
 fn (r &Reader) data_offset(e Entry) !u64 {
 	hdr := &u8(r.allocator.alloc(u64(c_local_header_size)))
 	if hdr == nil {
@@ -49,7 +48,6 @@ fn (r &Reader) inflater(dst &io.Writer) !&Inflater {
 	return r.inf
 }
 
-// copy_stored copies `n` raw bytes from `at` to `dst`.
 fn (r &Reader) copy_stored(at u64, n u64, dst &io.Writer, e Entry, index int) !u32 {
 	chunk :: r.opts.chunk()
 	buf := &u8(r.allocator.alloc(u64(chunk)))

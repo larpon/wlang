@@ -54,7 +54,6 @@ fn c_errno_bsd() &int $foreign libc '__error'
 
 fn c_errno_windows() &int $foreign libc '_errno'
 
-// errno returns the calling thread's C `errno`.
 fn errno() int {
 	$if @os.macos || @os.freebsd || @os.openbsd {
 		return c_errno_bsd()[0]

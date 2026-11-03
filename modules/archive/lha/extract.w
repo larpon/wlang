@@ -15,7 +15,6 @@ fn (r &Reader) decoder(dst &io.Writer) !&Decoder {
 	return r.dec
 }
 
-// copy_stored copies `n` raw bytes from `at` to `dst`.
 fn (r &Reader) copy_stored(at u64, n u64, dst &io.Writer, e Entry, index int) !u16 {
 	chunk :: r.opts.chunk()
 	buf := &u8(r.allocator.alloc(u64(chunk)))

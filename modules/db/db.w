@@ -209,7 +209,6 @@ pub fn (c &Conn) close() {
 	c.h = nil
 }
 
-// bind_params binds `params` to the prepared `stmt`.
 fn (c &Conn) bind_params(stmt &void, params []Value, alloc mem.Allocator) ! {
 	i := 0
 	for i < params.len {
@@ -312,7 +311,6 @@ pub fn (c &Conn) query(sql string, cfg Args) !Rows {
 	}
 }
 
-// read_column returns column `col` of the current row of `stmt` as a `Value`.
 fn (c &Conn) read_column(stmt &void, col int, alloc mem.Allocator) Value {
 	t :: sqlite.column_type(stmt, col)
 	if t == sqlite.c_type_integer {

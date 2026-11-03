@@ -119,7 +119,6 @@ fn (la &Allocator) alloc_block(size u64) &void {
 	return la.link(b, size)
 }
 
-// allocator_proc is the `mem.AllocatorFn` of `Allocator.allocator`.
 fn allocator_proc(user_data &void, mode mem.AllocatorMode, size u64, ptr &void) &void {
 	la := &Allocator(user_data)
 	if mode == mem.AllocatorMode.alloc {

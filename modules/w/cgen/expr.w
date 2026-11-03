@@ -68,7 +68,6 @@ fn (g &Gen) gen_expr(id ast.ExprId) string {
 	}
 }
 
-// gen_cast emits a cast.
 fn (g &Gen) gen_cast(e &ast.Expr) string {
 	ct := g.c_type(e.data.group.tid)
 	inner := g.a.expr(e.data.group.left)
@@ -82,7 +81,6 @@ fn (g &Gen) gen_cast(e &ast.Expr) string {
 	return '(${ct})(${g.gen_expr(e.data.group.left)})'@(g.allocator)
 }
 
-// gen_assign_expr emits an assignment.
 fn (g &Gen) gen_assign_expr(e &ast.Expr) string {
 	left := g.a.expr(e.data.infix.left)
 	if left.kind == .ident && left.data.ident.value == w.c_ignore_ident {
@@ -248,7 +246,6 @@ fn (g &Gen) gen_logical_chain(e &ast.Expr) string {
 	return result
 }
 
-// gen_logical_operand returns `left && right` / `left || right` of `e`.
 fn (g &Gen) gen_logical_operand(left string, node ast.Expr) string {
 	al := g.allocator
 	op := c_binop(node.data.infix.operator.lexeme)
@@ -394,7 +391,6 @@ fn (g &Gen) amp_depth(e &ast.Expr) AmpDepthRetRes {
 	}
 }
 
-// is_from_context returns `true` if `id` belongs to `context`.
 fn (g &Gen) is_from_context(id ast.ExprId) bool {
 	e := g.a.expr(id)
 	match e.kind {
@@ -558,7 +554,6 @@ fn (g &Gen) module_enum_field(e &ast.Expr) ?string {
 	return none
 }
 
-// enum_c_type_name returns the C enum type name for `ident`, as seen from `scope_id`.
 fn (g &Gen) enum_c_type_name(ident string, scope_id string) ?string {
 	al := g.allocator
 	ts := g.types_reg
@@ -793,7 +788,6 @@ fn (g &Gen) gen_if_expr(id ast.ExprId, e &ast.Expr) string {
 	return sb.clone(al)
 }
 
-// expr_has_or_unwrap returns `true` if `id`'s subtree unwraps a result/option.
 fn (g &Gen) expr_has_or_unwrap(id ast.ExprId) bool {
 	if id == ast.c_nothing {
 		return false
@@ -1053,7 +1047,6 @@ fn (g &Gen) coerce_arg(arg ast.ExprId, ptype types.TypeId) string {
 	return s
 }
 
-// is_addressable_arg returns `true` if (C expression of) `arg` can be referenced (have its address taken)
 fn (g &Gen) is_addressable_arg(arg ast.ExprId) bool {
 	ts := g.types_reg
 	e := g.a.expr(arg)

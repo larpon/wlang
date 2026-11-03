@@ -138,7 +138,6 @@ fn name_len(p &u8, n int) int {
 	return len
 }
 
-// set_name copies `n` bytes at `p` into the base name being built.
 fn (r &Reader) set_name(p &u8, n int) {
 	len :: name_len(p, n)
 	if len > 0 {
@@ -147,7 +146,6 @@ fn (r &Reader) set_name(p &u8, n int) {
 	r.namelen = len
 }
 
-// set_dir copies `n` bytes at `p` into the directory part being built.
 fn (r &Reader) set_dir(p &u8, n int) {
 	len :: name_len(p, n)
 	if len > 0 {
@@ -156,7 +154,6 @@ fn (r &Reader) set_dir(p &u8, n int) {
 	r.dirlen = len
 }
 
-// apply_ext applies extended header of `typ` with `n` bytes at `p` into `e`.
 fn (r &Reader) apply_ext(typ u8, p &u8, n int, e &Entry) {
 	if typ == c_ext_common {
 		if n >= 2 {
@@ -265,7 +262,6 @@ fn (r &Reader) finish_entry(e &Entry) {
 	}
 }
 
-// read_headers reads every (member) header from the start of the archive to the end.
 fn (r &Reader) read_headers() ! {
 	total :: r.src.size()
 	at := u64(0)

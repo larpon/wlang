@@ -106,7 +106,6 @@ pub fn time_from_unix(secs i64) u16 {
 	return make_time(int(rem / i64(3600)), int((rem / i64(60)) % i64(60)), int(rem % i64(60)))
 }
 
-// clamp_int returns `v` clamped between `lo .. hi`.
 fn clamp_int(v int, lo int, hi int) int {
 	if v < lo {
 		return lo

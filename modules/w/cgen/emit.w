@@ -266,7 +266,6 @@ fn (g &Gen) passes_by_ref(t types.TypeId) bool {
 	return !ts.is_ref(rt) && (base.kind == .map_type || base.kind == .array)
 }
 
-// promote_ref_param_type returns `t` as a reference if `t` is a value `array`/`map`.
 fn (g &Gen) promote_ref_param_type(t types.TypeId) types.TypeId {
 	if g.passes_by_ref(t) {
 		return g.types_reg.ref_up(g.resolve_type(t))
@@ -297,7 +296,6 @@ fn (g &Gen) resolve_fn_key(ident string, scope_id string) ?string {
 	return none
 }
 
-// global_c_name returns the C name of the global `ident` seen from `scope_id`.
 fn (g &Gen) global_c_name(ident string, scope_id_in string) ?string {
 	if ident !in g.global_idents || ident in g.local_types {
 		return none
@@ -545,7 +543,6 @@ fn (g &Gen) emit_fn(fe ast.Expr) {
 	g.fns.writeln('}')
 }
 
-// c_callback returns the fn `key` as a `ptr_type` C callback.
 fn (g &Gen) c_callback(key string, ptr_type string) string {
 	al := g.allocator
 	fe := g.find_fn_data(key) or { panic('(${@code.file}:${@code.line}) unknown fn "${key}"') }
@@ -884,7 +881,6 @@ fn (g &Gen) is_call_to_no_return(id ast.ExprId) bool {
 	return false
 }
 
-// gen_if_unwrap emits `if x := opt() { body } else { else }`.
 fn (g &Gen) gen_if_unwrap(b &strings.Builder, e &ast.Expr, assign_to string) {
 	ts := g.types_reg
 	cond := g.a.expr(e.data.if.cond)

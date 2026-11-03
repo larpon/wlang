@@ -259,7 +259,6 @@ pub fn read_line(prompt string, a mem.Allocator) !string {
 	return s
 }
 
-// analyse returns an `Action` based on the type of input byte given in `c`.
 fn (r &Readline) analyse(c int) Action {
 	if c > 255 {
 		return Action.insert_character
@@ -315,7 +314,6 @@ fn (r &Readline) analyse(c int) Action {
 	return Action.nothing
 }
 
-// analyse_control returns an `Action` based on the type of input read by `read_char`.
 fn (r &Readline) analyse_control() Action {
 	c := r.read_char() or { panic('Control sequence incomplete') }
 	if u8(c) == `[` {
@@ -383,7 +381,6 @@ fn (r &Readline) analyse_extended_control_no_eat(last_c u8) Action {
 	return .nothing
 }
 
-// execute executes the corresponding methods on `Readline` based on `a Action` and `c int` arguments.
 fn (r &Readline) execute(a Action, c int) bool {
 	match a {
 		.eof { return r.eof() }
@@ -410,7 +407,6 @@ fn (r &Readline) execute(a Action, c int) bool {
 	return false
 }
 
-// get_screen_columns returns the number of columns (`width`) in the terminal.
 fn get_screen_columns() int {
 	$if @os.windows {
 		return 80
@@ -421,7 +417,6 @@ fn get_screen_columns() int {
 	}
 }
 
-// shift_cursor warps the cursor to `xpos` with `yoffset`.
 fn shift_cursor(xpos int, yoffset int) {
 	if yoffset != 0 {
 		if yoffset > 0 {
@@ -434,7 +429,6 @@ fn shift_cursor(xpos int, yoffset int) {
 	print('\x1b[${xpos + 1}G'@temp)
 }
 
-// calculate_screen_position returns a position `[x, y]int` based on various terminal attributes.
 fn calculate_screen_position(x_in int, y_in int, screen_columns int, char_count int, inp [2]int) [2]int {
 	out := inp
 	x := x_in
@@ -461,7 +455,6 @@ fn calculate_screen_position(x_in int, y_in int, screen_columns int, char_count 
 	return out
 }
 
-// get_prompt_offset computes the length of the `prompt` `string` argument.
 fn get_prompt_offset(prompt string) int {
 	len := 0
 	for i := 0; i < int(prompt.len); i++ {
@@ -476,7 +469,6 @@ fn get_prompt_offset(prompt string) int {
 	return int(prompt.len) - len
 }
 
-// refresh_line redraws the current line, including the prompt.
 fn (r &Readline) refresh_line() {
 	al := r.allocator
 	end_of_input := [2]int{}
@@ -521,7 +513,6 @@ fn (r &Readline) eof() bool {
 	return true
 }
 
-// insert_character inserts the character `c` at current cursor position.
 fn (r &Readline) insert_character(c int) {
 	if !r.overwrite || r.cursor == r.current.len {
 		r.current.insert(r.cursor, rune(c))
@@ -535,7 +526,6 @@ fn (r &Readline) insert_character(c int) {
 	}
 }
 
-// Removes the character behind cursor.
 fn (r &Readline) delete_character() {
 	if r.cursor <= 0 {
 		return
@@ -597,7 +587,6 @@ fn (r &Readline) suppr_character() {
 	r.refresh_line()
 }
 
-// commit_line adds a line break and then stops the main loop.
 fn (r &Readline) commit_line() bool {
 	r.previous_lines.insert(1, r.current)
 	r.current << `\n`
@@ -609,7 +598,6 @@ fn (r &Readline) commit_line() bool {
 	return true
 }
 
-// move_cursor_left moves the cursor relative one cell to the left.
 fn (r &Readline) move_cursor_left() {
 	if r.cursor > 0 {
 		r.cursor--
@@ -617,7 +605,6 @@ fn (r &Readline) move_cursor_left() {
 	}
 }
 
-// move_cursor_right moves the cursor relative one cell to the right.
 fn (r &Readline) move_cursor_right() {
 	if r.cursor < r.current.len {
 		r.cursor++
@@ -625,19 +612,16 @@ fn (r &Readline) move_cursor_right() {
 	}
 }
 
-// move_cursor_start moves the cursor to the beginning of the current line.
 fn (r &Readline) move_cursor_start() {
 	r.cursor = 0
 	r.refresh_line()
 }
 
-// move_cursor_end moves the cursor to the end of the current line.
 fn (r &Readline) move_cursor_end() {
 	r.cursor = r.current.len
 	r.refresh_line()
 }
 
-// is_break_character returns true if the character is considered as a word-breaking character.
 fn (r &Readline) is_break_character(c rune) bool {
 	break_characters := ' \t\v\f\a\b\r\n`~!@#$%^&*()-=+[{]}\\|;:\'",<.>/?'
 	for i := 0; i < int(break_characters.len); i++ {
@@ -648,7 +632,6 @@ fn (r &Readline) is_break_character(c rune) bool {
 	return false
 }
 
-// move_cursor_word_left moves the cursor relative one word length worth to the left.
 fn (r &Readline) move_cursor_word_left() {
 	if r.cursor > 0 {
 		for r.cursor > 0 && r.is_break_character(r.current[r.cursor - 1]) {
@@ -661,7 +644,6 @@ fn (r &Readline) move_cursor_word_left() {
 	}
 }
 
-// move_cursor_word_right moves the cursor relative one word length worth to the right.
 fn (r &Readline) move_cursor_word_right() {
 	if r.cursor < r.current.len {
 		for r.cursor < r.current.len && r.is_break_character(r.current[r.cursor]) {
@@ -674,19 +656,16 @@ fn (r &Readline) move_cursor_word_right() {
 	}
 }
 
-// switch_overwrite toggles Readline `overwrite` mode on/off.
 fn (r &Readline) switch_overwrite() {
 	r.overwrite = !r.overwrite
 }
 
-// clear_screen clears the current terminal window contents and positions the cursor at top left.
 fn (r &Readline) clear_screen() {
 	term.set_cursor_position(x: 1, y: 1)
 	term.erase_clear()
 	r.refresh_line()
 }
 
-// history_previous sets current line to the content of the previous line in the history buffer.
 fn (r &Readline) history_previous() {
 	if r.search_index + 2 >= r.previous_lines.len {
 		return
@@ -705,7 +684,6 @@ fn (r &Readline) history_previous() {
 	}
 }
 
-// history_next sets current line to the content of the next line in the history buffer.
 fn (r &Readline) history_next() {
 	if r.search_index <= 0 {
 		return
@@ -716,7 +694,6 @@ fn (r &Readline) history_next() {
 	r.refresh_line()
 }
 
-// completion implements the tab completion feature
 fn (r &Readline) completion() {
 	al := r.allocator
 	// check if completion is used
@@ -760,13 +737,11 @@ fn (r &Readline) completion() {
 	r.refresh_line()
 }
 
-// completion_clear resets the completion state
 fn (r &Readline) completion_clear() {
 	r.last_prefix_completion.clear()
 	r.last_completion_offset = 0
 }
 
-// suspend sends the `SIGSTOP` signal to the terminal.
 fn (r &Readline) suspend() {
 	$if @os.windows {
 		return

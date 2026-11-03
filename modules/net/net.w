@@ -340,7 +340,6 @@ pub fn (a &Addr) str(al mem.Allocator) string {
 	return '${o0}.${o1}.${o2}.${o3}:${a.port}'@(alloc)
 }
 
-// to_sockaddr returns the C `sockaddr_in` form of the address.
 fn (a &Addr) to_sockaddr() sockaddr_in {
 	return sockaddr_in{
 		sin_family: family_value()
@@ -349,7 +348,6 @@ fn (a &Addr) to_sockaddr() sockaddr_in {
 	}
 }
 
-// addr_from_sockaddr returns the `Addr` form of a C `sockaddr_in`.
 fn addr_from_sockaddr(sa &sockaddr_in) Addr {
 	return Addr{
 		ip:   ntohl(sa.sin_addr)

@@ -358,7 +358,6 @@ fn (p &Process) _check_redirection_call(fn_name string) {
 	}
 }
 
-// _signal_stop should not be called directly, except by p.signal_stop.
 fn (p &Process) _signal_stop() {
 	$if @os.windows {
 		p.win_stop_process()
@@ -367,7 +366,6 @@ fn (p &Process) _signal_stop() {
 	}
 }
 
-// _signal_continue should not be called directly, just by p.signal_continue.
 fn (p &Process) _signal_continue() {
 	$if @os.windows {
 		p.win_resume_process()
@@ -376,7 +374,6 @@ fn (p &Process) _signal_continue() {
 	}
 }
 
-// _signal_kill should not be called directly, except by p.signal_kill.
 fn (p &Process) _signal_kill() {
 	$if @os.windows {
 		p.win_kill_process()
@@ -385,7 +382,6 @@ fn (p &Process) _signal_kill() {
 	}
 }
 
-// _signal_term should not be called directly, except by p.signal_term.
 fn (p &Process) _signal_term() {
 	$if @os.windows {
 		p.win_term_process()
@@ -394,7 +390,6 @@ fn (p &Process) _signal_term() {
 	}
 }
 
-// _signal_pgkill should not be called directly, except by p.signal_pgkill.
 fn (p &Process) _signal_pgkill() {
 	$if @os.windows {
 		p.win_kill_pgroup()
@@ -403,7 +398,6 @@ fn (p &Process) _signal_pgkill() {
 	}
 }
 
-// _wait should not be called directly, except by p.wait().
 fn (p &Process) _wait() {
 	$if @os.windows {
 		p.win_wait()
@@ -412,7 +406,6 @@ fn (p &Process) _wait() {
 	}
 }
 
-// _is_alive should not be called directly, except by p.is_alive().
 fn (p &Process) _is_alive() bool {
 	$if @os.windows {
 		return p.win_is_alive()

@@ -179,7 +179,6 @@ pub struct Options {
 	verify_names bool = true // check the CRC-32 a member header carries for itself
 }
 
-// chunk returns a sane chunk size for `o`.
 fn (o &Options) chunk() int {
 	if o.chunk_size < 1024 {
 		return c_default_chunk_size
@@ -220,7 +219,6 @@ fn str_from(p &u8, n int, a mem.Allocator) string {
 	}
 }
 
-// str_empty returns an empty string allocated by `a`
 fn str_empty(a mem.Allocator) string {
 	return str_from(nil, 0, a)
 }

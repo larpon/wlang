@@ -44,7 +44,6 @@ fn (m &Migrator) rollback_tx() {
 	m.conn.rollback() or {}
 }
 
-// ensure_table creates a `_migrations` table if needed.
 fn (m &Migrator) ensure_table() ! {
 	m.conn.exec('CREATE TABLE IF NOT EXISTS _migrations (name TEXT PRIMARY KEY, batch INTEGER)')!
 }

@@ -60,7 +60,6 @@ pub struct Reader {
 	allocator  mem.Allocator
 }
 
-// read_eocd locates and parses the end-of-central directory records.
 fn (r &Reader) read_eocd() ! {
 	total :: r.src.size()
 	if total < u64(c_eocd_size) {

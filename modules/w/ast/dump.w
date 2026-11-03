@@ -235,7 +235,6 @@ fn (a &Ast) dump_stmt(ts &types.Types, id StmtId, depth int, label string, al me
 	}
 }
 
-// dump_expr prints expr `id` at `depth` indentation, with an optional `label` prefix.
 fn (a &Ast) dump_expr(ts &types.Types, id ExprId, depth int, label string, al mem.Allocator) {
 	ind := istr(depth, al)
 	if id == c_nothing {

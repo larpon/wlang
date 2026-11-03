@@ -4,7 +4,6 @@ $import w
 $import w.ast
 $import w.types
 
-// can_assign returns `true` if value of type `from` can be assigned to `to`.
 fn (c &Cat) can_assign(from types.TypeId, to types.TypeId) bool {
 	if from <= 0 || to <= 0 {
 		return true
@@ -90,7 +89,6 @@ fn (c &Cat) can_assign(from types.TypeId, to types.TypeId) bool {
 	return false
 }
 
-// is_fn_type_call returns `true` if `id` is a call of a fn type.
 fn (c &Cat) is_fn_type_call(id ast.ExprId) bool {
 	e := c.fn_ctx.unit.code_ast.expr(id)
 	if e.kind != .call {
@@ -128,7 +126,6 @@ fn (c &Cat) check_same_type_names(from types.TypeId, to types.TypeId, pos w.Pos)
 	return true
 }
 
-// check_value_type checks if `id` of type `from` can be used as a `to` in context `usage`.
 fn (c &Cat) check_value_type(id ast.ExprId, from types.TypeId, to types.TypeId, usage string) bool {
 	if !c.check_has_value(id, from) {
 		return false
@@ -151,7 +148,6 @@ fn (c &Cat) check_value_type(id ast.ExprId, from types.TypeId, to types.TypeId, 
 	return false
 }
 
-// check_assign_value checks right `id` of `left = right` fits left side type `to`.
 fn (c &Cat) check_assign_value(id ast.ExprId, from types.TypeId, to types.TypeId) {
 	if !c.check_has_value(id, from) {
 		return
@@ -164,14 +160,12 @@ fn (c &Cat) check_assign_value(id ast.ExprId, from types.TypeId, to types.TypeId
 	c.error('cannot assign value of type `${c.type_source_name(from)}` to a target of type `${c.type_source_name(to)}`${c.cast_hint(from, to)}'@error, pos)
 }
 
-// is_comptime_number returns `true` if `id` is a number known at compile time.
 fn (c &Cat) is_comptime_number(id ast.ExprId) bool {
 	unit := c.fn_ctx.unit
 	value := c.make_comptime_value_eval(unit, c.cur_scope(), id, false) or { return false }
 	return value.kind == .int || value.kind == .float
 }
 
-// check_param_value checks that argument `id` fits parameter `param` of type `to`.
 fn (c &Cat) check_param_value(id ast.ExprId, from types.TypeId, to types.TypeId, param string) {
 	if !c.check_has_value(id, from) {
 		return
@@ -199,7 +193,6 @@ fn (c &Cat) check_param_value(id ast.ExprId, from types.TypeId, to types.TypeId,
 	c.error('cannot use `${c.type_source_name(from)}` as `${c.type_source_name(to)}` for parameter `${param}`${hint}'@error, pos)
 }
 
-// check_field_value checks that struct literal value `id` fits field `field` of type `to`.
 fn (c &Cat) check_field_value(id ast.ExprId, from types.TypeId, to types.TypeId, field string) {
 	if !c.check_has_value(id, from) {
 		return
@@ -212,7 +205,6 @@ fn (c &Cat) check_field_value(id ast.ExprId, from types.TypeId, to types.TypeId,
 	c.error('cannot assign a `${c.type_source_name(from)}` value to field `${field}` of type `${c.type_source_name(to)}`'@error, pos)
 }
 
-// check_push_value checks that value `id` pushed with `<<` fits array element type `to`.
 fn (c &Cat) check_push_value(id ast.ExprId, from types.TypeId, to types.TypeId) {
 	if c.can_assign(from, to) {
 		c.convert_type(id, from, to)
@@ -222,7 +214,6 @@ fn (c &Cat) check_push_value(id ast.ExprId, from types.TypeId, to types.TypeId) 
 	c.error('cannot push a value of type `${c.type_source_name(from)}` to an array of `${c.type_source_name(to)}`'@error, pos)
 }
 
-// check_return_value checks that returned value `id` fits return type `to`.
 fn (c &Cat) check_return_value(id ast.ExprId, from types.TypeId, to types.TypeId) {
 	if c.can_assign(from, to) {
 		c.convert_type(id, from, to)

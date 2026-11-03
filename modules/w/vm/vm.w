@@ -1332,7 +1332,6 @@ pub fn (v &VM) execute() !RunResult {
 	return RunResult.unknown
 }
 
-// debug_print_stack prints the values on the stack to stderr, one line, for the `debug_stack` trace.
 fn (v &VM) debug_print_stack() {
 	for i in 0..v.stack_ip {
 		eprint('[ ')

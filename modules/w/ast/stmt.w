@@ -133,7 +133,6 @@ pub fn (a &Ast) scope_string(ts &types.Types, al mem.Allocator) string {
 	return out
 }
 
-// write_stmt_scope_string writes the scope string of statement `id` to `b`.
 fn (a &Ast) write_stmt_scope_string(b &strings.Builder, ts &types.Types, id StmtId) {
 	s := a.stmt(id)
 	match s.kind {
@@ -263,7 +262,6 @@ fn (a &Ast) write_stmt_scope_string(b &strings.Builder, ts &types.Types, id Stmt
 	}
 }
 
-// write_for_scope_string writes the scope string of `for` statement `s` to `b`.
 fn (a &Ast) write_for_scope_string(b &strings.Builder, ts &types.Types, s Stmt) {
 	f := s.data.for
 	match f.style {

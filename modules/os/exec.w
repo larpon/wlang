@@ -85,7 +85,6 @@ fn __vpopen(cmd string, a mem.Allocator) &void {
 	}
 }
 
-// __vfileno returns the file descriptor of `f`
 fn __vfileno(f &void) int {
 	$if @os.windows {
 		return _fileno(f)
@@ -256,7 +255,6 @@ fn __exec_prepare_cmd(cmd string, a mem.Allocator) string {
 	}
 }
 
-// __bytes_to_string returns a NUL-terminated W `string` copy of `b` (allocated via `a`).
 fn __bytes_to_string(b []u8, a mem.Allocator) string {
 	alloc :: __pick_allocator(a, context.@allocator)
 	result := alloc.alloc(u64(b.len + 1))

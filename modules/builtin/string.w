@@ -343,7 +343,6 @@ pub fn (s string) is_pure_ascii() bool {
 	return true
 }
 
-// trim_chars trims the bytes of `cutset` off `mode` end(s).
 fn (s string) trim_chars(cutset string, mode TrimMode, a mem.Allocator) string {
 	cn :: int(cutset.len)
 	pos_left := 0
@@ -376,7 +375,6 @@ fn (s string) trim_chars(cutset string, mode TrimMode, a mem.Allocator) string {
 	return s.substr(pos_left, pos_right + 1, a)
 }
 
-// __cutset_has_rune returns `true` if `cutset` contains rune `c`.
 fn __cutset_has_rune(cutset string, c u32) bool {
 	off := 0
 	n :: int(cutset.len)
@@ -399,7 +397,6 @@ fn __rune_start(s string, from int, end int) int {
 	return st
 }
 
-// trim_runes trims runes in `cutset` off `mode` end(s).
 fn (s string) trim_runes(cutset string, mode TrimMode, a mem.Allocator) string {
 	left := 0
 	right := int(s.len)
@@ -643,7 +640,6 @@ pub fn (s string) replace_each(vals []string, a mem.Allocator) string {
 	return string{str: buf, len: u32(new_len)}
 }
 
-// __index_after returns the position of the input string, starting search from `start` position.
 fn (s string) __index_after(p string, start int) int {
 	if p.len > s.len {
 		return -1
@@ -824,7 +820,6 @@ pub fn (name string) match_glob(pattern string) bool {
 	return true
 }
 
-// __eq_at returns `true` if the bytes of `p` are found in `s` at index `i`.
 fn (s string) __eq_at(i int, p string) bool {
 	pn :: int(p.len)
 	if i < 0 || i + pn > int(s.len) {
@@ -1290,7 +1285,6 @@ pub struct StrBuilder {
 	allocator mem.Allocator
 }
 
-// __sb_new returns an empty builder.
 fn __sb_new(a mem.Allocator) StrBuilder {
 	alloc :: __pick_allocator(a, context.@allocator)
 	return StrBuilder{
@@ -1301,7 +1295,6 @@ fn __sb_new(a mem.Allocator) StrBuilder {
 	}
 }
 
-// __sb_ensure ensures the builder's capacity has space for at least `extra` bytes.
 fn __sb_ensure(b &StrBuilder, extra int) {
 	need :: b.len + extra
 	if b.cap >= need {
@@ -1322,7 +1315,6 @@ fn __sb_ensure(b &StrBuilder, extra int) {
 	b.cap = new_cap
 }
 
-// __sb_write writes `s`'s bytes to `b` builder.
 fn __sb_write(b &StrBuilder, s string) {
 	n :: int(s.len)
 	if n == 0 {
@@ -1333,7 +1325,6 @@ fn __sb_write(b &StrBuilder, s string) {
 	b.len = b.len + n
 }
 
-// __sb_write_and_free writes `s`'s' bytes to `b` and then frees `s` via `b`'s allocator.
 fn __sb_write_and_free(b &StrBuilder, s string) {
 	__sb_write(b, s)
 	b.allocator.free(s.str)
@@ -1375,7 +1366,6 @@ fn __sb_finish(b &StrBuilder, a mem.Allocator) string {
 	return string{str: buf, len: u32(b.len)}
 }
 
-// __sb_free releases the builder's backing buffer.
 fn __sb_free(b &StrBuilder) {
 	if b.data != nil {
 		b.allocator.free(b.data)

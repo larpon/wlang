@@ -58,7 +58,6 @@ fn __fmt_digit(d int, upper bool) u8 {
 	return u8(97 + d - 10) // 'a' + (d - 10)
 }
 
-// __fmt_int formats signed `n` in base 10, padded to `width`.
 fn __fmt_int(n i64, width int, left bool, zero bool, a mem.Allocator) string {
 	alloc :: __pick_allocator(a, context.@allocator)
 	neg :: n < i64(0)
@@ -77,7 +76,6 @@ fn __fmt_int(n i64, width int, left bool, zero bool, a mem.Allocator) string {
 	return r
 }
 
-// __fmt_uint_digits builds the digit string of `n` in `base` (no padding).
 fn __fmt_uint_digits(n u64, base int, upper bool, a mem.Allocator) string {
 	alloc :: __pick_allocator(a, context.@allocator)
 	max :: 64
@@ -128,12 +126,10 @@ fn __fmt_str_and_free(s string, width int, left bool, zero bool, num bool, a mem
 	return r
 }
 
-// __fmt_char returns code point `c` as its UTF-8 string.
 fn __fmt_char(c u32, a mem.Allocator) string {
 	return __utf8_encode_rune(c, a)
 }
 
-// __fmt_pow10 returns `10` to the power of `n` as `f64`.
 fn __fmt_pow10(n int) f64 {
 	r := 1.0
 	i := 0
@@ -144,7 +140,6 @@ fn __fmt_pow10(n int) f64 {
 	return r
 }
 
-// __fmt_fixed formats `x` with exactly `prec` digits after the decimal point.
 fn __fmt_fixed(x f64, prec int, a mem.Allocator) string {
 	alloc :: __pick_allocator(a, context.@allocator)
 	neg :: x < 0.0
@@ -183,7 +178,6 @@ fn __fmt_fixed(x f64, prec int, a mem.Allocator) string {
 	return res
 }
 
-// __fmt_f64 formats `x` in fixed notation with `prec` fractional digits, padded to `width`.
 fn __fmt_f64(x f64, prec int, width int, left bool, zero bool, a mem.Allocator) string {
 	alloc :: __pick_allocator(a, context.@allocator)
 	body :: __fmt_fixed(x, prec, alloc)

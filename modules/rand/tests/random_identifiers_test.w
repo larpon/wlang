@@ -22,7 +22,6 @@ fn validate_separators(uuid string) {
 	assert uuid.len == 36
 }
 
-// uuid_v4:
 fn test_rand_uuid_v4() {
 	uuid1 := rand.uuid_v4()
 	uuid2 := rand.uuid_v4()
@@ -43,7 +42,6 @@ fn test_rand_uuid_v4() {
 	}
 }
 
-// uuid_v7:
 fn test_rand_uuid_v7() {
 	uuid1 := rand.uuid_v7()
 	uuid2 := rand.uuid_v7()
@@ -64,7 +62,6 @@ fn test_rand_uuid_v7() {
 	}
 }
 
-// uuid_v7_session:
 fn test_rand_uuid_v7_session() {
 	u := rand.new_uuid_v7_session()
 	uuid1 := u.next()
@@ -96,7 +93,6 @@ fn test_rand_uuid_v7_session() {
 	}
 }
 
-// ulids:
 fn test_ulids_are_unique() {
 	ulid1 := rand.ulid()
 	ulid2 := rand.ulid()

@@ -13,7 +13,6 @@ fn lex(source string, a mem.Allocator) []token.Token {
 	return toks
 }
 
-// token_kinds returns the kinds of the tokens of `source` that are not in `ignore`.
 fn token_kinds(source string, ignore []token.Kind, a mem.Allocator) []token.Kind {
 	res := []token.Kind{@allocator: a}
 	for _, tok in lex(source, a) {
@@ -24,7 +23,6 @@ fn token_kinds(source string, ignore []token.Kind, a mem.Allocator) []token.Kind
 	return res
 }
 
-// first_lexeme returns the lexeme of the first token of `source` that is not in `ignore`.
 fn first_lexeme(source string, ignore []token.Kind, a mem.Allocator) string {
 	for _, tok in lex(source, a) {
 		if tok.kind !in ignore {

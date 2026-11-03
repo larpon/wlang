@@ -318,7 +318,6 @@ fn str_from(p &u8, n int, a mem.Allocator) string {
 	}
 }
 
-// str_empty returns an empty string allocated by `a`
 fn str_empty(a mem.Allocator) string {
 	return str_from(nil, 0, a)
 }

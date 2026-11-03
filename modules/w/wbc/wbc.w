@@ -94,7 +94,6 @@ pub enum Type as u8 {
 	ffi_lib     = 0x62
 }
 
-// type_from_bc_value returns the `.wbc` Type of constant `v` (V's `Type.from_bc_value`).
 fn type_from_bc_value(v bytecode.Value, memory &vm.Memory) !Type {
 	match v.type {
 		.nil {
@@ -178,7 +177,6 @@ fn type_from_bc_value(v bytecode.Value, memory &vm.Memory) !Type {
 	return error('(${@code.file}:${@code.line}) unreachable'@error)
 }
 
-// encode_constant encodes the constant `v` into `buf`.
 fn (buf &WByteCode) encode_constant(ctx &SaveCtx, v bytecode.Value) ! {
 	kind := type_from_bc_value(v, ctx.mem)!
 	buf.write_varint(u64(v.type_id))
@@ -307,7 +305,6 @@ fn (out &WByteCode) write_section(tag u32, payload WByteCode) {
 	out.append_bytes(payload)
 }
 
-// append_bytes appends all of `bytes` to `buf` (the V host appends arrays with `<<`).
 fn (buf &WByteCode) append_bytes(bytes []u8) {
 	buf.ensure_cap(buf.len + bytes.len)
 	for _, b in bytes {
@@ -315,7 +312,6 @@ fn (buf &WByteCode) append_bytes(bytes []u8) {
 	}
 }
 
-// append_string appends `s`'s bytes to `buf`.
 fn (buf &WByteCode) append_string(s string) {
 	buf.ensure_cap(buf.len + int(s.len))
 	for i := 0; i < int(s.len); i++ {
@@ -323,7 +319,6 @@ fn (buf &WByteCode) append_string(s string) {
 	}
 }
 
-// encode_type encodes TypeId `tid` into `ctx` (the V host encodes a `types.Type` value).
 fn (buf &WByteCode) encode_type(tid types.TypeId, ctx &SaveCtx) ! {
 	ts := ctx.ts
 	rec := ts.get(tid)
@@ -470,7 +465,6 @@ struct SaveCtx {
 	allocator  mem.Allocator
 }
 
-// intern_str returns the STRT pool index of `s`, adding it on first sight.
 fn (ctx &SaveCtx) intern_str(s string) int {
 	if s in ctx.strt_index {
 		return ctx.strt_index[s]
@@ -481,7 +475,6 @@ fn (ctx &SaveCtx) intern_str(s string) int {
 	return i
 }
 
-// intern_idnt returns the IDNT pool index of `s`, adding it on first sight.
 fn (ctx &SaveCtx) intern_idnt(s string) int {
 	if s in ctx.idnt_index {
 		return ctx.idnt_index[s]
@@ -492,7 +485,6 @@ fn (ctx &SaveCtx) intern_idnt(s string) int {
 	return i
 }
 
-// intern_lib returns the LIBS pool index of library `lib`, adding it on first sight.
 fn (ctx &SaveCtx) intern_lib(lib string, is_system bool) int {
 	t := if is_system { 0 } else { 1 }
 	key := '${t}|${lib}'
@@ -509,7 +501,6 @@ fn (ctx &SaveCtx) intern_lib(lib string, is_system bool) int {
 	return i
 }
 
-// intern_ffi returns the FFIS pool index of symbol `sym`, adding it on first sight.
 fn (ctx &SaveCtx) intern_ffi(sym &bytecode.FFISymbol) int {
 	t := if sym.foreign.is_system { 0 } else { 1 }
 	lib_key := '${t}|${sym.foreign.lib}'
@@ -523,7 +514,6 @@ fn (ctx &SaveCtx) intern_ffi(sym &bytecode.FFISymbol) int {
 	return i
 }
 
-// intern_fn returns the FNS pool index of `f`, encoding its blob on first sight.
 fn (ctx &SaveCtx) intern_fn(f &bytecode.Fn) !int {
 	addr := if f.chunk.code.len > 0 { u64(f.chunk.code.data) } else { u64(0) }
 	if addr != 0 {
@@ -563,7 +553,6 @@ fn (ctx &SaveCtx) intern_fn(f &bytecode.Fn) !int {
 	return idx
 }
 
-// prewalk_value interns everything constant `v` will need in the pools.
 fn (ctx &SaveCtx) prewalk_value(v bytecode.Value) ! {
 	match v.type {
 		.fn {
@@ -588,7 +577,6 @@ fn (ctx &SaveCtx) prewalk_value(v bytecode.Value) ! {
 	}
 }
 
-// prewalk_type interns everything TypeId `tid` will need in the pools.
 fn (ctx &SaveCtx) prewalk_type(tid types.TypeId) {
 	ts := ctx.ts
 	rec := ts.get(tid)
@@ -909,7 +897,6 @@ pub fn load(buf WByteCode, memory &vm.Memory, al mem.Allocator) !LoadedProgram {
 	}
 }
 
-// decode_fn decodes one FNS blob into a `bytecode.Fn`.
 fn (buf &WByteCode) decode_fn(ctx &LoadCtx, parents []bytecode.Fn) !bytecode.Fn {
 	r := Reader{
 		buf:       *buf
@@ -959,7 +946,6 @@ fn (buf &WByteCode) decode_fn(ctx &LoadCtx, parents []bytecode.Fn) !bytecode.Fn 
 	}
 }
 
-// decode_constant decodes one constant into a `bytecode.Value`.
 fn decode_constant(r &Reader, ctx &LoadCtx, parents []bytecode.Fn) !bytecode.Value {
 	type_id := u16(r.read_varint()!)
 	raw := r.read_u8()!
@@ -969,7 +955,6 @@ fn decode_constant(r &Reader, ctx &LoadCtx, parents []bytecode.Fn) !bytecode.Val
 	return value
 }
 
-// decode_constant_value decodes the payload of a `wbc_type` constant.
 fn decode_constant_value(r &Reader, ctx &LoadCtx, parents []bytecode.Fn, wbc_type Type, raw u8) !bytecode.Value {
 	match wbc_type {
 		.nil {
@@ -1058,7 +1043,6 @@ fn decode_constant_value(r &Reader, ctx &LoadCtx, parents []bytecode.Fn, wbc_typ
 	return error('(${@code.file}:${@code.line}) unknown constant type 0x${raw:x}'@error)
 }
 
-// read_string_pool decodes a STRT/IDNT string pool.
 fn (buf &WByteCode) read_string_pool(al mem.Allocator) ![]string {
 	r := Reader{
 		buf:       *buf
@@ -1103,7 +1087,6 @@ fn (buf &WByteCode) read_libs(ctx &LoadCtx) ![]types.TypeId {
 	return out
 }
 
-// read_rt_types restores the runtime type table into the `Memory` being loaded into.
 fn (buf &WByteCode) read_rt_types(ctx &LoadCtx) ! {
 	r := Reader{
 		buf:       *buf
@@ -1159,7 +1142,6 @@ fn (buf &WByteCode) read_rt_types(ctx &LoadCtx) ! {
 	memory.restore_rt_types(entries, keys)
 }
 
-// read_ffis decodes the FFIS section into `bytecode.FFISymbol`s.
 fn (buf &WByteCode) read_ffis(ctx &LoadCtx) ![]bytecode.FFISymbol {
 	r := Reader{
 		buf:       *buf
@@ -1200,7 +1182,6 @@ fn (buf &WByteCode) read_ffis(ctx &LoadCtx) ![]bytecode.FFISymbol {
 	return out
 }
 
-// idnt_at returns IDNT pool entry `idx`, bounds checked.
 fn idnt_at(ctx &LoadCtx, idx int) !string {
 	if idx < 0 || idx >= ctx.idnt.len {
 		return error('(${@code.file}:${@code.line}) IDNT idx ${idx} out of bounds (${ctx.idnt.len})'@error)
@@ -1208,7 +1189,6 @@ fn idnt_at(ctx &LoadCtx, idx int) !string {
 	return ctx.idnt[idx]
 }
 
-// strt_at returns STRT pool entry `idx`, bounds checked.
 fn strt_at(ctx &LoadCtx, idx int) !string {
 	if idx < 0 || idx >= ctx.strt.len {
 		return error('(${@code.file}:${@code.line}) STRT idx ${idx} out of bounds (${ctx.strt.len})'@error)
@@ -1216,7 +1196,6 @@ fn strt_at(ctx &LoadCtx, idx int) !string {
 	return ctx.strt[idx]
 }
 
-// lib_at returns LIBS pool entry `idx` (an `ffi_lib` TypeId), bounds checked.
 fn lib_at(ctx &LoadCtx, idx int) !types.TypeId {
 	if idx < 0 || idx >= ctx.libs.len {
 		return error('(${@code.file}:${@code.line}) LIBS idx ${idx} out of bounds (${ctx.libs.len})'@error)
@@ -1224,7 +1203,6 @@ fn lib_at(ctx &LoadCtx, idx int) !types.TypeId {
 	return ctx.libs[idx]
 }
 
-// prim_from_int returns `n` as a `types.Prim` (V's `w_type_from_int`).
 fn prim_from_int(n int) !types.Prim {
 	if n < 0 || n > int(types.Prim.untyped_rune) {
 		return error('(${@code.file}:${@code.line}) types.Prim ${n} out of range (max ${int(types.Prim.untyped_rune)})'@error)
@@ -1232,7 +1210,6 @@ fn prim_from_int(n int) !types.Prim {
 	return types.Prim(n)
 }
 
-// type_from_prim returns the `.wbc` Type of primitive `t` (V's `Type.from_w_type`).
 fn type_from_prim(t types.Prim) !Type {
 	match t {
 		.bool {
@@ -1288,7 +1265,6 @@ fn type_from_prim(t types.Prim) !Type {
 	return error('(${@code.file}:${@code.line}) unreachable'@error)
 }
 
-// prim returns the `types.Prim` of `t` (V's `Type.w_type`).
 fn (t Type) prim() !types.Prim {
 	match t {
 		.bool {
@@ -1344,7 +1320,6 @@ fn (t Type) prim() !types.Prim {
 	return error('(${@code.file}:${@code.line}) unreachable'@error)
 }
 
-// decode_type decodes one encoded type into the registry and returns its TypeId.
 fn decode_type(r &Reader, ctx &LoadCtx) !types.TypeId {
 	refs := r.read_u8()!
 	wbc_type := r.read_u8()!
@@ -1352,7 +1327,6 @@ fn decode_type(r &Reader, ctx &LoadCtx) !types.TypeId {
 	return ctx.ts.with_refs(result, int(refs))
 }
 
-// decode_type_body decodes the type of kind `raw` and returns its TypeId.
 fn decode_type_body(r &Reader, ctx &LoadCtx, raw u8, refs u8) !types.TypeId {
 	ts := ctx.ts
 	wbc_type := Type(raw)

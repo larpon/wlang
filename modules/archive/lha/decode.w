@@ -301,7 +301,6 @@ fn (d &Decoder) refill() ! {
 	return
 }
 
-// peek returns the next `n` bits
 fn (d &Decoder) peek(n int) int {
 	if n == 0 {
 		return 0
@@ -334,7 +333,6 @@ fn (d &Decoder) bits(n int) !int {
 	return v
 }
 
-// decode_sym reads one Huffman symbol of `h` from the stream.
 fn (d &Decoder) decode_sym(h &huffman.Decode) !int {
 	if h.single >= 0 {
 		return h.single
@@ -541,7 +539,6 @@ fn (d &Decoder) flush(slide bool) ! {
 	return
 }
 
-// room makes sure at least `n` bytes can be written to the output "window".
 fn (d &Decoder) room(n int) ! {
 	if d.wpos + n <= d.outcap {
 		return
@@ -627,7 +624,6 @@ pub fn decode_bytes(b []u8, orig u64, m Method, opts Options) ![]u8 {
 	return writer_take(dst, alloc)
 }
 
-// writer_take copies `s`'s bytes into array allocated by `a`.
 fn writer_take(s &io.Writer, a mem.Allocator) []u8 {
 	n :: int(s.size())
 	out := []u8{len: n, @allocator: a}

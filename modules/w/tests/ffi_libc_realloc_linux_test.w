@@ -9,7 +9,6 @@ $import w.code
 
 uncertainty :: 16 * 1024
 
-// vm_size_kb returns the process virtual memory size in KB from "/proc/self/status".
 fn vm_size_kb() i64 {
 	content := os.read_file('/proc/self/status', context.temp_allocator) or {
 		panic('reading /proc/self/status failed: ${err}')
@@ -27,7 +26,6 @@ fn vm_size_kb() i64 {
 	return 0
 }
 
-// run_w_source_ffi runs `source` through the full W pipeline on the VM.
 fn run_w_source_ffi(source string) {
 	res := code.interpret(
 		input:     w.Input{
@@ -46,8 +44,6 @@ fn run_w_source_ffi(source string) {
 	res.shutdown()
 }
 
-// test_ffi_libc_realloc_grows_allocation checks that `mem.realloc` grows a `mem.malloc` allocation
-// and that `mem.free` of the grown allocation returns the virtual memory to the OS.
 fn test_ffi_libc_realloc_grows_allocation() {
 	alloc_size :: 256 * 1024 * 1024
 	grow_size :: 512 * 1024 * 1024
@@ -63,7 +59,6 @@ mem.free(ptr2)')
 	assert vm_after < vm_baseline + uncertainty
 }
 
-// test_ffi_libc_realloc_null_acts_as_malloc checks that `mem.realloc(nil, size)` acts as `mem.malloc`.
 fn test_ffi_libc_realloc_null_acts_as_malloc() {
 	alloc_size :: 256 * 1024 * 1024
 

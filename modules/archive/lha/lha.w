@@ -121,7 +121,6 @@ pub struct Options {
 	verify_crc   bool = true // check CRC-16 while *extracting*
 }
 
-// chunk returns a sane chunk size for `o`.
 fn (o &Options) chunk() int {
 	if o.chunk_size < 1024 {
 		return c_default_chunk_size

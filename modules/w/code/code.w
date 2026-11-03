@@ -34,7 +34,6 @@ pub struct Config {
 	allocator            mem.Allocator
 }
 
-// to_finalize_config returns a CAT finalize config mapped from fields on `config`.
 fn (config Config) to_finalize_config() cat.FinalizeConfig {
 	stages := int(cat.FinalizeStage.all)
 	if config.keep_dead_code {
@@ -439,7 +438,6 @@ pub fn (i &InterpretRetRes) shutdown() {
 	i.compiled.free()
 }
 
-// parse_mode returns `.test` for a `_test.w` file `input`.
 fn parse_mode(input w.Input, tokens []token.Token) !parser.Mode {
 	if input.type != .file || !parser.is_test_file(input.source) {
 		return .normal

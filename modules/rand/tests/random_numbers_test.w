@@ -6,7 +6,6 @@ $import rand.mt19937
 rnd_count :: 40
 seeds :: [[u32(42), 0], [u32(256), 0]]
 
-// sort sorts `a` in place in ascending order (heap sort).
 fn sort(a []$T) {
 	n := a.len
 	for i := n / 2 - 1; i >= 0; i-- {

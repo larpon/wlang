@@ -211,7 +211,6 @@ fn (w &Writer) copy_stored(src &io.Reader, at u64, n u64, name string, index int
 // c_zip64_margin is the slack left while deciding whether a *local* header needs ZIP64 sizes.
 c_zip64_margin :: u64(1) << 20
 
-// zip64_for decides whether an entry of `size` bytes at `offset` needs ZIP64 fields.
 fn (w &Writer) zip64_for(size u64, offset u64) bool {
 	if w.opts.zip64 == .always {
 		return true
@@ -222,7 +221,6 @@ fn (w &Writer) zip64_for(size u64, offset u64) bool {
 	return size >= c_zip64_threshold || offset >= c_zip64_threshold
 }
 
-// zip64_local decides whether the local header of an entry of `size` bytes needs ZIP64 sizes.
 fn (w &Writer) zip64_local(size u64) bool {
 	if w.opts.zip64 == .always {
 		return true

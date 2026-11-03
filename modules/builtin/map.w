@@ -113,7 +113,6 @@ fn __new_map_alloc(key_bytes int, value_bytes int, key_kind int, allocator mem.A
 	}
 }
 
-// __map_ensure_buffers allocates, if needed, map buffers.
 fn __map_ensure_buffers(m &map) {
 	if m.metas != nil {
 		return
@@ -286,7 +285,6 @@ fn __map_kv_expand(m &map) int {
 	return push_index
 }
 
-// __map_kv_delete_at marks key-value index `i` as deleted.
 fn __map_kv_delete_at(m &map, i int) {
 	if m.key_values.deletes == u32(0) {
 		m.key_values.all_deleted = &u8(m.key_values.allocator.alloc(u64(m.key_values.cap)))
@@ -465,7 +463,6 @@ pub fn (m &map) delete(key &void) {
 	__map_delete(m, key)
 }
 
-// __map_free frees the map's `metas` and `key_values` buffers its allocator.
 fn __map_free(m &map) {
 	if m.metas == nil {
 		return

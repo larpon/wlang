@@ -498,7 +498,6 @@ pub fn (i &Input) push(ev Event) {
 	i.count++
 }
 
-// apply_state updates the held/edge/pointer state for `ev`.
 fn (i &Input) apply_state(ev Event) {
 	if ev.type == EventType.mouse_move {
 		i.px = ev.x

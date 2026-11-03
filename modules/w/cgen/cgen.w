@@ -175,7 +175,6 @@ fn (g &Gen) push_scope() {
 	g.declared_scopes << #[string]bool{@allocator: g.allocator}
 }
 
-// pop_scope closes the innermost C variable scope.
 fn (g &Gen) pop_scope() {
 	if g.declared_scopes.len > 0 {
 		sc := g.declared_scopes.pop()
@@ -183,7 +182,6 @@ fn (g &Gen) pop_scope() {
 	}
 }
 
-// is_declared returns whether `name` is already declared in any open C scope.
 fn (g &Gen) is_declared(name string) bool {
 	for _, sc in g.declared_scopes {
 		if name in sc {
@@ -200,7 +198,6 @@ fn (g &Gen) mark_declared(name string) {
 	g.declared_scopes[g.declared_scopes.len - 1][name] = true
 }
 
-// free_declared_scopes frees every open C variable scope and the scope list.
 fn (g &Gen) free_declared_scopes() {
 	for _, sc in g.declared_scopes {
 		sc.free()
@@ -243,7 +240,6 @@ pub fn transpile(code_ast &ast.Ast, code_facts &facts.Facts, config TranspileCon
 	return res
 }
 
-// transpile_with returns the C source (and build flags) for the AST `code_ast`, everything allocated via `al`.
 fn transpile_with(code_ast &ast.Ast, code_facts &facts.Facts, config TranspileConfig, al mem.Allocator) CResult {
 	g := &Gen{
 		a:                   code_ast
@@ -675,8 +671,6 @@ fn builder_view(b strings.Builder) string {
 	}
 }
 
-// c_globals returns the global variable definitions `globals` (one per line), as `extern` declarations if
-// `is_extern`.
 fn c_globals(globals string, is_extern bool, al mem.Allocator) string {
 	b := strings.new_builder(int(globals.len) * 2 + 16, al)
 	start := 0

@@ -295,7 +295,6 @@ fn is_first_enum_value(fields []types.EnumField, index int) bool {
 	return true
 }
 
-// comptime_string_error reports a `'...'@comptime` string with parts not known at compile time.
 fn (c &Cat) comptime_string_error(pos w.Pos) {
 	c.error('(${@code.file}:${@code.line}) compile time `\${...}` only supports literals and `::` constants'@error, pos)
 }

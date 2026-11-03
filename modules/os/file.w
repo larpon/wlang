@@ -57,7 +57,6 @@ fn c_errno_error() &int $foreign libc '__error'
 
 fn crt_errno() &int $foreign crt '_errno'
 
-// errno_ptr returns a pointer to the calling thread's C `errno`
 fn errno_ptr() &int {
 	$if @os.linux || @os.android || @os.wasm32_emcc {
 		return __errno_location()
@@ -346,7 +345,6 @@ pub fn read_file(path string, a mem.Allocator) !string {
 	}
 }
 
-// write_full_buffer writes all of `buffer_len` bytes of `buffer` to `fp`, looping until done.
 fn write_full_buffer(fp &void, buffer &void, buffer_len usize, a mem.Allocator) ! {
 	if buffer_len <= usize(0) {
 		return

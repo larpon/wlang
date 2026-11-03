@@ -103,7 +103,6 @@ pub fn new_memory_reader(p &u8, size u64, opts Options) !&Reader {
 	return open(src, opts)!
 }
 
-// read_headers reads every (member) header from the start of the archive to the end.
 fn (r &Reader) read_headers() ! {
 	total :: r.src.size()
 	if total < u64(c_info_header_size) {
