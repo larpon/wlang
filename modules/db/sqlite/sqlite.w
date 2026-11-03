@@ -25,12 +25,14 @@ pub c_ok :: 0
 pub c_row :: 100
 pub c_done :: 101
 
-// SQLite column types (returned by `column_type`)
-pub c_type_integer :: 1
-pub c_type_float :: 2
-pub c_type_text :: 3
-pub c_type_blob :: 4
-pub c_type_null :: 5
+// ColumnType is the type of a column value, returned by `column_type`.
+pub enum ColumnType {
+	integer = 1
+	float   = 2
+	text    = 3
+	blob    = 4
+	null    = 5
+}
 
 fn sqlite3_open(filename &char, ppdb &&void) int $foreign libsqlite3
 
@@ -137,9 +139,9 @@ pub fn column_count(stmt &void) int {
 	return sqlite3_column_count(stmt)
 }
 
-// column_type returns the `c_type_*` type of column `col` for the current row.
-pub fn column_type(stmt &void, col int) int {
-	return sqlite3_column_type(stmt, col)
+// column_type returns the type of column `col` for the current row.
+pub fn column_type(stmt &void, col int) ColumnType {
+	return ColumnType(sqlite3_column_type(stmt, col))
 }
 
 // column_int64 returns column `col` of the current row as an `i64`.

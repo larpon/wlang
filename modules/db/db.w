@@ -312,33 +312,36 @@ pub fn (c &Conn) query(sql string, cfg Args) !Rows {
 }
 
 fn (c &Conn) read_column(stmt &void, col int, alloc mem.Allocator) Value {
-	t :: sqlite.column_type(stmt, col)
-	if t == sqlite.c_type_integer {
-		return Value{
-			kind: .integer
-			i:    sqlite.column_int64(stmt, col)
+	match sqlite.column_type(stmt, col) {
+		.integer {
+			return Value{
+				kind: .integer
+				i:    sqlite.column_int64(stmt, col)
+			}
 		}
-	}
-	if t == sqlite.c_type_float {
-		return Value{
-			kind: .real
-			f:    sqlite.column_double(stmt, col)
+		.float {
+			return Value{
+				kind: .real
+				f:    sqlite.column_double(stmt, col)
+			}
 		}
-	}
-	if t == sqlite.c_type_text {
-		return Value{
-			kind: .text
-			s:    sqlite.column_text(stmt, col, alloc)
+		.text {
+			return Value{
+				kind: .text
+				s:    sqlite.column_text(stmt, col, alloc)
+			}
 		}
-	}
-	if t == sqlite.c_type_blob {
-		return Value{
-			kind: .blob
-			b:    sqlite.column_blob(stmt, col, alloc)
+		.blob {
+			return Value{
+				kind: .blob
+				b:    sqlite.column_blob(stmt, col, alloc)
+			}
 		}
-	}
-	return Value{
-		kind: .null
+		.null {
+			return Value{
+				kind: .null
+			}
+		}
 	}
 }
 

@@ -20,17 +20,17 @@ fn test_sqlite_raw() ! {
 	q :: sqlite.prepare(h, 'SELECT id, name, score, data FROM t ORDER BY id')!
 	assert sqlite.column_count(q) == 4
 	assert sqlite.step(q) == sqlite.c_row
-	assert sqlite.column_type(q, 0) == sqlite.c_type_integer
+	assert sqlite.column_type(q, 0) == .integer
 	assert sqlite.column_int64(q, 0) == i64(1)
 	assert sqlite.column_name(q, 1) == 'name'
 	assert sqlite.column_text(q, 1) == 'Lara'
 	assert sqlite.column_double(q, 2) == 9.5
-	assert sqlite.column_type(q, 3) == sqlite.c_type_blob
+	assert sqlite.column_type(q, 3) == .blob
 	blob :: sqlite.column_blob(q, 3)
 	assert blob.len == 3
 	assert blob[2] == u8(3)
 	assert sqlite.step(q) == sqlite.c_row
-	assert sqlite.column_type(q, 1) == sqlite.c_type_null
+	assert sqlite.column_type(q, 1) == .null
 	assert sqlite.step(q) == sqlite.c_done
 	assert sqlite.reset(q) == sqlite.c_ok
 	assert sqlite.step(q) == sqlite.c_row
