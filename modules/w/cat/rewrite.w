@@ -1951,7 +1951,7 @@ fn (c &Cat) rewrite_enum_cast(id ast.ExprId, e ast.Expr) {
 		inner = a.expr(inner).data.group.left
 	}
 	inner_kind := a.expr_kind(inner)
-	if inner_kind == .basic_lit || inner_kind == .member || inner_kind == .enum_value {
+	if inner_kind == .basic_lit || inner_kind == .enum_value {
 		return
 	}
 	if c.type_kind(c.type_of(value_id)) == .enum_type {
