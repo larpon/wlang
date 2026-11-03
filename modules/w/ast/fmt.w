@@ -118,8 +118,8 @@ fn (f &Fmt) comment_text(c Comment) string {
 	return c.text.trim_right(' \t', f.allocator)
 }
 
-// leading writes any "pending" comments positioned before source `index`, one per line at `indents`.
-fn (f &Fmt) leading(index int, indents string) string {
+// leading_comments writes any "pending" comments positioned before source `index`, one per line at `indents`.
+fn (f &Fmt) leading_comments(index int, indents string) string {
 	al := f.allocator
 	sb := strings.new_builder(64, al)
 	for f.comment_idx < f.comments.len && f.comments[f.comment_idx].pos.index < index {
@@ -448,14 +448,14 @@ fn (f &Fmt) call_named_args_multiline(a &Ast, e Expr, kv Expr, targs string) str
 	for i, kv_pairs in kv.data.struct_ini.kvs {
 		key_pos := a.expr(kv_pairs.key).pos
 		// keep comments between named arguments
-		sb.write_string(f.leading(key_pos.index, field_indent))
+		sb.write_string(f.leading_comments(key_pos.index, field_indent))
 		pad := ' '.repeat(max_key - int(keys[i].len) + 1, al)
 		f.col = int(field_indent.len) + int(keys[i].len) + 1 + int(pad.len)
 		// nested blocks indent relative to the named arguments
 		f.indent++
 		value := f.expr(a, kv_pairs.value)
 		f.indent--
-		sb.write_string('${field_indent}${keys[i]}:${pad}${value}${f.trailing(key_pos.line)}\n'@(al))
+		sb.write_string('${field_indent}${keys[i]}:${pad}${value}${f.trailing_comments(key_pos.line)}\n'@(al))
 	}
 	sb.write_string('${f.indents()})'@(al))
 	f.col = col
@@ -611,18 +611,18 @@ fn (f &Fmt) array_commented(a &Ast, exprs []ExprId, els []string, open string, c
 		index := a.expr(exprs[i]).pos.index
 		line := f.line_at(index)
 		if i == 0 || f.line_at(a.expr(exprs[i - 1]).pos.index) != line {
-			sb.write_string(f.leading(index, elem_indent))
+			sb.write_string(f.leading_comments(index, elem_indent))
 			sb.write_string(elem_indent)
 		}
 		sb.write_string('${s},'@(al))
 		if i == els.len - 1 || f.line_at(a.expr(exprs[i + 1]).pos.index) != line {
-			sb.write_string('${f.trailing(line)}\n'@(al))
+			sb.write_string('${f.trailing_comments(line)}\n'@(al))
 			f.last_emitted_line = line
 		} else {
 			sb.write_string(' ')
 		}
 	}
-	sb.write_string(f.leading(close_index, elem_indent))
+	sb.write_string(f.leading_comments(close_index, elem_indent))
 	sb.write_string('${c_indent.repeat(f.indent, al)}${close}'@(al))
 	return sb.clone(al)
 }
@@ -814,8 +814,8 @@ fn (f &Fmt) line_as_is(start int, indents string) string {
 	return '${indents}${f.source_str(start, end)}\n'@(f.allocator)
 }
 
-// trailing returns any trailing comment(s) (` // ...` / ` /* ... */`) for source `line`.
-fn (f &Fmt) trailing(line int) string {
+// trailing_comments returns any trailing comment(s) (` // ...` / ` /* ... */`) for source `line`.
+fn (f &Fmt) trailing_comments(line int) string {
 	al := f.allocator
 	sb := strings.new_builder(32, al)
 	for f.comment_idx < f.comments.len && f.comments[f.comment_idx].pos.line == line {
@@ -900,7 +900,7 @@ pub fn (f &Fmt) format(code_ast &Ast, source []u8) string {
 		sb.write_string(f.walk_seq(code_ast, id))
 	}
 	// dangling comments after last statement (e.g. trailing comments at EOF)
-	sb.write_string(f.leading(f.source.len + 1, ''))
+	sb.write_string(f.leading_comments(f.source.len + 1, ''))
 	return sb.clone(al).trim_right('\n', al)
 }
 
@@ -917,7 +917,7 @@ fn (f &Fmt) walk_seq(a &Ast, id StmtId) string {
 	is_block := is_top_level && is_block_decl(a, stmt)
 	// separate top-level block declarations by a blank line
 	needs_blank := is_top_level && (is_block || f.last_was_block) && f.last_emitted_line > 0
-	lead := f.leading(stmt.pos.index, indents)
+	lead := f.leading_comments(stmt.pos.index, indents)
 	if needs_blank && lead != '' && !lead.starts_with('\n') {
 		sb.write_string('\n')
 	}
@@ -982,13 +982,13 @@ pub fn (f &Fmt) walk(a &Ast, id StmtId) string {
 		.block {
 			f.indent++
 			f.last_emitted_line = f.line_at(stmt.pos.index)
-			brace_trailing := if stmt.data.block.is_scoped { f.trailing(f.line_at(stmt.pos.index)) } else { '' }
+			brace_trailing := if stmt.data.block.is_scoped { f.trailing_comments(f.line_at(stmt.pos.index)) } else { '' }
 			body := strings.new_builder(128, al)
 			for _, st_id in stmt.data.block.body {
 				body.write_string(f.walk_seq(a, st_id))
 			}
 			// dangling comment(s) inside block *before* any closing `}`
-			dangling := f.leading(stmt.pos.index + stmt.pos.len, f.indents())
+			dangling := f.leading_comments(stmt.pos.index + stmt.pos.len, f.indents())
 			body.write_string(dangling)
 			f.indent--
 			indents = f.indents()
@@ -1008,7 +1008,7 @@ pub fn (f &Fmt) walk(a &Ast, id StmtId) string {
 			d := stmt.data.decl
 			// keep `fn name()` and `name :: fn name()` user style
 			if a.expr(d.value).kind == .fn_expr && f.is_fn_keyword_at(stmt.pos.index) {
-				sb.write_string('${indents}${f.expr(a, d.value)}${f.trailing(stmt.pos.line)}\n'@(al))
+				sb.write_string('${indents}${f.expr(a, d.value)}${f.trailing_comments(stmt.pos.line)}\n'@(al))
 			} else {
 				pub_str := if d.is_pub { w.c_pub_decl_prefix } else { '' }
 				is_const := d.hints.has(.const)
@@ -1035,7 +1035,7 @@ pub fn (f &Fmt) walk(a &Ast, id StmtId) string {
 					f.col = int(indents.len) + int(head.len) + 1
 					f.expr(a, strip_redundant_cast(a, f.types_reg, d.value, d.type_hint_tid))
 				}
-				sb.write_string('${indents}${pub_str}${head} ${expr}${f.trailing(a.stmt_end_line(id, stmt.pos.line))}\n'@(al))
+				sb.write_string('${indents}${pub_str}${head} ${expr}${f.trailing_comments(a.stmt_end_line(id, stmt.pos.line))}\n'@(al))
 			}
 		}
 		.assert_stmt {
@@ -1046,13 +1046,13 @@ pub fn (f &Fmt) walk(a &Ast, id StmtId) string {
 			} else {
 				', ${f.expr(a, stmt.data.es.message)}'@(al)
 			}
-			sb.write_string('${indents}assert ${expr}${message}${f.trailing(a.stmt_end_line(id, stmt.pos.line))}\n'@(al))
+			sb.write_string('${indents}assert ${expr}${message}${f.trailing_comments(a.stmt_end_line(id, stmt.pos.line))}\n'@(al))
 		}
 		.print_stmt {
 			kind := print_kind_name(stmt.data.print.print_kind)
 			f.col = int(indents.len) + int(kind.len) + 1
 			expr := f.expr(a, stmt.data.print.expr)
-			sb.write_string('${indents}${kind}(${expr})${f.trailing(a.stmt_end_line(id, stmt.pos.line))}\n'@(al))
+			sb.write_string('${indents}${kind}(${expr})${f.trailing_comments(a.stmt_end_line(id, stmt.pos.line))}\n'@(al))
 		}
 		.for_stmt {
 			header := f.for_header(a, stmt)
@@ -1061,7 +1061,7 @@ pub fn (f &Fmt) walk(a &Ast, id StmtId) string {
 		}
 		.expr_stmt {
 			f.col = int(indents.len)
-			sb.write_string('${indents}${f.expr(a, stmt.data.es.expr)}${f.trailing(a.stmt_end_line(id, stmt.pos.line))}\n'@(al))
+			sb.write_string('${indents}${f.expr(a, stmt.data.es.expr)}${f.trailing_comments(a.stmt_end_line(id, stmt.pos.line))}\n'@(al))
 		}
 		.return_stmt {
 			expr := ''
@@ -1069,15 +1069,15 @@ pub fn (f &Fmt) walk(a &Ast, id StmtId) string {
 				f.col = int(indents.len) + int('return '.len)
 				expr = ' ${f.expr(a, stmt.data.es.expr)}'@(al)
 			}
-			sb.write_string('${indents}return${expr}${f.trailing(a.stmt_end_line(id, stmt.pos.line))}\n'@(al))
+			sb.write_string('${indents}return${expr}${f.trailing_comments(a.stmt_end_line(id, stmt.pos.line))}\n'@(al))
 		}
 		.break_stmt {
 			label := if stmt.data.scoperef.label != '' { ' ${stmt.data.scoperef.label}'@(al) } else { '' }
-			sb.write_string('${indents}break${label}${f.trailing(stmt.pos.line)}\n'@(al))
+			sb.write_string('${indents}break${label}${f.trailing_comments(stmt.pos.line)}\n'@(al))
 		}
 		.continue_stmt {
 			label := if stmt.data.scoperef.label != '' { ' ${stmt.data.scoperef.label}'@(al) } else { '' }
-			sb.write_string('${indents}continue${label}${f.trailing(stmt.pos.line)}\n'@(al))
+			sb.write_string('${indents}continue${label}${f.trailing_comments(stmt.pos.line)}\n'@(al))
 		}
 		.struct_decl {
 			sd := a.struct_decl_data(stmt)
@@ -1092,7 +1092,7 @@ pub fn (f &Fmt) walk(a &Ast, id StmtId) string {
 				}
 			}
 			for i, field in sd.struct_fields {
-				lead := f.leading(field.pos.index, indents)
+				lead := f.leading_comments(field.pos.index, indents)
 				fields.write_string(lead)
 				// blank lines between fields is kept
 				if i > 0 && f.is_source_blank_before(field.pos.index) {
@@ -1105,10 +1105,10 @@ pub fn (f &Fmt) walk(a &Ast, id StmtId) string {
 					''
 				}
 				fattr := if s := f.attributes_str(a, field.attributes) { ' ${s}'@(al) } else { '' }
-				fields.write_string('${indents}${field.ident}${pad}${f.type(a, field.tid)}${default}${fattr}${f.trailing(field.pos.line)}\n'@(al))
+				fields.write_string('${indents}${field.ident}${pad}${f.type(a, field.tid)}${default}${fattr}${f.trailing_comments(field.pos.line)}\n'@(al))
 				f.last_emitted_line = field.pos.line
 			}
-			fields.write_string(f.leading(stmt.pos.index + stmt.pos.len - 1, indents))
+			fields.write_string(f.leading_comments(stmt.pos.index + stmt.pos.len - 1, indents))
 			f.indent--
 			indents = f.indents()
 			keyword := if sd.is_union { w.c_keyword_union_ident } else { w.c_keyword_struct_ident }
@@ -1132,7 +1132,7 @@ pub fn (f &Fmt) walk(a &Ast, id StmtId) string {
 			open_close := if body == '' { '{}' } else { '{\n${body}${indents}}'@(al) }
 			closing_line := f.line_at(stmt.pos.index + stmt.pos.len - 1)
 			tps := f.poly_param_decls(a, sd.poly_params)
-			sb.write_string('${attr}${indents}${pub_str}${keyword} ${sd.ident}${tps} ${open_close}${f.trailing(closing_line)}\n'@(al))
+			sb.write_string('${attr}${indents}${pub_str}${keyword} ${sd.ident}${tps} ${open_close}${f.trailing_comments(closing_line)}\n'@(al))
 		}
 		.enum_decl {
 			ed := a.enum_decl_data(stmt)
@@ -1147,16 +1147,16 @@ pub fn (f &Fmt) walk(a &Ast, id StmtId) string {
 				}
 			}
 			for _, field in ed.enum_fields {
-				fields.write_string(f.leading(field.pos.index, indents))
+				fields.write_string(f.leading_comments(field.pos.index, indents))
 				if field.value_id != c_nothing {
 					pad := ' '.repeat(max_enum_ident - int(field.ident.len) + 1, al)
-					fields.write_string('${indents}${field.ident}${pad}= ${f.expr(a, field.value_id)}${f.trailing(field.pos.line)}\n'@(al))
+					fields.write_string('${indents}${field.ident}${pad}= ${f.expr(a, field.value_id)}${f.trailing_comments(field.pos.line)}\n'@(al))
 				} else {
-					fields.write_string('${indents}${field.ident}${f.trailing(field.pos.line)}\n'@(al))
+					fields.write_string('${indents}${field.ident}${f.trailing_comments(field.pos.line)}\n'@(al))
 				}
 				f.last_emitted_line = field.pos.line
 			}
-			fields.write_string(f.leading(stmt.pos.index + stmt.pos.len - 1, indents))
+			fields.write_string(f.leading_comments(stmt.pos.index + stmt.pos.len - 1, indents))
 			f.indent--
 			indents = f.indents()
 			as_str := if ed.as_prim != .int { ' as ${types.prim_name(ed.as_prim)}'@(al) } else { '' }
@@ -1168,7 +1168,7 @@ pub fn (f &Fmt) walk(a &Ast, id StmtId) string {
 		.alias_decl {
 			ad := stmt.data.alias_decl
 			pub_str := if ad.is_pub { w.c_pub_decl_prefix } else { '' }
-			sb.write_string('${indents}${pub_str}${w.c_keyword_alias_ident} ${ad.ident} = ${f.type(a, ad.target_tid)}${f.trailing(stmt.pos.line)}\n'@(al))
+			sb.write_string('${indents}${pub_str}${w.c_keyword_alias_ident} ${ad.ident} = ${f.type(a, ad.target_tid)}${f.trailing_comments(stmt.pos.line)}\n'@(al))
 		}
 		.error_stmt {
 			sb.write_string('${indents} // Error\n'@(al))
@@ -1205,22 +1205,22 @@ pub fn (f &Fmt) walk(a &Ast, id StmtId) string {
 				sb.write_string('${indents}${body}\n'@(al))
 			} else if ct.ct_ident == .load || ct.ct_ident == .code {
 				arg := if inner.kind == .expr_stmt { f.expr(a, inner.data.es.expr) } else { '' }
-				sb.write_string('${indents}\$${name} ${arg}${f.trailing(stmt.pos.line)}\n'@(al))
+				sb.write_string('${indents}\$${name} ${arg}${f.trailing_comments(stmt.pos.line)}\n'@(al))
 			} else if ct.ct_ident == .for {
 				sb.write_string('${indents}\$${f.walk(a, ct.stmt_body).trim_left(' \t', al)}'@(al))
 			} else {
 				// `$println`/`$print`/`$eprintln`/`$eprint`/`$error`
 				arg := if inner.kind == .expr_stmt { f.expr(a, inner.data.es.expr) } else { '' }
-				sb.write_string('${indents}\$${name}${arg}${f.trailing(stmt.pos.line)}\n'@(al))
+				sb.write_string('${indents}\$${name}${arg}${f.trailing_comments(stmt.pos.line)}\n'@(al))
 			}
 		}
 		.import_stmt {
 			src := stmt.data.import.source_string(al)
 			// `$import x.y` alias applies to the last segment so `as y` is redundant
 			if src.all_after_last('.', al) == stmt.data.import.alias_name {
-				sb.write_string('${indents}\$import ${src}${f.trailing(stmt.pos.line)}\n'@(al))
+				sb.write_string('${indents}\$import ${src}${f.trailing_comments(stmt.pos.line)}\n'@(al))
 			} else {
-				sb.write_string('${indents}\$import ${src} as ${stmt.data.import.alias_name}${f.trailing(stmt.pos.line)}\n'@(al))
+				sb.write_string('${indents}\$import ${src} as ${stmt.data.import.alias_name}${f.trailing_comments(stmt.pos.line)}\n'@(al))
 			}
 		}
 		.context_push {
@@ -1486,7 +1486,7 @@ pub fn (f &Fmt) expr(a &Ast, id ExprId) string {
 			return '${f.expr(a, ie.left)} ${ie.src_op.lexeme} ${operand}'@(al)
 		}
 		.call {
-			return f.call(a, e)
+			return f.call_expr(a, e)
 		}
 		.index {
 			or_str := if e.data.index.or_block != c_nothing { f.or_str(a, e.data.index.or_block) } else { '' }
@@ -1625,7 +1625,7 @@ fn (f &Fmt) struct_init(a &Ast, e Expr) string {
 		'${si.value}${targs}'@(al)
 	}
 	if si.value == w.c_deferred_struct_type_ident {
-		// trailing struct params syntax `fn(pos, key: val, ...)`
+		// trailing_comments struct params syntax `fn(pos, key: val, ...)`
 		prev_inline := f.force_inline
 		f.force_inline = true
 		pairs := []string{cap: si.kvs.len, @allocator: al}
@@ -1684,13 +1684,13 @@ fn (f &Fmt) struct_init(a &Ast, e Expr) string {
 			gap := if f.is_source_blank_before(c.pos.index) { 2 } else { 1 }
 			f.last_emitted_line = c.pos.line - gap
 		}
-		sb.write_string(f.leading(key_pos.index, field_indent))
+		sb.write_string(f.leading_comments(key_pos.index, field_indent))
 		if keys[i] == w.c_spread_init_key {
 			f.col = int(field_indent.len) + int(keys[i].len)
 			f.indent++
 			value := f.expr(a, kv_pairs.value)
 			f.indent--
-			sb.write_string('${field_indent}...${value}${f.trailing(key_pos.line)}\n'@(al))
+			sb.write_string('${field_indent}...${value}${f.trailing_comments(key_pos.line)}\n'@(al))
 			continue
 		}
 		pad := ' '.repeat(max_key - int(keys[i].len) + 1, al)
@@ -1699,7 +1699,7 @@ fn (f &Fmt) struct_init(a &Ast, e Expr) string {
 		f.indent++
 		value := f.expr(a, kv_pairs.value)
 		f.indent--
-		sb.write_string('${field_indent}${keys[i]}:${pad}${value}${f.trailing(key_pos.line)}\n'@(al))
+		sb.write_string('${field_indent}${keys[i]}:${pad}${value}${f.trailing_comments(key_pos.line)}\n'@(al))
 	}
 	sb.write_string('${f.indents()}}'@(al))
 	f.col = col
@@ -1826,15 +1826,15 @@ fn (f &Fmt) map_init(a &Ast, e Expr) string {
 			gap := if f.is_source_blank_before(c.pos.index) { 2 } else { 1 }
 			f.last_emitted_line = c.pos.line - gap
 		}
-		sb.write_string(f.leading(key_pos.index, field_indent))
-		sb.write_string('${field_indent}${pair}${f.trailing(key_pos.line)}\n'@(al))
+		sb.write_string(f.leading_comments(key_pos.index, field_indent))
+		sb.write_string('${field_indent}${pair}${f.trailing_comments(key_pos.line)}\n'@(al))
 	}
 	sb.write_string('${f.indents()}}'@(al))
 	return sb.clone(al)
 }
 
-// call formats a call, the `CallExpr` arm of the host's `expr`.
-fn (f &Fmt) call(a &Ast, e Expr) string {
+// call_expr formats a call, the `CallExpr` arm of the host's `expr`.
+fn (f &Fmt) call_expr(a &Ast, e Expr) string {
 	al := f.allocator
 	ce := e.data.call
 	targs := f.poly_args_str(a, ce.poly_args)
