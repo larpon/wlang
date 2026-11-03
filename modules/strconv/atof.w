@@ -66,7 +66,7 @@ struct ParserRes {
 	pn    PrepNumber
 }
 
-fn parser(s string) ParserRes {
+fn parse_number(s string) ParserRes {
 	digx := 0
 	result := ParserState.ok
 	expneg := false
@@ -327,7 +327,7 @@ pub fn atof64(s string, param AtoF64Param) !f64 {
 	if s.len == 0 {
 		return error('expected a number found an empty string')
 	}
-	r :: parser(s)
+	r :: parse_number(s)
 	u := u64(0)
 	match r.state {
 		.ok {
