@@ -188,8 +188,8 @@ pub fn open(cfg OpenConfig) !Conn {
 	return error('db: the `${cfg.driver}` driver is not implemented yet'@error)
 }
 
-// guard errors if `c` is closed or its driver has no implementation.
-fn (c &Conn) guard() ! {
+// check_open errors if `c` is closed or its driver has no implementation.
+fn (c &Conn) check_open() ! {
 	if c.h == nil {
 		return error('db: the connection is closed')
 	}
@@ -238,7 +238,7 @@ fn (c &Conn) bind_params(stmt &void, params []Value, alloc mem.Allocator) ! {
 //
 // Example: `c.exec('DELETE FROM t WHERE id = ?', params: [db.val(1)])!`
 pub fn (c &Conn) exec(sql string, cfg Args) !int {
-	c.guard()!
+	c.check_open()!
 	alloc :: __pick_allocator(cfg.allocator, c.allocator)
 	if cfg.params.len == 0 {
 		sqlite.exec(c.h, sql, alloc)!
@@ -262,7 +262,7 @@ pub fn (c &Conn) exec(sql string, cfg Args) !int {
 //
 // Example: `rows := c.query('SELECT * FROM t WHERE id = ?', params: [db.val(1)])!`
 pub fn (c &Conn) query(sql string, cfg Args) !Rows {
-	c.guard()!
+	c.check_open()!
 	alloc :: __pick_allocator(cfg.allocator, c.allocator)
 	stmt :: sqlite.prepare(c.h, sql, alloc)!
 	c.bind_params(stmt, cfg.params, alloc) or {
