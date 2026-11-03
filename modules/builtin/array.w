@@ -108,21 +108,23 @@ fn __array_set_unsafe(a &array, i int, val &void) {
 // `elem_kind` mirrors `map.key_kind`: `1` = string elements, else raw `elem_size` byte compare.
 // NOTE: Used as desugar call in CAT for `x in <dynamic array>` / `x !in <dynamic array>`.
 fn __array_exists(a &array, pelem &void, elem_kind int) bool {
-	i := 0
-	for i < a.len {
-		p :: __array_get_unsafe(a, i)
-		if elem_kind == 1 {
+	p := a.data
+	if elem_kind == 1 {
+		sb :: &string(pelem)
+		for i := 0; i < a.len; i++ {
 			sa :: &string(p)
-			sb :: &string(pelem)
-			if sa.len == sb.len {
-				if mem.memcmp(sa.str, sb.str, isize(sa.len)) == 0 {
-					return true
-				}
+			if sa.len == sb.len && mem.memcmp(sa.str, sb.str, isize(sa.len)) == 0 {
+				return true
 			}
-		} else if mem.memcmp(p, pelem, isize(a.elem_size)) == 0 {
+			p += a.elem_size
+		}
+		return false
+	}
+	for i := 0; i < a.len; i++ {
+		if mem.memcmp(p, pelem, isize(a.elem_size)) == 0 {
 			return true
 		}
-		i = i + 1
+		p += a.elem_size
 	}
 	return false
 }

@@ -1192,15 +1192,20 @@ pub fn (s string) to_lower(a mem.Allocator) string {
 fn __str_join(parts []string, al mem.Allocator) string {
 	alloc :: __pick_allocator(al, context.@allocator)
 	total := 0
-	for p in parts {
-		total = total + int(p.len)
+	p := parts.data
+	for i := 0; i < parts.len; i++ {
+		total = total + int((&string(p)).len)
+		p += parts.elem_size
 	}
 	buf := alloc.alloc(u64(total + 1))
 	off := 0
-	for p in parts {
-		plen :: int(p.len)
+	p = parts.data
+	for i := 0; i < parts.len; i++ {
+		part :: &string(p)
+		p += parts.elem_size
+		plen :: int(part.len)
 		if plen > 0 {
-			mem.memcpy(buf + off, p.str, plen)
+			mem.memcpy(buf + off, part.str, plen)
 			off = off + plen
 		}
 	}
