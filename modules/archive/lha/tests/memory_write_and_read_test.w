@@ -33,7 +33,7 @@ fn check(archive []u8, level int, m lha.Method, data []u8, al mem.Allocator) ! {
 	dir :: r.entry(0)!
 	assert dir.name == 'nested/'
 	assert dir.is_dir
-	assert dir.method == lha.Method.lhd
+	assert dir.method == .lhd
 	assert dir.uncompressed_size == u64(0)
 	assert int(dir.header_level) == level
 
@@ -63,14 +63,14 @@ fn check(archive []u8, level int, m lha.Method, data []u8, al mem.Allocator) ! {
 	s :: r.find('readme.txt') or { panic('readme.txt is missing') }
 	assert s.uncompressed_size == u64(16)
 
-	assert s.method == lha.Method.lh0
+	assert s.method == .lh0
 	text := r.extract_to_bytes(r.index_of('readme.txt'))!
 	assert text.len == 16
 	assert text[0] == u8(108) // `l`
 	text.free()
 
 	stored :: r.entry(r.index_of('nested/stored.bin'))!
-	assert stored.method == lha.Method.lh0
+	assert stored.method == .lh0
 	assert stored.compressed_size == stored.uncompressed_size
 
 	blank :: r.entry(r.index_of('empty.txt'))!

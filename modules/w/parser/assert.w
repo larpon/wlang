@@ -14,11 +14,11 @@ fn (p &Parser) assert_info(expr ast.ExprId, message ast.ExprId, src string) ast.
 	report := if p.mode != .test {
 		ast.AssertReport.exit
 	} else if !top.is_test {
-		ast.AssertReport.test_exit
+		.test_exit
 	} else if frames.len == 1 {
-		ast.AssertReport.test_return
+		.test_return
 	} else {
-		ast.AssertReport.test_continue
+		.test_continue
 	}
 	return ast.ExprStmtData{
 		expr:     expr

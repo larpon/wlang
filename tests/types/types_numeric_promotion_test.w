@@ -8,19 +8,19 @@ c_kinds :: [14]types.Prim{.i8, .i16, .i32, .int, .i64, .isize, .u8, .u16, .u32, 
 // `i64` fill `isize` but not the other way around??
 c_promotion_matrix :: #{
 	types.Prim.i8: [types.Prim.i8]
-	types.Prim.i16: [types.Prim.i8, .i16, .u8]
-	types.Prim.i32: [types.Prim.i8, .i16, .i32, .int, .u8, .u16]
-	types.Prim.int: [types.Prim.i8, .i16, .i32, .int, .u8, .u16]
-	types.Prim.i64: [types.Prim.i8, .i16, .i32, .int, .i64, .isize, .u8, .u16, .u32, .u64]
-	types.Prim.isize: [types.Prim.i8, .i16, .i32, .int, .isize, .u8, .u16, .u32, .u64, .usize]
-	types.Prim.u8: [types.Prim.u8]
-	types.Prim.u16: [types.Prim.u8, .u16]
-	types.Prim.u32: [types.Prim.u8, .u16, .u32]
-	types.Prim.u64: [types.Prim.u8, .u16, .u32, .u64]
-	types.Prim.usize: [types.Prim.u8, .u16, .u32, .u64, .usize]
-	types.Prim.f32: [types.Prim.i8, .i16, .i32, .int, .isize, .u8, .u16, .u32, .usize, .f32]
-	types.Prim.f64: [types.Prim.i8, .i16, .i32, .int, .i64, .isize, .u8, .u16, .u32, .u64, .usize, .f32, .f64]
-	types.Prim.char: [types.Prim.u8, .u16, .u32, .u64, .usize, .f32, .f64, .char]
+	.i16: [.i8, .i16, .u8]
+	.i32: [.i8, .i16, .i32, .int, .u8, .u16]
+	.int: [.i8, .i16, .i32, .int, .u8, .u16]
+	.i64: [.i8, .i16, .i32, .int, .i64, .isize, .u8, .u16, .u32, .u64]
+	.isize: [.i8, .i16, .i32, .int, .isize, .u8, .u16, .u32, .u64, .usize]
+	.u8: [.u8]
+	.u16: [.u8, .u16]
+	.u32: [.u8, .u16, .u32]
+	.u64: [.u8, .u16, .u32, .u64]
+	.usize: [.u8, .u16, .u32, .u64, .usize]
+	.f32: [.i8, .i16, .i32, .int, .isize, .u8, .u16, .u32, .usize, .f32]
+	.f64: [.i8, .i16, .i32, .int, .i64, .isize, .u8, .u16, .u32, .u64, .usize, .f32, .f64]
+	.char: [.u8, .u16, .u32, .u64, .usize, .f32, .f64, .char]
 }
 
 // scalar returns the `TypeId` of the primitive `kind` in `ts`.
@@ -62,7 +62,7 @@ fn test_untyped_float_only_fills_float_slots() {
 		ts.free()
 	}
 	for _, target in c_kinds {
-		expected := target in [types.Prim.f32, .f64]
+		expected := target in [.f32, .f64]
 		actual := ts.can_be_promoted_to(scalar(ts, .untyped_float), scalar(ts, target))
 		assert actual == expected, 'untyped float -> `${target}`: expected ${expected}, got ${actual}'
 	}

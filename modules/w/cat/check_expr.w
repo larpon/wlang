@@ -149,15 +149,15 @@ fn (c &Cat) comptime_literal(value ComptimeValue, pos w.Pos) ast.Expr {
 	lit_value := ''
 	match value.kind {
 		.bool {
-			kind = ast.BasicLitKind.bool
+			kind = .bool
 			lit_value = if value.bool_value { 'true' } else { 'false' }
 		}
 		.int {
-			kind = ast.BasicLitKind.integer
+			kind = .integer
 			lit_value = '${value.int_value}'@(c.fn_ctx.unit.code_ast.allocator)
 		}
 		.float {
-			kind = ast.BasicLitKind.float
+			kind = .float
 			lit_value = '${value.float_value}'@(c.fn_ctx.unit.code_ast.allocator)
 		}
 		else {
@@ -513,7 +513,7 @@ fn (c &Cat) check_infix(id ast.ExprId, e ast.Expr, expected_type types.TypeId) t
 		left_type := c.check_expr(infix.left, 0)
 		right_expr := a.expr(infix.right)
 		if c.is_integer(left_type) && !c.is_untyped(left_type) && right_expr.kind == .basic_lit
-			&& right_expr.data.lit.lit_kind == ast.BasicLitKind.float
+			&& right_expr.data.lit.lit_kind == .float
 			&& right_expr.data.lit.value.f64() != f64(i64(right_expr.data.lit.value.f64())) {
 			c.error_details('float constant `${right_expr.data.lit.value}` does not compare to `${c.type_source_name(left_type)}`'@error, e.pos, 'an integer only compares to integer constants')
 			return bool_type
@@ -635,7 +635,7 @@ fn (c &Cat) is_float_literal_expr(id ast.ExprId) bool {
 	e := a.expr(id)
 	match e.kind {
 		.basic_lit {
-			return e.data.lit.lit_kind == ast.BasicLitKind.float
+			return e.data.lit.lit_kind == .float
 		}
 		.group {
 			return c.is_float_literal_expr(e.data.group.left)
@@ -658,7 +658,7 @@ fn (c &Cat) is_float_literal_expr(id ast.ExprId) bool {
 // is_int_literal returns `true` for an integer literal.
 fn (c &Cat) is_int_literal(id ast.ExprId) bool {
 	e := c.fn_ctx.unit.code_ast.expr(id)
-	return e.kind == .basic_lit && e.data.lit.lit_kind == ast.BasicLitKind.integer
+	return e.kind == .basic_lit && e.data.lit.lit_kind == .integer
 }
 
 // is_zero_int_literal returns `true` if `id` is an integer literal of value `0`, in parentheses or not.
@@ -796,7 +796,7 @@ fn (c &Cat) check_assign(id ast.ExprId, e ast.Expr) {
 	// `p[i] = x` through a pointer takes any integer, like in C
 	target_expr := a.expr(infix.left)
 	c.is_ptr_elem_target = target_expr.kind == .index && c.unaliased_ref_count(c.type_of(target_expr.data.index.left)) > 0
-	container_kind := if target_expr.kind == .index { c.type_kind(c.type_of(target_expr.data.index.left)) } else { types.TypeKind.void_type }
+	container_kind := if target_expr.kind == .index { c.type_kind(c.type_of(target_expr.data.index.left)) } else { .void_type }
 	if target_expr.kind == .index && !c.is_ptr_elem_target && (container_kind == .array || container_kind == .fixed_array)
 		&& !c.can_assign(right_type, left_type) && c.check_has_value(infix.right, right_type) {
 		c.error('cannot assign value of type `${c.type_source_name(c.type_of_default(right_type))}` to array element of type `${c.type_source_name(left_type)}`'@error, e.pos)
@@ -874,7 +874,7 @@ fn (c &Cat) is_untyped_const(id ast.ExprId) bool {
 	a := c.fn_ctx.unit.code_ast
 	e := a.expr(id)
 	return match e.kind {
-		.basic_lit { e.data.lit.lit_kind in [ast.BasicLitKind.integer, .float, .rune] }
+		.basic_lit { e.data.lit.lit_kind in [.integer, .float, .rune] }
 		.prefix { c.is_untyped_const(e.data.prefix.right) }
 		.infix { c.is_untyped_const(e.data.infix.left) && c.is_untyped_const(e.data.infix.right) }
 		.group { c.is_untyped_const(e.data.group.left) }
@@ -913,8 +913,7 @@ fn (c &Cat) check_cast(id ast.ExprId, e ast.Expr) types.TypeId {
 	value_type := c.check_expr(cast.left, inner_expected_type)
 	c.overflow_pos = w.Pos{}
 	left_expr := a.expr(cast.left)
-	if c.type_kind(target) == .enum_type && left_expr.kind == .basic_lit
-		&& left_expr.data.lit.lit_kind == ast.BasicLitKind.integer {
+	if c.type_kind(target) == .enum_type && left_expr.kind == .basic_lit && left_expr.data.lit.lit_kind == .integer {
 		enum_type := c.type_of_unaliased(target)
 		c.type_resolve_enum(enum_type)
 		value := left_expr.data.lit.value.i64()

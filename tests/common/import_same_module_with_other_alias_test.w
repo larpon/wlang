@@ -4,8 +4,10 @@ $import './test_modules/aliasuseb' as aliasuseb
 $import './test_modules/aliasusec' as aliasusec
 
 fn test_one_module_file_is_one_module_whatever_alias_imports_it() {
-	assert aliasusea.pick() == aliasenummod.Hint.b
-	assert aliasuseb.first() == aliasenummod.Hint.a
+	hint_b := aliasenummod.Hint.b
+	assert aliasusea.pick() == hint_b
+	assert aliasusea.pick() == .b
+	assert aliasuseb.first() == .a
 	assert aliasusec.second() == aliasusea.pick()
 }
 

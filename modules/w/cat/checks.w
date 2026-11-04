@@ -290,7 +290,7 @@ fn (c &Cat) attr_int(a &ast.Ast, value ast.ExprId) int {
 		return 0
 	}
 	e := a.expr(value)
-	if e.kind != .basic_lit || e.data.lit.lit_kind != ast.BasicLitKind.integer {
+	if e.kind != .basic_lit || e.data.lit.lit_kind != .integer {
 		return 0
 	}
 	return e.data.lit.value.int()
@@ -839,8 +839,7 @@ fn (c &Cat) check_unnecessary_cast(id ast.ExprId, elem_tid types.TypeId) {
 	a := c.fn_ctx.unit.code_ast
 	e := a.expr(id)
 	if e.kind != .cast_expr || e.data.group.tid != elem_tid || c.ts.kind_of(elem_tid) != .primitive
-		|| a.expr_kind(e.data.group.left) != .basic_lit
-		|| a.expr(e.data.group.left).data.lit.lit_kind != ast.BasicLitKind.integer {
+		|| a.expr_kind(e.data.group.left) != .basic_lit || a.expr(e.data.group.left).data.lit.lit_kind != .integer {
 		return
 	}
 	type_name := c.type_source_name(elem_tid)

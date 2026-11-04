@@ -100,7 +100,7 @@ fn expect_types(source string, checks []TypeCheck) {
 		if check.expected_type_desc != '' {
 			assert type_desc(compiled.types_reg, tid) == check.expected_type_desc, '`${check.ident}` in `${source}`'
 		}
-		if check.expected_kind == facts.ObjKind.var_obj {
+		if check.expected_kind == .var_obj {
 			assert obj.hints == check.expected_hints, '`${check.ident}` in `${source}`'
 		}
 	}

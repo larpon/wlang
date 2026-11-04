@@ -35,6 +35,6 @@ fn main() {
 	pts := #{1: Point{x: 1, y: 2}}
 	println(pts.str())
 
-	cols := #{1: Color.red, 2: Color.blue}
+	cols := #{1: Color.red, 2: .blue}
 	println(cols.str())
 }

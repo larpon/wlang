@@ -31,7 +31,7 @@ pub fn abs_val(x f64) f64 {
 
 pub fn is_green() bool {
 	c := Color.green
-	return c == Color.green
+	return c == .green
 }
 
 pub fn point_sum(x int, y int) int {
@@ -41,7 +41,7 @@ pub fn point_sum(x int, y int) int {
 
 pub fn is_loaded_green() bool {
 	c := LoadedColor.green
-	return c == LoadedColor.green
+	return c == .green
 }
 
 pub fn loaded_point_sum(x int, y int) int {

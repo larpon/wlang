@@ -10,10 +10,10 @@ enum Target {
 
 fn s2target(s string) Target {
 	return match s {
-		'both' { Target.both }
-		'stderr' { Target.stderr }
-		'alternate' { Target.alternate }
-		else { Target.stdout }
+		'both' { .both }
+		'stderr' { .stderr }
+		'alternate' { .alternate }
+		else { .stdout }
 	}
 }
 
@@ -30,7 +30,7 @@ struct Context {
 
 fn (ctx &Context) println(s string) {
 	if ctx.target == .alternate {
-		ctx.omode = if ctx.omode == .stderr { Target.stdout } else { Target.stderr }
+		ctx.omode = if ctx.omode == .stderr { .stdout } else { .stderr }
 	}
 	if ctx.target in [.both, .stdout] || ctx.omode == .stdout {
 		println('stdout, ${s}'@temp)

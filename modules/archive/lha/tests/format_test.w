@@ -78,9 +78,9 @@ fn test_ids() {
 		id :: m.id()
 		assert lha.method_from_id(&u8(id.str)) == m
 	}
-	assert lha.method_from_id(&u8('-lh9-'.str)) == lha.Method.unknown
-	assert lha.method_from_id(&u8('xlh5-'.str)) == lha.Method.unknown
-	assert lha.method_from_id(&u8('-zz0-'.str)) == lha.Method.unknown
+	assert lha.method_from_id(&u8('-lh9-'.str)) == .unknown
+	assert lha.method_from_id(&u8('xlh5-'.str)) == .unknown
+	assert lha.method_from_id(&u8('-zz0-'.str)) == .unknown
 }
 
 fn test_paths() {

@@ -296,12 +296,12 @@ fn (rtt &RtTypeTable) build_rt_type(t types.TypeId, key string) RtType {
 		}
 		.array {
 			elem := rtt.register_type(rec.data.wrap.value_type)
-			rt := rtt.builtin_type_for(RtKind.array, key)
+			rt := rtt.builtin_type_for(.array, key)
 			rt.elem = elem
 			return rt
 		}
 		.map_type {
-			rt := rtt.builtin_type_for(RtKind.map, key)
+			rt := rtt.builtin_type_for(.map, key)
 			rt.elem = rtt.register_type(rec.data.mp.value_type)
 			return rt
 		}

@@ -16,18 +16,18 @@ mul :: fn(a int, b int) int {
 
 fn test_map_enum_key() {
 	scores := #[Kind]int{}
-	scores[Kind.plus] = 100
-	scores[Kind.star] = 200
-	scores[Kind.slash] = 300
-	assert scores[Kind.plus] == 100
-	assert scores[Kind.star] == 200
-	assert scores[Kind.slash] == 300
+	scores[.plus] = 100
+	scores[.star] = 200
+	scores[.slash] = 300
+	assert scores[.plus] == 100
+	assert scores[.star] == 200
+	assert scores[.slash] == 300
 	assert scores.len == 3
 
-	assert Kind.plus in scores
-	assert Kind.star in scores
-	scores.delete(Kind.star)
-	assert Kind.star !in scores
+	assert .plus in scores
+	assert .star in scores
+	scores.delete(.star)
+	assert .star !in scores
 	assert scores.len == 2
 
 	key_sum := 0
@@ -40,11 +40,11 @@ fn test_map_enum_key() {
 	assert val_sum == 100 + 300
 
 	lu := #[Kind]BinOp{}
-	lu[Kind.plus] = add
-	lu[Kind.star] = mul
-	assert lu[Kind.plus](6, 7) == 13
-	assert lu[Kind.star](6, 7) == 42
-	f := lu[Kind.plus]
+	lu[.plus] = add
+	lu[.star] = mul
+	assert lu[.plus](6, 7) == 13
+	assert lu[.star](6, 7) == 42
+	f := lu[.plus]
 	assert f(20, 22) == 42
 
 	println('map_enum_key ok')

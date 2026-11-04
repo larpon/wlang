@@ -17,6 +17,6 @@ struct Outer {
 }
 
 fn test_member_chain_field_to_enum() {
-	o := Outer{mid: Mid{inner: Inner{c: Color.green}}}
-	assert o.mid.inner.c == Color.green
+	o := Outer{mid: Mid{inner: Inner{c: .green}}}
+	assert o.mid.inner.c == .green
 }

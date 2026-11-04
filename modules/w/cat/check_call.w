@@ -1,5 +1,6 @@
 // Copyright(C) 2026 Lars Pontoppidan. All rights reserved.
 // Use of this source code is governed by an MIT license file distributed with this software package
+$import os
 $import w
 $import w.ast
 $import w.facts
@@ -919,7 +920,8 @@ fn (c &Cat) check_member(id ast.ExprId, e ast.Expr, expected_type types.TypeId) 
 			sym := c.lookup_top(left_unit, left_expr.data.ident.value) or { Sym{} }
 			if sym.kind == .type_decl {
 				c.set_type(left, sym.tid)
-				return c.check_type_member(id, sym.tid, name, e.pos)
+				is_rechecked := c.type_of(id) > 0
+				return c.check_enum_value_is_short(id, c.check_type_member(id, sym.tid, name, e.pos), expected_type, is_rechecked, name, e.pos)
 			}
 		} else {
 			if key := c.facts.module_key_of(left_expr.data.ident.value, left_expr.data.ident.scope_id) {
@@ -938,7 +940,8 @@ fn (c &Cat) check_member(id ast.ExprId, e ast.Expr, expected_type types.TypeId) 
 					sym := module_unit.syms[left_expr.data.ident.value]
 					if sym.kind == .type_decl {
 						c.set_type(left, sym.tid)
-						return c.check_type_member(id, sym.tid, name, e.pos)
+						is_rechecked := c.type_of(id) > 0
+						return c.check_enum_value_is_short(id, c.check_type_member(id, sym.tid, name, e.pos), expected_type, is_rechecked, name, e.pos)
 					}
 				}
 			}
@@ -996,6 +999,50 @@ fn (c &Cat) check_member(id ast.ExprId, e ast.Expr, expected_type types.TypeId) 
 	}
 	c.no_member_error(left_type, name, e.pos)
 	return 0
+}
+
+// check_enum_value_is_short checks that enum value `id` of type `tid` is not written `Enum.name` if `expected_type`
+// already is its enum, and returns `tid`. An `is_rechecked` value or array element can lack that context at first.
+fn (c &Cat) check_enum_value_is_short(id ast.ExprId, tid types.TypeId, expected_type types.TypeId, is_rechecked bool, name string, pos w.Pos) types.TypeId {
+	if tid <= 0 || expected_type <= 0 || is_rechecked || c.array_literal_depth > 0
+		|| c.ts.kind_of(c.type_of_unaliased(tid)) != .enum_type {
+		return tid
+	}
+	if c.type_of_unaliased(c.ts.with_refs(expected_type, 0)) == c.type_of_unaliased(tid)
+		&& !c.is_line_start_expr(pos, name) {
+		c.error_details('enum value `${c.type_source_name(tid)}.${name}` has a type context'@error, pos, 'use the shorthand `.${name}`'@(c.allocator))
+	}
+	return tid
+}
+
+// is_line_start_expr returns `true` if the qualified name ending at member `pos` starts its line and is no `name:` key.
+// A shorthand `.name` there would continue the expression of the line before.
+fn (c &Cat) is_line_start_expr(pos w.Pos, name string) bool {
+	input := c.facts.get_input(pos.input_id) or { return false }
+	source := if input.type == .file { os.read_file(input.source, c.allocator) or { return false } } else { input.source }
+	line_start := 0
+	line := 1
+	for i := 0; i < source.len && line < pos.line; i++ {
+		if source[i] == `\n` {
+			line++
+			line_start = i + 1
+		}
+	}
+	start := line_start + pos.col - 1
+	name_end := start + 1 + int(name.len)
+	if name_end < source.len && source[name_end] == `:` {
+		return false
+	}
+	if start <= line_start || start >= source.len {
+		return start == line_start
+	}
+	for start > line_start && (source[start - 1].is_letter() || source[start - 1].is_digit() || source[start - 1] == `_` || source[start - 1] == `.`) {
+		start--
+	}
+	for start > line_start && (source[start - 1] == ` ` || source[start - 1] == `\t`) {
+		start--
+	}
+	return start == line_start
 }
 
 // check_type_member checks `Type.name`, an enum value or method value, and returns its type.

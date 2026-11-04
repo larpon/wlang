@@ -15,21 +15,21 @@ fn any_of(expects ...Ek) string {
 
 fn test_enum_array_string_interpolation() {
 	a := []Ek{}
-	a << Ek.aa
-	a << Ek.bb
+	a << .aa
+	a << .bb
 	assert a.str() == '[.aa, .bb]'
 	println('${a}'@temp)
-	println(any_of(Ek.aa, Ek.cc))
+	println(any_of(.aa, .cc))
 
 	h := KindList{
 		kinds: []Ek{}
 		name:  'h'
 	}
-	h.kinds << Ek.cc
+	h.kinds << .cc
 	println('${h}'@temp)
 
 	m := #[string]Ek{}
-	m['k'] = Ek.bb
+	m['k'] = .bb
 	println('${m}'@temp)
 
 	nested := [][]Ek{}

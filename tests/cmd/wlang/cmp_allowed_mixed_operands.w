@@ -30,7 +30,7 @@ fn main() {
 	n := 1
 	r := `a`
 	println('${bit(i < u)} ${bit(f > n)} ${bit(n == 1.0)} ${bit(r == 97)} ${bit(u8(97) == r)}')
-	println('${bit(Color.red < Color.green)} ${bit(Color.green >= Color.green)}')
+	println('${bit(Color.red < .green)} ${bit(Color.green >= .green)}')
 	p := &Pt{x: 1}
 	vp := &void(p)
 	println('${bit(p != nil)} ${bit(vp == p)}')

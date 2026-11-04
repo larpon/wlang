@@ -386,7 +386,7 @@ pub fn key_to_keycode(key Key, shift bool) Keycode {
 // key_from_code returns the `Key` of raw keycode `code` (`.key_none` if out of range).
 pub fn key_from_code(code int) Key {
 	if code < 0 || code > 255 {
-		return Key.key_none
+		return .key_none
 	}
 	return Key(code)
 }
@@ -479,13 +479,13 @@ pub fn (i &Input) free() {
 
 // push pushes `ev` to the event queue and update device state.
 pub fn (i &Input) push(ev Event) {
-	if (ev.type == EventType.key_down || ev.type == EventType.key_up) && ev.keycode == 0 {
+	if (ev.type == .key_down || ev.type == .key_up) && ev.keycode == 0 {
 		ev.keycode = key_to_keycode(ev.key, i.shift_down())
 	}
 	i.apply_state(ev)
-	if ev.type == EventType.mouse_move && i.count > 0 {
+	if ev.type == .mouse_move && i.count > 0 {
 		tail :: (i.head + i.count - 1) % i.events.len
-		if i.events[tail].type == EventType.mouse_move && i.events[tail].window == ev.window {
+		if i.events[tail].type == .mouse_move && i.events[tail].window == ev.window {
 			i.events[tail].x = ev.x
 			i.events[tail].y = ev.y
 			return
@@ -499,19 +499,19 @@ pub fn (i &Input) push(ev Event) {
 }
 
 fn (i &Input) apply_state(ev Event) {
-	if ev.type == EventType.mouse_move {
+	if ev.type == .mouse_move {
 		i.px = ev.x
 		i.py = ev.y
 		return
 	}
-	if ev.type == EventType.mouse_down || ev.type == EventType.mouse_up {
+	if ev.type == .mouse_down || ev.type == .mouse_up {
 		i.px = ev.x
 		i.py = ev.y
 		b :: int(ev.button)
 		if b < 0 || b >= c_max_buttons {
 			return
 		}
-		if ev.type == EventType.mouse_down {
+		if ev.type == .mouse_down {
 			if !i.btns[b] {
 				i.btns_p[b] = true
 			}
@@ -524,12 +524,12 @@ fn (i &Input) apply_state(ev Event) {
 		}
 		return
 	}
-	if ev.type == EventType.key_down || ev.type == EventType.key_up {
+	if ev.type == .key_down || ev.type == .key_up {
 		k :: int(ev.key)
 		if k < 0 || k >= c_max_keys {
 			return
 		}
-		if ev.type == EventType.key_down {
+		if ev.type == .key_down {
 			if !i.keys[k] {
 				i.keys_p[k] = true
 			}
@@ -542,7 +542,7 @@ fn (i &Input) apply_state(ev Event) {
 		}
 		return
 	}
-	if ev.type == EventType.scroll {
+	if ev.type == .scroll {
 		i.wx += ev.x
 		i.wy += ev.y
 	}
@@ -674,7 +674,7 @@ pub fn (i &Input) alt_down() bool {
 
 // send_key pushes a programmatic `key_down`/`key_up` for `key`.
 pub fn (i &Input) send_key(key Key, down bool) {
-	t :: if down { EventType.key_down } else { EventType.key_up }
+	t :: if down { EventType.key_down } else { .key_up }
 	i.push(Event{
 		type: t
 		key:  key
@@ -684,7 +684,7 @@ pub fn (i &Input) send_key(key Key, down bool) {
 // send_mouse_move pushes a programmatic pointer move to (`x`, `y`).
 pub fn (i &Input) send_mouse_move(x f32, y f32) {
 	i.push(Event{
-		type: EventType.mouse_move
+		type: .mouse_move
 		x:    x
 		y:    y
 	})
@@ -692,7 +692,7 @@ pub fn (i &Input) send_mouse_move(x f32, y f32) {
 
 // send_mouse_button pushes a programmatic press/release of mouse `button` at the current pointer position.
 pub fn (i &Input) send_mouse_button(button MouseButton, down bool) {
-	t :: if down { EventType.mouse_down } else { EventType.mouse_up }
+	t :: if down { EventType.mouse_down } else { .mouse_up }
 	i.push(Event{
 		type:   t
 		x:      i.px
@@ -704,7 +704,7 @@ pub fn (i &Input) send_mouse_button(button MouseButton, down bool) {
 // send_scroll pushes a programmatic scroll of (`x`, `y`) steps.
 pub fn (i &Input) send_scroll(x f32, y f32) {
 	i.push(Event{
-		type: EventType.scroll
+		type: .scroll
 		x:    x
 		y:    y
 	})

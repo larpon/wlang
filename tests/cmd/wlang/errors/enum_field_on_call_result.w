@@ -5,7 +5,7 @@ enum Color {
 }
 
 fn get_color() Color {
-	return Color.green
+	return .green
 }
 
 fn main() {

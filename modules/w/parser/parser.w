@@ -12,11 +12,11 @@ $if @d.time_parser || @d.time_all {
 	$import time
 }
 
-pub c_value_type_start_kinds :[6]token.Kind: [token.Kind.ident, .key_fn, .amp, .lsbr, .hash, .key_chan]
+pub c_value_type_start_kinds :[6]token.Kind: [.ident, .key_fn, .amp, .lsbr, .hash, .key_chan]
 
 // c_value_end_kinds are the token kinds a value expression can end with.
 pub c_value_end_kinds :[12]token.Kind: [
-	token.Kind.ident,
+	.ident,
 	.number,
 	.string,
 	.string_interpolation,

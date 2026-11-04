@@ -347,7 +347,7 @@ pub fn insert(c &db.Conn, v $T, a mem.Allocator) !i64 {
 			}
 			if !sk {
 				fv :: db.val(v.$(f.name))
-				omit :: pk && fv.kind == db.ValueKind.integer && fv.i == i64(0)
+				omit :: pk && fv.kind == .integer && fv.i == i64(0)
 				if !omit {
 					if !first {
 						cols.write_string(', ')

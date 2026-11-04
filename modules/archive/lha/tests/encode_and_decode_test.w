@@ -70,12 +70,12 @@ fn test_all_methods() ! {
 	}
 
 	for level in [0, 1, 5, 9] {
-		to_from(text, lha.Method.lh5, level, al)!
-		to_from(rnd, lha.Method.lh5, level, al)!
+		to_from(text, .lh5, level, al)!
+		to_from(rnd, .lh5, level, al)!
 	}
 
-	lazy :: to_from(text, lha.Method.lh5, 1, al)!
-	best :: to_from(text, lha.Method.lh5, 9, al)!
+	lazy :: to_from(text, .lh5, 1, al)!
+	best :: to_from(text, .lh5, 9, al)!
 	assert best <= lazy
 
 	text.free()
@@ -100,8 +100,8 @@ fn test_in_window() ! {
 		to_from(b, m, 6, al)!
 	}
 
-	small :: to_from(b, lha.Method.lh4, 6, al)!
-	large :: to_from(b, lha.Method.lh7, 6, al)!
+	small :: to_from(b, .lh4, 6, al)!
+	large :: to_from(b, .lh7, 6, al)!
 	assert large < small
 	b.free()
 }
@@ -110,8 +110,8 @@ fn test_checksums() ! {
 	al := mem.default_allocator()
 	src := repeated(3000, al)
 	sum :: crc.crc16_bytes(src)
-	packed := lha.encode_bytes(src, lha.Method.lh5, allocator: al)!
-	back := lha.decode_bytes(packed, u64(src.len), lha.Method.lh5, allocator: al)!
+	packed := lha.encode_bytes(src, .lh5, allocator: al)!
+	back := lha.decode_bytes(packed, u64(src.len), .lh5, allocator: al)!
 	assert crc.crc16_bytes(back) == sum
 	packed.free()
 	back.free()
@@ -149,7 +149,7 @@ fn test_no_pack_methods() ! {
 	for m in [lha.Method.lh0, .lz4, .pm0, .pm2, .unknown] {
 		assert decode_fail(src, m, al)
 	}
-	assert !encode_fail(src, lha.Method.lh1, al)
-	assert !encode_fail(src, lha.Method.lh5, al)
+	assert !encode_fail(src, .lh1, al)
+	assert !encode_fail(src, .lh5, al)
 	src.free()
 }

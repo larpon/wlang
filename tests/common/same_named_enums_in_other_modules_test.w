@@ -11,8 +11,8 @@ fn test_same_named_enums_in_other_modules() {
 	assert int(lha.Op.finalize) == 3
 
 	m := lha.Method.lh5
-	assert m == lha.Method.lh5
-	assert m != lha.Method.lh0
+	assert m == .lh5
+	assert m != .lh0
 
 	assert m == .lh5
 	assert m != .lh0

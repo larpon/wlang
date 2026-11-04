@@ -416,7 +416,7 @@ fn (f &FFI) gen_ffi_arg(m &Memory, ffi_fn &bytecode.FFISymbol, args &[16]bytecod
 	} else if prec.kind == .primitive {
 		prec.data.prim.prim
 	} else {
-		types.Prim.unknown
+		.unknown
 	}
 	if prim == .unknown {
 		return error('(${@code.file}:${@code.line}) FFI function "${ffi_fn.name}" argument "${param.ident}" type "${ts.ident(param.tid)}" not implemented (or supported)'@error)

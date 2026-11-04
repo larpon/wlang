@@ -262,7 +262,7 @@ fn (c &Cat) enum_from_int_fn(enum_tid types.TypeId) ?Sym {
 		if !is_first_enum_value(enum_data.enum_fields, i) {
 			continue
 		}
-		arms = '${arms}\t\t${field.value} { return ${enum_data.ident}.${field.ident} }\n'@(allocator)
+		arms = '${arms}\t\t${field.value} { return .${field.ident} }\n'@(allocator)
 	}
 	source := "fn ${name}(n i64) ${enum_data.ident} {\n\tmatch n {\n${arms}\t\telse {}\n\t}\n\tpanic('invalid value for enum ${enum_data.ident} cast')\n}\n"@(allocator)
 	unit := c.unit_of_scope(enum_data.scope_id)

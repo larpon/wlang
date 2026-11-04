@@ -399,7 +399,7 @@ pub fn (p &Parser) decl_stmt() ast.StmtId {
 		)
 	}
 	tok := p.cur()
-	p.expect_any(token.Kind.decl_assign, token.Kind.colon_colon, token.Kind.colon) or {
+	p.expect_any(.decl_assign, .colon_colon, .colon) or {
 		return p.error_stmt('(${@code.file}:${@code.line}) could not parse declaration statement ${err.msg()}'@error,
 			pos: tok.pos
 		)
@@ -410,7 +410,7 @@ pub fn (p &Parser) decl_stmt() ast.StmtId {
 	if tok.kind == .colon {
 		type_hint = p.type()
 		tok_end := p.cur()
-		p.expect_any(token.Kind.colon, token.Kind.assign) or {
+		p.expect_any(.colon, .assign) or {
 			return p.error_stmt('(${@code.file}:${@code.line}) expected ":" or "=" after type hint in declaration statement'@error,
 				pos: tok.pos.extend(tok_end.pos)
 			)
@@ -1183,7 +1183,7 @@ pub fn (p &Parser) union_decl_stmt() ast.StmtId {
 fn (p &Parser) union_or_struct_decl_stmt(is_union bool) ast.StmtId {
 	is_pub := p.take_is_pub()
 	start_pos := p.cur().pos
-	p.expect_any(token.Kind.key_struct, token.Kind.key_union) or {
+	p.expect_any(.key_struct, .key_union) or {
 		return p.error_stmt('(${@code.file}:${@code.line}) could not parse struct declaration statement ${err.msg()}'@error,
 			pos: start_pos
 		)
@@ -1213,7 +1213,7 @@ fn (p &Parser) union_or_struct_decl_stmt(is_union bool) ast.StmtId {
 
 	p.state.decl_stack << DeclData{
 		ident: ident
-		hints: w.Hints.all
+		hints: .all
 	}
 	defer {
 		p.state.decl_stack.delete(p.state.decl_stack.len - 1)
@@ -1599,7 +1599,7 @@ pub fn (p &Parser) comp_time_stmt() ast.StmtId {
 			})
 		}
 		'load', 'code' {
-			ct_ident := if ident == 'load' { ast.CompileTimeIdent.load } else { ast.CompileTimeIdent.code }
+			ct_ident := if ident == 'load' { ast.CompileTimeIdent.load } else { .code }
 			if ct_ident == .load {
 				p.facts.stats.comptime.load_stmt++
 			} else {
@@ -1675,10 +1675,10 @@ pub fn (p &Parser) comp_time_stmt() ast.StmtId {
 		'println', 'print', 'eprintln', 'eprint', 'error' {
 			ct_ident := match ident {
 				'println' { ast.CompileTimeIdent.println }
-				'print' { ast.CompileTimeIdent.print }
-				'eprintln' { ast.CompileTimeIdent.eprintln }
-				'eprint' { ast.CompileTimeIdent.eprint }
-				else { ast.CompileTimeIdent.error }
+				'print' { .print }
+				'eprintln' { .eprintln }
+				'eprint' { .eprint }
+				else { .error }
 			}
 
 			// the host's counter contract: the parser counts, the CAT pass that executes the

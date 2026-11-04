@@ -542,7 +542,7 @@ fn (c &Cat) defer_fn_capture(body ast.StmtId, pos w.Pos) ast.StmtId {
 				cond:      cond
 				incr:      incr
 				stmt_body: c.make_block(loop_body, fn_scope, true, pos)
-				style:     ast.LoopStyle.for
+				style:     .for
 			}
 		}
 	})

@@ -17,7 +17,7 @@ fn main() {
 		eprintln(c_usage)
 		exit(2)
 	}
-	comptime_backend := if args[1] == 'vm' { w.Backend.vm } else { w.Backend.c }
+	comptime_backend := if args[1] == 'vm' { w.Backend.vm } else { .c }
 	file := args[2]
 	defines := #[string]string{}
 	defines[w.c_program_args_define] = file

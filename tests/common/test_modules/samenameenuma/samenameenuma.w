@@ -6,8 +6,8 @@ pub enum Kind as u8 {
 
 pub fn kind_of(i int) Kind {
 	return match i {
-		0 { Kind.nil }
-		1 { Kind.pointer }
-		else { Kind.number }
+		0 { .nil }
+		1 { .pointer }
+		else { .number }
 	}
 }

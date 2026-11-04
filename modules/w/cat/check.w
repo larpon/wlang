@@ -196,7 +196,7 @@ fn (c &Cat) check_fn(sym Sym) {
 		body_scope = sym.key
 	}
 	for i, param in fn_data.params {
-		c.declare_local(param.ident, param.tid, body_scope, param.pos, false, if fn_data.is_method && i == 0 { LocalKind.receiver } else { LocalKind.parameter })
+		c.declare_local(param.ident, param.tid, body_scope, param.pos, false, if fn_data.is_method && i == 0 { .receiver } else { .parameter })
 		if param.is_variadic && c.fn_ctx.locals.len > 0 && c.fn_ctx.locals[c.fn_ctx.locals.len - 1].ident == param.ident {
 			c.fn_ctx.locals[c.fn_ctx.locals.len - 1].is_variadic = true
 		}
@@ -292,7 +292,7 @@ fn (c &Cat) sym_ident(sym Sym) string {
 
 // declare_local adds local `ident` of scope `scope_id` to the fn being checked and to `facts`.
 fn (c &Cat) declare_local(ident string, tid types.TypeId, scope_id string, pos w.Pos, is_const bool, kind LocalKind) {
-	c.declare_local_hinted(ident, tid, scope_id, pos, is_const, kind, w.Hints.zero)
+	c.declare_local_hinted(ident, tid, scope_id, pos, is_const, kind, .zero)
 }
 
 // declare_local_hinted adds local `ident` declared with `hints`, like `declare_local`.

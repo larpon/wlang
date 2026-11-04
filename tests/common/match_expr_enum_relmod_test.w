@@ -15,7 +15,7 @@ fn classify(m relmod.Mode) int {
 }
 
 fn test_match_expr_enum_relmod() {
-	assert classify(relmod.Mode.one) == 10
+	assert classify(.one) == 10
 	assert classify(.two) == 20
 	assert classify(.three) == 30
 }

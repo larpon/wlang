@@ -1030,7 +1030,7 @@ fn (c &Cat) type_zero_value(tid types.TypeId, pos w.Pos) ast.ExprId {
 	if prim != .unknown {
 		zero := c.make_int(0, prim, pos)
 		if prim.is_float() {
-			a.expr_ref(zero).data.lit.lit_kind = ast.BasicLitKind.float
+			a.expr_ref(zero).data.lit.lit_kind = .float
 			a.expr_ref(zero).data.lit.value = '0.0'
 		}
 		c.set_type(zero, tid)
@@ -1664,7 +1664,7 @@ fn (c &Cat) rewrite_for_in(sid ast.StmtId, st ast.Stmt) {
 	}
 	a.stmt_ref(for_data.stmt_body).data.block.body = new_body
 	for_ref := a.stmt_ref(sid)
-	for_ref.data.for.style = ast.LoopStyle.for
+	for_ref.data.for.style = .for
 	for_ref.data.for.init = init
 	for_ref.data.for.cond = cond
 	for_ref.data.for.incr = incr
@@ -1878,7 +1878,7 @@ fn (c &Cat) rewrite_addr_of(id ast.ExprId) {
 			if inner.kind == .prefix && inner.data.prefix.operator.kind == .star {
 				a.set_expr(id, a.expr(inner.data.prefix.right))
 				c.set_type(id, c.type_of(inner.data.prefix.right))
-			} else if inner.kind !in [ast.ExprKind.ident, .member, .index]
+			} else if inner.kind !in [.ident, .member, .index]
 				|| (inner.kind == .member && !c.has_own_memory(right.data.group.left)) {
 				tmp := c.make_tmp_decl('addr_', right_id, c.type_of(right_id), e.pos)
 				a.expr_ref(id).data.prefix.right = tmp

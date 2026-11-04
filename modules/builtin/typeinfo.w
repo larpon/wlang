@@ -41,7 +41,7 @@ pub struct SubTypeInfo {
 
 // is_unknown returns `true` if `si` is unknown to the compiler.
 pub fn (si &SubTypeInfo) is_unknown() bool {
-	return si.kind == TypeInfoKind.void && si.name == ''
+	return si.kind == .void && si.name == ''
 }
 
 // TypeInfo represents a W type, as returned by `$typeof(<T>)`
@@ -63,15 +63,15 @@ pub struct TypeInfo {
 
 // is_ref_to returns `true` if the type `ti` is a reference (`&T`) of type `to_type`.
 pub fn (ti &TypeInfo) is_ref_to(to_type string) bool {
-	return ti.kind == TypeInfoKind.pointer && ti.elem.name == to_type
+	return ti.kind == .pointer && ti.elem.name == to_type
 }
 
 // is_array_of returns `true` if the type `ti` is an array (`[]T`) with an element type of `of_type`.
 pub fn (ti &TypeInfo) is_array_of(of_type string) bool {
-	return ti.kind == TypeInfoKind.array && ti.elem.name == of_type
+	return ti.kind == .array && ti.elem.name == of_type
 }
 
 // is_map_of returns `true` if the type `ti` is a map (`#[K]V`) with key type `key_type` and value type `value_type`.
 pub fn (ti &TypeInfo) is_map_of(key_type string, value_type string) bool {
-	return ti.kind == TypeInfoKind.map && ti.key.name == key_type && ti.value.name == value_type
+	return ti.kind == .map && ti.key.name == key_type && ti.value.name == value_type
 }

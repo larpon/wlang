@@ -203,7 +203,7 @@ pub fn (a Allocator) alloc(size u64) &void {
 		eprint(a.label)
 		eprintln(' alloc use on_alloc')
 	}
-	return a.on_alloc(a.user_data, AllocatorMode.alloc, size, nil)
+	return a.on_alloc(a.user_data, .alloc, size, nil)
 }
 
 // free releases `ptr` via `a`.
@@ -221,7 +221,7 @@ pub fn (a Allocator) free(ptr &void) {
 		eprint(a.label)
 		eprintln(' free use on_alloc')
 	}
-	a.on_alloc(a.user_data, AllocatorMode.free, 0, ptr)
+	a.on_alloc(a.user_data, .free, 0, ptr)
 }
 
 // resize re-sizes `ptr` to `size` bytes via `a`.
@@ -238,7 +238,7 @@ pub fn (a Allocator) resize(ptr &void, size u64) &void {
 		eprint(a.label)
 		eprintln(' resize use on_alloc')
 	}
-	return a.on_alloc(a.user_data, AllocatorMode.resize, size, ptr)
+	return a.on_alloc(a.user_data, .resize, size, ptr)
 }
 
 pub fn (a Allocator) reset() {
@@ -253,7 +253,7 @@ pub fn (a Allocator) reset() {
 		eprint(a.label)
 		eprintln(' reset use on_alloc')
 	}
-	a.on_alloc(a.user_data, AllocatorMode.reset, 0, nil)
+	a.on_alloc(a.user_data, .reset, 0, nil)
 }
 
 // new heap allocates `T` (via `a` or `context.@allocator`) and returns the pointer to it.

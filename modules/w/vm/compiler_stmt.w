@@ -201,7 +201,7 @@ pub fn (c &Compiler) decl_stmt(stmt ast.Stmt) {
 }
 
 pub fn (c &Compiler) union_or_struct_decl_stmt(stmt ast.Stmt) {
-	scope := if c.ast.struct_decl_data(stmt).is_union { Scope.union } else { Scope.struct }
+	scope := if c.ast.struct_decl_data(stmt).is_union { Scope.union } else { .struct }
 	c.define_var(c.ast.struct_decl_data(stmt).ident, scope: scope, has_scope: true, is_const: true)
 	// NOTE: field names are not symbols
 }
@@ -241,7 +241,7 @@ pub fn (c &Compiler) return_stmt(stmt ast.Stmt) {
 		return
 	}
 	ts := c.types_reg()
-	ret_kind := if c.cur_return_type != types.c_tid_nothing { ts.kind_of(c.cur_return_type) } else { types.TypeKind.void_type }
+	ret_kind := if c.cur_return_type != types.c_tid_nothing { ts.kind_of(c.cur_return_type) } else { .void_type }
 	expr := c.ast.expr(stmt.data.es.expr)
 
 	if expr.kind == .nil_lit && expr.is_none {

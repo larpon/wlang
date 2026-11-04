@@ -4,5 +4,5 @@ pub enum Kind {
 }
 
 pub fn first() Kind {
-	return Kind.key_nil
+	return .key_nil
 }

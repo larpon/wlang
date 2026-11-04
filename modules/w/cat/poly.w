@@ -654,7 +654,7 @@ fn (c &Cat) poly_type_instance(sym Sym, type_data types.TypeNameData, from strin
 	inst_decl.ident = name
 	inst_decl.poly_params = []ast.PolyParamDecl{}
 	tid := c.ts.add(types.TypeRec{
-		kind: if inst_decl.is_union { types.TypeKind.union_type } else { types.TypeKind.struct_type }
+		kind: if inst_decl.is_union { .union_type } else { .struct_type }
 		data: types.TypeData{
 			st: types.StructData{
 				ident:      name

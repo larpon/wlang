@@ -350,7 +350,7 @@ fn (s string) trim_chars(cutset string, mode TrimMode, a mem.Allocator) string {
 	cs_match := true
 	for pos_left <= int(s.len) && pos_right >= -1 && cs_match {
 		cs_match = false
-		if mode == TrimMode.trim_left || mode == TrimMode.trim_both {
+		if mode == .trim_left || mode == .trim_both {
 			for i := 0; i < cn; i++ {
 				if s.str[pos_left] == cutset.str[i] {
 					pos_left = pos_left + 1
@@ -359,7 +359,7 @@ fn (s string) trim_chars(cutset string, mode TrimMode, a mem.Allocator) string {
 				}
 			}
 		}
-		if mode == TrimMode.trim_right || mode == TrimMode.trim_both {
+		if mode == .trim_right || mode == .trim_both {
 			for i := 0; i < cn; i++ {
 				if s.str[pos_right] == cutset.str[i] {
 					pos_right = pos_right - 1
@@ -403,14 +403,14 @@ fn (s string) trim_runes(cutset string, mode TrimMode, a mem.Allocator) string {
 	cs_match := true
 	for left < right && cs_match {
 		cs_match = false
-		if mode == TrimMode.trim_left || mode == TrimMode.trim_both {
+		if mode == .trim_left || mode == .trim_both {
 			clen :: s.str[left].utf8_char_len()
 			if __cutset_has_rune(cutset, __utf8_decode(s.str, left, clen)) {
 				left = left + clen
 				cs_match = true
 			}
 		}
-		if (mode == TrimMode.trim_right || mode == TrimMode.trim_both) && left < right {
+		if (mode == .trim_right || mode == .trim_both) && left < right {
 			st :: __rune_start(s, left, right)
 			if __cutset_has_rune(cutset, __utf8_decode(s.str, st, s.str[st].utf8_char_len())) {
 				right = st
@@ -428,9 +428,9 @@ pub fn (s string) trim(cutset string, a mem.Allocator) string {
 		return s.clone(a)
 	}
 	if cutset.is_pure_ascii() {
-		return s.trim_chars(cutset, TrimMode.trim_both, a)
+		return s.trim_chars(cutset, .trim_both, a)
 	}
-	return s.trim_runes(cutset, TrimMode.trim_both, a)
+	return s.trim_runes(cutset, .trim_both, a)
 }
 
 // trim_left trims any of the characters given in `cutset` from the left of `s`.
@@ -440,9 +440,9 @@ pub fn (s string) trim_left(cutset string, a mem.Allocator) string {
 		return s.clone(a)
 	}
 	if cutset.is_pure_ascii() {
-		return s.trim_chars(cutset, TrimMode.trim_left, a)
+		return s.trim_chars(cutset, .trim_left, a)
 	}
-	return s.trim_runes(cutset, TrimMode.trim_left, a)
+	return s.trim_runes(cutset, .trim_left, a)
 }
 
 // trim_right trims any of the characters given in `cutset` from the right of `s`.
@@ -452,9 +452,9 @@ pub fn (s string) trim_right(cutset string, a mem.Allocator) string {
 		return s.clone(a)
 	}
 	if cutset.is_pure_ascii() {
-		return s.trim_chars(cutset, TrimMode.trim_right, a)
+		return s.trim_chars(cutset, .trim_right, a)
 	}
-	return s.trim_runes(cutset, TrimMode.trim_right, a)
+	return s.trim_runes(cutset, .trim_right, a)
 }
 
 // count returns the number of (non overlapping) occurrences of `substr` in `s`.

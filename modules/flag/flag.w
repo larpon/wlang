@@ -118,8 +118,8 @@ fn (sf &StructField) shortest_match_name() ?string {
 @[params]
 pub struct ParseConfig {
 	delimiter string = '-' // delimiter used for flags
-	mode      ParseMode = ParseMode.strict // return errors for unknown or malformed flags per default
-	style     Style = Style.short_long // expected flag style
+	mode      ParseMode = .strict // return errors for unknown or malformed flags per default
+	style     Style = .short_long // expected flag style
 	stop      string // single, usually '--', string that stops parsing flags/options ('' = no stop)
 	skip      u16 // skip this amount in the input argument array, usually `1` for skipping executable or subcmd entry
 	allocator mem.Allocator // allocator backing all parse results (`context.@allocator` per default)
@@ -128,7 +128,7 @@ pub struct ParseConfig {
 @[params]
 pub struct DocConfig {
 	delimiter   string = '-' // delimiter used for flags
-	style       Style = Style.short_long // expected flag style
+	style       Style = .short_long // expected flag style
 	name        string // application name
 	version     string // application version
 	description string // application description
@@ -427,7 +427,7 @@ fn (fm &FlagMapper.<$T>) get_struct_info() !StructInfo {
 			if type_name == 'bool' {
 				hints.is_bool = true
 			}
-			if field.type.kind == TypeInfoKind.array {
+			if field.type.kind == .array {
 				hints.is_array = true
 			}
 			if !hints.is_int_type && hints.can_repeat {
@@ -531,7 +531,7 @@ pub fn (fm &FlagMapper.<$T>) parse() ! {
 			is_flag = true
 			flag_name = arg.trim_left(delimiter, alloc)
 			// Parse GNU (GO `flag`) `--name=value`
-			if style == Style.long || style == Style.short_long || style == Style.go_flag {
+			if style == .long || style == .short_long || style == .go_flag {
 				flag_name = flag_name.all_before('=', alloc)
 			}
 		}
@@ -544,22 +544,22 @@ pub fn (fm &FlagMapper.<$T>) parse() ! {
 			is_short_delimiter := used_delimiter.count(delimiter) == 1
 			is_invalid_delimiter := !is_long_delimiter && !is_short_delimiter
 			if is_invalid_delimiter {
-				if config.mode == ParseMode.relaxed {
+				if config.mode == .relaxed {
 					fm.no_match << pos
 					continue
 				}
 				return error('invalid delimiter `${used_delimiter}` for flag `${arg}`'@error)
 			}
 			if is_long_delimiter {
-				if style == Style.w {
-					if config.mode == ParseMode.relaxed {
+				if style == .w {
+					if config.mode == .relaxed {
 						fm.no_match << pos
 						continue
 					}
 					return error('long delimiter `${used_delimiter}` encountered in flag `${arg}` in ${style} (W) style parsing mode. Maybe you meant `.v_flag_parser`?'@error)
 				}
-				if style == Style.short {
-					if config.mode == ParseMode.relaxed {
+				if style == .short {
+					if config.mode == .relaxed {
 						fm.no_match << pos
 						continue
 					}
@@ -568,15 +568,15 @@ pub fn (fm &FlagMapper.<$T>) parse() ! {
 			}
 
 			if is_short_delimiter {
-				if style == Style.long {
-					if config.mode == ParseMode.relaxed {
+				if style == .long {
+					if config.mode == .relaxed {
 						fm.no_match << pos
 						continue
 					}
 					return error('short delimiter `${used_delimiter}` encountered in flag `${arg}` in ${style} (GNU) style parsing mode'@error)
 				}
-				if style == Style.short_long && int(flag_name.len) > 1 && flag_name.contains('-') {
-					if config.mode == ParseMode.relaxed {
+				if style == .short_long && int(flag_name.len) > 1 && flag_name.contains('-') {
+					if config.mode == .relaxed {
 						fm.no_match << pos
 						continue
 					}
@@ -585,7 +585,7 @@ pub fn (fm &FlagMapper.<$T>) parse() ! {
 			}
 
 			if flag_name == '' {
-				if config.mode == ParseMode.relaxed {
+				if config.mode == .relaxed {
 					fm.no_match << pos
 					continue
 				}
@@ -601,7 +601,7 @@ pub fn (fm &FlagMapper.<$T>) parse() ! {
 			}
 
 			// Identify and match short clusters first. Example: `-yxz( arg)` = `-y -x -z( arg)`
-			if is_short_delimiter && (style == Style.short || style == Style.short_long) {
+			if is_short_delimiter && (style == .short || style == .short_long) {
 				fm.map_posix_short_cluster(flag_ctx)!
 			}
 
@@ -620,23 +620,23 @@ pub fn (fm &FlagMapper.<$T>) parse() ! {
 				}
 
 				if is_short_delimiter {
-					if style == Style.short || style == Style.short_long {
+					if style == .short || style == .short_long {
 						if fm.map_posix_short(flag_ctx, field)! {
 							continue
 						}
-					} else if style == Style.w {
+					} else if style == .w {
 						if fm.map_w(flag_ctx, field)! {
 							continue
 						}
-					} else if style == Style.v_flag_parser {
+					} else if style == .v_flag_parser {
 						if fm.map_v_flag_parser_short(flag_ctx, field)! {
 							continue
 						}
-					} else if style == Style.cmd_exe {
+					} else if style == .cmd_exe {
 						if fm.map_cmd_exe(flag_ctx, field)! {
 							continue
 						}
-					} else if style == Style.go_flag {
+					} else if style == .go_flag {
 						if fm.map_go_flag_short(flag_ctx, field)! {
 							continue
 						}
@@ -645,15 +645,15 @@ pub fn (fm &FlagMapper.<$T>) parse() ! {
 
 				if is_long_delimiter {
 					// Parse GNU `--name=value`
-					if style == Style.long || style == Style.short_long {
+					if style == .long || style == .short_long {
 						if fm.map_gnu_long(flag_ctx, field)! {
 							continue
 						}
-					} else if style == Style.v_flag_parser {
+					} else if style == .v_flag_parser {
 						if fm.map_v_flag_parser_long(flag_ctx, field)! {
 							continue
 						}
-					} else if style == Style.go_flag {
+					} else if style == .go_flag {
 						if fm.map_go_flag_long(flag_ctx, field)! {
 							continue
 						}
@@ -1390,7 +1390,7 @@ fn (fm &FlagMapper.<$T>) map_gnu_long(flag_ctx FlagContext, field StructField) !
 			})
 			fm.handled_pos << pos
 			return true
-		} else if (fm.config.style == Style.long || fm.config.style == Style.short_long) && !flag_raw.contains('=') {
+		} else if (fm.config.style == .long || fm.config.style == .short_long) && !flag_raw.contains('=') {
 			if field.hints.is_int_type && field.hints.can_repeat {
 				return error('field `${field.name}` has @[repeats], only POSIX short style allows repeating'@error)
 			}
@@ -1639,7 +1639,7 @@ fn (fm &FlagMapper.<$T>) map_posix_short(flag_ctx FlagContext, field StructField
 			}
 		}
 	}
-	if (fm.config.style == Style.short || field.hints.short_only) && first_letter == field.short {
+	if (fm.config.style == .short || field.hints.short_only) && first_letter == field.short {
 		split := flag_name.trim_string_left(field.short, alloc)
 		next_is_handled := true
 		arg := next

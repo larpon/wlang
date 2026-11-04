@@ -100,7 +100,7 @@ fn (p &Parser) chan_decl(ident string, value ast.ExprId, scope_id string, pos w.
 				ident:    ident
 				scope_id: scope_id
 				value:    value
-				hints:    w.Hints.zero
+				hints:    .zero
 			}
 		}
 	})
@@ -209,7 +209,7 @@ pub fn chan_init_expr(p &Parser) ast.ExprId {
 			pos:  start_pos
 			data: ast.ExprData{
 				chan: ast.ChanData{
-					chan_kind: ast.ChanExprKind.init
+					chan_kind: .init
 					elem_tid:  elem_tid
 					cap_id:    cap
 				}
@@ -260,7 +260,7 @@ pub fn arrow_prefix_expr(p &Parser) ast.ExprId {
 			pos:  start_pos
 			data: ast.ExprData{
 				chan: ast.ChanData{
-					chan_kind: ast.ChanExprKind.pop
+					chan_kind: .pop
 					right:     ch
 					or_block:  suffix.or_block
 					propagate: suffix.propagate
@@ -289,7 +289,7 @@ pub fn arrow_infix_expr(p &Parser, left ast.ExprId) ast.ExprId {
 			pos:  tok.pos
 			data: ast.ExprData{
 				chan: ast.ChanData{
-					chan_kind: ast.ChanExprKind.push
+					chan_kind: .push
 					left:      left
 					right:     right
 					or_block:  suffix.or_block
@@ -353,13 +353,13 @@ pub fn select_expr(p &Parser) ast.ExprId {
 				)
 			}
 			p.next() // consume `else`
-			branch.kind = ast.SelectBranchKind.else
+			branch.kind = .else
 			has_else = true
 		} else {
 			saved_in_select_head := p.state.in_select_head
 			p.state.in_select_head = true
 			if p.cur_kind() == .ident && p.peek_kind(1) == .decl_assign {
-				branch.kind = ast.SelectBranchKind.pop_decl
+				branch.kind = .pop_decl
 				branch.ident = p.cur().lexeme
 				p.next() // consume ident
 				p.next() // consume `:=`
@@ -368,11 +368,11 @@ pub fn select_expr(p &Parser) ast.ExprId {
 				expr_id := p.expr(.lowest)
 				expr := p.code_ast.expr(expr_id)
 				if expr.kind == .assign && expr.data.infix.src_op.kind == .assign {
-					branch.kind = ast.SelectBranchKind.pop_assign
+					branch.kind = .pop_assign
 					branch.left = expr.data.infix.left
 					branch.expr = expr.data.infix.right
-				} else if expr.kind == .chan_expr && expr.data.chan.chan_kind == ast.ChanExprKind.push {
-					branch.kind = ast.SelectBranchKind.push
+				} else if expr.kind == .chan_expr && expr.data.chan.chan_kind == .push {
+					branch.kind = .push
 					branch.expr = expr_id
 				} else {
 					if has_else {
@@ -385,19 +385,19 @@ pub fn select_expr(p &Parser) ast.ExprId {
 							pos: branch_pos
 						)
 					}
-					branch.kind = ast.SelectBranchKind.timeout
+					branch.kind = .timeout
 					branch.expr = expr_id
 					has_timeout = true
 				}
 			}
 			p.state.in_select_head = saved_in_select_head
-			if branch.kind == ast.SelectBranchKind.pop_decl || branch.kind == ast.SelectBranchKind.pop_assign {
+			if branch.kind == .pop_decl || branch.kind == .pop_assign {
 				pop := p.code_ast.expr(branch.expr)
-				if pop.kind != .chan_expr || pop.data.chan.chan_kind != ast.ChanExprKind.pop {
+				if pop.kind != .chan_expr || pop.data.chan.chan_kind != .pop {
 					p.errors << w.make_error(.parser, 'select key: receive expression expected',
 						pos: branch_pos
 					)
-					branch.kind = ast.SelectBranchKind.timeout
+					branch.kind = .timeout
 				}
 			}
 		}
@@ -415,7 +415,7 @@ pub fn select_expr(p &Parser) ast.ExprId {
 			pos:  start_pos
 			data: ast.ExprData{
 				chan: ast.ChanData{
-					chan_kind: ast.ChanExprKind.select
+					chan_kind: .select
 					branches:  branches
 				}
 			}
@@ -430,7 +430,7 @@ pub fn select_expr(p &Parser) ast.ExprId {
 // __select_N_ch_0 := <channel>
 // __select_N_obj_0 := __select_N_ch_0.__zero_elem() // `.__elem(<value>)` for a push
 // __select_N_chs := [__select_N_ch_0.ch, ...]
-// __select_N_dirs := [sync.Direction.pop, ...]
+// __select_N_dirs := [sync.Direction.pop, .push, ...]
 // __select_N_objs := [&void(&__select_N_obj_0), ...]
 // __select_N_idx := sync.channel_select(__select_N_chs, __select_N_dirs, __select_N_objs, <timeout>)
 // // ... `.free()` the arrays
@@ -450,12 +450,12 @@ fn (p &Parser) desugar_select(pos w.Pos, branches []ast.SelectBranch) ast.ExprId
 	timeout := ast.c_nothing
 	has_else := false
 	for _, branch in branches {
-		if branch.kind == ast.SelectBranchKind.else {
+		if branch.kind == .else {
 			has_else = true
 			obj_idents << ''
 			continue
 		}
-		if branch.kind == ast.SelectBranchKind.timeout {
+		if branch.kind == .timeout {
 			timeout = branch.expr
 			obj_idents << ''
 			continue
@@ -463,7 +463,7 @@ fn (p &Parser) desugar_select(pos w.Pos, branches []ast.SelectBranch) ast.ExprId
 		ce := p.code_ast.expr(branch.expr).data.chan
 		ch_tmp := '${prefix}ch_${chans.len}'@(p.code_ast.allocator)
 		obj_tmp := '${prefix}obj_${chans.len}'@(p.code_ast.allocator)
-		is_push := branch.kind == ast.SelectBranchKind.push
+		is_push := branch.kind == .push
 		prelude << p.chan_decl(ch_tmp, if is_push { ce.left } else { ce.right }, scope_id, branch.pos)
 		obj_value := if is_push {
 			p.chan_call(p.chan_ident(ch_tmp, branch.pos), w.c_chan_elem_method, p.chan_args(ce.right), no_suffix, branch.pos)
@@ -472,8 +472,23 @@ fn (p &Parser) desugar_select(pos w.Pos, branches []ast.SelectBranch) ast.ExprId
 		}
 		prelude << p.chan_decl(obj_tmp, obj_value, scope_id, branch.pos)
 		chans << p.chan_member(p.chan_ident(ch_tmp, branch.pos), w.c_chan_channel_field, branch.pos)
-		direction := p.chan_member(p.chan_ident(w.c_sync_module, branch.pos), w.c_sync_direction_ident, branch.pos)
-		dirs << p.chan_member(direction, if is_push { 'push' } else { 'pop' }, branch.pos)
+		direction_name := if is_push { 'push' } else { 'pop' }
+		if dirs.len == 0 {
+			// the first direction gives the array its element type
+			direction := p.chan_member(p.chan_ident(w.c_sync_module, branch.pos), w.c_sync_direction_ident, branch.pos)
+			dirs << p.chan_member(direction, direction_name, branch.pos)
+		} else {
+			dirs << p.code_ast.make_expr(ast.Expr{
+				kind: .enum_value
+				pos:  branch.pos
+				data: ast.ExprData{
+					ident: ast.IdentData{
+						value:    direction_name
+						scope_id: scope_id
+					}
+				}
+			})
+		}
 		addr := p.code_ast.make_expr(ast.Expr{
 			kind: .prefix
 			pos:  branch.pos
@@ -524,7 +539,7 @@ fn (p &Parser) desugar_select(pos w.Pos, branches []ast.SelectBranch) ast.ExprId
 	bodies := []ast.StmtId{cap: branches.len, @allocator: p.code_ast.allocator}
 	event_idx := 0
 	for i, branch in branches {
-		value := if branch.kind == ast.SelectBranchKind.else || branch.kind == ast.SelectBranchKind.timeout {
+		value := if branch.kind == .else || branch.kind == .timeout {
 			'-1'
 		} else {
 			event_idx++
@@ -611,10 +626,10 @@ fn (p &Parser) chan_array(exprs []ast.ExprId, elem_tid types.TypeId, pos w.Pos) 
 
 // chan_branch_body returns the body of `branch` with the popped object assigned first.
 fn (p &Parser) chan_branch_body(branch ast.SelectBranch, obj_tmp string) ast.StmtId {
-	if branch.kind != ast.SelectBranchKind.pop_decl && branch.kind != ast.SelectBranchKind.pop_assign {
+	if branch.kind != .pop_decl && branch.kind != .pop_assign {
 		return branch.body
 	}
-	if branch.kind == ast.SelectBranchKind.pop_decl && branch.ident == w.c_ignore_ident {
+	if branch.kind == .pop_decl && branch.ident == w.c_ignore_ident {
 		return branch.body
 	}
 	b := p.code_ast.stmt(branch.body)
@@ -632,7 +647,7 @@ fn (p &Parser) chan_branch_body(branch ast.SelectBranch, obj_tmp string) ast.Stm
 			}
 		}
 	})
-	assign := if branch.kind == ast.SelectBranchKind.pop_decl {
+	assign := if branch.kind == .pop_decl {
 		p.chan_decl(branch.ident, obj, block_scope, branch.pos)
 	} else {
 		p.chan_expr_stmt(p.code_ast.make_expr(ast.Expr{

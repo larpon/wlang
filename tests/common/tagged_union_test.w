@@ -35,23 +35,23 @@ fn (v Val) describe() string {
 }
 
 fn test_tagged_union() {
-	nothing := Val{kind: Kind.nil_k}
+	nothing := Val{kind: .nil_k}
 	assert nothing.describe() == 'nil'
 
-	n := Val{kind: Kind.int_k, data: Data{i: 7}}
+	n := Val{kind: .int_k, data: Data{i: 7}}
 	assert n.kind == .int_k
 	assert n.data.i == 7
 	assert n.describe() == 'int 7'
 
-	yes := Val{kind: Kind.bool_k, data: Data{b: true}}
+	yes := Val{kind: .bool_k, data: Data{b: true}}
 	assert yes.data.b == true
 	assert yes.describe() == 'bool true'
 
-	s := Val{kind: Kind.str_k, data: Data{s: 'hi'}}
+	s := Val{kind: .str_k, data: Data{s: 'hi'}}
 	assert s.data.s == 'hi'
 	assert s.describe() == 'str hi'
 
-	e := Val{kind: Kind.enum_k, data: Data{en: EnumPayload{tname: 'Color', field: 'red', val: 2}}}
+	e := Val{kind: .enum_k, data: Data{en: EnumPayload{tname: 'Color', field: 'red', val: 2}}}
 	assert e.data.en.tname == 'Color'
 	assert e.data.en.field == 'red'
 	assert e.data.en.val == 2

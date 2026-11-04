@@ -27,7 +27,7 @@ fn main() {
 			acc = acc + int(vals.str().len)
 			pts := #{1: Point{x: i, y: i + 1}, 2: Point{x: 0, y: 0}}
 			acc = acc + int(pts.str().len)
-			cols := #{1: Color.red, 2: Color.blue}
+			cols := #{1: Color.red, 2: .blue}
 			acc = acc + int(cols.str().len)
 			arena.reset()
 			i = i + 1

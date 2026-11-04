@@ -10,11 +10,11 @@ struct Node {
 
 fn test_in_array_of_enum_and_refs() {
 	colors := []Color{}
-	colors << Color.red
-	colors << Color.blue
-	assert Color.red in colors
-	assert Color.blue in colors
-	assert Color.green !in colors
+	colors << .red
+	colors << .blue
+	assert .red in colors
+	assert .blue in colors
+	assert .green !in colors
 
 	x := &Node{v: 1}
 	y := &Node{v: 2}

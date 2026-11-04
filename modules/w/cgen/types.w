@@ -647,7 +647,7 @@ fn (g &Gen) emit_layout_asserts(s ast.Stmt, keyword string, name string) {
 		}
 	}
 	types_type := g.types_reg.add(types.TypeRec{
-		kind: if sd.is_union { types.TypeKind.union_type } else { types.TypeKind.struct_type }
+		kind: if sd.is_union { .union_type } else { .struct_type }
 		data: types.TypeData{
 			st: types.StructData{
 				ident:    sd.ident

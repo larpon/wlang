@@ -5,11 +5,11 @@ alloc_calls := 0
 free_calls := 0
 
 fn counting_proc(user_data &void, mode mem.AllocatorMode, size u64, ptr &void) &void {
-	if mode == mem.AllocatorMode.alloc {
+	if mode == .alloc {
 		alloc_calls = alloc_calls + 1
 		return mem.malloc(usize(size))
 	}
-	if mode == mem.AllocatorMode.free {
+	if mode == .free {
 		free_calls = free_calls + 1
 		mem.free(ptr)
 	}

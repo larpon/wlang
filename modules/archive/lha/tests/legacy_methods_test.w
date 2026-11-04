@@ -78,7 +78,7 @@ fn check(archive []u8, m lha.Method, al mem.Allocator) ! {
 		assert i >= 0
 		e :: r.entry(i)!
 
-		assert e.method == m || e.method == lha.Method.lh0
+		assert e.method == m || e.method == .lh0
 		if e.method == m {
 			packed++
 		}

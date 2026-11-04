@@ -29,7 +29,7 @@ fn test_assert_rewrite() {
 	assert n == 5
 	c := Color.green
 	assert c == .green
-	assert c != Color.red
+	assert c != .red
 	p := &Pt{
 		x: 1
 		y: 2

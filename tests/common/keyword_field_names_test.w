@@ -34,6 +34,6 @@ fn test_keyword_field_names() {
 	assert k == .match
 	assert k != .type
 	assert int(Kind.type) == 0
-	assert Kind.none == Kind.none
+	assert Kind.none == .none
 	println('ok')
 }

@@ -8,7 +8,7 @@ assert relmod.Flag.one.is_one()
 assert !relmod.Flag.two.is_one()
 println(relmod.Flag.one.is_one())
 
-f :relmod.Flag: relmod.Mode.one
+f :relmod.Flag: .one
 assert f.is_one()
 println(f.is_one())
 

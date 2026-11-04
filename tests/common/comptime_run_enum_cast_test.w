@@ -16,6 +16,6 @@ baked :: $run pick()
 
 fn test_comptime_run_enum_cast() {
 	assert baked == 1
-	assert side_of(0) == Side.gb
-	assert side_of(1) == Side.de
+	assert side_of(0) == .gb
+	assert side_of(1) == .de
 }

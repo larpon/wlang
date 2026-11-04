@@ -20,12 +20,12 @@ union Signal {
 
 fn test_struct_field_enum_default_shorthand_uses_field_type() {
 	l := Lamp{}
-	assert l.color == Color.green
-	assert l.light == Light.green
+	assert l.color == .green
+	assert l.light == .green
 	assert int(l.color) == 1
 }
 
 fn test_union_field_enum_default_shorthand_uses_field_type() {
 	s := Signal{}
-	assert s.color == Color.green
+	assert s.color == .green
 }

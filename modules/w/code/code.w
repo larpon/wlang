@@ -113,7 +113,7 @@ pub fn compile(config Config) !CompileRetRes {
 	}
 	acat := cat.make(
 		wtrace:           wtrace
-		comptime_backend: if config.has_comptime_backend { config.comptime_backend } else { w.Backend.vm }
+		comptime_backend: if config.has_comptime_backend { config.comptime_backend } else { .vm }
 		comptime_cc:      config.cc
 		types_reg:        ts
 		facts:            f
@@ -264,7 +264,7 @@ fn transpile_c_pass(config Config, exec_results &cat.ComptimeExecResults) !cgen.
 	}
 	acat := cat.make(
 		wtrace:                wtrace
-		comptime_backend:      if config.has_comptime_backend { config.comptime_backend } else { w.Backend.c }
+		comptime_backend:      if config.has_comptime_backend { config.comptime_backend } else { .c }
 		comptime_cc:           config.cc
 		comptime_exec_results: exec_results
 		types_reg:             ts

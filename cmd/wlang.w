@@ -327,10 +327,10 @@ fn parse_defines(raw []string, al mem.Allocator) #[string]string {
 // backend_from returns the `w.Backend` named `name`.
 fn backend_from(name string) ?w.Backend {
 	if name == 'vm' {
-		return w.Backend.vm
+		return .vm
 	}
 	if name == 'c' {
-		return w.Backend.c
+		return .c
 	}
 	return none
 }

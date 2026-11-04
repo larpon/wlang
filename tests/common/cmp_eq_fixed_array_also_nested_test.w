@@ -40,7 +40,7 @@ fn test_nested_fixed_array_equality() {
 	c1 := [2]Color{init: .blue}
 	c2 := [2]Color{init: .blue}
 	assert c1 == c2
-	c2[1] = Color.red
+	c2[1] = .red
 	assert c1 != c2
 
 	n1 := [2][2]int{init: [2]int{init: 5}}

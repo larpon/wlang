@@ -35,7 +35,7 @@ fn main() {
 		al.free(s4.str)
 		pts.free()
 
-		cols := #{1: Color.red, 2: Color.blue}
+		cols := #{1: Color.red, 2: .blue}
 		s5 := cols.str()
 		al.free(s5.str)
 		cols.free()

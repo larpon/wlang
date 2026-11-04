@@ -283,7 +283,7 @@ fn (c &Cat) declare_types(unit &Unit) {
 				is_poly := struct_data.poly_params.len > 0
 				if !is_poly {
 					tid = c.ts.add(types.TypeRec{
-						kind: if struct_data.is_union { types.TypeKind.union_type } else { types.TypeKind.struct_type }
+						kind: if struct_data.is_union { .union_type } else { .struct_type }
 						data: types.TypeData{
 							st: types.StructData{
 								ident:      struct_data.ident

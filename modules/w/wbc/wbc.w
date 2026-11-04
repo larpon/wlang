@@ -97,58 +97,58 @@ pub enum Type as u8 {
 fn type_from_bc_value(v bytecode.Value, memory &vm.Memory) !Type {
 	match v.type {
 		.nil {
-			return Type.nil
+			return .nil
 		}
 		.bool {
-			return Type.bool
+			return .bool
 		}
 		.i8 {
-			return Type.i8
+			return .i8
 		}
 		.i16 {
-			return Type.i16
+			return .i16
 		}
 		.i32 {
-			return Type.i32
+			return .i32
 		}
 		.int {
-			return Type.int
+			return .int
 		}
 		.i64 {
-			return Type.i64
+			return .i64
 		}
 		.isize {
-			return Type.isize
+			return .isize
 		}
 		.u8 {
-			return Type.u8
+			return .u8
 		}
 		.u16 {
-			return Type.u16
+			return .u16
 		}
 		.u32 {
-			return Type.u32
+			return .u32
 		}
 		.u64 {
-			return Type.u64
+			return .u64
 		}
 		.usize {
-			return Type.usize
+			return .usize
 		}
 		.f32 {
-			return Type.f32
+			return .f32
 		}
 		.f64 {
-			return Type.f64
+			return .f64
 		}
 		.rune {
-			return Type.rune
+			return .rune
 		}
 		.ffi_symbol {
-			return Type.ffi_symbol
+			return .ffi_symbol
 		}
 		.fn {
-			return Type.fn
+			return .fn
 		}
 		.agg {
 			if memory == nil {
@@ -158,7 +158,7 @@ fn type_from_bc_value(v bytecode.Value, memory &vm.Memory) !Type {
 			if rt.kind != .string {
 				return error('(${@code.file}:${@code.line}) cannot serialize a "${rt.ident}" constant'@error)
 			}
-			return Type.string
+			return .string
 		}
 		.ptr {
 			if memory == nil {
@@ -168,7 +168,7 @@ fn type_from_bc_value(v bytecode.Value, memory &vm.Memory) !Type {
 			if !(addr in memory.cstrings) {
 				return error('(${@code.file}:${@code.line}) pointer constant 0x${addr:x} not registered as a cstring literal. Can not serialize unknown pointer constants'@error)
 			}
-			return Type.cstring
+			return .cstring
 		}
 		.closure {
 			return error('(${@code.file}:${@code.line}) closures cannot be serialized as constants'@error)
@@ -1213,49 +1213,49 @@ fn prim_from_int(n int) !types.Prim {
 fn type_from_prim(t types.Prim) !Type {
 	match t {
 		.bool {
-			return Type.bool
+			return .bool
 		}
 		.i8 {
-			return Type.i8
+			return .i8
 		}
 		.i16 {
-			return Type.i16
+			return .i16
 		}
 		.i32 {
-			return Type.i32
+			return .i32
 		}
 		.int {
-			return Type.int
+			return .int
 		}
 		.i64 {
-			return Type.i64
+			return .i64
 		}
 		.isize {
-			return Type.isize
+			return .isize
 		}
 		.u8 {
-			return Type.u8
+			return .u8
 		}
 		.u16 {
-			return Type.u16
+			return .u16
 		}
 		.u32 {
-			return Type.u32
+			return .u32
 		}
 		.u64 {
-			return Type.u64
+			return .u64
 		}
 		.usize {
-			return Type.usize
+			return .usize
 		}
 		.f32 {
-			return Type.f32
+			return .f32
 		}
 		.f64 {
-			return Type.f64
+			return .f64
 		}
 		.char {
-			return Type.char
+			return .char
 		}
 		.unknown, .untyped_bool, .untyped_int, .untyped_rune, .untyped_float {
 			// NOTE: please keep this exhaustive so adding a new `types.Prim` variant will get noticed
@@ -1268,49 +1268,49 @@ fn type_from_prim(t types.Prim) !Type {
 fn (t Type) prim_type() !types.Prim {
 	match t {
 		.bool {
-			return types.Prim.bool
+			return .bool
 		}
 		.i8 {
-			return types.Prim.i8
+			return .i8
 		}
 		.i16 {
-			return types.Prim.i16
+			return .i16
 		}
 		.i32 {
-			return types.Prim.i32
+			return .i32
 		}
 		.int {
-			return types.Prim.int
+			return .int
 		}
 		.i64 {
-			return types.Prim.i64
+			return .i64
 		}
 		.isize {
-			return types.Prim.isize
+			return .isize
 		}
 		.u8 {
-			return types.Prim.u8
+			return .u8
 		}
 		.u16 {
-			return types.Prim.u16
+			return .u16
 		}
 		.u32 {
-			return types.Prim.u32
+			return .u32
 		}
 		.u64 {
-			return types.Prim.u64
+			return .u64
 		}
 		.usize {
-			return types.Prim.usize
+			return .usize
 		}
 		.f32 {
-			return types.Prim.f32
+			return .f32
 		}
 		.f64 {
-			return types.Prim.f64
+			return .f64
 		}
 		.char {
-			return types.Prim.char
+			return .char
 		}
 		.nil, .void, .rune, .string, .cstring, .array, .fixed_array, .map, .struct, .union, .enum, .alias, .fn, .ffi_symbol, .ffi_lib {
 			// NOTE: please keep this exhaustive so adding a new `Type` variant will get noticed

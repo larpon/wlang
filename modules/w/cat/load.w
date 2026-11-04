@@ -40,7 +40,7 @@ fn (c &Cat) load_program() ! {
 	out := []ast.StmtId{cap: int(user_stmts.len) + 512, @allocator: a.allocator}
 	// type declarations of the prelude go to their own `builtin` module, emitted before all modules
 	c.builtin_types = ast.new_ast(a.base_allocator)
-	c.builtin_types.kind = ast.AstType.module
+	c.builtin_types.kind = .module
 	c.builtin_types.scope_id = w.c_builtin_scope
 	c.facts.modules[w.c_builtin_ident] = facts.ModuleAst{
 		code_ast: c.builtin_types
@@ -354,7 +354,7 @@ fn (c &Cat) import_module(scope_id string, import_data ast.ImportData, pos w.Pos
 	c.loading_keys[key] = true
 	module_scope := c.facts.intern('global.${key}'@(c.facts.allocator))
 	module_ast := ast.new_ast(c.program.code_ast.base_allocator)
-	module_ast.kind = ast.AstType.module
+	module_ast.kind = .module
 	module_ast.scope_id = module_scope
 	unit := c.new_unit(module_ast, key, module_scope)
 	c.module_files[key] = file
@@ -497,9 +497,9 @@ fn (c &Cat) comptime_block_value(unit &Unit, scope_id string, body ast.StmtId) a
 fn (c &Cat) comptime_value_expr(a &ast.Ast, value ComptimeValue, pos w.Pos) ast.ExprId {
 	kind := match value.kind {
 		.bool { ast.BasicLitKind.bool }
-		.int { ast.BasicLitKind.integer }
-		.float { ast.BasicLitKind.float }
-		else { ast.BasicLitKind.string }
+		.int { .integer }
+		.float { .float }
+		else { .string }
 	}
 	return a.make_expr(ast.Expr{
 		kind: .basic_lit

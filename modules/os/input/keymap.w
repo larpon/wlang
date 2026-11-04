@@ -7,63 +7,63 @@ pub fn key_from_win_scancode(sc int, extended bool) Key {
 		if sc >= 1 && sc <= 0x58 {
 			return key_from_code(sc)
 		}
-		return Key.key_none
+		return .key_none
 	}
 	if sc == 0x1c {
-		return Key.key_kpenter
+		return .key_kpenter
 	}
 	if sc == 0x1d {
-		return Key.key_rightctrl
+		return .key_rightctrl
 	}
 	if sc == 0x35 {
-		return Key.key_kpslash
+		return .key_kpslash
 	}
 	if sc == 0x37 {
-		return Key.key_sysrq // print screen
+		return .key_sysrq // print screen
 	}
 	if sc == 0x38 {
-		return Key.key_rightalt
+		return .key_rightalt
 	}
 	if sc == 0x47 {
-		return Key.key_home
+		return .key_home
 	}
 	if sc == 0x48 {
-		return Key.key_up
+		return .key_up
 	}
 	if sc == 0x49 {
-		return Key.key_pageup
+		return .key_pageup
 	}
 	if sc == 0x4b {
-		return Key.key_left
+		return .key_left
 	}
 	if sc == 0x4d {
-		return Key.key_right
+		return .key_right
 	}
 	if sc == 0x4f {
-		return Key.key_end
+		return .key_end
 	}
 	if sc == 0x50 {
-		return Key.key_down
+		return .key_down
 	}
 	if sc == 0x51 {
-		return Key.key_pagedown
+		return .key_pagedown
 	}
 	if sc == 0x52 {
-		return Key.key_insert
+		return .key_insert
 	}
 	if sc == 0x53 {
-		return Key.key_delete
+		return .key_delete
 	}
 	if sc == 0x5b {
-		return Key.key_leftmeta
+		return .key_leftmeta
 	}
 	if sc == 0x5c {
-		return Key.key_rightmeta
+		return .key_rightmeta
 	}
 	if sc == 0x5d {
-		return Key.key_compose // menu key
+		return .key_compose // menu key
 	}
-	return Key.key_none
+	return .key_none
 }
 
 // key_from_mac_keycode returns the `Key` of a macOS virtual keycode (Carbon `kVK_*`, the `keyCode` of Cocoa key events). ANSI layout positions.
@@ -78,144 +78,144 @@ pub fn key_from_mac_keycode(code int) Key {
 		}
 	}
 	if code == 0x18 {
-		return Key.key_equal
+		return .key_equal
 	}
 	if code == 0x1b {
-		return Key.key_minus
+		return .key_minus
 	}
 	if code == 0x1e {
-		return Key.key_rightbrace
+		return .key_rightbrace
 	}
 	if code == 0x21 {
-		return Key.key_leftbrace
+		return .key_leftbrace
 	}
 	if code == 0x24 {
-		return Key.key_enter
+		return .key_enter
 	}
 	if code == 0x27 {
-		return Key.key_apostrophe
+		return .key_apostrophe
 	}
 	if code == 0x29 {
-		return Key.key_semicolon
+		return .key_semicolon
 	}
 	if code == 0x2a {
-		return Key.key_backslash
+		return .key_backslash
 	}
 	if code == 0x2b {
-		return Key.key_comma
+		return .key_comma
 	}
 	if code == 0x2c {
-		return Key.key_slash
+		return .key_slash
 	}
 	if code == 0x2f {
-		return Key.key_dot
+		return .key_dot
 	}
 	if code == 0x30 {
-		return Key.key_tab
+		return .key_tab
 	}
 	if code == 0x31 {
-		return Key.key_space
+		return .key_space
 	}
 	if code == 0x32 {
-		return Key.key_grave
+		return .key_grave
 	}
 	if code == 0x33 {
-		return Key.key_backspace
+		return .key_backspace
 	}
 	if code == 0x35 {
-		return Key.key_esc
+		return .key_esc
 	}
 	if code == 0x37 {
-		return Key.key_leftmeta // command
+		return .key_leftmeta // command
 	}
 	if code == 0x38 {
-		return Key.key_leftshift
+		return .key_leftshift
 	}
 	if code == 0x39 {
-		return Key.key_capslock
+		return .key_capslock
 	}
 	if code == 0x3a {
-		return Key.key_leftalt // option
+		return .key_leftalt // option
 	}
 	if code == 0x3b {
-		return Key.key_leftctrl
+		return .key_leftctrl
 	}
 	if code == 0x3c {
-		return Key.key_rightshift
+		return .key_rightshift
 	}
 	if code == 0x3d {
-		return Key.key_rightalt
+		return .key_rightalt
 	}
 	if code == 0x3e {
-		return Key.key_rightctrl
+		return .key_rightctrl
 	}
 	if code == 0x60 {
-		return Key.key_f5
+		return .key_f5
 	}
 	if code == 0x61 {
-		return Key.key_f6
+		return .key_f6
 	}
 	if code == 0x62 {
-		return Key.key_f7
+		return .key_f7
 	}
 	if code == 0x63 {
-		return Key.key_f3
+		return .key_f3
 	}
 	if code == 0x64 {
-		return Key.key_f8
+		return .key_f8
 	}
 	if code == 0x65 {
-		return Key.key_f9
+		return .key_f9
 	}
 	if code == 0x67 {
-		return Key.key_f11
+		return .key_f11
 	}
 	if code == 0x6d {
-		return Key.key_f10
+		return .key_f10
 	}
 	if code == 0x6f {
-		return Key.key_f12
+		return .key_f12
 	}
 	if code == 0x72 {
-		return Key.key_insert // help on old boards
+		return .key_insert // help on old boards
 	}
 	if code == 0x73 {
-		return Key.key_home
+		return .key_home
 	}
 	if code == 0x74 {
-		return Key.key_pageup
+		return .key_pageup
 	}
 	if code == 0x75 {
-		return Key.key_delete // forward delete
+		return .key_delete // forward delete
 	}
 	if code == 0x76 {
-		return Key.key_f4
+		return .key_f4
 	}
 	if code == 0x77 {
-		return Key.key_end
+		return .key_end
 	}
 	if code == 0x78 {
-		return Key.key_f2
+		return .key_f2
 	}
 	if code == 0x79 {
-		return Key.key_pagedown
+		return .key_pagedown
 	}
 	if code == 0x7a {
-		return Key.key_f1
+		return .key_f1
 	}
 	if code == 0x7b {
-		return Key.key_left
+		return .key_left
 	}
 	if code == 0x7c {
-		return Key.key_right
+		return .key_right
 	}
 	if code == 0x7d {
-		return Key.key_down
+		return .key_down
 	}
 	if code == 0x7e {
-		return Key.key_up
+		return .key_up
 	}
-	return Key.key_none
+	return .key_none
 }
 
 // key_from_mac_char returns the `Key` of ASCII letter/digit `ch`.
@@ -244,9 +244,9 @@ fn key_from_mac_char(ch int) Key {
 		return key_from_code(2 + (ch - int(`1`)))
 	}
 	if ch == int(`0`) {
-		return Key.key_0
+		return .key_0
 	}
-	return Key.key_none
+	return .key_none
 }
 
 // key_from_android_keycode returns the `Key` of an Android `AKEYCODE_*` value.
@@ -256,7 +256,7 @@ pub fn key_from_android_keycode(code int) Key {
 	if code >= 7 && code <= 16 {
 		// AKEYCODE_0..AKEYCODE_9
 		if code == 7 {
-			return Key.key_0
+			return .key_0
 		}
 		return key_from_code(2 + (code - 8))
 	}
@@ -269,123 +269,123 @@ pub fn key_from_android_keycode(code int) Key {
 		return key_from_code(59 + (code - 131))
 	}
 	if code == 141 {
-		return Key.key_f11
+		return .key_f11
 	}
 	if code == 142 {
-		return Key.key_f12
+		return .key_f12
 	}
 	if code == 19 {
-		return Key.key_up
+		return .key_up
 	}
 	if code == 20 {
-		return Key.key_down
+		return .key_down
 	}
 	if code == 21 {
-		return Key.key_left
+		return .key_left
 	}
 	if code == 22 {
-		return Key.key_right
+		return .key_right
 	}
 	if code == 55 {
-		return Key.key_comma
+		return .key_comma
 	}
 	if code == 56 {
-		return Key.key_dot
+		return .key_dot
 	}
 	if code == 57 {
-		return Key.key_leftalt
+		return .key_leftalt
 	}
 	if code == 58 {
-		return Key.key_rightalt
+		return .key_rightalt
 	}
 	if code == 59 {
-		return Key.key_leftshift
+		return .key_leftshift
 	}
 	if code == 60 {
-		return Key.key_rightshift
+		return .key_rightshift
 	}
 	if code == 61 {
-		return Key.key_tab
+		return .key_tab
 	}
 	if code == 62 {
-		return Key.key_space
+		return .key_space
 	}
 	if code == 66 {
-		return Key.key_enter
+		return .key_enter
 	}
 	if code == 67 {
-		return Key.key_backspace
+		return .key_backspace
 	}
 	if code == 68 {
-		return Key.key_grave
+		return .key_grave
 	}
 	if code == 69 {
-		return Key.key_minus
+		return .key_minus
 	}
 	if code == 70 {
-		return Key.key_equal
+		return .key_equal
 	}
 	if code == 71 {
-		return Key.key_leftbrace
+		return .key_leftbrace
 	}
 	if code == 72 {
-		return Key.key_rightbrace
+		return .key_rightbrace
 	}
 	if code == 73 {
-		return Key.key_backslash
+		return .key_backslash
 	}
 	if code == 74 {
-		return Key.key_semicolon
+		return .key_semicolon
 	}
 	if code == 75 {
-		return Key.key_apostrophe
+		return .key_apostrophe
 	}
 	if code == 76 {
-		return Key.key_slash
+		return .key_slash
 	}
 	if code == 92 {
-		return Key.key_pageup
+		return .key_pageup
 	}
 	if code == 93 {
-		return Key.key_pagedown
+		return .key_pagedown
 	}
 	if code == 111 {
-		return Key.key_esc
+		return .key_esc
 	}
 	if code == 112 {
-		return Key.key_delete
+		return .key_delete
 	}
 	if code == 113 {
-		return Key.key_leftctrl
+		return .key_leftctrl
 	}
 	if code == 114 {
-		return Key.key_rightctrl
+		return .key_rightctrl
 	}
 	if code == 115 {
-		return Key.key_capslock
+		return .key_capslock
 	}
 	if code == 116 {
-		return Key.key_scrolllock
+		return .key_scrolllock
 	}
 	if code == 117 {
-		return Key.key_leftmeta
+		return .key_leftmeta
 	}
 	if code == 118 {
-		return Key.key_rightmeta
+		return .key_rightmeta
 	}
 	if code == 120 {
-		return Key.key_sysrq
+		return .key_sysrq
 	}
 	if code == 122 {
-		return Key.key_home
+		return .key_home
 	}
 	if code == 123 {
-		return Key.key_end
+		return .key_end
 	}
 	if code == 124 {
-		return Key.key_insert
+		return .key_insert
 	}
-	return Key.key_none
+	return .key_none
 }
 
 // c_hid_to_evdev maps a USB HID keyboard usage id (`0x00` to `0x67`) to equivalent evdev keycode, `0` if none.
@@ -449,13 +449,13 @@ fn key_from_hid_tail(code int) Key {
 		return key_from_code(130) // menu
 	}
 	if code == 0x77 {
-		return Key.key_front
+		return .key_front
 	}
 	if code == 0x78 {
 		return key_from_code(128) // stop
 	}
 	if code == 0x79 {
-		return Key.key_again
+		return .key_again
 	}
 	if code == 0x7a {
 		return key_from_code(131) // undo
@@ -473,49 +473,49 @@ fn key_from_hid_tail(code int) Key {
 		return key_from_code(136) // find
 	}
 	if code == 0x7f {
-		return Key.key_mute
+		return .key_mute
 	}
 	if code == 0x80 {
-		return Key.key_volumeup
+		return .key_volumeup
 	}
 	if code == 0x81 {
-		return Key.key_volumedown
+		return .key_volumedown
 	}
 	if code == 0x85 {
-		return Key.key_kpcomma
+		return .key_kpcomma
 	}
 	if code == 0x87 {
-		return Key.key_ro
+		return .key_ro
 	}
 	if code == 0x88 {
-		return Key.key_katakanahiragana
+		return .key_katakanahiragana
 	}
 	if code == 0x89 {
-		return Key.key_yen
+		return .key_yen
 	}
 	if code == 0x8a {
-		return Key.key_henkan
+		return .key_henkan
 	}
 	if code == 0x8b {
-		return Key.key_muhenkan
+		return .key_muhenkan
 	}
 	if code == 0x8c {
-		return Key.key_kpjpcomma
+		return .key_kpjpcomma
 	}
 	if code == 0x90 {
-		return Key.key_hangeul
+		return .key_hangeul
 	}
 	if code == 0x91 {
-		return Key.key_hanja
+		return .key_hanja
 	}
 	if code == 0x92 {
-		return Key.key_katakana
+		return .key_katakana
 	}
 	if code == 0x93 {
-		return Key.key_hiragana
+		return .key_hiragana
 	}
 	if code == 0x94 {
-		return Key.key_zenkakuhankaku
+		return .key_zenkakuhankaku
 	}
-	return Key.key_none
+	return .key_none
 }

@@ -1081,10 +1081,10 @@ fn (g &Game) update(dt f32, inp &input.Input, mouse_dx f32) {
 	run := inp.shift_down()
 	speed := if run { f32(3.6) } else { f32(2.2) }
 	turn := f32(2.6)
-	if inp.key_down(input.Key.key_left) {
+	if inp.key_down(.key_left) {
 		g.pa -= turn * dt
 	}
-	if inp.key_down(input.Key.key_right) {
+	if inp.key_down(.key_right) {
 		g.pa += turn * dt
 	}
 	g.pa += mouse_dx * 0.0035
@@ -1092,19 +1092,19 @@ fn (g &Game) update(dt f32, inp &input.Input, mouse_dx f32) {
 	diry := fsin(g.pa)
 	mvx := f32(0)
 	mvy := f32(0)
-	if inp.key_down(input.Key.key_w) || inp.key_down(input.Key.key_up) {
+	if inp.key_down(.key_w) || inp.key_down(.key_up) {
 		mvx += dirx
 		mvy += diry
 	}
-	if inp.key_down(input.Key.key_s) || inp.key_down(input.Key.key_down) {
+	if inp.key_down(.key_s) || inp.key_down(.key_down) {
 		mvx -= dirx
 		mvy -= diry
 	}
-	if inp.key_down(input.Key.key_a) {
+	if inp.key_down(.key_a) {
 		mvx += diry
 		mvy -= dirx
 	}
-	if inp.key_down(input.Key.key_d) {
+	if inp.key_down(.key_d) {
 		mvx -= diry
 		mvy += dirx
 	}
@@ -1350,7 +1350,7 @@ fn main() {
 				}
 			}
 		}
-		if quit || inp.key_down(input.Key.key_esc) {
+		if quit || inp.key_down(.key_esc) {
 			break
 		}
 		now := sdl.get_ticks()
@@ -1371,7 +1371,7 @@ fn main() {
 		mdy := f32(0)
 		sdl.get_relative_mouse_state(&mdx, &mdy)
 
-		start := inp.key_pressed(input.Key.key_space) || inp.key_pressed(input.Key.key_enter)
+		start := inp.key_pressed(.key_space) || inp.key_pressed(.key_enter)
 		if start && g.state != s_play {
 			if g.state != s_title {
 				g.reset()
@@ -1380,7 +1380,7 @@ fn main() {
 			g.sfx(sfx_start)
 			sdl.set_window_relative_mouse_mode(win, true)
 		}
-		if inp.key_pressed(input.Key.key_m) {
+		if inp.key_pressed(.key_m) {
 			g.minimap = !g.minimap
 		}
 		was_playing := g.state == s_play

@@ -12,11 +12,11 @@ struct Bag {
 
 fn counting_proc(user_data &void, mode mem.AllocatorMode, size u64, ptr &void) &void {
 	counts := &AllocCounts(user_data)
-	if mode == mem.AllocatorMode.alloc {
+	if mode == .alloc {
 		counts.allocs++
 		return mem.malloc(usize(size))
 	}
-	if mode == mem.AllocatorMode.resize {
+	if mode == .resize {
 		return mem.realloc(ptr, usize(size))
 	}
 	if ptr != nil {

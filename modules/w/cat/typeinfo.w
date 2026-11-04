@@ -41,7 +41,7 @@ fn (c &Cat) typeinfo_kind(tid types.TypeId) TypeInfoKind {
 		.array { return .array }
 		.fixed_array { return .fixed_array }
 		.map_type { return .map }
-		.struct_type { return if rec.data.st.ident == w.c_builtin_any_ident { TypeInfoKind.any } else { TypeInfoKind.struct } }
+		.struct_type { return if rec.data.st.ident == w.c_builtin_any_ident { .any } else { .struct } }
 		.union_type { return .union }
 		.enum_type { return .enum }
 		.fn_type { return .fn }
@@ -164,12 +164,12 @@ fn (c &Cat) typeinfo_source(tid types.TypeId, deep bool) string {
 	kind := c.typeinfo_kind(tid)
 	size := if kind == .void || kind == .fn { 0 } else { c.type_layout_size(tid) }
 	is_signed := c.type_prim(tid).is_signed_integer() || c.type_prim(tid).is_float()
-	out := "TypeInfo{kind: TypeInfoKind${kind}, name: '${c.typeinfo_name(tid)}', size: ${size}, is_signed: ${is_signed}"@(allocator)
+	out := "TypeInfo{kind: ${kind}, name: '${c.typeinfo_name(tid)}', size: ${size}, is_signed: ${is_signed}"@(allocator)
 	unaliased := c.type_of_unaliased(tid)
 	rec := c.ts.get(c.ts.with_refs(unaliased, 0))
 	pointer_tid := if c.type_ref_count(tid) == 0 && c.type_ref_count(unaliased) > 0 { unaliased } else { tid }
 	// unused sub infos are `.void`
-	none_sub := 'SubTypeInfo{kind: TypeInfoKind.void}'
+	none_sub := 'SubTypeInfo{kind: .void}'
 	if c.type_ref_count(pointer_tid) > 0 && c.typeinfo_self > 0
 		&& c.type_of_declaration(c.ts.with_refs(pointer_tid, 0)) == c.type_of_declaration(c.typeinfo_self) {
 		out = '${out}, elem: ${none_sub}, key: ${none_sub}, value: ${none_sub}'@(allocator)
@@ -224,7 +224,7 @@ fn (c &Cat) subtype_source(tid types.TypeId) string {
 	size := if kind == .void || kind == .fn { 0 } else { c.type_layout_size(tid) }
 	is_signed := c.type_prim(tid).is_signed_integer() || c.type_prim(tid).is_float()
 	length := if c.type_kind(tid) == .fixed_array && c.type_ref_count(tid) == 0 { c.ts.get(c.type_of_unaliased(tid)).data.fa.len } else { 0 }
-	return "SubTypeInfo{kind: TypeInfoKind${kind}, name: '${c.typeinfo_name(tid)}', size: ${size}, is_signed: ${is_signed}, length: ${length}}"@(c.allocator)
+	return "SubTypeInfo{kind: ${kind}, name: '${c.typeinfo_name(tid)}', size: ${size}, is_signed: ${is_signed}, length: ${length}}"@(c.allocator)
 }
 
 // type_layout_size returns C ABI size of `tid`, or 0 if its layout is not known yet.
@@ -443,7 +443,7 @@ fn (c &Cat) make_comptime_value_item_member(item ComptimeForItem, name string) !
 		}
 		'is_option', 'is_result' {
 			return_tid := c.item_return_type(item, name)!
-			expected_kind := if name == 'is_option' { types.TypeKind.option } else { types.TypeKind.result }
+			expected_kind := if name == 'is_option' { types.TypeKind.option } else { .result }
 			return make_comptime_value_bool(return_tid > 0 && c.ts.kind_of(return_tid) == expected_kind)
 		}
 		else {}

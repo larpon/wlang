@@ -87,7 +87,7 @@ fn (g &Gen) gen_header() {
 		g.blank()
 		// Enum method
 		g.line('fn (e GenEnum${i}) is_a() bool {')
-		g.line('\treturn e == GenEnum${i}.a')
+		g.line('\treturn e == .a')
 		g.line('}')
 		g.blank()
 	}
@@ -630,12 +630,12 @@ fn (g &Gen) gen_block(i int) {
 
 	// --- Enum value + match stmt + enum method
 	g.line('\t${p}e := GenEnum${ei}.a')
-	g.line('\tassert ${p}e == GenEnum${ei}.a')
+	g.line('\tassert ${p}e == .a')
 	g.line('\tassert ${p}e.is_a()')
 	g.line('\tmatch ${p}e {')
-	g.line('\t\tGenEnum${ei}.a { assert true }')
-	g.line('\t\tGenEnum${ei}.b { assert false }')
-	g.line('\t\tGenEnum${ei}.c { assert false }')
+	g.line('\t\t.a { assert true }')
+	g.line('\t\t.b { assert false }')
+	g.line('\t\t.c { assert false }')
 	g.line('\t}')
 
 	g.line('\t${p}col := GenColor.red')

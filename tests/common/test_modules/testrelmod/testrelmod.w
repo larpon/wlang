@@ -31,7 +31,7 @@ pub fn (o Origin) sum() int {
 pub alias Flag = Mode
 
 pub fn (f Flag) is_one() bool {
-	return f == Flag.one
+	return f == .one
 }
 
 pub alias U32s = []u32

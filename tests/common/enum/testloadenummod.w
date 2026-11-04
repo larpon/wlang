@@ -10,11 +10,11 @@ fn (d Direction) is_horizontal() bool {
 }
 
 fn make_north() Direction {
-	return Direction.north
+	return .north
 }
 
 fn make_east() Direction {
-	return Direction.east
+	return .east
 }
 
 fn directions_equal(a Direction, b Direction) bool {
@@ -22,5 +22,5 @@ fn directions_equal(a Direction, b Direction) bool {
 }
 
 fn is_north(d Direction) bool {
-	return d == Direction.north
+	return d == .north
 }

@@ -166,7 +166,7 @@ pub fn (c &Infer) infer_type_of_expr(code_ast &ast.Ast, scope_id string, expr as
 			})
 		}
 		iprim := types.prim_from_ident(expr.data.struct_ini.value)
-		if iprim != types.Prim.unknown {
+		if iprim != .unknown {
 			// `int{}` of a baked `$T` instance is the primitive's zero value
 			return c.ts.add_primitive(iprim)
 		}

@@ -121,13 +121,13 @@ fn (la &Allocator) alloc_block(size u64) &void {
 
 fn allocator_proc(user_data &void, mode mem.AllocatorMode, size u64, ptr &void) &void {
 	la := &Allocator(user_data)
-	if mode == mem.AllocatorMode.alloc {
+	if mode == .alloc {
 		return la.alloc_block(size)
 	}
-	if mode == mem.AllocatorMode.reset || (mode == mem.AllocatorMode.free && ptr == nil) {
+	if mode == .reset || (mode == .free && ptr == nil) {
 		return nil
 	}
-	if mode == mem.AllocatorMode.resize && ptr == nil {
+	if mode == .resize && ptr == nil {
 		return la.alloc_block(size)
 	}
 	b := la.find(ptr)
@@ -136,7 +136,7 @@ fn allocator_proc(user_data &void, mode mem.AllocatorMode, size u64, ptr &void) 
 		return nil
 	}
 	la.unlink(b)
-	if mode == mem.AllocatorMode.free {
+	if mode == .free {
 		la.frees++
 		la.parent.free(&void(b))
 		return nil

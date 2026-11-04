@@ -17,7 +17,7 @@ fn (o Op) is_return() bool {
 
 fn test_enum_keyword_fields() {
 	o := Op.return
-	assert o == Op.return
+	assert o == .return
 	assert int(o) == 3
 	assert o.is_return()
 

@@ -1579,17 +1579,17 @@ fn (f &Fmt) chan_expr(a &Ast, e Expr) string {
 		''
 	}
 	match ce.chan_kind {
-		ChanExprKind.init {
+		.init {
 			cap := if ce.cap_id != c_nothing { '${w.c_chan_cap_field}: ${f.expr(a, ce.cap_id)}'@(al) } else { '' }
 			return 'chan ${f.type(a, ce.elem_tid)}{${cap}}'@(al)
 		}
-		ChanExprKind.pop {
+		.pop {
 			return '<-${f.expr(a, ce.right)}${or_str}'@(al)
 		}
-		ChanExprKind.push {
+		.push {
 			return '${f.expr(a, ce.left)} <- ${f.expr(a, ce.right)}${or_str}'@(al)
 		}
-		ChanExprKind.select {
+		.select {
 			indents := f.indents()
 			sb := strings.new_builder(128, al)
 			sb.write_string('select {\n')
@@ -1597,10 +1597,10 @@ fn (f &Fmt) chan_expr(a &Ast, e Expr) string {
 			inner_indents := f.indents()
 			for _, branch in ce.branches {
 				head := match branch.kind {
-					SelectBranchKind.pop_decl { '${branch.ident} := ${f.expr(a, branch.expr)}'@(al) }
-					SelectBranchKind.pop_assign { '${f.expr(a, branch.left)} = ${f.expr(a, branch.expr)}'@(al) }
-					SelectBranchKind.push, SelectBranchKind.timeout { f.expr(a, branch.expr) }
-					SelectBranchKind.else { 'else' }
+					.pop_decl { '${branch.ident} := ${f.expr(a, branch.expr)}'@(al) }
+					.pop_assign { '${f.expr(a, branch.left)} = ${f.expr(a, branch.expr)}'@(al) }
+					.push, .timeout { f.expr(a, branch.expr) }
+					.else { 'else' }
 				}
 				sb.write_string('${inner_indents}${head} ${f.branch_body(a, branch.body, false)}\n'@(al))
 			}

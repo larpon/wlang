@@ -254,7 +254,7 @@ pub enum Scope as u8 {
 }
 
 // Certain scopes (type names, fields) are not loadable values (see `load_symbol`).
-c_non_value_scopes :[5]Scope: [Scope.member, .struct, .enum, .union, .alias]
+c_non_value_scopes :[5]Scope: [.member, .struct, .enum, .union, .alias]
 
 @[params]
 pub struct VarConfig {
@@ -379,7 +379,7 @@ fn (c &Compiler) restore_num_defs(prev_num_defs int) {
 }
 
 pub fn (c &Compiler) define_var(ident string, var_config VarConfig) Symbol {
-	scope := if c.enclosing == nil { Scope.global } else { Scope.local }
+	scope := if c.enclosing == nil { Scope.global } else { .local }
 
 	// TODO: make a way more efficient symbol table
 

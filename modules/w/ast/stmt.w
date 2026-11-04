@@ -431,7 +431,7 @@ pub fn struct_decl_type(ts &types.Types, sds &StructDeclData) types.TypeId {
 		}
 	}
 	return ts.add(types.TypeRec{
-		kind: if sds.is_union { types.TypeKind.union_type } else { types.TypeKind.struct_type }
+		kind: if sds.is_union { .union_type } else { .struct_type }
 		data: types.TypeData{
 			st: types.StructData{
 				ident:      sds.ident
@@ -456,7 +456,7 @@ pub struct StructField {
 pub struct EnumDeclData {
 	ident       string
 	scope_id    string
-	as_prim     types.Prim = types.Prim.int // default .int; only integer primitives allowed
+	as_prim     types.Prim = .int // default .int; only integer primitives allowed
 	is_pub      bool // `true` if declared `pub`
 	enum_fields []EnumFieldDecl
 	poly_params []PolyParamDecl // `.<$T>` polymorphic parameters (empty = not a template)

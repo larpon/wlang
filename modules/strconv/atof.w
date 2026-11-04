@@ -146,21 +146,21 @@ fn parse_number(s string) ParserRes {
 	exponent += expexp
 	if mantissa == u64(0) {
 		if negative {
-			result = ParserState.mzero
+			result = .mzero
 		} else {
-			result = ParserState.pzero
+			result = .pzero
 		}
 	} else if exponent > 309 {
 		if negative {
-			result = ParserState.minf
+			result = .minf
 		} else {
-			result = ParserState.pinf
+			result = .pinf
 		}
 	} else if exponent < -328 {
 		if negative {
-			result = ParserState.mzero
+			result = .mzero
 		} else {
-			result = ParserState.pzero
+			result = .pzero
 		}
 	}
 	pn := PrepNumber{
@@ -170,13 +170,13 @@ fn parse_number(s string) ParserRes {
 	}
 	if i == 0 && slen > 0 {
 		return ParserRes{
-			state: ParserState.invalid_number
+			state: .invalid_number
 			pn:    pn
 		}
 	}
 	if i != slen {
 		return ParserRes{
-			state: ParserState.extra_char
+			state: .extra_char
 			pn:    pn
 		}
 	}

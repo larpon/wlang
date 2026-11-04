@@ -24,10 +24,10 @@ union Un {
 
 fn test_fixed_array_default_pad() {
 	e := [2]Side{}
-	assert e[0] == Side.left
+	assert e[0] == .left
 	assert int(e[1]) == 5
 	p := [2]Plain{}
-	assert p[0] == Plain.a
+	assert p[0] == .a
 	assert int(p[1]) == 0
 
 	n := [2][2]Pt{}
@@ -36,7 +36,7 @@ fn test_fixed_array_default_pad() {
 	d := [2][2][2]Pt{}
 	assert d[1][1][1].y == 3
 	ne := [2][2]Side{}
-	assert ne[1][1] == Side.left
+	assert ne[1][1] == .left
 
 	al := [2]Al{}
 	assert al[0].y == 3

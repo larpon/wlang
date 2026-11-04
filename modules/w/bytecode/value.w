@@ -589,21 +589,21 @@ pub fn write_native_primitive(ptr &void, t types.Prim, v Value) {
 // value_type_of returns the (primitive) `ValueType` of kind `t`.
 pub fn value_type_of(t types.Prim) ValueType {
 	return match t {
-		.i8 { ValueType.i8 }
-		.i16 { ValueType.i16 }
-		.i32 { ValueType.i32 }
-		.int, .untyped_int { ValueType.int }
-		.i64 { ValueType.i64 }
-		.isize { ValueType.isize }
-		.u8, .char { ValueType.u8 }
-		.u16 { ValueType.u16 }
-		.u32 { ValueType.u32 }
-		.u64 { ValueType.u64 }
-		.usize { ValueType.usize }
-		.f32 { ValueType.f32 }
-		.f64, .untyped_float { ValueType.f64 }
-		.untyped_rune { ValueType.rune }
-		.bool, .untyped_bool { ValueType.bool }
+		.i8 { .i8 }
+		.i16 { .i16 }
+		.i32 { .i32 }
+		.int, .untyped_int { .int }
+		.i64 { .i64 }
+		.isize { .isize }
+		.u8, .char { .u8 }
+		.u16 { .u16 }
+		.u32 { .u32 }
+		.u64 { .u64 }
+		.usize { .usize }
+		.f32 { .f32 }
+		.f64, .untyped_float { .f64 }
+		.untyped_rune { .rune }
+		.bool, .untyped_bool { .bool }
 		else { panic('(${@code.file}:${@code.line}) "${t}" is not a primitive kind') }
 	}
 }
@@ -712,15 +712,15 @@ pub fn (v Value) negate() Value {
 // kind returns the `Kind` of `v`.
 pub fn (v Value) kind() Kind {
 	return match v.type {
-		.nil { Kind.nil }
-		.i8, .i16, .i32, .int, .i64, .isize, .u8, .u16, .u32, .u64, .usize, .f32, .f64 { Kind.number }
-		.rune { Kind.rune }
-		.bool { Kind.bool }
-		.ptr { Kind.pointer }
-		.agg { Kind.struct }
-		.fn { Kind.function }
-		.closure { Kind.closure }
-		.ffi_symbol { Kind.foreign }
+		.nil { .nil }
+		.i8, .i16, .i32, .int, .i64, .isize, .u8, .u16, .u32, .u64, .usize, .f32, .f64 { .number }
+		.rune { .rune }
+		.bool { .bool }
+		.ptr { .pointer }
+		.agg { .struct }
+		.fn { .function }
+		.closure { .closure }
+		.ffi_symbol { .foreign }
 	}
 }
 

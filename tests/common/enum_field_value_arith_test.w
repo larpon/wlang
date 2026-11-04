@@ -20,7 +20,7 @@ enum Enum {
 
 fn test_enum_field_value_arith() {
 	a :: Enum.plus
-	assert a == Enum.plus
+	assert a == .plus
 	assert int(a) == 6
 
 	assert int(Enum.lit) == 7

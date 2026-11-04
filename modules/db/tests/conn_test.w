@@ -3,20 +3,20 @@
 $import db
 
 fn test_values() {
-	assert db.val(42).kind == db.ValueKind.integer
+	assert db.val(42).kind == .integer
 	assert db.val(42).i == i64(42)
 	assert db.val(u8(7)).i == i64(7)
 	assert db.val(i64(-1)).i == i64(-1)
 	assert db.val(true).i == i64(1)
 	assert db.val(false).i == i64(0)
-	assert db.val(2.5).kind == db.ValueKind.real
+	assert db.val(2.5).kind == .real
 	assert db.val(2.5).f == 2.5
 	assert db.val(f32(1.5)).f == 1.5
-	assert db.val('hi').kind == db.ValueKind.text
+	assert db.val('hi').kind == .text
 	assert db.val('hi').s == 'hi'
-	assert db.null().kind == db.ValueKind.null
+	assert db.null().kind == .null
 	b :: db.blob([u8(9), 8])
-	assert b.kind == db.ValueKind.blob
+	assert b.kind == .blob
 	assert b.b.len == 2
 }
 
@@ -42,7 +42,7 @@ fn test_conn() ! {
 	assert rows.rows[0].vals[2].f == 9.5
 	assert rows.rows[1].vals[3].b.len == 3
 	assert rows.rows[1].vals[3].b[2] == u8(3)
-	assert rows.rows[2].vals[1].kind == db.ValueKind.null
+	assert rows.rows[2].vals[1].kind == .null
 	rows.free()
 
 	del :: c.exec('DELETE FROM t WHERE id > ?', params: [db.val(1)])!

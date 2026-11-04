@@ -29,7 +29,7 @@ fn test_fixed_array_of_structs_as_struct_field() {
 	assert h.fa[0].x == 0
 	assert h.fa[1].y == 0
 	assert h.ints[2] == 0
-	assert h.cols[0] == Color.red
+	assert h.cols[0] == .red
 	assert h.vals[1].i == 0
 	assert h.grid[1][1].x == 0
 	assert h.pts[0].sum() == 0

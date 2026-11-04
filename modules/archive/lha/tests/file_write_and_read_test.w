@@ -46,7 +46,7 @@ fn test_file_write_and_read() ! {
 	e :: r.entry(i)!
 	assert e.uncompressed_size == u64(9000)
 	assert e.compressed_size < e.uncompressed_size
-	assert e.method == lha.Method.lh5
+	assert e.method == .lh5
 
 	got := r.extract_to_bytes(i)!
 	assert got.len == data.len

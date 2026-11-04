@@ -135,7 +135,7 @@ pub fn (p &Parser) parse_poly_arg_list(al mem.Allocator) []types.TypeId {
 	for !p.done() {
 		cur := p.cur()
 		// compile time value arg (`List.<4, int>`, `List.<size, int>`)
-		is_value := cur.kind == .number || cur.kind in [3]token.Kind{.lpar, .dash, .bit_not} || (cur.kind == .ident && !w.is_type_ident(cur.lexeme) && types.prim_from_ident(cur.lexeme) == types.Prim.unknown && !p.is_import(cur.lexeme))
+		is_value := cur.kind == .number || cur.kind in [3]token.Kind{.lpar, .dash, .bit_not} || (cur.kind == .ident && !w.is_type_ident(cur.lexeme) && types.prim_from_ident(cur.lexeme) == .unknown && !p.is_import(cur.lexeme))
 		if cur.kind == .number {
 			p.next()
 			args << p.types_reg.add(types.TypeRec{

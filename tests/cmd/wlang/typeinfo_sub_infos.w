@@ -23,7 +23,7 @@ fn kind_of(v $T) TypeInfoKind {
 
 fn pointee_name(v $T) string {
 	ti := $typeof(T)
-	if ti.kind == TypeInfoKind.pointer {
+	if ti.kind == .pointer {
 		return ti.elem.name
 	}
 	return ''
@@ -45,9 +45,9 @@ $modify {
 fn main() {
 	// pointer info `$typeof(&T)`
 	pti := $typeof(&Point)
-	assert pti.kind == TypeInfoKind.pointer
+	assert pti.kind == .pointer
 	assert pti.elem.name == 'Point'
-	assert pti.elem.kind == TypeInfoKind.struct
+	assert pti.elem.kind == .struct
 	assert pti.elem.size == $sizeof(Point)
 	assert pti.is_ref_to('Point')
 	assert !pti.is_ref_to('int')
@@ -55,7 +55,7 @@ fn main() {
 
 	// non-pointer types have "unknown" (`.void`) `elem`
 	iti := $typeof(int)
-	assert iti.elem.kind == TypeInfoKind.void
+	assert iti.elem.kind == .void
 	assert iti.elem.is_unknown()
 	assert !iti.is_ref_to('int')
 	assert !pti.elem.is_unknown()
@@ -65,19 +65,19 @@ fn main() {
 
 	// array/fixed array/map info via aliases
 	ati := $typeof(Ints)
-	assert ati.kind == TypeInfoKind.array
+	assert ati.kind == .array
 	assert ati.elem.name == 'int'
-	assert ati.elem.kind == TypeInfoKind.primitive
+	assert ati.elem.kind == .primitive
 	assert ati.is_array_of('int')
 	assert !ati.is_array_of('u8')
 
 	fti := $typeof(Four)
-	assert fti.kind == TypeInfoKind.fixed_array
+	assert fti.kind == .fixed_array
 	assert fti.length == 4
 	assert fti.elem.name == 'u8'
 
 	mti := $typeof(Prices)
-	assert mti.kind == TypeInfoKind.map
+	assert mti.kind == .map
 	assert mti.key.name == 'string'
 	assert mti.value.name == 'f64'
 	assert mti.is_map_of('string', 'f64')
@@ -86,7 +86,7 @@ fn main() {
 
 	// self referencing type has field's pointer `elem` unknown
 	nti := $typeof(Node)
-	assert nti.kind == TypeInfoKind.struct
+	assert nti.kind == .struct
 	rnti := $typeof(&Node)
 	assert rnti.is_ref_to('Node')
 
@@ -94,7 +94,7 @@ fn main() {
 	p := Point{x: 1}
 	rp := &Point{x: 2}
 	xs := [1, 2, 3]
-	assert kind_of(rp) == TypeInfoKind.pointer
+	assert kind_of(rp) == .pointer
 	assert pointee_name(rp) == 'Point'
 	assert pointee_name(p) == ''
 	assert elem_name(xs) == 'int'

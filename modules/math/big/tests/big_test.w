@@ -689,9 +689,9 @@ fn test_comparison() {
 		assert b <= b
 		assert b >= b
 
-		lt := t.cmp == Comparison.less
-		gt := t.cmp == Comparison.greater
-		eq := t.cmp == Comparison.equal
+		lt := t.cmp == .less
+		gt := t.cmp == .greater
+		eq := t.cmp == .equal
 
 		assert (a < b) == lt
 		assert (a > b) == gt

@@ -682,7 +682,7 @@ fn (c &Cat) run_vm_result(tid types.TypeId, pos w.Pos) !&u8 {
 fn (c &Cat) run_vm(pos w.Pos) !bytecode.Value {
 	allocator := c.allocator
 	saved_backend := c.build_env.backend
-	c.build_env.backend = w.Backend.vm
+	c.build_env.backend = .vm
 	defer {
 		c.build_env.backend = saved_backend
 	}
@@ -778,7 +778,7 @@ fn (c &Cat) make_prim_literal(prim types.Prim, bits u64, tid types.TypeId, pos w
 						lit_kind: .integer
 						value:    text
 						raw:      text
-						lit_type: if prim == .unknown { types.Prim.u32 } else { prim }
+						lit_type: if prim == .unknown { .u32 } else { prim }
 					}
 				}
 			}, tid)
@@ -827,7 +827,7 @@ fn (c &Cat) make_mem_literal(ptr &u8, tid types.TypeId, pos w.Pos) ?ast.ExprId {
 	prim := c.type_prim(tid)
 	if prim != .unknown || c.type_kind(tid) == .rune_type {
 		if prim == .unknown {
-			prim = types.Prim.u32
+			prim = .u32
 		}
 		size := c.type_layout_size(tid)
 		bits := u64(0)

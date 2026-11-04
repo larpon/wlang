@@ -5,10 +5,10 @@ fn tracking_proc(user_data &void, mode mem.AllocatorMode, size u64, ptr &void) &
 	if cnt != nil {
 		cnt[0] = cnt[0] + 1
 	}
-	if mode == mem.AllocatorMode.alloc {
+	if mode == .alloc {
 		return mem.malloc(usize(size))
 	}
-	if mode == mem.AllocatorMode.resize {
+	if mode == .resize {
 		return mem.realloc(ptr, usize(size))
 	}
 	// .free

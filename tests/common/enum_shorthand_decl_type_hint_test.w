@@ -21,10 +21,10 @@ fn test_enum_shorthand_decl_type_hint() {
 		else { .y }
 	}
 	d :Bb: .y
-	assert a == Aa.x
-	assert pick('x') == Aa.x
-	assert pick('z') == Aa.y
-	assert c == Aa.x
-	assert d == Bb.y
+	assert a == .x
+	assert pick('x') == .x
+	assert pick('z') == .y
+	assert c == .x
+	assert d == .y
 	println('${a} ${c} ${d}')
 }

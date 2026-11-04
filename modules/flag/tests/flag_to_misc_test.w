@@ -192,9 +192,9 @@ fn test_flag_error_messages() ! {
 			flag.Mapped.<Config>{}
 		}
 		assert me.no_matches.len == 0
-		if e_num == flag.Style.short {
+		if e_num == .short {
 			assert emsg == 'long delimiter `--` encountered in flag `--mix` in .short (POSIX) style parsing mode'
-		} else if e_num == flag.Style.long {
+		} else if e_num == .long {
 			assert emsg == 'short delimiter `-` encountered in flag `-vv` in .long (GNU) style parsing mode'
 		} else {
 			assert emsg == 'flag `-m {map: 2, ml-q:"hello"}` is already mapped to field `linker_option` via `-m 2`'

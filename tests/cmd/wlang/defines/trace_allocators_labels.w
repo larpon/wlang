@@ -3,10 +3,10 @@
 $import mem
 
 fn pool_proc(ud &void, mode mem.AllocatorMode, size u64, ptr &void) &void {
-	if mode == mem.AllocatorMode.alloc {
+	if mode == .alloc {
 		return mem.malloc(usize(size))
 	}
-	if mode == mem.AllocatorMode.resize {
+	if mode == .resize {
 		return mem.realloc(ptr, usize(size))
 	}
 	mem.free(ptr)

@@ -14,7 +14,7 @@ pub fn number_expr(prefix string, tok token.Token) ast.Expr {
 	kind := if !is_base && (lit.contains_u8(`.`) || lit.contains_u8(`e`) || lit.contains_u8(`E`)) {
 		ast.BasicLitKind.float
 	} else {
-		ast.BasicLitKind.integer
+		.integer
 	}
 	return ast.Expr{
 		kind: .basic_lit
@@ -127,6 +127,10 @@ pub fn (p &Parser) expr(bp token.Precedence) ast.ExprId {
 		// HACK: for e.g. `assert x == 100\n *ptr = ...` and `assert x\n [1, 2]`, where the token
 		// starts a new statement instead of continuing this expression. Same approach V uses :/
 		if tok.kind in [4]token.Kind{.star, .dash, .amp, .lsbr} && tok.pos.line != p.prev().pos.line {
+			return left
+		}
+		// `.name:` on a new line is the next map key or field, not a member of this expression
+		if tok.kind == .dot && tok.pos.line != p.prev().pos.line && p.peek_kind(1) == .ident && p.peek_kind(2) == .colon {
 			return left
 		}
 		// HACK: a keyword followed by `:` is (could be?) a field key (e.g. `in:`, `type:`) :/
@@ -304,7 +308,7 @@ pub fn comptime_const_expr(p &Parser) ast.ExprId {
 					lit_kind: .string
 					value:    fn_name
 					raw:      fn_name
-					hints:    w.Hints.all
+					hints:    .all
 				}
 			}
 		})
@@ -342,7 +346,7 @@ pub fn (p &Parser) ident_expr() ast.ExprId {
 		return p.cstring_expr()
 	}
 
-	if next_kind == .lpar && types.prim_from_ident(ident) != types.Prim.unknown {
+	if next_kind == .lpar && types.prim_from_ident(ident) != .unknown {
 		// Parse primitive type casts like `x :: u32(y)`
 		return p.cast_expr()
 	}
@@ -429,7 +433,7 @@ pub fn (p &Parser) cstring_expr() ast.ExprId {
 				value:    parse_string_expr_value(tok.lexeme, p.code_ast.allocator)
 				raw:      p.literal_raw(tok.lexeme)
 				delim:    delim
-				hints:    w.Hints.all
+				hints:    .all
 			}
 		}
 	})
@@ -527,7 +531,7 @@ pub fn (p &Parser) string_expr() ast.ExprId {
 				value:    parse_string_expr_value(tok.lexeme, p.code_ast.allocator)
 				raw:      p.literal_raw(tok.lexeme)
 				delim:    delim
-				hints:    w.Hints.all
+				hints:    .all
 			}
 		}
 	})
@@ -548,7 +552,7 @@ fn (p &Parser) raw_string_expr() ast.ExprId {
 				value:    parse_string_expr_value(tok.lexeme, p.code_ast.allocator)
 				delim:    tok.lexeme.substr(1, 2, p.code_ast.allocator)
 				is_raw:   true
-				hints:    w.Hints.all
+				hints:    .all
 			}
 		}
 	})
@@ -833,21 +837,21 @@ pub fn assignment_expr(p &Parser, left ast.ExprId) ast.ExprId {
 	// Map compound assignment operator to its binary operator for de-sugaring.
 	// `<left> X= <right>` -> `<left> = <left> X <right>`
 	binary_op := match tok_operator.kind {
-		token.Kind.assign { token.Kind.assign }
-		token.Kind.plus_assign { token.Kind.plus }
-		token.Kind.dash_assign { token.Kind.dash }
-		token.Kind.star_assign { token.Kind.star }
-		token.Kind.slash_assign { token.Kind.slash }
-		token.Kind.mod_assign { token.Kind.mod }
-		token.Kind.and_assign { token.Kind.amp }
-		token.Kind.or_assign { token.Kind.pipe }
-		token.Kind.xor_assign { token.Kind.xor }
-		token.Kind.left_shift_assign { token.Kind.left_shift }
-		token.Kind.right_shift_assign { token.Kind.right_shift }
-		token.Kind.unsigned_right_shift_assign { token.Kind.unsigned_right_shift }
-		token.Kind.boolean_and_assign { token.Kind.and }
-		token.Kind.boolean_or_assign { token.Kind.or }
-		else { token.Kind.unknown }
+		.assign { token.Kind.assign }
+		.plus_assign { .plus }
+		.dash_assign { .dash }
+		.star_assign { .star }
+		.slash_assign { .slash }
+		.mod_assign { .mod }
+		.and_assign { .amp }
+		.or_assign { .pipe }
+		.xor_assign { .xor }
+		.left_shift_assign { .left_shift }
+		.right_shift_assign { .right_shift }
+		.unsigned_right_shift_assign { .unsigned_right_shift }
+		.boolean_and_assign { .and }
+		.boolean_or_assign { .or }
+		else { .unknown }
 	}
 	if binary_op == .unknown {
 		panic('(${@code.file}:${@code.line}) unhandled compound assignment operator')
@@ -925,7 +929,7 @@ fn finish_call(p &Parser, start_pos w.Pos, callee ast.ExprId) ast.ExprId {
 	kv_start_pos := tok.pos
 
 	p.state.decl_stack << DeclData{
-		hints: w.Hints.all
+		hints: .all
 	}
 	defer {
 		p.state.decl_stack.delete(p.state.decl_stack.len - 1)
@@ -1301,7 +1305,7 @@ pub fn fn_expr(p &Parser) ast.ExprId {
 		// NOTE: This accounts for when parsing inline anonymous functions like:
 		// `thrice(fn (a int) { println(a) })`
 		p.state.decl_stack << DeclData{
-			hints: w.Hints.all
+			hints: .all
 		}
 
 		// Pop them again after parsing for a sanitized stack
@@ -2399,7 +2403,7 @@ pub fn comp_time_expr(p &Parser) ast.ExprId {
 	bp := if compile_time_ident in [2]ast.CompileTimeIdent{.sizeof, .offsetof} {
 		token.Precedence.call
 	} else {
-		token.Precedence.ltgt
+		.ltgt
 	}
 	expr := p.expr(bp)
 	if compile_time_ident == .run {

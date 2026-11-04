@@ -9,7 +9,7 @@ fn (c Color) is_warm() bool {
 }
 
 fn (c Color) is_blue() bool {
-	return c == Color.blue
+	return c == .blue
 }
 
 fn main() {

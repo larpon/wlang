@@ -1,0 +1,6 @@
+error_enum_value_has_type_context.w:16:26: error: enum value `Side.right` has a type context
+fn main() {
+  println(place(side: Side.right))
+                          ~
+details:
+use the shorthand `.right`

@@ -92,10 +92,10 @@ fn read_controls(keys &input.Input, scheme Scheme) Input {
 		if keys.key_down(.key_right) {
 			inp.rot_cw = true
 		}
-		if keys.key_down(input.Key.key_up) {
+		if keys.key_down(.key_up) {
 			inp.throttle = true
 		}
-		if keys.key_down(input.Key.key_down) {
+		if keys.key_down(.key_down) {
 			inp.bomb = true
 		}
 		if keys.key_down(.key_rightctrl) || keys.key_down(.key_rightshift) || keys.key_down(.key_enter) {
@@ -289,10 +289,10 @@ fn (a &App) hot_keys() {
 }
 
 fn (a &App) menu_frame() bool {
-	if a.keys.key_pressed(input.Key.key_up) || a.keys.key_pressed(.key_w) {
+	if a.keys.key_pressed(.key_up) || a.keys.key_pressed(.key_w) {
 		a.menu.up()
 	}
-	if a.keys.key_pressed(input.Key.key_down) || a.keys.key_pressed(.key_s) {
+	if a.keys.key_pressed(.key_down) || a.keys.key_pressed(.key_s) {
 		a.menu.down()
 	}
 	if a.keys.key_pressed(.key_left) || a.keys.key_pressed(.key_a) || a.keys.key_pressed(.key_right)

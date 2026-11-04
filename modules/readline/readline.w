@@ -261,7 +261,7 @@ pub fn read_line(prompt string, a mem.Allocator) !string {
 
 fn (r &Readline) action_for_byte(c int) Action {
 	if c > 255 {
-		return Action.insert_character
+		return .insert_character
 	}
 	b := u8(c)
 	if b == `\0` || b == u8(0x3) || b == u8(0x4) || b == u8(255) {
@@ -309,9 +309,9 @@ fn (r &Readline) action_for_byte(c int) Action {
 	// CTRL + Z, SUB
 	if c >= int(` `) {
 		r.last_prefix_completion.clear()
-		return Action.insert_character
+		return .insert_character
 	}
-	return Action.nothing
+	return .nothing
 }
 
 fn (r &Readline) analyse_control() Action {
