@@ -392,7 +392,7 @@ pub struct Fn {
 	chunk          Chunk
 	name           string
 	num_locals     int
-	// data_size is the byte size of this function's frame data
+	// data_size is size in bytes of this function's frame data
 	data_size      u32
 	has_sret       bool
 	uses_context   bool // `true` if the body reads or writes `context`

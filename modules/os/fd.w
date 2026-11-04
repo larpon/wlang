@@ -95,7 +95,7 @@ pub fn fd_read_string(fd int, maxbytes int, a mem.Allocator) string {
 	}
 }
 
-// c_fd_set_size is the byte size of C's `fd_set`, a bit per file descriptor below `FD_SETSIZE` (1024).
+// c_fd_set_size is size in bytes of C's `fd_set`, a bit per file descriptor below `FD_SETSIZE` (1024).
 // `FD_ZERO`, `FD_SET` and `FD_ISSET` are C macros, so the bits are set and tested on the bytes directly
 // (the `long`/`int` words of glibc and the BSDs give the same bytes on little endian targets).
 c_fd_set_size :: 128

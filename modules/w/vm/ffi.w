@@ -212,7 +212,7 @@ fn (f &FFI) open_user_lib_via_resolver(foreign types.Foreign, sym_name string, o
 	f.user_libs[foreign.lib] = u64(h)
 }
 
-// c_ptr_size is the byte size of a C pointer.
+// c_ptr_size is size in bytes of a C pointer.
 c_ptr_size :: int($sizeof(&void))
 
 // The libffi types of the pointer sized `isize`/`usize`.

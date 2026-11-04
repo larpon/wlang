@@ -510,7 +510,7 @@ pub fn (l RwMutex) destroy() {
 	l.allocator.free(l.ptr)
 }
 
-// c_waitgroup_counter_size is the byte size of the shared `WaitGroup` counter (an `i64`).
+// c_waitgroup_counter_size is size in bytes of the shared `WaitGroup` counter (an `i64`).
 c_waitgroup_counter_size :: u64(8)
 
 // WaitGroup waits for, a number of, threads to finish.
@@ -593,7 +593,7 @@ pub fn (wg WaitGroup) destroy() {
 	wg.mu.destroy()
 }
 
-// c_once_flag_size is the byte size of the shared `Once` flag (an `int`).
+// c_once_flag_size is size in bytes of the shared `Once` flag (an `int`).
 c_once_flag_size :: u64(4)
 
 // Once run a piece of work *exactly once*
