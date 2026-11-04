@@ -255,7 +255,7 @@ fn __map_meta_greater(m &map, index0 u32, meta0 u32, kvi u32) {
 	__map_ensure_extra_metas(m, probe_count)
 }
 
-// __map_kv_expand makes room for one more key-value in `key_values` and returns its index.
+// __map_kv_expand reserves one more key-value in `key_values` and returns its index.
 fn __map_kv_expand(m &map) int {
 	if m.key_values.cap == m.key_values.len {
 		old_cap :: m.key_values.cap

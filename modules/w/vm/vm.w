@@ -341,7 +341,7 @@ pub fn (v &VM) new_frame(closure &bytecode.Closure, base_pointer int) !&Frame {
 	frame.dbp = v.data_ip
 	data_size := closure.fun.data_size
 	if u64(v.data_ip) + u64(data_size) > u64(v.data_size) {
-		return error('(${@code.file}:${@code.line}) new_frame data stack overflow (${v.data_size} bytes) making room for ${data_size} bytes of "${closure.fun.name}". Use `-d data_stack=<bytes>` to increase it'@error)
+		return error('(${@code.file}:${@code.line}) new_frame data stack overflow (${v.data_size} bytes) reserving ${data_size} bytes for "${closure.fun.name}". Use `-d data_stack=<bytes>` to increase it'@error)
 	}
 	if data_size > u32(0) {
 		mem.memset(&void(u64(v.data) + u64(v.data_ip)), 0, isize(data_size))
@@ -503,7 +503,7 @@ pub fn (v &VM) call_value(callee bytecode.Value, arg_count int, ret_dest u64) !R
 		num_locals := closure_ref.fun.num_locals
 
 		if frame.bp + num_locals > c_stack_max {
-			return error('(${@code.file}:${@code.line}) call_value stack overflow (>= ${c_stack_max}) making room for ${num_locals} locals of "${closure_ref.fun.name}"'@error)
+			return error('(${@code.file}:${@code.line}) call_value stack overflow (>= ${c_stack_max}) reserving ${num_locals} locals for "${closure_ref.fun.name}"'@error)
 		}
 		for si := frame.bp + arg_count; si < frame.bp + num_locals; si++ {
 			v.stack[si] = bytecode.c_nil_value
@@ -520,7 +520,7 @@ pub fn (v &VM) run(closure bytecode.Closure) !RunResult {
 	v.call(&closure, closure.fun.arity)!
 	frame := v.current_frame()
 	if frame.bp + closure.fun.num_locals > c_stack_max {
-		return error('(${@code.file}:${@code.line}) run stack overflow (>= ${c_stack_max}) making room for ${closure.fun.num_locals} locals of "${closure.fun.name}"'@error)
+		return error('(${@code.file}:${@code.line}) run stack overflow (>= ${c_stack_max}) reserving ${closure.fun.num_locals} locals for "${closure.fun.name}"'@error)
 	}
 	for si := frame.bp + closure.fun.arity; si < frame.bp + closure.fun.num_locals; si++ {
 		v.stack[si] = bytecode.c_nil_value

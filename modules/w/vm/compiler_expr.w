@@ -598,7 +598,7 @@ pub fn (c &Compiler) fn_expr(expr ast.Expr) {
 	nc.addr_taken.free()
 	nc.addr_taken = c.addr_taken.clone(c.config.allocator)
 	if c.facts().code.has_context {
-		// Every frame gets room for its own `context` copy, so a callee writing to it never leaks back to its caller.
+		// Every frame reserves space for its own `context` copy, so a callee writing to it never leaks back to its caller.
 		nc.context_offset = nc.alloc_frame_data_for(nc.context_type_id())
 	}
 

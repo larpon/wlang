@@ -135,7 +135,7 @@ fn __decoded_len(src &u8, n int) int {
 	return n / 4 * 3 - padding
 }
 
-// __decode decodes the `n` base64 characters at `src` into `dst`, which has room for
+// __decode decodes the `n` base64 characters at `src` into `dst`, which has space for
 // `__decoded_len(src, n)` bytes.
 fn __decode(src &u8, n int, dst &u8) {
 	out_len :: __decoded_len(src, n)

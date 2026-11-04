@@ -1318,7 +1318,7 @@ pub fn find_abs_path_of_executable(exe_name string, a mem.Allocator) !string {
 // executable returns the path name of the executable that started the current process (allocated via `a`).
 pub fn executable(a mem.Allocator) string {
 	alloc :: __pick_allocator(a, context.@allocator)
-	// NOTE: `+ 1` leaves room for the NUL `readlink` does not write
+	// NOTE: `+ 1` keeps a byte for the NUL `readlink` does not write
 	result :: alloc.alloc(u64(c_max_path_buffer_size + 1))
 	$if @os.windows {
 		pu16_result :: &u16(result)
