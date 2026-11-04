@@ -40,7 +40,7 @@ pub struct Decoder {
 	adjust        int
 	min_match     int
 	max_match     int
-	blocksize     int // symbols left in the current block
+	blocksize     int // symbols left in current block
 	loc           int
 	produced      u64 // bytes decoded so far
 

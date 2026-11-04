@@ -150,7 +150,7 @@ pub struct Gen {
 	clash_c_names       #[string]string // "<name>|<scope_id>" -> scope C name (e.g. w_g_mem_Allocator)
 	fn_c_names          #[string]string // fn scope id -> unique C name
 	fn_c_keys           #[string]string // C fn name -> fn scope id
-	local_types         #[string]types.TypeId // ident -> type for locals/params in the current function (CAT does not always type desugared temps)
+	local_types         #[string]types.TypeId // ident -> type for locals/params in current function (CAT does not always type desugared temps)
 	global_types        #[string]types.TypeId // C name -> type for top-level globals (persists across functions)
 	global_c_names      #[string]string // "<scope_id>.<ident>" of a global -> unique C name
 	global_idents       #[string]bool // the idents of `global_c_names` (other idents are no globals)

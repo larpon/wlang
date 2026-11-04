@@ -35,7 +35,7 @@ fn (p &Parser) chan_type() types.TypeId {
 	})
 }
 
-// chan_ident returns an `.ident` expression of `ident` in the current scope.
+// chan_ident returns an `.ident` expression of `ident` in current scope.
 fn (p &Parser) chan_ident(ident string, pos w.Pos) ast.ExprId {
 	return p.code_ast.make_expr(ast.Expr{
 		kind: .ident

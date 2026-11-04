@@ -86,7 +86,7 @@ pub struct State {
 	is_inside_scope     bool
 	in_defer            bool // `true` if parsing a `defer` block body
 	in_fn_body          bool // `true` if parsing a fn body (gates `pub`)
-	defer_uses_returned bool // `true` if `$returned` was parsed in the current `defer` body
+	defer_uses_returned bool // `true` if `$returned` was parsed in current `defer` body
 	anonymous           int
 	decl_stack          []DeclData
 	depth               int

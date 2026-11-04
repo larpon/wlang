@@ -119,7 +119,7 @@ fn (v &VM) addr_in_frame_data(frame &Frame, addr u64) bool {
 	return addr >= base && addr < base + u64(frame.closure.fun.data_size)
 }
 
-// frame_data_addr returns the address of `offset` in the current frame's data.
+// frame_data_addr returns the address of `offset` in current frame's data.
 @[inline]
 fn (v &VM) frame_data_addr(frame &Frame, offset u32) u64 {
 	return u64(v.data) + u64(frame.dbp) + u64(offset)
