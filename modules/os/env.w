@@ -13,8 +13,7 @@ fn _wgetenv(name &u16) &u16 $foreign crt
 
 fn _wputenv(s &u16) int $foreign crt
 
-// getenv returns the value of the environment variable named by `key`,
-// or `none` if the variable is not set.
+// getenv returns the value of the environment variable `key`, or `none` if the variable is not set.
 pub fn getenv(key string, a mem.Allocator) ?string {
 	$if @os.windows {
 		s :: _wgetenv(key.to_wide())
@@ -32,7 +31,12 @@ pub fn getenv(key string, a mem.Allocator) ?string {
 	}
 }
 
-// issetenv returns `true` if the environment variable named `key` is set, `false` otherwise.
+// getenv_or returns the value of the environment variable `key`, or a copy of `default_value` if the variable is not set.
+pub fn getenv_or(key string, default_value string, a mem.Allocator) string {
+	return getenv(key, a) or { default_value.clone(a) }
+}
+
+// issetenv returns `true` if the environment variable `key` is set, `false` otherwise.
 pub fn issetenv(key string) bool {
 	$if @os.windows {
 		return _wgetenv(key.to_wide()) != nil

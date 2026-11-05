@@ -18,3 +18,11 @@ fn test_env() {
 	os.unsetenv('W_ENV_TEST_VAR')
 	assert !os.issetenv('W_ENV_TEST_VAR')
 }
+
+fn test_getenv_or() {
+	a := context.temp_allocator
+	assert os.getenv_or('W_DEFINITELY_NOT_SET_XYZ_123', 'fallback', a) == 'fallback'
+	os.setenv('W_ENV_TEST_GETENV_OR', 'set', true)
+	assert os.getenv_or('W_ENV_TEST_GETENV_OR', 'fallback', a) == 'set'
+	os.unsetenv('W_ENV_TEST_GETENV_OR')
+}
