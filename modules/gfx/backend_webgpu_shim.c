@@ -4,8 +4,13 @@
 // Synchronous wrappers for the asynchronous wgpu-native request and map calls, which
 // take callback-info structs by value, for `backend_webgpu.w`.
 
+#if __has_include(<webgpu/webgpu.h>)
+#include <webgpu/webgpu.h>
+#include <webgpu/wgpu.h>
+#else
 #include <libwgpu-native/webgpu.h>
 #include <libwgpu-native/wgpu.h>
+#endif
 #include <string.h>
 
 typedef struct {

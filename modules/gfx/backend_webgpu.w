@@ -4,8 +4,13 @@
 libwgpu :: $system_library 'wgpu_native'
 
 $c libwgpu {
+	#if __has_include(<webgpu/webgpu.h>)
+	#include <webgpu/webgpu.h>
+	#include <webgpu/wgpu.h>
+	#else
 	#include <libwgpu-native/webgpu.h>
 	#include <libwgpu-native/wgpu.h>
+	#endif
 	$flag .c @code.dir/backend_webgpu_shim.c
 	$flag .ld -lwgpu_native
 }
