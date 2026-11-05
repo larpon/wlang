@@ -546,7 +546,7 @@ fn gai_error_msg(code int, a mem.Allocator) string {
 }
 
 // resolve returns the first IPv4 address `host` resolves to, on `port`.
-pub fn resolve(host string, port u16, a mem.Allocator) !Addr {
+pub fn resolve(host string, port u16) !Addr {
 	if host == '' {
 		return error('net: cannot resolve an empty host')
 	}
@@ -604,7 +604,7 @@ pub fn parse_endpoint(text string, default_port u16, a mem.Allocator) !Addr {
 	}
 	colon :: text.index_u8(`:`)
 	if colon < 0 {
-		return resolve(text, default_port, alloc)!
+		return resolve(text, default_port)!
 	}
 	host :: text.substr(0, colon, alloc)
 	port_text :: text.substr(colon + 1, int(text.len), alloc)
@@ -613,13 +613,13 @@ pub fn parse_endpoint(text string, default_port u16, a mem.Allocator) !Addr {
 		alloc.free(port_text.str)
 	}
 	if port_text == '' {
-		return resolve(host, default_port, alloc)!
+		return resolve(host, default_port)!
 	}
 	port_value :: port_text.int()
 	if port_value <= 0 || port_value > 65535 {
 		return error('net: bad port "${port_text}" in "${text}"'@error)
 	}
-	return resolve(host, u16(port_value), alloc)!
+	return resolve(host, u16(port_value))!
 }
 
 // UdpSocket is a UDP/IPv4 socket.
