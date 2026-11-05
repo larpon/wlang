@@ -31,8 +31,8 @@ struct State {
 // 5 x 5 array.
 //
 // The state is not modified by this method.
-fn (s &State) to_bytes() []u8 {
-	byte_array := []u8{len: 200}
+fn (s &State) to_bytes(a mem.Allocator) []u8 {
+	byte_array := []u8{len: 200, @allocator: a}
 	index := 0
 
 	for y in 0..5 {
