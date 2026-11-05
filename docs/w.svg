@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">
+  <title>W</title>
+  <g id="w">
+    <path id="left-down-stroke" fill="#153a69" d="M 4.6201728,4.5183023 H 19.6147712 L 38.5553162,95.481698 H 23.5607182 Z" />
+    <path id="left-up-stroke" fill="#217acf" d="m 57.4967062,50.000602 h -14.9946 L 23.5615602,95.481698 h 14.9946 z" />
+    <path id="right-down-stroke" fill="#153a69" d="M 42.5034702,50.000602 H 57.4980692 L 76.4386152,95.481698 H 61.4440162 Z" />
+    <path id="right-up-stroke" fill="#217acf" d="M 95.3798272,4.5183023 H 80.3852282 L 61.4446822,95.481698 h 14.994599 z" />
+  </g>
+</svg>
