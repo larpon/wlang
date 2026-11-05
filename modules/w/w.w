@@ -360,11 +360,55 @@ pub c_max_struct_fields :: 1023
 // First byte of every primitive type name (`i`/`u`/`f`/`b`/`c`), for a fast ident test.
 pub c_primitive_first_bytes :[5]u8: [`i`, `u`, `f`, `b`, `c`]
 
-// The builtin print functions, always available without import.
+// builtin print functions available without import
 c_print_println :: 'println'
 c_print_eprintln :: 'eprintln'
 c_print_print :: 'print'
 c_print_eprint :: 'eprint'
+
+// builtin functions available without import
+pub c_builtin_fn_idents :[8]string: [
+	c_print_println,
+	c_print_eprintln,
+	c_print_print,
+	c_print_eprint,
+	c_builtin_error_ident,
+	'panic',
+	'exit',
+	'arguments',
+]
+
+// all W keywords
+pub c_keywords :[28]string: [
+	'alias',
+	'as',
+	'assert',
+	'break',
+	'chan',
+	'continue',
+	'defer',
+	'else',
+	'enum',
+	'false',
+	'for',
+	'fn',
+	'if',
+	'in',
+	'match',
+	'nil',
+	'none',
+	'return',
+	'select',
+	'struct',
+	'true',
+	'or',
+	'union',
+	'pub',
+	'context',
+	'push_context',
+	'unsafe',
+	'spawn',
+]
 
 // is_print_ident returns `true` if `ident` is one of the builtin print functions.
 pub fn is_print_ident(ident string) bool {
