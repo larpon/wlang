@@ -547,7 +547,6 @@ fn gai_error_msg(code int, a mem.Allocator) string {
 
 // resolve returns the first IPv4 address `host` resolves to, on `port`.
 pub fn resolve(host string, port u16, a mem.Allocator) !Addr {
-	alloc :: __pick_allocator(a, context.@allocator)
 	if host == '' {
 		return error('net: cannot resolve an empty host')
 	}
@@ -566,7 +565,7 @@ pub fn resolve(host string, port u16, a mem.Allocator) !Addr {
 	ensure_started()
 	code :: c_getaddrinfo(host.str, nil, &hints, &out)
 	if code != 0 {
-		return error('net: cannot resolve "${host}" (${gai_error_msg(code, alloc)})'@error, code: code)
+		return error('net: cannot resolve "${host}" (${gai_error_msg(code, context.error_allocator)})'@error, code: code)
 	}
 
 	ip := u32(0)

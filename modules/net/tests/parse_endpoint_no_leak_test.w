@@ -29,3 +29,18 @@ fn test_parse_endpoint_errors_free_its_parts() {
 	assert errors == 2
 	assert la.ok(), la.summary(context.temp_allocator)
 }
+
+fn test_parse_endpoint_resolve_error_frees_its_parts() {
+	la := leak.make_allocator()
+	errors := 0
+	_ := net.parse_endpoint('nonexistent.invalid', u16(80), la.allocator()) or {
+		errors++
+		net.Addr{}
+	}
+	_ := net.parse_endpoint('nonexistent.invalid:80', u16(80), la.allocator()) or {
+		errors++
+		net.Addr{}
+	}
+	assert errors == 2
+	assert la.ok(), la.summary(context.temp_allocator)
+}
