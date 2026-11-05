@@ -76,17 +76,17 @@ fn main() {
 // static, fixed-size array ready to be used at *runtime*.
 fn solar_system() [11]CelestialBody {
 	bodies := [11]CelestialBody{
-		CelestialBody{name: 'Jupiter', moons: 97, distance: 5.2},
+		CelestialBody{name: 'Jupiter', moons: 115, distance: 5.2},
 		CelestialBody{name: 'Mercury', moons: 0, distance: 0.39},
 		CelestialBody{name: 'Pluto', moons: 5, distance: 39.48},
 		CelestialBody{name: 'Earth', moons: 1, distance: 1.0},
 		CelestialBody{name: 'Neptune', moons: 16, distance: 30.07},
 		CelestialBody{name: 'Venus', moons: 0, distance: 0.72},
-		CelestialBody{name: 'Saturn', moons: 274, distance: 9.54},
+		CelestialBody{name: 'Saturn', moons: 293, distance: 9.54},
 		CelestialBody{name: 'Ceres', moons: 0, distance: 2.77},
 		CelestialBody{name: 'Orcus', moons: 1, distance: 39.17},
 		CelestialBody{name: 'Mars', moons: 2, distance: 1.52},
-		CelestialBody{name: 'Uranus', moons: 28, distance: 19.19},
+		CelestialBody{name: 'Uranus', moons: 29, distance: 19.19},
 	}
 
 	// insertion sort, closest first
