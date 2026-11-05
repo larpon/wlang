@@ -14,5 +14,5 @@ fn test_resolve_localhost() {
 		println('unresolvable host reported')
 		return
 	}
-	panic('an unresolvable host must error')
+	panic('an unresolvable host should error')
 }

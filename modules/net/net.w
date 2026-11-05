@@ -3,6 +3,7 @@
 
 // The `net` module provides IPv4 (BSD) sockets via libc, and via Winsock on Windows.
 $import mem
+$import time
 
 libc :: $system_library 'libc'
 $c libc {
@@ -16,6 +17,8 @@ $c libsock {
 	#include <netinet/in.h>
 	#include <netdb.h>
 	#include <unistd.h>
+	#include <fcntl.h>
+	#include <poll.h>
 	$flag .ld -lc
 }
 
@@ -47,10 +50,47 @@ c_fionbio :: i32(-2147195266) // 0x8004667e
 // `WSAECONNRESET` on a UDP socket reports an ICMP "port unreachable" for an earlier `sendto`
 c_udp_connreset :: $if @os.windows { 10054 } $else { -1 }
 
-// `EAGAIN`  reported when a non-blocking call would have blocked
-c_eagain :: $if @os.macos || @os.freebsd || @os.openbsd { 35 } $else $if @os.windows { 10035 } $else { 11 }
+// `EAGAIN`
+c_eagain :: $if @os.macos || @os.freebsd || @os.openbsd {
+	35
+} $else $if @os.windows {
+	10035
+} $else $if @os.wasm32_emcc {
+	6
+} $else {
+	11
+}
 
-// sockaddr_in mirrors the C `struct sockaddr_in`.
+// `EINPROGRESS` reported by a non-blocking `connect`, Winsock reports `WSAEWOULDBLOCK`
+c_einprogress :: $if @os.macos || @os.freebsd || @os.openbsd {
+	36
+} $else $if @os.windows {
+	10035
+} $else $if @os.wasm32_emcc {
+	26
+} $else {
+	115
+}
+
+// `ETIMEDOUT`
+c_etimedout :: $if @os.macos || @os.freebsd || @os.openbsd {
+	60
+} $else $if @os.windows {
+	10060
+} $else $if @os.wasm32_emcc {
+	73
+} $else {
+	110
+}
+
+c_so_error :: $if @os.macos || @os.freebsd || @os.openbsd || @os.windows { 0x1007 } $else { 4 } // `SO_ERROR`
+c_pollout :: $if @os.windows { i16(0x10) } $else { i16(4) } // `POLLOUT`, `POLLWRNORM` for `WSAPoll`
+c_eintr :: $if @os.wasm32_emcc { 27 } $else { 4 } // `EINTR`
+c_f_getfl :: 3 // `F_GETFL`
+c_f_setfl :: 4 // `F_SETFL`
+c_o_nonblock :: $if @os.macos || @os.freebsd || @os.openbsd { 4 } $else { 0x800 } // `O_NONBLOCK`
+
+// sockaddr_in C `struct sockaddr_in`.
 //
 // On the BSDs the leading `u16` is really `u8 sin_len` followed by `u8 sin_family`,
 // which `family_value` accounts for.
@@ -109,6 +149,20 @@ fn family_value() u16 {
 	return u16(c_af_inet)
 }
 
+// PollFd C `struct pollfd`.
+struct PollFd {
+	fd      int
+	events  i16
+	revents i16
+}
+
+// WSAPollFd Winsock `WSAPOLLFD`.
+struct WSAPollFd {
+	fd      u64
+	events  i16
+	revents i16
+}
+
 $if @os.windows {
 	fn c_socket(domain int, type int, protocol int) int $foreign ws2_32 'socket'
 
@@ -131,6 +185,10 @@ $if @os.windows {
 	fn c_setsockopt(fd int, level int, optname int, optval &void, optlen u32) int $foreign ws2_32 'setsockopt'
 
 	fn c_getsockname(fd int, addr &sockaddr_in, addrlen &u32) int $foreign ws2_32 'getsockname'
+
+	fn c_getsockopt(fd int, level int, optname int, optval &void, optlen &u32) int $foreign ws2_32 'getsockopt'
+
+	fn c_wsa_poll(fds &WSAPollFd, nfds u32, timeout int) int $foreign ws2_32 'WSAPoll'
 
 	fn c_close(fd int) int $foreign ws2_32 'closesocket'
 
@@ -167,6 +225,12 @@ $if @os.windows {
 	fn c_setsockopt(fd int, level int, optname int, optval &void, optlen u32) int $foreign libsock 'setsockopt'
 
 	fn c_getsockname(fd int, addr &sockaddr_in, addrlen &u32) int $foreign libsock 'getsockname'
+
+	fn c_getsockopt(fd int, level int, optname int, optval &void, optlen &u32) int $foreign libsock 'getsockopt'
+
+	fn c_poll(fds &PollFd, nfds u64, timeout int) int $foreign libsock 'poll'
+
+	fn c_fcntl(fd int, cmd int, arg int) int $foreign libsock 'fcntl'
 
 	fn c_close(fd int) int $foreign libsock 'close'
 
@@ -252,6 +316,56 @@ fn recvfrom_dontwait(fd int, buf &void, len usize, addr &sockaddr_in, addrlen &u
 	} $else {
 		return c_recvfrom(fd, buf, len, c_msg_dontwait, addr, addrlen)
 	}
+}
+
+// is_would_block returns `true` if `code` is the errno of a non-blocking call that would have blocked.
+pub fn is_would_block(code int) bool {
+	return code == c_eagain
+}
+
+// set_blocking switches `fd` between blocking and non-blocking mode.
+fn set_blocking(fd int, is_blocking bool) {
+	$if @os.windows {
+		mode := u32(if is_blocking { 0 } else { 1 })
+		c_ioctlsocket(fd, c_fionbio, &mode)
+	} $else {
+		flags :: c_fcntl(fd, c_f_getfl, 0)
+		c_fcntl(fd, c_f_setfl, if is_blocking { flags & ~c_o_nonblock } else { flags | c_o_nonblock })
+	}
+}
+
+// poll_writable waits up to `timeout_ms` for `fd` to become writable and returns the poll result.
+fn poll_writable(fd int, timeout_ms int) int {
+	$if @os.windows {
+		pfd := WSAPollFd{fd: u64(fd), events: c_pollout}
+		return c_wsa_poll(&pfd, 1, timeout_ms)
+	} $else {
+		pfd := PollFd{fd: fd, events: c_pollout}
+		deadline_ns :: time.sys_mono_now() + u64(timeout_ms) * 1000000
+		wait_ms := timeout_ms
+		for {
+			ready :: c_poll(&pfd, 1, wait_ms)
+			if ready >= 0 || errno() != c_eintr {
+				return ready
+			}
+			// signal interrupt. Wait only until deadline
+			if timeout_ms >= 0 {
+				now_ns :: time.sys_mono_now()
+				wait_ms = if now_ns >= deadline_ns { 0 } else { int((deadline_ns - now_ns + 999999) / 1000000) }
+			}
+		}
+		return -1
+	}
+}
+
+// local_addr_of returns the address socket of `fd`.
+fn local_addr_of(fd int) !Addr {
+	sa := sockaddr_in{}
+	len := u32(16)
+	if c_getsockname(fd, &sa, &len) != 0 {
+		return error('net: getsockname() failed (errno ${errno()})'@error, code: errno())
+	}
+	return addr_from_sockaddr(&sa)
 }
 
 // error_msg returns a copy of the libc `strerror(code)` text.
@@ -551,12 +665,7 @@ pub fn (s &UdpSocket) is_open() bool {
 
 // local_addr returns the address the socket is bound to.
 pub fn (s &UdpSocket) local_addr() !Addr {
-	sa := sockaddr_in{}
-	len := u32(16)
-	if c_getsockname(s.fd, &sa, &len) != 0 {
-		return error('net: getsockname() failed (errno ${errno()})'@error, code: errno())
-	}
-	return addr_from_sockaddr(&sa)
+	return local_addr_of(s.fd)!
 }
 
 // send_to writes the first `len` bytes of `buf` to `to` and returns the number of bytes sent.
@@ -628,6 +737,45 @@ pub fn tcp_connect(a Addr) !TcpSocket {
 		c_close(fd)
 		return error('net: connect() failed (errno ${e})'@error, code: e)
 	}
+	return TcpSocket{fd: fd}
+}
+
+// tcp_connect_timeout returns a TCP socket connected to `a`, or error if a connection can not be done within `timeout_ms`.
+pub fn tcp_connect_timeout(a Addr, timeout_ms int) !TcpSocket {
+	ensure_started()
+	fd :: c_socket(c_af_inet, c_sock_stream, c_ipproto_tcp)
+	if fd < 0 {
+		return error('net: socket() failed (errno ${errno()})'@error, code: errno())
+	}
+	set_blocking(fd, false)
+	sa := a.to_sockaddr()
+	if c_connect(fd, &sa, 16) != 0 {
+		e :: errno()
+		if e != c_einprogress {
+			c_close(fd)
+			return error('net: connect() failed (errno ${e})'@error, code: e)
+		}
+		ready :: poll_writable(fd, timeout_ms)
+		if ready == 0 {
+			c_close(fd)
+			return error('net: connect() to port ${a.port} timed out after ${timeout_ms} ms'@error, code: c_etimedout)
+		}
+		if ready < 0 {
+			poll_error :: errno()
+			c_close(fd)
+			return error('net: poll() failed (errno ${poll_error})'@error, code: poll_error)
+		}
+		so_error := 0
+		so_error_len := u32(4)
+		if c_getsockopt(fd, c_sol_socket, c_so_error, &so_error, &so_error_len) != 0 {
+			so_error = errno()
+		}
+		if so_error != 0 {
+			c_close(fd)
+			return error('net: connect() failed (errno ${so_error})'@error, code: so_error)
+		}
+	}
+	set_blocking(fd, true)
 	return TcpSocket{fd: fd}
 }
 
@@ -715,6 +863,11 @@ pub fn (l &TcpListener) accept(from &Addr) !TcpSocket {
 		from.port = ntohs(sa.sin_port)
 	}
 	return TcpSocket{fd: conn_fd}
+}
+
+// local_addr returns the address of `l`.
+pub fn (l &TcpListener) local_addr() !Addr {
+	return local_addr_of(l.fd)!
 }
 
 // close releases the listener descriptor.
