@@ -741,7 +741,7 @@ fn (g &Gen) gen_stmt(b strings.Builder, id ast.StmtId) {
 		.defer_stmt {
 			panic('(${@code.file}:${@code.line}) DeferStmt should have been rewritten by CAT')
 		}
-		.semicolon, .mark, .error_stmt {}
+		.semicolon, .mark, .error_stmt, .c_block {}
 		else {
 			g.line(b, '/* TODO stmt: ${int(stmt.kind)} */')
 		}

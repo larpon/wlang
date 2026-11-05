@@ -64,16 +64,9 @@ pub struct ObjectRec {
 	foreign types.Foreign
 }
 
-// CFlagKind tells what a `$c <lib> { ... }` block entry is
-pub enum CFlagKind {
-	line // a raw `#...` C prologue line
-	cflag // `$flag .c <text>`
-	ldflag // `$flag .ld <text>`
-}
-
-// CFlag is one recorded `$c <lib> { ... }` block entry
+// CFlag is one entry of a `$c <lib> { ... }` block
 pub struct CFlag {
-	kind CFlagKind
+	kind ast.CFlagKind
 	lib  string
 	text string
 }
@@ -279,7 +272,7 @@ pub fn (f &Facts) free() {
 	f.key.free()
 	f.modules.free()
 	for _, cf in f.c_flags {
-		// the parser hands the recorded text over (see `Parser.c_block`)
+		// `add_c_flag` copies the text
 		f.allocator.free(cf.text.str)
 	}
 	f.c_flags.free()
@@ -302,20 +295,21 @@ pub fn (f &Facts) free() {
 	al.free(f)
 }
 
-// record_c_flag records a single entry of a `$c <lib> { ... }` block.
+// add_c_flag adds a copy of entry `text` of a `$c <lib> { ... }` block to `c_flags`.
 // `@code.root` resolves to *entry file*'s directory.
 // `@code.dir` resolves to directory of the *source file* the `$flag` is in.
-pub fn (f &Facts) record_c_flag(kind CFlagKind, lib string, text string, pos w.Pos) {
+pub fn (f &Facts) add_c_flag(kind ast.CFlagKind, lib string, text string, pos w.Pos) {
 	if kind == .line && !text.starts_with('#') {
 		panic('(${@code.file}:${@code.line}) a `\$c` raw C line must start with `#`, got `${text}`')
 	}
-	resolved := text
+	resolved := ''
 	if text.contains('@code.') {
 		// derrive directory from the `pos` of the `$c` block
 		with_root := text.replace('@code.root', f.code_root(), f.allocator)
 		resolved = with_root.replace('@code.dir', f.code_dir(pos.input_id), f.allocator)
 		f.allocator.free(with_root.str)
-		f.allocator.free(text.str)
+	} else {
+		resolved = text.clone(f.allocator)
 	}
 	f.c_flags << CFlag{
 		kind: kind

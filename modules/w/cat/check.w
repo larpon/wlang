@@ -438,7 +438,12 @@ fn (c &Cat) check_stmt(sid ast.StmtId) {
 			kind := c.decl_kind_name(sid)
 			c.error_details('${kind} is declared inside a function or block, W only supports top-level type declarations'@error, st.pos.with_len(int(kind.index_u8(` `))), 'Move the `${kind.replace('`', '', c.allocator)}` declaration to the top level'@(c.allocator))
 		}
-		.semicolon, .mark, .c_block {}
+		.c_block {
+			// a `$c` block in a fn body or in a `$if` resolved while checking
+			c.add_c_block_flags(st)
+			a.set_stmt(sid, ast.Stmt{kind: .semicolon, pos: st.pos})
+		}
+		.semicolon, .mark {}
 		.import_stmt {
 			c.error('`\$import` is only allowed at the top level'@error, st.pos)
 		}

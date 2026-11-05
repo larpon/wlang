@@ -1789,16 +1789,22 @@ fn (p &Parser) c_block_stmt(start_pos w.Pos) ast.StmtId {
 			}
 		})
 	}
-	p.c_block(lib, body_tok.lexeme, start_pos)
 	return p.code_ast.make_stmt(ast.Stmt{
-		kind: .semicolon
+		kind: .c_block
 		pos:  start_pos
+		data: ast.StmtData{
+			cblock: ast.CBlockData{
+				lib:     lib
+				entries: p.c_block_entries(lib, body_tok.lexeme, start_pos)
+			}
+		}
 	})
 }
 
-// c_block "parse" each line of a `$c <lib> { ... }` body as a `facts.CFlag`.
+// c_block_entries checks the lines of `$c <lib> { ... }` body `body` and returns them as entries.
 // NOTE: the lexer already trimmed each line and dropped the empty ones.
-fn (p &Parser) c_block(lib string, body string, pos w.Pos) {
+fn (p &Parser) c_block_entries(lib string, body string, pos w.Pos) []ast.CBlockEntry {
+	entries := []ast.CBlockEntry{@allocator: p.code_ast.allocator}
 	body_len :: int(body.len)
 	start := 0
 	for start <= body_len {
@@ -1810,11 +1816,9 @@ fn (p &Parser) c_block(lib string, body string, pos w.Pos) {
 			start = end + 1
 			continue
 		}
-		// handed to facts (facts should also free it) so we use the facts allocator
-		line := body.substr(start, end, p.facts.allocator)
+		line := body.substr(start, end, p.code_ast.allocator)
 		start = end + 1
 		if line.starts_with('//') {
-			p.facts.allocator.free(line.str)
 			continue
 		}
 		if line.starts_with('\$flag') {
@@ -1837,24 +1841,30 @@ fn (p &Parser) c_block(lib string, body string, pos w.Pos) {
 				continue
 			}
 			tag :: line.substr(i + 1, sp, p.allocator)
-			text := line.substr(sp + 1, int(line.len), p.facts.allocator)
-			// `record_c_flag` copies nothing. facts own `text` (freed in `Facts.free`)
+			text :: line.substr(sp + 1, int(line.len), p.code_ast.allocator)
 			if tag == w.c_cflag_tag {
-				p.facts.record_c_flag(.cflag, lib, text, pos)
+				entries << ast.CBlockEntry{
+					kind: .cflag
+					text: text
+				}
 			} else if tag == w.c_ldflag_tag {
-				p.facts.record_c_flag(.ldflag, lib, text, pos)
+				entries << ast.CBlockEntry{
+					kind: .ldflag
+					text: text
+				}
 			} else {
 				p.record_error('(${@code.file}:${@code.line}) `\$flag` in `\$c ${lib}` must be `.c` or `.ld`, got `.${tag}`'@error,
 					pos: pos
 				)
-				p.facts.allocator.free(text.str)
 			}
 			p.allocator.free(tag.str)
-			p.facts.allocator.free(line.str)
 			continue
 		}
 		if line.starts_with('#') {
-			p.facts.record_c_flag(.line, lib, line, pos)
+			entries << ast.CBlockEntry{
+				kind: .line
+				text: line
+			}
 			continue
 		}
 		p.record_error('(${@code.file}:${@code.line}) unexpected entry in `\$c ${lib}` block: `${line}`'@error,
@@ -1863,8 +1873,8 @@ fn (p &Parser) c_block(lib string, body string, pos w.Pos) {
 				text: 'a `\$c` block accepts only `#include`/`#define`/... lines and `\$flag .c`/`\$flag .ld`'
 			}
 		)
-		p.facts.allocator.free(line.str)
 	}
+	return entries
 }
 
 // import_stmt parses the `<module path> [as <alias>]` part of `$import`.

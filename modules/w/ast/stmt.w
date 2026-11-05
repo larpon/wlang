@@ -479,11 +479,24 @@ pub struct AliasDeclData {
 	hints      w.Hints = .const // techincally an `alias` will *always* be a constant
 }
 
+pub enum CFlagKind {
+	line // a raw `#...` C prologue line
+	cflag // `$flag .c <text>`
+	ldflag // `$flag .ld <text>`
+}
+
+// CBlockEntry represents one `$c <lib> { ... }` block entry
+pub struct CBlockEntry {
+	kind CFlagKind
+	text string
+}
+
 // C backend information block: `$c <lib> { #include ...; $flag .c ...; $flag .ld ... }`
 pub struct CBlockData {
 	is_test bool // a `$test { ... }` block of a `_test.w` file, `lib` is empty
 	lib     string
-	lines   []string // e.g. ['#include <SDL.h>', '$flag .ld -lSDL3'] // TODO: a bit wild west at the moment, could be formal syntax??
+	lines   []string // (`.fmt`) e.g. ['#include <SDL.h>', '$flag .ld -lSDL3'] // TODO: a bit wild west at the moment, could be formal syntax??
+	entries []CBlockEntry // checked entries outside `.fmt`
 }
 
 // $<ident> <expr or stmt>

@@ -736,6 +736,7 @@ pub fn (a &Ast) copy_stmt_from(src &Ast, src_id StmtId) StmtId {
 		}
 		.c_block {
 			ns.data.cblock.lines = s.data.cblock.lines.clone(a.allocator)
+			ns.data.cblock.entries = s.data.cblock.entries.clone(a.allocator)
 		}
 		.assert_stmt, .expr_stmt, .return_stmt {
 			ns.data.es.expr = a.copy_expr_from(src, s.data.es.expr)

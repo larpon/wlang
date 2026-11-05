@@ -151,6 +151,7 @@ pub struct Cat {
 	check_queue           []Work // decls waiting to be checked
 	checked               #[string]bool // decl keys checked or queued
 	checked_list          []Sym // decls in the order they were queued
+	added_c_blocks        []w.Pos // source positions of the `$c` blocks in `facts.c_flags`
 	use_edges             #[string][]string // decl key -> keys of decls it uses
 	typed_globals         #[string]bool
 	typing_globals        #[string]bool
@@ -234,6 +235,7 @@ pub fn make(config CatConfig) Cat {
 		check_queue:           []Work{@allocator: allocator}
 		checked:               #[string]bool{@allocator: allocator}
 		checked_list:          []Sym{@allocator: allocator}
+		added_c_blocks:        []w.Pos{@allocator: allocator}
 		use_edges:             #[string][]string{@allocator: allocator}
 		typed_globals:         #[string]bool{@allocator: allocator}
 		typing_globals:        #[string]bool{@allocator: allocator}

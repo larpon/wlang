@@ -217,7 +217,7 @@ fn (c &Cat) expand_top(unit &Unit, scope_id string, stmts []ast.StmtId, out []as
 			}
 			.semicolon {}
 			.c_block {
-				panic('(${@code.file}:${@code.line}) unexpected `\$c` or `\$test` block. Only fmt should keep this')
+				c.add_c_block_flags(st)
 			}
 			.decl {
 				c.inline_comptime_if_fn(unit, scope_id, sid)
@@ -233,6 +233,23 @@ fn (c &Cat) expand_top(unit &Unit, scope_id string, stmts []ast.StmtId, out []as
 				out << sid
 			}
 		}
+	}
+}
+
+// add_c_block_flags adds entries of `$c <lib> { ... }` block `st` *once* to `facts.c_flags`.
+fn (c &Cat) add_c_block_flags(st ast.Stmt) {
+	if st.data.cblock.is_test {
+		panic('(${@code.file}:${@code.line}) unexpected `\$test` block. Only fmt should keep this')
+	}
+	// `$T` fn instances and `$for` iterations check copies of a block
+	for _, pos in c.added_c_blocks {
+		if pos.input_id == st.pos.input_id && pos.index == st.pos.index {
+			return
+		}
+	}
+	c.added_c_blocks << st.pos
+	for _, entry in st.data.cblock.entries {
+		c.facts.add_c_flag(entry.kind, st.data.cblock.lib, entry.text, st.pos)
 	}
 }
 
@@ -273,7 +290,7 @@ fn (c &Cat) move_decls_to_scope(a &ast.Ast, stmts []ast.StmtId, from string, to 
 					c.move_decls_to_scope(a, stmt.data.block.body, from, to)
 				}
 			}
-			.error_stmt, .assert_stmt, .print_stmt, .expr_stmt, .for_stmt, .break_stmt, .continue_stmt, .return_stmt, .semicolon, .comptime_stmt, .context_push, .defer_stmt {}
+			.error_stmt, .assert_stmt, .print_stmt, .expr_stmt, .for_stmt, .break_stmt, .continue_stmt, .return_stmt, .semicolon, .comptime_stmt, .context_push, .defer_stmt, .c_block {}
 			else {
 				panic('(${@code.file}:${@code.line}) unexpected statement kind `${stmt.kind}` in a top level `\$if`')
 			}

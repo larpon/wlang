@@ -92,6 +92,9 @@ fn (a &Ast) own_stmt_strings(st &Stmt) {
 			for i := 0; i < st.data.cblock.lines.len; i++ {
 				st.data.cblock.lines[i] = a.own_copy(st.data.cblock.lines[i])
 			}
+			for i := 0; i < st.data.cblock.entries.len; i++ {
+				st.data.cblock.entries[i].text = a.own_copy(st.data.cblock.entries[i].text)
+			}
 		}
 		.import_stmt {
 			st.data.import.path = a.own_copy(st.data.import.path)
