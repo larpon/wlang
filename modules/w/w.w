@@ -87,7 +87,7 @@ pub c_string_str_field :: 'str'
 pub c_string_len_field :: 'len'
 
 // builtin complex types (not spelled with a capital letter)
-pub c_builtin_complex_types :[7]string: [
+pub c_builtin_complex_types :[8]string: [
 	c_builtin_any_ident,
 	c_builtin_array_ident,
 	c_builtin_context_ident,
@@ -95,6 +95,7 @@ pub c_builtin_complex_types :[7]string: [
 	c_builtin_rune_ident,
 	c_builtin_string_ident,
 	c_builtin_void_ident,
+	c_thread_type_ident,
 ]
 
 // is_complex_type_ident returns `true` if `ident` is a builtin complex type.
