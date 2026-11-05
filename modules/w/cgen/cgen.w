@@ -161,6 +161,7 @@ pub struct Gen {
 	used_foreign_libs   #[string]bool // FFI libraries whose `$foreign` symbols are actually emitted
 	declared_scopes     []#[string]bool // C var names declared per open C scope
 	uses_runtime_args   bool // `wlang -o ...` binary uses `argc`/`argv` for `arguments()`
+	has_exports         bool // program has `@[export]` fns
 	owns_ctx            bool // function modify `context`
 }
 
@@ -554,6 +555,9 @@ fn (g &Gen) run() CResult {
 		}
 	}
 	g.set_ai(main_ai)
+	if g.has_exports {
+		g.emit_export_context_init()
+	}
 
 	// views of the builders (they live as long as `g`): the output is copied once, into `out`
 	globals_text := builder_view(g.globals)
@@ -877,3 +881,38 @@ $load './result.w'
 $load './spawn.w'
 $load './comptime.w'
 $load './cc.w'
+
+// emit_export_context_init emits the C fn initializing the `context` of `@[export]` fns
+fn (g &Gen) emit_export_context_init() {
+	body := g.a.body
+	end := 0
+	for end < body.len {
+		st :: g.a.stmt(body[end])
+		if st.kind == .mark && st.data.mark.mark_kind == .context_init_end {
+			break
+		}
+		end++
+	}
+	start := end
+	for start > 0 && !is_declaration_or_mark(g.a.stmt(body[start - 1]).kind) {
+		start--
+	}
+	init_b := strings.new_builder(256, g.allocator)
+	g.local_types.clear()
+	g.ref_params.clear()
+	g.indent = 1
+	for i in start..end {
+		g.gen_stmt(init_b, body[i])
+	}
+	g.indent = 0
+	g.fns.writeln('void ${c_export_context_init_fn}(${c_ty_context}* ${c_ctx_var}) {')
+	g.fns.write_bytes(init_b)
+	g.fns.writeln('}')
+}
+
+fn is_declaration_or_mark(kind ast.StmtKind) bool {
+	return match kind {
+		.decl, .struct_decl, .enum_decl, .alias_decl, .mark { true }
+		else { false }
+	}
+}

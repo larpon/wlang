@@ -1639,6 +1639,41 @@ Parameters and return values must be primitives or references.
 On the W software VM, the callback *calls back into the VM*, so make sure the C callbacks does not outlive
 the program/VM and only runs from the thread that started it (`raise` is fine, a signal from elsewhere is not).
 
+### Exporting W functions to C
+
+`@[export: 'c_name']` gives a W function or method a fixed name, here `c_name`, in the transpiled C, so C code can call it.
+This is useful for, for example, a C program linked with W code, a shared library or JavaScript calling a
+WebAssembly build:
+
+W code:
+```w
+@[export: 'add_ints']
+fn add(x int, y int) int { return x + y }
+```
+
+C code:
+```c
+int32_t sum = add_ints(1, 2);
+```
+
+In W all functions and methods take an implicit `context` as a hidden first parameter. C code has no `context` to pass,
+so `add_ints` only takes `x` and `y`. To keep support of W's `context`, each call of `add_ints`:
+
+1. make a new `context` with default values (like the `context` a program *starts* with)
+2. calls `add` with that `context`
+3. frees `context.temp_allocator` and `context.error_allocator` on function end
+
+Memory from `context.temp_allocator` is gone once the call returns. Return memory from `context.@allocator` instead.
+
+Exported methods take the receiver as the first parameter: `@[export: 'point_x'] fn (p &Point) x() int` becomes
+`int32_t point_x(w_Point* p)` in C.
+
+Exported functions or methods are never removed as unused code.
+`$T` templates, `$foreign` functions and functions returning an option or a result can currently not be exported.
+Parameters and return values must be C compatible primitives or references.
+
+W's VM ignores `@[export]`.
+
 ### `$c <lib> { ... }` blocks
 
 C compiler and linker flags, plus raw C lines (`#include`, `#define` etc.), go in a `$c` block for

@@ -48,6 +48,8 @@ c_ctx_var :: '__w_ctx' // `w_context*`
 c_ctx_in_var :: '__w_ctx_in' // "incoming"" `context`
 c_ctx_own_var :: '__w_ctx_own' // "owned" stack `w_context`
 c_callback_prefix :: '__w_cb_' // C ABI "trampoline" W fns passed to C
+c_export_attr :: 'W_EXPORT' // C attributes of `@[export]` fns
+c_export_context_init_fn :: '__w_export_context_init' // sets the `context` of `@[export]` fns
 
 // `w_res_*` option/result struct fields and `__state` values
 c_res_state :: '__state'

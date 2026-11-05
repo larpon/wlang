@@ -541,6 +541,57 @@ fn (g &Gen) emit_fn(fe ast.Expr) {
 	g.fns.writeln('\t(void)${c_ctx_var};')
 	g.fns.write_bytes(body_b)
 	g.fns.writeln('}')
+	if export_attr := f.attributes.get(w.c_attr_export) {
+		g.emit_export_wrapper(fe, g.a.expr(export_attr.value).data.lit.value)
+	}
+}
+
+// emit_export_wrapper emits C function `export_name` wrapper calling the real W function `fe` with a new `context`.
+// `context` is freed at the end of the call.
+fn (g &Gen) emit_export_wrapper(fe ast.Expr, export_name string) {
+	al := g.allocator
+	f := g.a.fn_data(fe)
+	if !g.has_exports {
+		g.has_exports = true
+		g.protos.writeln('#ifdef _WIN32')
+		g.protos.writeln('#define ${c_export_attr} __declspec(dllexport)')
+		g.protos.writeln('#else')
+		g.protos.writeln('#define ${c_export_attr} __attribute__((used, visibility("default")))')
+		g.protos.writeln('#endif')
+		g.protos.writeln('void ${c_export_context_init_fn}(${c_ty_context}* ${c_ctx_var});')
+	}
+	ret :: if f.return_tid != types.c_tid_nothing { g.c_type(f.return_tid) } else { c_ty_void }
+	params := strings.new_builder(64, al)
+	args := strings.new_builder(64, al)
+	args.write_string(c_ctx_var)
+	for i, _ in f.params {
+		if i > 0 {
+			params.write_string(', ')
+		}
+		params.write_string(g.c_decl(g.effective_param_type(f, i), '__a${i}'@(al)))
+		args.write_string(', __a${i}')
+	}
+	pstr :: if f.params.len == 0 { c_ty_void } else { params.clone(al) }
+	sig :: '${c_export_attr} ${ret} ${export_name}(${pstr})'@(al)
+	free_fn :: g.unique_fn_c_name('${w.c_mem_scope_id}.${w.c_mem_free_lazy_arena_fn}'@(al))
+	call :: '${g.unique_fn_c_name(ast.fn_scope_id(g.types_reg, f))}(${args.clone(al)})'@(al)
+	g.protos.writeln('${sig};')
+	g.fns.writeln('${sig} {')
+	g.fns.writeln('\t${c_ty_context} ${c_ctx_own_var} = {0};')
+	g.fns.writeln('\t${c_ty_context}* ${c_ctx_var} = &${c_ctx_own_var};')
+	g.fns.writeln('\t${c_export_context_init_fn}(${c_ctx_var});')
+	if ret == c_ty_void {
+		g.fns.writeln('\t${call};')
+	} else {
+		g.fns.writeln('\t${ret} __ret = ${call};')
+	}
+	for field in [2]string{w.c_temp_allocator_field, w.c_error_allocator_field} {
+		g.fns.writeln('\t${free_fn}(${c_ctx_var}, ${c_ctx_own_var}.${c_field(field, al)});')
+	}
+	if ret != c_ty_void {
+		g.fns.writeln('\treturn __ret;')
+	}
+	g.fns.writeln('}')
 }
 
 fn (g &Gen) c_callback(key string, ptr_type string) string {

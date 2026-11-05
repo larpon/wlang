@@ -388,6 +388,44 @@ fn (c &Cat) check_param_not_ref_to_array_or_map(param ast.FnParam, is_receiver b
 	}
 }
 
+// check_export_attr checks `@[export: 'name']` of fn `fn_data`.
+fn (c &Cat) check_export_attr(unit &Unit, st ast.Stmt, fn_data &ast.FnExprData, export_attr ast.Attribute) {
+	pos :: st.pos.with_len(2)
+	export_name :: c.export_name(unit.code_ast, export_attr)
+	if export_name == '' || !is_c_ident(export_name) {
+		c.error('`@[export]` needs a valid C function name, for example `@[export: \'my_fn\']`'@error, pos)
+	} else if fn_data.poly_params.len > 0 || c.has_poly_params(fn_data) {
+		c.error_details('`$T` template `${fn_data.value}` can not be exported'@error, pos, 'export a fn calling it with concrete types instead')
+	} else if fn_data.foreign_lib != '' {
+		c.error('`$foreign` fn `${fn_data.value}` can not be exported'@error, pos)
+	} else if fn_data.return_tid != 0 && c.is_option_or_result(fn_data.return_tid) {
+		c.error('fn `${fn_data.value}` returns an option or a result and can not be exported'@error, pos)
+	}
+}
+
+// export_name returns the C name of `@[export: 'name']` attribute `export_attr`, or `''`.
+fn (c &Cat) export_name(a &ast.Ast, export_attr ast.Attribute) string {
+	if export_attr.value == ast.c_nothing {
+		return ''
+	}
+	e := a.expr(export_attr.value)
+	if e.kind != .basic_lit || e.data.lit.lit_kind != .string {
+		return ''
+	}
+	return e.data.lit.value
+}
+
+fn is_c_ident(name string) bool {
+	for i in 0..name.len {
+		ch := name[i]
+		is_letter := (ch >= `a` && ch <= `z`) || (ch >= `A` && ch <= `Z`) || ch == `_`
+		if !is_letter && !(i > 0 && ch >= `0` && ch <= `9`) {
+			return false
+		}
+	}
+	return name.len > 0
+}
+
 // check_fn_signature checks signature of a top-level fn or method.
 fn (c &Cat) check_fn_signature(unit &Unit, st ast.Stmt, fn_data &ast.FnExprData) {
 	if unit.is_program && !fn_data.is_method && fn_data.value == w.c_main_fn_ident {
@@ -422,6 +460,9 @@ fn (c &Cat) check_fn_signature(unit &Unit, st ast.Stmt, fn_data &ast.FnExprData)
 				break
 			}
 		}
+	}
+	if export_attr := fn_data.attributes.get(w.c_attr_export) {
+		c.check_export_attr(unit, st, fn_data, export_attr)
 	}
 	if fn_data.attributes.has(w.c_attr_noreturn) && fn_data.return_tid != 0 && !c.is_void(fn_data.return_tid) {
 		c.error('`@[noreturn]` functions cannot have a return type'@error, st.pos.with_len(2))

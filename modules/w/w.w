@@ -187,9 +187,12 @@ pub c_attr_size :: 'size' // `@[size: <bytes>]` C size of a `@[foreign]` struct/
 pub c_attr_align :: 'align' // `@[align: <bytes>]` C alignment of a `@[foreign]` struct/union
 pub c_attr_noreturn :: 'noreturn' // `@[noreturn]` fn that never returns to its caller
 pub c_attr_inline :: 'inline' // `@[inline]` asks the C compiler to inline the fn
+pub c_attr_export :: 'export' // `@[export: 'name']` C backend fn callable from C as `name`
 
 pub c_mem_module :: 'mem' // `mem` module ident
 pub c_mem_scope_id :: '${c_global_ident}.${c_mem_module}' // scope path `mem` module
+
+pub c_mem_free_lazy_arena_fn :: '__free_lazy_arena' // needed to identify the function freeing the temp/error arena of `context` (after `main` and `@[export]` fns)
 
 // HACK: ... or hack-ish to keep track of temp/error arenas in spawned threads
 pub c_mem_thread_arena_fn :: '__thread_arena'

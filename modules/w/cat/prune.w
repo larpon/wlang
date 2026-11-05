@@ -167,20 +167,53 @@ fn (c &Cat) prepare_entry() {
 		call := c.make_call(c.make_ident(w.c_main_fn_ident, unit.scope_id, sym.tid, call_pos), []ast.ExprId{@allocator: a.allocator}, 0, call_pos)
 		c.entry_post << c.make_expr_stmt(call, call_pos)
 	}
+	has_exports :: c.use_exported_fns()
+	if has_exports && w.c_mem_module in c.unit_index_by_key {
+		mem_unit :: c.units[c.unit_index_by_key[w.c_mem_module]]
+		if w.c_mem_free_lazy_arena_fn in mem_unit.syms {
+			c.use_decl(mem_unit.syms[w.c_mem_free_lazy_arena_fn])
+		}
+	}
 	if has_main && w.c_mem_module in c.unit_index_by_key {
 		mem_unit :: c.units[c.unit_index_by_key[w.c_mem_module]]
-		if '__free_lazy_arena' in mem_unit.syms {
-			sym := mem_unit.syms['__free_lazy_arena']
+		if w.c_mem_free_lazy_arena_fn in mem_unit.syms {
+			sym := mem_unit.syms[w.c_mem_free_lazy_arena_fn]
 			c.use_decl(sym)
 			for _, field in [2]string{w.c_temp_allocator_field, w.c_error_allocator_field} {
 				ctx_type := c.type_of_builtin(w.c_builtin_context_ident)
 				ctx := c.make_expr(ast.Expr{kind: .context_expr, pos: pos}, ctx_type)
 				arg := c.make_member(ctx, field, unit.scope_id, c.allocator_type(), pos)
-				callee := c.make_member(c.make_ident(w.c_mem_module, unit.scope_id, 0, pos), '__free_lazy_arena', unit.scope_id, sym.tid, pos)
+				callee := c.make_member(c.make_ident(w.c_mem_module, unit.scope_id, 0, pos), w.c_mem_free_lazy_arena_fn, unit.scope_id, sym.tid, pos)
 				c.entry_post << c.make_expr_stmt(c.make_call(callee, c.make_args(arg), 0, pos), pos)
 			}
 		}
 	}
+}
+
+// use_exported_fns queues all `@[export]` functions and methods of *all* units for checking.
+// use_exported_fns returns `true` if more than zero exported functions was checked.
+fn (c &Cat) use_exported_fns() bool {
+	has_exports := false
+	for _, unit in c.units {
+		for _, sym in unit.syms {
+			if sym.kind == .function && c.is_exported(sym) {
+				c.use_decl(sym)
+				has_exports = true
+			}
+		}
+	}
+	for _, sym in c.methods {
+		if c.is_exported(sym) {
+			c.use_decl(sym)
+			has_exports = true
+		}
+	}
+	return has_exports
+}
+
+fn (c &Cat) is_exported(sym Sym) bool {
+	a := sym.unit.code_ast
+	return !sym.is_poly && a.fn_data(a.expr(sym.expr)).attributes.has(w.c_attr_export)
 }
 
 fn (c &Cat) finish_program() {

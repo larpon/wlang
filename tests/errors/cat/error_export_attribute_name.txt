@@ -1,0 +1,4 @@
+error_export_attribute_name.w:2:1: error: `@[export]` needs a valid C function name, for example `@[export: 'my_fn']`
+@[export: 'not a c name']
+fn add(x int, y int) int {
+~~
