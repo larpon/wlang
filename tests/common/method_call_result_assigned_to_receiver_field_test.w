@@ -11,7 +11,7 @@ fn test_assign_to_the_receiver_field() {
 	i := Inner{
 		body: [1, 2, 3]
 	}
-	old := i.body.data
+	old :: i.body.data
 	i.body = i.body.clone()
 	assert i.body.data != old
 	assert i.body == [1, 2, 3]
@@ -23,7 +23,7 @@ fn test_assign_to_a_nested_receiver_field() {
 			body: [1, 2, 3]
 		}
 	}
-	old := o.inner.body.data
+	old :: o.inner.body.data
 	o.inner.body = o.inner.body.clone()
 	assert o.inner.body.data != old
 }

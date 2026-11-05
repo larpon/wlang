@@ -27,7 +27,7 @@ fn test_heap_amp_enum() {
 	defer {
 		arena.free()
 	}
-	alloc := arena.allocator()
+	alloc :: arena.allocator()
 	a := &Color{@allocator: alloc}
 	assert *a == Color.red
 	*a = Color.green

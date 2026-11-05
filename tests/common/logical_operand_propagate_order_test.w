@@ -8,7 +8,7 @@ fn (t &Trace) step(tag string, v bool) !bool {
 }
 
 fn (t &Trace) run() !bool {
-	a := t.step('a', false)! || t.step('b', true)! && t.step('c', false)!
+	a :: t.step('a', false)! || t.step('b', true)! && t.step('c', false)!
 	b := t.step('d', true)! || t.step('e', true)!
 	if t.step('f', false)! && t.step('g', true)! {
 		return false

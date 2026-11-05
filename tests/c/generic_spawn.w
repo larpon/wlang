@@ -21,7 +21,7 @@ fn (i In.<$T>) get() $T {
 }
 
 fn test_main() {
-	v := from.<int>([1]).get()
+	v :: from.<int>([1]).get()
 
 	assert v == 1
 }

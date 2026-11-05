@@ -35,7 +35,7 @@ fn test_split() {
 	assert vals[3] == ''
 
 	s = 'awesome'
-	chars := s.split('', a)
+	chars :: s.split('', a)
 	assert chars.len == 7
 	assert chars[0] == 'a'
 	assert chars[1] == 'w'
@@ -100,13 +100,13 @@ fn test_split_nth() {
 	assert five.split_nth(',', 3, a).len == 3
 
 	six :: '1:2:3'
-	parts := six.split_nth(':', 2, a)
+	parts :: six.split_nth(':', 2, a)
 	assert parts.len == 2
 	assert parts[0] == '1'
 	assert parts[1] == '2:3'
 
 	seven :: '123'
-	chars := seven.split_nth('', 2, a)
+	chars :: seven.split_nth('', 2, a)
 	assert chars.len == 2
 	assert chars[0] == '1'
 	assert chars[1] == '23'
@@ -123,22 +123,22 @@ fn test_split_nth_values() {
 
 	line :: 'CMD=eprintln(phase=1)'
 
-	a0 := line.split_nth('=', 0, a)
+	a0 :: line.split_nth('=', 0, a)
 	assert a0.len == 3
 	assert a0[0] == 'CMD'
 	assert a0[1] == 'eprintln(phase'
 	assert a0[2] == '1)'
 
-	a1 := line.split_nth('=', 1, a)
+	a1 :: line.split_nth('=', 1, a)
 	assert a1.len == 1
 	assert a1[0] == 'CMD=eprintln(phase=1)'
 
-	a2 := line.split_nth('=', 2, a)
+	a2 :: line.split_nth('=', 2, a)
 	assert a2.len == 2
 	assert a2[0] == 'CMD'
 	assert a2[1] == 'eprintln(phase=1)'
 
-	a3 := line.split_nth('=', 3, a)
+	a3 :: line.split_nth('=', 3, a)
 	assert a3.len == 3
 	assert a3[0] == 'CMD'
 	assert a3[1] == 'eprintln(phase'
@@ -152,7 +152,7 @@ fn test_split_lines() {
 		arena.free()
 	}
 
-	lines := 'a\nbb\n'.split('\n', a)
+	lines :: 'a\nbb\n'.split('\n', a)
 	assert lines.len == 3
 	assert lines[0] == 'a'
 	assert lines[1] == 'bb'

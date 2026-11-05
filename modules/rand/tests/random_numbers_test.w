@@ -12,7 +12,7 @@ fn sort(a []$T) {
 		sift_down(a, i, n)
 	}
 	for end := n - 1; end > 0; end-- {
-		tmp := a[0]
+		tmp :: a[0]
 		a[0] = a[end]
 		a[end] = tmp
 		sift_down(a, 0, end)
@@ -30,7 +30,7 @@ fn sift_down(a []$T, start int, end int) {
 			child++
 		}
 		if a[root] < a[child] {
-			tmp := a[root]
+			tmp :: a[root]
 			a[root] = a[child]
 			a[child] = tmp
 			root = child
@@ -51,8 +51,8 @@ fn get_n_random_ints(seed_data []u32, n int) []int {
 
 fn test_rand_reproducibility() {
 	for seed in seeds {
-		array1 := get_n_random_ints(seed, 1000)
-		array2 := get_n_random_ints(seed, 1000)
+		array1 :: get_n_random_ints(seed, 1000)
+		array2 :: get_n_random_ints(seed, 1000)
 		assert array1.len == array2.len
 		assert array1 == array2
 	}
@@ -61,7 +61,7 @@ fn test_rand_reproducibility() {
 fn test_rand_u32n() {
 	max := u32(16384)
 	for _ in 0..rnd_count {
-		value := rand.u32n(max) or { panic("Couldn't obtain u32") }
+		value :: rand.u32n(max) or { panic("Couldn't obtain u32") }
 		assert value >= 0
 		assert value < max
 	}
@@ -70,7 +70,7 @@ fn test_rand_u32n() {
 fn test_rand_u64n() {
 	max := u64(379091181005)
 	for _ in 0..rnd_count {
-		value := rand.u64n(max) or { panic("Couldn't obtain u64") }
+		value :: rand.u64n(max) or { panic("Couldn't obtain u64") }
 		assert value >= 0
 		assert value < max
 	}
@@ -80,7 +80,7 @@ fn test_rand_u32_in_range() {
 	max := u32(484468466)
 	min := u32(316846)
 	for _ in 0..rnd_count {
-		value := rand.u32_in_range(min, max) or { panic("Couldn't obtain u32 in range") }
+		value :: rand.u32_in_range(min, max) or { panic("Couldn't obtain u32 in range") }
 		assert value >= min
 		assert value < max
 	}
@@ -90,7 +90,7 @@ fn test_rand_u64_in_range() {
 	max := u64(216468454685163)
 	min := u64(6848646868)
 	for _ in 0..rnd_count {
-		value := rand.u64_in_range(min, max) or { panic("Couldn't obtain u64 in range") }
+		value :: rand.u64_in_range(min, max) or { panic("Couldn't obtain u64 in range") }
 		assert value >= min
 		assert value < max
 	}
@@ -99,7 +99,7 @@ fn test_rand_u64_in_range() {
 fn test_rand_intn() {
 	max := 2525642
 	for _ in 0..rnd_count {
-		value := rand.intn(max) or { panic("Couldn't obtain int") }
+		value :: rand.intn(max) or { panic("Couldn't obtain int") }
 		assert value >= 0
 		assert value < max
 	}
@@ -108,7 +108,7 @@ fn test_rand_intn() {
 fn test_rand_i32n() {
 	max := i32(2525642)
 	for _ in 0..rnd_count {
-		value := rand.i32n(max) or { panic("Couldn't obtain i32") }
+		value :: rand.i32n(max) or { panic("Couldn't obtain i32") }
 		assert value >= 0
 		assert value < max
 	}
@@ -117,7 +117,7 @@ fn test_rand_i32n() {
 fn test_rand_i64n() {
 	max := i64(3246727724653636)
 	for _ in 0..rnd_count {
-		value := rand.i64n(max) or { panic("Couldn't obtain i64") }
+		value :: rand.i64n(max) or { panic("Couldn't obtain i64") }
 		assert value >= 0
 		assert value < max
 	}
@@ -127,7 +127,7 @@ fn test_rand_int_in_range() {
 	min := -4252
 	max := 23054962
 	for _ in 0..rnd_count {
-		value := rand.int_in_range(min, max) or { panic("Couldn't obtain int in range") }
+		value :: rand.int_in_range(min, max) or { panic("Couldn't obtain int in range") }
 		assert value >= min
 		assert value < max
 	}
@@ -137,7 +137,7 @@ fn test_rand_i32_in_range() {
 	min := i32(-4252)
 	max := i32(23054962)
 	for _ in 0..rnd_count {
-		value := rand.i32_in_range(min, max) or { panic("Couldn't obtain i32 in range") }
+		value :: rand.i32_in_range(min, max) or { panic("Couldn't obtain i32 in range") }
 		assert value >= min
 		assert value < max
 	}
@@ -147,17 +147,17 @@ fn test_rand_i64_in_range() {
 	min := i64(-24095)
 	max := i64(324058)
 	for _ in 0..rnd_count {
-		value := rand.i64_in_range(min, max) or { panic("Couldn't obtain i64 in range") }
+		value :: rand.i64_in_range(min, max) or { panic("Couldn't obtain i64 in range") }
 		assert value >= min
 		assert value < max
 	}
 }
 
 fn test_rand_int31() {
-	max_u31 := int(0x7FFFFFFF)
+	max_u31 :: int(0x7FFFFFFF)
 	sign_mask := int(u32(0x80000000))
 	for _ in 0..rnd_count {
-		value := rand.int31()
+		value :: rand.int31()
 		assert value >= 0
 		assert value <= max_u31
 		// This statement ensures that the sign bit is zero
@@ -166,10 +166,10 @@ fn test_rand_int31() {
 }
 
 fn test_rand_int63() {
-	max_u63 := i64(0x7FFFFFFFFFFFFFFF)
+	max_u63 :: i64(0x7FFFFFFFFFFFFFFF)
 	sign_mask := i64(u64(0x8000000000000000))
 	for _ in 0..rnd_count {
-		value := rand.int63()
+		value :: rand.int63()
 		assert value >= 0
 		assert value <= max_u63
 		assert (value & sign_mask) == 0
@@ -178,7 +178,7 @@ fn test_rand_int63() {
 
 fn test_rand_f32() {
 	for _ in 0..rnd_count {
-		value := rand.f32()
+		value :: rand.f32()
 		assert value >= 0.0
 		assert value < 1.0
 	}
@@ -186,7 +186,7 @@ fn test_rand_f32() {
 
 fn test_rand_f64() {
 	for _ in 0..rnd_count {
-		value := rand.f64()
+		value :: rand.f64()
 		assert value >= 0.0
 		assert value < 1.0
 	}
@@ -195,7 +195,7 @@ fn test_rand_f64() {
 fn test_rand_f32n() {
 	max := f32(357.0)
 	for _ in 0..rnd_count {
-		value := rand.f32n(max) or { panic("Couldn't obtain f32") }
+		value :: rand.f32n(max) or { panic("Couldn't obtain f32") }
 		assert value >= 0.0
 		assert value < max
 	}
@@ -204,7 +204,7 @@ fn test_rand_f32n() {
 fn test_rand_f64n() {
 	max := f64(1.52e6)
 	for _ in 0..rnd_count {
-		value := rand.f64n(max) or { panic("Couldn't obtain f64") }
+		value :: rand.f64n(max) or { panic("Couldn't obtain f64") }
 		assert value >= 0.0
 		assert value < max
 	}
@@ -214,7 +214,7 @@ fn test_rand_f32_in_range() {
 	min := f32(-24.0)
 	max := f32(125.0)
 	for _ in 0..rnd_count {
-		value := rand.f32_in_range(min, max) or { panic("Couldn't obtain f32 in range") }
+		value :: rand.f32_in_range(min, max) or { panic("Couldn't obtain f32 in range") }
 		assert value >= min
 		assert value < max
 	}
@@ -224,7 +224,7 @@ fn test_rand_f64_in_range() {
 	min := f64(-548.7)
 	max := f64(5015.2)
 	for _ in 0..rnd_count {
-		value := rand.f64_in_range(min, max) or { panic("Couldn't obtain f64 in range") }
+		value :: rand.f64_in_range(min, max) or { panic("Couldn't obtain f64 in range") }
 		assert value >= min
 		assert value < max
 	}
@@ -233,7 +233,7 @@ fn test_rand_f64_in_range() {
 fn test_rand_u8() {
 	all := []u8{}
 	for _ in 0..256 {
-		x := rand.u8()
+		x :: rand.u8()
 		assert x >= 0
 		assert x <= 255
 		all << x
@@ -271,7 +271,7 @@ fn test_rand_u16() {
 string_count :: 25
 
 fn test_rand_string_from_set() {
-	sets := [
+	sets :: [
 		'0123456789',
 		'qwertyuiop',
 		'abcdefghijklmnopqrstuvwxyz',
@@ -279,10 +279,10 @@ fn test_rand_string_from_set() {
 	for charset in sets {
 		for _ in 0..string_count {
 			len := rand.intn(rnd_count) or { panic("Couldn't obtain int") }
-			str := rand.string_from_set(charset, len)
+			str :: rand.string_from_set(charset, len)
 			assert str.len == len
 			for character in str {
-				position := charset.index(character.ascii_str()) or { -1 }
+				position :: charset.index(character.ascii_str()) or { -1 }
 				assert position > -1
 			}
 		}
@@ -291,7 +291,7 @@ fn test_rand_string_from_set() {
 
 fn test_rand_fill_buffer_from_set() {
 	rand.seed([u32(0), 1])
-	outputs := [
+	outputs :: [
 		[u8(50), 53, 57, 49, 53, 49, 56, 52, 57, 57],
 		[u8(55), 51, 52, 52, 50, 49, 53, 56, 52, 57],
 		[u8(56), 53, 52, 48, 52, 48, 57, 49, 50, 53],
@@ -314,7 +314,7 @@ fn test_rand_fill_buffer_from_set() {
 
 fn test_rand_string() {
 	rand.seed([u32(0), 1])
-	outputs := [
+	outputs :: [
 		'KNffDjUSbjLVyqkNLuklqtsEq',
 		'yHxahszRjWILjfqmLoTsIPCaS',
 		'JuuHjDLeuEjPMxhRzRUdOnegw',
@@ -335,7 +335,7 @@ fn test_rand_string() {
 
 fn test_rand_hex() {
 	rand.seed([u32(0), 1])
-	outputs := [
+	outputs :: [
 		'035d15ec991bc42f502bcba28',
 		'49383ad7d8a51d44929ae9c04',
 		'30cdddd88e1963fb9367858e6',
@@ -358,7 +358,7 @@ fn test_rand_hex() {
 
 fn test_rand_ascii() {
 	rand.seed([u32(0), 1])
-	outputs := [
+	outputs :: [
 		r'Yj6x`haolJh8UwGP.gq,Uj+\I',
 		r'5F@!@WF@tAulVN5-FqF;u"Y-9',
 		r'vo1xB>.MIu2lGj~f&$a4wNYeC',
@@ -376,7 +376,7 @@ fn test_rand_ascii() {
 
 // NOTE: W has no interfaces, `rng` is the generator itself
 fn ensure_same_output(rng &$T) {
-	trng := $typeof(T).name
+	trng :: $typeof(T).name
 	println('> ensure a ${trng} instance works as a global generator, and produces the same output as a local one...')
 	for _ in 0..100 {
 		assert rand.i8() == rng.i8()
@@ -454,7 +454,7 @@ fn test_shuffle() {
 		}
 	}
 	for a in arrays {
-		o := a.clone()
+		o :: a.clone()
 		for _ in 0..100 {
 			rand.shuffle(a) or { panic('shuffle failed') }
 			assert a != o
@@ -503,10 +503,10 @@ fn test_shuffle_clone() {
 }
 
 fn test_choose() ! {
-	lengths := [1, 3, 4, 5, 6, 7]
+	lengths :: [1, 3, 4, 5, 6, 7]
 	a := ['one', 'two', 'three', 'four', 'five', 'six', 'seven']
 	for length in lengths {
-		b := rand.choose(a, length)!
+		b :: rand.choose(a, length)!
 		assert b.len == length
 		for element in b {
 			assert element in a
@@ -525,7 +525,7 @@ fn test_choose() ! {
 fn test_sample() {
 	k := 20
 	a := ['heads', 'tails']
-	b := rand.sample(a, k)
+	b :: rand.sample(a, k)
 	assert b.len == k
 	for element in b {
 		assert element in a
@@ -535,7 +535,7 @@ fn test_sample() {
 fn test_element1() ! {
 	a := ['one', 'two', 'four', 'five', 'six', 'seven']
 	for _ in 0..30 {
-		e := rand.element(a)!
+		e :: rand.element(a)!
 		assert e in a
 		assert 'three' != e
 	}
@@ -543,7 +543,7 @@ fn test_element1() ! {
 
 fn test_element2() ! {
 	for _ in 0..30 {
-		e := rand.element([1, 2, 5, 6, 7, 8])!
+		e :: rand.element([1, 2, 5, 6, 7, 8])!
 		assert e in [1, 2, 5, 6, 7, 8]
 		assert 3 != e
 		assert 4 != e

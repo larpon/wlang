@@ -1,5 +1,5 @@
 pub fn probe(v $T) string {
-	ti := $typeof(T)
+	ti :: $typeof(T)
 	return ti.name
 }
 
@@ -12,7 +12,7 @@ $modify {
 	}
 	return true
 } {
-	bt := $typeof(T)
+	bt :: $typeof(T)
 	return bt.name
 }
 

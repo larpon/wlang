@@ -19,12 +19,12 @@ fn (c &CallCounter) lists() #[string][]int {
 
 fn test_array_index_or_calls_left_once() {
 	c := &CallCounter{}
-	i := 1
+	i :: 1
 	assert (c.numbers()[i] or { 0 }) == 2
 	assert c.calls == 1
 	assert (c.numbers()[i + 5] or { -1 }) == -1
 	assert c.calls == 2
-	x := c.numbers()[i] or {
+	x :: c.numbers()[i] or {
 		println('missing')
 		0
 	}

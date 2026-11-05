@@ -162,7 +162,7 @@ fn sinf_approx(x f32) f32 {
 	for v < -pi {
 		v = v + twopi
 	}
-	x2 := v * v
+	x2 :: v * v
 	return v * (1.0 - x2 * (0.16666667 - x2 * (0.00833333 - x2 * 0.00019841)))
 }
 
@@ -246,17 +246,17 @@ fn count_logo_cells() int {
 }
 
 fn fill_logo(pts []P3) {
-	cells := count_logo_cells()
+	cells :: count_logo_cells()
 	for i := 0; i < points; i++ {
-		want := i % cells
+		want :: i % cells
 		seen := 0
 		for r := 0; r < logo_rows; r++ {
 			row := logo_bitmap[r]
 			for c := 0; c < logo_cols; c++ {
 				if row.at(c) == 88 {
 					if seen == want {
-						jx := fsigned() * 0.45
-						jy := fsigned() * 0.45
+						jx :: fsigned() * 0.45
+						jy :: fsigned() * 0.45
 						pts << P3{
 							x: (f32(c) + jx - 5.0) * 0.185
 							y: (f32(r) + jy - 3.5) * 0.21
@@ -274,7 +274,7 @@ fn fill_sphere(pts []P3) {
 	for i := 0; i < points; i++ {
 		lat := (f32(i) + 0.5) / f32(points) * pi
 		lon := f32(i) * 2.39996
-		r := sinf_approx(lat)
+		r :: sinf_approx(lat)
 		pts << P3{
 			x: r * cosf_approx(lon) * 0.85
 			y: cosf_approx(lat) * 0.85
@@ -287,7 +287,7 @@ fn fill_torus(pts []P3) {
 	for i := 0; i < points; i++ {
 		u := f32(i) * twopi * 10.0 / f32(points)
 		v := f32(i) * 2.39996
-		ring := 0.62 + 0.3 * cosf_approx(v)
+		ring :: 0.62 + 0.3 * cosf_approx(v)
 		pts << P3{
 			x: ring * cosf_approx(u)
 			y: 0.3 * sinf_approx(v)
@@ -298,7 +298,7 @@ fn fill_torus(pts []P3) {
 
 fn fill_helix(pts []P3) {
 	for i := 0; i < points; i++ {
-		t := f32(i) / f32(points)
+		t :: f32(i) / f32(points)
 		ang := t * 3.0 * twopi
 		if i % 2 == 1 {
 			ang = ang + pi
@@ -334,36 +334,36 @@ fn lerp(a f32, b f32, m f32) f32 {
 fn draw_cloud(ren &SDL_Renderer, all_pts []P3, from int, to int, m f32, t f32, pulse f32) {
 	ay := t * 0.8
 	ax := sinf_approx(t * 0.31) * 0.5
-	sy := sinf_approx(ay)
-	cy := cosf_approx(ay)
-	sx := sinf_approx(ax)
-	cx := cosf_approx(ax)
-	scale := cloud_scale * (1.0 + pulse * 0.05)
+	sy :: sinf_approx(ay)
+	cy :: cosf_approx(ay)
+	sx :: sinf_approx(ax)
+	cx :: cosf_approx(ax)
+	scale :: cloud_scale * (1.0 + pulse * 0.05)
 
-	cr := f32(lerp(f32(shape_r[from]), f32(shape_r[to]), m))
-	cg := f32(lerp(f32(shape_g[from]), f32(shape_g[to]), m))
-	cb := f32(lerp(f32(shape_b[from]), f32(shape_b[to]), m))
+	cr :: f32(lerp(f32(shape_r[from]), f32(shape_r[to]), m))
+	cg :: f32(lerp(f32(shape_g[from]), f32(shape_g[to]), m))
+	cb :: f32(lerp(f32(shape_b[from]), f32(shape_b[to]), m))
 
-	fo := from * points
-	to_o := to * points
+	fo :: from * points
+	to_o :: to * points
 	for i := 0; i < points; i++ {
-		px := lerp(all_pts[fo + i].x, all_pts[to_o + i].x, m)
-		py := lerp(all_pts[fo + i].y, all_pts[to_o + i].y, m)
-		pz := lerp(all_pts[fo + i].z, all_pts[to_o + i].z, m)
+		px :: lerp(all_pts[fo + i].x, all_pts[to_o + i].x, m)
+		py :: lerp(all_pts[fo + i].y, all_pts[to_o + i].y, m)
+		pz :: lerp(all_pts[fo + i].z, all_pts[to_o + i].z, m)
 
 		// Rotate around Y, then X
-		rx := px * cy + pz * sy
+		rx :: px * cy + pz * sy
 		rz := pz * cy - px * sy
-		ry := py * cx - rz * sx
+		ry :: py * cx - rz * sx
 		rz = rz * cx + py * sx
 
 		zs := rz * scale
-		persp := fov / (fov + zs)
-		screen_x := center_x + rx * scale * persp
-		screen_y := center_y + ry * scale * persp
+		persp :: fov / (fov + zs)
+		screen_x :: center_x + rx * scale * persp
+		screen_y :: center_y + ry * scale * persp
 
-		depth := (1.0 - zs / cloud_scale) * 0.5 // 0 far .. 1 near
-		size := 1.5 + depth * 2.6 + pulse * 0.7
+		depth :: (1.0 - zs / cloud_scale) * 0.5 // 0 far .. 1 near
+		size :: 1.5 + depth * 2.6 + pulse * 0.7
 		bright := 0.45 + depth * 0.55
 		draw_r := u8_clamp(int(cr * bright))
 		draw_g := u8_clamp(int(cg * bright))
@@ -430,9 +430,9 @@ copper_b :: [copper_bars]int{60, 255, 255}
 
 fn draw_copper_bars(ren &SDL_Renderer, t f32, pulse f32) {
 	for k := 0; k < copper_bars; k++ {
-		fk := f32(k)
-		bar_y := 300.0 + sinf_approx(t * (0.9 + fk * 0.23) + fk * 2.1) * 225.0
-		glow := 0.55 + pulse * 0.45
+		fk :: f32(k)
+		bar_y :: 300.0 + sinf_approx(t * (0.9 + fk * 0.23) + fk * 2.1) * 225.0
+		glow :: 0.55 + pulse * 0.45
 		for s := 0; s < copper_slices; s++ {
 			// Triangle intensity profile: bright core, dark edges
 			d := iabs(s * 2 - (copper_slices - 1))
@@ -458,20 +458,20 @@ scroll_char_w :: f32(9)
 
 fn draw_scroller(ren &SDL_Renderer, char_buf &u8, scroll_t f32, t f32) f32 {
 	SDL_SetRenderScale(ren, 2.0, 2.0)
-	head_x := 410.0 - scroll_t * scroll_speed
-	total_w := f32(scroll_text.len) * scroll_char_w
+	head_x :: 410.0 - scroll_t * scroll_speed
+	total_w :: f32(scroll_text.len) * scroll_char_w
 	for i := 0; i < int(scroll_text.len); i++ {
 		char_x := head_x + f32(i) * scroll_char_w
 		if char_x < -10.0 || char_x > 405.0 {
 			continue
 		}
-		b := scroll_text.at(i)
+		b :: scroll_text.at(i)
 		if b == 32 { // space
 			continue
 		}
 		char_y := scroll_y + sinf_approx(t * 2.1 + char_x * 0.05) * 9.0
 		char_buf[0] = b
-		one := string{
+		one :: string{
 			str: char_buf
 			len: 1
 		}
@@ -554,7 +554,7 @@ fn (voices []Voice) pick() int {
 }
 
 fn (voices []Voice) play(waveform int, freq f32, slide f32, amp f32, decay f32, life f32, pw f32) {
-	i := voices.pick()
+	i :: voices.pick()
 	voices[i].active = true
 	voices[i].waveform = waveform
 	voices[i].freq = freq
@@ -567,11 +567,11 @@ fn (voices []Voice) play(waveform int, freq f32, slide f32, amp f32, decay f32, 
 }
 
 fn mix_block(mix_buf []f32, voices []Voice, off int, cnt int) {
-	end := off + cnt
+	end :: off + cnt
 	for i := off; i < end; i++ {
 		mix_buf[i] = 0.0
 	}
-	inv_sr := f32(1.0) / f32(sample_rate)
+	inv_sr :: f32(1.0) / f32(sample_rate)
 
 	for v := 0; v < voices.len; v++ {
 		if !voices[v].active {
@@ -579,12 +579,12 @@ fn mix_block(mix_buf []f32, voices []Voice, off int, cnt int) {
 		}
 		phase := voices[v].phase
 		freq := voices[v].freq
-		slide_step := voices[v].freq_slide * inv_sr
+		slide_step :: voices[v].freq_slide * inv_sr
 		amp := voices[v].amp
-		decay_step := voices[v].decay * inv_sr
+		decay_step :: voices[v].decay * inv_sr
 		life := voices[v].life
-		pw := voices[v].pulse_w
-		wf := voices[v].waveform
+		pw :: voices[v].pulse_w
+		wf :: voices[v].waveform
 
 		for i := off; i < end; i++ {
 			phase = phase + freq * inv_sr
@@ -662,7 +662,7 @@ fn audio_tick(stream &SDL_AudioStream, buf &void, mix_buf []f32, voices []Voice,
 			song.next_sample = song.next_sample + eighth_samples
 		}
 		chunk := n - off
-		until_next := song.next_sample - song.sample_pos
+		until_next :: song.next_sample - song.sample_pos
 		if chunk > until_next {
 			chunk = until_next
 		}
@@ -679,8 +679,8 @@ fn audio_tick(stream &SDL_AudioStream, buf &void, mix_buf []f32, voices []Voice,
 		if m < -1.0 {
 			m = -1.0
 		}
-		si := int(m * 32000.0)
-		bits := si & 0xFFFF
+		si :: int(m * 32000.0)
+		bits :: si & 0xFFFF
 		buf[i * 2] = bits & 0xFF
 		buf[i * 2 + 1] = (bits >> 8) & 0xFF
 	}
@@ -718,8 +718,8 @@ lead_tones :: [16]f32{
 arp_pattern :: [8]int{0, 1, 2, 3, 2, 3, 1, 2}
 
 fn trigger_step(voices []Voice, step int) {
-	bar := (step / 8) % 4
-	eighth := step % 8
+	bar :: (step / 8) % 4
+	eighth :: step % 8
 
 	voices.play(wave_pulse, bass_roots[bar], 0.0, 0.5, 9.0, eighth_sec * 0.9, 0.125)
 
@@ -793,7 +793,7 @@ fn main() {
 
 	info := 'POINTS: ${points}   BPM: ${bpm}   -- BOTH APPROVED BY THE COMPILER AT COMPILE TIME'
 
-	keys := SDL_GetKeyboardState(nil)
+	keys :: SDL_GetKeyboardState(nil)
 	should_quit := false
 	prev_space := false
 
@@ -823,7 +823,7 @@ fn main() {
 	last_tick := start_ticks
 
 	for {
-		now := SDL_GetTicks()
+		now :: SDL_GetTicks()
 		$if @d.auto_quit {
 			if f32(now - start_ticks) >= f32(@d.auto_quit) * 1000.0 {
 				break
@@ -850,8 +850,8 @@ fn main() {
 			break
 		}
 
-		space_now := keys[key_space] > 0
-		space_pressed := space_now && !prev_space
+		space_now :: keys[key_space] > 0
+		space_pressed :: space_now && !prev_space
 		prev_space = space_now
 
 		scene_t := t - scene_t0

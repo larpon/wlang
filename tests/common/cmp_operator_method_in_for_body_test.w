@@ -23,16 +23,16 @@ fn (x Num) split() Pair {
 }
 
 fn test_operator_method_in_for_body() {
-	nums := [
+	nums :: [
 		Num{v: 4},
 		Num{v: 7},
 	]
-	halves := [
+	halves :: [
 		Num{v: 2},
 		Num{v: 3},
 	]
 	for i, a in nums {
-		q := a.split().a
+		q :: a.split().a
 		assert q == halves[i]
 		assert !(q != halves[i])
 	}

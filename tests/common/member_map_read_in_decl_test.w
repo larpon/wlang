@@ -4,7 +4,7 @@ struct Gg {
 }
 
 fn (g &Gg) get(id int) string {
-	arm := g.arm_names[id]
+	arm :: g.arm_names[id]
 	if arm == '' {
 		return 'empty'
 	}
@@ -12,12 +12,12 @@ fn (g &Gg) get(id int) string {
 }
 
 fn (g &Gg) get_or(id int) string {
-	arm := g.arm_names[id] or { 'fallback' }
+	arm :: g.arm_names[id] or { 'fallback' }
 	return arm
 }
 
 fn (g &Gg) deep(a string, b string) int {
-	v := g.nested[a][b]
+	v :: g.nested[a][b]
 	return v
 }
 
@@ -56,6 +56,6 @@ fn test_member_map_read_in_decl() {
 
 	m := #[int]string{}
 	m[1] = 'one'
-	one := m[1]
+	one :: m[1]
 	assert one == 'one'
 }

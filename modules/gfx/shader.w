@@ -283,7 +283,7 @@ fn (c &ShaderCompiler) parse_term() int {
 
 // parse_factor parses a primary with an optional trailing `.swizzle`.
 fn (c &ShaderCompiler) parse_factor() int {
-	reg := c.parse_primary()
+	reg :: c.parse_primary()
 	if c.err != '' {
 		return -1
 	}

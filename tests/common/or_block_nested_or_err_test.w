@@ -11,7 +11,7 @@ fn cleanup() ! {
 }
 
 fn outer_return_err() !int {
-	v := fail('outer error') or {
+	v :: fail('outer error') or {
 		cleanup() or {}
 		return err
 	}
@@ -19,14 +19,14 @@ fn outer_return_err() !int {
 }
 
 fn test_or_block_nested_or_err() {
-	r := outer_return_err() or {
+	r :: outer_return_err() or {
 		assert err.msg() == 'outer error'
 		-1
 	}
 	assert r == -1
 
 	// `err` read between and after nested `or { }` block should be the *outer* error...
-	x := fail('outer error') or {
+	x :: fail('outer error') or {
 		fail('inner error') or {
 			assert err.msg() == 'inner error'
 			0
@@ -39,8 +39,8 @@ fn test_or_block_nested_or_err() {
 	assert x == 1
 
 	// succeeded nested call does not mess with outer `err` either...
-	z := fail('first') or {
-		n := ok_int() or { -5 }
+	z :: fail('first') or {
+		n :: ok_int() or { -5 }
 		assert n == 7
 		assert err.msg() == 'first'
 		3

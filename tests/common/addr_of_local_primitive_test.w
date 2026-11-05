@@ -14,15 +14,15 @@ fn test_addr_of_local_primitive() {
 
 	assert use(p) == 99
 
-	a := [p]
+	a :: [p]
 	b = 7
-	q := a[0]
+	q :: a[0]
 	assert *q == 7
 
 	x := 10
 	y := 20
-	px := &x
-	py := &y
+	px :: &x
+	py :: &y
 	x = 11
 	y = 22
 	assert *px == 11
@@ -39,7 +39,7 @@ fn test_addr_of_local_primitive() {
 
 	k := 3
 	k1 := &k
-	k2 := &k
+	k2 :: &k
 	k = 8
 	assert *k1 == 8
 	assert *k2 == 8

@@ -11,7 +11,7 @@ fn double(v $T) $T {
 
 fn comp() int {
 	x := pick(3, 7)
-	y := double(x)
+	y :: double(x)
 	z := pick.<i64>(i64(2), i64(5))
 	return y + int(z)
 }

@@ -9,6 +9,6 @@ fn wrap() !int {
 }
 
 fn main() {
-	n := wrap() or { 0 }
+	n :: wrap() or { 0 }
 	assert n == 1
 }

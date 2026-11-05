@@ -90,7 +90,7 @@ fn main() {
 
 	// `.reset()` simply resets the arena memory so it can be reused. This would typically be done at the end
 	// of a game main loop or server loop
-	used := arena.offset
+	used :: arena.offset
 	arena.reset()
 	assert arena.offset == 0
 	assert used > 0
@@ -123,23 +123,23 @@ fn main() {
 
 	// A marker after a string literal *without* `${...}` will clone the literal via the allocator.
 	// Resulting in the string literal living in read-only program memory, and the clone is a writable copy.
-	literal := 'hello'
-	copy := 'hello'@temp
+	literal :: 'hello'
+	copy :: 'hello'@temp
 	assert copy == literal // same content ...
 	assert copy.str != literal.str // ... in different memory
 	first := &u8(copy.str)
 	*first = `j` // the copy can be changed, the literal stays as it is
 	println('${literal} became ${copy}'@temp)
-	message := 'something failed'@error // `@error` clones it into `context.error_allocator` the same way
+	message :: 'something failed'@error // `@error` clones it into `context.error_allocator` the same way
 	assert message.str != 'something failed'.str
 
 	// `@(<allocator>)` can be used to set a custom allocator explicitly.
 	// * `@temp` is short for `@(context.temp_allocator`
 	// * `@error` is short for `@(context.error_allocator)`
 	// * `@(my_allocator) is a custom provided allocator and strings must also be freed by that allocator
-	origin := Point{x: 0, y: 0}
-	greeting := 'point ${origin.x},${origin.y} greets you'@(alloc)
-	cloned := 'a clone'@(alloc) // works for literals too, it is cloned via `alloc`
+	origin :: Point{x: 0, y: 0}
+	greeting :: 'point ${origin.x},${origin.y} greets you'@(alloc)
+	cloned :: 'a clone'@(alloc) // works for literals too, it is cloned via `alloc`
 	println('${greeting} with ${cloned}'@temp)
 	alloc.free(greeting.str)
 	alloc.free(cloned.str)

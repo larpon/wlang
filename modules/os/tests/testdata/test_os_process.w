@@ -41,7 +41,7 @@ fn (ctx &Context) println(s string) {
 }
 
 fn do_timeout(c &Context) {
-	ctx := c
+	ctx :: c
 	time.sleep(i64(ctx.timeout_ms) * time.millisecond)
 	exit(ctx.exitcode)
 }
@@ -67,7 +67,7 @@ fn option(args []string, param string, def string) string {
 fn main() {
 	// NOTE: V's `unbuffer_stdout()` is not needed, W's `println` and `eprintln` are not buffered
 	ctx := Context{}
-	all_args := arguments()
+	all_args :: arguments()
 	args := []string{}
 	for i := 1; i < all_args.len; i++ {
 		args << all_args[i]
@@ -100,7 +100,7 @@ fn main() {
 		ctx.println('WORK_DIR=${os.getwd()}')
 	}
 	if ctx.show_env {
-		all := os.environ()
+		all :: os.environ()
 		for k, v in all {
 			ctx.println('${k}=${v}'@temp)
 		}

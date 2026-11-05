@@ -29,7 +29,7 @@ fn failing_with_changed_text() !int {
 
 fn test_return_error_runs_defer_after_the_message() {
 	order.clear()
-	got := failing() or {
+	got :: failing() or {
 		assert err.message == 'e0'
 		-1
 	}
@@ -40,7 +40,7 @@ fn test_return_error_runs_defer_after_the_message() {
 }
 
 fn test_return_error_keeps_code() {
-	got := failing_with_code() or {
+	got :: failing_with_code() or {
 		assert err.code == 5
 		assert err.message == 'code'
 		-1
@@ -49,7 +49,7 @@ fn test_return_error_keeps_code() {
 }
 
 fn test_return_error_message_before_defer() {
-	got := failing_with_changed_text() or {
+	got :: failing_with_changed_text() or {
 		assert err.message == 'n=1'
 		-1
 	}

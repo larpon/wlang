@@ -46,7 +46,7 @@ pub fn (s &Solver) add_once(id string, dependencies []string) {
 		s.graph[id.clone(s.allocator)] = []string{@allocator: s.allocator}
 	}
 	for _, dependency in dependencies {
-		cur := s.graph[id]
+		cur :: s.graph[id]
 		if dependency !in cur {
 			s.graph[id] << dependency.clone(s.allocator)
 		}
@@ -115,7 +115,7 @@ pub fn (s &Solver) resolve(config ResolveConfig) ![]string {
 }
 
 fn (s &Solver) visit_node(node string, allow_cyclic bool) ! {
-	st := s.state[node]
+	st :: s.state[node]
 	if st == u8(2) {
 		return
 	} else if st == u8(1) {
@@ -126,7 +126,7 @@ fn (s &Solver) visit_node(node string, allow_cyclic bool) ! {
 	}
 	s.state[node] = u8(1)
 
-	deps := s.graph[node]
+	deps :: s.graph[node]
 	for _, dep in deps {
 		s.visit_node(dep, allow_cyclic)!
 	}

@@ -33,14 +33,14 @@ fn test_map_iteration() {
 	}
 	assert sum2 == 4
 
-	e := #[int]int{}
+	e :: #[int]int{}
 	z := 0
 	for _, _ in e {
 		z++
 	}
 	assert z == 0
 
-	sm := #{'a': 'x', 'b': 'y'}
+	sm :: #{'a': 'x', 'b': 'y'}
 	keys := ''
 	vals := ''
 	for k, v in sm {

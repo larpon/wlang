@@ -139,11 +139,11 @@ pub fn (k Kind) is_arith_operator() bool {
 
 // lookup_ident_kind returns the keyword `Kind` matching `lexeme`, or `Kind.ident`.
 pub fn lookup_ident_kind(lexeme string) Kind {
-	n := int(lexeme.len)
+	n :: int(lexeme.len)
 	if n < 2 || n > 12 {
 		return .ident
 	}
-	first := lexeme.str[0]
+	first :: lexeme.str[0]
 	match n {
 		2 {
 			match first {
@@ -347,11 +347,11 @@ pub fn make(kind Kind, lexeme string, pos w.Pos) Token {
 // free_lexemes frees the lexemes the tokens of `tokens` own: a lexeme is a view into
 // source buffer `buf`, except the lexer's `$c` block clones - the ones outside `buf`.
 pub fn free_lexemes(tokens []Token, buf []u8, al mem.Allocator) {
-	lo := u64(buf.data)
-	hi := lo + u64(buf.len)
+	lo :: u64(buf.data)
+	hi :: lo + u64(buf.len)
 	for _, t in tokens {
 		if t.kind == .string && t.lexeme.len > 0 {
-			at := u64(t.lexeme.str)
+			at :: u64(t.lexeme.str)
 			if at < lo || at >= hi {
 				al.free(t.lexeme.str)
 			}

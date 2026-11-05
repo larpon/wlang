@@ -13,7 +13,7 @@ fn prefix(s string, n int) string {
 fn test_rand_bytes() ! {
 	randoms := []string{}
 	for i in 0..100 {
-		x := hex.encode(rand.bytes(i)!)
+		x :: hex.encode(rand.bytes(i)!)
 		if x.len > 0 {
 			randoms << x
 		}
@@ -21,8 +21,8 @@ fn test_rand_bytes() ! {
 	}
 	differences := 0
 	for idx in 1..randoms.len {
-		start := prefix(randoms[idx], 8)
-		prev_start := prefix(randoms[idx - 1], 8)
+		start :: prefix(randoms[idx], 8)
+		prev_start :: prefix(randoms[idx - 1], 8)
 		if start != prev_start {
 			differences++
 		}
@@ -35,7 +35,7 @@ fn test_prng_rand_bytes() ! {
 	randoms := []string{}
 	rng := rand.get_current_rng()
 	for i in 0..100 {
-		x := hex.encode(rng.bytes(i)!)
+		x :: hex.encode(rng.bytes(i)!)
 		if x.len > 0 {
 			randoms << x
 		}
@@ -43,8 +43,8 @@ fn test_prng_rand_bytes() ! {
 	}
 	differences := 0
 	for idx in 1..randoms.len {
-		start := prefix(randoms[idx], 8)
-		prev_start := prefix(randoms[idx - 1], 8)
+		start :: prefix(randoms[idx], 8)
+		prev_start :: prefix(randoms[idx - 1], 8)
 		if start != prev_start {
 			differences++
 		}
@@ -54,14 +54,14 @@ fn test_prng_rand_bytes() ! {
 }
 
 fn test_rand_read() {
-	max := 50
+	max :: 50
 	a := []u8{len: max}
 	differences := 0
 	for j in 1..max {
-		start := '00'.repeat(j)
+		start :: '00'.repeat(j)
 		for k in j + 1..max {
-			end := '00'.repeat(max - k)
-			middle := '00'.repeat(k - j)
+			end :: '00'.repeat(max - k)
+			middle :: '00'.repeat(k - j)
 			// eprintln('> j: ${j} | k: ${k} | start: ${start} | middle: ${middle} | end: ${end}')
 			for i in 0..max {
 				a[i] = 0
@@ -83,15 +83,15 @@ fn test_rand_read() {
 }
 
 fn test_prng_rand_read() {
-	max := 50
+	max :: 50
 	a := []u8{len: max}
 	differences := 0
 	rng := rand.get_current_rng()
 	for j in 1..max {
-		start := '00'.repeat(j)
+		start :: '00'.repeat(j)
 		for k in j + 1..max {
-			end := '00'.repeat(max - k)
-			middle := '00'.repeat(k - j)
+			end :: '00'.repeat(max - k)
+			middle :: '00'.repeat(k - j)
 			// eprintln('> j: ${j} | k: ${k} | start: ${start} | middle: ${middle} | end: ${end}')
 			for i in 0..max {
 				a[i] = 0

@@ -21,19 +21,19 @@ struct W_TypedefOnly {
 }
 
 fn main() {
-	t := W_TagOnly{
+	t :: W_TagOnly{
 		a: 1
 		b: 2
 	}
 	assert t.a == 1
 	assert t.b == 2
 
-	u := W_TagUnion{
+	u :: W_TagUnion{
 		i: 7
 	}
 	assert u.i == 7
 
-	d := W_TypedefOnly{
+	d :: W_TypedefOnly{
 		x: 9
 	}
 	assert d.x == 9

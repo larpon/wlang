@@ -49,8 +49,8 @@ fn exe_and_go_flag_args_with_tail() []string {
 }
 
 fn check_go_flag_style(args []string, skip u16) ! {
-	m := flag.to_struct.<Prefs>(args, skip: skip, style: .go_flag)!
-	prefs := m.res
+	m :: flag.to_struct.<Prefs>(args, skip: skip, style: .go_flag)!
+	prefs :: m.res
 	assert prefs.flag
 	assert prefs.flag_value == 'ok'
 	assert prefs.version
@@ -66,8 +66,8 @@ fn check_go_flag_style(args []string, skip u16) ! {
 }
 
 fn check_go_flag_style_with_tail(args []string, skip u16) ! {
-	m := flag.to_struct.<Prefs>(args, skip: skip, style: .go_flag)!
-	prefs := m.res
+	m :: flag.to_struct.<Prefs>(args, skip: skip, style: .go_flag)!
+	prefs :: m.res
 	assert prefs.flag
 	assert prefs.flag_value == 'ok'
 	assert prefs.version

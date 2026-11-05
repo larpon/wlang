@@ -51,7 +51,7 @@ fn test_alias_ref_to_primitive_as_fn_param_and_return() {
 
 fn test_alias_ref_to_primitive_as_struct_field() {
 	n := 7
-	s := RefIntField{p: &n}
+	s :: RefIntField{p: &n}
 	field_count := 0
 	$for f in $typeof(RefIntField).fields {
 		assert f.name == 'p'

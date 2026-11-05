@@ -10,9 +10,9 @@ $import w.bytecode
 // parse_integer_literal returns `s` as `bc.Value` of type `target`.
 // NOTE: `s` may contain leading `-` for negative values...
 fn parse_integer_literal(m &Memory, s string, target types.Prim) bytecode.Value {
-	parsed := w.parse_integer_literal(s, context.@allocator) or { return m.make_value(int(0)) }
+	parsed :: w.parse_integer_literal(s, context.@allocator) or { return m.make_value(int(0)) }
 	u := parsed.magnitude
-	negative := parsed.negative
+	negative :: parsed.negative
 	signed := if negative { -i64(u) } else { i64(u) }
 	match target {
 		.i8 { return m.make_value(i8(signed)) }
@@ -60,7 +60,7 @@ fn parse_rune_literal(stripped string) rune {
 	i := 0
 	for i < int(stripped.len) {
 		if stripped.at(i) == `\\` && i + 1 < int(stripped.len) {
-			next := stripped.at(i + 1)
+			next :: stripped.at(i + 1)
 			match next {
 				`n` {
 					result << `\n`
@@ -100,7 +100,7 @@ fn parse_rune_literal(stripped string) rune {
 	}
 	decoded := result.bytestr(al)
 	rs := decoded.runes(al)
-	first := if rs.len == 0 { rune(0) } else { rs[0] }
+	first :: if rs.len == 0 { rune(0) } else { rs[0] }
 	al.free(decoded.str)
 	rs.free()
 	return first
@@ -259,7 +259,7 @@ fn (c &Compiler) emit_injected_receiver_method(expr ast.Expr, ident string) {
 	left_expr := c.ast.expr(expr.data.ident.left)
 	recv_type := c.infer.infer_type_of_expr(c.ast, scope_id, left_expr) or { return }
 	resolved := c.facts().resolve_type(recv_type, scope_id, ptr: false)
-	info := c.facts().resolve_member(resolved, ident, scope_id) or {
+	info :: c.facts().resolve_member(resolved, ident, scope_id) or {
 		c.error('`${c.types_reg().ident(c.types_reg().with_refs(resolved, 0))}` has no field or method `${ident}`'@error,
 			pos: expr.pos
 		)
@@ -295,14 +295,14 @@ fn (c &Compiler) emit_call_result_member(fn_type types.TypeId, fn_ident string, 
 
 	// `(f() or { ... }).<ident>` (access value of option/result)
 	resolved := c.facts().resolve_type(ts.unwrap_option_result(ret_type), scope_id)
-	rrec := ts.get(resolved)
+	rrec :: ts.get(resolved)
 	// TODO: use `match` instead of `if` here?
 	if rrec.kind == .struct_type || rrec.kind == .union_type {
-		has_field := ts.has_field(resolved, ident)
+		has_field :: ts.has_field(resolved, ident)
 		if has_field {
 			c.emit_member_field_access(expr, ident)
 		} else {
-			struct_found := c.facts().find_type_or_error(ts.ident(resolved), scope_id, module_scopes: true) or {
+			struct_found :: c.facts().find_type_or_error(ts.ident(resolved), scope_id, module_scopes: true) or {
 				c.error('(${@code.file}:${@code.line}) could not find type "${ts.ident(resolved)}": ${err.msg()}'@error,
 					pos: expr.pos
 				)
@@ -317,7 +317,7 @@ fn (c &Compiler) emit_call_result_member(fn_type types.TypeId, fn_ident string, 
 		return
 	}
 	if rrec.kind == .rune_type {
-		rune_found := c.facts().find_type_or_error(w.c_builtin_rune_ident, w.c_global_ident) or {
+		rune_found :: c.facts().find_type_or_error(w.c_builtin_rune_ident, w.c_global_ident) or {
 			c.error('(${@code.file}:${@code.line}) could not find builtin "${w.c_builtin_rune_ident}" type: ${err.msg()}'@error,
 				pos: expr.pos
 			)
@@ -343,7 +343,7 @@ fn (c &Compiler) emit_call_result_member(fn_type types.TypeId, fn_ident string, 
 
 // emit_builtin_complex_member compiles `<expr>.member` where <expr> is a builtin type struct (`array`, `map`, `string`).
 fn (c &Compiler) emit_builtin_complex_member(builtin_ident string, scope_id string, expr ast.Expr, ident string) {
-	builtin_found := c.facts().find_type_or_error(builtin_ident, scope_id) or {
+	builtin_found :: c.facts().find_type_or_error(builtin_ident, scope_id) or {
 		c.error('(${@code.file}:${@code.line}) could not find builtin "${builtin_ident}" type: ${err.msg()}'@error,
 			pos: expr.pos
 		)
@@ -371,7 +371,7 @@ fn (c &Compiler) emit_alias_member(alias_t types.TypeId, expr ast.Expr, ident st
 			return
 		}
 	}
-	info := c.facts().resolve_member(alias_t, ident, scope_id) or {
+	info :: c.facts().resolve_member(alias_t, ident, scope_id) or {
 		c.error('(${@code.file}:${@code.line}) alias `${ts.get(alias_t).data.al.ident}` has no field or method `${ident}`'@error,
 			pos: expr.pos
 		)
@@ -385,7 +385,7 @@ fn (c &Compiler) emit_alias_member(alias_t types.TypeId, expr ast.Expr, ident st
 }
 
 fn (c &Compiler) compile_module_fn_ref(ident string) bool {
-	mfacts := c.facts()
+	mfacts :: c.facts()
 	for _, m in mfacts.modules {
 		module_ast := m.code_ast
 		for _, stmt_id in module_ast.body {
@@ -412,7 +412,7 @@ fn (c &Compiler) emit_fixed_array_member(fa types.TypeId, via_pointer bool, expr
 		return
 	}
 	if !c.try_emit_user_array_method(expr.data.ident.scope_id, ts.ident(fa), ident, expr.pos) {
-		recv_disp := if via_pointer { '`&${ts.ident(fa)}`' } else { '`${ts.ident(fa)}`' }
+		recv_disp :: if via_pointer { '`&${ts.ident(fa)}`' } else { '`${ts.ident(fa)}`' }
 		c.error('(${@code.file}:${@code.line}) no method "${ident}" on ${recv_disp}'@error,
 			pos: expr.pos
 		)
@@ -428,7 +428,7 @@ fn (c &Compiler) emit_array_member(arr types.TypeId, expr ast.Expr, ident string
 	if c.try_emit_user_array_method(scope_id, ts.ident(arr), ident, expr.pos) {
 		return
 	}
-	array_found := c.facts().find_type_or_error(w.c_builtin_array_ident, w.c_global_ident) or {
+	array_found :: c.facts().find_type_or_error(w.c_builtin_array_ident, w.c_global_ident) or {
 		panic('(${@code.file}:${@code.line}) could not find builtin "array" type: ${err.msg()}')
 	}
 	if ts.kind_of(array_found.tid) == .struct_type {
@@ -504,14 +504,14 @@ fn (c &Compiler) index_expr(expr ast.Expr) {
 		c.emit_op_short(.load, u8_tid)
 		return
 	}
-	index_elem := c.index_elem_type(base_tid) or {
+	index_elem :: c.index_elem_type(base_tid) or {
 		c.error('(${@code.file}:${@code.line}) can not index a "${c.rt_types().get(base_tid).ident}" value'@error,
 			pos: expr.pos
 		)
 		return
 	}
-	elem_tid := index_elem.elem
-	through_array := index_elem.through_array
+	elem_tid :: index_elem.elem
+	through_array :: index_elem.through_array
 	// untyped `&void` indexes bytes, like C's `((char *)p)[i]`
 	elem := if elem_tid == u16(bytecode.c_rt_none) {
 		c.rt_type_id(ts.add_primitive(.u8), c.ast.scope_id)
@@ -546,7 +546,7 @@ fn (c &Compiler) bounds_checking() bool {
 }
 
 fn (c &Compiler) compile_top_level_fn(code_ast &ast.Ast, value ast.ExprId) {
-	saved_ast := c.ast
+	saved_ast :: c.ast
 	c.ast = code_ast
 	c.is_top_level_fn = true
 	c.expr(value)
@@ -563,9 +563,9 @@ fn (c &Compiler) root() &Compiler {
 }
 
 pub fn (c &Compiler) fn_expr(expr ast.Expr) {
-	top_level := c.is_top_level_fn
+	top_level :: c.is_top_level_fn
 	c.is_top_level_fn = false
-	fe := c.ast.fn_data(expr)
+	fe :: c.ast.fn_data(expr)
 	ts := c.types_reg()
 	if fe.foreign_lib != '' {
 		foreign_lib := fe.foreign_lib
@@ -614,7 +614,7 @@ pub fn (c &Compiler) fn_expr(expr ast.Expr) {
 			is_variadic: param.is_variadic
 		})
 		param_tid := nc.rt_type_id(param_type, fn_scope_id)
-		param_symbol := nc.give_storage(declared, param_tid)
+		param_symbol :: nc.give_storage(declared, param_tid)
 		if param_symbol.in_data {
 			nc.param_copies << bytecode.ParamCopy{
 				slot:    u16(param_symbol.index)
@@ -622,13 +622,13 @@ pub fn (c &Compiler) fn_expr(expr ast.Expr) {
 				type_id: param_tid
 			}
 		} else if !param.is_variadic && param_tid != u16(bytecode.c_rt_none) {
-			kind := nc.rt_types().get(param_tid).kind
+			kind :: nc.rt_types().get(param_tid).kind
 			if kind == .array || kind == .map {
 				nc.ref_params[u16(param_symbol.index)] = param_tid
 			}
 		}
 	}
-	arity := fe.params.len
+	arity :: fe.params.len
 	// eprintln('compiler (${ptr_str(nc)}) is compiling...')
 	nc.compile_stmt(fe.body) or {
 		panic('TODO: this needs fixing. Nested compiler errored with: ${err.msg()}')
@@ -641,7 +641,7 @@ pub fn (c &Compiler) fn_expr(expr ast.Expr) {
 
 	// eprintln('compiler (${ptr_str(c)}) transferring ${expr.captures.len} captures')
 	for _, capture in fe.captures {
-		v := c.resolve_var(capture) or {
+		v :: c.resolve_var(capture) or {
 			c.error('(${@code.file}:${@code.line}) resolving of "${capture}" failed: ${err.msg()}'@error,
 				pos: expr.pos
 			)
@@ -671,10 +671,10 @@ pub fn (c &Compiler) fn_expr(expr ast.Expr) {
 		c.load_symbol(symbol)
 	}
 
-	num_locals := nc.get_peak_symbol_definitions()
-	uses_context := nc.uses_context()
+	num_locals :: nc.get_peak_symbol_definitions()
+	uses_context :: nc.uses_context()
 
-	chunk := nc.chunk()
+	chunk :: nc.chunk()
 
 	// transfer errors
 	if nc.errors.len > 0 {
@@ -708,12 +708,12 @@ pub fn (c &Compiler) fn_expr(expr ast.Expr) {
 }
 
 pub fn (c &Compiler) call_expr(expr ast.Expr) {
-	call := expr.data.call
+	call :: expr.data.call
 	arg_count := call.exprs.len
 	ts := c.types_reg()
 
 	if arg_count > 255 {
-		fn_name := c.facts().call_expr_fn_name(c.ast, expr)
+		fn_name :: c.facts().call_expr_fn_name(c.ast, expr)
 		c.error('(${@code.file}:${@code.line}) function "${fn_name}" argument list is > 255 (too many)'@error,
 			pos: expr.pos
 		)
@@ -727,12 +727,12 @@ pub fn (c &Compiler) call_expr(expr ast.Expr) {
 
 	callee := c.ast.expr(call.left)
 	if callee.kind == .member {
-		callee_left := c.ast.expr(callee.data.ident.left)
+		callee_left :: c.ast.expr(callee.data.ident.left)
 		if callee_left.kind == .ident {
 			ident_left := callee_left.data.ident.value
 			if module_ast := c.facts().module_ast_of(ident_left, callee.data.ident.scope_id) {
 				for _, stmt_id in module_ast.body {
-					stmt := module_ast.stmt(stmt_id)
+					stmt :: module_ast.stmt(stmt_id)
 					if stmt.kind == .decl {
 						if stmt.data.decl.ident == callee.data.ident.value {
 							stmt_value := module_ast.expr(stmt.data.decl.value)
@@ -745,7 +745,7 @@ pub fn (c &Compiler) call_expr(expr ast.Expr) {
 									module_scope_id := module_ast.scope_id
 									ident_type := c.find_type(module_ast.fn_data(stmt_value).value, module_scope_id)
 									if ident_type <= 0 {
-										saved_ast := c.ast
+										saved_ast :: c.ast
 										c.ast = module_ast
 										c.expr(stmt.data.decl.value)
 										c.ast = saved_ast
@@ -788,7 +788,7 @@ pub fn (c &Compiler) call_expr(expr ast.Expr) {
 }
 
 fn (c &Compiler) compile_callee(expr ast.Expr) {
-	prev_receiver := c.cur_callee_receiver
+	prev_receiver :: c.cur_callee_receiver
 	callee := c.ast.expr(expr.data.call.left)
 	if callee.kind == .member && expr.data.call.exprs.len > 0 && callee.data.ident.left == expr.data.call.exprs[0] {
 		c.cur_callee_receiver = callee.data.ident.left
@@ -879,7 +879,7 @@ fn (c &Compiler) or_block_value(block_id ast.StmtId) {
 // if_unwrap_expr compiles option/result unwrap `if x := f() { body } [else { ... }]`, `as_value`
 // leaves each branch's value on the stack.
 fn (c &Compiler) if_unwrap_expr(expr ast.Expr, as_value bool) {
-	ie := expr.data.if
+	ie :: expr.data.if
 	c.expr(ie.cond)
 	prev_num_defs := c.num_defs
 	shadowed_x := c.shadow_var(ie.unwrap_ident)
@@ -917,7 +917,7 @@ fn (c &Compiler) if_branch(body_id ast.StmtId, as_value bool) {
 	}
 	if nested := c.if_branch_trailing_if(body_id) {
 		// branch ends in nested `if` that'll produce the branch value
-		block := c.ast.stmt(body_id)
+		block :: c.ast.stmt(body_id)
 		prev_num_defs := c.num_defs
 		for i in 0..block.data.block.body.len - 1 {
 			c.stmt(block.data.block.body[i])
@@ -937,14 +937,14 @@ fn (c &Compiler) if_branch(body_id ast.StmtId, as_value bool) {
 
 // if_branch_trailing_if returns the "end" `if` expression of a branch.
 fn (c &Compiler) if_branch_trailing_if(body_id ast.StmtId) ?ast.Expr {
-	body := c.ast.stmt(body_id)
+	body :: c.ast.stmt(body_id)
 	if body.kind == .block {
 		if body.data.block.body.len == 0 {
 			return none
 		}
-		last := c.ast.stmt(body.data.block.body[body.data.block.body.len - 1])
+		last :: c.ast.stmt(body.data.block.body[body.data.block.body.len - 1])
 		if last.kind == .expr_stmt {
-			nested := c.ast.expr(last.data.es.expr)
+			nested :: c.ast.expr(last.data.es.expr)
 			if nested.kind == .if_expr {
 				if nested.data.if.is_expr || nested.data.if.unwrap_ident != '' {
 					return none
@@ -962,7 +962,7 @@ pub fn (c &Compiler) if_expr(expr ast.Expr) {
 
 // if_expr_as compiles an `if` expression, `as_value` leaves each branch's value on the stack.
 fn (c &Compiler) if_expr_as(expr ast.Expr, as_value bool) {
-	ie := expr.data.if
+	ie :: expr.data.if
 	if ie.unwrap_ident != '' {
 		c.if_unwrap_expr(expr, as_value)
 		return
@@ -976,7 +976,7 @@ fn (c &Compiler) if_expr_as(expr ast.Expr, as_value bool) {
 
 	c.if_branch(ie.body, as_value) // "Consequence" -> if { <consequence> }
 
-	has_elseif := ie.elseif.len > 0
+	has_elseif :: ie.elseif.len > 0
 
 	c.exits << c.emit_jump(.jump) // when `if` is done executing jump to this position
 	elseif_false_jump_pos := -1
@@ -1046,7 +1046,7 @@ fn (c &Compiler) const_enum_cast_value(expr ast.Expr) ?ConstEnumCastValueRetRes 
 	if ts.kind_of(resolved) != .enum_type {
 		return none
 	}
-	value := inner.data.lit.value.i64()
+	value :: inner.data.lit.value.i64()
 	for _, field in ts.get(resolved).data.en.enum_fields {
 		if field.value == value {
 			return ConstEnumCastValueRetRes{
@@ -1059,7 +1059,7 @@ fn (c &Compiler) const_enum_cast_value(expr ast.Expr) ?ConstEnumCastValueRetRes 
 }
 
 fn (c &Compiler) prefix_expr(expr ast.Expr) {
-	operator := expr.data.prefix.operator
+	operator :: expr.data.prefix.operator
 	if operator.kind == .amp {
 		// Count the chain of & prefixes and extract the innermost expression.
 		// &ident (depth 1): addr_of
@@ -1160,7 +1160,7 @@ fn (c &Compiler) infix_expr(expr ast.Expr) {
 	leaf_id := expr.data.infix.left
 	for {
 		chain << node
-		left := c.ast.expr(node.data.infix.left)
+		left :: c.ast.expr(node.data.infix.left)
 		if left.kind == .infix {
 			node = left
 		} else {
@@ -1170,7 +1170,7 @@ fn (c &Compiler) infix_expr(expr ast.Expr) {
 	}
 	c.expr(leaf_id)
 	for i := chain.len - 1; i >= 0; i-- {
-		n := chain[i]
+		n :: chain[i]
 		if n.data.infix.operator.kind == .and || n.data.infix.operator.kind == .or {
 			// Logical expressions &&, ||
 			after_left_jump_pos := if n.data.infix.operator.kind == .and {
@@ -1236,7 +1236,7 @@ fn (c &Compiler) ident_expr(expr ast.Expr) {
 	}
 	symbol := c.resolve_module_var(var_ident) or {
 		for _, stmt_id in c.ast.body {
-			stmt := c.ast.stmt(stmt_id)
+			stmt :: c.ast.stmt(stmt_id)
 			if stmt.kind == .decl {
 				if stmt.data.decl.ident == var_ident {
 					value_expr := c.ast.expr(stmt.data.decl.value)
@@ -1270,7 +1270,7 @@ fn (c &Compiler) ident_expr(expr ast.Expr) {
 }
 
 fn (c &Compiler) assign_expr(expr ast.Expr) {
-	operator := expr.data.infix.operator
+	operator :: expr.data.infix.operator
 	if operator.kind != .assign {
 		c.error('only "=" allowed in assignment expressions, got "${operator.kind}"'@error,
 			pos: operator.pos
@@ -1394,14 +1394,14 @@ fn (c &Compiler) assign_expr(expr ast.Expr) {
 }
 
 fn (c &Compiler) union_or_struct_init_expr(expr ast.Expr) {
-	sie := expr.data.struct_ini
+	sie :: expr.data.struct_ini
 	// TODO: this should ideally be statically checked in a CAT check step
 	assert sie.kvs.len <= w.c_max_struct_fields
 	ident := sie.value
 	// TODO: this should ideally be statically checked in a CAT check step
-	kind_str := if sie.is_union { 'union' } else { 'struct' }
+	kind_str :: if sie.is_union { 'union' } else { 'struct' }
 	mfacts := c.facts()
-	init_type := c.facts().find_type_or_error(ident, sie.origin_scope_id, skip_fns: true) or {
+	init_type :: c.facts().find_type_or_error(ident, sie.origin_scope_id, skip_fns: true) or {
 		c.error('(${@code.file}:${@code.line}) resolving of ${kind_str} "${ident}" in scope "${sie.origin_scope_id}" failed: ${err.msg()}'@error,
 			pos:     expr.pos
 			details: c.make_declare_help_details()
@@ -1474,7 +1474,7 @@ fn (c &Compiler) member_expr(expr ast.Expr, id ast.ExprId) {
 	}
 	ungrouped_left := expr.data.ident.left
 	for {
-		ungrouped_expr := c.ast.expr(ungrouped_left)
+		ungrouped_expr :: c.ast.expr(ungrouped_left)
 		if ungrouped_expr.kind == .group {
 			ungrouped_left = ungrouped_expr.data.group.left
 		} else {
@@ -1505,7 +1505,7 @@ fn (c &Compiler) member_expr(expr ast.Expr, id ast.ExprId) {
 		r := c.facts().find_object(ident_left, scope_id, skip_type_scopes: true)
 		if r.found() {
 			obj_type := c.facts().object_tid(r, facts.FindConfig{})
-			obj_rec := ts.get(obj_type)
+			obj_rec :: ts.get(obj_type)
 			obj_base := ts.with_refs(obj_type, 0)
 			obj_base_kind := ts.kind_of(obj_base)
 			if obj_rec.refs > 0 && obj_base_kind == .fixed_array {
@@ -1515,12 +1515,12 @@ fn (c &Compiler) member_expr(expr ast.Expr, id ast.ExprId) {
 			} else if obj_rec.refs > 0 && obj_base_kind == .array {
 				c.emit_array_member(obj_base, expr, ident)
 			} else if obj_rec.refs > 0 {
-				inner_found := c.facts().find_type_or_error(ts.ident(obj_base), scope_id) or {
+				inner_found :: c.facts().find_type_or_error(ts.ident(obj_base), scope_id) or {
 					panic('(${@code.file}:${@code.line}) could not resolve referenced inner type "${ts.ident(obj_base)}": ${err.msg()}')
 				}
 				inner_resolved := inner_found.tid
 				resolved_scope := inner_found.scope_name
-				irec := ts.get(inner_resolved)
+				irec :: ts.get(inner_resolved)
 				match irec.kind {
 					.struct_type, .union_type {
 						if ts.has_field(inner_resolved, ident) {
@@ -1542,7 +1542,7 @@ fn (c &Compiler) member_expr(expr ast.Expr, id ast.ExprId) {
 					else {
 						method_scope_id := c.method_scope_id_of(w.c_global_ident, ts.method_receiver_ident(obj_type), ident)
 						if !c.try_emit_method_global(method_scope_id, expr.pos) {
-							pointee := ts.ident(obj_base)
+							pointee :: ts.ident(obj_base)
 							c.error('member access `.${ident}` on a pointer to `${pointee}` is not supported'@error,
 								pos: expr.pos
 							)
@@ -1557,7 +1557,7 @@ fn (c &Compiler) member_expr(expr ast.Expr, id ast.ExprId) {
 					c.emit_member_field_access(expr, ident)
 				} else {
 					// Method: emit get_global with the stored global index directly
-					struct_found := c.facts().find_type_or_error(obj_type_ident, scope_id, module_scopes: true) or {
+					struct_found :: c.facts().find_type_or_error(obj_type_ident, scope_id, module_scopes: true) or {
 						c.error('(${@code.file}:${@code.line}) could not find type "${obj_type_ident}": ${err.msg()}'@error,
 							pos: expr.pos
 						)
@@ -1571,7 +1571,7 @@ fn (c &Compiler) member_expr(expr ast.Expr, id ast.ExprId) {
 					c.emit_enum_value(obj_type, ts.enum_field_value(obj_type, ident))
 				} else {
 					// Method: same pattern as struct methods
-					enum_found := c.facts().find_type_or_error(obj_rec.data.en.ident, scope_id, module_scopes: true) or {
+					enum_found :: c.facts().find_type_or_error(obj_rec.data.en.ident, scope_id, module_scopes: true) or {
 						c.error('(${@code.file}:${@code.line}) could not find enum type "${obj_rec.data.en.ident}": ${err.msg()}'@error,
 							pos: expr.pos
 						)
@@ -1581,12 +1581,12 @@ fn (c &Compiler) member_expr(expr ast.Expr, id ast.ExprId) {
 				}
 			} else if obj_rec.kind == .tref {
 				// Variable whose type is a TRef - resolve to actual type
-				tref_found := c.facts().find_type_or_error(obj_rec.data.type_name.ident, scope_id) or {
+				tref_found :: c.facts().find_type_or_error(obj_rec.data.type_name.ident, scope_id) or {
 					panic('(${@code.file}:${@code.line}) could not resolve TRef "${obj_rec.data.type_name.ident}": ${err.msg()}')
 				}
 				resolved_type := tref_found.tid
 				resolved_scope := tref_found.scope_name
-				rrec := ts.get(resolved_type)
+				rrec :: ts.get(resolved_type)
 				if rrec.kind == .alias_type {
 					c.emit_alias_member(resolved_type, expr, ident)
 					return
@@ -1616,7 +1616,7 @@ fn (c &Compiler) member_expr(expr ast.Expr, id ast.ExprId) {
 				// Look up user methods on `#[K]V` first (registered at `<scope>.#[K]V.<m>`),
 				// then fall back to the builtin `map` struct's fields/methods.
 				if !c.try_emit_user_map_method(scope_id, ts.ident(obj_type), ident, expr.pos) {
-					map_found := c.facts().find_type_or_error(w.c_builtin_map_ident, w.c_global_ident) or {
+					map_found :: c.facts().find_type_or_error(w.c_builtin_map_ident, w.c_global_ident) or {
 						panic('(${@code.file}:${@code.line}) could not find builtin "map" type: ${err.msg()}')
 					}
 					if ts.kind_of(map_found.tid) == .struct_type {
@@ -1633,7 +1633,7 @@ fn (c &Compiler) member_expr(expr ast.Expr, id ast.ExprId) {
 				c.emit_alias_member(obj_type, expr, ident)
 			} else if obj_rec.kind == .string_type {
 				// String type: resolve fields/methods against the builtin `string` struct
-				string_found := c.facts().find_type_or_error(w.c_builtin_string_ident, w.c_global_ident) or {
+				string_found :: c.facts().find_type_or_error(w.c_builtin_string_ident, w.c_global_ident) or {
 					c.error('(${@code.file}:${@code.line}) could not find builtin "${w.c_builtin_string_ident}" type: ${err.msg()}'@error,
 						pos: expr.pos
 					)
@@ -1651,7 +1651,7 @@ fn (c &Compiler) member_expr(expr ast.Expr, id ast.ExprId) {
 					)
 				}
 			} else if obj_rec.kind == .rune_type {
-				rune_found := c.facts().find_type_or_error(w.c_builtin_rune_ident, w.c_global_ident) or {
+				rune_found :: c.facts().find_type_or_error(w.c_builtin_rune_ident, w.c_global_ident) or {
 					c.error('(${@code.file}:${@code.line}) could not find builtin "${w.c_builtin_rune_ident}" type: ${err.msg()}'@error,
 						pos: expr.pos
 					)
@@ -1670,7 +1670,7 @@ fn (c &Compiler) member_expr(expr ast.Expr, id ast.ExprId) {
 				if m_obj.found() {
 					found := false
 					for _, mod_stmt_id in module_ast.body {
-						mod_stmt := module_ast.stmt(mod_stmt_id)
+						mod_stmt :: module_ast.stmt(mod_stmt_id)
 						if mod_stmt.kind == .decl {
 							if mod_stmt.data.decl.ident == ident {
 								mod_value := module_ast.expr(mod_stmt.data.decl.value)
@@ -1709,7 +1709,7 @@ or how much can be done at run time...')
 		}
 	} else if left_expr.kind == .member {
 		// Check for mod.Enum.field pattern (also `alias` to `enum` `mod.AliasToEnum.field`)
-		leftmost := c.ast.expr(c.ast.left_most(expr.data.ident.left))
+		leftmost :: c.ast.expr(c.ast.left_most(expr.data.ident.left))
 		if leftmost.kind == .ident {
 			module_alias := leftmost.data.ident.value
 			enum_type_name := left_expr.data.ident.value
@@ -1781,7 +1781,7 @@ or how much can be done at run time...')
 		}
 		method_scope := w.c_global_ident
 		if left_expr.data.lit.lit_kind == .rune || left_expr.data.lit.lit_kind == .string {
-			prim_found := c.facts().find_type_or_error(prim_ident, scope_id) or {
+			prim_found :: c.facts().find_type_or_error(prim_ident, scope_id) or {
 				c.error('(${@code.file}:${@code.line}) could not find builtin "${prim_ident}" type: ${err.msg()}'@error,
 					pos: expr.pos
 				)
@@ -1796,14 +1796,14 @@ or how much can be done at run time...')
 	} else if left_expr.kind == .struct_init {
 		// `Struct{...}.field` / `Struct{...}.method`
 		type_ident := left_expr.data.struct_ini.value
-		type_found := c.facts().find_type_or_error(type_ident, scope_id, module_scopes: true) or {
+		type_found :: c.facts().find_type_or_error(type_ident, scope_id, module_scopes: true) or {
 			c.error('(${@code.file}:${@code.line}) could not find type "${type_ident}": ${err.msg()}'@error,
 				pos: expr.pos
 			)
 			return
 		}
-		tk := ts.kind_of(type_found.tid)
-		has_field := (tk == .struct_type || tk == .union_type) && ts.has_field(type_found.tid, ident)
+		tk :: ts.kind_of(type_found.tid)
+		has_field :: (tk == .struct_type || tk == .union_type) && ts.has_field(type_found.tid, ident)
 		if has_field {
 			c.emit_member_field_access(expr, ident)
 		} else {
@@ -1842,7 +1842,7 @@ fn (c &Compiler) cast_expr(expr ast.Expr) {
 	}
 	c.expr(expr.data.group.left)
 	target := ts.unwrap_alias(expr.data.group.tid)
-	trec := ts.get(target)
+	trec :: ts.get(target)
 	if trec.refs > 0 {
 		// `&Type(x)`
 		pointee := ts.with_refs(target, trec.refs - 1)
@@ -1877,7 +1877,7 @@ fn (c &Compiler) c_callback_sig(expr ast.Expr) ?string {
 		return none
 	}
 	ft := c.infer.infer_type_of_expr(c.ast, inner.data.ident.scope_id, inner) or { return none }
-	frec := ts.get(ft)
+	frec :: ts.get(ft)
 	if frec.kind != .fn_type || frec.refs > 0 {
 		return none
 	}
@@ -1910,7 +1910,7 @@ fn (c &Compiler) c_callback_sig_byte(t types.TypeId, ident ast.Expr) ?u8 {
 }
 
 fn (c &Compiler) call_ident_expr(expr ast.Expr, callee ast.Expr) {
-	call := expr.data.call
+	call :: expr.data.call
 	arg_count := call.exprs.len
 	ts := c.types_reg()
 	ident := callee.data.ident.value

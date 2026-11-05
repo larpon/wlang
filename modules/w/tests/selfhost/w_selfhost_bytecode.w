@@ -27,7 +27,7 @@ fn main() {
 	assert ch.read_u32_from(1) == 7
 	assert bytecode.OpCode(ch.code[5]) == .get_local
 	assert ch.read_u16_from(6) == 515
-	ci := ch.add_constant(bytecode.value_of(42))
+	ci :: ch.add_constant(bytecode.value_of(42))
 	assert ci == 0
 	assert ch.constants[0].as_int() == 42
 
@@ -53,7 +53,7 @@ fn main() {
 	// arithmetic takes the wider operand's type, left if both are equally wide
 	l := bytecode.value_of(u8(250))
 	r := bytecode.value_of(10)
-	sum := l.bit_and(r)
+	sum :: l.bit_and(r)
 	assert sum.type == .int
 	assert bytecode.value_of(u32(1)).bit_or(r).type == .u32
 	assert l.subtract(bytecode.value_of(1)).as_u8() == 249
@@ -126,7 +126,7 @@ fn main() {
 	}
 
 	// struct with C-ABI offsets
-	tid_u8 := ts.add_primitive(.u8)
+	tid_u8 :: ts.add_primitive(.u8)
 	tid_i64 := ts.add_primitive(.i64)
 	fields := []types.TypeField{cap: 2, @allocator: al}
 	fields << types.TypeField{ident: 'a', tid: tid_u8}
@@ -152,7 +152,7 @@ fn main() {
 	// a `&Pt` reference registering
 	tid_s_ref := ts.ref_up(tid_s)
 	rt_ref := rtt.register_type(tid_s_ref)
-	prt := rtt.get(rt_ref)
+	prt :: rtt.get(rt_ref)
 	assert prt.kind == .ptr
 	assert prt.size == 8
 	assert prt.elem == rt_s
@@ -160,7 +160,7 @@ fn main() {
 	// fixed array strides
 	tid_fa := ts.add_fixed_array(tid_i64, 3, 0)
 	rt_fa := rtt.register_type(tid_fa)
-	fart := rtt.get(rt_fa)
+	fart :: rtt.get(rt_fa)
 	assert fart.kind == .fixed_array
 	assert fart.size == 24
 	assert fart.len == 3

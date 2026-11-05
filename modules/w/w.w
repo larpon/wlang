@@ -165,7 +165,7 @@ pub fn is_type_scope_ident_at(s string, start int) bool {
 	if start < 0 || start >= int(s.len) {
 		return false
 	}
-	c := s.at(start)
+	c :: s.at(start)
 	if c == `[` || (c == `#` && start + 1 < int(s.len) && s.at(start + 1) == `[`) {
 		return true
 	}
@@ -479,7 +479,7 @@ pub struct ParseIntegerLiteralRetRes {
 // `0x` / `0b` / `0o` prefixes plus an optional leading `-`) into a signed value, its
 // magnitude and the sign.
 pub fn parse_integer_literal(s string, a mem.Allocator) ?ParseIntegerLiteralRetRes {
-	negative := s.starts_with('-')
+	negative :: s.starts_with('-')
 	digits := if negative { s.trim_string_left('-', a) } else { s }
 
 	base := if digits.starts_with('0x') || digits.starts_with('0X') || digits.starts_with('0b') || digits.starts_with('0B')
@@ -488,7 +488,7 @@ pub fn parse_integer_literal(s string, a mem.Allocator) ?ParseIntegerLiteralRetR
 	} else {
 		10
 	}
-	r := strconv.common_parse_uint2(digits, base, 64)
+	r :: strconv.common_parse_uint2(digits, base, 64)
 	if negative {
 		a.free(digits.str)
 	}

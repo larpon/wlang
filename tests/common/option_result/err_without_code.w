@@ -10,19 +10,19 @@ fn g() !int {
 }
 
 fn main() {
-	ok := f(false) or {
+	ok :: f(false) or {
 		assert false
 		0
 	}
 	assert ok == 5
 
-	bad := f(true) or {
+	bad :: f(true) or {
 		assert err.msg() == 'boom'
 		assert err.code == 0
 		err.code
 	}
 	assert bad == 0
 
-	c := g() or { err.code }
+	c :: g() or { err.code }
 	assert c == 7
 }

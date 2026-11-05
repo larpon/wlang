@@ -23,7 +23,7 @@ fn test_chunk_state_of_string_literal_expressions() {
 	ch := cpres.chunk()
 
 	offset := context_init_offset(ch)
-	const_offset := context_init_constants_count(ch)
+	const_offset :: context_init_constants_count(ch)
 
 	// cpres.vm.disassemble('test_chunk_state_of_string_literal_expressions ==\n== ${code}'@temp, *ch)
 

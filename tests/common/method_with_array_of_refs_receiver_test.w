@@ -7,8 +7,8 @@ fn (puppies []&Puppy) change_name(idx int, name string) {
 }
 
 fn test_method_with_array_of_refs_receiver() {
-	a := &Puppy{name: 'Buddy'}
-	b := &Puppy{name: 'Spot'}
+	a :: &Puppy{name: 'Buddy'}
+	b :: &Puppy{name: 'Spot'}
 	puppies := []&Puppy{}
 	puppies << a
 	puppies << b

@@ -10,7 +10,7 @@ fn (s &GS) plain_get() int {
 
 fn helper() {
 	s := &GS{f1: 4}
-	r := s.plain_get()
+	r :: s.plain_get()
 	assert r == 4
 }
 

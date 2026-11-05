@@ -36,7 +36,7 @@ fn pop(t &Throttler.<$T>) ?$T {
 }
 
 fn test_nested_if_return() {
-	c := chan Message{}
+	c :: chan Message{}
 	throttler := new_throttler.<Message>(10)
 	msg := pop(&throttler) or { return }
 	assert msg.str() == 'Message {\n  prio: false\n}'

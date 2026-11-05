@@ -23,31 +23,31 @@ union Un {
 }
 
 fn test_fixed_array_default_pad() {
-	e := [2]Side{}
+	e :: [2]Side{}
 	assert e[0] == .left
 	assert int(e[1]) == 5
-	p := [2]Plain{}
+	p :: [2]Plain{}
 	assert p[0] == .a
 	assert int(p[1]) == 0
 
-	n := [2][2]Pt{}
+	n :: [2][2]Pt{}
 	assert n[1][1].x == 0
 	assert n[1][1].y == 3
-	d := [2][2][2]Pt{}
+	d :: [2][2][2]Pt{}
 	assert d[1][1][1].y == 3
-	ne := [2][2]Side{}
+	ne :: [2][2]Side{}
 	assert ne[1][1] == .left
 
-	al := [2]Al{}
+	al :: [2]Al{}
 	assert al[0].y == 3
 
-	u := [2]Un{}
+	u :: [2]Un{}
 	assert u[0].i == 0
 
-	r := [2]&Pt{}
+	r :: [2]&Pt{}
 	assert r[0] == nil
 
-	da := [2][]int{}
+	da :: [2][]int{}
 	assert da[0].len == 0
 
 	assert fixedarraymod.local_struct_pad() == 5

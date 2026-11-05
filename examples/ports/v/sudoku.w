@@ -35,8 +35,8 @@ fn is_valid(grid [][]int, row int, col int, num int) bool {
 		}
 	}
 	// check 3x3 subgrid
-	start_row := row - row % 3
-	start_col := col - col % 3
+	start_row :: row - row % 3
+	start_col :: col - col % 3
 	for i := 0; i < 3; i++ {
 		for j := 0; j < 3; j++ {
 			if grid[i + start_row][j + start_col] == num {

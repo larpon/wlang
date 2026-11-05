@@ -3,15 +3,15 @@
 
 // backend_end_pass resolves the multisampled color of an MSAA target into its plain texture.
 fn (c &Context) backend_end_pass() {
-	d3d_state := c.dx_state()
-	target := c.image_slot(c.pass_target) or { return }
+	d3d_state :: c.dx_state()
+	target :: c.image_slot(c.pass_target) or { return }
 	if target.dx_texture != nil {
 		dx_resolve(d3d_state.shim_context, target.dx_texture)
 	}
 }
 
 fn (c &Context) backend_make_buffer(slot &BufferSlot) ! {
-	d3d_state := c.dx_state()
+	d3d_state :: c.dx_state()
 	buffer :: dx_make_buffer(d3d_state.shim_context, slot.desc.size, &u8(slot.desc.data))
 	if buffer == nil {
 		return error('gfx: D3D12 CreateCommittedResource (buffer) failed'@error)
@@ -64,7 +64,7 @@ fn (c &Context) backend_discard_pipeline(slot &PipelineSlot) {
 
 // dx_shader_hlsl returns a translated HLSL pixel function of `shader`, or '' for a stale handle or built-in shader.
 fn (c &Context) dx_shader_hlsl(shader Shader) string {
-	slot := c.shader_slot(shader) or { return '' }
+	slot :: c.shader_slot(shader) or { return '' }
 	return slot.dx_ps_hlsl
 }
 
@@ -103,8 +103,8 @@ fn dx_wrap_mode(wrap Wrap) int {
 fn (c &Context) backend_draw(base int, count int) {
 	d3d_state := c.dx_state()
 	pipeline_slot := c.pipeline_slot(c.applied_pipeline) or { return }
-	vertex_buf := c.buffer_slot(c.applied_vertex_buffer) or { return }
-	target := c.image_slot(c.pass_target) or { return }
+	vertex_buf :: c.buffer_slot(c.applied_vertex_buffer) or { return }
+	target :: c.image_slot(c.pass_target) or { return }
 	if target.dx_texture == nil || vertex_buf.dx_buffer == nil {
 		return
 	}
@@ -123,12 +123,12 @@ fn (c &Context) backend_draw(base int, count int) {
 	}
 	// white texel, like the soft backend
 	texture := &void(nil)
-	image_slot := c.image_slot(c.applied_image) or { nil }
+	image_slot :: c.image_slot(c.applied_image) or { nil }
 	if image_slot != nil && pipeline_slot.uv_offset >= 0 {
 		texture = image_slot.dx_texture
 	}
 	sampler_desc := SamplerDesc{}
-	sampler_slot := c.sampler_slot(c.applied_sampler) or { nil }
+	sampler_slot :: c.sampler_slot(c.applied_sampler) or { nil }
 	if sampler_slot != nil {
 		sampler_desc = sampler_slot.desc
 	}
@@ -170,7 +170,7 @@ fn (c &Context) backend_draw(base int, count int) {
 }
 
 fn (c &Context) backend_dispatch(program &ShaderProgram, slot &ImageSlot) ! {
-	d3d_state := c.dx_state()
+	d3d_state :: c.dx_state()
 	if slot.dx_texture == nil {
 		return error('gfx: dx dispatch target has no texture'@error)
 	}
@@ -199,8 +199,8 @@ fn dx_pixel_ortho(width int, height int) Mat4 {
 
 // dx_draw_immediate uploads `vertex_count` vertices of interleaved f32 x,y,z,r,g,b,a and draws them in pixel space with `topology` (0 points, 1 lines or 2 triangles).
 fn (c &Context) dx_draw_immediate(topology int, vertices []f32, vertex_count int) {
-	d3d_state := c.dx_state()
-	target := c.image_slot(c.pass_target) or { return }
+	d3d_state :: c.dx_state()
+	target :: c.image_slot(c.pass_target) or { return }
 	if target.dx_texture == nil {
 		return
 	}

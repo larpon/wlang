@@ -35,6 +35,6 @@ fn test_alias_fn_type() {
 		cb: add1
 	}
 	assert s.cb(4) == 5
-	empty := IntFnContainer{}
+	empty :: IntFnContainer{}
 	assert empty.cb == nil
 }

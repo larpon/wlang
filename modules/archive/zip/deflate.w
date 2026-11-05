@@ -105,14 +105,14 @@ pub fn new_deflater(dst &io.Writer, opts Options) !&Deflater {
 		level = 9
 	}
 	wincap :: 2 * c_window_size + c_max_match
-	win := &u8(alloc.alloc(u64(wincap)))
-	head := &u32(alloc.alloc(u64(c_hash_size) * u64(4)))
-	prev := &u16(alloc.alloc(u64(c_window_size) * u64(2)))
-	obuf := &u8(alloc.alloc(u64(c_out_buf_size)))
-	sym_lit := &u16(alloc.alloc(u64(c_sym_max) * u64(2)))
-	sym_dist := &u16(alloc.alloc(u64(c_sym_max) * u64(2)))
-	rle_sym := &u8(alloc.alloc(u64(c_max_symbols + c_num_dist_codes)))
-	rle_ext := &u8(alloc.alloc(u64(c_max_symbols + c_num_dist_codes)))
+	win :: &u8(alloc.alloc(u64(wincap)))
+	head :: &u32(alloc.alloc(u64(c_hash_size) * u64(4)))
+	prev :: &u16(alloc.alloc(u64(c_window_size) * u64(2)))
+	obuf :: &u8(alloc.alloc(u64(c_out_buf_size)))
+	sym_lit :: &u16(alloc.alloc(u64(c_sym_max) * u64(2)))
+	sym_dist :: &u16(alloc.alloc(u64(c_sym_max) * u64(2)))
+	rle_sym :: &u8(alloc.alloc(u64(c_max_symbols + c_num_dist_codes)))
+	rle_ext :: &u8(alloc.alloc(u64(c_max_symbols + c_num_dist_codes)))
 	if win == nil || head == nil || prev == nil || obuf == nil || sym_lit == nil || sym_dist == nil || rle_sym == nil
 		|| rle_ext == nil {
 		return error('zip: cannot allocate the compression buffers', code: c_err_io)
@@ -515,7 +515,7 @@ fn (d &Deflater) scan_tree(lit_codes int, dist_codes int) {
 		cur := if i < lit_codes { int(d.lit.len[i]) } else { int(d.dist.len[i - lit_codes]) }
 		run := 1
 		for i + run < total {
-			nxt := if i + run < lit_codes {
+			nxt :: if i + run < lit_codes {
 				int(d.lit.len[i + run])
 			} else {
 				int(d.dist.len[i + run - lit_codes])
@@ -639,7 +639,7 @@ fn (d &Deflater) static_cost() u64 {
 		if f == u64(0) {
 			continue
 		}
-		l := if s < 144 {
+		l :: if s < 144 {
 			u64(8)
 		} else if s < 256 {
 			u64(9)

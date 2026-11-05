@@ -13,7 +13,7 @@ fn test_nested_map_write() {
 	m['a'].baked['z'] = 'w'
 	assert m['a'].baked.len == 2
 	assert m['a'].baked['x'] == 'y'
-	k := 'a'
+	k :: 'a'
 	m[k].baked['k'] = 'v'
 	assert m[k].baked.len == 3
 }

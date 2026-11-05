@@ -55,7 +55,7 @@ fn new_app() !&App {
 		0.8, -0.8, 0.1, 1.0, 0.2, 1.0,
 		0.0, 0.8, 0.2, 0.1, 1.0, 1.0,
 	]
-	vertex_buffer := ctx.make_buffer(size: vertices.len * 4, data: vertices.data)!
+	vertex_buffer :: ctx.make_buffer(size: vertices.len * 4, data: vertices.data)!
 	vertices.free()
 	shader := ctx.make_shader()!
 	return &App{

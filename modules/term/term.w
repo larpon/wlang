@@ -512,7 +512,7 @@ fn flush_stdout() {
 // It returns -1 on error (if the input is finished (EOF), on a broken pipe etc).
 // TODO: should this be in builtin `input_character()` like in V?
 pub fn input_character() int {
-	ch := c_getchar()
+	ch :: c_getchar()
 	if ch == c_eof {
 		return -1
 	}

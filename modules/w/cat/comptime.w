@@ -37,7 +37,7 @@ pub struct ComptimeExecResults {
 }
 
 pub fn new_comptime_exec_results(allocator mem.Allocator) &ComptimeExecResults {
-	results := &ComptimeExecResults{
+	results :: &ComptimeExecResults{
 		@allocator: allocator
 		values:     []ComptimeRunResult{@allocator: allocator}
 		allocator:  allocator
@@ -73,7 +73,7 @@ fn make_comptime_value_bool(value bool) ComptimeValue {
 }
 
 fn (c &Cat) target_os() string {
-	os_name := c.build_env.target_os()
+	os_name :: c.build_env.target_os()
 	if os_name != '' {
 		return os_name
 	}
@@ -95,7 +95,7 @@ fn (c &Cat) target_arch() string {
 	if c.build_env.target_os() == w.c_os_wasm32_emcc {
 		return 'wasm32'
 	}
-	arch := c.build_env.target_arch()
+	arch :: c.build_env.target_arch()
 	if arch != '' {
 		return arch
 	}
@@ -153,7 +153,7 @@ fn (c &Cat) make_comptime_value_define(value string) ComptimeValue {
 	if value == 'false' {
 		return make_comptime_value_bool(false)
 	}
-	negative := value.starts_with('-')
+	negative :: value.starts_with('-')
 	digits := if negative { value.substr(1, int(value.len), c.allocator) } else { value }
 	if parsed := w.parse_integer_literal(digits, c.allocator) {
 		return ComptimeValue{
@@ -162,7 +162,7 @@ fn (c &Cat) make_comptime_value_define(value string) ComptimeValue {
 		}
 	}
 	if digits.len > 0 && digits[0] >= `0` && digits[0] <= `9` && digits.contains('.') {
-		float_value := digits.f64()
+		float_value :: digits.f64()
 		return ComptimeValue{
 			kind:        .float
 			float_value: if negative { -float_value } else { float_value }
@@ -177,7 +177,7 @@ fn (c &Cat) make_comptime_value_define(value string) ComptimeValue {
 // make_comptime_value_code_const returns value of `@code.<value>` at `pos` in `scope_id`.
 fn (c &Cat) make_comptime_value_code_const(scope_id string, value string, pos w.Pos) !ComptimeValue {
 	allocator := c.allocator
-	input := c.facts.get_input(pos.input_id) or { w.Input{} }
+	input :: c.facts.get_input(pos.input_id) or { w.Input{} }
 	match value {
 		'line' {
 			return ComptimeValue{
@@ -199,7 +199,7 @@ fn (c &Cat) make_comptime_value_code_const(scope_id string, value string, pos w.
 			}
 		}
 		'file_abs' {
-			path := if input.type == .file { os.real_path(input.source, allocator) } else { '' }
+			path :: if input.type == .file { os.real_path(input.source, allocator) } else { '' }
 			return ComptimeValue{
 				kind:         .string
 				string_value: path
@@ -241,7 +241,7 @@ fn (c &Cat) make_comptime_value_eval(unit &Unit, scope_id string, id ast.ExprId,
 					return make_comptime_value_bool(lit.value == 'true')
 				}
 				.integer {
-					parsed := w.parse_integer_literal(lit.value, c.allocator) or {
+					parsed :: w.parse_integer_literal(lit.value, c.allocator) or {
 						return error('invalid integer literal'@error)
 					}
 					return ComptimeValue{
@@ -348,7 +348,7 @@ fn (c &Cat) make_comptime_value_eval(unit &Unit, scope_id string, id ast.ExprId,
 				return c.make_comptime_value_eval(unit, scope_id, c.comptime_block_locals[e.data.ident.value], in_if)
 			}
 			if c.fn_ctx.unit == unit {
-				local_index := c.find_local(e.data.ident.value)
+				local_index :: c.find_local(e.data.ident.value)
 				if local_index >= 0 && c.fn_ctx.locals[local_index].comptime_value != ast.c_nothing {
 					return c.make_comptime_value_eval(unit, scope_id, c.fn_ctx.locals[local_index].comptime_value, in_if)
 				}
@@ -369,7 +369,7 @@ fn (c &Cat) make_comptime_value_eval(unit &Unit, scope_id string, id ast.ExprId,
 			return error('`${e.data.ident.value}` is not a compile time constant'@error)
 		}
 		.string_inter {
-			sinter := a.sinter_data(e)
+			sinter :: a.sinter_data(e)
 			out := ''
 			for i, part in sinter.strs {
 				out = '${out}${part}'@(c.allocator)
@@ -529,11 +529,11 @@ fn (v &ComptimeValue) make_comptime_value_binary_op(op token.Kind, right Comptim
 	left := *v
 	if left.kind == .string || right.kind == .string {
 		if left.kind != right.kind && (left.kind == .bool || right.kind == .bool) && (op == .eq || op == .ne) {
-			bool_value := if left.kind == .bool { left } else { right }
-			string_value := if left.kind == .string { left } else { right }
+			bool_value :: if left.kind == .bool { left } else { right }
+			string_value :: if left.kind == .string { left } else { right }
 			return error('(${@code.file}:${@code.line}) a `\$if` condition can not compare a bool (`${bool_value.bool_value}`) to a string (`${string_value.string_value}`). NOTE: a missing `-d` define evaluates to `false`. A define may be unset. Check `\$if @d.<define> { ... }`'@error)
 		}
-		order := compare_strings(left.string_value, right.string_value)
+		order :: compare_strings(left.string_value, right.string_value)
 		match op {
 			.eq { return make_comptime_value_bool(left.string_value == right.string_value) }
 			.ne { return make_comptime_value_bool(left.string_value != right.string_value) }
@@ -557,7 +557,7 @@ fn (v &ComptimeValue) make_comptime_value_binary_op(op token.Kind, right Comptim
 		return error('(${@code.file}:${@code.line}) compile time operator can not mix a bool with a number'@error)
 	}
 	if left.kind == .float || right.kind == .float {
-		left_float := if left.kind == .float { left.float_value } else { f64(left.int_value) }
+		left_float :: if left.kind == .float { left.float_value } else { f64(left.int_value) }
 		right_float := if right.kind == .float { right.float_value } else { f64(right.int_value) }
 		match op {
 			.plus { return ComptimeValue{kind: .float, float_value: left_float + right_float} }
@@ -600,7 +600,7 @@ fn (v &ComptimeValue) make_comptime_value_binary_op(op token.Kind, right Comptim
 
 // compare_strings returns -1, 0 or 1 from comparing `left` and `right` bytewise.
 fn compare_strings(left string, right string) int {
-	min_len := if left.len < right.len { left.len } else { right.len }
+	min_len :: if left.len < right.len { left.len } else { right.len }
 	for i := u32(0); i < min_len; i++ {
 		if left[i] != right[i] {
 			return if left[i] < right[i] { -1 } else { 1 }
@@ -617,7 +617,7 @@ fn utf8_first_rune(text string) u32 {
 	if text.len == 0 {
 		return 0
 	}
-	first_byte := u32(text[0])
+	first_byte :: u32(text[0])
 	if first_byte < 0x80 || text.len < 2 {
 		return first_byte
 	}
@@ -633,14 +633,14 @@ fn utf8_first_rune(text string) u32 {
 // make_comptime_value_call evaluates calls of string methods and `TypeInfo.is_ref_to` in compile time code.
 fn (c &Cat) make_comptime_value_call(unit &Unit, scope_id string, e ast.Expr, in_if bool) !ComptimeValue {
 	a := unit.code_ast
-	call := e.data.call
-	callee := a.expr(call.left)
+	call :: e.data.call
+	callee :: a.expr(call.left)
 	if callee.kind != .member || call.exprs.len != 1 {
 		return error('unsupported compile time call'@error)
 	}
-	method := callee.data.ident.value
+	method :: callee.data.ident.value
 	recv := callee.data.ident.left
-	arg := c.make_comptime_value_eval(unit, scope_id, call.exprs[0], in_if)!
+	arg :: c.make_comptime_value_eval(unit, scope_id, call.exprs[0], in_if)!
 	if method == 'is_ref_to' {
 		recv_expr := a.expr(recv)
 		tid := if recv_expr.kind == .ident {
@@ -683,11 +683,11 @@ fn (c &Cat) comptime_const_value(unit &Unit, ident string) ?ast.ExprId {
 
 // make_comptime_value_if_cond evaluates `$if` condition `id` and returns its value, a bool unless it is a `@d.*` define.
 fn (c &Cat) make_comptime_value_if_cond(unit &Unit, scope_id string, id ast.ExprId) !ComptimeValue {
-	value := c.make_comptime_value_eval(unit, scope_id, id, true)!
+	value :: c.make_comptime_value_eval(unit, scope_id, id, true)!
 	if value.kind == .bool || unit.code_ast.expr(id).kind == .comptime_const {
 		return value
 	}
-	got := match value.kind {
+	got :: match value.kind {
 		.int { 'int: ${value.int_value}'@(c.allocator) }
 		.float { 'float: ${value.float_value}'@(c.allocator) }
 		.string { 'string: ${value.string_value}'@(c.allocator) }
@@ -699,8 +699,8 @@ fn (c &Cat) make_comptime_value_if_cond(unit &Unit, scope_id string, id ast.Expr
 // comptime_if_branch returns body block of taken branch of `$if` expression `id`, or `none`.
 fn (c &Cat) comptime_if_branch(unit &Unit, scope_id string, id ast.ExprId) ?ast.StmtId {
 	a := unit.code_ast
-	e := a.expr(id)
-	if_data := e.data.if
+	e :: a.expr(id)
+	if_data :: e.data.if
 	cond := c.make_comptime_value_if_cond(unit, scope_id, if_data.cond) or {
 		c.error(err.msg(), a.expr(if_data.cond).pos)
 		return none
@@ -725,7 +725,7 @@ fn (c &Cat) comptime_if_branch(unit &Unit, scope_id string, id ast.ExprId) ?ast.
 
 // comptime_string returns constant string value of `id`, or `none`.
 fn (c &Cat) comptime_string(unit &Unit, scope_id string, id ast.ExprId) ?string {
-	value := c.make_comptime_value_eval(unit, scope_id, id, false) or { return none }
+	value :: c.make_comptime_value_eval(unit, scope_id, id, false) or { return none }
 	if value.kind != .string {
 		return none
 	}

@@ -2,7 +2,7 @@ fn nested_write() {
 	x := 42
 	context.@allocator.user_data = &void(&x)
 	assert context.@allocator.user_data != nil
-	p := &int(context.@allocator.user_data)
+	p :: &int(context.@allocator.user_data)
 	assert *p == 42
 }
 
@@ -25,7 +25,7 @@ fn test_context_by_value() {
 		context.@allocator.user_data = &void(&y)
 		assert context.user_index == 2
 		assert context.@allocator.user_data != nil
-		q := &int(context.@allocator.user_data)
+		q :: &int(context.@allocator.user_data)
 		assert *q == 43
 	}
 

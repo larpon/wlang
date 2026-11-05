@@ -2,7 +2,7 @@ $import mem
 $import hash.crc
 
 fn test_baked() ! {
-	al := mem.default_allocator()
+	al :: mem.default_allocator()
 	assert crc.crc32_bytes([]u8{}) == u32(0)
 
 	a :: '123456789'

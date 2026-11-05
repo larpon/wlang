@@ -16,9 +16,9 @@ struct Callee {
 
 // check_call checks call `e` and its arguments and returns its result type.
 fn (c &Cat) check_call(id ast.ExprId, e ast.Expr, expected_type types.TypeId) types.TypeId {
-	unit := c.fn_ctx.unit
+	unit :: c.fn_ctx.unit
 	a := unit.code_ast
-	call := e.data.call
+	call :: e.data.call
 	if a.expr_kind(call.left) == .group {
 		group_pos := a.expr(call.left).pos
 		c.error('calling a group is not allowed'@error, group_pos.with_len(e.pos.index - group_pos.index))
@@ -48,7 +48,7 @@ fn (c &Cat) check_call(id ast.ExprId, e ast.Expr, expected_type types.TypeId) ty
 				c.error_details('`string` has no `str()` method, a `string` needs no string conversion'@error, left_expr.pos, 'use `.clone(<allocator>)` if you need a copy of the string')
 				return 0
 			}
-			struct_type := c.type_of_struct(left_type)
+			struct_type :: c.type_of_struct(left_type)
 			if struct_type > 0 && !c.is_string(left_type) {
 				c.error_details('`${left_expr.data.ident.value}` is a field of `${c.type_source_name(c.ts.with_refs(c.type_of_unaliased(left_type), 0))}`, not a method'@error, left_expr.pos, 'remove the `()` to access the field')
 				return 0
@@ -100,13 +100,13 @@ fn (c &Cat) check_call(id ast.ExprId, e ast.Expr, expected_type types.TypeId) ty
 // type `value_type`.
 fn (c &Cat) check_or_block(sid ast.StmtId, value_type types.TypeId, has_err bool) {
 	a := c.fn_ctx.unit.code_ast
-	st := a.stmt(sid)
+	st :: a.stmt(sid)
 	mark := c.fn_ctx.locals.len
 	if has_err {
 		// `err` may shadow an outer `err`
 		c.declare_local(w.c_or_err_ident, c.type_of_builtin(w.c_builtin_ierror_ident), st.data.block.scope_id, st.pos, false, .variable)
 	}
-	body := st.data.block.body
+	body :: st.data.block.body
 	for i, body_sid in body {
 		if i == int(body.len) - 1 && value_type > 0 && a.stmt_kind(body_sid) == .expr_stmt {
 			value_id := a.stmt(body_sid).data.es.expr
@@ -115,7 +115,7 @@ fn (c &Cat) check_or_block(sid ast.StmtId, value_type types.TypeId, has_err bool
 				c.fn_ctx.locals.trim(int(mark))
 				return
 			}
-			value_expr := a.expr(value_id)
+			value_expr :: a.expr(value_id)
 			if value_expr.kind == .call && c.is_noreturn_call(value_id) {
 				c.check_expr(value_id, 0)
 				continue
@@ -137,8 +137,8 @@ fn (c &Cat) check_or_block(sid ast.StmtId, value_type types.TypeId, has_err bool
 // is_noreturn_call returns `true` if `id` calls a `@[noreturn]` fn like `panic` or `exit`.
 fn (c &Cat) is_noreturn_call(id ast.ExprId) bool {
 	a := c.fn_ctx.unit.code_ast
-	e := a.expr(id)
-	callee := a.expr(e.data.call.left)
+	e :: a.expr(id)
+	callee :: a.expr(e.data.call.left)
 	if callee.kind != .ident {
 		return false
 	}
@@ -223,7 +223,7 @@ fn (c &Cat) find_callee(id ast.ExprId, e ast.Expr) ?Callee {
 	if callee_expr.kind == .member {
 		name := c.resolve_member_name(call.left, callee_expr)
 		left := callee_expr.data.ident.left
-		left_expr := a.expr(left)
+		left_expr :: a.expr(left)
 		if left_expr.kind == .ident && c.find_local(left_expr.data.ident.value) < 0
 			&& !c.is_top_var(c.unit_of_scope(left_expr.data.ident.scope_id), left_expr.data.ident.value) {
 			if key := c.facts.module_key_of(left_expr.data.ident.value, left_expr.data.ident.scope_id) {
@@ -245,7 +245,7 @@ fn (c &Cat) find_callee(id ast.ExprId, e ast.Expr) ?Callee {
 				if method_type <= 0 {
 					return none
 				}
-				instance := c.fn_instance_by_tid(method_type) or { method }
+				instance :: c.fn_instance_by_tid(method_type) or { method }
 				c.set_member_access(call.left, facts.Access{
 					kind:            .method
 					method_scope_id: instance.key
@@ -304,7 +304,7 @@ fn (c &Cat) find_callee(id ast.ExprId, e ast.Expr) ?Callee {
 		})
 		return none
 	}
-	expr_type := c.check_expr(call.left, 0)
+	expr_type :: c.check_expr(call.left, 0)
 	return Callee{
 		fn_tid: expr_type
 	}
@@ -313,7 +313,7 @@ fn (c &Cat) find_callee(id ast.ExprId, e ast.Expr) ?Callee {
 // is_type_expr returns `true` if identifier `id` is a type
 fn (c &Cat) is_type_expr(id ast.ExprId) bool {
 	a := c.fn_ctx.unit.code_ast
-	e := a.expr(id)
+	e :: a.expr(id)
 	if e.kind != .ident || c.find_local(e.data.ident.value) >= 0 {
 		return false
 	}
@@ -344,7 +344,7 @@ fn (c &Cat) find_module_callee(id ast.ExprId, callee_id ast.ExprId, key string, 
 	}
 	if sym.kind == .type_decl {
 		a := c.fn_ctx.unit.code_ast
-		e := a.expr(id)
+		e :: a.expr(id)
 		if e.data.call.exprs.len == 1 {
 			a.set_expr(id, ast.Expr{
 				kind: .cast_expr
@@ -381,11 +381,11 @@ fn (c &Cat) find_module_callee(id ast.ExprId, callee_id ast.ExprId, key string, 
 // inject_receiver inserts receiver `left` of type `left_type` as first argument of method call `id`.
 fn (c &Cat) inject_receiver(id ast.ExprId, left ast.ExprId, left_type types.TypeId, method_type types.TypeId) {
 	a := c.fn_ctx.unit.code_ast
-	e := a.expr(id)
+	e :: a.expr(id)
 	if e.data.call.is_receiver_injected {
 		return
 	}
-	fn_data := c.ts.get(method_type).data.fnt
+	fn_data :: c.ts.get(method_type).data.fnt
 	recv := left
 	if fn_data.params.len > 0 {
 		param_type := fn_data.params[0].tid
@@ -406,7 +406,7 @@ fn (c &Cat) adapt_refs(id ast.ExprId, expr_type types.TypeId, expected_refs int)
 	a := c.fn_ctx.unit.code_ast
 	refs := c.unaliased_ref_count(expr_type)
 	// an alias of a reference like `alias PtRef = &Pt` has references of its aliased type
-	ref_type := if refs != c.type_ref_count(expr_type) { c.type_of_unaliased(expr_type) } else { expr_type }
+	ref_type :: if refs != c.type_ref_count(expr_type) { c.type_of_unaliased(expr_type) } else { expr_type }
 	if refs == expected_refs {
 		return id
 	}
@@ -447,7 +447,7 @@ fn (c &Cat) check_call_args(id ast.ExprId, fn_data types.FnData, callee Callee) 
 	a := c.fn_ctx.unit.code_ast
 	e := a.expr(id)
 	args := e.data.call.exprs
-	params := fn_data.params
+	params :: fn_data.params
 	first := 0
 	if callee.has_receiver && e.data.call.is_receiver_injected {
 		first = 1
@@ -547,8 +547,8 @@ fn (c &Cat) check_call_args(id ast.ExprId, fn_data types.FnData, callee Callee) 
 		}
 	}
 	if (variadic_idx < 0 && arg_count != int(params.len)) || (variadic_idx >= 0 && arg_count < int(params.len) - 1) {
-		got := arg_count - first
-		expected_count := int(params.len) - first
+		got :: arg_count - first
+		expected_count :: int(params.len) - first
 		c.error('`${callee.name}` expects ${expected_count} argument(s), got ${got}'@error, e.pos)
 		for i := first; i < arg_count; i++ {
 			c.check_expr(args[i], 0)
@@ -558,14 +558,14 @@ fn (c &Cat) check_call_args(id ast.ExprId, fn_data types.FnData, callee Callee) 
 	for i := first; i < arg_count; i++ {
 		param_idx := i
 		if variadic_idx >= 0 {
-			after := int(params.len) - 1 - variadic_idx
+			after :: int(params.len) - 1 - variadic_idx
 			if i >= variadic_idx && i < arg_count - after {
 				param_idx = variadic_idx
 			} else if i >= arg_count - after {
 				param_idx = int(params.len) - (arg_count - i)
 			}
 		}
-		param := params[param_idx]
+		param :: params[param_idx]
 		param_type := param.tid
 		if param.is_variadic {
 			param_type = c.type_of_elem(param_type)
@@ -600,10 +600,10 @@ fn (c &Cat) is_container_method(method Sym) bool {
 // container_method_type returns fn type of builtin container method `method_type` for receiver `recv`, with
 // `&void` replaced by element or map key type and container results by receiver type.
 fn (c &Cat) container_method_type(method_type types.TypeId, recv types.TypeId) types.TypeId {
-	fn_data := c.ts.get(method_type).data.fnt
+	fn_data :: c.ts.get(method_type).data.fnt
 	recv_unaliased := c.type_of_unaliased(c.ts.with_refs(recv, 0))
 	recv_kind := c.ts.kind_of(recv_unaliased)
-	elem := if recv_kind == .map_type { c.ts.get(recv_unaliased).data.mp.key_type } else { c.type_of_elem(recv_unaliased) }
+	elem :: if recv_kind == .map_type { c.ts.get(recv_unaliased).data.mp.key_type } else { c.type_of_elem(recv_unaliased) }
 	params := []types.ParamRec{cap: int(fn_data.params.len), @allocator: c.ts.allocator}
 	for i, param in fn_data.params {
 		param_type := param.tid
@@ -630,7 +630,7 @@ fn (c &Cat) container_method_type(method_type types.TypeId, recv types.TypeId) t
 fn (c &Cat) check_struct_args(args_id ast.ExprId, param_type types.TypeId) {
 	a := c.fn_ctx.unit.code_ast
 	struct_type := c.ts.with_refs(c.type_of_unaliased(param_type), 0)
-	rec := c.ts.get(struct_type)
+	rec :: c.ts.get(struct_type)
 	args_expr := a.expr_ref(args_id)
 	args_expr.data.struct_ini.value = rec.data.st.ident
 	args_expr.data.struct_ini.origin_scope_id = rec.data.st.scope_id
@@ -640,9 +640,9 @@ fn (c &Cat) check_struct_args(args_id ast.ExprId, param_type types.TypeId) {
 
 // default_struct_init returns a `T{}` expression for struct type `tid`.
 fn (c &Cat) default_struct_init(tid types.TypeId, pos w.Pos) ast.ExprId {
-	a := c.fn_ctx.unit.code_ast
+	a :: c.fn_ctx.unit.code_ast
 	struct_type := c.ts.with_refs(c.type_of_unaliased(tid), 0)
-	rec := c.ts.get(struct_type)
+	rec :: c.ts.get(struct_type)
 	return c.make_expr(ast.Expr{
 		kind: .struct_init
 		pos:  pos
@@ -658,7 +658,7 @@ fn (c &Cat) default_struct_init(tid types.TypeId, pos w.Pos) ast.ExprId {
 
 // set_member_access sets `access` of member expression `id`.
 fn (c &Cat) set_member_access(id ast.ExprId, access facts.Access) {
-	unit := c.fn_ctx.unit
+	unit :: c.fn_ctx.unit
 	access.parent_scope_id = unit.code_ast.scope_id
 	// keys and scope ids are interned, names come from ASTs
 	c.facts.set_access_once_owned(unit.code_ast.scope_id, id, access, c.facts.allocator)
@@ -721,9 +721,9 @@ fn (c &Cat) check_method_is_visible(method Sym, pos w.Pos) {
 	if c.is_method_visible(method) {
 		return
 	}
-	module_name := method.unit.key
-	type_name := facts.last_scope_segment(facts.parent_scope_id(method.key))
-	method_name := facts.last_scope_segment(method.key)
+	module_name :: method.unit.key
+	type_name :: facts.last_scope_segment(facts.parent_scope_id(method.key))
+	method_name :: facts.last_scope_segment(method.key)
 	c.error_at('`${module_name}.${type_name}.${method_name}` is private to module `${module_name}`. Make it `pub` to export it'@error, pos)
 }
 
@@ -732,14 +732,14 @@ fn (c &Cat) find_method(recv types.TypeId, name string) ?Sym {
 	name_id := c.name_id(name)
 	// NOTE: a container method of the unit being checked comes first, so the unit is part of the key
 	unit_id := c.name_id(c.fn_ctx.unit.scope_id)
-	memo_key := (u64(unit_id) << 48) | (u64(recv) << 24) | u64(name_id)
+	memo_key :: (u64(unit_id) << 48) | (u64(recv) << 24) | u64(name_id)
 	if memo_key in c.method_cache {
 		return c.method_cache[memo_key]
 	}
 	if memo_key in c.method_misses {
 		return none
 	}
-	method := c.find_method_uncached(recv, name) or {
+	method :: c.find_method_uncached(recv, name) or {
 		// all methods are declared before checking starts, generated ones are made by lookup
 		c.method_misses[memo_key] = true
 		return none
@@ -753,7 +753,7 @@ fn (c &Cat) name_id(name string) int {
 	if name in c.name_ids {
 		return c.name_ids[name]
 	}
-	id := c.name_ids.len + 1
+	id :: c.name_ids.len + 1
 	c.name_ids[name] = id
 	return id
 }
@@ -773,12 +773,12 @@ fn (c &Cat) find_method_uncached(recv types.TypeId, name string) ?Sym {
 		.array, .map_type, .fixed_array {
 			if name == w.c_str_method {
 				// containers of types with same name in different modules should have own generated `str()`
-				str_key := c.gen_str_key(c.type_of_declaration(base_type))
+				str_key :: c.gen_str_key(c.type_of_declaration(base_type))
 				if str_key in c.gen_strs {
 					return c.gen_strs[str_key]
 				}
 			}
-			ident := ast.instance_key_ident(c.ts, base_type)
+			ident :: ast.instance_key_ident(c.ts, base_type)
 			for _, scope in [2]string{c.fn_ctx.unit.scope_id, w.c_global_ident} {
 				method_key := c.facts.intern('${scope}.${ident}.${name}'@(allocator))
 				if method_key in c.methods && !(name == w.c_str_method && c.methods[method_key].key in c.gen_str_keys) {
@@ -794,7 +794,7 @@ fn (c &Cat) find_method_uncached(recv types.TypeId, name string) ?Sym {
 		}
 		else {}
 	}
-	ts_scope := c.type_scope(base_type)
+	ts_scope :: c.type_scope(base_type)
 	if ts_scope != '' {
 		method_key := c.facts.intern('${ts_scope}.${name}'@(allocator))
 		if method_key in c.methods {
@@ -803,7 +803,7 @@ fn (c &Cat) find_method_uncached(recv types.TypeId, name string) ?Sym {
 		if (rec.kind == .struct_type || rec.kind == .union_type) && rec.data.st.scope_id == w.c_global_ident {
 			// method of builtin type declared in module or program
 			for _, unit in c.units {
-				unit_method_key := c.facts.intern('${unit.scope_id}.${rec.data.st.ident}.${name}'@(allocator))
+				unit_method_key :: c.facts.intern('${unit.scope_id}.${rec.data.st.ident}.${name}'@(allocator))
 				if unit_method_key in c.methods {
 					return c.methods[unit_method_key]
 				}
@@ -814,7 +814,7 @@ fn (c &Cat) find_method_uncached(recv types.TypeId, name string) ?Sym {
 		return c.find_method(rec.data.al.value_type, name)
 	}
 	if rec.kind == .string_type {
-		string_method_key := 'global.string.${name}'@(c.allocator)
+		string_method_key :: 'global.string.${name}'@(c.allocator)
 		if string_method_key in c.methods {
 			return c.methods[string_method_key]
 		}
@@ -822,7 +822,7 @@ fn (c &Cat) find_method_uncached(recv types.TypeId, name string) ?Sym {
 	if c.is_integer(base_type) {
 		// integers share methods, so `55.is_digit()` calls `(c u8) is_digit()`
 		for _, int_type in [9]string{'u8', 'int', 'i64', 'u64', 'u32', 'i32', 'u16', 'i16', 'i8'} {
-			method_key := c.facts.intern('global.${int_type}.${name}'@(allocator))
+			method_key :: c.facts.intern('global.${int_type}.${name}'@(allocator))
 			if method_key in c.methods {
 				return c.methods[method_key]
 			}
@@ -849,7 +849,7 @@ fn (c &Cat) fn_instance_by_tid(tid types.TypeId) ?Sym {
 
 // no_member_error errors on missing field or method `name` of type `tid`.
 fn (c &Cat) no_member_error(tid types.TypeId, name string, pos w.Pos) {
-	rec := c.ts.get(c.ts.with_refs(tid, 0))
+	rec :: c.ts.get(c.ts.with_refs(tid, 0))
 	if rec.kind == .alias_type {
 		c.error('type `${c.type_source_name(c.ts.with_refs(tid, 0))}` (alias of `${c.type_source_name(rec.data.al.value_type)}`) has no field or method `${name}`'@error, pos)
 		return
@@ -931,13 +931,13 @@ fn (c &Cat) check_member(id ast.ExprId, e ast.Expr, expected_type types.TypeId) 
 	}
 	if left_expr.kind == .member {
 		// `mod.Enum.field`
-		module_expr := a.expr(left_expr.data.ident.left)
+		module_expr :: a.expr(left_expr.data.ident.left)
 		if module_expr.kind == .ident && c.find_local(module_expr.data.ident.value) < 0
 			&& !c.has_top(c.unit_of_scope(module_expr.data.ident.scope_id), module_expr.data.ident.value) {
 			if key := c.facts.module_key_of(module_expr.data.ident.value, module_expr.data.ident.scope_id) {
-				module_unit := c.units[c.unit_index_by_key[key]]
+				module_unit :: c.units[c.unit_index_by_key[key]]
 				if left_expr.data.ident.value in module_unit.syms {
-					sym := module_unit.syms[left_expr.data.ident.value]
+					sym :: module_unit.syms[left_expr.data.ident.value]
 					if sym.kind == .type_decl {
 						c.set_type(left, sym.tid)
 						is_rechecked := c.type_of(id) > 0
@@ -949,7 +949,7 @@ fn (c &Cat) check_member(id ast.ExprId, e ast.Expr, expected_type types.TypeId) 
 	}
 	left_type := c.check_expr(left, 0)
 	if (left_type <= 0 || c.is_void(left_type)) && c.is_fn_type_call(left) {
-		callee_expr := a.expr(a.expr(left).data.call.left)
+		callee_expr :: a.expr(a.expr(left).data.call.left)
 		c.error('can not access `${name}` since `${callee_expr.data.ident.value}` does not return a value'@error, e.pos)
 		return 0
 	}
@@ -1018,7 +1018,7 @@ fn (c &Cat) check_enum_value_is_short(id ast.ExprId, tid types.TypeId, expected_
 // is_line_start_expr returns `true` if the qualified name ending at member `pos` starts its line and is no `name:` key.
 // A shorthand `.name` there would continue the expression of the line before.
 fn (c &Cat) is_line_start_expr(pos w.Pos, name string) bool {
-	input := c.facts.get_input(pos.input_id) or { return false }
+	input :: c.facts.get_input(pos.input_id) or { return false }
 	source := if input.type == .file { os.read_file(input.source, c.allocator) or { return false } } else { input.source }
 	line_start := 0
 	line := 1
@@ -1029,7 +1029,7 @@ fn (c &Cat) is_line_start_expr(pos w.Pos, name string) bool {
 		}
 	}
 	start := line_start + pos.col - 1
-	name_end := start + 1 + int(name.len)
+	name_end :: start + 1 + int(name.len)
 	if name_end < source.len && source[name_end] == `:` {
 		return false
 	}
@@ -1048,7 +1048,7 @@ fn (c &Cat) is_line_start_expr(pos w.Pos, name string) bool {
 // check_type_member checks `Type.name`, an enum value or method value, and returns its type.
 fn (c &Cat) check_type_member(id ast.ExprId, tid types.TypeId, name string, pos w.Pos) types.TypeId {
 	unaliased := c.type_of_unaliased(tid)
-	rec := c.ts.get(unaliased)
+	rec :: c.ts.get(unaliased)
 	if rec.kind == .enum_type {
 		for _, field in rec.data.en.enum_fields {
 			if field.ident == name {
@@ -1095,11 +1095,11 @@ fn (c &Cat) amp_on_literal_error(pos w.Pos) {
 // unwrap_module_group rewrites `(mod).name` to `mod.name` and returns `true` if it did.
 fn (c &Cat) unwrap_module_group(id ast.ExprId) bool {
 	a := c.fn_ctx.unit.code_ast
-	left_expr := a.expr(a.expr(id).data.ident.left)
+	left_expr :: a.expr(a.expr(id).data.ident.left)
 	if left_expr.kind != .group || a.expr_kind(left_expr.data.group.left) != .ident {
 		return false
 	}
-	group_ident := a.expr(left_expr.data.group.left).data.ident
+	group_ident :: a.expr(left_expr.data.group.left).data.ident
 	if c.find_local(group_ident.value) >= 0 || !c.facts.is_imported_module(group_ident.value, group_ident.scope_id) {
 		return false
 	}
@@ -1137,14 +1137,14 @@ fn (c &Cat) check_module_member(id ast.ExprId, key string, alias_name string, na
 // check_index checks `left[i]` and returns its element type.
 fn (c &Cat) check_index(id ast.ExprId, e ast.Expr) types.TypeId {
 	a := c.fn_ctx.unit.code_ast
-	index := e.data.index
+	index :: e.data.index
 	left_type := c.check_expr(index.left, 0)
 	if left_type <= 0 {
 		return 0
 	}
 	int_type := c.ts.add_primitive(.int)
 	unaliased := c.type_of_unaliased(left_type)
-	rec := c.ts.get(unaliased)
+	rec :: c.ts.get(unaliased)
 	result := types.TypeId(0)
 	if rec.refs > 0 && !(rec.refs == 1 && (rec.kind == .array || rec.kind == .fixed_array || rec.kind == .map_type)) {
 		index_type := c.to_concrete_type(index.right, c.check_expr(index.right, int_type))
@@ -1156,7 +1156,7 @@ fn (c &Cat) check_index(id ast.ExprId, e ast.Expr) types.TypeId {
 		base := c.ts.with_refs(unaliased, 0)
 		match c.ts.kind_of(base) {
 			.map_type {
-				map_data := c.ts.get(base).data.mp
+				map_data :: c.ts.get(base).data.mp
 				key_type := c.check_expr(index.right, map_data.key_type)
 				c.check_value_type(index.right, key_type, map_data.key_type, 'index')
 				result = map_data.value_type
@@ -1216,7 +1216,7 @@ fn (c &Cat) check_struct_init(id ast.ExprId, e ast.Expr, expected_type types.Typ
 				has_module_prefix: true
 			}
 		}
-		saved_suffix := c.unknown_type_suffix
+		saved_suffix :: c.unknown_type_suffix
 		c.unknown_type_suffix = ' in struct/union literal'
 		init_type = c.find_type_by_name(name_data, init.origin_scope_id, e.pos)
 		c.unknown_type_suffix = saved_suffix
@@ -1225,7 +1225,7 @@ fn (c &Cat) check_struct_init(id ast.ExprId, e ast.Expr, expected_type types.Typ
 		return 0
 	}
 	struct_type := c.type_of_struct(init_type)
-	init_kind := c.type_kind(init_type)
+	init_kind :: c.type_kind(init_type)
 	if c.type_ref_count(init_type) == 0 && (init_kind == .fixed_array || init_kind == .array || init_kind == .map_type)
 		&& init.kvs.len == 0 {
 		// `Alias{}` of a container type is its empty value
@@ -1243,7 +1243,7 @@ fn (c &Cat) check_struct_init(id ast.ExprId, e ast.Expr, expected_type types.Typ
 				data: ast.ExprData{array_ini: ast.ArrayInitData{tid: c.type_of_elem(unaliased)}}
 			})
 		} else {
-			map_data := c.ts.get(unaliased).data.mp
+			map_data :: c.ts.get(unaliased).data.mp
 			a.set_expr(id, ast.Expr{
 				kind: .map_init
 				pos:  e.pos
@@ -1260,7 +1260,7 @@ fn (c &Cat) check_struct_init(id ast.ExprId, e ast.Expr, expected_type types.Typ
 		c.error('unknown type `${init.value}` in struct/union literal'@error, e.pos)
 		return 0
 	}
-	rec := c.ts.get(struct_type)
+	rec :: c.ts.get(struct_type)
 	if init.value != rec.data.st.ident {
 		init_expr := a.expr_ref(id)
 		init_expr.data.struct_ini.value = rec.data.st.ident
@@ -1268,7 +1268,7 @@ fn (c &Cat) check_struct_init(id ast.ExprId, e ast.Expr, expected_type types.Typ
 		init_expr.data.struct_ini.poly_args = []types.TypeId{}
 	}
 	// read before checking field values, one of them can be a heap init of its own
-	is_heap_init := c.heap_init_literal == id
+	is_heap_init :: c.heap_init_literal == id
 	for i, field_init in init.kvs {
 		key_expr := a.expr(field_init.key)
 		key := key_expr.data.ident.value
@@ -1314,7 +1314,7 @@ fn (c &Cat) check_struct_init(id ast.ExprId, e ast.Expr, expected_type types.Typ
 // allocator_type returns `mem.Allocator`.
 fn (c &Cat) allocator_type() types.TypeId {
 	if w.c_mem_module in c.unit_index_by_key {
-		mem_unit := c.units[c.unit_index_by_key[w.c_mem_module]]
+		mem_unit :: c.units[c.unit_index_by_key[w.c_mem_module]]
 		if w.c_allocator_ident in mem_unit.syms {
 			return mem_unit.syms[w.c_allocator_ident].tid
 		}
@@ -1324,7 +1324,7 @@ fn (c &Cat) allocator_type() types.TypeId {
 
 // check_array_init checks `[a, b]`, `[]T{...}` or `[N]T{...}` and returns its type.
 fn (c &Cat) check_array_init(id ast.ExprId, e ast.Expr, expected_type types.TypeId) types.TypeId {
-	unit := c.fn_ctx.unit
+	unit :: c.fn_ctx.unit
 	a := unit.code_ast
 	init := e.data.array_ini
 	int_type := c.ts.add_primitive(.int)
@@ -1425,9 +1425,9 @@ fn (c &Cat) check_array_init(id ast.ExprId, e ast.Expr, expected_type types.Type
 
 // check_map_init checks `#{k: v}` or `#[K]V{...}` and returns its type.
 fn (c &Cat) check_map_init(id ast.ExprId, e ast.Expr, expected_type types.TypeId) types.TypeId {
-	unit := c.fn_ctx.unit
+	unit :: c.fn_ctx.unit
 	a := unit.code_ast
-	init := e.data.map_ini
+	init :: e.data.map_ini
 	key_type := types.TypeId(0)
 	value_type := types.TypeId(0)
 	if init.key_tid > 0 {
@@ -1444,7 +1444,7 @@ fn (c &Cat) check_map_init(id ast.ExprId, e ast.Expr, expected_type types.TypeId
 		}
 	}
 	for i, pair in init.kvs {
-		key_expr := a.expr(pair.key)
+		key_expr :: a.expr(pair.key)
 		if key_expr.kind == .basic_lit {
 			for j := 0; j < i; j++ {
 				earlier := a.expr(init.kvs[j].key)
@@ -1493,7 +1493,7 @@ fn (c &Cat) resolve_comptime_expr(id ast.ExprId, e ast.Expr, expected_type types
 	comptime := e.data.ct
 	match comptime.ct_ident {
 		.offsetof {
-			offset := c.offsetof_value(id) or {
+			offset :: c.offsetof_value(id) or {
 				c.error(err.msg(), e.pos)
 				return 0
 			}
@@ -1524,9 +1524,9 @@ fn (c &Cat) resolve_comptime_expr(id ast.ExprId, e ast.Expr, expected_type types
 		.run {
 			run_key := c.facts.intern('<run>#${c.run_key_count}'@(c.facts.allocator))
 			c.run_key_count++
-			saved_key := c.fn_ctx.key
+			saved_key :: c.fn_ctx.key
 			c.fn_ctx.key = run_key
-			saved_in_run := c.is_in_run_call
+			saved_in_run :: c.is_in_run_call
 			c.is_in_run_call = true
 			expr_type := c.check_expr(comptime.left, expected_type)
 			c.is_in_run_call = saved_in_run
@@ -1583,7 +1583,7 @@ fn (c &Cat) resolve_comptime_expr(id ast.ExprId, e ast.Expr, expected_type types
 			})
 			expr_type := c.check_expr_kind(id, expected_type)
 			if expr_type > 0 && c.type_prim(expr_type) == .unknown && stmts.len > 1 {
-				last := a.stmt(stmts[stmts.len - 1])
+				last :: a.stmt(stmts[stmts.len - 1])
 				if last.kind == .expr_stmt {
 					c.error('`\$if` expression branches with intermediate statements must produce a primitive value (got `${c.type_source_name(expr_type)}`). Use `\$run` for complex comptime evaluations. Transferring heap allocated objects and pointers is not supported, though'@error, a.expr(last.data.es.expr).pos)
 				}
@@ -1655,7 +1655,7 @@ fn (c &Cat) type_of_thread(id ast.ExprId, return_type types.TypeId, pos w.Pos) t
 		c.error('`spawn` needs the `async` module'@error, pos)
 		return 0
 	}
-	async_unit := c.units[c.unit_index_by_key[w.c_async_module]]
+	async_unit :: c.units[c.unit_index_by_key[w.c_async_module]]
 	thread_tid := types.TypeId(0)
 	if return_type <= 0 || c.is_void(return_type) {
 		if w.c_async_void_thread_ident in async_unit.syms {
@@ -1683,7 +1683,7 @@ fn (c &Cat) type_of_thread(id ast.ExprId, return_type types.TypeId, pos w.Pos) t
 		}
 	}
 	if w.c_mem_module in c.unit_index_by_key {
-		mem_unit := c.units[c.unit_index_by_key[w.c_mem_module]]
+		mem_unit :: c.units[c.unit_index_by_key[w.c_mem_module]]
 		for _, name in [2]string{w.c_mem_thread_arena_fn, w.c_mem_thread_arena_end_fn} {
 			if name in mem_unit.syms {
 				c.use_decl(mem_unit.syms[name])
@@ -1736,7 +1736,7 @@ fn (c &Cat) instance_by_name(unit &Unit, name string, pos w.Pos) ?Sym {
 		}
 		sym_ast := sym.unit.code_ast
 		fn_data := sym_ast.fn_data(sym_ast.expr(sym.expr))
-		names := c.poly_names(fn_data)
+		names :: c.poly_names(fn_data)
 		if names.len != 1 {
 			continue
 		}

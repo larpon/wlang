@@ -91,7 +91,7 @@ fn solar_system() [11]CelestialBody {
 
 	// insertion sort, closest first
 	for i in 1..bodies.len {
-		body := bodies[i]
+		body :: bodies[i]
 		j := i
 		for j > 0 && bodies[j - 1].distance > body.distance {
 			bodies[j] = bodies[j - 1]

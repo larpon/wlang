@@ -5,9 +5,9 @@ $load './backend_test_helpers.w'
 
 fn test_gl_offscreen() {
 	a := context.temp_allocator
-	w_bin := build.w(name: 'w_for_gl_test', allocator: a) or { panic(err.msg()) }
+	w_bin :: build.w(name: 'w_for_gl_test', allocator: a) or { panic(err.msg()) }
 	root := os.real_path(os.dir(@w.modules, a), a)
-	example := os.join_path(root, 'examples', 'gfx', 'gl_offscreen.w', a)
+	example :: os.join_path(root, 'examples', 'gfx', 'gl_offscreen.w', a)
 	os.setenv('EGL_PLATFORM', 'surfaceless', true)
 	os.setenv('LIBGL_ALWAYS_SOFTWARE', '1', true)
 	cmd := '"${w_bin}" -b c -d gfx_backend=gl run "${example}"'@(a)

@@ -25,13 +25,13 @@ fn make_enum_short() int {
 
 fn make_array() int {
 	a := []Elem{len: 2}
-	n := a.len
+	n :: a.len
 	a.free()
 	return n
 }
 
 fn make_fixed_array() int {
-	a := [2]Elem{}
+	a :: [2]Elem{}
 	return a.len
 }
 

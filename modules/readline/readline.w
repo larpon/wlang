@@ -156,7 +156,7 @@ pub fn (r &Readline) disable_raw_mode() {
 
 // read_char reads a single character.
 pub fn (r &Readline) read_char() !int {
-	c := term.utf8_getchar() or { return error('end of input') }
+	c :: term.utf8_getchar() or { return error('end of input') }
 	return c
 }
 
@@ -168,7 +168,7 @@ pub fn (r &Readline) read_char() !int {
 // The `prompt` `string` is output as a prefix text for the input capturing.
 // read_line_utf8 is the main method of the `readline` module and `Readline` struct.
 pub fn (r &Readline) read_line_utf8(prompt string) ![]rune {
-	al := r.allocator
+	al :: r.allocator
 	r.current = []rune{@allocator: al}
 	r.cursor = 0
 	r.prompt = prompt
@@ -243,7 +243,7 @@ pub fn read_line_utf8(prompt string, a mem.Allocator) ![]rune {
 	r := Readline{
 		allocator: __pick_allocator(a, context.@allocator)
 	}
-	s := r.read_line_utf8(prompt)!
+	s :: r.read_line_utf8(prompt)!
 	return s
 }
 
@@ -255,7 +255,7 @@ pub fn read_line(prompt string, a mem.Allocator) !string {
 	r := Readline{
 		allocator: __pick_allocator(a, context.@allocator)
 	}
-	s := r.read_line(prompt)!
+	s :: r.read_line(prompt)!
 	return s
 }
 
@@ -263,7 +263,7 @@ fn (r &Readline) action_for_byte(c int) Action {
 	if c > 255 {
 		return .insert_character
 	}
-	b := u8(c)
+	b :: u8(c)
 	if b == `\0` || b == u8(0x3) || b == u8(0x4) || b == u8(255) {
 		return .eof
 	}
@@ -412,7 +412,7 @@ fn get_screen_columns() int {
 		return 80
 	} $else {
 		ws := Winsize{}
-		cols := if termios.ioctl(1, termios.c_tiocgwinsz, &ws) == -1 { 80 } else { int(ws.ws_col) }
+		cols :: if termios.ioctl(1, termios.c_tiocgwinsz, &ws) == -1 { 80 } else { int(ws.ws_col) }
 		return cols
 	}
 }
@@ -437,7 +437,7 @@ fn calculate_screen_position(x_in int, y_in int, screen_columns int, char_count 
 	out[1] = y
 	chars_remaining := char_count
 	for chars_remaining > 0 {
-		chars_this_row := if (x + chars_remaining) < screen_columns {
+		chars_this_row :: if (x + chars_remaining) < screen_columns {
 			chars_remaining
 		} else {
 			screen_columns - x
@@ -541,7 +541,7 @@ fn (r &Readline) delete_word_left() {
 		return
 	}
 
-	orig_cursor := r.cursor
+	orig_cursor :: r.cursor
 	if r.cursor >= r.current.len {
 		r.cursor = r.current.len - 1
 	}
@@ -623,7 +623,7 @@ fn (r &Readline) move_cursor_end() {
 }
 
 fn (r &Readline) is_break_character(c rune) bool {
-	break_characters := ' \t\v\f\a\b\r\n`~!@#$%^&*()-=+[{]}\\|;:\'",<.>/?'
+	break_characters :: ' \t\v\f\a\b\r\n`~!@#$%^&*()-=+[{]}\\|;:\'",<.>/?'
 	for i := 0; i < int(break_characters.len); i++ {
 		if rune(break_characters.str[i]) == c {
 			return true
@@ -746,8 +746,8 @@ fn (r &Readline) suspend_process() {
 	$if @os.windows {
 		return
 	} $else {
-		wchild := os.getenv('W_CHILD', r.allocator) or { ''.clone(r.allocator) } // TODO: should W also do this?
-		is_standalone := wchild != 'true'
+		wchild :: os.getenv('W_CHILD', r.allocator) or { ''.clone(r.allocator) } // TODO: should W also do this?
+		is_standalone :: wchild != 'true'
 		r.disable_raw_mode()
 		if !is_standalone {
 			// We have to SIGSTOP the parent wlang process

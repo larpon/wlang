@@ -1,11 +1,11 @@
 fn test_empty_array_init() {
-	a := []int{}
+	a :: []int{}
 	assert a.len == 0
 	assert a.cap == 0
 }
 
 fn test_empty_f64_array() {
-	a := []f64{}
+	a :: []f64{}
 	assert a.len == 0
 }
 

@@ -18,8 +18,8 @@ fn test_cp() ! {
 	new_file_name := os.join_path_single(root, 'cp_new_example.txt')
 	os.write_file(old_file_name, 'Test data 1 2 3, W is awesome #$%^[]!~⭐')!
 	os.cp(old_file_name, new_file_name)!
-	old_file := os.read_file(old_file_name)!
-	new_file := os.read_file(new_file_name)!
+	old_file :: os.read_file(old_file_name)!
+	new_file :: os.read_file(new_file_name)!
 	assert old_file == new_file
 	// the destination exists
 	failed := false
@@ -37,8 +37,8 @@ fn test_cp_to_folder() ! {
 	os.write_file(file_name, 'Test data 1 2 3, W is awesome #$%^[]!~⭐')!
 	os.cp(file_name, folder)!
 	new_file_path := os.join_path_single(folder, 'cp_to_folder_example.txt')
-	old_file := os.read_file(file_name)!
-	new_file := os.read_file(new_file_path)!
+	old_file :: os.read_file(file_name)!
+	new_file :: os.read_file(new_file_path)!
 	assert old_file == new_file
 	os.rm(file_name)!
 	os.rm(new_file_path)!
@@ -62,21 +62,21 @@ fn test_walk_ext() ! {
 	] {
 		os.write_file(os.join_path_single(base, file), file)!
 	}
-	top := os.walk_ext(base, '.txt')
+	top :: os.walk_ext(base, '.txt')
 	assert top.len == 4
 	for p in top {
 		assert p.starts_with(base)
 		assert p.ends_with('.txt')
 		assert !p.contains('.hidden')
 	}
-	with_hidden := os.walk_ext(base, '.txt', hidden: true)
+	with_hidden :: os.walk_ext(base, '.txt', hidden: true)
 	assert with_hidden.len == 5
-	sub := os.walk_ext(os.join_path_single(base, 'a1/a2'), '.txt')
+	sub :: os.walk_ext(os.join_path_single(base, 'a1/a2'), '.txt')
 	assert sub.len == 1
 	assert sub[0].ends_with('x.txt')
-	mds := os.walk_ext(base, '.md')
+	mds :: os.walk_ext(base, '.md')
 	assert mds.len == 2
-	none_found := os.walk_ext(os.join_path_single(root, 'does_not_exist'), '.txt')
+	none_found :: os.walk_ext(os.join_path_single(root, 'does_not_exist'), '.txt')
 	assert none_found.len == 0
 }
 

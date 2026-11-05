@@ -265,7 +265,7 @@ fn (n &Net) start(cfg Config) bool {
 	if cfg.mode == mode_host || cfg.mode == mode_server {
 		n.is_server = true
 		n.side = .gb
-		listen_sock := net.udp_bind(net.addr_any(cfg.port)) or {
+		listen_sock :: net.udp_bind(net.addr_any(cfg.port)) or {
 			eprintln('dogfight: failed listening on port ${cfg.port}: ${err.msg()}')
 			return false
 		}
@@ -283,11 +283,11 @@ fn (n &Net) start(cfg Config) bool {
 
 	// Join...
 	n.side = .de
-	target := net.parse_endpoint(cfg.peer, default_port, mem.default_allocator()) or {
+	target :: net.parse_endpoint(cfg.peer, default_port, mem.default_allocator()) or {
 		eprintln('dogfight: can not use "${cfg.peer}": ${err.msg()}')
 		return false
 	}
-	client_sock := net.udp_open() or {
+	client_sock :: net.udp_open() or {
 		eprintln('dogfight: can not open a socket: ${err.msg()}')
 		return false
 	}
@@ -308,7 +308,7 @@ fn (n &Net) send(len int, to net.Addr) {
 }
 
 fn (n &Net) poll(from &net.Addr) int {
-	got := n.sock.recv_from(n.rx, from) or { 0 }
+	got :: n.sock.recv_from(n.rx, from) or { 0 }
 	return got
 }
 

@@ -2,19 +2,19 @@ $import './test_modules/testdefermod' as dm
 
 fn direct() int {
 	count := 0
-	a := dm.bump_in_defer(&count, true) or { -1 }
+	a :: dm.bump_in_defer(&count, true) or { -1 }
 	return a + count
 }
 
 fn propagated() int {
 	count := 0
-	a := dm.propagate(&count, true) or { -1 }
+	a :: dm.propagate(&count, true) or { -1 }
 	return a + count
 }
 
 fn errored() int {
 	count := 0
-	a := dm.propagate(&count, false) or { -1 }
+	a :: dm.propagate(&count, false) or { -1 }
 	return a + count
 }
 

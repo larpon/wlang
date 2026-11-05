@@ -147,10 +147,10 @@ cmd_build() {
 $import os
 
 fn main() {
-	is_dir := os.is_dir(".")
-	is_file := os.is_file("Makefile")
-	mtime := os.file_last_mod_unix("Makefile")
-	tests := os.walk_ext("tests/common", "_test.w")
+	is_dir :: os.is_dir(".")
+	is_file :: os.is_file("Makefile")
+	mtime :: os.file_last_mod_unix("Makefile")
+	tests :: os.walk_ext("tests/common", "_test.w")
 	println("hello from W, pointers are ${$sizeof(&void)} bytes")
 	println("is_dir(.)=${is_dir} is_file(Makefile)=${is_file} mtime(Makefile)=${mtime}")
 	println("walk_ext(tests/common, _test.w): ${tests.len} files")

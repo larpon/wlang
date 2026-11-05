@@ -31,7 +31,7 @@ pub fn (c &Compiler) stmt(id ast.StmtId) {
 		}
 		.expr_stmt {
 			c.expr(stmt.data.es.expr)
-			expr := c.ast.expr(stmt.data.es.expr)
+			expr :: c.ast.expr(stmt.data.es.expr)
 			// Assignments should be stack-neutral (set ops pop their value); skip the pop to avoid leaks.
 			// IfExpr in statement position (is_expr == false) is already stack-neutral.
 			if expr.kind == .assign {} else if expr.kind == .if_expr {
@@ -169,8 +169,8 @@ pub fn (c &Compiler) decl_stmt(stmt ast.Stmt) {
 		c.symbols[mfacts.intern('${c.ast.scope_id}.${stmt.data.decl.ident}'@(mfacts.allocator))] = symbol
 	}
 
-	num_defs := c.num_defs
-	init_temps := symbol.scope == .global && c.init_temp_slot > 0
+	num_defs :: c.num_defs
+	init_temps :: symbol.scope == .global && c.init_temp_slot > 0
 	if init_temps {
 		c.num_defs = c.init_temp_slot
 	}
@@ -231,7 +231,7 @@ fn (c &Compiler) is_ierror_var(expr ast.Expr) bool {
 	if expr.kind != .ident {
 		return false
 	}
-	ierror_type := c.type_id_of_ident(w.c_builtin_ierror_ident, w.c_global_ident) or { return false }
+	ierror_type :: c.type_id_of_ident(w.c_builtin_ierror_ident, w.c_global_ident) or { return false }
 	return c.expr_type_of(expr, expr.data.ident.scope_id) == ierror_type
 }
 
@@ -241,7 +241,7 @@ pub fn (c &Compiler) return_stmt(stmt ast.Stmt) {
 		return
 	}
 	ts := c.types_reg()
-	ret_kind := if c.cur_return_type != types.c_tid_nothing { ts.kind_of(c.cur_return_type) } else { .void_type }
+	ret_kind :: if c.cur_return_type != types.c_tid_nothing { ts.kind_of(c.cur_return_type) } else { .void_type }
 	expr := c.ast.expr(stmt.data.es.expr)
 
 	if expr.kind == .nil_lit && expr.is_none {

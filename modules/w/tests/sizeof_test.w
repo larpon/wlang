@@ -22,6 +22,6 @@ fn test_sizeof_in_expressions() {
 }
 
 fn test_sizeof_in_declaration() {
-	sz := $sizeof(f64)
+	sz :: $sizeof(f64)
 	assert sz == 8
 }

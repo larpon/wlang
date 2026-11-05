@@ -18,42 +18,42 @@ fn test_flag_tail() ! {
 	skip_posix_and_gnu_args_tails := ['skipme', '-f', 'tail0', 'tail1', 'tail2']
 
 	// Test `@[tail]` edge-cases
-	m1 := flag.to_struct.<ConfigTail>(posix_and_gnu_args_tail)!
+	m1 :: flag.to_struct.<ConfigTail>(posix_and_gnu_args_tail)!
 	assert m1.res.mix == false
 	assert m1.res.path == 'tail'
 	assert m1.no_matches == ['-f']
 
-	m2 := flag.to_struct.<ConfigTails>(posix_and_gnu_args_tails)!
+	m2 :: flag.to_struct.<ConfigTails>(posix_and_gnu_args_tails)!
 	assert m2.res.mix == false
 	assert m2.res.paths == ['tail0', 'tail1', 'tail2']
 	assert m2.no_matches == ['-f']
 
-	m3 := flag.to_struct.<ConfigTail>(skip_posix_and_gnu_args_tail, skip: 1)!
+	m3 :: flag.to_struct.<ConfigTail>(skip_posix_and_gnu_args_tail, skip: 1)!
 	assert m3.res.mix == false
 	assert m3.res.path == 'tail'
 	assert m3.no_matches == ['-f']
 
-	m4 := flag.to_struct.<ConfigTails>(skip_posix_and_gnu_args_tails, skip: 1)!
+	m4 :: flag.to_struct.<ConfigTails>(skip_posix_and_gnu_args_tails, skip: 1)!
 	assert m4.res.mix == false
 	assert m4.res.paths == ['tail0', 'tail1', 'tail2']
 	assert m4.no_matches == ['-f']
 
-	m5 := flag.to_struct.<ConfigTail>(posix_and_gnu_args_tail, skip: 1)!
+	m5 :: flag.to_struct.<ConfigTail>(posix_and_gnu_args_tail, skip: 1)!
 	assert m5.res.mix == false
 	assert m5.res.path == 'tail'
 	assert m5.no_matches.len == 0
 
-	m6 := flag.to_struct.<ConfigTails>(posix_and_gnu_args_tails, skip: 1)!
+	m6 :: flag.to_struct.<ConfigTails>(posix_and_gnu_args_tails, skip: 1)!
 	assert m6.res.mix == false
 	assert m6.res.paths == ['tail0', 'tail1', 'tail2']
 	assert m6.no_matches.len == 0
 
-	m7 := flag.to_struct.<ConfigTail>(posix_and_gnu_args_no_tail)!
+	m7 :: flag.to_struct.<ConfigTail>(posix_and_gnu_args_no_tail)!
 	assert m7.res.mix == false
 	assert m7.res.path == ''
 	assert m7.no_matches == ['-f']
 
-	m8 := flag.to_struct.<ConfigTail>(posix_and_gnu_args_no_tail, skip: 1)!
+	m8 :: flag.to_struct.<ConfigTail>(posix_and_gnu_args_no_tail, skip: 1)!
 	assert m8.res.mix == false
 	assert m8.res.path == ''
 	assert m8.no_matches.len == 0

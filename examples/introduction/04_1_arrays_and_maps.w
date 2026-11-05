@@ -21,7 +21,7 @@ fn main() {
 	}
 	println('squares: ${squares}'@temp)
 
-	last := nums.pop()
+	last :: nums.pop()
 	println('popped ${last}, sum of the rest is ${nums.sum()}'@temp)
 
 	// (hash) maps use `#[<key type>]<value type>`

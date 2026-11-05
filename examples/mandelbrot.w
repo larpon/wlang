@@ -31,13 +31,13 @@ fn main() {
 		}
 		last := -1
 		for x in 0..w {
-			cr := f64(x) / f64(w) * 3.5 - 2.5
-			ci := f64(y) / f64(h) * 2.4 - 1.2
+			cr :: f64(x) / f64(w) * 3.5 - 2.5
+			ci :: f64(y) / f64(h) * 2.4 - 1.2
 			zr := 0.0
 			zi := 0.0
 			i := 0
 			for i < 64 && zr * zr + zi * zi < 4.0 {
-				t := zr * zr - zi * zi + cr
+				t :: zr * zr - zi * zi + cr
 				zi = 2.0 * zr * zi + ci
 				zr = t
 				i++

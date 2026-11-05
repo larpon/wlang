@@ -1,7 +1,7 @@
 $import strconv
 
 fn expect_f64(s string, want f64) {
-	got := strconv.atof64(s) or { panic('atof64("${s}") failed: ${err.msg()}') }
+	got :: strconv.atof64(s) or { panic('atof64("${s}") failed: ${err.msg()}') }
 	assert got == want
 }
 
@@ -34,15 +34,15 @@ fn test_atof() {
 	expect_f64(' 5', 5.0)
 
 	// under/overflow
-	big := strconv.atof64('1e310') or { panic(err.msg()) }
+	big :: strconv.atof64('1e310') or { panic(err.msg()) }
 	assert big > 1.0e308
-	small := strconv.atof64('-1e310') or { panic(err.msg()) }
+	small :: strconv.atof64('-1e310') or { panic(err.msg()) }
 	assert small < -1.0e308
 	expect_f64('1e-400', 0.0)
 	expect_f64('-0.0', 0.0)
 
 	// subnormal
-	tiny := strconv.atof64('1e-320') or { panic(err.msg()) }
+	tiny :: strconv.atof64('1e-320') or { panic(err.msg()) }
 	assert tiny > 0.0
 	assert tiny < 1.0e-319
 
@@ -53,6 +53,6 @@ fn test_atof() {
 	expect_error('5 ')
 
 	// extra characters allowed on request
-	loose := strconv.atof64('12x', allow_extra_chars: true) or { panic(err.msg()) }
+	loose :: strconv.atof64('12x', allow_extra_chars: true) or { panic(err.msg()) }
 	assert loose == 12.0
 }

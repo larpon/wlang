@@ -142,17 +142,17 @@ pub fn (d Duration) string(a mem.Allocator) string {
 		sign = '-'
 		t = -t
 	}
-	hh := t / hour
+	hh :: t / hour
 	t = t - hh * hour
-	mm := t / minute
+	mm :: t / minute
 	t = t - mm * minute
-	ss := t / second
+	ss :: t / second
 	t = t - ss * second
-	ms := t / millisecond
+	ms :: t / millisecond
 	t = t - ms * millisecond
-	us := t / microsecond
+	us :: t / microsecond
 	t = t - us * microsecond
-	ns := t
+	ns :: t
 	if hh > 0 {
 		return '${sign}${hh}:${mm:02d}:${ss:02d}'
 	}
@@ -207,7 +207,7 @@ pub fn (d Duration) debug(a mem.Allocator) string {
 		res << '${xx}ms'
 	}
 	if x > microsecond {
-		xx := x / microsecond
+		xx :: x / microsecond
 		x = x % microsecond
 		res << '${xx}us'
 	}
@@ -231,7 +231,7 @@ pub fn (d Duration) sys_milliseconds() int {
 
 // sleep pauses execution for `duration` (nanosecond resolution).
 pub fn sleep(duration Duration) {
-	n := i64(duration)
+	n :: i64(duration)
 	if n <= 0 {
 		return
 	}
@@ -362,7 +362,7 @@ pub fn unix_nanosecond(unix i64, nsec int) Time {
 		days = days - i64(1)
 		secs = secs + c_secs_per_day
 	}
-	civil := civil_from_days(days)
+	civil :: civil_from_days(days)
 	return Time{
 		year:       civil.year
 		month:      civil.month

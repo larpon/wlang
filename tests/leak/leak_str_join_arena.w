@@ -10,9 +10,9 @@ fn main() {
 		context.@allocator = al
 		i := 0
 		for i < 5000 {
-			s := '${a}-${b}-${i}'
+			s :: '${a}-${b}-${i}'
 			acc = acc + int(s.len)
-			j := join(a, b, al)
+			j :: join(a, b, al)
 			acc = acc + int(j.len)
 			arena.reset()
 			i = i + 1

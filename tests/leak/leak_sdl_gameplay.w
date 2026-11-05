@@ -64,7 +64,7 @@ fn sinf_approx(x f32) f32 {
 	for v < -pi {
 		v = v + twopi
 	}
-	x2 := v * v
+	x2 :: v * v
 	return v * (1.0 - x2 * (0.16666667 - x2 * (0.00833333 - x2 * 0.00019841)))
 }
 
@@ -114,7 +114,7 @@ fn dead_slot(particles []Particle) int {
 }
 
 fn spawn_particle(particles []Particle, x f32, y f32, vx f32, vy f32, life f32, size f32, cr u8, cg u8, cb u8) {
-	idx := dead_slot(particles)
+	idx :: dead_slot(particles)
 	if idx < 0 {
 		return
 	}
@@ -133,7 +133,7 @@ fn spawn_particle(particles []Particle, x f32, y f32, vx f32, vy f32, life f32, 
 fn spawn_brick_particles(particles []Particle, x f32, y f32, cr u8, cg u8, cb u8) {
 	for i := 0; i < 16; i++ {
 		ang := fsigned() * pi
-		spd := 70.0 + frand() * 220.0
+		spd :: 70.0 + frand() * 220.0
 		vx := sinf_approx(ang) * spd
 		vy := cosf_approx(ang) * spd - 40.0
 		life := 0.45 + frand() * 0.5
@@ -209,8 +209,8 @@ fn main() {
 		mx := f32(0)
 		my := f32(0)
 		SDL_GetMouseState(&mx, &my)
-		px := mx
-		py := my
+		px :: mx
+		py :: my
 		sum := f32(0)
 		for k := 0; k < 400; k++ {
 			sum = sum + px + py + f32(k) + mx - my
@@ -225,7 +225,7 @@ fn main() {
 		SDL_SetRenderDrawColor(ren, 10, 12, 30, 255)
 		SDL_RenderClear(ren)
 		draw_particles(ren, particles)
-		score := int_to_str(n, 7)
+		score :: int_to_str(n, 7)
 		SDL_SetRenderDrawColor(ren, 255, 255, 255, 255)
 		SDL_RenderDebugText(ren, 10.0, 10.0, score.str)
 		SDL_RenderPresent(ren)

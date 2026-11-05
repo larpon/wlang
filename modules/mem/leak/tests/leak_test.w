@@ -65,7 +65,7 @@ fn test_resize_keeps_contents_and_tracking() {
 fn test_strings_through_the_leak_allocator() {
 	la := leak.make_allocator()
 	a :: la.allocator()
-	s := 'hello world'.substr(0, 5, a)
+	s :: 'hello world'.substr(0, 5, a)
 	assert s == 'hello'
 	assert !la.ok()
 	a.free(s.str)

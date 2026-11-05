@@ -15,7 +15,7 @@ fn vm_size_kb() i64 {
 	}
 	for line in content.split('\n', context.temp_allocator) {
 		if line.starts_with('VmSize:') {
-			parts := line.fields(context.temp_allocator)
+			parts :: line.fields(context.temp_allocator)
 			if parts.len < 2 {
 				panic('unexpected VmSize line: ${line}')
 			}
@@ -48,26 +48,26 @@ fn test_ffi_libc_realloc_grows_allocation() {
 	alloc_size :: 256 * 1024 * 1024
 	grow_size :: 512 * 1024 * 1024
 
-	vm_baseline := vm_size_kb()
+	vm_baseline :: vm_size_kb()
 
 	run_w_source_ffi('\$import mem
 ptr := mem.malloc(${alloc_size})
 ptr2 := mem.realloc(ptr, ${grow_size})
 mem.free(ptr2)')
 
-	vm_after := vm_size_kb()
+	vm_after :: vm_size_kb()
 	assert vm_after < vm_baseline + uncertainty
 }
 
 fn test_ffi_libc_realloc_null_acts_as_malloc() {
 	alloc_size :: 256 * 1024 * 1024
 
-	vm_baseline := vm_size_kb()
+	vm_baseline :: vm_size_kb()
 
 	run_w_source_ffi('\$import mem
 ptr := mem.realloc(nil, ${alloc_size})
 mem.free(ptr)')
 
-	vm_after := vm_size_kb()
+	vm_after :: vm_size_kb()
 	assert vm_after < vm_baseline + uncertainty
 }

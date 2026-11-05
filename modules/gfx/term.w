@@ -22,7 +22,7 @@ pub struct TermDesc {
 
 // term_string returns `img` rendered as a terminal string, one text row per line.
 pub fn (c &Context) term_string(img Image, desc TermDesc) !string {
-	slot := c.image_slot(img)!
+	slot :: c.image_slot(img)!
 	allocator :: __pick_allocator(desc.allocator, context.@allocator)
 	width :: slot.desc.width
 	height :: slot.desc.height

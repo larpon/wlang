@@ -6,7 +6,7 @@ $import w.token
 // lex returns the tokens of `source`, whitespace and newlines included.
 fn lex(source string, a mem.Allocator) []token.Token {
 	l := lexer.make(buffer: source.bytes(a), input_id: 0, allocator: a, keep_ignored: true)
-	toks := l.lex_all()
+	toks :: l.lex_all()
 	if l.errors.len > 0 {
 		panic('lexing `${source}` failed: ${l.errors[0].text}')
 	}

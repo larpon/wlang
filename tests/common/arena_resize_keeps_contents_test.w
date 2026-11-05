@@ -15,7 +15,7 @@ fn test_arena_resize_keeps_contents() {
 	assert r == q
 	assert r[3] == u8(43)
 	a.alloc(u64(16))
-	s := &u8(a.resize(r, u64(2)))
+	s :: &u8(a.resize(r, u64(2)))
 	assert s[0] == u8(42)
 	ar.free()
 }
@@ -26,12 +26,12 @@ fn test_lazy_arena_resize_keeps_contents() {
 	p[0] = u8(7)
 	p[3] = u8(9)
 	a.alloc(u64(2000000))
-	q := &u8(a.resize(p, u64(64)))
+	q :: &u8(a.resize(p, u64(64)))
 	assert q[0] == u8(7)
 	assert q[3] == u8(9)
 	r := &u8(a.alloc(u64(8)))
 	r[0] = u8(5)
 	a.alloc(u64(16))
-	t := &u8(a.resize(r, u64(32)))
+	t :: &u8(a.resize(r, u64(32)))
 	assert t[0] == u8(5)
 }

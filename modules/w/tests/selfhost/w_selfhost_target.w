@@ -45,7 +45,7 @@ fn main() {
 	})
 	assert dl.size_of(ts, tid_s) == 24
 	assert dl.align_of(ts, tid_s) == 8
-	offsets := dl.field_offsets(ts, fields, al)
+	offsets :: dl.field_offsets(ts, fields, al)
 	assert offsets[0] == 0
 	assert offsets[1] == 8
 	assert offsets[2] == 16

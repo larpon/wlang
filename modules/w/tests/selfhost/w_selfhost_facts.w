@@ -30,7 +30,7 @@ fn main() {
 		ident: 'x'
 		tid:   9
 	})
-	r2 := f.find_in_scope('x', 'global')
+	r2 :: f.find_in_scope('x', 'global')
 	assert f.object_at(r2.si, r2.oi).tid == 9
 	assert !f.update('global', facts.ObjectRec{kind: .var_obj, ident: 'nope'})
 

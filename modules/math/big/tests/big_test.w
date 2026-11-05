@@ -555,8 +555,8 @@ fn test_integer_from() {
 fn test_bytes() {
 	for t in bytes_test_data {
 		rs := t.value.bytes()
-		r := rs.bytes
-		s := rs.signum
+		r :: rs.bytes
+		s :: rs.signum
 		assert r == t.expected
 		assert s == t.expected_signum
 	}
@@ -565,9 +565,9 @@ fn test_bytes() {
 	for i in 0..bytes.cap {
 		bytes << u8(i | 1)
 	}
-	rs := big.integer_from_bytes(bytes).bytes()
-	result := rs.bytes
-	sign := rs.signum
+	rs :: big.integer_from_bytes(bytes).bytes()
+	result :: rs.bytes
+	sign :: rs.signum
 	assert result == bytes
 	assert sign == 1
 }
@@ -654,12 +654,12 @@ fn test_div_mod() {
 	for t in div_mod_test_data {
 		a := t.dividend
 		b := t.divisor
-		eq := t.quotient
-		er := t.remainder
+		eq :: t.quotient
+		er :: t.remainder
 
-		qr := a.div_mod(b)
-		q := qr.quotient
-		r := qr.remainder
+		qr :: a.div_mod(b)
+		q :: qr.quotient
+		r :: qr.remainder
 		assert q == eq
 		assert r == er
 	}
@@ -678,7 +678,7 @@ fn test_div_mod() {
 
 fn test_comparison() {
 	for t in comparison_test_data {
-		a := t.lhs
+		a :: t.lhs
 		b := t.rhs
 
 		assert a == a
@@ -689,9 +689,9 @@ fn test_comparison() {
 		assert b <= b
 		assert b >= b
 
-		lt := t.cmp == .less
-		gt := t.cmp == .greater
-		eq := t.cmp == .equal
+		lt :: t.cmp == .less
+		gt :: t.cmp == .greater
+		eq :: t.cmp == .equal
 
 		assert (a < b) == lt
 		assert (a > b) == gt
@@ -710,8 +710,8 @@ fn test_conversion() {
 
 	digits := []rune{}
 	for n.signum != 0 {
-		qr := n.div_mod(ten)
-		quot := qr.quotient
+		qr :: n.div_mod(ten)
+		quot :: qr.quotient
 		rem := qr.remainder
 		// NOTE: W wants a pushed `+` expression in parentheses
 		digits << (rune(rem.int()) + `0`)
@@ -767,7 +767,7 @@ fn test_big_mod_pow() {
 		a := t.base
 		e := t.exponent
 		m := t.modulus
-		r := t.power
+		r :: t.power
 		assert a.big_mod_pow(e, m) or { panic(err.msg()) } == r
 	}
 }
@@ -776,7 +776,7 @@ fn test_gcd_vs_gcd_binary_vs_gcd_euclid() {
 	for t in gcd_test_data {
 		a := t.a
 		b := t.b
-		expected := t.expected
+		expected :: t.expected
 		assert a.gcd(b) == expected
 		assert a.gcd_binary(b) == expected
 		assert a.gcd_euclid(b) == expected
@@ -786,14 +786,14 @@ fn test_gcd_vs_gcd_binary_vs_gcd_euclid() {
 fn test_factorial() {
 	for t in factorial_test_data {
 		a := t.base
-		r := t.expected
+		r :: t.expected
 		assert a.factorial() == r
 	}
 }
 
 fn test_inc_and_dec() {
 	a := big.integer_from_int(2)
-	b := big.integer_from_int(3)
+	b :: big.integer_from_int(3)
 	c := big.integer_from_int(4)
 
 	a.inc()
@@ -835,7 +835,7 @@ fn test_isqrt() {
 		b := big.integer_from_int(i * i)
 		assert b.isqrt() == a
 	}
-	values := [
+	values :: [
 		big.integer_from_int(314),
 		parse_string('213149'),
 		parse_string('2198614'),
@@ -882,7 +882,7 @@ fn test_get_bit() {
 	assert x.get_bit(5) == true
 	assert x.get_bit(10) == false
 
-	values := [
+	values :: [
 		'1001001001001010010010100100100101011101001001010',
 		'1111111111111111111111111111111111111111111111111',
 		'0000000000000000000000000000000000000000010000',
@@ -911,21 +911,21 @@ fn test_set_bit() {
 	assert a.int() == 40
 	a.set_bit(50, true)
 	assert a == big.one_int.left_shift(50).plus(big.integer_from_int(40))
-	b := a
+	b :: a
 	a.set_bit(100, false)
 	assert a == b
 }
 
 fn test_integer_from_bytes_ignores_potential_leading_zero_bytes() {
-	bint0 := big.integer_from_int(0)
+	bint0 :: big.integer_from_int(0)
 	for j in 0..10 {
 		assert bint0 == big.integer_from_bytes([]u8{len: j}, signum: 1)
 		assert bint0 == big.integer_from_bytes([]u8{len: j}, signum: 0)
 		assert bint0 == big.integer_from_bytes([]u8{len: j}, signum: -1)
 	}
 	for i in 0..10 {
-		bint := big.integer_from_int(i)
-		nbint := big.integer_from_int(-i)
+		bint :: big.integer_from_int(i)
+		nbint :: big.integer_from_int(-i)
 		for j in 0..15 {
 			input := []u8{len: j}
 			// NOTE: W does not push an `int` to a `[]u8`
@@ -945,7 +945,7 @@ fn test_pow2_is_power_of_2() {
 
 // NOTE: W wants `!` to propagate a result with `!`
 fn test_bytes_from_bytes() ! {
-	input := [
+	input :: [
 		'0',
 		'9999999999999999999999999999999999999',
 		'783086277830859384',

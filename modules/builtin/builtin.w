@@ -120,7 +120,7 @@ pub fn print(s string) {
 // println writes `s` plus a newline to stdout (fd 1).
 pub fn println(s string) {
 	write(1, s.str, usize(s.len))
-	nl := '\n'
+	nl :: '\n'
 	write(1, nl.str, usize(1))
 }
 
@@ -132,7 +132,7 @@ pub fn eprint(s string) {
 // eprintln writes `s` plus a newline to stderr (fd 2).
 pub fn eprintln(s string) {
 	write(2, s.str, usize(s.len))
-	nl := '\n'
+	nl :: '\n'
 	write(2, nl.str, usize(1))
 }
 

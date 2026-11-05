@@ -19,7 +19,7 @@ fn copy_items(c &Counter) []int {
 
 fn test_method_on_call_result_field() {
 	c := Counter{}
-	items := copy_items(&c)
+	items :: copy_items(&c)
 	make(&c).items.clear()
 	assert c.calls == 2
 	println('${items} ${c.calls}')

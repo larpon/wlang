@@ -111,7 +111,7 @@ fn (gx &Gfx) glow(x1 f32, y1 f32, x2 f32, y2 f32, r int, g int, b int) {
 }
 
 fn (gx &Gfx) circle(x f32, y f32, rad f32, segs int, r int, g int, b int) {
-	step := two_pi / f32(segs)
+	step :: two_pi / f32(segs)
 	px := x + rad
 	py := y
 	for i := 1; i <= segs; i++ {
@@ -166,15 +166,15 @@ outline_points :: [56]f32{
 fn (gx &Gfx) outline(o int, x f32, y f32, ang f32, sx f32, sy f32, r int, g int, b int) {
 	c := tcos(ang)
 	sn := tsin(ang)
-	start := outline_start[o]
+	start :: outline_start[o]
 	n := outline_len[o]
 	for i := 0; i < n; i++ {
-		a := (start + i) * 2
-		bi := (start + (i + 1) % n) * 2
-		ax := outline_points[a] * sx
-		ay := outline_points[a + 1] * sy
-		bx := outline_points[bi] * sx
-		by := outline_points[bi + 1] * sy
+		a :: (start + i) * 2
+		bi :: (start + (i + 1) % n) * 2
+		ax :: outline_points[a] * sx
+		ay :: outline_points[a + 1] * sy
+		bx :: outline_points[bi] * sx
+		by :: outline_points[bi + 1] * sy
 		gx.glow(x + ax * c - ay * sn, y + ax * sn + ay * c, x + bx * c - by * sn, y + bx * sn + by * c, r, g, b)
 	}
 }
@@ -207,8 +207,8 @@ struct GridPt {
 fn grid_init(grid []GridPt) {
 	for r := 0; r < grid_rows; r++ {
 		for c := 0; c < grid_cols; c++ {
-			x := f32(c) * grid_space
-			y := f32(r) * grid_space
+			x :: f32(c) * grid_space
+			y :: f32(r) * grid_space
 			grid << GridPt{
 				x:      x
 				y:      y
@@ -220,20 +220,20 @@ fn grid_init(grid []GridPt) {
 }
 
 fn grid_push(grid []GridPt, cx f32, cy f32, strength f32, radius f32) {
-	c0 := clampi(int((cx - radius) / grid_space), 1, grid_cols - 2)
-	c1 := clampi(int((cx + radius) / grid_space) + 1, 1, grid_cols - 2)
-	r0 := clampi(int((cy - radius) / grid_space), 1, grid_rows - 2)
-	r1 := clampi(int((cy + radius) / grid_space) + 1, 1, grid_rows - 2)
-	rr := radius * radius
+	c0 :: clampi(int((cx - radius) / grid_space), 1, grid_cols - 2)
+	c1 :: clampi(int((cx + radius) / grid_space) + 1, 1, grid_cols - 2)
+	r0 :: clampi(int((cy - radius) / grid_space), 1, grid_rows - 2)
+	r1 :: clampi(int((cy + radius) / grid_space) + 1, 1, grid_rows - 2)
+	rr :: radius * radius
 	for r := r0; r <= r1; r++ {
 		for c := c0; c <= c1; c++ {
 			p := &grid[r * grid_cols + c]
-			dx := p.x - cx
-			dy := p.y - cy
+			dx :: p.x - cx
+			dy :: p.y - cy
 			d2 := dx * dx + dy * dy
 			if d2 < rr {
-				d := math.sqrtf(d2) + 0.01
-				f := strength * (1.0 - d / radius)
+				d :: math.sqrtf(d2) + 0.01
+				f :: strength * (1.0 - d / radius)
 				p.vx += dx / d * f
 				p.vy += dy / d * f
 			}
@@ -246,15 +246,15 @@ fn grid_step(grid []GridPt, dt f32) {
 		for c := 1; c < grid_cols - 1; c++ {
 			i := r * grid_cols + c
 			p := &grid[i]
-			l := &grid[i - 1]
-			rt := &grid[i + 1]
-			u := &grid[i - grid_cols]
-			d := &grid[i + grid_cols]
+			l :: &grid[i - 1]
+			rt :: &grid[i + 1]
+			u :: &grid[i - grid_cols]
+			d :: &grid[i + grid_cols]
 			dx := p.x - p.home_x
 			dy := p.y - p.home_y
 			// how far the neighbours are off their home, on average
-			nx := (l.x - l.home_x + rt.x - rt.home_x + u.x - u.home_x + d.x - d.home_x) * 0.25
-			ny := (l.y - l.home_y + rt.y - rt.home_y + u.y - u.home_y + d.y - d.home_y) * 0.25
+			nx :: (l.x - l.home_x + rt.x - rt.home_x + u.x - u.home_x + d.x - d.home_x) * 0.25
+			ny :: (l.y - l.home_y + rt.y - rt.home_y + u.y - u.home_y + d.y - d.home_y) * 0.25
 			p.vx = (p.vx + (-grid_home_pull * dx + grid_neighbour_pull * (nx - dx)) * dt) * grid_damp
 			p.vy = (p.vy + (-grid_home_pull * dy + grid_neighbour_pull * (ny - dy)) * dt) * grid_damp
 		}
@@ -266,8 +266,8 @@ fn grid_step(grid []GridPt, dt f32) {
 }
 
 fn grid_seg(gx &Gfx, a &GridPt, b &GridPt, major bool, tint f32) {
-	s := absf(a.x - a.home_x) + absf(a.y - a.home_y) + absf(b.x - b.home_x) + absf(b.y - b.home_y)
-	e := clampf(s * 0.016, 0.0, 1.0)
+	s :: absf(a.x - a.home_x) + absf(a.y - a.home_y) + absf(b.x - b.home_x) + absf(b.y - b.home_y)
+	e :: clampf(s * 0.016, 0.0, 1.0)
 	m := if major { f32(1.7) } else { f32(1.0) }
 	cr := int((14.0 + tint * 16.0 + e * 70.0) * m)
 	cg := int((18.0 + e * 55.0) * m)
@@ -283,7 +283,7 @@ fn grid_seg(gx &Gfx, a &GridPt, b &GridPt, major bool, tint f32) {
 fn grid_draw(gx &Gfx, grid []GridPt, tint f32) {
 	for r := 0; r < grid_rows; r++ {
 		for c := 0; c < grid_cols; c++ {
-			i := r * grid_cols + c
+			i :: r * grid_cols + c
 			if c + 1 < grid_cols {
 				grid_seg(gx, &grid[i], &grid[i + 1], r % 4 == 0, tint)
 			}
@@ -348,7 +348,7 @@ fn (voices []Voice) pick() int {
 }
 
 fn (voices []Voice) play(waveform int, freq f32, slide f32, amp f32, decay f32, life f32, pw f32) {
-	i := voices.pick()
+	i :: voices.pick()
 	voices[i].is_active = true
 	voices[i].waveform = waveform
 	voices[i].freq = freq
@@ -361,11 +361,11 @@ fn (voices []Voice) play(waveform int, freq f32, slide f32, amp f32, decay f32, 
 }
 
 fn mix_block(mix_buf []f32, voices []Voice, off int, cnt int) {
-	end := off + cnt
+	end :: off + cnt
 	for i := off; i < end; i++ {
 		mix_buf[i] = 0.0
 	}
-	inv_sr := f32(1.0) / f32(sample_rate)
+	inv_sr :: f32(1.0) / f32(sample_rate)
 	for v := 0; v < voices.len; v++ {
 		if !voices[v].is_active {
 			continue
@@ -374,10 +374,10 @@ fn mix_block(mix_buf []f32, voices []Voice, off int, cnt int) {
 		freq := voices[v].freq
 		slide_step := voices[v].freq_slide_per_sec * inv_sr
 		amp := voices[v].amp
-		decay_step := voices[v].decay * inv_sr
+		decay_step :: voices[v].decay * inv_sr
 		life := voices[v].sustain_left
-		pw := voices[v].pulse_width
-		wf := voices[v].waveform
+		pw :: voices[v].pulse_width
+		wf :: voices[v].waveform
 		for i := off; i < end; i++ {
 			phase = phase + freq * inv_sr
 			if phase >= 1.0 {
@@ -436,9 +436,9 @@ struct Song {
 }
 
 fn trigger_step(voices []Voice, step int, lead bool) {
-	bar := (step / 8) % 4
-	e := step % 8
-	root := bass_roots[bar]
+	bar :: (step / 8) % 4
+	e :: step % 8
+	root :: bass_roots[bar]
 	f := if e % 2 == 1 { root * 2.0 } else { root }
 	voices.play(wave_pulse, f, 0.0, 0.2, 6.0, eighth_sec * 0.7, 0.25)
 	if e % 2 == 0 {
@@ -479,7 +479,7 @@ fn audio_tick(stream &sdl.AudioStream, buf &void, mix_buf []f32, voices []Voice,
 			song.next_sample = song.next_sample + eighth_samples
 		}
 		chunk := n - off
-		until_next := song.next_sample - song.sample_pos
+		until_next :: song.next_sample - song.sample_pos
 		if chunk > until_next {
 			chunk = until_next
 		}
@@ -488,8 +488,8 @@ fn audio_tick(stream &sdl.AudioStream, buf &void, mix_buf []f32, voices []Voice,
 		song.sample_pos = song.sample_pos + chunk
 	}
 	for i := 0; i < n; i++ {
-		m := clampf(mix_buf[i] * 0.2, -1.0, 1.0)
-		bits := int(m * 32000.0) & 0xFFFF
+		m :: clampf(mix_buf[i] * 0.2, -1.0, 1.0)
+		bits :: int(m * 32000.0) & 0xFFFF
 		buf[i * 2] = bits & 0xFF
 		buf[i * 2 + 1] = (bits >> 8) & 0xFF
 	}
@@ -710,7 +710,7 @@ fn (gm &Game) explode(x f32, y f32, r int, g int, b int, count int, speed f32) {
 	for k := 0; k < count; k++ {
 		ang := frand() * two_pi
 		sp := speed * (0.08 + frand() * frand() * 0.92 + frand() * 0.1)
-		hot := frand() < 0.25
+		hot :: frand() < 0.25
 		pr := if hot { (r + 255) / 2 } else { r }
 		pg := if hot { (g + 255) / 2 } else { g }
 		pb := if hot { (b + 255) / 2 } else { b }
@@ -740,12 +740,12 @@ fn (gm &Game) ring(x f32, y f32, speed f32, life f32, r int, g int, b int) {
 fn (gm &Game) gravity(x f32, y f32, strength f32) Vec2 {
 	res := Vec2{}
 	for k := 0; k < gm.hole_count; k++ {
-		dx := gm.hole_x[k] - x
-		dy := gm.hole_y[k] - y
+		dx :: gm.hole_x[k] - x
+		dy :: gm.hole_y[k] - y
 		d2 := dx * dx + dy * dy
 		if d2 < hole_range * hole_range && d2 > 1.0 {
-			d := math.sqrtf(d2)
-			f := strength * (1.0 - d / hole_range)
+			d :: math.sqrtf(d2)
+			f :: strength * (1.0 - d / hole_range)
 			res.x += dx / d * f
 			res.y += dy / d * f
 		}
@@ -755,9 +755,9 @@ fn (gm &Game) gravity(x f32, y f32, strength f32) Vec2 {
 
 fn (gm &Game) swallowing_hole(x f32, y f32, scale f32) int {
 	for k := 0; k < gm.hole_count; k++ {
-		dx := gm.hole_x[k] - x
-		dy := gm.hole_y[k] - y
-		rad := gm.hole_rad[k] * scale
+		dx :: gm.hole_x[k] - x
+		dy :: gm.hole_y[k] - y
+		rad :: gm.hole_rad[k] * scale
 		if dx * dx + dy * dy < rad * rad {
 			return gm.hole_enemy[k]
 		}
@@ -815,8 +815,8 @@ fn (gm &Game) spawn_random(kind int) {
 	for tries := 0; tries < 24; tries++ {
 		x := frange(arena_x0 + 40.0, arena_x1 - 40.0)
 		y := frange(arena_y0 + 40.0, arena_y1 - 40.0)
-		dx := x - gm.ship_x
-		dy := y - gm.ship_y
+		dx :: x - gm.ship_x
+		dy :: y - gm.ship_y
 		if dx * dx + dy * dy > safe_spawn_dist * safe_spawn_dist {
 			if gm.spawn_enemy(kind, x, y, spawn_warm) >= 0 {
 				sfx_spawn(gm.voices)
@@ -829,7 +829,7 @@ fn (gm &Game) spawn_random(kind int) {
 fn (gm &Game) add_kill(pts int) {
 	gm.score += pts * gm.multiplier
 	gm.kills_since_death++
-	m := clampi(1 + gm.kills_since_death / 25, 1, 10)
+	m :: clampi(1 + gm.kills_since_death / 25, 1, 10)
 	if m > gm.multiplier {
 		gm.multiplier = m
 		gm.say('MULTIPLIER UP!')
@@ -879,7 +879,7 @@ fn (gm &Game) kill_enemy(i int, award bool, split bool) {
 	}
 	if split && k == kind_splitter {
 		for n := 0; n < 3; n++ {
-			j := gm.spawn_enemy(kind_mini, e.x, e.y, 0.0)
+			j :: gm.spawn_enemy(kind_mini, e.x, e.y, 0.0)
 			if j >= 0 {
 				a := e.angle + f32(n) * two_pi / 3.0
 				gm.enemies[j].vx = tcos(a) * 320.0
@@ -890,13 +890,13 @@ fn (gm &Game) kill_enemy(i int, award bool, split bool) {
 }
 
 fn (gm &Game) vortex_burst(i int) {
-	e := &gm.enemies[i]
+	e :: &gm.enemies[i]
 	x := e.x
 	y := e.y
 	gm.kill_enemy(i, false, false)
 	gm.say('THE VORTEX BURST!')
 	for n := 0; n < 8; n++ {
-		j := gm.spawn_enemy(kind_mini, x, y, 0.0)
+		j :: gm.spawn_enemy(kind_mini, x, y, 0.0)
 		if j >= 0 {
 			a := f32(n) * two_pi / 8.0
 			gm.enemies[j].vx = tcos(a) * 420.0
@@ -1033,8 +1033,8 @@ fn (gm &Game) fire(ang f32) {
 }
 
 fn (gm &Game) update_player(ctl &Controls, dt f32) {
-	pull := gm.gravity(gm.ship_x, gm.ship_y, 2600.0)
-	k := clampf(dt * 14.0, 0.0, 1.0)
+	pull :: gm.gravity(gm.ship_x, gm.ship_y, 2600.0)
+	k :: clampf(dt * 14.0, 0.0, 1.0)
 	gm.ship_vx += (ctl.move_x * player_speed - gm.ship_vx) * k + pull.x * dt
 	gm.ship_vy += (ctl.move_y * player_speed - gm.ship_vy) * k + pull.y * dt
 	gm.ship_x = clampf(gm.ship_x + gm.ship_vx * dt, arena_x0 + 14.0, arena_x1 - 14.0)
@@ -1078,7 +1078,7 @@ fn (gm &Game) update_spawning(dt f32) {
 	gm.spawn_cooldown -= dt
 	if gm.spawn_cooldown <= 0.0 {
 		gm.spawn_cooldown = clampf(1.8 - gm.game_time * 0.008, 0.45, 1.8)
-		n := clampi(1 + int(gm.game_time / 40.0), 1, 4)
+		n :: clampi(1 + int(gm.game_time / 40.0), 1, 4)
 		for k := 0; k < n; k++ {
 			gm.spawn_random(gm.pick_kind())
 		}
@@ -1086,13 +1086,13 @@ fn (gm &Game) update_spawning(dt f32) {
 	gm.swarm_cooldown -= dt
 	if gm.swarm_cooldown <= 0.0 {
 		gm.swarm_cooldown = 28.0
-		per := clampi(2 + int(gm.game_time / 45.0), 2, 7)
+		per :: clampi(2 + int(gm.game_time / 45.0), 2, 7)
 		for c := 0; c < 4; c++ {
 			// Avoid spawning directly on player
-			cx := if c % 2 == 0 { arena_x0 + 40.0 } else { arena_x1 - 40.0 }
-			cy := if c < 2 { arena_y0 + 40.0 } else { arena_y1 - 40.0 }
-			dx := cx - gm.ship_x
-			dy := cy - gm.ship_y
+			cx :: if c % 2 == 0 { arena_x0 + 40.0 } else { arena_x1 - 40.0 }
+			cy :: if c < 2 { arena_y0 + 40.0 } else { arena_y1 - 40.0 }
+			dx :: cx - gm.ship_x
+			dy :: cy - gm.ship_y
 			if dx * dx + dy * dy < safe_spawn_dist * safe_spawn_dist {
 				continue
 			}
@@ -1111,7 +1111,7 @@ fn (gm &Game) update_bullets(dt f32) {
 		if !b.is_alive {
 			continue
 		}
-		pull := gm.gravity(b.x, b.y, 5200.0)
+		pull :: gm.gravity(b.x, b.y, 5200.0)
 		b.vx += pull.x * dt
 		b.vy += pull.y * dt
 		b.x += b.vx * dt
@@ -1132,9 +1132,9 @@ fn (gm &Game) update_bullets(dt f32) {
 			if !e.is_alive || e.warmup_left > 0.0 {
 				continue
 			}
-			rad := if e.kind == kind_hole { hole_radius(e) } else { kind_rad[e.kind] }
-			dx := e.x - b.x
-			dy := e.y - b.y
+			rad :: if e.kind == kind_hole { hole_radius(e) } else { kind_rad[e.kind] }
+			dx :: e.x - b.x
+			dy :: e.y - b.y
 			if dx * dx + dy * dy < (rad + 4.0) * (rad + 4.0) {
 				b.is_alive = false
 				e.hp--
@@ -1155,16 +1155,16 @@ fn (gm &Game) update_bullets(dt f32) {
 fn (e &Enemy) limit(max_speed f32) {
 	s2 := e.vx * e.vx + e.vy * e.vy
 	if s2 > max_speed * max_speed {
-		s := math.sqrtf(s2)
+		s :: math.sqrtf(s2)
 		e.vx = e.vx / s * max_speed
 		e.vy = e.vy / s * max_speed
 	}
 }
 
 fn (e &Enemy) chase(tx f32, ty f32, accel f32, dt f32) {
-	dx := tx - e.x
+	dx :: tx - e.x
 	dy := ty - e.y
-	d := math.sqrtf(dx * dx + dy * dy) + 0.01
+	d :: math.sqrtf(dx * dx + dy * dy) + 0.01
 	e.vx += dx / d * accel * dt
 	e.vy += dy / d * accel * dt
 }
@@ -1189,7 +1189,7 @@ fn (gm &Game) update_enemies(dt f32) {
 			}
 			continue
 		}
-		k := e.kind
+		k :: e.kind
 		if k == kind_hole {
 			grid_push(gm.grid, e.x, e.y, -48.0, 210.0)
 			if frand() < 0.5 {
@@ -1214,12 +1214,12 @@ fn (gm &Game) update_enemies(dt f32) {
 			e.chase(gm.ship_x + tcos(e.age * 5.0) * 60.0, gm.ship_y + tsin(e.age * 5.0) * 60.0, 1100.0, dt)
 			e.limit(270.0)
 		}
-		pull := gm.gravity(e.x, e.y, 900.0)
+		pull :: gm.gravity(e.x, e.y, 900.0)
 		e.vx += pull.x * dt
 		e.vy += pull.y * dt
 		e.x += e.vx * dt
 		e.y += e.vy * dt
-		rad := kind_rad[k]
+		rad :: kind_rad[k]
 		if e.x < arena_x0 + rad {
 			e.x = arena_x0 + rad
 			e.vx = absf(e.vx)
@@ -1274,13 +1274,13 @@ fn (gm &Game) update_enemies(dt f32) {
 			if !b.is_alive || b.warmup_left > 0.0 || b.kind == kind_hole {
 				continue
 			}
-			dx := b.x - a.x
-			dy := b.y - a.y
-			rr := kind_rad[a.kind] + kind_rad[b.kind]
+			dx :: b.x - a.x
+			dy :: b.y - a.y
+			rr :: kind_rad[a.kind] + kind_rad[b.kind]
 			d2 := dx * dx + dy * dy
 			if d2 < rr * rr && d2 > 0.01 {
 				d := math.sqrtf(d2)
-				push := (rr - d) * 0.5 / d
+				push :: (rr - d) * 0.5 / d
 				a.x -= dx * push
 				a.y -= dy * push
 				b.x += dx * push
@@ -1291,7 +1291,7 @@ fn (gm &Game) update_enemies(dt f32) {
 }
 
 fn (gm &Game) update_particles(dt f32) {
-	damp := 1.0 - 2.4 * dt
+	damp :: 1.0 - 2.4 * dt
 	for i := 0; i < gm.particles.len; i++ {
 		p := &gm.particles[i]
 		if p.life <= 0.0 {
@@ -1299,7 +1299,7 @@ fn (gm &Game) update_particles(dt f32) {
 		}
 		p.life -= dt
 		if gm.hole_count > 0 {
-			pull := gm.gravity(p.x, p.y, 4200.0)
+			pull :: gm.gravity(p.x, p.y, 4200.0)
 			p.vx += pull.x * dt
 			p.vy += pull.y * dt
 			if gm.swallowing_hole(p.x, p.y, 0.5) >= 0 {
@@ -1330,7 +1330,7 @@ fn (gm &Game) update_demo(dt f32) {
 	gm.firework_cooldown = frange(0.5, 1.2)
 	x := frange(120.0, f32(win_w) - 120.0)
 	y := frange(120.0, f32(win_h) - 120.0)
-	k := int(frand() * 4.0)
+	k :: int(frand() * 4.0)
 	gm.explode(x, y, kind_r[k], kind_g[k], kind_b[k], 70, 600)
 	gm.ring(x, y, 500.0, 0.4, kind_r[k], kind_g[k], kind_b[k])
 	grid_push(gm.grid, x, y, 700.0, 180.0)
@@ -1392,7 +1392,7 @@ fn (gm &Game) update(ctl &Controls, dt f32) {
 }
 
 fn draw_enemy(gx &Gfx, e &Enemy) {
-	k := e.kind
+	k :: e.kind
 	r := kind_r[k]
 	g := kind_g[k]
 	b := kind_b[k]
@@ -1430,7 +1430,7 @@ fn draw_enemy(gx &Gfx, e &Enemy) {
 			px := e.x + tcos(base) * rad
 			py := e.y + tsin(base) * rad
 			for s := 1; s <= 5; s++ {
-				rr := rad * (1.0 + f32(s) * 0.22)
+				rr :: rad * (1.0 + f32(s) * 0.22)
 				a := base + f32(s) * 0.32
 				nx := e.x + tcos(a) * rr
 				ny := e.y + tsin(a) * rr
@@ -1456,7 +1456,7 @@ fn draw_world(gx &Gfx, gm &Game, ctl &Controls) {
 	gx.glow(arena_x0, arena_y1, arena_x0, arena_y0, br, bg, bb)
 
 	for i := 0; i < gm.particles.len; i++ {
-		p := &gm.particles[i]
+		p :: &gm.particles[i]
 		if p.life <= 0.0 {
 			continue
 		}
@@ -1471,7 +1471,7 @@ fn draw_world(gx &Gfx, gm &Game, ctl &Controls) {
 	}
 
 	for i := 0; i < gm.rings.len; i++ {
-		rg := &gm.rings[i]
+		rg :: &gm.rings[i]
 		if rg.is_alive {
 			f := rg.life / rg.max_life
 			gx.circle(rg.x, rg.y, rg.radius, 48, int(f32(rg.r) * f), int(f32(rg.g) * f), int(f32(rg.b) * f))
@@ -1479,7 +1479,7 @@ fn draw_world(gx &Gfx, gm &Game, ctl &Controls) {
 	}
 
 	for i := 0; i < gm.bullets.len; i++ {
-		b := &gm.bullets[i]
+		b :: &gm.bullets[i]
 		if b.is_alive {
 			gx.glow(b.x, b.y, b.x - b.vx * 0.014, b.y - b.vy * 0.014, 255, 210, 110)
 		}
@@ -1538,7 +1538,7 @@ fn draw_hud(gx &Gfx, gm &Game) {
 	gx.text(40.0, 66.0, '${gm.multiplier}'@temp, 2.0, 255, 210, 80)
 
 	gx.text_right(f32(win_w) - 24.0, 20.0, 'HIGH', 1.5, 255, 120, 200)
-	hi := if gm.score > gm.high_score { gm.score } else { gm.high_score }
+	hi :: if gm.score > gm.high_score { gm.score } else { gm.high_score }
 	gx.text_right(f32(win_w) - 24.0, 36.0, '${hi}'@temp, 2.0, 255, 255, 255)
 
 	for k := 0; k < gm.lives; k++ {
@@ -1574,13 +1574,13 @@ fn bot_controls(gm &Game, ctl &Controls) {
 	ctl.move_y = tsin(gm.clock * 0.9)
 	best := f32(1e9)
 	for i := 0; i < gm.enemies.len; i++ {
-		e := &gm.enemies[i]
+		e :: &gm.enemies[i]
 		if !e.is_alive || e.warmup_left > 0.0 {
 			continue
 		}
-		dx := e.x - gm.ship_x
-		dy := e.y - gm.ship_y
-		d2 := dx * dx + dy * dy
+		dx :: e.x - gm.ship_x
+		dy :: e.y - gm.ship_y
+		d2 :: dx * dx + dy * dy
 		if d2 < best {
 			best = d2
 			ctl.arrow_aim_x = dx
@@ -1710,8 +1710,8 @@ fn main() {
 
 	for {
 		frame_arena.reset()
-		now := sdl.get_ticks()
-		dt := clampf(f32(now - last) / 1000.0, 0.0, 0.05)
+		now :: sdl.get_ticks()
+		dt :: clampf(f32(now - last) / 1000.0, 0.0, 0.05)
 		last = now
 		$if @d.auto_quit {
 			if f32(now - start_ticks) >= f32(@d.auto_quit) * 1000.0 {
@@ -1733,7 +1733,7 @@ fn main() {
 		}
 		mx := f32(0)
 		my := f32(0)
-		buttons := sdl.get_mouse_state(&mx, &my)
+		buttons :: sdl.get_mouse_state(&mx, &my)
 		inp.send_mouse_move(mx, my)
 		send_mouse_button(&inp, .mouse_left, (buttons & sdl.button_left_mask) != 0)
 		send_mouse_button(&inp, .mouse_right, (buttons & sdl.button_right_mask) != 0)
@@ -1742,9 +1742,9 @@ fn main() {
 		}
 
 		ctl := read_controls(&inp)
-		start_pressed := inp.key_pressed(.key_enter) || inp.button_pressed(.mouse_left)
-		bomb_pressed := inp.key_pressed(.key_space) || inp.button_pressed(.mouse_right)
-		pause_pressed := inp.key_pressed(.key_p)
+		start_pressed :: inp.key_pressed(.key_enter) || inp.button_pressed(.mouse_left)
+		bomb_pressed :: inp.key_pressed(.key_space) || inp.button_pressed(.mouse_right)
+		pause_pressed :: inp.key_pressed(.key_p)
 
 		$if @d.autoplay {
 			if gm.state == .title || gm.state == .over {

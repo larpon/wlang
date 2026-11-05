@@ -106,7 +106,7 @@ fn (c &Context) backend_shutdown() {
 // backend_make_image creates an immutable rgba8 texture, plus a framebuffer for a render target.
 // An MSAA render target renders into multisampled renderbuffers, `backend_end_pass` resolves them.
 fn (c &Context) backend_make_image(slot &ImageSlot) ! {
-	gl := c.gl_state()
+	gl :: c.gl_state()
 	if slot.desc.sample_count > gl.max_samples {
 		return error('gfx: gl supports at most ${gl.max_samples} samples, got ${slot.desc.sample_count}'@error)
 	}
@@ -229,7 +229,7 @@ fn (c &Context) backend_begin_pass(slot &ImageSlot, pass Pass) {
 }
 
 fn (c &Context) backend_end_pass() {
-	slot := c.image_slot(c.pass_target) or { return }
+	slot :: c.image_slot(c.pass_target) or { return }
 	if slot.gl_msaa_framebuffer != u32(0) {
 		// scissor test also clips blits
 		gl_disable(c_gl_scissor_test)

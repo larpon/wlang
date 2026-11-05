@@ -137,7 +137,7 @@ pub fn get_error_msg(code int, a mem.Allocator) string {
 		if ptr_text == nil { // compare with null
 			return ''
 		}
-		msg := string_from_wide(&u16(ptr_text), alloc)
+		msg :: string_from_wide(&u16(ptr_text), alloc)
 		LocalFree(ptr_text)
 		return msg
 	} $else {

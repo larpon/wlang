@@ -13,9 +13,9 @@ fn test_array_slice_view() {
 	assert v[2] == 4
 	v[1] = 30
 	assert xs[2] == 30
-	e := xs.slice_view(2, 2)
+	e :: xs.slice_view(2, 2)
 	assert e.len == 0
-	all := xs.slice_view(0, xs.len)
+	all :: xs.slice_view(0, xs.len)
 	assert all == xs
 	xs.free()
 }
@@ -44,7 +44,7 @@ fn test_array_slice_clone() {
 
 fn test_array_slice_of_structs() {
 	ps := [Point{x: 1, y: 2}, Point{x: 3, y: 4}, Point{x: 5, y: 6}]
-	v := ps.slice_view(1, 3)
+	v :: ps.slice_view(1, 3)
 	assert v[0].x == 3
 	assert v[1].y == 6
 	c := ps.slice_clone(0, 2)

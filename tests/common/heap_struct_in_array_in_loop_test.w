@@ -11,7 +11,7 @@ fn step_all(arr []&Particle) {
 fn test_heap_struct_in_array_in_loop() {
 	arr := []&Particle{}
 	for i := 0; i < 50; i++ {
-		p := &Particle{x: f32(i)}
+		p :: &Particle{x: f32(i)}
 		arr << p
 	}
 	for f := 0; f < 100; f++ {

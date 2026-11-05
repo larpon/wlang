@@ -192,7 +192,7 @@ pub fn make(config CatConfig) Cat {
 	// data of the CAT is in an arena that `free()` releases at once
 	arena := mem.new.<mem.Arena>(parent)
 	*arena = mem.make_arena(cap: 1048576, grow: true, allocator: parent, label: 'w-cat-arena')
-	allocator := arena.allocator()
+	allocator :: arena.allocator()
 	return Cat{
 		parent_allocator:      parent
 		arena:                 arena
@@ -360,7 +360,7 @@ pub struct BitSet {
 
 @[inline]
 fn (b &BitSet) get(id ast.ExprId) bool {
-	word_index := int(id >> 6)
+	word_index :: int(id >> 6)
 	if word_index >= int(b.words.len) {
 		return false
 	}
@@ -368,7 +368,7 @@ fn (b &BitSet) get(id ast.ExprId) bool {
 }
 
 fn (b &BitSet) set(id ast.ExprId) {
-	word_index := int(id >> 6)
+	word_index :: int(id >> 6)
 	for int(b.words.len) <= word_index {
 		b.words << 0
 	}
@@ -381,8 +381,8 @@ fn has_stage(stages int, stage FinalizeStage) bool {
 }
 
 fn (c &Cat) new_unit(code_ast &ast.Ast, key string, scope_id string) &Unit {
-	allocator := c.allocator
-	unit := &Unit{
+	allocator :: c.allocator
+	unit :: &Unit{
 		@allocator:        allocator
 		code_ast:          code_ast
 		key:               key
@@ -453,7 +453,7 @@ fn (c &Cat) sanity_check_orphaned_nodes() {
 fn (c &Cat) sort_errors() {
 	errors := c.program.code_ast.errors
 	for i := 1; i < errors.len; i++ {
-		werror := errors[i]
+		werror :: errors[i]
 		j := i - 1
 		for j >= 0 && errors[j].pos.is_after(werror.pos) {
 			errors[j + 1] = errors[j]
@@ -473,7 +473,7 @@ fn (c &Cat) error_at(msg string, pos w.Pos) {
 fn (c &Cat) error_details(msg string, pos w.Pos, details string) {
 	c.has_errors = true
 	text := details
-	chain := c.import_chain(pos)
+	chain :: c.import_chain(pos)
 	if chain != '' {
 		text = if text == '' { chain } else { '${text}\n${chain}'@(c.allocator) }
 	}
@@ -488,15 +488,15 @@ fn (c &Cat) import_chain(pos w.Pos) string {
 		if input_id !in c.input_scopes {
 			break
 		}
-		key := c.input_scopes[input_id].all_after('global.', c.allocator)
+		key :: c.input_scopes[input_id].all_after('global.', c.allocator)
 		if key !in c.import_positions {
 			break
 		}
-		import_pos := c.import_positions[key]
+		import_pos :: c.import_positions[key]
 		if import_pos.pos.line == 0 {
 			break
 		}
-		line := 'the module is imported by `\$import ${import_pos.path}` at ${c.pos_str(import_pos.pos)}'@(c.allocator)
+		line :: 'the module is imported by `\$import ${import_pos.path}` at ${c.pos_str(import_pos.pos)}'@(c.allocator)
 		out = if out == '' { line } else { '${out}\n${line}'@(c.allocator) }
 		input_id = import_pos.pos.input_id
 	}

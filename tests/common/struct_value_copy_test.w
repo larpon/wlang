@@ -4,7 +4,7 @@ struct Point {
 }
 
 fn test_struct_value_copy() {
-	a := Point{x: 1, y: 2}
+	a :: Point{x: 1, y: 2}
 	b := a
 	b.x = 99
 	assert a.x == 1

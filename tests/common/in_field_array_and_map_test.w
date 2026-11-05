@@ -11,7 +11,7 @@ fn test_in_field_array_and_map() {
 	assert 4 !in s.ints
 	assert 1 in s.m
 	assert 2 !in s.m
-	aa := [[1, 2], [3, 4]]
+	aa :: [[1, 2], [3, 4]]
 	assert 3 in aa[1]
 	assert 3 !in aa[0]
 }

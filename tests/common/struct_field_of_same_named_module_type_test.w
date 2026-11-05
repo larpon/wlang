@@ -6,7 +6,7 @@ struct Cfg {
 }
 
 fn test_struct_field_of_same_named_module_type() {
-	c := Cfg{
+	c :: Cfg{
 		inner: samenamecfg.Cfg{
 			n: 3
 		}

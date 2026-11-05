@@ -23,7 +23,7 @@ fn (aa []any) println() {
 }
 
 fn main() {
-	alloc := mem.default_allocator()
+	alloc :: mem.default_allocator()
 	any_arena := mem.make_arena(cap: 4096)
 	any_alloc := any_arena.allocator()
 	any_array := []any{@allocator: alloc}
@@ -32,9 +32,9 @@ fn main() {
 		any_array.free()
 	}
 
-	hello := any{type: $typeof(string), data: mem.clone('hello', any_alloc)}
-	num42 := any{type: $typeof(int), data: mem.clone(42, any_alloc)}
-	pi := any{type: $typeof(f64), data: mem.clone(3.14, any_alloc)}
+	hello :: any{type: $typeof(string), data: mem.clone('hello', any_alloc)}
+	num42 :: any{type: $typeof(int), data: mem.clone(42, any_alloc)}
+	pi :: any{type: $typeof(f64), data: mem.clone(3.14, any_alloc)}
 
 	any_array << hello
 	any_array << num42

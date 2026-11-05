@@ -10,10 +10,10 @@ struct Pt {
 
 fn ret_if(k bool, n int) int {
 	return if k {
-		x := n * 2
+		x :: n * 2
 		x
 	} else {
-		y := n + 1
+		y :: n + 1
 		y
 	}
 }
@@ -21,11 +21,11 @@ fn ret_if(k bool, n int) int {
 fn ret_match(k Kind, n int) int {
 	return match k {
 		.a {
-			x := n * 3
+			x :: n * 3
 			x
 		}
 		else {
-			z := n - 1
+			z :: n - 1
 			z
 		}
 	}
@@ -33,9 +33,9 @@ fn ret_match(k Kind, n int) int {
 
 fn ret_nested(k bool, n int) int {
 	return if k {
-		x := n * 2
+		x :: n * 2
 		if x > 4 {
-			y := x + 1
+			y :: x + 1
 			y
 		} else {
 			-x
@@ -47,13 +47,13 @@ fn ret_nested(k bool, n int) int {
 
 fn ret_elseif(n int) int {
 	return if n < 0 {
-		a := -n
+		a :: -n
 		a
 	} else if n == 0 {
-		b := 100
+		b :: 100
 		b
 	} else {
-		c := n * 10
+		c :: n * 10
 		c
 	}
 }
@@ -69,7 +69,7 @@ fn ret_struct(k bool, n int) Pt {
 
 fn ret_str(k bool) string {
 	return if k {
-		s := 'yes'
+		s :: 'yes'
 		s
 	} else {
 		'no'
@@ -77,8 +77,8 @@ fn ret_str(k bool) string {
 }
 
 fn decl_if(k bool, n int) int {
-	v := if k {
-		x := n * 2
+	v :: if k {
+		x :: n * 2
 		x
 	} else {
 		1
@@ -97,7 +97,7 @@ fn test_if_expr_branch_locals() {
 	assert ret_elseif(-5) == 5
 	assert ret_elseif(0) == 100
 	assert ret_elseif(4) == 40
-	p := ret_struct(true, 2)
+	p :: ret_struct(true, 2)
 	assert p.x == 4
 	assert p.y == 5
 	assert ret_str(true) == 'yes'
@@ -105,14 +105,14 @@ fn test_if_expr_branch_locals() {
 	assert decl_if(true, 4) == 8
 
 	assert if true {
-		q := 1
+		q :: 1
 		q
 	} else {
 		0
 	} == 1
 
 	println(if true {
-		r := 'hi'
+		r :: 'hi'
 		r
 	} else {
 		'bye'

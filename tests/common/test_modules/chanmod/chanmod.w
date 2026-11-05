@@ -1,7 +1,7 @@
 fn sum_until_closed(ch chan int) int {
 	total := 0
 	for {
-		i := <-ch or { -1 }
+		i :: <-ch or { -1 }
 		if i < 0 {
 			break
 		}

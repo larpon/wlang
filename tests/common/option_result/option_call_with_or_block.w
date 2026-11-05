@@ -7,6 +7,6 @@ fn maybe() ?Res {
 }
 
 fn main() {
-	r := maybe() or { Res{v: 0} }
+	r :: maybe() or { Res{v: 0} }
 	assert r.v == 7
 }

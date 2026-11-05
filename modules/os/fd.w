@@ -137,7 +137,7 @@ pub fn fd_is_pending(fd int) bool {
 	} $else {
 		read_set := [c_fd_set_size]u8{}
 		read_set[fd / 8] = read_set[fd / 8] | u8(1 << (fd % 8))
-		res := c_select(fd + 1, &read_set, nil, nil, &ts)
+		res :: c_select(fd + 1, &read_set, nil, nil, &ts)
 		if res > 0 {
 			if (read_set[fd / 8] & u8(1 << (fd % 8))) != 0 {
 				return true

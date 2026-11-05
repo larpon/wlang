@@ -24,7 +24,7 @@ fn test_method_named_error() {
 	r := Rec{}
 	r.error('boom', num: 2)
 	assert r.total == 2
-	v := r.check(-1) or {
+	v :: r.check(-1) or {
 		assert err.msg() == 'negative'
 		0
 	}
@@ -34,7 +34,7 @@ fn test_method_named_error() {
 	m := errmod.Rec{}
 	m.error('boom', num: 3)
 	assert m.total == 3
-	mv := m.check(-1) or {
+	mv :: m.check(-1) or {
 		assert err.msg() == 'negative in module'
 		0
 	}

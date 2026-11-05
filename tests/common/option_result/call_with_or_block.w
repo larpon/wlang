@@ -3,6 +3,6 @@ fn can_error() !int {
 }
 
 fn main() {
-	n := can_error() or { 0 }
+	n :: can_error() or { 0 }
 	assert n == 5
 }

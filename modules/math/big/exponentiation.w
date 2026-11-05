@@ -48,7 +48,7 @@ fn (a Integer) mont_odd(x Integer, m Integer) Integer {
 		assert m.is_odd()
 	}
 
-	window := get_window_size(u32(x.bit_len()))
+	window :: get_window_size(u32(x.bit_len()))
 
 	table := []Integer{len: 1 << window}
 
@@ -113,7 +113,7 @@ fn (a Integer) mont_odd(x Integer, m Integer) Integer {
 			}
 		}
 
-		j := wend + 1
+		j :: wend + 1
 		if !start {
 			for i := 0; i < j; i++ {
 				r = r.mont_mul(r, ctx)
@@ -165,7 +165,7 @@ fn (a Integer) mont_even(x Integer, m Integer) Integer {
 		assert !m.is_odd()
 	}
 
-	m1j := m.rsh_to_set_bit()
+	m1j :: m.rsh_to_set_bit()
 	m1 := m1j.x
 	j := m1j.n
 	m2 := one_int.left_shift(j)
@@ -211,7 +211,7 @@ fn (a Integer) exp_binary(x Integer, m Integer) Integer {
 
 	n := u32(m.bit_len()) - 1
 
-	window := get_window_size(u32(x.bit_len()))
+	window :: get_window_size(u32(x.bit_len()))
 
 	table := []Integer{len: 1 << window}
 
@@ -257,7 +257,7 @@ fn (a Integer) exp_binary(x Integer, m Integer) Integer {
 			}
 		}
 
-		j := wend + 1
+		j :: wend + 1
 		// same as before; r has not been populated yet, so squaring wouldn't do anything
 		if !start {
 			for i := 0; i < j; i++ {

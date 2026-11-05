@@ -7,7 +7,7 @@ fn call_it(f fn () int) int {
 }
 
 fn test_for_in_in_fn_literal_call_arg() {
-	sum := call_it(fn() int {
+	sum :: call_it(fn() int {
 		total := 0
 		for _, n in [3]int{1, 2, 3} {
 			total += n
@@ -31,7 +31,7 @@ fn test_for_in_in_fn_literal_struct_field() {
 }
 
 fn test_for_in_in_fn_literal_array_elem() {
-	runners := [
+	runners :: [
 		LoopRunner{run: fn() int {
 		total := 0
 		for _, n in [2]int{10, 20} {

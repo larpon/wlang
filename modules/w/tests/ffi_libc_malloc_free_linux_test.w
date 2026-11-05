@@ -17,7 +17,7 @@ fn vm_size_kb() i64 {
 	}
 	for line in content.split('\n', context.temp_allocator) {
 		if line.starts_with('VmSize:') {
-			parts := line.fields(context.temp_allocator)
+			parts :: line.fields(context.temp_allocator)
 			if parts.len < 2 {
 				panic('unexpected VmSize line: ${line}')
 			}
@@ -50,12 +50,12 @@ fn test_ffi_libc_malloc_allocates_and_free_releases_virtual_memory() {
 	// 256MB is above glibc's MMAP_THRESHOLD (~128KB), so malloc uses mmap().
 	alloc_size :: 256 * 1024 * 1024
 
-	vm_baseline := vm_size_kb()
+	vm_baseline :: vm_size_kb()
 
 	// The allocation is intentionally not freed.
 	interpret_code('\$import mem\nmem.malloc(${alloc_size})')
 
-	vm_after_malloc := vm_size_kb()
+	vm_after_malloc :: vm_size_kb()
 	assert vm_after_malloc > vm_baseline + 200 * 1024
 
 	// The leaked 256MB is the new baseline: VmSize stays near `vm_after_malloc` if free works, +256MB otherwise.
@@ -63,6 +63,6 @@ fn test_ffi_libc_malloc_allocates_and_free_releases_virtual_memory() {
 heap_mem := mem.malloc(${alloc_size})
 mem.free(heap_mem)')
 
-	vm_after_free := vm_size_kb()
+	vm_after_free :: vm_size_kb()
 	assert vm_after_free < vm_after_malloc + uncertainty
 }

@@ -9,7 +9,7 @@ fn f(st Abc) {
 fn test_chan_init() {
 	st := Abc{}
 	spawn f(st)
-	i := <-st.ch
+	i :: <-st.ch
 	assert i == 47
 }
 

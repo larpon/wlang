@@ -180,7 +180,7 @@ pub fn (s &SpinLock) lock() {
 	expected := u8(0)
 	spin_count := 0
 	max_spins := 100
-	base_delay := 100 // nanosecond
+	base_delay :: 100 // nanosecond
 	max_delay := 10000 // nanoseconds (10μs)
 
 	// Busy-wait until lock is acquired
@@ -203,7 +203,7 @@ pub fn (s &SpinLock) lock() {
 		if spin_count > max_spins {
 			// Calculate delay with cap: 100ns to 10μs
 			exponent := int_min(spin_count / max_spins, 10)
-			delay := int_min(base_delay * (1 << exponent), max_delay)
+			delay :: int_min(base_delay * (1 << exponent), max_delay)
 			time.sleep(delay * time.nanosecond)
 		} else {
 			// Reduce power/bus contention during spinning
@@ -413,7 +413,7 @@ pub fn (sem &Semaphore) wait() {
 			if c_sem_wait(&sem.sem) == 0 {
 				return
 			}
-			e := errno()
+			e :: errno()
 			match e {
 				c_eintr {
 					continue // interrupted by signal
@@ -444,7 +444,7 @@ pub fn (sem &Semaphore) try_wait() bool {
 			return c_sem_trywait(&sem.sem) == 0
 		} $else {
 			if c_sem_trywait(&sem.sem) != 0 {
-				e := errno()
+				e :: errno()
 				match e {
 					c_eagain {
 						return false
@@ -501,7 +501,7 @@ pub fn (sem &Semaphore) timed_wait(timeout time.Duration) bool {
 		}
 		ft_start := FileTime{}
 		c_GetSystemTimeAsFileTime(&ft_start)
-		time_end := ((u64(ft_start.dwHighDateTime) << 32) | ft_start.dwLowDateTime) + u64(timeout / (100 * time.nanosecond))
+		time_end :: ((u64(ft_start.dwHighDateTime) << 32) | ft_start.dwLowDateTime) + u64(timeout / (100 * time.nanosecond))
 		t_ms := u32(timeout.sys_milliseconds())
 		c_AcquireSRWLockExclusive(&sem.mtx)
 		res := i32(0)

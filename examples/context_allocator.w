@@ -26,7 +26,7 @@ fn main() {
 	items << &Item{name: 'pear', qty: 5}
 
 	// Strings, including interpolated (`${...}`), "lives" in the string arena
-	before := objects.offset
+	before :: objects.offset
 	label := ''
 	push_context {
 		context.@allocator = sa

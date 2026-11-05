@@ -12,7 +12,7 @@ struct CompiledProgram {
 }
 
 fn compile_program(source string, a mem.Allocator) &CompiledProgram {
-	compiled := code.compile(input: w.Input{source: source, type: .code}, allocator: a) or {
+	compiled :: code.compile(input: w.Input{source: source, type: .code}, allocator: a) or {
 		panic('compile of `${source}` failed: ${err.msg()}')
 	}
 	return &CompiledProgram{
@@ -36,12 +36,12 @@ fn (p &CompiledProgram) chunk() &bytecode.Chunk {
 }
 
 fn (p &CompiledProgram) run() {
-	res := p.vm.run(p.compiled.closure) or { panic('run failed: ${err.msg()}') }
+	res :: p.vm.run(p.compiled.closure) or { panic('run failed: ${err.msg()}') }
 	if res != .ok || p.vm.errors.len > 0 {
 		a := context.temp_allocator
 		msg := ''
 		for _, werr in p.vm.errors {
-			pretty := errors.pretty(p.compiled.facts, werr, a)
+			pretty :: errors.pretty(p.compiled.facts, werr, a)
 			msg = '${msg}${pretty}\n'@(a)
 		}
 		panic('run did not succeed (${res}): ${msg}')
@@ -71,7 +71,7 @@ fn (p &CompiledProgram) is_closure_of(v bytecode.Value, f &bytecode.Fn) bool {
 fn last_popped(source string, a mem.Allocator) bytecode.Value {
 	cpres := compile_program(source, a)
 	cpres.run()
-	v := cpres.vm.stack_last_popped()
+	v :: cpres.vm.stack_last_popped()
 	cpres.free()
 	return v
 }
@@ -119,13 +119,13 @@ fn user_globals_offset(chunk &bytecode.Chunk) u8 {
 
 // context_init_constants_count returns the number of constants used before user code starts, or `0`.
 fn context_init_constants_count(chunk &bytecode.Chunk) int {
-	end := context_init_offset(chunk)
+	end :: context_init_offset(chunk)
 	max_idx := -1
 	i := 0
 	for i < end {
 		op := bytecode.OpCode(chunk.code[i])
 		if op == .constant || op == .closure {
-			idx := int(chunk.read_u32_from(i + 1))
+			idx :: int(chunk.read_u32_from(i + 1))
 			if idx > max_idx {
 				max_idx = idx
 			}

@@ -45,7 +45,7 @@ fn take_writer(dst &io.Writer, opts Options) !&Writer {
 	if opts.header_level < 0 || opts.header_level > 2 {
 		return error('lha: unsupported header level ${opts.header_level}. Supported levels: 0, 1 or 2'@error, code: c_err_unsupported)
 	}
-	hdr := &u8(alloc.alloc(u64(c_hdr_scratch)))
+	hdr :: &u8(alloc.alloc(u64(c_hdr_scratch)))
 	if hdr == nil {
 		return error('lha: can not allocate header buffer', code: c_err_io)
 	}
@@ -310,7 +310,7 @@ pub fn (w &Writer) add_reader(name string, src &io.Reader, at u64, len u64, eo E
 	if len > u64(0xFFFFFFFF) {
 		return error('lha: entry "${name}" is ${len} bytes. Which is unsupported for 32 bit size format constraint'@error, code: c_err_unsupported)
 	}
-	level := if eo.level >= 0 { eo.level } else { w.opts.header_level }
+	level :: if eo.level >= 0 { eo.level } else { w.opts.header_level }
 	if level < 0 || level > 2 {
 		return error('lha: only header level 0, 1 or 2 is supported, not ${level}'@error, code: c_err_unsupported)
 	}

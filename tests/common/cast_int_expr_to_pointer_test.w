@@ -7,7 +7,7 @@ fn test_cast_int_expr_to_pointer() {
 	p :&u8: &void(usize(buf) + usize(8))
 	assert p[0] == u8(42)
 	assert p[1] == u8(43)
-	q := &u8(usize(buf) + usize(9))
+	q :: &u8(usize(buf) + usize(9))
 	assert q[0] == u8(43)
 	off := 8
 	r :&u8: &void(usize(buf) + usize(off))

@@ -9,9 +9,9 @@ pub struct FnFrame {
 }
 
 fn (p &Parser) assert_info(expr ast.ExprId, message ast.ExprId, src string) ast.ExprStmtData {
-	frames := p.state.fn_frames
+	frames :: p.state.fn_frames
 	top := if frames.len > 0 { frames[0] } else { FnFrame{} }
-	report := if p.mode != .test {
+	report :: if p.mode != .test {
 		ast.AssertReport.exit
 	} else if !top.is_test {
 		.test_exit
@@ -39,7 +39,7 @@ fn (p &Parser) assert_source(start int, end int) string {
 	has_prev := false
 	prev := token.Token{}
 	for i in start..last + 1 {
-		t := p.tokens[i]
+		t :: p.tokens[i]
 		if p.mode != .test {
 			if is_ignored(t.kind) {
 				continue

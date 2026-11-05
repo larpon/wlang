@@ -126,7 +126,7 @@ pub fn (rtt &RtTypeTable) register_type(t types.TypeId) u16 {
 		// TODO: uninferrable local (the CAT can leave some temporaries untyped) - no layout...
 		return u16(c_rt_none)
 	}
-	rec := ts.get(t)
+	rec :: ts.get(t)
 	if rec.kind == .poly_param || rec.kind == .poly_value || rec.kind == .err {
 		return u16(c_rt_none)
 	}
@@ -156,13 +156,13 @@ pub fn (rtt &RtTypeTable) register_type(t types.TypeId) u16 {
 	}
 	kept := key.clone(rtt.allocator)
 	context.@allocator.free(key.str)
-	id := u16(rtt.types.len)
+	id :: u16(rtt.types.len)
 	rtt.by_key[kept] = id
 	rtt.types << RtType{
 		kind:  .none
 		ident: kept
 	}
-	built := rtt.build_rt_type(t, kept)
+	built :: rtt.build_rt_type(t, kept)
 	rtt.types[id] = built
 	return id
 }
@@ -203,7 +203,7 @@ fn (rtt &RtTypeTable) build_rt_type(t types.TypeId, key string) RtType {
 	if brec.kind == .struct_type && brec.data.st.ident == w.c_builtin_string_ident {
 		return rtt.build_rt_type(ts.tid_string(), key)
 	}
-	rec := ts.get(base)
+	rec :: ts.get(base)
 	match rec.kind {
 		.primitive {
 			return RtType{
@@ -281,10 +281,10 @@ fn (rtt &RtTypeTable) build_rt_type(t types.TypeId, key string) RtType {
 		.fixed_array {
 			// element is first, then size
 			elem := rtt.register_type(rtt.resolve_type_refs(rec.data.fa.value_type, scope_id_of(ts, rec.data.fa.value_type)))
-			elem_rt := rtt.get(elem)
+			elem_rt :: rtt.get(elem)
 			elem_align := if elem_rt.align > 0 { elem_rt.align } else { u32(1) }
-			stride := ((elem_rt.size + elem_align - 1) / elem_align) * elem_align
-			len := if rec.data.fa.len > 0 { u32(rec.data.fa.len) } else { u32(0) }
+			stride :: ((elem_rt.size + elem_align - 1) / elem_align) * elem_align
+			len :: if rec.data.fa.len > 0 { u32(rec.data.fa.len) } else { u32(0) }
 			return RtType{
 				kind:  .fixed_array
 				ident: key
@@ -295,7 +295,7 @@ fn (rtt &RtTypeTable) build_rt_type(t types.TypeId, key string) RtType {
 			}
 		}
 		.array {
-			elem := rtt.register_type(rec.data.wrap.value_type)
+			elem :: rtt.register_type(rec.data.wrap.value_type)
 			rt := rtt.builtin_type_for(.array, key)
 			rt.elem = elem
 			return rt
@@ -336,21 +336,21 @@ fn (rtt &RtTypeTable) build_rt_type(t types.TypeId, key string) RtType {
 
 fn (rtt &RtTypeTable) register_string_fields() []RtField {
 	sf := rtt.string_fields()
-	out := rtt.register_fields(sf, w.c_global_ident)
+	out :: rtt.register_fields(sf, w.c_global_ident)
 	sf.free()
 	return out
 }
 
 fn (rtt &RtTypeTable) string_fields() []types.TypeField {
 	ts := rtt.types_reg
-	str_tid := ts.add(types.TypeRec{
+	str_tid :: ts.add(types.TypeRec{
 		kind: .primitive
 		refs: 1
 		data: types.TypeData{
 			prim: types.PrimData{prim: .u8}
 		}
 	})
-	len_tid := ts.add_primitive(.u32)
+	len_tid :: ts.add_primitive(.u32)
 	fields := []types.TypeField{cap: 2, @allocator: rtt.allocator}
 	fields << types.TypeField{ident: w.c_string_str_field, tid: str_tid}
 	fields << types.TypeField{ident: w.c_string_len_field, tid: len_tid}
@@ -383,7 +383,7 @@ fn (rtt &RtTypeTable) register_fields(fields []types.TypeField, scope_id string)
 
 // scope_id_of returns the scope id a type reference should be looked up in.
 fn scope_id_of(ts &types.Types, t types.TypeId) string {
-	rec := ts.get(t)
+	rec :: ts.get(t)
 	if rec.kind == .deferred || rec.kind == .tref {
 		return rec.data.type_name.scope_id
 	}
@@ -407,7 +407,7 @@ fn (rtt &RtTypeTable) builtin_type_for(kind RtKind, key string) RtType {
 	}
 
 	resolved := rtt.resolved_type(ts.unwrap_alias(decl), w.c_global_ident)
-	rrec := ts.get(resolved)
+	rrec :: ts.get(resolved)
 	if rrec.kind != .struct_type {
 		panic('(${@code.file}:${@code.line}) builtin ${kind} type is "${ts.ident(resolved)}", expected "struct"')
 	}
@@ -426,7 +426,7 @@ fn (rtt &RtTypeTable) resolved_type(types_type types.TypeId, scope_id string) ty
 		return types_type
 	}
 	ts := rtt.types_reg
-	rec := ts.get(types_type)
+	rec :: ts.get(types_type)
 	if rec.kind == .struct_type || rec.kind == .union_type {
 		fields := []types.TypeField{cap: rec.data.st.fields.len, @allocator: rtt.types_reg.allocator}
 		for _, f in rec.data.st.fields {
@@ -455,7 +455,7 @@ fn (rtt &RtTypeTable) type_key(t types.TypeId) string {
 	al := context.@allocator
 	refs := ts.refs(t)
 	if refs > 0 {
-		amp := '&'.repeat(refs, al)
+		amp :: '&'.repeat(refs, al)
 		inner := rtt.type_key(ts.with_refs(t, 0))
 		r := '${amp}${inner}'@(al)
 		al.free(amp.str)
@@ -508,15 +508,15 @@ fn (rtt &RtTypeTable) type_key(t types.TypeId) string {
 			return r
 		}
 		.fixed_array {
-			inner := rtt.type_key(rec.data.fa.value_type)
+			inner :: rtt.type_key(rec.data.fa.value_type)
 			r := '[${rec.data.fa.len}]${inner}'@(al)
 			al.free(inner.str)
 			return r
 		}
 		.map_type {
-			kk := rtt.type_key(rec.data.mp.key_type)
-			vk := rtt.type_key(rec.data.mp.value_type)
-			r := '#[${kk}]${vk}'@(al)
+			kk :: rtt.type_key(rec.data.mp.key_type)
+			vk :: rtt.type_key(rec.data.mp.value_type)
+			r :: '#[${kk}]${vk}'@(al)
 			al.free(kk.str)
 			al.free(vk.str)
 			return r

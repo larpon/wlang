@@ -7,19 +7,19 @@ struct Person {
 }
 
 fn test_string_index() {
-	s := 'abc'
+	s :: 'abc'
 	assert s[0] == `a`
 	assert s[1] == `b`
 	assert s[2] == `c`
 
-	i := 1
+	i :: 1
 	assert s[i] == `b`
 	assert s[i + 1] == `c`
 	assert s[i].ascii_str() == 'b'
 
 	assert first('xyz') == `x`
 
-	n := Person{name: 'wlang'}
+	n :: Person{name: 'wlang'}
 	assert n.name[0] == `w`
 	assert n.name[4] == `g`
 

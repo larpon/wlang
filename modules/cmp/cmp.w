@@ -59,7 +59,7 @@ pub fn exists(x $T, a []$T) bool {
 // Only works for primitive types, define `fn (a &T) < (b &T) bool` for anything else.
 pub fn lt(a $T, b $T) bool
 $modify {
-	ti := $typeof(T)
+	ti :: $typeof(T)
 	if ti.kind != TypeInfoKind.primitive {
 		$error('cmp.lt: `<` does not work with this type, define `fn (a &T) < (b &T) bool`')
 		return false
@@ -73,7 +73,7 @@ $modify {
 // Only works for primitive types, define `fn (a &T) <= (b &T) bool` for anything else.
 pub fn le(a $T, b $T) bool
 $modify {
-	ti := $typeof(T)
+	ti :: $typeof(T)
 	if ti.kind != TypeInfoKind.primitive {
 		$error('cmp.le: `<=` does not work with this type, define `fn (a &T) <= (b &T) bool`')
 		return false
@@ -87,7 +87,7 @@ $modify {
 // Only works for primitive types, define `fn (a &T) > (b &T) bool` for anything else.
 pub fn gt(a $T, b $T) bool
 $modify {
-	ti := $typeof(T)
+	ti :: $typeof(T)
 	if ti.kind != TypeInfoKind.primitive {
 		$error('cmp.gt: `>` does not work with this type, define `fn (a &T) > (b &T) bool`')
 		return false
@@ -101,7 +101,7 @@ $modify {
 // Only works for primitive types, define `fn (a &T) >= (b &T) bool` for anything else.
 pub fn ge(a $T, b $T) bool
 $modify {
-	ti := $typeof(T)
+	ti :: $typeof(T)
 	if ti.kind != TypeInfoKind.primitive {
 		$error('cmp.ge: `>=` does not work with this type, define `fn (a &T) >= (b &T) bool`')
 		return false

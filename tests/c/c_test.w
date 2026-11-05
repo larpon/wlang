@@ -22,7 +22,7 @@ fn strict_cc() string {
 // Certain async code thus need to be tested on the C backend only :/
 fn test_c_backend_only_programs() {
 	a := context.temp_allocator
-	w_bin := exe.w(allocator: a) or {
+	w_bin :: exe.w(allocator: a) or {
 		assert false, 'failed to find the W executable: ${err.msg()}'
 		return
 	}
@@ -31,11 +31,11 @@ fn test_c_backend_only_programs() {
 		return
 	}
 
-	files := os.walk_ext(@code.dir, '.w', allocator: a)
+	files :: os.walk_ext(@code.dir, '.w', allocator: a)
 	assert files.len > 0, 'no `.w` files found under ${@code.dir}'
 
-	cc := strict_cc()
-	cc_arg := if cc == '' { '' } else { ' -cc "${cc} -Werror=implicit-function-declaration"'@(a) }
+	cc :: strict_cc()
+	cc_arg :: if cc == '' { '' } else { ' -cc "${cc} -Werror=implicit-function-declaration"'@(a) }
 	if cc == '' {
 		eprintln('[${@code.fn}] no strict C compiler (gcc/clang) found')
 	}
@@ -46,7 +46,7 @@ fn test_c_backend_only_programs() {
 			continue
 		}
 		eprintln('[INFO] running ${file}')
-		res := os.execute('"${w_bin}"${cc_arg} -b c run "${file}"'@(a), a)
+		res :: os.execute('"${w_bin}"${cc_arg} -b c run "${file}"'@(a), a)
 		if res.exit_code != 0 {
 			failures << '${file} exited ${res.exit_code}:\n${res.output}'@(a)
 		}

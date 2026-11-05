@@ -356,7 +356,7 @@ pub fn file_size(path string, a mem.Allocator) u64 {
 
 // is_dir returns `true` if `path` is a directory.
 pub fn is_dir(path string, a mem.Allocator) bool {
-	mode := __stat_mode(path, true, a) or {
+	mode :: __stat_mode(path, true, a) or {
 		return false
 	}
 	return (mode & u16(c_s_ifmt)) == u16(c_s_ifdir)
@@ -369,7 +369,7 @@ pub fn is_file(path string, a mem.Allocator) bool {
 
 // is_link returns `true` if `path` is a symbolic link.
 pub fn is_link(path string, a mem.Allocator) bool {
-	mode := __stat_mode(path, false, a) or {
+	mode :: __stat_mode(path, false, a) or {
 		return false
 	}
 	return (mode & u16(c_s_ifmt)) == u16(c_s_iflnk)
@@ -670,7 +670,7 @@ pub fn norm_path(path string, a mem.Allocator) string {
 	kept := []string{cap: spath.len, @allocator: t}
 	backlink_count := 0
 	for i := spath.len - 1; i >= 0; i-- {
-		part := spath[i]
+		part :: spath[i]
 		if part.len == 0 {
 			continue
 		}
@@ -1705,8 +1705,8 @@ fn impl_walk_ext(path string, ext string, out []string, opts WalkParams, alloc m
 	if !is_dir(path, alloc) {
 		return
 	}
-	files := ls(path, alloc) or { return }
-	separator := if path.ends_with(c_path_separator) { '' } else { c_path_separator }
+	files :: ls(path, alloc) or { return }
+	separator :: if path.ends_with(c_path_separator) { '' } else { c_path_separator }
 	for _, file in files {
 		if !opts.hidden && file.starts_with('.') {
 			continue

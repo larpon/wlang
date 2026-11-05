@@ -11,8 +11,8 @@ pub struct AppImageOptions {
 
 fn test_edge_case() ! {
 	edge_case := ['appimage', '-v', '3', '-o', '/tmp/lol.appimage', '/home/user/Projects/game/']
-	m := flag.to_struct.<AppImageOptions>(edge_case, skip: 1)!
-	aio := m.res
+	m :: flag.to_struct.<AppImageOptions>(edge_case, skip: 1)!
+	aio :: m.res
 	assert aio.verbosity == 3
 	assert aio.output == '/tmp/lol.appimage'
 	assert aio.input == '/home/user/Projects/game/'

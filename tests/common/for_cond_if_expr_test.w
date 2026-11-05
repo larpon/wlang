@@ -9,7 +9,7 @@ fn test_for_cond_if_expr() {
 fn test_for_cond_if_expr_with_stmts() {
 	n := 0
 	for if n < 6 {
-		z := n
+		z :: n
 		z < 6
 	} else {
 		false

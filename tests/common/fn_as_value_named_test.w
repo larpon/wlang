@@ -11,7 +11,7 @@ struct Mapper {
 }
 
 fn test_fn_as_value_named() {
-	hh := add_one
+	hh :: add_one
 	assert hh(10) == 11
 
 	m1 := Mapper{apply: add_one}

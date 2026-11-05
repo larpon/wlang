@@ -15,7 +15,7 @@ fn test_struct_heap_alloc_uses_context_allocator() {
 		arena.free()
 	}
 	a :: arena.allocator()
-	before := arena.offset
+	before :: arena.offset
 	push_context {
 		context.@allocator = a
 		it := &Item{id: 1, qty: 2}

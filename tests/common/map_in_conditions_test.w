@@ -18,7 +18,7 @@ fn test_map_in_conditions() {
 		assert false
 	}
 
-	label := if m[9] == 1 {
+	label :: if m[9] == 1 {
 		'a'
 	} else if m[2] == 20 {
 		'b'
@@ -28,7 +28,7 @@ fn test_map_in_conditions() {
 	assert label == 'b'
 
 	if true {
-		v := m[1]
+		v :: m[1]
 		assert v == 10
 	}
 
@@ -59,7 +59,7 @@ fn test_map_in_conditions() {
 	}
 	assert steps == 2
 
-	g := #{0: 5, 1: 6, 2: 0}
+	g :: #{0: 5, 1: 6, 2: 0}
 	count := 0
 	for i := 0; g[i] > 0; i = i + 1 {
 		count = count + 1

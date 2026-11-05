@@ -130,10 +130,10 @@ fn test_if_expr_as_branch_value() {
 	assert match_in_if(.c, true) == 300
 	assert match_in_if(.a, false) == 0
 
-	p := aggregate_arm(true)
+	p :: aggregate_arm(true)
 	assert p.x == 1
 	assert p.y == 2
-	q := aggregate_arm(false)
+	q :: aggregate_arm(false)
 	assert q.x == 5
 	assert q.y == 6
 

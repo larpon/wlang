@@ -2,7 +2,7 @@ fn count_defers(x int, runs []int) !int {
 	defer {
 		runs << x
 	}
-	err := 5
+	err :: 5
 	if x > 0 {
 		return error('e ${err}')
 	}
@@ -20,14 +20,14 @@ fn forward_err(x int, runs []int) !int {
 	defer {
 		runs << x
 	}
-	value := fail_with(x) or { return error('wrapped ${err.msg()}') }
+	value :: fail_with(x) or { return error('wrapped ${err.msg()}') }
 	return value
 }
 
 fn test_user_err_with_defer() {
 	runs := []int{}
 	assert count_defers(0, runs) or { -1 } == 5
-	failed := count_defers(1, runs) or {
+	failed :: count_defers(1, runs) or {
 		assert err.msg() == 'e 5'
 		-2
 	}
@@ -38,7 +38,7 @@ fn test_user_err_with_defer() {
 fn test_err_of_or_block_with_defer() {
 	runs := []int{}
 	assert forward_err(3, runs) or { -1 } == 3
-	failed := forward_err(-2, runs) or {
+	failed :: forward_err(-2, runs) or {
 		assert err.msg() == 'wrapped negative'
 		-2
 	}

@@ -69,10 +69,10 @@ pub struct Reader {
 
 fn open(src &io.Reader, opts Options) !&Reader {
 	alloc :: __pick_allocator(opts.allocator, context.@allocator)
-	hdr := &u8(alloc.alloc(u64(c_max_header_size)))
-	ext := &u8(alloc.alloc(u64(c_max_header_size)))
-	namebuf := &u8(alloc.alloc(u64(c_max_name_size)))
-	dirbuf := &u8(alloc.alloc(u64(c_max_name_size)))
+	hdr :: &u8(alloc.alloc(u64(c_max_header_size)))
+	ext :: &u8(alloc.alloc(u64(c_max_header_size)))
+	namebuf :: &u8(alloc.alloc(u64(c_max_name_size)))
+	dirbuf :: &u8(alloc.alloc(u64(c_max_name_size)))
 	r := &Reader{
 		src:        src
 		entries:    []Entry{@allocator: alloc}
@@ -303,7 +303,7 @@ fn (r &Reader) read_headers() ! {
 			unix_gid:          u16(0)
 			is_dir:            false
 		}
-		next_at := if level <= 1 {
+		next_at :: if level <= 1 {
 			r.read_header_level01(at, level, &e)!
 		} else if level == 2 {
 			r.read_header_level2(at, &e)!

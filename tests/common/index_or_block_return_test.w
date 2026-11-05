@@ -1,5 +1,5 @@
 fn find(a []int, i int) int {
-	v := a[i] or { return -1 }
+	v :: a[i] or { return -1 }
 	return v * 10
 }
 
@@ -7,7 +7,7 @@ fn find_logged(a []int, i int) int {
 	defer {
 		println('cleanup ${i}')
 	}
-	v := a[i] or {
+	v :: a[i] or {
 		println('miss ${i}')
 		return -1
 	}
@@ -15,7 +15,7 @@ fn find_logged(a []int, i int) int {
 }
 
 fn first_byte(s string) u8 {
-	b := s[0] or { return `\0` }
+	b :: s[0] or { return `\0` }
 	return b
 }
 

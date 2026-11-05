@@ -5,7 +5,7 @@ fn test_string_escape_v_f() {
 	assert s.at(3) == u8(12)
 	assert '\v' == '\x0b'
 	assert '\f' == '\x0c'
-	t := 'ffff'.trim_space()
+	t :: 'ffff'.trim_space()
 	assert t == 'ffff'
 	println('ok')
 }

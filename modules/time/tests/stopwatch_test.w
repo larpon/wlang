@@ -7,15 +7,15 @@ fn test_stopwatch() {
 
 	sw2 := time.new_stopwatch()
 	time.sleep(10 * time.millisecond)
-	e_before := sw2.elapsed().milliseconds()
+	e_before :: sw2.elapsed().milliseconds()
 	assert e_before >= 8
 	sw2.pause()
 	time.sleep(10 * time.millisecond)
-	e_paused := sw2.elapsed().milliseconds()
+	e_paused :: sw2.elapsed().milliseconds()
 	assert e_paused >= e_before // frozen: the 2nd nap did not count
 	sw2.start()
 	time.sleep(10 * time.millisecond)
-	e_resumed := sw2.elapsed().milliseconds()
+	e_resumed :: sw2.elapsed().milliseconds()
 	assert e_resumed >= e_paused + 8 // resumed: the 3rd nap counts
 
 	assert time.Duration(time.microsecond * 1 + time.nanosecond * 7).nanoseconds() == 1007

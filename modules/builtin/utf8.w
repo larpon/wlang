@@ -153,7 +153,7 @@ pub fn wide_to_ansi(wstr &u16, a mem.Allocator) []u8 {
 		return []u8{}
 	} $else {
 		s :: string_from_wide(wstr, alloc)
-		str_to := []u8{len: int(s.len) + 1, @allocator: alloc}
+		str_to :: []u8{len: int(s.len) + 1, @allocator: alloc}
 		mem.memcpy(str_to.data, s.str, isize(s.len))
 		return str_to
 	}

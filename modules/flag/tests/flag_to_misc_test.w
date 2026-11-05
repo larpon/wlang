@@ -55,9 +55,9 @@ fn gnu_args_error() []string {
 
 fn test_flags() ! {
 	// Test .short_long parse style
-	m1 := flag.to_struct.<Config>(posix_and_gnu_args_with_subcmd(), skip: 1)!
-	config1 := m1.res
-	device1 := config1.device
+	m1 :: flag.to_struct.<Config>(posix_and_gnu_args_with_subcmd(), skip: 1)!
+	config1 :: m1.res
+	device1 :: config1.device
 	assert config1.mix == false
 	assert config1.verbosity == 5
 	assert config1.amount == 8
@@ -67,9 +67,9 @@ fn test_flags() ! {
 	assert 'three' in device1
 	assert config1.linker_option == 'windows'
 
-	m2 := flag.to_struct.<Config>(posix_and_gnu_args())!
-	config2 := m2.res
-	device2 := config2.device
+	m2 :: flag.to_struct.<Config>(posix_and_gnu_args())!
+	config2 :: m2.res
+	device2 :: config2.device
 	assert config2.mix == false
 	assert config2.verbosity == 5
 	assert config2.amount == 8
@@ -84,8 +84,8 @@ fn test_flags() ! {
 		'-vv', 'vvv', '-mwindows', '-d', 'one', '--device=two',
 		'--amount=8', '-d', 'three', '--test=ok', '-d', 'four',
 	]
-	m3 := flag.to_struct.<Config>(posix_and_gnu_args_plus_test)!
-	config3 := m3.res
+	m3 :: flag.to_struct.<Config>(posix_and_gnu_args_plus_test)!
+	config3 :: m3.res
 	assert config3.mix == false
 	assert config3.verbosity == 5
 	assert config3.amount == 8
@@ -101,8 +101,8 @@ fn test_flags() ! {
 		'/path/to/exe', '-vv', 'vvv', '-mwindows', '-d', 'one',
 		'--device=two', '--amount=8', '-d', 'three', '/path/to/a', '/path/to/b',
 	]
-	m4 := flag.to_struct.<Config>(posix_and_gnu_args_with_paths, skip: 1)!
-	config4 := m4.res
+	m4 :: flag.to_struct.<Config>(posix_and_gnu_args_with_paths, skip: 1)!
+	config4 :: m4.res
 	assert config4.verbosity == 5
 	assert config4.amount == 8
 	assert config4.def_test == 'def'
@@ -119,8 +119,8 @@ fn test_flags() ! {
 fn test_long_flags() ! {
 	// Test .long parse style
 	gnu_args := ['--f=10.2', '--mix', '--test=test', '--amount=5', '--version', 'other']
-	m := flag.to_struct.<LongConfig>(gnu_args, style: .long)!
-	lc1 := m.res
+	m :: flag.to_struct.<LongConfig>(gnu_args, style: .long)!
+	lc1 :: m.res
 	assert lc1.f == f32(10.2)
 	assert lc1.mix == true
 	assert lc1.some_test == 'test'
@@ -132,7 +132,7 @@ fn test_long_flags() ! {
 fn test_flag_error_messages() ! {
 	// Test error for GNU long flag in .short (Posix) mode
 	emsg1 := ''
-	me1 := flag.to_struct.<Config>(posix_and_gnu_args_with_subcmd(), skip: 1, style: .short) or {
+	me1 :: flag.to_struct.<Config>(posix_and_gnu_args_with_subcmd(), skip: 1, style: .short) or {
 		emsg1 = err.msg()
 		flag.Mapped.<Config>{}
 	}
@@ -142,14 +142,14 @@ fn test_flag_error_messages() ! {
 	// Test double mapping of flags
 	posix_args_error := ['/path/to/exe', '-vv', 'vvv', '-mwindows', '-m', 'gnu']
 	emsg2 := ''
-	me2 := flag.to_struct.<Config>(posix_args_error, skip: 1) or {
+	me2 :: flag.to_struct.<Config>(posix_args_error, skip: 1) or {
 		emsg2 = err.msg()
 		flag.Mapped.<Config>{}
 	}
 	assert me2.no_matches.len == 0
 	assert emsg2 == 'flag `-m gnu` is already mapped to field `linker_option` via `-m windows`'
 
-	all_style_enums := [
+	all_style_enums :: [
 		flag.Style.short,
 		.short_long,
 		.long,
@@ -159,7 +159,7 @@ fn test_flag_error_messages() ! {
 	for e_num in all_style_enums {
 		// Test no match for non-flag as first arg (usually the `/path/to/executable`) - which must be skipped with `.skip`
 		hit_error := false
-		m := flag.to_struct.<Config>(posix_and_gnu_args_with_subcmd(), style: e_num) or {
+		m :: flag.to_struct.<Config>(posix_and_gnu_args_with_subcmd(), style: e_num) or {
 			hit_error = true
 			flag.Mapped.<Config>{}
 		}
@@ -184,10 +184,10 @@ fn test_flag_error_messages() ! {
 		'-m',
 		'{map: 2, ml-q:"hello"}',
 	]
-	posix_gnu_style_enums := [flag.Style.short, .short_long, .long]
+	posix_gnu_style_enums :: [flag.Style.short, .short_long, .long]
 	for e_num in posix_gnu_style_enums {
 		emsg := ''
-		me := flag.to_struct.<Config>(mixed_args, skip: 1, style: e_num) or {
+		me :: flag.to_struct.<Config>(mixed_args, skip: 1, style: e_num) or {
 			emsg = err.msg()
 			flag.Mapped.<Config>{}
 		}
@@ -201,11 +201,11 @@ fn test_flag_error_messages() ! {
 		}
 	}
 
-	m5 := flag.to_struct.<LongConfig>(gnu_args_error(), style: .long)!
+	m5 :: flag.to_struct.<LongConfig>(gnu_args_error(), style: .long)!
 	assert m5.no_matches == ['oo']
 
 	emsg6 := ''
-	me6 := flag.to_struct.<LongConfig>(['--version=1.2.3'], style: .long) or {
+	me6 :: flag.to_struct.<LongConfig>(['--version=1.2.3'], style: .long) or {
 		emsg6 = err.msg()
 		flag.Mapped.<LongConfig>{}
 	}
@@ -213,20 +213,20 @@ fn test_flag_error_messages() ! {
 	assert emsg6 == 'flag `--version=1.2.3` can not be assigned to bool field "show_version"'
 
 	ignore_args_error := ['--show-version', '--some-test=ouch', '--amount=5', 'end']
-	m7 := flag.to_struct.<IgnoreConfig>(ignore_args_error, style: .long)!
+	m7 :: flag.to_struct.<IgnoreConfig>(ignore_args_error, style: .long)!
 	assert m7.no_matches == ['--some-test=ouch']
 }
 
 fn test_flag_no_error_messages_when_relaxed() ! {
 	// Test that there's no errors in `mode: .relaxed`
-	m1 := flag.to_struct.<Config>(posix_and_gnu_args_with_subcmd(),
+	m1 :: flag.to_struct.<Config>(posix_and_gnu_args_with_subcmd(),
 		skip:  1
 		style: .short
 		mode:  .relaxed
 	)!
 	assert m1.no_matches == ['subcmd', '--device=two', '--amount=8']
 
-	m2 := flag.to_struct.<LongConfig>(gnu_args_error(),
+	m2 :: flag.to_struct.<LongConfig>(gnu_args_error(),
 		style: .long
 		mode:  .relaxed
 	)!
@@ -234,7 +234,7 @@ fn test_flag_no_error_messages_when_relaxed() ! {
 
 	// Type errors should not be ignored, only non-matching flags/args
 	emsg3 := ''
-	me3 := flag.to_struct.<LongConfig>(['--version=1.2.3'],
+	me3 :: flag.to_struct.<LongConfig>(['--version=1.2.3'],
 		style: .long
 		mode:  .relaxed
 	) or {
@@ -245,7 +245,7 @@ fn test_flag_no_error_messages_when_relaxed() ! {
 	assert emsg3 == 'flag `--version=1.2.3` can not be assigned to bool field "show_version"'
 
 	ignore_args_error := ['--show-version', '--some-test=ouch', '--amount=5', 'end']
-	m4 := flag.to_struct.<IgnoreConfig>(ignore_args_error,
+	m4 :: flag.to_struct.<IgnoreConfig>(ignore_args_error,
 		style: .long
 		mode:  .relaxed
 	)!

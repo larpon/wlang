@@ -3,9 +3,9 @@ fn can_error() !int {
 }
 
 fn main() {
-	n := can_error() or {
-		c := err.code
-		m := err.msg()
+	n :: can_error() or {
+		c :: err.code
+		m :: err.msg()
 		c
 	}
 	assert n == 5

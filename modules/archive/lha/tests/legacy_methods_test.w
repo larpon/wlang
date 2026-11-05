@@ -69,8 +69,8 @@ fn check(archive []u8, m lha.Method, al mem.Allocator) ! {
 	text := payload_text(al)
 	flat := payload_flat(al)
 	mixed := payload_mixed(al)
-	want := [text, flat, mixed]
-	names := ['text.txt', 'flat.bin', 'mixed.bin']
+	want :: [text, flat, mixed]
+	names :: ['text.txt', 'flat.bin', 'mixed.bin']
 
 	packed := 0
 	for k in 0..3 {
@@ -236,7 +236,7 @@ fn archive_lz5(al mem.Allocator) []u8 {
 
 fn test_legacy_methods() ! {
 	al := mem.default_allocator()
-	pairs := [lha.Method.lh1, .lh2, .lh3, .lzs, .lz5]
+	pairs :: [lha.Method.lh1, .lh2, .lh3, .lzs, .lz5]
 	for i in 0..pairs.len {
 		a := if i == 0 {
 			archive_lh1(al)

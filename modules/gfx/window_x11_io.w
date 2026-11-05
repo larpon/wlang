@@ -252,13 +252,13 @@ pub fn (c &Context) present(window Window) ! {
 	if slot.is_vsync {
 		x_pace_frame(slot)
 	}
-	image_slot := c.image_slot(slot.image)!
+	image_slot :: c.image_slot(slot.image)!
 	width :: slot.width
 	height :: slot.height
 	if image_slot.pixels == nil {
 		x11.readback_scratch = c.window_grow_scratch(x11.readback_scratch, width * height * 4)
 	}
-	rgba_pixels := c.window_present_pixels(slot.image, x11.readback_scratch)!
+	rgba_pixels :: c.window_present_pixels(slot.image, x11.readback_scratch)!
 	// PutImage per horizontal strip to keep each request within the length limit
 	rows_per_strip :: x_rows_per_put_image(width)
 	bgrx_strip := []u8{len: width * rows_per_strip * 4, @allocator: c.allocator}

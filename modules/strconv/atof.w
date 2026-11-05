@@ -163,7 +163,7 @@ fn parse_number(s string) ParserRes {
 			result = .pzero
 		}
 	}
-	pn := PrepNumber{
+	pn :: PrepNumber{
 		negative: negative
 		exponent: exponent
 		mantissa: mantissa
@@ -221,10 +221,10 @@ fn converter(pn PrepNumber) u64 {
 			binexp--
 		}
 		// divide 96 bit mantissa by 10
-		s2 := s.b2
-		s1 := s.b1
-		s0 := s.b0
-		q2 := s2 / c_ten
+		s2 :: s.b2
+		s1 :: s.b1
+		s0 :: s.b0
+		q2 :: s2 / c_ten
 		r1 := s2 % c_ten
 		r2 := (s1 >> 8) | (r1 << 24)
 		q1 := r2 / c_ten
@@ -261,8 +261,8 @@ fn converter(pn PrepNumber) u64 {
 			}
 			return double_plus_zero
 		}
-		shifted := ((u64(s.b2) << u64(32)) | u64(s.b1)) >> u64(shift)
-		half := (shifted >> u64(7)) & u64(1) != u64(0)
+		shifted :: ((u64(s.b2) << u64(32)) | u64(s.b1)) >> u64(shift)
+		half :: (shifted >> u64(7)) & u64(1) != u64(0)
 		sticky := (shifted & u64(0x7F)) != u64(0) || (shifted >> u64(8)) & u64(1) != u64(0)
 		q := (shifted >> u64(8)) + __bool_to_u64(half && sticky)
 		return (q & u64(0x000FFFFFFFFFFFFF)) | (__bool_to_u64(pn.negative) << u64(63))
@@ -307,7 +307,7 @@ fn converter(pn PrepNumber) u64 {
 			result = double_plus_zero
 		}
 	} else if s.b2 != u32(0) {
-		binexs2 := u64(binexp) << u64(52)
+		binexs2 :: u64(binexp) << u64(52)
 		q := (u64(s.b2 & ~mask28) << u64(24)) | ((u64(s.b1) + u64(128)) >> u64(8)) | binexs2
 		if pn.negative {
 			q = q | (u64(1) << u64(63))

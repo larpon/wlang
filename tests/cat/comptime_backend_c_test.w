@@ -16,11 +16,11 @@ c_common_tests_path :: '${@code.dir}/../common'
 
 // build_comptime_backend_run builds the `testdata/comptime_backend_run.w` helper and returns the path to its binary.
 fn build_comptime_backend_run(a mem.Allocator) string {
-	w_exe := exe.w(allocator: a) or { panic(err.msg()) }
-	src := os.join_path(@code.dir, 'testdata', 'comptime_backend_run.w', a)
+	w_exe :: exe.w(allocator: a) or { panic(err.msg()) }
+	src :: os.join_path(@code.dir, 'testdata', 'comptime_backend_run.w', a)
 	// NOTE: PID to keep parallel runs separate
-	bin := os.join_path(os.w_tmp_dir(a), 'comptime_backend_run_${os.getpid()}'@(a), a)
-	res := os.execute('"${w_exe}" -b c -o "${bin}" "${src}"'@(a), a)
+	bin :: os.join_path(os.w_tmp_dir(a), 'comptime_backend_run_${os.getpid()}'@(a), a)
+	res :: os.execute('"${w_exe}" -b c -o "${bin}" "${src}"'@(a), a)
 	assert res.exit_code == 0, 'building ${src} failed:\n${res.output}'
 	return bin
 }
@@ -50,7 +50,7 @@ fn test_comptime_backends_agree() {
 		assert false, 'no C compiler available: ${err.msg()}'
 		return
 	}
-	files := comptime_run_files(a)
+	files :: comptime_run_files(a)
 	assert files.len > 0, 'no `\$run` test files found in ${c_common_tests_path}'
 	eprintln('[INFO] ${files.len} `\$run` test files')
 
@@ -71,12 +71,12 @@ fn test_comptime_backends_agree() {
 		cmds << '"${bin}" vm "${file}" "${os.join_path(out_dir, '${i}_vm.txt'@(a), a)}"'@(a)
 		cmds << '"${bin}" c "${file}" "${os.join_path(out_dir, '${i}_c.txt'@(a), a)}"'@(a)
 	}
-	results := jobs.execute(cmds, allocator: a)
+	results :: jobs.execute(cmds, allocator: a)
 
 	errs := []string{@allocator: a}
 	for i, file in files {
-		vm_res := results[i * 2]
-		c_res := results[i * 2 + 1]
+		vm_res :: results[i * 2]
+		c_res :: results[i * 2 + 1]
 		if vm_res.exit_code != 0 {
 			errs << '[ERROR] ${file}:\ncomptime VM: ${vm_res.output}'@(a)
 			continue
@@ -85,8 +85,8 @@ fn test_comptime_backends_agree() {
 			errs << '[ERROR] ${file}:\ncomptime C: ${c_res.output}'@(a)
 			continue
 		}
-		vm_out := os.read_file(os.join_path(out_dir, '${i}_vm.txt'@(a), a), a) or { panic(err.msg()) }
-		c_out := os.read_file(os.join_path(out_dir, '${i}_c.txt'@(a), a), a) or { panic(err.msg()) }
+		vm_out :: os.read_file(os.join_path(out_dir, '${i}_vm.txt'@(a), a), a) or { panic(err.msg()) }
+		c_out :: os.read_file(os.join_path(out_dir, '${i}_c.txt'@(a), a), a) or { panic(err.msg()) }
 		if vm_out != c_out {
 			errs << '[ERROR] ${file}:\nstdout differs:\n--- comptime VM ---\n${vm_out}\n--- comptime C ---\n${c_out}'@(a)
 		}
@@ -101,7 +101,7 @@ fn test_comptime_backends_agree() {
 }
 
 fn test_comptime_run_rejects_non_value_results() {
-	sources := #{
+	sources :: #{
 		'struct Node {\n\tvalue int\n\tnext  &Node\n}\n\nfn make() Node {\n\treturn Node{}\n}\n\nx :: \$run make()\n\nfn main() {\n\tprintln(x.value)\n}\n': 'field "Node.next": (run.w:'
 		'struct Row {\n\tcells [2][]int\n}\n\nfn make() Row {\n\treturn Row{}\n}\n\nx :: \$run make()\n\nfn main() {\n\tprintln(x.cells.len)\n}\n': '"[]int" is not a primitive, `string`, struct or fixed-size array'
 	}

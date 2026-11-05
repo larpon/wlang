@@ -41,7 +41,7 @@ fn parse_string_interpolation(lexeme string, allocator mem.Allocator) ParseStrin
 	cur_start := 0
 	i := 0
 	for i < ilen {
-		c := inner.at(i)
+		c :: inner.at(i)
 		if c == `$` && i + 1 < ilen && inner.at(i + 1) == `{` {
 			raws << inner.substr(cur_start, i, allocator)
 			values << decode_string_escapes(inner.substr(cur_start, i, allocator), allocator)
@@ -54,7 +54,7 @@ fn parse_string_interpolation(lexeme string, allocator mem.Allocator) ParseStrin
 				if is_str_quote(cc) {
 					i++
 					for i < ilen {
-						c3 := inner.at(i)
+						c3 :: inner.at(i)
 						if c3 == `\\` && i + 1 < ilen {
 							i += 2
 							continue
@@ -119,13 +119,13 @@ fn parse_string_interpolation(lexeme string, allocator mem.Allocator) ParseStrin
 fn split_format_spec(src string) int {
 	depth := 0
 	i := 0
-	slen := int(src.len)
+	slen :: int(src.len)
 	for i < slen {
 		c := src.at(i)
 		if is_str_quote(c) {
 			i++
 			for i < slen {
-				c2 := src.at(i)
+				c2 :: src.at(i)
 				if c2 == `\\` && i + 1 < slen {
 					i += 2
 					continue
@@ -174,7 +174,7 @@ fn parse_string_expr_value(lexeme string, allocator mem.Allocator) string {
 // decode_string_escapes returns `lexeme` with escape sequences processed.
 // `lexeme` must be allocated via `allocator`, the call takes ownership of it.
 fn decode_string_escapes(lexeme string, allocator mem.Allocator) string {
-	end := int(lexeme.len)
+	end :: int(lexeme.len)
 	if !lexeme.contains_u8(`\\`) {
 		return lexeme
 	}
@@ -189,7 +189,7 @@ fn decode_string_escapes(lexeme string, allocator mem.Allocator) string {
 				digits := 0
 				j := i + 2
 				for digits < 2 && j < end {
-					d := hex_digit_val(lexeme.at(j))
+					d :: hex_digit_val(lexeme.at(j))
 					if d < 0 {
 						break
 					}
@@ -258,7 +258,7 @@ fn decode_string_escapes(lexeme string, allocator mem.Allocator) string {
 		}
 	}
 	allocator.free(lexeme.str) // decode owns its input (always a fresh `substr`)
-	out := bld.clone(allocator)
+	out :: bld.clone(allocator)
 	bld.free()
 	return out
 }

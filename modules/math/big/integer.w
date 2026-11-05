@@ -99,14 +99,14 @@ pub fn integer_from_i64(value i64) Integer {
 	}
 
 	signum_value := if value < 0 { -1 } else { 1 }
-	abs_value := if value == i64(-9223372036854775808) {
+	abs_value :: if value == i64(-9223372036854775808) {
 		u64(0x8000000000000000)
 	} else {
 		u64(value * signum_value)
 	}
 
 	lower := u64(abs_value & max_digit)
-	upper := u64(abs_value >> digit_bits)
+	upper :: u64(abs_value >> digit_bits)
 
 	if upper == 0 {
 		return Integer{
@@ -128,7 +128,7 @@ pub fn integer_from_u64(value u64) Integer {
 	}
 
 	lower := u64(value & max_digit)
-	upper := u64(value >> digit_bits)
+	upper :: u64(value >> digit_bits)
 
 	if upper == 0 {
 		return Integer{
@@ -169,14 +169,14 @@ pub fn integer_from_bytes(oinput []u8, config IntegerConfig) Integer {
 		return zero_int
 	}
 	// NOTE: W has no `[..]` slices
-	input := oinput.slice_view(first_non_zero_index, oinput.len)
+	input :: oinput.slice_view(first_non_zero_index, oinput.len)
 
 	carry_bits := 0
 	carry_value := u64(0)
 	digits := []u64{}
 
 	for i := input.len - 1; i >= 0; i-- {
-		byte_value := input[i]
+		byte_value :: input[i]
 		for shift in 0..8 {
 			bit := (byte_value >> u8(shift)) & 1
 			carry_value = (carry_value >> 1) | (u64(bit) << (digit_bits - 1))
@@ -224,13 +224,13 @@ pub fn integer_from_radix(all_characters string, radix u32) !Integer {
 }
 
 fn validate_string(characters string, radix u32) ! {
-	sign_present := characters.len > 0 && (characters[0] == `+` || characters[0] == `-`)
+	sign_present :: characters.len > 0 && (characters[0] == `+` || characters[0] == `-`)
 
-	start_index := if sign_present { 1 } else { 0 }
+	start_index :: if sign_present { 1 } else { 0 }
 
 	for index := start_index; index < characters.len; index++ {
 		digit := characters[index]
-		value := digit_array.index_u8(digit)
+		value :: digit_array.index_u8(digit)
 
 		if value == -1 {
 			return error('math.big: Invalid character ${digit}'@error)
@@ -242,9 +242,9 @@ fn validate_string(characters string, radix u32) ! {
 }
 
 fn integer_from_regular_string(characters string, radix u32) Integer {
-	sign_present := characters.len > 0 && (characters[0] == `+` || characters[0] == `-`)
+	sign_present :: characters.len > 0 && (characters[0] == `+` || characters[0] == `-`)
 
-	signum := if sign_present {
+	signum :: if sign_present {
 		if characters[0] == `-` {
 			-1
 		} else {
@@ -254,7 +254,7 @@ fn integer_from_regular_string(characters string, radix u32) Integer {
 		1
 	}
 
-	start_index := if sign_present { 1 } else { 0 }
+	start_index :: if sign_present { 1 } else { 0 }
 
 	result := zero_int
 	radix_int := integer_from_u32(radix)
@@ -365,13 +365,13 @@ fn (integer Integer) add(addend Integer) Integer {
 }
 
 fn (integer Integer) subtract(subtrahend Integer) Integer {
-	cmp := integer.abs_cmp(subtrahend)
+	cmp :: integer.abs_cmp(subtrahend)
 	if cmp == 0 {
 		return zero_int
 	}
 	// NOTE: W has no multiple values, V's `a, b := if cmp > 0 { integer, subtrahend } else { ... }`
-	a := if cmp > 0 { integer } else { subtrahend }
-	b := if cmp > 0 { subtrahend } else { integer }
+	a :: if cmp > 0 { integer } else { subtrahend }
+	b :: if cmp > 0 { subtrahend } else { integer }
 	storage := []u64{len: a.digits.len}
 	subtract_digit_array(a.digits, b.digits, storage)
 	return Integer{
@@ -433,11 +433,11 @@ fn (dividend Integer) div_mod_internal(divisor Integer) DivModRetRes {
 		q_signum = 1
 		r_signum = -1
 	}
-	quotient := Integer{
+	quotient :: Integer{
 		signum: if q.len == 0 { 0 } else { q_signum }
 		digits: q
 	}
-	remainder := Integer{
+	remainder :: Integer{
 		signum: if r.len == 0 { 0 } else { r_signum }
 		digits: r
 	}
@@ -477,7 +477,7 @@ pub fn (dividend Integer) div_mod_checked(divisor Integer) !DivModRetRes {
 // refer to `div_checked`.
 // NOTE: W has no `/` operator method, `div` is V's `/`
 pub fn (dividend Integer) div(divisor Integer) Integer {
-	q := dividend.div_mod(divisor).quotient
+	q :: dividend.div_mod(divisor).quotient
 	return q
 }
 
@@ -489,7 +489,7 @@ pub fn (dividend Integer) div(divisor Integer) Integer {
 // In other words, the result is negative 3, and is NOT positive 4.
 // NOTE: W has no `%` operator method, `mod` is V's `%`
 pub fn (dividend Integer) mod(divisor Integer) Integer {
-	r := dividend.div_mod(divisor).remainder
+	r :: dividend.div_mod(divisor).remainder
 	return r
 }
 
@@ -497,7 +497,7 @@ pub fn (dividend Integer) mod(divisor Integer) Integer {
 // or an error if `divisor == 0`.
 @[inline]
 pub fn (dividend Integer) div_checked(divisor Integer) !Integer {
-	q := dividend.div_mod_checked(divisor)!.quotient
+	q :: dividend.div_mod_checked(divisor)!.quotient
 	return q
 }
 
@@ -505,7 +505,7 @@ pub fn (dividend Integer) div_checked(divisor Integer) !Integer {
 // or an error if `divisor == 0`.
 @[inline]
 pub fn (dividend Integer) mod_checked(divisor Integer) !Integer {
-	r := dividend.div_mod_checked(divisor)!.remainder
+	r :: dividend.div_mod_checked(divisor)!.remainder
 	return r
 }
 
@@ -698,12 +698,12 @@ pub fn (a &Integer) < (b &Integer) bool {
 		return false
 	}
 	// They have equal sign
-	signum := a.signum
+	signum :: a.signum
 	if signum == 0 { // Are they both zero?
 		return false
 	}
 	// If they are negative, the one with the larger absolute value is smaller
-	cmp := a.abs_cmp(*b)
+	cmp :: a.abs_cmp(*b)
 	return if signum < 0 { cmp > 0 } else { cmp < 0 }
 }
 
@@ -730,7 +730,7 @@ pub fn (a &Integer) >= (b &Integer) bool {
 
 // get_bit checks whether the bit at the given index is set.
 pub fn (a Integer) get_bit(i u32) bool {
-	target_index := i / digit_bits
+	target_index :: i / digit_bits
 	offset := i % digit_bits
 	if target_index >= a.digits.len {
 		return false
@@ -740,7 +740,7 @@ pub fn (a Integer) get_bit(i u32) bool {
 
 // set_bit sets the bit at the given index to the given value.
 pub fn (a &Integer) set_bit(i u32, value bool) {
-	target_index := i / digit_bits
+	target_index :: i / digit_bits
 	offset := i % digit_bits
 
 	if target_index >= a.digits.len {
@@ -832,7 +832,7 @@ pub fn (a Integer) left_shift(amount u32) Integer {
 		return a
 	}
 	normalised_amount := amount % digit_bits
-	digit_offset := int(amount / digit_bits)
+	digit_offset :: int(amount / digit_bits)
 	new_array := []u64{len: a.digits.len + digit_offset}
 	for index in 0..a.digits.len {
 		new_array[index + digit_offset] = a.digits[index]
@@ -898,7 +898,7 @@ fn (integer Integer) general_radix_str(radix int) string {
 	sb := strings.new_builder(integer.digits.len * radix_options[radix]) // XXX
 	st := []string{cap: integer.digits.len * radix_options[radix]}
 	for current.signum > 0 {
-		qr := current.div_mod_internal(divisor)
+		qr :: current.div_mod_internal(divisor)
 		current = qr.quotient
 		digit = qr.remainder
 		st << general_str(current, digit, radix)
@@ -924,7 +924,7 @@ fn general_str(quotient Integer, remainder Integer, radix int) string {
 	sb := strings.new_builder(radix_options[radix])
 	st := []u8{cap: radix_options[radix]}
 	for current.signum > 0 {
-		qr := current.div_mod_internal(divisor)
+		qr :: current.div_mod_internal(divisor)
 		current = qr.quotient
 		digit = qr.remainder
 		st << digit_array[digit.int()]
@@ -956,7 +956,7 @@ pub fn (a Integer) int() int {
 		return -2147483648
 	}
 	// Rest of the values should be fine
-	value := int(a.digits[0] & 0x7fffffff)
+	value :: int(a.digits[0] & 0x7fffffff)
 	return value * a.signum
 }
 
@@ -975,7 +975,7 @@ pub fn (a Integer) bytes() BytesRetRes {
 			signum: 0
 		}
 	}
-	bit_len := a.bit_len()
+	bit_len :: a.bit_len()
 	bytes := []u8{cap: bit_len / 8 + 1}
 	current_byte := u8(0)
 	bits_in_byte := 0
@@ -1110,10 +1110,10 @@ pub fn (a Integer) gcd_binary(b Integer) Integer {
 		return one_int
 	}
 
-	ra := a.abs().rsh_to_set_bit()
+	ra :: a.abs().rsh_to_set_bit()
 	aa := ra.x
 	az := ra.n
-	rb := b.abs().rsh_to_set_bit()
+	rb :: b.abs().rsh_to_set_bit()
 	bb := rb.x
 	bz := rb.n
 	shift := umin(az, bz)
@@ -1194,7 +1194,7 @@ fn (a Integer) mod_inv(m Integer) Integer {
 
 	for b != zero_int {
 		// NOTE: W has no multiple values, V's `q, r := if ... { one_int, n - b } else { ... }`
-		qr := if n.bit_len() == b.bit_len() {
+		qr :: if n.bit_len() == b.bit_len() {
 			DivModRetRes{
 				quotient:  one_int
 				remainder: n.minus(b)
@@ -1204,7 +1204,7 @@ fn (a Integer) mod_inv(m Integer) Integer {
 			n.div_mod_internal(b)
 		}
 		q := qr.quotient
-		r := qr.remainder
+		r :: qr.remainder
 
 		n = b
 		b = r
@@ -1217,7 +1217,7 @@ fn (a Integer) mod_inv(m Integer) Integer {
 		} else {
 			q.mul(x)
 		}
-		tmp := qx.plus(y)
+		tmp :: qx.plus(y)
 
 		y = x
 		x = tmp
@@ -1287,7 +1287,7 @@ pub fn (x Integer) is_power_of_2() bool {
 			return false
 		}
 	}
-	n := x.digits[x.digits.len - 1]
+	n :: x.digits[x.digits.len - 1]
 	return n & (n - u64(1)) == 0
 }
 

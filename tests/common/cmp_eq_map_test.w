@@ -23,8 +23,8 @@ fn test_map_equality() {
 	m4 := #[string]int{}
 	m4['a'] = 1
 	assert m1 != m4
-	e1 := #[string]int{}
-	e2 := #[string]int{}
+	e1 :: #[string]int{}
+	e2 :: #[string]int{}
 	assert e1 == e2
 
 	s1 := #[int]Pt3{}
@@ -36,9 +36,9 @@ fn test_map_equality() {
 	assert s1 == s2
 	assert s1 != s3
 
-	h1 := ItemsAndTags{items: [1, 2], tags: #{'a': 1}}
-	h2 := ItemsAndTags{items: [1, 2], tags: #{'a': 1}}
-	h3 := ItemsAndTags{items: [1, 2], tags: #{'a': 2}}
+	h1 :: ItemsAndTags{items: [1, 2], tags: #{'a': 1}}
+	h2 :: ItemsAndTags{items: [1, 2], tags: #{'a': 1}}
+	h3 :: ItemsAndTags{items: [1, 2], tags: #{'a': 2}}
 	assert h1 == h2
 	assert h1 != h3
 

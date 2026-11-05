@@ -6,6 +6,6 @@ fn f(b bool) ?int {
 }
 
 fn main() {
-	x := f(true) or { 0 }
+	x :: f(true) or { 0 }
 	assert x == 1
 }

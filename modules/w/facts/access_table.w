@@ -45,7 +45,7 @@ pub fn new_access_table(allocator mem.Allocator) &AccessTable {
 
 // access_of returns who is accessing `id`, or `none`.
 fn (t &AccessTable) access_of(id ast.ExprId) ?Access {
-	a := t.access[id] or { return none }
+	a :: t.access[id] or { return none }
 	if a.kind == .unresolved {
 		return none
 	}
@@ -96,7 +96,7 @@ pub fn (mat #[string]&AccessTable) free_tables() {
 // set_access_once_owned stores `a` for `id` in `ast_scope_id` table. Any strings of `a` live as long as Facts
 pub fn (f &Facts) set_access_once_owned(ast_scope_id string, id ast.ExprId, a Access, allocator mem.Allocator) {
 	t := f.access_table[ast_scope_id] or {
-		nt := new_access_table(allocator)
+		nt :: new_access_table(allocator)
 		f.access_table[ast_scope_id] = nt
 		nt
 	}

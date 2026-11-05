@@ -28,12 +28,12 @@ fn test_spawn_value_kinds() {
 	assert ts.wait() == 'n=7'
 
 	tp := spawn make_point(3)
-	p := tp.wait()
+	p :: tp.wait()
 	assert p.x == 3
 	assert p.y == 6
 
 	ta := spawn make_array(4)
-	arr := ta.wait()
+	arr :: ta.wait()
 	assert arr.len == 4
 	assert arr[3] == 3
 

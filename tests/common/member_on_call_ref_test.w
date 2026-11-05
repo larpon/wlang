@@ -7,7 +7,7 @@ fn make_ref(nums []int) &SumRef {
 	for n in nums {
 		s += n
 	}
-	h := &SumRef{sum: s}
+	h :: &SumRef{sum: s}
 	return h
 }
 

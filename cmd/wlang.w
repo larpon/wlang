@@ -180,7 +180,7 @@ fn flag_table(al mem.Allocator) []cli.Flag {
 }
 
 fn w_sub_commands(alloc mem.Allocator) []string {
-	a := __pick_allocator(alloc, context.@allocator)
+	a :: __pick_allocator(alloc, context.@allocator)
 	sub_commands := []string{@allocator: a}
 	sub_commands << 'run'
 	sub_commands << 'test'
@@ -191,7 +191,7 @@ fn w_sub_commands(alloc mem.Allocator) []string {
 
 // parse_cli parses `W_FLAGS` and the command line `args` (minus executable), see `cli.parse`.
 fn parse_cli(args []string, al mem.Allocator) !CLI {
-	p := cli.parse(args, flag_table(al), env: 'W_FLAGS', sub_commands: c_sub_commands, program: exe.name(al), allocator: al)!
+	p :: cli.parse(args, flag_table(al), env: 'W_FLAGS', sub_commands: c_sub_commands, program: exe.name(al), allocator: al)!
 	c := CLI{
 		opts:        Options{
 			load:    []string{@allocator: al}
@@ -214,7 +214,7 @@ fn parse_cli(args []string, al mem.Allocator) !CLI {
 
 // usage returns the `wlang -h` text.
 fn usage(al mem.Allocator) string {
-	exe_name := exe.name(al)
+	exe_name :: exe.name(al)
 	return cli.usage('Usage: ${exe_name} [flags] run <file.w> [program arguments]
        ${exe_name} [flags] -o <output> <file.w>
        ${exe_name} [flags] -e <code> [program arguments]
@@ -231,7 +231,7 @@ fn run_test_sub_command(cl &CLI, al mem.Allocator) ! {
 	wlang := exe.w(allocator: al)!
 
 	root := exe.root(allocator: al) or { os.getwd(al) }
-	cmd_dirs := [os.dir(wlang, al), os.join_path(os.getwd(al), 'cmd', al), os.join_path(root, 'cmd', al)]
+	cmd_dirs :: [os.dir(wlang, al), os.join_path(os.getwd(al), 'cmd', al), os.join_path(root, 'cmd', al)]
 	cmd_dir := ''
 	for _, d in cmd_dirs {
 		if os.is_file(os.join_path(d, 'wtest.w', al), al) {
@@ -247,7 +247,7 @@ fn run_test_sub_command(cl &CLI, al mem.Allocator) ! {
 	sources := os.walk_ext(os.join_path(cmd_dir, '..', 'modules', 'w', 'test', al), '.w', allocator: al)
 	sources << wlang
 	sources << wtest_src
-	wtest_mod := if os.exists(wtest, al) { os.file_last_mod_unix(wtest, al) } else { i64(0) }
+	wtest_mod :: if os.exists(wtest, al) { os.file_last_mod_unix(wtest, al) } else { i64(0) }
 	outdated := false
 	for _, src in sources {
 		if os.file_last_mod_unix(src, al) > wtest_mod {
@@ -266,7 +266,7 @@ fn run_test_sub_command(cl &CLI, al mem.Allocator) ! {
 		for _, f in cl.opts.ldflags {
 			build << '-ldflags ${os.quoted_path(f, al)}'@(al)
 		}
-		res := os.execute('${os.quoted_path(wlang, al)} ${build.join(' ', al)} -b c -o ${os.quoted_path(wtest, al)} ${os.quoted_path(wtest_src, al)}'@(al), al)
+		res :: os.execute('${os.quoted_path(wlang, al)} ${build.join(' ', al)} -b c -o ${os.quoted_path(wtest, al)} ${os.quoted_path(wtest_src, al)}'@(al), al)
 		if res.exit_code != 0 {
 			return error('building ${wtest} failed:\n${res.output}'@error)
 		}
@@ -391,7 +391,7 @@ fn main() {
 		}
 		return
 	}
-	is_run := cl.sub_command == 'run'
+	is_run :: cl.sub_command == 'run'
 	self_target := '' // `wlang` that `wlang self` replaces
 	if cl.sub_command == 'self' {
 		if cl.rest.len > 0 || opt.output != '' || opt.interpret {
@@ -404,13 +404,13 @@ fn main() {
 			exit(1)
 			return
 		}
-		src := self_source(self_target, al) or {
+		src :: self_source(self_target, al) or {
 			eprintln(err.msg())
 			exit(1)
 			return
 		}
 		opt.paths = [src]
-		exe_ext := $if @os.windows { '.exe' } $else { '' }
+		exe_ext :: $if @os.windows { '.exe' } $else { '' }
 		opt.output = os.join_path(os.w_tmp_dir(al), 'wlang_self_${os.getpid()}${exe_ext}'@(al), al)
 	}
 	if opt.save_bc != '' && opt.load_bc != '' {
@@ -480,7 +480,7 @@ fn main() {
 	if is_run {
 		// The input (file or code string) is the arg right after `run` and can not, currently, start with `-`.
 		if cl.rest.len == 0 {
-			exe_name := exe.name(al)
+			exe_name :: exe.name(al)
 			eprintln('`${exe_name} run` requires a file or code argument. Usage: ${exe_name} <flags> run <file.w> [args]'@(al))
 			exit(exit_code_cli_usage_error)
 		}
@@ -509,7 +509,7 @@ fn main() {
 		file_path_or_code = opt.paths[0]
 		program_args = opt.paths.slice_clone(1, opt.paths.len, al)
 	}
-	backend := backend_from(opt.backend) or {
+	backend :: backend_from(opt.backend) or {
 		eprintln('unknown backend "${opt.backend}" (use `vm` or `c`)')
 		exit(exit_code_cli_usage_error)
 		return
@@ -731,7 +731,7 @@ fn run(input w.Input, config VMConfig) ! {
 	if i.vm.errors.len > 0 {
 		w_errors := ''
 		for _, werr in i.vm.errors {
-			pretty := errors.pretty(i.facts, werr, al)
+			pretty :: errors.pretty(i.facts, werr, al)
 			w_errors = '${w_errors}${pretty}\n'@(al)
 		}
 		return error(w_errors)
@@ -752,7 +752,7 @@ fn build_c(input w.Input, config CConfig) !string {
 	}
 	defs := config.defines.clone(al)
 	if config.bake_args {
-		prog_name := if input.type == .file { input.source } else { exe.name(al) }
+		prog_name :: if input.type == .file { input.source } else { exe.name(al) }
 		arg_list := [prog_name]
 		for _, a in config.program_args {
 			arg_list << a
@@ -777,7 +777,7 @@ fn build_c(input w.Input, config CConfig) !string {
 	defer {
 		res.free(al)
 	}
-	base := if input.type == .file {
+	base :: if input.type == .file {
 		os.file_name(input.source, al).all_before_last('.', al)
 	} else {
 		'w_program'
@@ -1004,7 +1004,7 @@ fn load_bc(in_uri string, config VMConfig) ! {
 }
 
 fn run_repl(opt Options, al mem.Allocator) ! {
-	defines := parse_defines(opt.define, al)
+	defines :: parse_defines(opt.define, al)
 	rl := readline.Readline{
 		allocator: al
 	}
@@ -1030,7 +1030,7 @@ fn run_repl(opt Options, al mem.Allocator) ! {
 	}
 	for {
 		line := rl.read_line('>>> ') or { break }
-		lines := '${source.join('\n', al)}\n${line}'@(al)
+		lines :: '${source.join('\n', al)}\n${line}'@(al)
 		w_in := w.Input{
 			source: lines
 			type:   .code
@@ -1121,7 +1121,7 @@ fn format_w_file(path string, al mem.Allocator) !string {
 	}
 
 	l := lexer.make(input_id: input_id, buffer: input_u8.buffer_u8, keep_ignored: true, allocator: al)
-	tokens := l.lex_all()
+	tokens :: l.lex_all()
 	if l.errors.len > 0 {
 		w_errors := ''
 		for _, werr in l.errors {

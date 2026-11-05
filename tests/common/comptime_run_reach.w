@@ -22,7 +22,7 @@ fn calc() int {
 }
 
 fn describe() string {
-	v := base()
+	v :: base()
 	return 'vec ${v.x},${v.y}'
 }
 

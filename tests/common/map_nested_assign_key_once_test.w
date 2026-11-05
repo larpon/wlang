@@ -34,7 +34,7 @@ fn test_map_nested_assign_key_once() {
 	assert g.deep[1][2][3] == 11
 
 	counter = 0
-	r := m[next()][7]
+	r :: m[next()][7]
 	assert counter == 1
 	assert r == 42
 

@@ -21,7 +21,7 @@ pub struct WEXEConfig {
 // * `wlang` in `PATH`
 pub fn w(config WEXEConfig) !string {
 	a :: __pick_allocator(config.allocator, context.@allocator)
-	env := os.getenv('W_EXE', a) or { ''.clone(a) }
+	env :: os.getenv('W_EXE', a) or { ''.clone(a) }
 	if env != '' {
 		return env
 	}
@@ -41,7 +41,7 @@ pub fn w(config WEXEConfig) !string {
 		return sibling
 	}
 	a.free(sibling.str)
-	found := os.find_abs_path_of_executable(c_wlang_name, a) or {
+	found :: os.find_abs_path_of_executable(c_wlang_name, a) or {
 		a.free(wexe.str)
 		return error('no W executable found'@error)
 	}
@@ -54,7 +54,7 @@ pub fn name(a mem.Allocator) string {
 	path := w(allocator: a) or { return 'wlang'.clone(a) }
 	file := os.file_name(path, a)
 	a.free(path.str)
-	res := file.trim_string_right('.exe', a)
+	res :: file.trim_string_right('.exe', a)
 	a.free(file.str)
 	return res
 }
@@ -67,7 +67,7 @@ pub fn name(a mem.Allocator) string {
 // * current working directory (if `modules/builtin` exists)
 pub fn root(config WEXEConfig) !string {
 	a :: __pick_allocator(config.allocator, context.@allocator)
-	env := os.getenv('W_ROOT', a) or { ''.clone(a) }
+	env :: os.getenv('W_ROOT', a) or { ''.clone(a) }
 	if env != '' {
 		return env
 	}
@@ -77,7 +77,7 @@ pub fn root(config WEXEConfig) !string {
 	dir := os.dir(wexe, a)
 	r := os.dir(dir, a)
 	builtin := os.join_path(r, 'modules', 'builtin', a)
-	is_root := os.is_dir(builtin, a)
+	is_root :: os.is_dir(builtin, a)
 	a.free(path.str)
 	a.free(wexe.str)
 	a.free(dir.str)
@@ -86,7 +86,7 @@ pub fn root(config WEXEConfig) !string {
 		a.free(r.str)
 		wd := os.getwd(a)
 		wd_builtin := os.join_path(wd, 'modules', 'builtin', a)
-		is_wd_root := os.is_dir(wd_builtin, a)
+		is_wd_root :: os.is_dir(wd_builtin, a)
 		a.free(wd_builtin.str)
 		if !is_wd_root {
 			a.free(wd.str)

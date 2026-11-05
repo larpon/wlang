@@ -154,7 +154,7 @@ fn type_from_bc_value(v bytecode.Value, memory &vm.Memory) !Type {
 			if memory == nil {
 				return error('(${@code.file}:${@code.line}) saving an aggregate constant requires `vm.Memory`'@error)
 			}
-			rt := memory.rt_types.get(v.type_id)
+			rt :: memory.rt_types.get(v.type_id)
 			if rt.kind != .string {
 				return error('(${@code.file}:${@code.line}) cannot serialize a "${rt.ident}" constant'@error)
 			}
@@ -164,7 +164,7 @@ fn type_from_bc_value(v bytecode.Value, memory &vm.Memory) !Type {
 			if memory == nil {
 				return error('(${@code.file}:${@code.line}) saving a pointer constant requires `vm.Memory`'@error)
 			}
-			addr := v.addr()
+			addr :: v.addr()
 			if !(addr in memory.cstrings) {
 				return error('(${@code.file}:${@code.line}) pointer constant 0x${addr:x} not registered as a cstring literal. Can not serialize unknown pointer constants'@error)
 			}
@@ -178,7 +178,7 @@ fn type_from_bc_value(v bytecode.Value, memory &vm.Memory) !Type {
 }
 
 fn (buf WByteCode) encode_constant(ctx &SaveCtx, v bytecode.Value) ! {
-	kind := type_from_bc_value(v, ctx.mem)!
+	kind :: type_from_bc_value(v, ctx.mem)!
 	buf.write_varint(u64(v.type_id))
 	match kind {
 		.nil {
@@ -252,7 +252,7 @@ fn (buf WByteCode) encode_constant(ctx &SaveCtx, v bytecode.Value) ! {
 		}
 		.cstring {
 			buf << u8(Type.cstring)
-			addr := v.addr()
+			addr :: v.addr()
 			if !(addr in ctx.mem.cstrings) {
 				return error('(${@code.file}:${@code.line}) cstring at 0x${addr:x} is gone'@error)
 			}
@@ -469,7 +469,7 @@ fn (ctx &SaveCtx) intern_str(s string) int {
 	if s in ctx.strt_index {
 		return ctx.strt_index[s]
 	}
-	i := ctx.strt_order.len
+	i :: ctx.strt_order.len
 	ctx.strt_index[s] = i
 	ctx.strt_order << s
 	return i
@@ -479,20 +479,20 @@ fn (ctx &SaveCtx) intern_idnt(s string) int {
 	if s in ctx.idnt_index {
 		return ctx.idnt_index[s]
 	}
-	i := ctx.idnt_order.len
+	i :: ctx.idnt_order.len
 	ctx.idnt_index[s] = i
 	ctx.idnt_order << s
 	return i
 }
 
 fn (ctx &SaveCtx) intern_lib(lib string, is_system bool) int {
-	t := if is_system { 0 } else { 1 }
-	key := '${t}|${lib}'
+	t :: if is_system { 0 } else { 1 }
+	key :: '${t}|${lib}'
 	if key in ctx.lib_index {
 		return ctx.lib_index[key]
 	}
 	ctx.intern_str(lib)
-	i := ctx.lib_order.len
+	i :: ctx.lib_order.len
 	ctx.lib_index[key] = i
 	ctx.lib_order << Lib{
 		lib:       lib
@@ -502,20 +502,20 @@ fn (ctx &SaveCtx) intern_lib(lib string, is_system bool) int {
 }
 
 fn (ctx &SaveCtx) intern_ffi(sym &bytecode.FFISymbol) int {
-	t := if sym.foreign.is_system { 0 } else { 1 }
-	lib_key := '${t}|${sym.foreign.lib}'
-	key := '${sym.name}|${sym.foreign.symbol}|${sym.foreign.is_getter}|${lib_key}|${ctx.ts.ident(sym.type)}'
+	t :: if sym.foreign.is_system { 0 } else { 1 }
+	lib_key :: '${t}|${sym.foreign.lib}'
+	key :: '${sym.name}|${sym.foreign.symbol}|${sym.foreign.is_getter}|${lib_key}|${ctx.ts.ident(sym.type)}'
 	if key in ctx.ffi_index {
 		return ctx.ffi_index[key]
 	}
-	i := ctx.ffi_order.len
+	i :: ctx.ffi_order.len
 	ctx.ffi_index[key] = i
 	ctx.ffi_order << sym
 	return i
 }
 
 fn (ctx &SaveCtx) intern_fn(f &bytecode.Fn) !int {
-	addr := if f.chunk.code.len > 0 { u64(f.chunk.code.data) } else { u64(0) }
+	addr :: if f.chunk.code.len > 0 { u64(f.chunk.code.data) } else { u64(0) }
 	if addr != 0 {
 		if addr in ctx.fn_index {
 			return ctx.fn_index[addr]
@@ -546,7 +546,7 @@ fn (ctx &SaveCtx) intern_fn(f &bytecode.Fn) !int {
 		buf.encode_constant(ctx, cv)!
 	}
 	ctx.fns_blobs << buf
-	idx := ctx.fns_blobs.len - 1
+	idx :: ctx.fns_blobs.len - 1
 	if addr != 0 {
 		ctx.fn_index[addr] = idx
 	}
@@ -579,7 +579,7 @@ fn (ctx &SaveCtx) prewalk_value(v bytecode.Value) ! {
 
 fn (ctx &SaveCtx) prewalk_type(tid types.TypeId) {
 	ts := ctx.ts
-	rec := ts.get(tid)
+	rec :: ts.get(tid)
 	match rec.kind {
 		.err, .tref, .deferred, .primitive, .nil_type, .void_type, .string_type, .rune_type, .poly_param, .poly_value {
 			// NOTE: please keep this exhaustive so adding a new `types.TypeKind` variant will get noticed
@@ -776,7 +776,7 @@ fn verify_host_compat(flags u32, value_width u8) ! {
 	} $else $if @arch.arm64 {
 		host_64 = true
 	}
-	saved_64 := flag_has(flags, .host_64bit)
+	saved_64 :: flag_has(flags, .host_64bit)
 	if saved_64 != host_64 {
 		return error('(${@code.file}:${@code.line}) host bit mismatch: saved as 64-bit=${saved_64}, loader 64-bit=${host_64}'@error)
 	}
@@ -804,11 +804,11 @@ pub fn load(buf WByteCode, memory &vm.Memory, al mem.Allocator) !LoadedProgram {
 		buf:       buf
 		allocator: al
 	}
-	magic := r.read_u32()!
+	magic :: r.read_u32()!
 	if magic != c_magic {
 		return error('(${@code.file}:${@code.line}) bad magic 0x${magic:x} (expected 0x${c_magic:x})'@error)
 	}
-	ver_major := r.read_u16()!
+	ver_major :: r.read_u16()!
 	if ver_major != c_version_major {
 		return error('(${@code.file}:${@code.line}) major version ${ver_major} not supported (loader = ${c_version_major})'@error)
 	}
@@ -819,7 +819,7 @@ pub fn load(buf WByteCode, memory &vm.Memory, al mem.Allocator) !LoadedProgram {
 		_ = r.read_u8()!
 	}
 	verify_host_compat(flags, value_width)!
-	has_context := flag_has(flags, .has_context)
+	has_context :: flag_has(flags, .has_context)
 
 	ctx := &LoadCtx{
 		mem:        memory
@@ -836,7 +836,7 @@ pub fn load(buf WByteCode, memory &vm.Memory, al mem.Allocator) !LoadedProgram {
 	root_idx := -1
 
 	for {
-		tag := r.read_u32()!
+		tag :: r.read_u32()!
 		ln := r.read_u32()!
 		section := r.read_bytes(int(ln))!
 		if tag == c_tag_strt {
@@ -888,7 +888,7 @@ pub fn load(buf WByteCode, memory &vm.Memory, al mem.Allocator) !LoadedProgram {
 		fns << blob.decode_fn(ctx, fns)!
 	}
 
-	closure := bytecode.Closure{
+	closure :: bytecode.Closure{
 		fun: fns[root_idx]
 	}
 	return LoadedProgram{
@@ -902,12 +902,12 @@ fn (buf WByteCode) decode_fn(ctx &LoadCtx, parents []bytecode.Fn) !bytecode.Fn {
 		buf:       buf
 		allocator: ctx.allocator
 	}
-	arity := int(r.read_varint()!)
-	num_locals := int(r.read_varint()!)
-	uses_context := r.read_varint()! != 0
-	data_size := u32(r.read_varint()!)
-	has_sret := r.read_varint()! != 0
-	context_offset := u32(r.read_varint()!)
+	arity :: int(r.read_varint()!)
+	num_locals :: int(r.read_varint()!)
+	uses_context :: r.read_varint()! != 0
+	data_size :: u32(r.read_varint()!)
+	has_sret :: r.read_varint()! != 0
+	context_offset :: u32(r.read_varint()!)
 	param_copies_n := int(r.read_varint()!)
 	param_copies := []bytecode.ParamCopy{cap: param_copies_n, @allocator: ctx.allocator}
 	for _ in 0..param_copies_n {
@@ -917,20 +917,20 @@ fn (buf WByteCode) decode_fn(ctx &LoadCtx, parents []bytecode.Fn) !bytecode.Fn {
 			type_id: u16(r.read_varint()!)
 		}
 	}
-	name_idx := int(r.read_varint()!)
+	name_idx :: int(r.read_varint()!)
 	if name_idx < 0 || name_idx >= ctx.idnt.len {
 		return error('(${@code.file}:${@code.line}) fn name IDNT idx ${name_idx} out of bounds'@error)
 	}
-	name := ctx.idnt[name_idx]
+	name :: ctx.idnt[name_idx]
 	code_len := int(r.read_varint()!)
-	code := r.read_bytes(code_len)!
+	code :: r.read_bytes(code_len)!
 	consts_n := int(r.read_varint()!)
 	chunk := bytecode.Chunk{
 		code:      code
 		constants: []bytecode.Value{cap: consts_n, @allocator: ctx.allocator}
 	}
 	for _ in 0..consts_n {
-		v := decode_constant(&r, ctx, parents)!
+		v :: decode_constant(&r, ctx, parents)!
 		chunk.constants << v
 	}
 	return bytecode.Fn{
@@ -947,7 +947,7 @@ fn (buf WByteCode) decode_fn(ctx &LoadCtx, parents []bytecode.Fn) !bytecode.Fn {
 }
 
 fn decode_constant(r &Reader, ctx &LoadCtx, parents []bytecode.Fn) !bytecode.Value {
-	type_id := u16(r.read_varint()!)
+	type_id :: u16(r.read_varint()!)
 	raw := r.read_u8()!
 	wbc_type := Type(raw)
 	value := decode_constant_value(r, ctx, parents, wbc_type, raw)!
@@ -1029,7 +1029,7 @@ fn decode_constant_value(r &Reader, ctx &LoadCtx, parents []bytecode.Fn, wbc_typ
 			return ctx.mem.code_object_value(.ffi_symbol, ctx.ffis[idx])
 		}
 		.fn {
-			idx := int(r.read_varint()!)
+			idx :: int(r.read_varint()!)
 			if idx < 0 || idx >= parents.len {
 				return error('(${@code.file}:${@code.line}) FN idx ${idx} out of bounds (have ${parents.len}. Only references to earlier FN emits are supported)'@error)
 			}
@@ -1066,11 +1066,11 @@ fn (buf WByteCode) read_libs(ctx &LoadCtx) ![]types.TypeId {
 	n := int(r.read_varint()!)
 	out := []types.TypeId{cap: n, @allocator: ctx.allocator}
 	for _ in 0..n {
-		tnum := int(r.read_varint()!)
+		tnum :: int(r.read_varint()!)
 		if tnum < 0 || tnum > 1 {
 			return error('(${@code.file}:${@code.line}) LIBS lib type ${tnum} out of range'@error)
 		}
-		name_idx := int(r.read_varint()!)
+		name_idx :: int(r.read_varint()!)
 		if name_idx < 0 || name_idx >= ctx.strt.len {
 			return error('(${@code.file}:${@code.line}) LIBS name idx ${name_idx} out of bounds'@error)
 		}
@@ -1099,25 +1099,25 @@ fn (buf WByteCode) read_rt_types(ctx &LoadCtx) ! {
 	keys := []string{cap: count, @allocator: ctx.allocator}
 	for _ in 0..count {
 		kind_raw := r.read_u8()!
-		kind := bytecode.RtKind(kind_raw)
-		ident_idx := int(r.read_varint()!)
-		key_idx := int(r.read_varint()!)
+		kind :: bytecode.RtKind(kind_raw)
+		ident_idx :: int(r.read_varint()!)
+		key_idx :: int(r.read_varint()!)
 		if ident_idx < 0 || ident_idx >= ctx.idnt.len {
 			return error('(${@code.file}:${@code.line}) RTTY ident IDNT idx ${ident_idx} out of bounds'@error)
 		}
 		if key_idx < 0 || key_idx >= ctx.strt.len {
 			return error('(${@code.file}:${@code.line}) RTTY key STRT idx ${key_idx} out of bounds'@error)
 		}
-		size := u32(r.read_varint()!)
-		align := u32(r.read_varint()!)
+		size :: u32(r.read_varint()!)
+		align :: u32(r.read_varint()!)
 		prim_raw := r.read_u8()!
-		prim := types.Prim(prim_raw)
-		elem := u16(r.read_varint()!)
-		len := u32(r.read_varint()!)
+		prim :: types.Prim(prim_raw)
+		elem :: u16(r.read_varint()!)
+		len :: u32(r.read_varint()!)
 		fields_n := int(r.read_varint()!)
 		fields := []bytecode.RtField{cap: fields_n, @allocator: ctx.allocator}
 		for _ in 0..fields_n {
-			name_idx := int(r.read_varint()!)
+			name_idx :: int(r.read_varint()!)
 			if name_idx < 0 || name_idx >= ctx.idnt.len {
 				return error('(${@code.file}:${@code.line}) RTTY field IDNT idx ${name_idx} out of bounds'@error)
 			}
@@ -1150,10 +1150,10 @@ fn (buf WByteCode) read_ffis(ctx &LoadCtx) ![]bytecode.FFISymbol {
 	n := int(r.read_varint()!)
 	out := []bytecode.FFISymbol{cap: n, @allocator: ctx.allocator}
 	for _ in 0..n {
-		name_idx := int(r.read_varint()!)
-		lib_idx := int(r.read_varint()!)
-		sym_idx := int(r.read_varint()!)
-		is_getter := r.read_u8()! != 0
+		name_idx :: int(r.read_varint()!)
+		lib_idx :: int(r.read_varint()!)
+		sym_idx :: int(r.read_varint()!)
+		is_getter :: r.read_u8()! != 0
 		if name_idx < 0 || name_idx >= ctx.idnt.len {
 			return error('(${@code.file}:${@code.line}) FFIS name idx ${name_idx} out of bounds'@error)
 		}
@@ -1163,10 +1163,10 @@ fn (buf WByteCode) read_ffis(ctx &LoadCtx) ![]bytecode.FFISymbol {
 		if sym_idx < 0 || sym_idx >= ctx.strt.len {
 			return error('(${@code.file}:${@code.line}) FFIS sym idx ${sym_idx} out of bounds'@error)
 		}
-		typ := decode_type(&r, ctx)!
+		typ :: decode_type(&r, ctx)!
 		lib_tid := ctx.libs[lib_idx]
-		lrec := ctx.ts.get(lib_tid)
-		sym := bytecode.FFISymbol{
+		lrec :: ctx.ts.get(lib_tid)
+		sym :: bytecode.FFISymbol{
 			name:    ctx.idnt[name_idx]
 			type:    typ
 			foreign: types.Foreign{
@@ -1362,7 +1362,7 @@ fn decode_type_body(r &Reader, ctx &LoadCtx, raw u8, refs u8) !types.TypeId {
 			})
 		}
 		.fixed_array {
-			ln := int(r.read_varint()!)
+			ln :: int(r.read_varint()!)
 			vt := decode_type(r, ctx)!
 			return ts.add(types.TypeRec{
 				kind: .fixed_array
@@ -1376,8 +1376,8 @@ fn decode_type_body(r &Reader, ctx &LoadCtx, raw u8, refs u8) !types.TypeId {
 			})
 		}
 		.map {
-			kt := decode_type(r, ctx)!
-			vt := decode_type(r, ctx)!
+			kt :: decode_type(r, ctx)!
+			vt :: decode_type(r, ctx)!
 			return ts.add(types.TypeRec{
 				kind: .map_type
 				refs: int(refs)
@@ -1422,13 +1422,13 @@ fn decode_type_body(r &Reader, ctx &LoadCtx, raw u8, refs u8) !types.TypeId {
 			ident_idx := int(r.read_varint()!)
 			ident := idnt_at(ctx, ident_idx)!
 			scope_id := idnt_at(ctx, int(r.read_varint()!))!
-			is_foreign := r.read_u8()! != 0
+			is_foreign :: r.read_u8()! != 0
 			nfields := int(r.read_varint()!)
 			fields := []types.TypeField{cap: nfields, @allocator: ctx.ts.allocator}
 			for _ in 0..nfields {
 				fidx := int(r.read_varint()!)
 				field_ident := idnt_at(ctx, fidx)!
-				ft := decode_type(r, ctx)!
+				ft :: decode_type(r, ctx)!
 				fields << types.TypeField{
 					ident: field_ident
 					tid:   ft
@@ -1450,15 +1450,15 @@ fn decode_type_body(r &Reader, ctx &LoadCtx, raw u8, refs u8) !types.TypeId {
 		.enum {
 			ident_idx := int(r.read_varint()!)
 			ident := idnt_at(ctx, ident_idx)!
-			scope_id := idnt_at(ctx, int(r.read_varint()!))!
+			scope_id :: idnt_at(ctx, int(r.read_varint()!))!
 			as_type := int(r.read_varint()!)
-			as_prim := prim_from_int(as_type)!
+			as_prim :: prim_from_int(as_type)!
 			nfields := int(r.read_varint()!)
 			fields := []types.EnumField{cap: nfields, @allocator: ctx.ts.allocator}
 			for _ in 0..nfields {
 				fidx := int(r.read_varint()!)
-				field_ident := idnt_at(ctx, fidx)!
-				val := i64_from_u64(r.read_u64()!)
+				field_ident :: idnt_at(ctx, fidx)!
+				val :: i64_from_u64(r.read_u64()!)
 				fields << types.EnumField{
 					ident: field_ident
 					value: val
@@ -1479,8 +1479,8 @@ fn decode_type_body(r &Reader, ctx &LoadCtx, raw u8, refs u8) !types.TypeId {
 		}
 		.alias {
 			ident_idx := int(r.read_varint()!)
-			ident := idnt_at(ctx, ident_idx)!
-			tt := decode_type(r, ctx)!
+			ident :: idnt_at(ctx, ident_idx)!
+			tt :: decode_type(r, ctx)!
 			return ts.add(types.TypeRec{
 				kind: .alias_type
 				refs: int(refs)
@@ -1497,19 +1497,19 @@ fn decode_type_body(r &Reader, ctx &LoadCtx, raw u8, refs u8) !types.TypeId {
 			params := []types.ParamRec{cap: nparams, @allocator: ctx.ts.allocator}
 			for _ in 0..nparams {
 				pidx := int(r.read_varint()!)
-				param_ident := idnt_at(ctx, pidx)!
-				pt := decode_type(r, ctx)!
+				param_ident :: idnt_at(ctx, pidx)!
+				pt :: decode_type(r, ctx)!
 				params << types.ParamRec{
 					ident: param_ident
 					tid:   pt
 				}
 			}
-			has_rt := r.read_u8()!
+			has_rt :: r.read_u8()!
 			return_type := types.c_tid_nothing
 			if has_rt != 0 {
 				return_type = decode_type(r, ctx)!
 			}
-			has_foreign := r.read_u8()!
+			has_foreign :: r.read_u8()!
 			if has_foreign != 0 {
 				// NOTE: the port's `FnData` carries no foreign binding, the FFIS entry does
 				lib_idx := int(r.read_varint()!)
@@ -1552,14 +1552,14 @@ fn (r &Reader) read_u8() !u8 {
 	if r.pos >= r.buf.len {
 		return error('read_u8: EOF at pos ${r.pos}'@error)
 	}
-	b := r.buf[r.pos]
+	b :: r.buf[r.pos]
 	r.pos++
 	return b
 }
 
 fn (r &Reader) read_u16() !u16 {
 	hi := u16(r.read_u8()!)
-	lo := u16(r.read_u8()!)
+	lo :: u16(r.read_u8()!)
 	return (hi << 8) | lo
 }
 
@@ -1567,7 +1567,7 @@ fn (r &Reader) read_u32() !u32 {
 	a := u32(r.read_u8()!)
 	b := u32(r.read_u8()!)
 	c := u32(r.read_u8()!)
-	d := u32(r.read_u8()!)
+	d :: u32(r.read_u8()!)
 	return (a << 24) | (b << 16) | (c << 8) | d
 }
 
@@ -1584,7 +1584,7 @@ fn (r &Reader) read_varint() !u64 {
 	result := u64(0)
 	shift := u32(0)
 	for _ in 0..c_varint_max_bytes {
-		b := r.read_u8()!
+		b :: r.read_u8()!
 		result = result | (u64(b & c_varint_payload_mask) << shift)
 		if b & c_varint_cont_bit == 0 {
 			return result

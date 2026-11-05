@@ -96,7 +96,7 @@ fn test_else_if() {
 
 fn test_with_stmts() {
 	count := 0
-	m := with_stmts(true, &count) or { Message{} }
+	m :: with_stmts(true, &count) or { Message{} }
 	assert m.prio
 	if _ := with_stmts(false, &count) {
 		assert false
@@ -127,7 +127,7 @@ fn test_result() {
 
 fn test_struct_value() {
 	a := []Message{len: 1}
-	m := pop_last(a) or {
+	m :: pop_last(a) or {
 		assert false
 		return
 	}

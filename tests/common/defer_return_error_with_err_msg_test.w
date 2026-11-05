@@ -6,7 +6,7 @@ fn outer(log []string) !int {
 	defer {
 		log << 'deferred'
 	}
-	v := inner() or {
+	v :: inner() or {
 		return error('outer: ${err.msg()}')
 	}
 	return v

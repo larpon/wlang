@@ -29,7 +29,7 @@ pub fn (p Pos) with_len(len int) Pos {
 
 pub fn (p Pos) extend(to Pos) Pos {
 	// len := to.index - p.index + 1
-	len := to.index + to.len - p.index
+	len :: to.index + to.len - p.index
 	return Pos{
 		...p
 		len: len

@@ -1,5 +1,5 @@
 fn test_if_expr_nested_in_branches() {
-	a := if true {
+	a :: if true {
 		if false {
 			1
 		} else {
@@ -14,7 +14,7 @@ fn test_if_expr_nested_in_branches() {
 	}
 	assert a == 2
 
-	b := if false {
+	b :: if false {
 		if false {
 			1
 		} else {
@@ -29,7 +29,7 @@ fn test_if_expr_nested_in_branches() {
 	}
 	assert b == 3
 
-	c := if true {
+	c :: if true {
 		if true {
 			if false {
 				10
@@ -44,7 +44,7 @@ fn test_if_expr_nested_in_branches() {
 	}
 	assert c == 20
 
-	d := if false {
+	d :: if false {
 		99
 	} else if true {
 		if true {
@@ -57,8 +57,8 @@ fn test_if_expr_nested_in_branches() {
 	}
 	assert d == 7
 
-	e := if true { 10 } else { 20 }
-	f := if false { 30 } else { 40 }
+	e :: if true { 10 } else { 20 }
+	f :: if false { 30 } else { 40 }
 	assert e == 10
 	assert f == 40
 }

@@ -90,7 +90,7 @@ fn failed_cfn_report_error(ok bool, label string) {
 		return
 	}
 	error_num := int(GetLastError())
-	error_msg := get_error_msg(error_num, context.temp_allocator)
+	error_msg :: get_error_msg(error_num, context.temp_allocator)
 	eprintln('failed ${label}: ${error_msg}'@temp)
 	exit(1)
 }
@@ -197,7 +197,7 @@ fn (p &Process) win_spawn_process() int {
 			}
 			i := 0
 			for {
-				character := env_ptr[i]
+				character :: env_ptr[i]
 				if character == 0 {
 					break
 				}
@@ -227,17 +227,17 @@ fn (p &Process) win_spawn_process() int {
 }
 
 fn (p &Process) win_stop_process() {
-	wdata := &WProcess(p.wdata)
+	wdata :: &WProcess(p.wdata)
 	NtSuspendProcess(wdata.proc_info.h_process)
 }
 
 fn (p &Process) win_resume_process() {
-	wdata := &WProcess(p.wdata)
+	wdata :: &WProcess(p.wdata)
 	NtResumeProcess(wdata.proc_info.h_process)
 }
 
 fn (p &Process) win_kill_process() {
-	wdata := &WProcess(p.wdata)
+	wdata :: &WProcess(p.wdata)
 	TerminateProcess(wdata.proc_info.h_process, 3)
 }
 
@@ -246,7 +246,7 @@ fn (p &Process) win_term_process() {
 }
 
 fn (p &Process) win_kill_pgroup() {
-	wdata := &WProcess(p.wdata)
+	wdata :: &WProcess(p.wdata)
 	GenerateConsoleCtrlEvent(u32(c_ctrl_break_event), wdata.proc_info.dw_process_id)
 	Sleep(20)
 	TerminateProcess(wdata.proc_info.h_process, 3)
@@ -270,7 +270,7 @@ fn (p &Process) win_wait() {
 
 fn (p &Process) win_is_alive() bool {
 	exit_code := u32(0)
-	wdata := &WProcess(p.wdata)
+	wdata :: &WProcess(p.wdata)
 	GetExitCodeProcess(wdata.proc_info.h_process, &exit_code)
 	if exit_code == c_still_active {
 		return true
@@ -281,7 +281,7 @@ fn (p &Process) win_is_alive() bool {
 ///////////////
 
 fn (p &Process) win_write_string(idx int, _s string) {
-	wdata := &WProcess(p.wdata)
+	wdata :: &WProcess(p.wdata)
 	if wdata == nil || idx != 0 {
 		return
 	}
@@ -301,7 +301,7 @@ struct WinReadStringRetRes {
 
 fn (p &Process) win_read_string(idx int, _maxbytes int, a mem.Allocator) WinReadStringRetRes {
 	alloc :: __pick_allocator(a, context.@allocator)
-	wdata := &WProcess(p.wdata)
+	wdata :: &WProcess(p.wdata)
 	if wdata == nil {
 		return WinReadStringRetRes{
 			s:          ''.clone(alloc)
@@ -339,7 +339,7 @@ fn (p &Process) win_read_string(idx int, _maxbytes int, a mem.Allocator) WinRead
 	buf := []u8{len: int(bytes_avail) + 300, @allocator: alloc}
 	ReadFile(rhandle, &buf[0], u32(buf.cap), &bytes_read, nil)
 	buf.len = int(bytes_read)
-	res := __bytes_to_string(buf, alloc)
+	res :: __bytes_to_string(buf, alloc)
 	buf.free()
 	return WinReadStringRetRes{
 		s:          res
@@ -348,7 +348,7 @@ fn (p &Process) win_read_string(idx int, _maxbytes int, a mem.Allocator) WinRead
 }
 
 fn (p &Process) win_is_pending(idx int) bool {
-	wdata := &WProcess(p.wdata)
+	wdata :: &WProcess(p.wdata)
 	if wdata == nil {
 		return false
 	}
@@ -396,7 +396,7 @@ fn (p &Process) win_slurp(idx int, a mem.Allocator) string {
 			break
 		}
 	}
-	soutput := read_data.clone(alloc)
+	soutput :: read_data.clone(alloc)
 	read_data.free()
 	//	if idx == 1 {
 	//		close_valid_handle(&wdata.child_stdout_read)
@@ -425,6 +425,6 @@ fn requote_args(cargs []string, a mem.Allocator) string {
 			sb.write_string(arg)
 		}
 	}
-	res := sb.clone(alloc)
+	res :: sb.clone(alloc)
 	return res
 }

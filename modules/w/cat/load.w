@@ -82,14 +82,14 @@ fn (c &Cat) parse_file(a &ast.Ast, path string, scope_id string) ![]ast.StmtId {
 // adding them to `a.body`.
 fn (c &Cat) parse_input(a &ast.Ast, input w.Input, scope_id string) ![]ast.StmtId {
 	allocator := c.allocator
-	errors_before := c.program.code_ast.errors.len
-	source := input.to(.buffer_u8, a.allocator) or {
+	errors_before :: c.program.code_ast.errors.len
+	source :: input.to(.buffer_u8, a.allocator) or {
 		return error('could not read `${input.source}`: ${err.msg()}'@error)
 	}
 	input_id := c.facts.register_input(input)
 	c.input_scopes[input_id] = scope_id
 	saved_key := c.facts.cur_scope_id()
-	saved_scope := a.scope_id
+	saved_scope :: a.scope_id
 	c.facts.set_key(scope_id)
 	$if @d.time_cat || @d.time_all {
 		sw_lex := time.new_stopwatch()
@@ -162,7 +162,7 @@ fn (c &Cat) expand_top(unit &Unit, scope_id string, stmts []ast.StmtId, out []as
 		st := a.stmt(sid)
 		match st.kind {
 			.comptime_stmt {
-				comptime_data := st.data.ct
+				comptime_data :: st.data.ct
 				match comptime_data.ct_ident {
 					.import {
 						c.import_module(scope_id, a.stmt(comptime_data.stmt_body).data.import, st.pos)
@@ -283,7 +283,7 @@ fn (c &Cat) move_decls_to_scope(a &ast.Ast, stmts []ast.StmtId, from string, to 
 
 fn (c &Cat) load_source(unit &Unit, scope_id string, expr ast.ExprId, kind ast.CompileTimeIdent) ![]ast.StmtId {
 	a := unit.code_ast
-	e := a.expr(expr)
+	e :: a.expr(expr)
 	value := c.comptime_string(unit, scope_id, expr) or {
 		return error('`\$${ast.ct_ident_name(kind)}` expects a constant string'@error)
 	}
@@ -379,7 +379,7 @@ fn (c &Cat) import_module(scope_id string, import_data ast.ImportData, pos w.Pos
 
 // module_file returns the file of module `path` like `w.cat` below `modules/`.
 fn (c &Cat) module_file(path string) string {
-	name := path.all_after_last('.', c.allocator)
+	name :: path.all_after_last('.', c.allocator)
 	dir := path.replace('.', os.c_path_separator, c.allocator)
 	return os.join_path(c.w_root, 'modules', dir, '${name}.w'@(c.allocator), c.allocator)
 }
@@ -419,11 +419,11 @@ fn (c &Cat) require_module(path string, alias_name string) {
 // inline_comptime_if_fn turns `f :: $if ... { fn (...) { ... } } $else { ... }` into a declaration of fn `f`
 fn (c &Cat) inline_comptime_if_fn(unit &Unit, scope_id string, sid ast.StmtId) {
 	a := unit.code_ast
-	decl := a.stmt(sid).data.decl
+	decl :: a.stmt(sid).data.decl
 	if decl.value == ast.c_nothing || a.expr_kind(decl.value) != .comptime_expr {
 		return
 	}
-	value_expr := a.expr(decl.value)
+	value_expr :: a.expr(decl.value)
 	if value_expr.data.ct.ct_ident != .if {
 		return
 	}
@@ -448,13 +448,13 @@ fn (c &Cat) comptime_block_value(unit &Unit, scope_id string, body ast.StmtId) a
 	if a.stmt_kind(body) != .block {
 		return ast.c_nothing
 	}
-	stmts := a.stmt(body).data.block.body
+	stmts :: a.stmt(body).data.block.body
 	for i, sid in stmts {
-		st := a.stmt(sid)
-		is_last := i == stmts.len - 1
+		st :: a.stmt(sid)
+		is_last :: i == stmts.len - 1
 		match st.kind {
 			.decl {
-				decl := st.data.decl
+				decl :: st.data.decl
 				if is_last {
 					return decl.value
 				}
@@ -466,11 +466,11 @@ fn (c &Cat) comptime_block_value(unit &Unit, scope_id string, body ast.StmtId) a
 				if is_last {
 					return id
 				}
-				e := a.expr(id)
+				e :: a.expr(id)
 				if e.kind != .assign || a.expr_kind(e.data.infix.left) != .ident {
 					return ast.c_nothing
 				}
-				name := a.expr(e.data.infix.left).data.ident.value
+				name :: a.expr(e.data.infix.left).data.ident.value
 				if name !in c.comptime_block_locals {
 					return ast.c_nothing
 				}
@@ -478,7 +478,7 @@ fn (c &Cat) comptime_block_value(unit &Unit, scope_id string, body ast.StmtId) a
 				c.comptime_block_locals[name] = c.comptime_value_expr(a, value, st.pos)
 			}
 			.comptime_stmt {
-				comptime_data := st.data.ct
+				comptime_data :: st.data.ct
 				if comptime_data.ct_ident != .if || !is_last {
 					return ast.c_nothing
 				}

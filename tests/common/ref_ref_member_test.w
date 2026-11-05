@@ -32,7 +32,7 @@ fn test_member_through_ref_to_ref_alias() {
 	r := &v
 	assert read_x(&r) == 4
 	refs := [r]
-	elem := &refs[0]
+	elem :: &refs[0]
 	assert elem.y == 5
 }
 

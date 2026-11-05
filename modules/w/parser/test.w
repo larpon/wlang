@@ -45,7 +45,7 @@ pub fn is_test_source(tokens []token.Token) bool {
 		if tok.kind != .key_fn {
 			continue
 		}
-		next := next_significant(tokens, i)
+		next :: next_significant(tokens, i)
 		if next >= tokens.len || tokens[next].kind != .ident {
 			continue
 		}
@@ -62,7 +62,7 @@ pub fn has_test_fns(tokens []token.Token) bool {
 		if tok.kind != .key_fn {
 			continue
 		}
-		next := next_significant(tokens, i)
+		next :: next_significant(tokens, i)
 		if next < tokens.len && tokens[next].kind == .ident && tokens[next].lexeme.starts_with('test_') {
 			return true
 		}
@@ -80,7 +80,7 @@ fn next_significant(tokens []token.Token, i int) int {
 
 fn (p &Parser) fn_enter(ident string, is_method_or_anon bool, nr_params int, return_type types.TypeId, pos w.Pos) {
 	is_top := p.state.fn_frames.len == 0 && !is_method_or_anon
-	is_test := p.mode == .test && is_top && ident.starts_with('test_')
+	is_test :: p.mode == .test && is_top && ident.starts_with('test_')
 	p.state.fn_frames << FnFrame{
 		name:    ident
 		is_test: is_test
@@ -109,10 +109,10 @@ fn (p &Parser) test_main() {
 	p.facts.code.is_test = true
 	p.dotted_idents[c_test_module] = true
 	pos := p.cur().pos
-	input := p.facts.get_input(pos.input_id) or { w.Input{} }
-	m := c_test_module
+	input :: p.facts.get_input(pos.input_id) or { w.Input{} }
+	m :: c_test_module
 	if p.test_file.fns.len == 0 {
-		start := p.parse_source_stmts('${m}.start(${test_quote(input.source, al)})'@(al), pos)
+		start :: p.parse_source_stmts('${m}.start(${test_quote(input.source, al)})'@(al), pos)
 		p.code_ast.body.insert(0, start[0])
 		return
 	}
@@ -161,7 +161,7 @@ fn (p &Parser) parse_source_stmts(source string, pos w.Pos) []ast.StmtId {
 		buffer:    source.bytes(p.code_ast.allocator)
 		allocator: p.allocator
 	)
-	sub_tokens := l.lex_all()
+	sub_tokens :: l.lex_all()
 	tokens := []token.Token{cap: int(sub_tokens.len), @allocator: p.allocator}
 	for _, t in sub_tokens {
 		tokens << token.make(t.kind, t.lexeme, w.Pos{
@@ -169,8 +169,8 @@ fn (p &Parser) parse_source_stmts(source string, pos w.Pos) []ast.StmtId {
 			line: pos.line + t.pos.line - 1
 		})
 	}
-	old_tokens := p.tokens
-	old_index := p.index
+	old_tokens :: p.tokens
+	old_index :: p.index
 	p.tokens = tokens
 	p.index = -1
 	p.next()
@@ -216,7 +216,7 @@ fn (p &Parser) test_attributes_stmt(start_pos w.Pos) ast.StmtId {
 			pos: start_pos
 		)
 	}
-	lines := body_tok.lexeme.split('\n', p.code_ast.allocator)
+	lines :: body_tok.lexeme.split('\n', p.code_ast.allocator)
 	return p.code_ast.make_stmt(ast.Stmt{
 		kind: .c_block
 		pos:  start_pos
@@ -234,7 +234,7 @@ fn test_quote(s string, al mem.Allocator) string {
 	b := []u8{cap: int(s.len) + 2, @allocator: al}
 	b << u8(`'`)
 	for k in 0..int(s.len) {
-		c := s.str[k]
+		c :: s.str[k]
 		if c == `\\` {
 			b << u8(`\\`)
 			b << u8(`\\`)

@@ -10,13 +10,13 @@ struct Box.<$T> {
 }
 
 fn test_poly_fn_mem_new() {
-	n := mem.new.<int>()
+	n :: mem.new.<int>()
 	assert *n == 0
-	p := mem.new.<Point>()
+	p :: mem.new.<Point>()
 	assert p.x == 0
 	assert p.y == 7
-	f := mem.new.<f64>(mem.default_allocator())
+	f :: mem.new.<f64>(mem.default_allocator())
 	assert *f == 0.0
-	b := mem.new.<Box.<int>>()
+	b :: mem.new.<Box.<int>>()
 	assert b.v == 0
 }

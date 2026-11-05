@@ -147,7 +147,7 @@ pub fn new_digest(absorption_rate int, hash_size int, config PaddingConfig) !&Di
 	}
 
 	// NOTE: `&Digest{...}`, in W `&d` of a local `d` is its stack address
-	d := &Digest{
+	d :: &Digest{
 		rate:       absorption_rate
 		suffix:     u8(config.padding)
 		output_len: hash_size
@@ -296,7 +296,7 @@ fn (d &Digest) checksum_internal() ![]u8 {
 		// a single byte pad needs to be handled specially
 		d.input_buffer << u8(0x80 | d.suffix)
 	} else {
-		zero_pads := (d.rate - d.input_buffer.len) - 2
+		zero_pads :: (d.rate - d.input_buffer.len) - 2
 
 		// add the first byte of padding
 		d.input_buffer << d.suffix
@@ -333,7 +333,7 @@ fn (d &Digest) checksum_internal() ![]u8 {
 	remaining_ouput_len := d.output_len
 
 	for remaining_ouput_len > 0 {
-		byte_len_this_round := int_min(remaining_ouput_len, d.rate)
+		byte_len_this_round :: int_min(remaining_ouput_len, d.rate)
 		state_bytes := d.s.to_bytes()
 		for i in 0..byte_len_this_round {
 			output_bytes << state_bytes[i]

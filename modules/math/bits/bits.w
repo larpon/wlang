@@ -389,7 +389,7 @@ pub struct Add64RetRes {
 pub fn add_32(x u32, y u32, carry u32) Add32RetRes {
 	sum64 := u64(x) + u64(y) + u64(carry)
 	sum := u32(sum64)
-	carry_out := u32(sum64 >> 32)
+	carry_out :: u32(sum64 >> 32)
 	return Add32RetRes{
 		sum:       sum
 		carry_out: carry_out
@@ -405,7 +405,7 @@ pub fn add_64(x u64, y u64, carry u64) Add64RetRes {
 	// The sum will overflow if both top bits are set (x & y) or if one of them
 	// is (x | y), and a carry from the lower place happened. If such a carry
 	// happens, the top bit will be 1 + 0 + 1 = 0 (&^ sum).
-	carry_out := ((x & y) | ((x | y) & ~sum)) >> 63
+	carry_out :: ((x & y) | ((x | y) & ~sum)) >> 63
 	return Add64RetRes{
 		sum:       sum
 		carry_out: carry_out
@@ -436,7 +436,7 @@ pub fn sub_32(x u32, y u32, borrow u32) Sub32RetRes {
 	// bit of y is set (^x & y) or if they are the same (^(x ^ y)) and a borrow
 	// from the lower place happens. If that borrow happens, the result will be
 	// 1 - 1 - 1 = 0 - 0 - 1 = 1 (& diff).
-	borrow_out := ((~x & y) | (~(x ^ y) & diff)) >> 31
+	borrow_out :: ((~x & y) | (~(x ^ y) & diff)) >> 31
 	return Sub32RetRes{
 		diff:       diff
 		borrow_out: borrow_out
@@ -450,7 +450,7 @@ pub fn sub_32(x u32, y u32, borrow u32) Sub32RetRes {
 pub fn sub_64(x u64, y u64, borrow u64) Sub64RetRes {
 	diff := x - y - borrow
 	// See Sub32 for the bit logic.
-	borrow_out := ((~x & y) | (~(x ^ y) & diff)) >> 63
+	borrow_out :: ((~x & y) | (~(x ^ y) & diff)) >> 63
 	return Sub64RetRes{
 		diff:       diff
 		borrow_out: borrow_out
@@ -516,14 +516,14 @@ pub fn mul_64(x u64, y u64) Mul64RetRes {
 }
 
 fn mul_64_default(x u64, y u64) Mul64RetRes {
-	x0 := x & mask32
-	x1 := x >> 32
-	y0 := y & mask32
-	y1 := y >> 32
-	w0 := x0 * y0
-	t := x1 * y0 + (w0 >> 32)
+	x0 :: x & mask32
+	x1 :: x >> 32
+	y0 :: y & mask32
+	y1 :: y >> 32
+	w0 :: x0 * y0
+	t :: x1 * y0 + (w0 >> 32)
 	w1 := t & mask32
-	w2 := t >> 32
+	w2 :: t >> 32
 	w1 += x0 * y1
 	hi := x1 * y1 + w2 + (w1 >> 32)
 	lo := x * y
@@ -562,12 +562,12 @@ pub fn mul_add_64(x u64, y u64, z u64) MulAdd64RetRes {
 
 @[inline]
 fn mul_add_64_default(x u64, y u64, z u64) MulAdd64RetRes {
-	hl := mul_64(x, y)
-	h := hl.hi
+	hl :: mul_64(x, y)
+	h :: hl.hi
 	l := hl.lo
-	lo := l + z
+	lo :: l + z
 	// NOTE: W does not cast a `bool`, V's `u64(lo < l)`
-	hi := h + if lo < l { u64(1) } else { u64(0) }
+	hi :: h + if lo < l { u64(1) } else { u64(0) }
 	return MulAdd64RetRes{
 		hi: hi
 		lo: lo
@@ -598,7 +598,7 @@ fn div_32_default(hi u32, lo u32, y u32) Div32RetRes {
 	if y != 0 && y <= hi {
 		panic(overflow_error)
 	}
-	z := (u64(hi) << 32) | u64(lo)
+	z :: (u64(hi) << 32) | u64(lo)
 	quo := u32(z / u64(y))
 	rem := u32(z % u64(y))
 	return Div32RetRes{
@@ -628,8 +628,8 @@ fn div_64_default(hi u64, lo u64, y1 u64) Div64RetRes {
 	y <<= s
 	yn1 := y >> 32
 	yn0 := y & mask32
-	ss1 := (hi << s)
-	xxx := 64 - s
+	ss1 :: (hi << s)
+	xxx :: 64 - s
 	ss2 := lo >> xxx
 	if xxx == 64 {
 		// in Go, shifting right a u64 number, 64 times produces 0 *always*.
@@ -647,8 +647,8 @@ fn div_64_default(hi u64, lo u64, y1 u64) Div64RetRes {
 		// TODO: reconsider whether we need to adopt it for our shift ops, or just use function wrappers that do it.
 		ss2 = 0
 	}
-	un32 := ss1 | ss2
-	un10 := lo << s
+	un32 :: ss1 | ss2
+	un10 :: lo << s
 	un1 := un10 >> 32
 	un0 := un10 & mask32
 	q1 := un32 / yn1
@@ -660,7 +660,7 @@ fn div_64_default(hi u64, lo u64, y1 u64) Div64RetRes {
 			break
 		}
 	}
-	un21 := (un32 * two32) + (un1 - (q1 * y))
+	un21 :: (un32 * two32) + (un1 - (q1 * y))
 	q0 := un21 / yn1
 	rhat = un21 - q0 * yn1
 	for q0 >= two32 || (q0 * yn0) > ((two32 * rhat) + un0) {
@@ -670,8 +670,8 @@ fn div_64_default(hi u64, lo u64, y1 u64) Div64RetRes {
 			break
 		}
 	}
-	qq := ((q1 * two32) + q0)
-	rr := ((un21 * two32) + un0 - (q0 * y)) >> s
+	qq :: ((q1 * two32) + q0)
+	rr :: ((un21 * two32) + un0 - (q0 * y)) >> s
 	return Div64RetRes{
 		quo: qq
 		rem: rr
@@ -697,7 +697,7 @@ pub fn rem_64(hi u64, lo u64, y u64) u64 {
 	// hi ≡ hi%y    (mod y)
 	// we have
 	// hi<<64 + lo ≡ (hi%y)<<64 + lo    (mod y)
-	rem := div_64(hi % y, lo, y).rem
+	rem :: div_64(hi % y, lo, y).rem
 	return rem
 }
 
@@ -709,7 +709,7 @@ pub struct NormalizeRetRes {
 // normalize returns a normal number y and exponent exp
 // satisfying x == y × 2**exp. It assumes x is finite and non-zero.
 pub fn normalize(x f64) NormalizeRetRes {
-	smallest_normal := 2.2250738585072014e-308 // 2**-1022
+	smallest_normal :: 2.2250738585072014e-308 // 2**-1022
 	if (if x > 0.0 {
 		x
 	} else {
@@ -804,7 +804,7 @@ len_8_tab :: [256]u8{
 // f32_bits(f32_from_bits(x)) == x.
 @[inline]
 pub fn f32_bits(f f32) u32 {
-	p := $to.<u32>(&f)
+	p :: $to.<u32>(&f)
 	return p
 }
 
@@ -814,7 +814,7 @@ pub fn f32_bits(f f32) u32 {
 // f32_from_bits(f32_bits(x)) == x.
 @[inline]
 pub fn f32_from_bits(b u32) f32 {
-	p := $to.<f32>(&b)
+	p :: $to.<f32>(&b)
 	return p
 }
 
@@ -823,7 +823,7 @@ pub fn f32_from_bits(b u32) f32 {
 // and f64_bits(f64_from_bits(x)) == x.
 @[inline]
 pub fn f64_bits(f f64) u64 {
-	p := $to.<u64>(&f)
+	p :: $to.<u64>(&f)
 	return p
 }
 
@@ -833,6 +833,6 @@ pub fn f64_bits(f f64) u64 {
 // f64_from_bits(f64_bits(x)) == x.
 @[inline]
 pub fn f64_from_bits(b u64) f64 {
-	p := $to.<f64>(&b)
+	p :: $to.<f64>(&b)
 	return p
 }

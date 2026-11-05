@@ -10,7 +10,7 @@ struct ReaderRef {
 }
 
 fn (h &ReaderRef) first_byte() !u8 {
-	b := []u8{len: 1}
+	b :: []u8{len: 1}
 	h.src.read_at(u64(0), b.data, 1)!
 	return b[0]
 }

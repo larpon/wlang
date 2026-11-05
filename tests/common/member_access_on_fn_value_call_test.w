@@ -37,18 +37,18 @@ fn test_member_access_on_fn_value_call() {
 	arena := mem.make_arena(cap: 65536)
 	al :: arena.allocator()
 
-	f := make_arr
+	f :: make_arr
 
-	x := f(1, al)
+	x :: f(1, al)
 	assert x.len == 2
 	assert f(1, al)[0] == 1
 
 	assert f(1, al).len == 2
 
-	g := make_name
+	g :: make_name
 	assert g().len == 5
 
-	h := make_pt
+	h :: make_pt
 	assert h(2).x == 2
 	assert h(2).sum() == 6
 

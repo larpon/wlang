@@ -3,7 +3,7 @@ fn test_array_in_nested_block() {
 		arr := [10, 20, 30]
 		arr << 40
 		assert arr.len == 4
-		last := arr.pop()
+		last :: arr.pop()
 		assert last == 40
 		arr.delete(0)
 		arr.insert(0, 99)
@@ -23,7 +23,7 @@ fn test_array_in_nested_block() {
 		}
 	}
 	push_context {
-		pc_arr := [7, 8, 9]
+		pc_arr :: [7, 8, 9]
 		assert pc_arr.len == 3
 	}
 }

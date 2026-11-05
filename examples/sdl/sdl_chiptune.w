@@ -115,7 +115,7 @@ fn (voices []Voice) pick() int {
 }
 
 fn (voices []Voice) play(waveform int, freq f32, slide f32, amp f32, decay f32, life f32, pw f32) {
-	i := voices.pick()
+	i :: voices.pick()
 	voices[i].active = true
 	voices[i].waveform = waveform
 	voices[i].freq = freq
@@ -150,7 +150,7 @@ fn audio_tick(stream &SDL_AudioStream, buf &void, mix_buf []f32, voices []Voice,
 	if n > audio_buf_samples {
 		n = audio_buf_samples
 	}
-	inv_sr := f32(1.0) / f32(sample_rate)
+	inv_sr :: f32(1.0) / f32(sample_rate)
 
 	for i := 0; i < n; i++ {
 		mix_buf[i] = 0.0
@@ -162,12 +162,12 @@ fn audio_tick(stream &SDL_AudioStream, buf &void, mix_buf []f32, voices []Voice,
 		}
 		phase := voices[v].phase
 		freq := voices[v].freq
-		slide_step := voices[v].freq_slide * inv_sr
+		slide_step :: voices[v].freq_slide * inv_sr
 		amp := voices[v].amp
-		decay_step := voices[v].decay * inv_sr
+		decay_step :: voices[v].decay * inv_sr
 		life := voices[v].life
-		pw := voices[v].pulse_w
-		wf := voices[v].waveform
+		pw :: voices[v].pulse_w
+		wf :: voices[v].waveform
 
 		for i := 0; i < n; i++ {
 			phase = phase + freq * inv_sr
@@ -222,8 +222,8 @@ fn audio_tick(stream &SDL_AudioStream, buf &void, mix_buf []f32, voices []Voice,
 		if m < -1.0 {
 			m = -1.0
 		}
-		si := int(m * 32000.0)
-		bits := si & 0xFFFF
+		si :: int(m * 32000.0)
+		bits :: si & 0xFFFF
 		buf[i * 2] = bits & 0xFF
 		buf[i * 2 + 1] = (bits >> 8) & 0xFF
 	}
@@ -344,7 +344,7 @@ fn main() {
 		song_end = song_end + f32(lead_durs[i]) * eighth_sec
 	}
 	// Leave a little tail so the last note can ring out cleanly.
-	stop_at := song_end + 0.6
+	stop_at :: song_end + 0.6
 
 	lead_idx := 0
 	lead_t := f32(0)
@@ -357,8 +357,8 @@ fn main() {
 	println('playing...')
 
 	for {
-		now := SDL_GetTicks()
-		song_t := f32(now - start) / 1000.0
+		now :: SDL_GetTicks()
+		song_t :: f32(now - start) / 1000.0
 		if song_t >= stop_at {
 			break
 		}

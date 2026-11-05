@@ -5,6 +5,6 @@ struct ElemRowContainer {
 }
 
 fn test_str_of_struct_holding_module_struct_with_fixed_array_of_other_module_type() {
-	c := ElemRowContainer{}
+	c :: ElemRowContainer{}
 	assert '${c}' == 'ElemRowContainer {\n  row: ElemRow {\n    elems: [Elem {\n      v: 0\n    }, Elem {\n      v: 0\n    }]\n  }\n}'
 }

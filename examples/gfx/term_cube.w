@@ -71,15 +71,15 @@ fn cube_indices() []u16 {
 
 fn new_app() !&App {
 	ctx := gfx.new()!
-	target := ctx.make_image(width: c_target_size, height: c_target_size, sample_count: 4)!
+	target :: ctx.make_image(width: c_target_size, height: c_target_size, sample_count: 4)!
 	vertices := cube_vertices()
 	indices := cube_indices()
-	vertex_buffer := ctx.make_buffer(size: vertices.len * 4, data: vertices.data)!
-	index_buffer := ctx.make_buffer(usage: .index, size: indices.len * 2, data: indices.data)!
+	vertex_buffer :: ctx.make_buffer(size: vertices.len * 4, data: vertices.data)!
+	index_buffer :: ctx.make_buffer(usage: .index, size: indices.len * 2, data: indices.data)!
 	vertices.free()
 	indices.free()
-	shader := ctx.make_shader()!
-	pipeline := ctx.make_pipeline(
+	shader :: ctx.make_shader()!
+	pipeline :: ctx.make_pipeline(
 		shader:        shader
 		layout:        [gfx.pos3(), gfx.col4()]
 		depth_write:   true

@@ -119,7 +119,7 @@ pub fn prod_cflags(cc CCompiler, target_os string, al mem.Allocator) []string {
 pub fn cc_command(cc string, prod bool, al mem.Allocator) ![]string {
 	if cc != '' {
 		// NOTE: `cc` may be `zig cc`
-		fields := cc.trim_space(al).split(' ', al)
+		fields :: cc.trim_space(al).split(' ', al)
 		exe := os.find_abs_path_of_executable(fields[0], al) or {
 			return error('C compiler "${fields[0]}" not found (from -cc "${cc}")'@error)
 		}
@@ -142,7 +142,7 @@ pub fn cc_command(cc string, prod bool, al mem.Allocator) ![]string {
 		return error('no C compiler found (looked for gcc, clang, cc)'@error)
 	}
 	for _, candidate in c_compilers {
-		exe := os.find_abs_path_of_executable(candidate, al) or { continue }
+		exe :: os.find_abs_path_of_executable(candidate, al) or { continue }
 		argv := []string{cap: 1, @allocator: al}
 		argv << exe
 		return argv
@@ -152,7 +152,7 @@ pub fn cc_command(cc string, prod bool, al mem.Allocator) ![]string {
 
 // cc_flags returns the C compiler and linker flags of `r` (empty `target_os` == host OS).
 pub fn (r CResult) cc_flags(cflags []string, ldflags []string, target_os string, al mem.Allocator) []string {
-	is_windows := if target_os == '' { os.user_os() == w.c_os_windows } else { target_os == w.c_os_windows }
+	is_windows :: if target_os == '' { os.user_os() == w.c_os_windows } else { target_os == w.c_os_windows }
 	out := []string{cap: r.cflags.len + cflags.len + r.ldflags.len + ldflags.len, @allocator: al}
 	for _, group in [4][]string{r.cflags, cflags, r.ldflags, ldflags} {
 		for _, f in group {
@@ -175,7 +175,7 @@ pub fn build(res CResult, config BuildConfig) !string {
 	os.mkdir_all(work) or {}
 
 	target_os := if config.target_os == '' { os.user_os() } else { config.target_os }
-	exe_ext := if target_os == w.c_os_windows {
+	exe_ext :: if target_os == w.c_os_windows {
 		'.exe'
 	} else if target_os == w.c_os_wasm32_emcc {
 		'.js'
@@ -187,7 +187,7 @@ pub fn build(res CResult, config BuildConfig) !string {
 		return final_bin
 	}
 	// NOTE: use PID to avoid any parallel access issues
-	pid := os.getpid()
+	pid :: os.getpid()
 	// NOTE: C file name ends up in the binary (e.g. a PE `.file` symbol) so we use PID in the directory name instead
 	pid_dir := os.join_path(work, '${pid}'@(al), al)
 	os.mkdir_all(pid_dir) or {}
@@ -238,7 +238,7 @@ pub fn build(res CResult, config BuildConfig) !string {
 		if config.show_cc {
 			println('> C compiler cmd: ${cmd_s}')
 		}
-		comp := os.execute(cmd_s, al)
+		comp :: os.execute(cmd_s, al)
 		if comp.exit_code != 0 {
 			return error('C compilation failed:\n${comp.output}\n--- command ---\n${cmd_s}'@error)
 		}
@@ -262,7 +262,7 @@ pub fn is_split_build(cc string, prod bool, is_parallel bool, al mem.Allocator) 
 	if prod || !is_parallel {
 		return false
 	}
-	cmd := cc_command(cc, prod, al) or { return false }
+	cmd :: cc_command(cc, prod, al) or { return false }
 	return determine_cc(cmd[0], al) == .tcc
 }
 
@@ -317,7 +317,7 @@ fn build_parts(res CResult, cmd []string, c_path string, bin_path string, dir st
 	}
 	failed := ''
 	for i, pr in procs {
-		out := compile_errors(pr, al)
+		out :: compile_errors(pr, al)
 		pr.wait()
 		if pr.code != 0 && failed == '' {
 			failed = 'C compilation of part ${i} failed:\n${out}'@(al)
@@ -338,7 +338,7 @@ fn build_parts(res CResult, cmd []string, c_path string, bin_path string, dir st
 		link << o
 	}
 	for j := 1; j < cmd.len; j++ {
-		f := cmd[j]
+		f :: cmd[j]
 		if f == c_path {
 			continue
 		}
@@ -348,7 +348,7 @@ fn build_parts(res CResult, cmd []string, c_path string, bin_path string, dir st
 	if show_cc {
 		println('> C compiler cmd: ${link_s}')
 	}
-	comp := os.execute(link_s, al)
+	comp :: os.execute(link_s, al)
 	$if @d.time_code {
 		eprintln('* cc parts and link took ${sw.elapsed().microseconds()}us')
 	}
@@ -376,12 +376,12 @@ fn compile_errors(pr &os.Process, al mem.Allocator) string {
 			time.sleep(time.millisecond)
 		}
 	}
-	out_rest := pr.stdout_slurp(al)
+	out_rest :: pr.stdout_slurp(al)
 	al.free(out_rest.str)
 	err_rest := pr.stderr_slurp(al)
 	errs.write_string(err_rest)
 	al.free(err_rest.str)
-	res := errs.clone(al)
+	res :: errs.clone(al)
 	errs.free()
 	return res
 }

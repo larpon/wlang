@@ -139,7 +139,7 @@ pub fn (c &Chunk) offset_after(op OpCode) int {
 	i := 0
 	for i < c.code.len {
 		cur := OpCode(c.code[i])
-		size := instruction_size(cur)
+		size :: instruction_size(cur)
 		if cur == op {
 			return i + size
 		}

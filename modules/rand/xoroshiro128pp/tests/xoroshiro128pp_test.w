@@ -24,13 +24,13 @@ fn gen_randoms(seed_data []u32, bound int) []u32 {
 
 fn test_xoroshiro128pp_reproducibility() {
 	seed_data := seed.time_seed_array(4)
-	randoms1 := gen_randoms(seed_data, 1000)
-	randoms2 := gen_randoms(seed_data, 1000)
+	randoms1 :: gen_randoms(seed_data, 1000)
+	randoms2 :: gen_randoms(seed_data, 1000)
 	assert randoms1.len == randoms2.len
-	len := randoms1.len
+	len :: randoms1.len
 	for i in 0..len {
-		r1 := randoms1[i]
-		r2 := randoms2[i]
+		r1 :: randoms1[i]
+		r2 :: randoms2[i]
 		assert r1 == r2
 	}
 }
@@ -45,7 +45,7 @@ fn test_xoroshiro128pp_variability() {
 		rng.seed(seed_)
 		values := []u64{cap: value_count}
 		for i in 0..value_count {
-			value := rng.u64()
+			value :: rng.u64()
 			assert value !in values
 			assert values.len == i
 			values << value
@@ -54,22 +54,22 @@ fn test_xoroshiro128pp_variability() {
 }
 
 fn check_uniformity_u64(rng &rand.PRNG, range u64) {
-	range_f64 := f64(range)
-	expected_mean := range_f64 / 2.0
+	range_f64 :: f64(range)
+	expected_mean :: range_f64 / 2.0
 	variance := 0.0
 	for _ in 0..sample_size {
-		diff := f64(rng.u64n(range) or { panic("Couldn't obtain u64") }) - expected_mean
+		diff :: f64(rng.u64n(range) or { panic("Couldn't obtain u64") }) - expected_mean
 		variance += diff * diff
 	}
 	variance /= sample_size - 1
-	sigma := math.sqrt(variance)
+	sigma :: math.sqrt(variance)
 	expected_sigma := range_f64 * inv_sqrt_12
 	error_ := (sigma - expected_sigma) / expected_sigma
 	assert math.abs(error_) < stats_epsilon
 }
 
 fn test_xoroshiro128pp_uniformity_u64() {
-	ranges := [14019545, 80240, 130]
+	ranges :: [14019545, 80240, 130]
 	for seed_ in seeds {
 		rng_gen := &xoroshiro128pp.XOROS128PPRNG{}
 		rng := rand.new_prng(rng_gen)
@@ -81,14 +81,14 @@ fn test_xoroshiro128pp_uniformity_u64() {
 }
 
 fn check_uniformity_f64(rng &rand.PRNG) {
-	expected_mean := 0.5
+	expected_mean :: 0.5
 	variance := 0.0
 	for _ in 0..sample_size {
-		diff := rng.f64() - expected_mean
+		diff :: rng.f64() - expected_mean
 		variance += diff * diff
 	}
 	variance /= sample_size - 1
-	sigma := math.sqrt(variance)
+	sigma :: math.sqrt(variance)
 	expected_sigma := inv_sqrt_12
 	error_ := (sigma - expected_sigma) / expected_sigma
 	assert math.abs(error_) < stats_epsilon
@@ -111,7 +111,7 @@ fn test_xoroshiro128pp_u32n() {
 		rng := rand.new_prng(rng_gen)
 		rng.seed(seed_)
 		for _ in 0..range_limit {
-			value := rng.u32n(max) or { panic("Couldn't obtain u32") }
+			value :: rng.u32n(max) or { panic("Couldn't obtain u32") }
 			assert value >= 0
 			assert value < max
 		}
@@ -125,7 +125,7 @@ fn test_xoroshiro128pp_u64n() {
 		rng := rand.new_prng(rng_gen)
 		rng.seed(seed_)
 		for _ in 0..range_limit {
-			value := rng.u64n(max) or { panic("Couldn't obtain u64") }
+			value :: rng.u64n(max) or { panic("Couldn't obtain u64") }
 			assert value >= 0
 			assert value < max
 		}
@@ -140,7 +140,7 @@ fn test_xoroshiro128pp_u32_in_range() {
 		rng := rand.new_prng(rng_gen)
 		rng.seed(seed_)
 		for _ in 0..range_limit {
-			value := rng.u32_in_range(u32(min), u32(max)) or {
+			value :: rng.u32_in_range(u32(min), u32(max)) or {
 				panic("Couldn't obtain u32 in range")
 			}
 			assert value >= min
@@ -157,7 +157,7 @@ fn test_xoroshiro128pp_u64_in_range() {
 		rng := rand.new_prng(rng_gen)
 		rng.seed(seed_)
 		for _ in 0..range_limit {
-			value := rng.u64_in_range(min, max) or { panic("Couldn't obtain u64 in range") }
+			value :: rng.u64_in_range(min, max) or { panic("Couldn't obtain u64 in range") }
 			assert value >= min
 			assert value < max
 		}
@@ -165,14 +165,14 @@ fn test_xoroshiro128pp_u64_in_range() {
 }
 
 fn test_xoroshiro128pp_int31() {
-	max_u31 := int(0x7FFFFFFF)
+	max_u31 :: int(0x7FFFFFFF)
 	sign_mask := int(u32(0x80000000))
 	for seed_ in seeds {
 		rng_gen := &xoroshiro128pp.XOROS128PPRNG{}
 		rng := rand.new_prng(rng_gen)
 		rng.seed(seed_)
 		for _ in 0..range_limit {
-			value := rng.int31()
+			value :: rng.int31()
 			assert value >= 0
 			assert value <= max_u31
 			// This statement ensures that the sign bit is zero
@@ -182,14 +182,14 @@ fn test_xoroshiro128pp_int31() {
 }
 
 fn test_xoroshiro128pp_int63() {
-	max_u63 := i64(0x7FFFFFFFFFFFFFFF)
+	max_u63 :: i64(0x7FFFFFFFFFFFFFFF)
 	sign_mask := i64(u64(0x8000000000000000))
 	for seed_ in seeds {
 		rng_gen := &xoroshiro128pp.XOROS128PPRNG{}
 		rng := rand.new_prng(rng_gen)
 		rng.seed(seed_)
 		for _ in 0..range_limit {
-			value := rng.int63()
+			value :: rng.int63()
 			assert value >= 0
 			assert value <= max_u63
 			assert (value & sign_mask) == 0
@@ -204,7 +204,7 @@ fn test_xoroshiro128pp_intn() {
 		rng := rand.new_prng(rng_gen)
 		rng.seed(seed_)
 		for _ in 0..range_limit {
-			value := rng.intn(max) or { panic("Couldn't obtain int") }
+			value :: rng.intn(max) or { panic("Couldn't obtain int") }
 			assert value >= 0
 			assert value < max
 		}
@@ -218,7 +218,7 @@ fn test_xoroshiro128pp_i64n() {
 		rng := rand.new_prng(rng_gen)
 		rng.seed(seed_)
 		for _ in 0..range_limit {
-			value := rng.i64n(max) or { panic("Couldn't obtain i64") }
+			value :: rng.i64n(max) or { panic("Couldn't obtain i64") }
 			assert value >= 0
 			assert value < max
 		}
@@ -233,7 +233,7 @@ fn test_xoroshiro128pp_int_in_range() {
 		rng := rand.new_prng(rng_gen)
 		rng.seed(seed_)
 		for _ in 0..range_limit {
-			value := rng.int_in_range(min, max) or { panic("Couldn't obtain int in range") }
+			value :: rng.int_in_range(min, max) or { panic("Couldn't obtain int in range") }
 			assert value >= min
 			assert value < max
 		}
@@ -248,7 +248,7 @@ fn test_xoroshiro128pp_i64_in_range() {
 		rng := rand.new_prng(rng_gen)
 		rng.seed(seed_)
 		for _ in 0..range_limit {
-			value := rng.i64_in_range(min, max) or { panic("Couldn't obtain i64 in range") }
+			value :: rng.i64_in_range(min, max) or { panic("Couldn't obtain i64 in range") }
 			assert value >= min
 			assert value < max
 		}
@@ -261,7 +261,7 @@ fn test_xoroshiro128pp_f32() {
 		rng := rand.new_prng(rng_gen)
 		rng.seed(seed_)
 		for _ in 0..range_limit {
-			value := rng.f32()
+			value :: rng.f32()
 			assert value >= 0.0
 			assert value < 1.0
 		}
@@ -274,7 +274,7 @@ fn test_xoroshiro128pp_f64() {
 		rng := rand.new_prng(rng_gen)
 		rng.seed(seed_)
 		for _ in 0..range_limit {
-			value := rng.f64()
+			value :: rng.f64()
 			assert value >= 0.0
 			assert value < 1.0
 		}
@@ -288,7 +288,7 @@ fn test_xoroshiro128pp_f32n() {
 		rng := rand.new_prng(rng_gen)
 		rng.seed(seed_)
 		for _ in 0..range_limit {
-			value := rng.f32n(max) or { panic("Couldn't obtain f32") }
+			value :: rng.f32n(max) or { panic("Couldn't obtain f32") }
 			assert value >= 0.0
 			assert value < max
 		}
@@ -302,7 +302,7 @@ fn test_xoroshiro128pp_f64n() {
 		rng := rand.new_prng(rng_gen)
 		rng.seed(seed_)
 		for _ in 0..range_limit {
-			value := rng.f64n(max) or { panic("Couldn't obtain f64") }
+			value :: rng.f64n(max) or { panic("Couldn't obtain f64") }
 			assert value >= 0.0
 			assert value < max
 		}
@@ -317,7 +317,7 @@ fn test_xoroshiro128pp_f32_in_range() {
 		rng := rand.new_prng(rng_gen)
 		rng.seed(seed_)
 		for _ in 0..range_limit {
-			value := rng.f32_in_range(min, max) or { panic("Couldn't obtain f32 in range") }
+			value :: rng.f32_in_range(min, max) or { panic("Couldn't obtain f32 in range") }
 			assert value >= min
 			assert value < max
 		}
@@ -332,7 +332,7 @@ fn test_xoroshiro128pp_f64_in_range() {
 		rng := rand.new_prng(rng_gen)
 		rng.seed(seed_)
 		for _ in 0..range_limit {
-			value := rng.f64_in_range(min, max) or { panic("Couldn't obtain f64 in range") }
+			value :: rng.f64_in_range(min, max) or { panic("Couldn't obtain f64 in range") }
 			assert value >= min
 			assert value < max
 		}

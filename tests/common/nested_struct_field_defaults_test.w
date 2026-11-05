@@ -13,21 +13,21 @@ struct Deep {
 }
 
 fn test_nested_struct_field_defaults() {
-	o := Outer{}
+	o :: Outer{}
 	assert o.inner.v == 7
 	assert o.inner.w == 0
 	assert o.n == 5
 
-	explicit := Outer{
+	explicit :: Outer{
 		inner: Inner{}
 	}
 	assert explicit.inner.v == 7
 
-	d := Deep{}
+	d :: Deep{}
 	assert d.outer.inner.v == 7
 	assert d.outer.n == 5
 
-	over := Outer{
+	over :: Outer{
 		inner: Inner{
 			v: 1
 		}

@@ -65,7 +65,7 @@ fn wgpu_align256(byte_count int) int {
 
 // backend_make_image creates a texture and its color view, plus MSAA and depth attachments for a render target.
 fn (c &Context) backend_make_image(slot &ImageSlot) ! {
-	webgpu_state := c.wgpu_state()
+	webgpu_state :: c.wgpu_state()
 	texture_desc := WGPUTextureDescriptor{
 		usage:         c_wgpu_texture_usage_copy_src | c_wgpu_texture_usage_copy_dst | c_wgpu_texture_usage_texture_binding | c_wgpu_texture_usage_render_attachment | c_wgpu_texture_usage_storage_binding
 		dimension:     c_wgpu_texture_dimension_2d
@@ -90,7 +90,7 @@ fn (c &Context) backend_make_image(slot &ImageSlot) ! {
 		arrayLayerCount: u32(1)
 		aspect:          c_wgpu_aspect_all
 	}
-	view := wgpu_texture_create_view(texture, &view_desc)
+	view :: wgpu_texture_create_view(texture, &view_desc)
 	if view == nil {
 		return error('gfx: wgpuTextureCreateView failed'@error)
 	}
@@ -124,7 +124,7 @@ fn (c &Context) backend_make_image(slot &ImageSlot) ! {
 			arrayLayerCount: u32(1)
 			aspect:          c_wgpu_aspect_all
 		}
-		msaa_view := wgpu_texture_create_view(msaa_texture, &msaa_view_desc)
+		msaa_view :: wgpu_texture_create_view(msaa_texture, &msaa_view_desc)
 		if msaa_view == nil {
 			return error('gfx: wgpuTextureCreateView failed for the MSAA attachment'@error)
 		}
@@ -155,7 +155,7 @@ fn (c &Context) backend_make_image(slot &ImageSlot) ! {
 		arrayLayerCount: u32(1)
 		aspect:          c_wgpu_aspect_all
 	}
-	depth_view := wgpu_texture_create_view(depth_texture, &depth_view_desc)
+	depth_view :: wgpu_texture_create_view(depth_texture, &depth_view_desc)
 	if depth_view == nil {
 		return error('gfx: wgpuTextureCreateView failed for the depth buffer'@error)
 	}
@@ -193,7 +193,7 @@ fn (c &Context) backend_begin_pass(slot &ImageSlot, pass_info Pass) {
 	if pass_info.load != .clear {
 		return
 	}
-	webgpu_state := c.wgpu_state()
+	webgpu_state :: c.wgpu_state()
 	encoder := wgpu_device_create_command_encoder(webgpu_state.device, nil)
 	color_attachment := WGPURenderPassColorAttachment{
 		view:          wgpu_pass_view(slot)
@@ -234,7 +234,7 @@ fn (c &Context) backend_read_pixels(slot &ImageSlot, dst []u8) ! {
 // backend_read_region copies region at `x`,`y` into `dst`.
 fn (c &Context) backend_read_region(slot &ImageSlot, x int, y int, w int, h int, dst []u8) ! {
 	c.wgpu_flush_immediate()
-	webgpu_state := c.wgpu_state()
+	webgpu_state :: c.wgpu_state()
 	// the copy goes through a mappable staging buffer with a 256 byte aligned row pitch
 	bytes_per_row :: wgpu_align256(w * 4)
 	staging_size :: u64(bytes_per_row * h)
@@ -289,7 +289,7 @@ fn (c &Context) backend_read_region(slot &ImageSlot, x int, y int, w int, h int,
 }
 
 fn (c &Context) backend_update_image(slot &ImageSlot, src []u8) ! {
-	webgpu_state := c.wgpu_state()
+	webgpu_state :: c.wgpu_state()
 	dst := WGPUTexelCopyTextureInfo{
 		texture: slot.wgpu_texture
 		aspect:  c_wgpu_aspect_all
@@ -307,7 +307,7 @@ fn (c &Context) backend_update_image(slot &ImageSlot, src []u8) ! {
 }
 
 fn (c &Context) backend_make_buffer(slot &BufferSlot) ! {
-	webgpu_state := c.wgpu_state()
+	webgpu_state :: c.wgpu_state()
 	usage_bit :: if slot.desc.usage == .index {
 		c_wgpu_buffer_usage_index
 	} else {
@@ -335,6 +335,6 @@ fn (c &Context) backend_discard_buffer(slot &BufferSlot) {
 }
 
 fn (c &Context) backend_update_buffer(slot &BufferSlot, data &void, size int) {
-	webgpu_state := c.wgpu_state()
+	webgpu_state :: c.wgpu_state()
 	wgpu_queue_write_buffer(webgpu_state.queue, slot.wgpu_buffer, u64(0), data, usize(size))
 }

@@ -44,9 +44,9 @@ fn exe_and_posix_args_with_tail() []string {
 }
 
 fn test_pure_posix_short() ! {
-	m := flag.to_struct.<Config>(exe_and_posix_args(), skip: 1, style: .short)!
-	config := m.res
-	device := config.device
+	m :: flag.to_struct.<Config>(exe_and_posix_args(), skip: 1, style: .short)!
+	config :: m.res
+	device :: config.device
 	assert config.verbosity == 5
 	assert config.test == 'abc'
 	assert 'one' in device
@@ -61,9 +61,9 @@ fn test_pure_posix_short() ! {
 }
 
 fn check_pure_posix_multi_short(args []string) ! {
-	m := flag.to_struct.<Config>(args, style: .short)!
-	config := m.res
-	device := config.device
+	m :: flag.to_struct.<Config>(args, style: .short)!
+	config :: m.res
+	device :: config.device
 	assert config.verbosity == 5
 	assert config.test == 'def'
 	assert 'one' in device
@@ -79,7 +79,7 @@ fn check_pure_posix_multi_short(args []string) ! {
 fn test_pure_posix_multi_short_err_1() ! {
 	posix_multi_short_args_1_err := ['-zxy']
 	failed := false
-	m := flag.to_struct.<Config>(posix_multi_short_args_1_err, style: .short) or {
+	m :: flag.to_struct.<Config>(posix_multi_short_args_1_err, style: .short) or {
 		assert err.msg() == 'can not assign non-integer value `xy` from flag `-zxy` to `Config.u`'
 		failed = true
 		flag.Mapped.<Config>{}
@@ -89,9 +89,9 @@ fn test_pure_posix_multi_short_err_1() ! {
 }
 
 fn test_pure_posix_short_no_exe() ! {
-	m := flag.to_struct.<Config>(tail_of(exe_and_posix_args()), style: .short)!
-	config := m.res
-	device := config.device
+	m :: flag.to_struct.<Config>(tail_of(exe_and_posix_args()), style: .short)!
+	config :: m.res
+	device :: config.device
 	assert config.verbosity == 5
 	assert config.test == 'abc'
 	assert 'one' in device
@@ -103,9 +103,9 @@ fn test_pure_posix_short_no_exe() ! {
 }
 
 fn check_pure_posix_short_with_tail(args []string, skip u16) ! {
-	m := flag.to_struct.<Config>(args, skip: skip, style: .short)!
-	config := m.res
-	device := config.device
+	m :: flag.to_struct.<Config>(args, skip: skip, style: .short)!
+	config :: m.res
+	device :: config.device
 	assert config.verbosity == 6
 	assert config.test == 'abc'
 	assert 'one' in device

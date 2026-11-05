@@ -32,7 +32,7 @@ fn run(resolver vm.FFIUserLibResolver, al mem.Allocator) string {
 		}
 		allocator: al
 	) or { return err.msg() }
-	msg := if res.vm.errors.len > 0 { res.vm.errors[0].text } else { '' }
+	msg :: if res.vm.errors.len > 0 { res.vm.errors[0].text } else { '' }
 	res.shutdown()
 	return msg
 }

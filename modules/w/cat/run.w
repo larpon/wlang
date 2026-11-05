@@ -37,8 +37,8 @@ fn (c &Cat) has_run_const(unit &Unit, scope_id string, id ast.ExprId) bool {
 			return c.has_run_const(unit, scope_id, e.data.group.left)
 		}
 		.infix {
-			has_left_run := c.has_run_const(unit, scope_id, e.data.infix.left)
-			has_right_run := c.has_run_const(unit, scope_id, e.data.infix.right)
+			has_left_run :: c.has_run_const(unit, scope_id, e.data.infix.left)
+			has_right_run :: c.has_run_const(unit, scope_id, e.data.infix.right)
 			return has_left_run || has_right_run
 		}
 		.string_inter {
@@ -71,8 +71,8 @@ fn (c &Cat) run_comptime_const(unit &Unit, ident string, const_id ast.ExprId) ! 
 		return error('`\$run` constant `${ident}` depends on its own value'@error)
 	}
 	c.running_const_keys[sym.key] = true
-	saved := c.fn_ctx
-	had_errors := c.has_errors
+	saved :: c.fn_ctx
+	had_errors :: c.has_errors
 	c.layout = c.facts.data_layout()
 	c.require_root(sym)
 	c.check_queued_decls()
@@ -104,14 +104,14 @@ fn (c &Cat) make_comptime_value_run_call(unit &Unit, id ast.ExprId) !ComptimeVal
 	}
 	a := unit.code_ast
 	e := a.expr(id)
-	call := a.make_expr(e)
+	call :: a.make_expr(e)
 	a.set_expr(id, ast.Expr{
 		kind: .comptime_expr
 		pos:  e.pos
 		data: ast.ExprData{ct: ast.ComptimeExprData{ct_ident: .run, left: call}}
 	})
-	saved := c.fn_ctx
-	tid := c.check_expr(id, 0)
+	saved :: c.fn_ctx
+	tid :: c.check_expr(id, 0)
 	if tid <= 0 || c.has_errors {
 		return error('unsupported compile time call'@error)
 	}
@@ -154,7 +154,7 @@ fn (c &Cat) run_in_order(run_index int) {
 		return
 	}
 	c.finished_run_indexes[run_index] = true
-	live := c.reachable_from(c.comptime_runs[run_index].key)
+	live :: c.reachable_from(c.comptime_runs[run_index].key)
 	for j := 0; j < int(c.comptime_runs.len); j++ {
 		if j !in c.finished_run_indexes {
 			const_key := c.run_const_key(c.comptime_runs[j])
@@ -177,7 +177,7 @@ fn (c &Cat) run_in_order(run_index int) {
 
 // run_const_key returns key of top-level constant initialized by `run`, or `''`.
 fn (c &Cat) run_const_key(run Run) string {
-	unit := run.unit
+	unit :: run.unit
 	for ident, value_id in unit.comptime_consts {
 		if value_id == run.expr && ident in unit.syms {
 			return unit.syms[ident].key
@@ -190,21 +190,21 @@ fn (c &Cat) run_const_key(run Run) string {
 fn (c &Cat) run_exec(run Run) {
 	run_unit := run.unit
 	a := run_unit.code_ast
-	e := a.expr(run.expr)
+	e :: a.expr(run.expr)
 	call := e.data.ct.left
 	tid := run_unit.types.get(call)
-	issue := if c.type_ref_count(tid) > 0 {
+	issue :: if c.type_ref_count(tid) > 0 {
 		'a reference to "${c.type_source_name(c.ts.with_refs(tid, c.type_ref_count(tid) - 1))}"'@(c.allocator)
 	} else {
 		c.type_run_issue(tid)
 	}
 	if issue != '' {
-		reason := ': ${issue}'@(c.allocator)
+		reason :: ': ${issue}'@(c.allocator)
 		c.error('(${@code.file}:${@code.line}) compile time `\$run` function "${c.run_fn_name(run_unit, call)}" returns "${c.type_source_name(tid)}". Only values of primitives, `string`, structs and fixed-size arrays of those are supported (no references)${reason}'@error, e.pos)
 		return
 	}
 	results := c.comptime_exec_results
-	result_key := if results != nil { c.run_result_key(e.pos) } else { '' }
+	result_key :: if results != nil { c.run_result_key(e.pos) } else { '' }
 	if results != nil && results.is_reuse {
 		for _, result in results.values {
 			if result.key == result_key {
@@ -214,7 +214,7 @@ fn (c &Cat) run_exec(run Run) {
 		}
 	}
 	// call is compiled as is, with arguments rewritten and struct defaults filled in
-	saved_rewrite_ctx := c.fn_ctx
+	saved_rewrite_ctx :: c.fn_ctx
 	c.fn_ctx = c.make_fn_ctx(run_unit, '', run.key, 0)
 	c.fn_ctx.pre_stmts = []ast.StmtId{@allocator: c.fn_ctx.unit.code_ast.allocator}
 	c.rewrite_expr(call)
@@ -241,7 +241,7 @@ fn (c &Cat) run_exec(run Run) {
 			body: unit.code_ast.body
 		}
 	}
-	saved_builtin_end := c.builtin_stmt_count
+	saved_builtin_end :: c.builtin_stmt_count
 	// call initializes `$run` constant of a module and program returns the constant
 	return_id := call
 	saved_run := a.expr(run.expr)
@@ -292,7 +292,7 @@ fn (c &Cat) run_exec(run Run) {
 	}
 	restore_bodies(saved)
 	c.builtin_stmt_count = saved_builtin_end
-	saved_ctx := c.fn_ctx
+	saved_ctx :: c.fn_ctx
 	c.fn_ctx = c.make_fn_ctx(run_unit, '', run.key, 0)
 	lit := c.make_mem_literal(value, tid, e.pos) or {
 		c.fn_ctx = saved_ctx
@@ -325,7 +325,7 @@ fn (c &Cat) run_exec(run Run) {
 
 // run_result_key returns the `ComptimeExecResults` key of the `$run` at `pos`: its file and position.
 fn (c &Cat) run_result_key(pos w.Pos) string {
-	path := if input := c.facts.get_input(pos.input_id) { input.source } else { '' }
+	path :: if input := c.facts.get_input(pos.input_id) { input.source } else { '' }
 	return '${path}:${pos.line}:${pos.col}'@(c.comptime_exec_results.allocator)
 }
 
@@ -351,7 +351,7 @@ fn (c &Cat) run_literal_source(literal_fmt &ast.Fmt, a &ast.Ast, lit ast.ExprId,
 			}
 		}
 	}
-	source := literal_fmt.expr(a, lit)
+	source :: literal_fmt.expr(a, lit)
 	for _, id in changed {
 		a.expr_ref(id).data.struct_ini.origin_scope_id = unit_scope_id
 	}
@@ -361,7 +361,7 @@ fn (c &Cat) run_literal_source(literal_fmt &ast.Fmt, a &ast.Ast, lit ast.ExprId,
 // run_reuse replaces the `$run` of `run` with a literal `value`.
 // NOTE: layout may differ in code built for a target that does not run on the host VM (e.g. `wasm32`) :(
 fn (c &Cat) run_reuse(run Run, tid types.TypeId, value string, pos w.Pos) {
-	saved_ctx := c.fn_ctx
+	saved_ctx :: c.fn_ctx
 	c.fn_ctx = c.make_fn_ctx(run.unit, '', run.key, 0)
 	lit := c.parse_expr_source(value, pos) or {
 		c.fn_ctx = saved_ctx
@@ -395,9 +395,9 @@ fn restore_bodies(saved []SavedBody) {
 // run_fn_name returns name of fn called by `$run` call `call`, or `?`.
 fn (c &Cat) run_fn_name(unit &Unit, call ast.ExprId) string {
 	a := unit.code_ast
-	e := a.expr(call)
+	e :: a.expr(call)
 	if e.kind == .call {
-		callee := a.expr(e.data.call.left)
+		callee :: a.expr(e.data.call.left)
 		if callee.kind == .ident || callee.kind == .member {
 			return callee.data.ident.value
 		}
@@ -417,7 +417,7 @@ fn (c &Cat) type_run_issue(tid types.TypeId) string {
 	if c.is_string(tid) || c.type_prim(tid) != .unknown || c.type_kind(tid) == .rune_type {
 		return ''
 	}
-	rec := c.ts.get(c.type_of_unaliased(tid))
+	rec :: c.ts.get(c.type_of_unaliased(tid))
 	if rec.kind == .fixed_array {
 		inner := c.type_run_issue(rec.data.fa.value_type)
 		if inner == '' {
@@ -427,7 +427,7 @@ fn (c &Cat) type_run_issue(tid types.TypeId) string {
 	}
 	if rec.kind == .struct_type && !rec.data.st.is_foreign {
 		for _, field in rec.data.st.fields {
-			inner := c.type_run_issue(field.tid)
+			inner :: c.type_run_issue(field.tid)
 			if inner != '' {
 				return '(${@code.file}:${@code.line}) field "${c.type_source_name(tid)}.${field.ident}": ${inner}'@(allocator)
 			}
@@ -481,7 +481,7 @@ fn (c &Cat) run_body(unit &Unit, live #[string]bool, pre_stmts []ast.StmtId, cal
 		if unit.is_program && i == c.builtin_stmt_count {
 			builtin_end = int(out.len)
 		}
-		kind := a.stmt_kind(sid)
+		kind :: a.stmt_kind(sid)
 		if kind == .struct_decl && a.struct_decl_data(a.stmt(sid)).poly_params.len > 0 {
 			// poly struct templates are baked into instances
 			continue
@@ -516,7 +516,7 @@ fn (c &Cat) run_body(unit &Unit, live #[string]bool, pre_stmts []ast.StmtId, cal
 // an unscoped block `sid`, like script globals after a top level `defer`.
 fn (c &Cat) add_live_decls(unit &Unit, live #[string]bool, sid ast.StmtId, out []ast.StmtId) {
 	a := unit.code_ast
-	st := a.stmt(sid)
+	st :: a.stmt(sid)
 	if st.kind == .block && !st.data.block.is_scoped {
 		for _, inner_sid in st.data.block.body {
 			c.add_live_decls(unit, live, inner_sid, out)
@@ -577,12 +577,12 @@ fn (c &Cat) build_run_c(tid types.TypeId) !string {
 fn (c &Cat) run_c(bin string, tid types.TypeId) !&u8 {
 	allocator := c.allocator
 	result_path := os.join_path(os.w_tmp_dir(allocator), 'w_comptime_result_${os.getpid()}.txt'@(allocator), allocator)
-	exit_code := os.system('${os.quoted_path(bin, allocator)} ${os.quoted_path(result_path, allocator)}'@(allocator), allocator)
+	exit_code :: os.system('${os.quoted_path(bin, allocator)} ${os.quoted_path(result_path, allocator)}'@(allocator), allocator)
 	if exit_code != 0 {
 		os.rm(result_path, allocator) or {}
 		return error('the compile time program exited with code ${exit_code}'@error)
 	}
-	data := os.read_file(result_path, allocator)!
+	data :: os.read_file(result_path, allocator)!
 	os.rm(result_path, allocator) or {}
 	result := &u8(allocator.alloc(u64(c.type_layout_size(tid))))
 	reader := RunResultReader{
@@ -618,7 +618,7 @@ fn (r &RunResultReader) read_text(kind u8, end u8) !string {
 
 fn (c &Cat) read_run_result(reader &RunResultReader, ptr &u8, tid types.TypeId) ! {
 	if c.is_string(tid) {
-		len := int(strconv.common_parse_uint(reader.read_text(`s`, `:`)!, 10, 32, true, true)!)
+		len :: int(strconv.common_parse_uint(reader.read_text(`s`, `:`)!, 10, 32, true, true)!)
 		end := reader.pos + len
 		if end >= int(reader.data.len) || reader.data[end] != `\n` {
 			return error('compile time program result string ends early'@error)
@@ -647,7 +647,7 @@ fn (c &Cat) read_run_result(reader &RunResultReader, ptr &u8, tid types.TypeId) 
 		bytecode.write_native_primitive(ptr, prim, value)
 		return
 	}
-	rec := c.ts.get(c.type_of_unaliased(tid))
+	rec :: c.ts.get(c.type_of_unaliased(tid))
 	count := int(strconv.common_parse_uint(reader.read_text(`n`, `\n`)!, 10, 32, true, true)!)
 	if rec.kind == .fixed_array && count == rec.data.fa.len {
 		stride := c.type_layout_size(rec.data.fa.value_type)
@@ -657,7 +657,7 @@ fn (c &Cat) read_run_result(reader &RunResultReader, ptr &u8, tid types.TypeId) 
 		return
 	}
 	if rec.kind == .struct_type && count == int(rec.data.st.fields.len) {
-		offsets := c.layout.field_offsets(c.ts, rec.data.st.fields, c.allocator)
+		offsets :: c.layout.field_offsets(c.ts, rec.data.st.fields, c.allocator)
 		for i, field in rec.data.st.fields {
 			c.read_run_result(reader, ptr + offsets[i], field.tid)!
 		}
@@ -681,12 +681,12 @@ fn (c &Cat) run_vm_result(tid types.TypeId, pos w.Pos) !&u8 {
 // run_vm compiles program with `$run` bodies, runs it and returns its result.
 fn (c &Cat) run_vm(pos w.Pos) !bytecode.Value {
 	allocator := c.allocator
-	saved_backend := c.build_env.backend
+	saved_backend :: c.build_env.backend
 	c.build_env.backend = .vm
 	defer {
 		c.build_env.backend = saved_backend
 	}
-	memory := vm.new_memory(c.ts, allocator)
+	memory :: vm.new_memory(c.ts, allocator)
 	filter := &vm.CompileFilter{
 		decls:      #[string][]bool{@allocator: allocator}
 		skipped:    #[int]bool{@allocator: allocator}
@@ -738,7 +738,7 @@ fn (c &Cat) run_vm(pos w.Pos) !bytecode.Value {
 	machine.init()
 	machine.stack_push(machine.closure_value(closure))
 	machine.call(&closure, 0)!
-	result := machine.execute()!
+	result :: machine.execute()!
 	if result == .runtime_error || result == .compile_error {
 		return error('the compile time code did not finish (${result})'@error)
 	}
@@ -747,7 +747,7 @@ fn (c &Cat) run_vm(pos w.Pos) !bytecode.Value {
 
 // make_prim_literal makes literal of primitive type `prim` from `bits`.
 fn (c &Cat) make_prim_literal(prim types.Prim, bits u64, tid types.TypeId, pos w.Pos) ast.ExprId {
-	a := c.fn_ctx.unit.code_ast
+	a :: c.fn_ctx.unit.code_ast
 	match prim {
 		.bool {
 			return c.make_bool(bits != 0, pos)
@@ -769,7 +769,7 @@ fn (c &Cat) make_prim_literal(prim types.Prim, bits u64, tid types.TypeId, pos w
 			return c.make_cast(c.make_int(value, prim, pos), tid, pos)
 		}
 		else {
-			text := '${bits}'@(a.allocator)
+			text :: '${bits}'@(a.allocator)
 			literal_id := c.make_expr(ast.Expr{
 				kind: .basic_lit
 				pos:  pos
@@ -789,7 +789,7 @@ fn (c &Cat) make_prim_literal(prim types.Prim, bits u64, tid types.TypeId, pos w
 
 // make_float_literal makes float literal `value`, NaN is `0.0 / 0.0` and infinity is `1.0 / 0.0` or `-1.0 / 0.0`.
 fn (c &Cat) make_float_literal(value f64, prim types.Prim, tid types.TypeId, pos w.Pos) ast.ExprId {
-	a := c.fn_ctx.unit.code_ast
+	a :: c.fn_ctx.unit.code_ast
 	if value - value != 0.0 {
 		numerator := if value != value {
 			'0.0'
@@ -829,7 +829,7 @@ fn (c &Cat) make_mem_literal(ptr &u8, tid types.TypeId, pos w.Pos) ?ast.ExprId {
 		if prim == .unknown {
 			prim = .u32
 		}
-		size := c.type_layout_size(tid)
+		size :: c.type_layout_size(tid)
 		bits := u64(0)
 		match size {
 			1 { bits = u64(*ptr) }
@@ -848,7 +848,7 @@ fn (c &Cat) make_mem_literal(ptr &u8, tid types.TypeId, pos w.Pos) ?ast.ExprId {
 		return c.make_prim_literal(prim, bits, tid, pos)
 	}
 	unaliased := c.type_of_unaliased(tid)
-	rec := c.ts.get(unaliased)
+	rec :: c.ts.get(unaliased)
 	if rec.kind == .fixed_array {
 		elem_tid := rec.data.fa.value_type
 		stride := c.type_layout_size(elem_tid)
@@ -870,7 +870,7 @@ fn (c &Cat) make_mem_literal(ptr &u8, tid types.TypeId, pos w.Pos) ?ast.ExprId {
 		}, tid)
 	}
 	if rec.kind == .struct_type {
-		offsets := c.layout.field_offsets(c.ts, rec.data.st.fields, c.allocator)
+		offsets :: c.layout.field_offsets(c.ts, rec.data.st.fields, c.allocator)
 		key_values := []ast.KeyValue{cap: int(rec.data.st.fields.len), @allocator: a.allocator}
 		for i, field in rec.data.st.fields {
 			field_id := c.make_mem_literal(ptr + offsets[i], field.tid, pos)!

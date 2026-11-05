@@ -24,7 +24,7 @@ f'
 	ch := cpres.chunk()
 
 	offset := context_init_offset(ch)
-	const_offset := context_init_constants_count(ch)
+	const_offset :: context_init_constants_count(ch)
 
 	// cpres.vm.disassemble('test_chunk_state_for_2_anonymous_closures ==\n== ${code}'@temp, *ch)
 
@@ -89,7 +89,7 @@ f'
 	ch := cpres.chunk()
 
 	offset := context_init_offset(ch)
-	const_offset := context_init_constants_count(ch)
+	const_offset :: context_init_constants_count(ch)
 
 	// cpres.vm.disassemble('test_chunk_state_3_anonymous_closures ==\n== code ==\n${code}\n== /code'@temp, *ch)
 
@@ -174,9 +174,9 @@ f'
 	}
 	ch := cpres.chunk()
 
-	offset := context_init_offset(ch)
-	const_offset := context_init_constants_count(ch)
-	base := user_globals_offset(ch)
+	offset :: context_init_offset(ch)
+	const_offset :: context_init_constants_count(ch)
+	base :: user_globals_offset(ch)
 
 	// cpres.vm.disassemble('test_chunk_state_4_anonymous_closures ==\n== code ==\n${code}\n== /code'@temp, *ch)
 
@@ -267,7 +267,7 @@ fn test_chunk_state_for_recursive_closure() {
 	ch := cpres.chunk()
 
 	offset := context_init_offset(ch)
-	const_offset := context_init_constants_count(ch)
+	const_offset :: context_init_constants_count(ch)
 
 	// cpres.vm.disassemble('test_chunk_state_for_recursive_closure ==\n== ${code}'@temp, *ch)
 
@@ -311,8 +311,8 @@ wrapper()'
 	}
 	ch := cpres.chunk()
 
-	offset := context_init_offset(ch)
-	const_offset := context_init_constants_count(ch)
+	offset :: context_init_offset(ch)
+	const_offset :: context_init_constants_count(ch)
 
 	// cpres.vm.disassemble('test_chunk_state_for_wrapped_recursive_closure ==\n== ${code}'@temp, *ch)
 

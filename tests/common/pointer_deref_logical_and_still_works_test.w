@@ -1,12 +1,12 @@
 fn test_pointer_deref_logical_and_still_works() {
-	a := true
+	a :: true
 	b := true
-	c := a && b
+	c :: a && b
 	assert c == true
 
-	d := true
+	d :: true
 	e := false
-	f := d && e
+	f :: d && e
 	assert f == false
 
 	x := 42

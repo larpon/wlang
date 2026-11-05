@@ -11,7 +11,7 @@ struct Container {
 }
 
 fn test_method_value_receiver_on_member_expr() {
-	pt := &Point{x: 5}
+	pt :: &Point{x: 5}
 	c := Container{p: pt}
 	c.p.bump()
 	assert pt.x == 5

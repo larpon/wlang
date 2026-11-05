@@ -71,8 +71,8 @@ pub fn (l &Lexer) pos() w.Pos {
 // NOTE: careful since the returned string is "borrowed" from `buffer` and *not* NUL terminated.
 fn (l &Lexer) buffer_view(pos w.Pos) string {
 	start := if pos.index < 0 { 0 } else { pos.index }
-	buf_len := int(l.buffer.len)
-	end := if l.index + 1 > buf_len { buf_len } else { l.index + 1 }
+	buf_len :: int(l.buffer.len)
+	end :: if l.index + 1 > buf_len { buf_len } else { l.index + 1 }
 	if end <= start {
 		return ''
 	}
@@ -93,7 +93,7 @@ pub fn (l &Lexer) lex_all() []token.Token {
 	}
 
 	tokens := []token.Token{cap: int(l.buffer.len) / 4 + 16, @allocator: l.config.allocator} // estimate / preallocate token amount to minimize grow allocations
-	keep_ignored := l.config.keep_ignored
+	keep_ignored :: l.config.keep_ignored
 	for !l.done() {
 		tok := l.lex_token()
 		l.prev_kind = tok.kind
@@ -148,7 +148,7 @@ pub fn (l &Lexer) peek(n i8) u8 {
 }
 
 pub fn (l &Lexer) lex() token.Token {
-	tok := l.lex_token()
+	tok :: l.lex_token()
 	l.prev_kind = tok.kind
 	return tok
 }
@@ -158,8 +158,8 @@ fn (l &Lexer) lex_token() token.Token {
 		l.pending_c_block = false
 		return l.c_block()
 	}
-	src_len := int(l.buffer.len)
-	src := l.buffer.data
+	src_len :: int(l.buffer.len)
+	src :: l.buffer.data
 	for l.index + 1 < src_len {
 		// read bytes directly as this loop runs for all bytes between tokens...
 		l.index++
@@ -195,7 +195,7 @@ fn (l &Lexer) lex_token() token.Token {
 			}
 			return token.make(.nl, '\n', pos)
 		} else if ch.is_digit() {
-			tok := l.number()
+			tok :: l.number()
 			if tok.kind == .number && !l.validate_number(tok.lexeme, tok.pos) {
 				return token.make(.error, '', tok.pos)
 			}
@@ -360,7 +360,7 @@ fn (l &Lexer) lex_token() token.Token {
 			}
 			`&` {
 				if ch_peek_1 == `&` {
-					peek_2 := l.peek(2)
+					peek_2 :: l.peek(2)
 					if peek_2 == `=` { // &&=
 						l.next() // consume second &
 						l.next() // consume =
@@ -437,11 +437,11 @@ fn (l &Lexer) lex_token() token.Token {
 pub fn (l &Lexer) strings() token.Token {
 	pos := l.pos()
 	ch := l.cur()
-	is_rune := is_rune_quote(ch)
+	is_rune :: is_rune_quote(ch)
 	if !is_quote(ch) {
 		l.error('(${@code.file}:${@code.line}) unexpected start of ${if is_rune { 'rune' } else { 'string' }} "${ch.ascii_str(l.config.allocator)}"', pos)
 	}
-	quote_start := ch
+	quote_start :: ch
 	for !l.done() {
 		ch = l.next()
 		l.track_newline(ch)
@@ -499,7 +499,7 @@ pub fn (l &Lexer) strings() token.Token {
 // raw_string lexes a raw string literal like `r'...'`.
 pub fn (l &Lexer) raw_string() token.Token {
 	pos := l.pos()
-	quote := l.next()
+	quote :: l.next()
 	for !l.done() {
 		ch := l.next()
 		l.track_newline(ch)
@@ -522,7 +522,7 @@ pub fn (l &Lexer) number() token.Token {
 		return token.make(.number, l.buffer_view(pos), pos)
 	}
 	for !l.done() {
-		ch := l.next()
+		ch :: l.next()
 		ch_peek_1 = l.peek(1)
 		// `e+` or `e-`
 		if ch in c_number_exponent_chars && ch_peek_1 in c_number_sign_chars {
@@ -547,8 +547,8 @@ pub fn (l &Lexer) identifier() token.Token {
 		len:      1
 		col:      l.col
 	}
-	buf := l.buffer.data
-	n := int(l.buffer.len)
+	buf :: l.buffer.data
+	n :: int(l.buffer.len)
 	i := start + 1
 	for i < n {
 		c := buf[i]
@@ -582,7 +582,7 @@ pub fn (l &Lexer) c_block() token.Token {
 	first := true
 	line_start := l.index + 1
 	for !l.done() {
-		ch := l.next()
+		ch :: l.next()
 		if ch == `\n` {
 			l.col = 0
 			l.line++
@@ -633,7 +633,7 @@ pub fn (l &Lexer) inline_comment() token.Token {
 	}
 	// terminate before next newline, or at end of input (which may be a comment)
 	buf := l.buffer.data
-	n := int(l.buffer.len)
+	n :: int(l.buffer.len)
 	i := l.index + 2
 	for i < n && buf[i] != `\n` {
 		i++
@@ -697,7 +697,7 @@ fn (l &Lexer) validate_number(lexeme string, pos w.Pos) bool {
 		l.error('number literal cannot end with "_": "${lexeme}"', pos)
 		return false
 	}
-	is_hex := int(lexeme.len) > 2 && lexeme[0] == `0` && lexeme[1] in [`x`, `X`]
+	is_hex :: int(lexeme.len) > 2 && lexeme[0] == `0` && lexeme[1] in [`x`, `X`]
 	for i := 1; i < int(lexeme.len); i++ {
 		if lexeme[i] == `_` && !(is_hex && i > 2) {
 			prev := lexeme[i - 1]

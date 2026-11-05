@@ -13,7 +13,7 @@ fn make_int_array_bag() IntArrayBag {
 }
 
 fn test_index_of_call_result_member() {
-	bag := make_int_array_bag()
+	bag :: make_int_array_bag()
 	assert make_int_array_bag().arr[1] == 8
 	assert bag.arr[0] == 7
 }

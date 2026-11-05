@@ -13,7 +13,7 @@ fn apply_in_return(x int) string {
 }
 
 fn test_anon_fn_param_in_poly_call() {
-	s := apply(fn(x int) string {
+	s :: apply(fn(x int) string {
 		return show(x)
 	}, 3)
 	assert s == '3'
@@ -26,8 +26,8 @@ fn test_anon_fn_param_in_poly_call() {
 }
 
 fn test_anon_fn_param_copy_str() {
-	s := apply(fn(x int) string {
-		y := x
+	s :: apply(fn(x int) string {
+		y :: x
 		return '${y}'
 	}, 6)
 	assert s == '6'
@@ -35,7 +35,7 @@ fn test_anon_fn_param_copy_str() {
 
 fn test_anon_fn_poly_type_param() {
 	ch := chan int{cap: 2}
-	x := fn(ch chan int) int {
+	x :: fn(ch chan int) int {
 		ch <- 1 or { return -1 }
 		return 2
 	}(ch)

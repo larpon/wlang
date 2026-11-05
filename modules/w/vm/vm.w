@@ -115,7 +115,7 @@ fn (v &VM) return_aggregate(frame &Frame, value bytecode.Value) ReturnAggregateR
 // addr_in_frame_data returns `true` if `addr` points into `frame`'s data (released on frmae end)
 @[inline]
 fn (v &VM) addr_in_frame_data(frame &Frame, addr u64) bool {
-	base := u64(v.data) + u64(frame.dbp)
+	base :: u64(v.data) + u64(frame.dbp)
 	return addr >= base && addr < base + u64(frame.closure.fun.data_size)
 }
 
@@ -160,7 +160,7 @@ pub fn make(config Config) VM {
 	if config.enable_backtrace {
 		assert config.facts != nil
 	}
-	memory_ptr := if config.memory != nil {
+	memory_ptr :: if config.memory != nil {
 		config.memory
 	} else {
 		new_memory(config.types_reg, al)
@@ -311,11 +311,11 @@ pub fn (v &VM) stack_last_popped() bytecode.Value {
 }
 
 pub fn (v &VM) stack_peek(n u8) !bytecode.Value {
-	index := v.stack_ip - 1 - int(n)
+	index :: v.stack_ip - 1 - int(n)
 	if index < 0 || index >= v.stack_ip {
 		return error('VM failed peeking ${int(n)} of ${v.stack_ip} stack values'@error)
 	}
-	value := v.stack[index]
+	value :: v.stack[index]
 	return value
 }
 
@@ -365,7 +365,7 @@ pub fn (v &VM) frame_push(frame &Frame) {
 
 pub fn (v &VM) frame_pop() &Frame {
 	v.frames_index--
-	f := v.frames[v.frames_index]
+	f :: v.frames[v.frames_index]
 	// Releasing the frame's data is just rewinding the data stack
 	v.data_ip = f.dbp
 	return f
@@ -418,7 +418,7 @@ fn (v &VM) stack_trace() string {
 		top--
 	}
 	for i := top; i >= 0; i-- {
-		frame := v.frames[i]
+		frame :: v.frames[i]
 		if frame.closure.fun.name == '' || frame.closure.fun.name == w.c_program_fn_ident {
 			if v.config.facts != nil {
 				if input := v.config.facts.get_input(frame.cur_source) {
@@ -445,7 +445,7 @@ pub fn (v &VM) call(callee &bytecode.Closure, arg_count int) ! {
 	}
 	frame := v.new_frame(callee, v.stack_ip - arg_count)!
 	for _, pc in callee.fun.param_copies {
-		si := frame.bp + int(pc.slot)
+		si :: frame.bp + int(pc.slot)
 		if si >= v.stack_ip {
 			continue
 		}
@@ -466,7 +466,7 @@ pub fn (v &VM) call(callee &bytecode.Closure, arg_count int) ! {
 	// NOTE: like temp/error arenas in `thread`s, callee gets its own copy like any variable passed by value would in e.g. a C stack copy
 	if (v.config.facts != nil && v.config.facts.code.has_context) || v.config.has_context {
 		if v.frames_index > 0 {
-			caller := v.current_frame()
+			caller :: v.current_frame()
 			caller_context := caller.context
 			if callee.fun.uses_context && caller_context.type == .agg {
 				dst := v.frame_data_addr(frame, callee.fun.context_offset)
@@ -499,8 +499,8 @@ pub fn (v &VM) call_value(callee bytecode.Value, arg_count int, ret_dest u64) !R
 			callee_frame.sret = ret_dest
 		}
 
-		frame := v.current_frame()
-		num_locals := closure_ref.fun.num_locals
+		frame :: v.current_frame()
+		num_locals :: closure_ref.fun.num_locals
 
 		if frame.bp + num_locals > c_stack_max {
 			return error('(${@code.file}:${@code.line}) call_value stack overflow (>= ${c_stack_max}) reserving ${num_locals} locals for "${closure_ref.fun.name}"'@error)
@@ -518,7 +518,7 @@ pub fn (v &VM) run(closure bytecode.Closure) !RunResult {
 	v.ensure_globals_data(v.memory().globals_data_size)
 	v.stack_push(v.closure_value(closure))
 	v.call(&closure, closure.fun.arity)!
-	frame := v.current_frame()
+	frame :: v.current_frame()
 	if frame.bp + closure.fun.num_locals > c_stack_max {
 		return error('(${@code.file}:${@code.line}) run stack overflow (>= ${c_stack_max}) reserving ${closure.fun.num_locals} locals for "${closure.fun.name}"'@error)
 	}
@@ -699,13 +699,13 @@ pub fn (v &VM) execute() !RunResult {
 					}
 					slot := bytecode.FreeSlot{}
 					for i := 0; i < int(num_free); i++ {
-						si := v.stack_ip - int(num_free) + i
+						si :: v.stack_ip - int(num_free) + i
 						slot.values[i] = v.stack[si]
 					}
-					idx := i32(v.free_pool.len)
+					idx :: i32(v.free_pool.len)
 					v.free_pool << slot
 					v.stack_ip = v.stack_ip - int(num_free)
-					fun := func.as_fn()
+					fun :: func.as_fn()
 					closure_fn = bytecode.Closure{
 						fun:        *fun
 						free_index: idx
@@ -875,7 +875,7 @@ pub fn (v &VM) execute() !RunResult {
 				} else {
 					// Only numbers add here, string building goes through `__str_concat` in W.
 					if !a.is_numeric() || !b.is_numeric() {
-						op := instruction.str().trim_string_left('.')
+						op :: instruction.str().trim_string_left('.')
 						v.runtime_error('(${@code.file}:${@code.line}) operands must both be numbers, got "${a.literal()} ${op} ${b.literal()}" (${a.type_name()} ${op} ${b.type_name()})'@error)
 						return .runtime_error
 					}
@@ -995,9 +995,9 @@ pub fn (v &VM) execute() !RunResult {
 			.lt, .le, .gt, .ge {
 				b := v.stack_pop()
 				a := v.stack_pop()
-				lexeme := ordering_lexeme(instruction)
+				lexeme :: ordering_lexeme(instruction)
 				if v.is_string(a) && v.is_string(b) {
-					res := v.strings_compare(a.addr(), b.addr())
+					res :: v.strings_compare(a.addr(), b.addr())
 					result := match instruction {
 						.lt { res < 0 }
 						.le { res <= 0 }
@@ -1072,7 +1072,7 @@ pub fn (v &VM) execute() !RunResult {
 			.set_local {
 				slot := frame.read_short()
 				local := v.stack_pop()
-				stack_index := frame.bp + int(slot)
+				stack_index :: frame.bp + int(slot)
 				$if @d.debug_execution {
 					eprintln('${v.instruction_header(frame, instruction)} stack[${frame.bp}+${slot}=${stack_index}] = ${local.debug()}'@temp)
 				}
@@ -1190,7 +1190,7 @@ pub fn (v &VM) execute() !RunResult {
 			}
 			.get_free {
 				free_index := frame.read_byte()
-				cl := frame.closure
+				cl :: frame.closure
 				if int(free_index) >= int(cl.free_count) || cl.free_index < i32(0) {
 					panic('could not get free value at index ${int(free_index)} (count: ${int(cl.free_count)})')
 				}
@@ -1201,7 +1201,7 @@ pub fn (v &VM) execute() !RunResult {
 				v.stack_push(val)
 			}
 			.current_closure {
-				cur := v.current_frame()
+				cur :: v.current_frame()
 				value := v.closure_value(cur.closure)
 				$if @d.debug_execution {
 					eprintln('${v.instruction_header(frame, instruction)} stack << ${value.debug()}'@temp)
@@ -1366,9 +1366,9 @@ pub fn disassemble_instruction(chunk &bytecode.Chunk, offset int) int {
 	code := chunk.code[offset]
 	instruction := bytecode.OpCode(code)
 
-	line_info := '   |'
+	line_info :: '   |'
 
-	iss := bytecode.instruction_size(instruction)
+	iss :: bytecode.instruction_size(instruction)
 	match instruction {
 		.loop {
 			address := chunk.read_u32_from(offset + 1)
@@ -1402,7 +1402,7 @@ pub fn disassemble_instruction(chunk &bytecode.Chunk, offset int) int {
 			eprintln('${offset:04} ${line_info} ${iss} (${int(code):02}).${instruction}:${constant_index} -> "${constant}"')
 		}
 		.jump, .jump_if_false, .jump_if_true, .jump_if_no_opt_res {
-			address := chunk.read_u32_from(offset + 1)
+			address :: chunk.read_u32_from(offset + 1)
 			eprintln('${offset:04} ${line_info} ${iss} (${int(code):02}).${instruction} ${offset:04} -> ${address:04}')
 			// printf('%-16s %4d -> %d\n', name, offset, offset + 3 + sign * jump)
 			// return offset + 1 + 2
@@ -1412,7 +1412,7 @@ pub fn disassemble_instruction(chunk &bytecode.Chunk, offset int) int {
 			// return offset + 1
 		}
 		.get_local, .set_local {
-			direction := if instruction == .get_local { '<-' } else { '->' }
+			direction :: if instruction == .get_local { '<-' } else { '->' }
 			slot := chunk.read_u16_from(offset + 1)
 
 			// printf("%-16s %4d\n", name, slot);
@@ -1428,12 +1428,12 @@ pub fn disassemble_instruction(chunk &bytecode.Chunk, offset int) int {
 			eprintln('${offset:04} ${line_info} ${iss} (${int(code):02}).${instruction} type:${type_id}')
 		}
 		.zero {
-			data_offset := chunk.read_u32_from(offset + 1)
-			size := chunk.read_u32_from(offset + 5)
+			data_offset :: chunk.read_u32_from(offset + 1)
+			size :: chunk.read_u32_from(offset + 5)
 			eprintln('${offset:04} ${line_info} ${iss} (${int(code):02}).${instruction} frame.data[${data_offset}..+${size}]')
 		}
 		.context_push, .context_pop {
-			save_offset := chunk.read_u32_from(offset + 1)
+			save_offset :: chunk.read_u32_from(offset + 1)
 			eprintln('${offset:04} ${line_info} ${iss} (${int(code):02}).${instruction} save:${save_offset}')
 		}
 		.get_free {
@@ -1445,40 +1445,40 @@ pub fn disassemble_instruction(chunk &bytecode.Chunk, offset int) int {
 			eprintln('${offset:04} ${line_info} ${iss} (${int(code):02}).${instruction}(num args: ${int(constant_index)})')
 		}
 		.spawn {
-			type_id := chunk.read_u16_from(offset + 1)
+			type_id :: chunk.read_u16_from(offset + 1)
 			arg_count := chunk.code[offset + 3]
 			eprintln('${offset:04} ${line_info} ${iss} (${int(code):02}).${instruction}(thread type: ${type_id}, num args: ${int(arg_count)})')
 		}
 		.constant {
-			constant_index := int(chunk.read_u32_from(offset + 1))
+			constant_index :: int(chunk.read_u32_from(offset + 1))
 			constant_value := chunk.constants[constant_index]
-			constant := constant_value.literal()
+			constant :: constant_value.literal()
 			eprintln('${offset:04} ${line_info} ${iss} (${int(code):02}).${instruction}:${constant_index} -> "${constant}"')
 		}
 		.get_context, .context_init_end, .builtin_end, .sret_addr, .dup {
 			eprintln('${offset:04} ${line_info} ${iss} (${int(code):02}).${instruction}')
 		}
 		.get_global, .set_global {
-			index := chunk.read_u16_from(offset + 1)
+			index :: chunk.read_u16_from(offset + 1)
 			eprintln('${offset:04} ${line_info} ${iss} (${int(code):02}).${instruction}:globals[${index}]')
 			// return offset + 1 + 1
 		}
 		.debug {
 			kind := chunk.code[offset + 1]
-			value := u16((u16(chunk.code[offset + 2]) << 8) | chunk.code[offset + 3])
+			value :: u16((u16(chunk.code[offset + 2]) << 8) | chunk.code[offset + 3])
 			eprintln('${offset:04} ${line_info} ${iss} (${int(code):02}).${instruction} kind:${int(kind)} value:${value}')
 		}
 		.print {
-			kind := ast.PrintKind(chunk.code[offset + 1])
+			kind :: ast.PrintKind(chunk.code[offset + 1])
 			eprintln('${offset:04} ${line_info} ${iss} (${int(code):02}).${instruction} kind:${kind}')
 		}
 		.cast {
 			target := types.Prim(chunk.code[offset + 1])
-			is_ref := chunk.code[offset + 2] != u8(0)
+			is_ref :: chunk.code[offset + 2] != u8(0)
 			eprintln('${offset:04} ${line_info} ${iss} (${int(code):02}).${instruction} -> ${target} is_ref:${is_ref}')
 		}
 		.reinterpret {
-			target := types.Prim(chunk.code[offset + 1])
+			target :: types.Prim(chunk.code[offset + 1])
 			eprintln('${offset:04} ${line_info} ${iss} (${int(code):02}).${instruction} -> ${target}')
 		}
 		.nil, .eq, .gt, .lt, .le, .ge, .add, .subtract, .multiply, .divide, .bit_and, .bit_or, .bit_xor, .bit_not, .shl, .shr, .ushr, .mod, .not, .negate, .true, .false, .pop, .current_closure {
@@ -1490,12 +1490,12 @@ pub fn disassemble_instruction(chunk &bytecode.Chunk, offset int) int {
 }
 
 fn (v &VM) instruction_header(frame &Frame, instruction bytecode.OpCode) string {
-	iss := bytecode.instruction_size(instruction)
-	comp_or_run_time := match v.config.wtrace.stage {
+	iss :: bytecode.instruction_size(instruction)
+	comp_or_run_time :: match v.config.wtrace.stage {
 		.run_time { 'RT' }
 		.compile_time { 'CT' }
 	}
-	indent := ' '.repeat(int(v.config.wtrace.level))
+	indent :: ' '.repeat(int(v.config.wtrace.level))
 	return '${indent}${frame.ip - iss:04} ${comp_or_run_time} | ${iss} (${int(instruction):02})${instruction}'
 }
 

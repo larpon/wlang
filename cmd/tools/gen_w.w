@@ -441,17 +441,17 @@ fn (g &Gen) gen_header_more() {
 }
 
 fn (g &Gen) gen_block(i int) {
-	si := i % c_n_structs
-	ei := i % c_n_enums
-	ui := i % c_n_unions
+	si :: i % c_n_structs
+	ei :: i % c_n_enums
+	ui :: i % c_n_unions
 	fi := i % c_n_fns
 
 	// Deterministic values
 	int_val := (i * 7 + 3) % 997 + 1 // 1..997, always positive
-	sum_val := int_val + int_val
-	frac := (i % 9) + 1
-	bool_val := if i % 2 == 0 { 'true' } else { 'false' }
-	ie_val := if i % 2 == 0 { 1 } else { 0 }
+	sum_val :: int_val + int_val
+	frac :: (i % 9) + 1
+	bool_val :: if i % 2 == 0 { 'true' } else { 'false' }
+	ie_val :: if i % 2 == 0 { 1 } else { 0 }
 
 	p := 'b${i}_'
 
@@ -836,8 +836,8 @@ fn (g &Gen) gen_block(i int) {
 }
 
 fn (g &Gen) gen_block_more(i int, p string, int_val int) {
-	sq := (i % 100) * (i % 100)
-	str_sum := str_byte_index_sum('str${i}')
+	sq :: (i % 100) * (i % 100)
+	str_sum :: str_byte_index_sum('str${i}')
 
 	// --- Float literals, double quotes, raw, escapes, C strings
 	g.line('\t${p}fe := 1.5e2')
@@ -1112,12 +1112,12 @@ fn (g &Gen) generate(target int) {
 }
 
 fn main() {
-	mapped := flag.to_struct.<Options>(arguments(), skip: 1) or {
+	mapped :: flag.to_struct.<Options>(arguments(), skip: 1) or {
 		eprintln(err.msg())
 		exit(64)
 		return
 	}
-	opt := mapped.res
+	opt :: mapped.res
 	if opt.help {
 		println(flag.to_doc(Options{}, name: 'gen_w') or { '' })
 		exit(0)

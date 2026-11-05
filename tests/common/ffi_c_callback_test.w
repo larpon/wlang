@@ -25,8 +25,8 @@ fn compare_desc(a &int, b &int) int {
 }
 
 fn compare_by_len(a &string, b &string) int {
-	sa := '${*a}!'@temp
-	sb := '${*b}!'@temp
+	sa :: '${*a}!'@temp
+	sb :: '${*b}!'@temp
 	return int(sa.len) - int(sb.len)
 }
 

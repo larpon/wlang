@@ -9,7 +9,7 @@ fn test_map_of_references() {
 	m := #{1: &x, 2: &y}
 	p := m[1]
 	assert *p == 42
-	q := m[2]
+	q :: m[2]
 	assert *q == 7
 
 	*p = 99
@@ -17,7 +17,7 @@ fn test_map_of_references() {
 
 	z := 5
 	m[3] = &z
-	r := m[3]
+	r :: m[3]
 	assert *r == 5
 
 	em := #[int]&int{}
@@ -26,8 +26,8 @@ fn test_map_of_references() {
 	assert *em[1] == 11
 
 	pt := Point{x: 1, y: 2}
-	sm := #{1: &pt}
-	sp := sm[1]
+	sm :: #{1: &pt}
+	sp :: sm[1]
 	assert sp.x == 1
 	assert sp.y == 2
 }

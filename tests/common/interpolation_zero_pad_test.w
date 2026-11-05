@@ -1,6 +1,6 @@
 fn test_interpolation_zero_pad_number() {
-	n := 42
-	m := -42
+	n :: 42
+	m :: -42
 	assert '${n:05}'@temp == '00042'
 	assert '${m:05}'@temp == '-0042'
 	assert '${m:05d}'@temp == '-0042'
@@ -10,8 +10,8 @@ fn test_interpolation_zero_pad_number() {
 }
 
 fn test_interpolation_zero_pad_float() {
-	f := 1.5
-	g := -1.5
+	f :: 1.5
+	g :: -1.5
 	assert '${f:08.3f}'@temp == '0001.500'
 	assert '${g:08.3f}'@temp == '-001.500'
 	assert '${g:010.2e}'@temp == '-01.50e+00'
@@ -19,8 +19,8 @@ fn test_interpolation_zero_pad_float() {
 }
 
 fn test_interpolation_zero_pad_string() {
-	s := 'ab'
-	t := '-ab'
+	s :: 'ab'
+	t :: '-ab'
 	assert '${s:05}'@temp == '000ab'
 	assert '${s:-05}'@temp == 'ab000'
 	assert '${t:06}'@temp == '000-ab'

@@ -1,7 +1,7 @@
 $load './loaded_struct_with_field_attributes.w'
 
 fn test_load_struct_field_attributes() {
-	ti := $typeof(LoadedUser)
+	ti :: $typeof(LoadedUser)
 	assert ti.attributes.len == 1
 	assert ti.attributes[0] == 'table: users'
 

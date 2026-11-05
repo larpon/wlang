@@ -4,13 +4,13 @@ struct Board {
 }
 
 fn build() string {
-	m := #{'a': 1, 'b': 2}
+	m :: #{'a': 1, 'b': 2}
 	rows := [][]int{}
 	inner := []int{}
 	inner << 7
 	inner << 8
 	rows << inner
-	b := Board{
+	b :: Board{
 		rows:  rows
 		names: m
 	}

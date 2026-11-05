@@ -7,14 +7,14 @@ fn pick(f [3]int, i int) int {
 }
 
 fn test_array_index_or_block() {
-	a := [1, 2, 3]
+	a :: [1, 2, 3]
 	assert a[1] or { 42 } == 2
 	assert a[5] or { 42 } == 42
 	assert a[-1] or { 42 } == 42
 
-	n := 1
+	n :: 1
 	hits := 0
-	v := a[n + 10] or {
+	v :: a[n + 10] or {
 		hits = hits + 1
 		99
 	}

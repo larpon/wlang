@@ -19,7 +19,7 @@ fn (b &Box.<$T>) get() $T {
 
 fn comp() int {
 	ct := Counter{n: 4}
-	m := ct.pick(12, 100)
+	m :: ct.pick(12, 100)
 	b := Box.<int>{v: 5}
 	return m + b.get()
 }

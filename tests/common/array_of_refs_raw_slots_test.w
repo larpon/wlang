@@ -4,7 +4,7 @@ struct Node {
 
 fn test_array_of_refs_raw_slots() {
 	a := &Node{v: 1}
-	b := &Node{v: 2}
+	b :: &Node{v: 2}
 	nodes := [a, b]
 
 	assert nodes.len == 2

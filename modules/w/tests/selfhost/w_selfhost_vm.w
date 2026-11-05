@@ -30,7 +30,7 @@ fn main() {
 			name:  '<program>'
 		}
 	}
-	res := machine.run(closure) or {
+	res :: machine.run(closure) or {
 		eprintln('run failed: ${err.msg()}')
 		exit(1)
 		return
@@ -60,7 +60,7 @@ fn main() {
 			data_size: u32(8)
 		}
 	}
-	res2 := machine.run(closure2) or {
+	res2 :: machine.run(closure2) or {
 		eprintln('run 2 failed: ${err.msg()}')
 		exit(1)
 		return
@@ -76,7 +76,7 @@ fn main() {
 	ch3.write_op(.constant)
 	ch3.write_u32(u32(ch3.add_constant(bytecode.value_of(2))))
 	ch3.write_op(.lt) // -> true
-	jmp_at := ch3.write_op(.jump_if_false)
+	jmp_at :: ch3.write_op(.jump_if_false)
 	ch3.write_u32(u32(0)) // patched below
 	ch3.write_op(.pop)
 	ch3.write_op(.constant)
@@ -92,7 +92,7 @@ fn main() {
 	ch3.code[jmp_at + 2] = u8((u32(target) >> 16) & 0xff)
 	ch3.code[jmp_at + 3] = u8((u32(target) >> 8) & 0xff)
 	ch3.code[jmp_at + 4] = u8(u32(target) & 0xff)
-	res3 := machine.run(bytecode.Closure{
+	res3 :: machine.run(bytecode.Closure{
 		fun: bytecode.Fn{
 			arity: 0
 			chunk: ch3

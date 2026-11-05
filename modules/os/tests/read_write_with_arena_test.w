@@ -15,7 +15,7 @@ fn test_read_write_with_arena() {
 	out :: os.join_path_single(tmp, 'w_os_arena_copy.w', a)
 
 	os.write_file(out, text, a) or { panic('write_file failed: ${err.msg()}') }
-	back := os.read_file(out, a) or { panic('read back failed: ${err.msg()}') }
+	back :: os.read_file(out, a) or { panic('read back failed: ${err.msg()}') }
 	assert back == text
 
 	arena.free()

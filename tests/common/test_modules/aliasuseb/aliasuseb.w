@@ -10,7 +10,7 @@ pub fn first() em.Hint {
 }
 
 pub fn pt_sum() int {
-	p := em.Pt{}
+	p :: em.Pt{}
 	q :em.Pt: em.Pt{
 		x: 2
 	}
@@ -18,7 +18,7 @@ pub fn pt_sum() int {
 }
 
 pub fn boxed() int {
-	b := em.Box.<int>{
+	b :: em.Box.<int>{
 		v: 5
 	}
 	c :em.Box.<int>: em.Box.<int>{

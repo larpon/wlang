@@ -615,7 +615,7 @@ fn (c &Context) backend_make_buffer(slot &BufferSlot) ! {
 }
 
 fn (c &Context) backend_discard_buffer(slot &BufferSlot) {
-	vk_state := c.vk_state_of()
+	vk_state :: c.vk_state_of()
 	if slot.vk_buffer != nil {
 		vk_destroy_buffer(vk_state.device, slot.vk_buffer, nil)
 		slot.vk_buffer = nil
@@ -627,7 +627,7 @@ fn (c &Context) backend_discard_buffer(slot &BufferSlot) {
 }
 
 fn (c &Context) backend_update_buffer(slot &BufferSlot, data &void, size int) {
-	vk_state := c.vk_state_of()
+	vk_state :: c.vk_state_of()
 	mapped := &void(0)
 	vk_map_memory(vk_state.device, slot.vk_memory, u64(0), u64(size), u32(0), &mapped)
 	mem.memcpy(mapped, data, isize(size))

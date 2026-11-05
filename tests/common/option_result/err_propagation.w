@@ -3,11 +3,11 @@ fn can_error() !int {
 }
 
 fn wrap() !int {
-	x := can_error()!
+	x :: can_error()!
 	return x
 }
 
 fn main() {
-	y := wrap() or { 0 }
+	y :: wrap() or { 0 }
 	assert y == 5
 }

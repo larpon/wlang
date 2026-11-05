@@ -43,8 +43,8 @@ fn test_struct_pointer_index_element() {
 	assert first.sum() == 4
 
 	// deref
-	pp := &raw
-	inner := pp[0]
+	pp :: &raw
+	inner :: pp[0]
 	assert inner[1].x == 10
 	mem.free(raw)
 
@@ -66,6 +66,6 @@ fn test_struct_pointer_index_element() {
 	// pointer
 	fixed := [3]int{}
 	fixed[1] = 5
-	pf := &fixed
+	pf :: &fixed
 	assert pf[1] == 5
 }

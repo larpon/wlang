@@ -50,7 +50,7 @@ fn call_or_zero(b Bus) int {
 	if b.on_event == nil {
 		return 0
 	}
-	r := b.on_event(Event{kind: 1, count: 1}, b.user)
+	r :: b.on_event(Event{kind: 1, count: 1}, b.user)
 	return r.ok
 }
 
@@ -62,11 +62,11 @@ fn test_alias_fn_type_struct_param() {
 	b := make_bus(count_events, total)
 	assert b.on_event != nil
 
-	r1 := b.on_event(Event{kind: 3, count: 10}, b.user)
+	r1 :: b.on_event(Event{kind: 3, count: 10}, b.user)
 	assert r1.ok == 3
 	assert total[0] == 10
 
-	r2 := b.on_event(Event{kind: 4, count: 5}, b.user)
+	r2 :: b.on_event(Event{kind: 4, count: 5}, b.user)
 	assert r2.ok == 4
 	assert total[0] == 15
 

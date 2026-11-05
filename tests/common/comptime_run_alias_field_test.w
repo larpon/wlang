@@ -5,7 +5,7 @@ struct Bx {
 }
 
 fn make() int {
-	b := Bx{
+	b :: Bx{
 		moons: 3
 	}
 	return b.moons

@@ -178,7 +178,7 @@ fn (r &Reader) ensure_scratch(n int) !&u8 {
 		r.allocator.free(r.scratch)
 		r.scratch = nil
 	}
-	p := &u8(r.allocator.alloc(u64(ncap)))
+	p :: &u8(r.allocator.alloc(u64(ncap)))
 	if p == nil {
 		return error('zip: cannot allocate a ${ncap} byte header buffer'@error)
 	}
@@ -275,7 +275,7 @@ fn (r &Reader) read_central() ! {
 		disk16 :: binary.read_le_u16_ptr(fixed, 34)
 		attrs :: binary.read_le_u32_ptr(fixed, 38)
 		name :: str_from(vbuf, nlen, r.allocator)
-		comment := if clen > 0 {
+		comment :: if clen > 0 {
 			str_from(vbuf + (nlen + xlen), clen, r.allocator)
 		} else {
 			str_empty(r.allocator)

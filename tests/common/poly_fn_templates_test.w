@@ -8,7 +8,7 @@ fn identity(x $T) $T {
 
 fn sum(xs []$T) $T
 $modify {
-	ti := $typeof(T)
+	ti :: $typeof(T)
 	if ti.kind != .primitive {
 		$error('sum requires a primitive element type')
 		return false

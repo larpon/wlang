@@ -24,8 +24,8 @@ fn test_chunk_state_ffi_var_read_emits_read_ffi_var() {
 	ch := cpres.chunk()
 	ts := cpres.compiled.types_reg
 
-	offset := context_init_offset(ch)
-	const_offset := context_init_constants_count(ch)
+	offset :: context_init_offset(ch)
+	const_offset :: context_init_constants_count(ch)
 
 	// cpres.vm.disassemble('test_chunk_state_ffi_var_read_emits_read_ffi_var ==\n== ${code}'@temp, *ch)
 
@@ -57,8 +57,8 @@ fn test_chunk_state_ffi_var_write_emits_write_ffi_var() {
 	}
 	ch := cpres.chunk()
 
-	offset := context_init_offset(ch)
-	const_offset := context_init_constants_count(ch)
+	offset :: context_init_offset(ch)
+	const_offset :: context_init_constants_count(ch)
 
 	// cpres.vm.disassemble('test_chunk_state_ffi_var_write_emits_write_ffi_var ==\n== ${code}'@temp, *ch)
 
@@ -88,8 +88,8 @@ fn test_chunk_state_ffi_var_read_then_write() {
 	}
 	ch := cpres.chunk()
 
-	offset := context_init_offset(ch)
-	const_offset := context_init_constants_count(ch)
+	offset :: context_init_offset(ch)
+	const_offset :: context_init_constants_count(ch)
 
 	// cpres.vm.disassemble('test_chunk_state_ffi_var_read_then_write ==\n== ${code}'@temp, *ch)
 
@@ -102,8 +102,8 @@ fn test_chunk_state_ffi_var_read_then_write() {
 	assert ch.code.slice_view(offset + 16, offset + 17) == [u8(bytecode.OpCode.return)]
 
 	assert ch.constants.len == const_offset + 3
-	write_sym := ch.constants[const_offset + 0].as_ffi_symbol()
-	read_sym := ch.constants[const_offset + 1].as_ffi_symbol()
+	write_sym :: ch.constants[const_offset + 0].as_ffi_symbol()
+	read_sym :: ch.constants[const_offset + 1].as_ffi_symbol()
 	assert write_sym.name == 'optind'
 	assert read_sym.name == 'optind'
 	assert write_sym.foreign.symbol == read_sym.foreign.symbol
@@ -122,7 +122,7 @@ fn test_chunk_state_ffi_var_explicit_symbol() {
 	}
 	ch := cpres.chunk()
 
-	const_offset := context_init_constants_count(ch)
+	const_offset :: context_init_constants_count(ch)
 
 	assert ch.constants.len == const_offset + 1
 	sym := ch.constants[const_offset + 0].as_ffi_symbol()
@@ -144,7 +144,7 @@ fn test_chunk_state_ffi_var_getter_form() {
 	ch := cpres.chunk()
 	ts := cpres.compiled.types_reg
 
-	const_offset := context_init_constants_count(ch)
+	const_offset :: context_init_constants_count(ch)
 
 	assert ch.constants.len == const_offset + 1
 	sym := ch.constants[const_offset + 0].as_ffi_symbol()
@@ -166,7 +166,7 @@ fn test_ffi_var_getter_equality_distinguishes_getter_from_direct() {
 		ts.free()
 	}
 	int_type := ts.add_primitive(.int)
-	libc_type := ts.add(types.TypeRec{
+	libc_type :: ts.add(types.TypeRec{
 		kind: .ffi_lib
 		data: types.TypeData{
 			ffi: types.FFIData{

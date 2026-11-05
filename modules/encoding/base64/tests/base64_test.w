@@ -39,9 +39,9 @@ fn test_encode_decode() {
 		ps.free()
 	}
 	for p in ps {
-		enc := base64.encode_str(p.decoded)
+		enc :: base64.encode_str(p.decoded)
 		assert enc == p.encoded
-		dec := base64.decode_str(p.encoded)
+		dec :: base64.decode_str(p.encoded)
 		assert dec == p.decoded
 		bytes := base64.decode(p.encoded)
 		assert int(bytes.len) == int(p.decoded.len)
@@ -58,7 +58,7 @@ fn test_decode_incorrect_padding() {
 	assert base64.decode_str('aGk') == ''
 	assert base64.decode_str('aGk=') == 'hi'
 	assert base64.decode_str('aGk==') == ''
-	empty := base64.decode('aGk')
+	empty :: base64.decode('aGk')
 	assert empty.len == 0
 }
 
@@ -67,7 +67,7 @@ fn test_url() {
 	assert base64.url_decode_str('SGVsbG8gQmFzZTY0VXJsIGVuY29kaW5nIQ') == 'Hello Base64Url encoding!'
 	assert base64.url_encode_str('\xfb\xff\xbf') == '-_-_'
 	assert base64.url_decode_str('-_-_') == '\xfb\xff\xbf'
-	fo := base64.url_decode('Zm8')
+	fo :: base64.url_decode('Zm8')
 	assert fo.len == 2
 }
 

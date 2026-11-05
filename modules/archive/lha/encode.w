@@ -109,12 +109,12 @@ pub fn new_encoder(dst &io.Writer, opts Options) !&Encoder {
 		level = 9
 	}
 	wincap :: 2 * c_max_dicsiz + c_maxmatch
-	win := &u8(alloc.alloc(u64(wincap)))
-	head := &u32(alloc.alloc(u64(c_hash_size) * u64(4)))
-	prev := &u16(alloc.alloc(u64(c_max_dicsiz) * u64(2)))
-	obuf := &u8(alloc.alloc(u64(c_out_buf_size)))
-	sym_c := &u16(alloc.alloc(u64(c_sym_max) * u64(2)))
-	sym_p := &u16(alloc.alloc(u64(c_sym_max) * u64(2)))
+	win :: &u8(alloc.alloc(u64(wincap)))
+	head :: &u32(alloc.alloc(u64(c_hash_size) * u64(4)))
+	prev :: &u16(alloc.alloc(u64(c_max_dicsiz) * u64(2)))
+	obuf :: &u8(alloc.alloc(u64(c_out_buf_size)))
+	sym_c :: &u16(alloc.alloc(u64(c_sym_max) * u64(2)))
+	sym_p :: &u16(alloc.alloc(u64(c_sym_max) * u64(2)))
 	if win == nil || head == nil || prev == nil || obuf == nil || sym_c == nil || sym_p == nil {
 		return error('lha: could not allocate compression buffers', code: c_err_io)
 	}

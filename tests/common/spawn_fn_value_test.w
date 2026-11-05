@@ -9,7 +9,7 @@ struct Ops {
 }
 
 fn test_spawn_fn_value() {
-	f := square
+	f :: square
 	t := spawn f(4)
 	assert t.wait() == 16
 
@@ -17,7 +17,7 @@ fn test_spawn_fn_value() {
 	t2 := spawn ops.op(5)
 	assert t2.wait() == 25
 
-	g := shout
+	g :: shout
 	t3 := spawn g('hi')
 	t3.wait()
 }

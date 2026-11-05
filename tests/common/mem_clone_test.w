@@ -6,17 +6,17 @@ struct Point {
 }
 
 fn test_mem_clone() {
-	i := mem.clone(42)
+	i :: mem.clone(42)
 	assert *i == 42
 
-	s := mem.clone('hi')
+	s :: mem.clone('hi')
 	assert *s == 'hi'
 
 	p := mem.clone(Point{x: 1, y: 2})
 	assert (*p).y == 2
 
 	ar := mem.make_arena(cap: 4096)
-	n := mem.clone(7, ar.allocator())
+	n :: mem.clone(7, ar.allocator())
 	assert *n == 7
 	q := mem.clone(Point{x: 3, y: 4}, ar.allocator())
 	assert (*q).x == 3

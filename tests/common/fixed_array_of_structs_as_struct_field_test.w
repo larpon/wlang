@@ -38,7 +38,7 @@ fn test_fixed_array_of_structs_as_struct_field() {
 	assert h.fa[0].x == 7
 	assert h.fa[1].x == 0
 
-	h2 := FixedArrayFields{
+	h2 :: FixedArrayFields{
 		ints: [1, 2, 3]
 	}
 	assert h2.ints[0] == 1

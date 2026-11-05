@@ -28,7 +28,7 @@ fn main() {
 		ts << spawn worker(started, m, total, id)
 	}
 
-	doubled := ts.wait()
+	doubled :: ts.wait()
 	assert doubled.len == c_workers
 	for id in 0..c_workers {
 		assert doubled[id] == id * 2

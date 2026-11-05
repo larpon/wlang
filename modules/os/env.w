@@ -102,7 +102,7 @@ pub fn environ(a mem.Allocator) #[string]string {
 		}
 		FreeEnvironmentStringsW(estrings)
 	} $else {
-		start := c_environ
+		start :: c_environ
 		i := 0
 		for {
 			x := start[i]

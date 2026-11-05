@@ -38,7 +38,7 @@ fn pair_len() !int {
 fn test_member_of_or_block_result() {
 	n :: (bytes(true) or { panic(err.msg()) }).len
 	assert n == 3
-	m := (bytes(false) or { []u8{len: 5} }).len
+	m :: (bytes(false) or { []u8{len: 5} }).len
 	assert m == 5
 }
 

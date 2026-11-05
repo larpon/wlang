@@ -9,7 +9,7 @@ struct FnFieldPair {
 }
 
 fn test_fn_literals_in_array_literal_are_distinct() {
-	cases := [
+	cases :: [
 		FnFieldCase{file: 'x.w', value: fn() int {
 		return 1
 	}},
@@ -35,7 +35,7 @@ fn test_fn_literals_in_struct_init_are_distinct() {
 }
 
 fn test_fn_literal_decl_value() {
-	value := fn() int {
+	value :: fn() int {
 		return 3
 	}
 	assert value() == 3

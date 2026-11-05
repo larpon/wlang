@@ -11,7 +11,7 @@ struct AllocatorField {
 
 fn test_struct_heap_init_at_allocator() {
 	arena := mem.make_arena(cap: 1024)
-	a := arena.allocator()
+	a :: arena.allocator()
 
 	p := &Point{x: 1, @allocator: a}
 	assert p.x == 1
@@ -19,7 +19,7 @@ fn test_struct_heap_init_at_allocator() {
 	p.x = 5
 	assert p.x == 5
 
-	q := &Point{@allocator: a}
+	q :: &Point{@allocator: a}
 	assert q.x == 0
 	assert q.y == 7
 
@@ -28,10 +28,10 @@ fn test_struct_heap_init_at_allocator() {
 	assert s.x == 2
 	assert s.y == 7
 
-	r := &Point{x: 9}
+	r :: &Point{x: 9}
 	assert r.x == 9
 
-	h := AllocatorField{allocator: 42}
+	h :: AllocatorField{allocator: 42}
 	assert h.allocator == 42
 
 	heap := &AllocatorField{allocator: 43}

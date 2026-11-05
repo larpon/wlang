@@ -29,7 +29,7 @@ pub fn check_test_block_attributes(text string, al mem.Allocator) ! {
 // check_test_block_attribute checks the value of the `$test {}` key `key`.
 fn check_test_block_attribute(key string, value string, al mem.Allocator) ! {
 	if key == 'backends' {
-		names := value.replace(',', ' ', al).fields(al)
+		names :: value.replace(',', ' ', al).fields(al)
 		if names.len == 0 {
 			return error('`$test {}` key `backends` expects `vm`, `c` or both'@error)
 		}
@@ -53,7 +53,7 @@ fn check_test_block_attribute(key string, value string, al mem.Allocator) ! {
 pub fn strip_test_block_comment(line string, a mem.Allocator) string {
 	quote := u8(0)
 	for i in 0..int(line.len) {
-		c := line.str[i]
+		c :: line.str[i]
 		if quote != 0 {
 			if c == quote {
 				quote = 0

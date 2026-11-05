@@ -19,7 +19,7 @@ pub fn utf8_getchar() ?int {
 	}
 	uc := c & ((1 << (7 - len)) - 1)
 	for i := 0; i + 1 < len; i++ {
-		c2 := input_character()
+		c2 :: input_character()
 		if c2 != -1 && (c2 >> 6) == 2 {
 			uc = uc << 6
 			uc = uc | (c2 & 63)

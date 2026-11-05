@@ -23,7 +23,7 @@ pub fn common_parse_uint2(s string, _base int, _bit_size int) ParseUintResult {
 		return ParseUintResult{value: u64(0), err: 1}
 	}
 
-	slen := int(s.len)
+	slen :: int(s.len)
 	bit_size := _bit_size
 	base := _base
 	start_index := 0
@@ -32,7 +32,7 @@ pub fn common_parse_uint2(s string, _base int, _bit_size int) ParseUintResult {
 		// Look for octal, binary and hex prefix.
 		base = 10
 		if s.str[0] == 48 { // `0`
-			ch := if slen > 1 { s.str[1].to_lower() } else { u8(48) }
+			ch :: if slen > 1 { s.str[1].to_lower() } else { u8(48) }
 			if slen >= 3 {
 				if ch == 98 { // `b`
 					base = 2
@@ -68,9 +68,9 @@ pub fn common_parse_uint2(s string, _base int, _bit_size int) ParseUintResult {
 		return ParseUintResult{value: u64(0), err: -2}
 	}
 	// Cutoff is the smallest number such that cutoff*base > maxUint64.
-	cutoff := max_u64 / u64(base) + u64(1)
+	cutoff :: max_u64 / u64(base) + u64(1)
 	max_val := if bit_size == 64 { max_u64 } else { (u64(1) << u64(bit_size)) - u64(1) }
-	basem1 := base - 1
+	basem1 :: base - 1
 
 	n := u64(0)
 	for i in start_index..slen {
@@ -115,7 +115,7 @@ pub fn common_parse_uint2(s string, _base int, _bit_size int) ParseUintResult {
 			return ParseUintResult{value: max_val, err: -3}
 		}
 		n *= u64(base)
-		n1 := n + u64(c)
+		n1 :: n + u64(c)
 		if n1 < n || n1 > max_val {
 			// n+v overflows
 			return ParseUintResult{value: max_val, err: -3}
@@ -128,7 +128,7 @@ pub fn common_parse_uint2(s string, _base int, _bit_size int) ParseUintResult {
 // common_parse_uint is called by parse_uint and allows the parsing to stop on non or invalid digit characters and
 // return with an error.
 pub fn common_parse_uint(s string, _base int, _bit_size int, error_on_non_digit bool, error_on_high_digit bool) !u64 {
-	r := common_parse_uint2(s, _base, _bit_size)
+	r :: common_parse_uint2(s, _base, _bit_size)
 	// TODO: error_on_non_digit and error_on_high_digit have no difference
 	if r.err != 0 && (error_on_non_digit || error_on_high_digit) {
 		match r.err {

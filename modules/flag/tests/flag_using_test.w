@@ -20,7 +20,7 @@ fn test_using() ! {
 		amount:   8
 	}
 
-	m1 := flag.using(config, some_args_1())!
+	m1 :: flag.using(config, some_args_1())!
 	config = m1.res
 	assert config.mix
 	assert config.mix_hard == false
@@ -37,8 +37,8 @@ fn test_using() ! {
 	config.mix_hard = true // should be kept as `true`, since no flags changed it
 	config.amount = 888
 
-	m2 := flag.using(config, some_args_1())!
-	config2 := m2.res
+	m2 :: flag.using(config, some_args_1())!
+	config2 :: m2.res
 	assert config2.mix
 	assert config2.mix_hard
 	assert config2.am == 'ok'

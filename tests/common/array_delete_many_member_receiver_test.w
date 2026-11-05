@@ -13,7 +13,7 @@ fn (h &ChunkOwner) drop_front(n int) {
 }
 
 fn test_array_delete_many_member_receiver() {
-	al := mem.default_allocator()
+	al :: mem.default_allocator()
 	h := ChunkOwner{
 		chunk: Chunk{
 			code: []u8{@allocator: al}

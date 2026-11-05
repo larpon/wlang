@@ -130,7 +130,7 @@ fn atomic_exchange_ptr(x &void, y &void) &void {
 		return c_atomic_exchange_ptr(x, y)
 	} $else {
 		p := &&void(x)
-		old := *p
+		old :: *p
 		*p = y
 		return old
 	}
@@ -218,7 +218,7 @@ fn atomic_exchange_byte(x &void, y u8) u8 {
 		return c_atomic_exchange_byte(x, y)
 	} $else {
 		p := &u8(x)
-		old := *p
+		old :: *p
 		*p = y
 		return old
 	}
@@ -229,7 +229,7 @@ fn atomic_fetch_add_byte(x &void, y u8) u8 {
 		return c_atomic_fetch_add_byte(x, y)
 	} $else {
 		p := &u8(x)
-		old := *p
+		old :: *p
 		*p = old + y
 		return old
 	}
@@ -240,7 +240,7 @@ fn atomic_fetch_sub_byte(x &void, y u8) u8 {
 		return c_atomic_fetch_sub_byte(x, y)
 	} $else {
 		p := &u8(x)
-		old := *p
+		old :: *p
 		*p = old - y
 		return old
 	}
@@ -306,7 +306,7 @@ fn atomic_exchange_u16(x &void, y u16) u16 {
 		return c_atomic_exchange_u16(x, y)
 	} $else {
 		p := &u16(x)
-		old := *p
+		old :: *p
 		*p = y
 		return old
 	}
@@ -317,7 +317,7 @@ fn atomic_fetch_add_u16(x &void, y u16) u16 {
 		return c_atomic_fetch_add_u16(x, y)
 	} $else {
 		p := &u16(x)
-		old := *p
+		old :: *p
 		*p = old + y
 		return old
 	}
@@ -328,7 +328,7 @@ fn atomic_fetch_sub_u16(x &void, y u16) u16 {
 		return c_atomic_fetch_sub_u16(x, y)
 	} $else {
 		p := &u16(x)
-		old := *p
+		old :: *p
 		*p = old - y
 		return old
 	}
@@ -394,7 +394,7 @@ fn atomic_exchange_u32(x &void, y u32) u32 {
 		return c_atomic_exchange_u32(x, y)
 	} $else {
 		p := &u32(x)
-		old := *p
+		old :: *p
 		*p = y
 		return old
 	}
@@ -405,7 +405,7 @@ fn atomic_fetch_add_u32(x &void, y u32) u32 {
 		return c_atomic_fetch_add_u32(x, y)
 	} $else {
 		p := &u32(x)
-		old := *p
+		old :: *p
 		*p = old + y
 		return old
 	}
@@ -416,7 +416,7 @@ fn atomic_fetch_sub_u32(x &void, y u32) u32 {
 		return c_atomic_fetch_sub_u32(x, y)
 	} $else {
 		p := &u32(x)
-		old := *p
+		old :: *p
 		*p = old - y
 		return old
 	}
@@ -482,7 +482,7 @@ fn atomic_exchange_u64(x &void, y u64) u64 {
 		return c_atomic_exchange_u64(x, y)
 	} $else {
 		p := &u64(x)
-		old := *p
+		old :: *p
 		*p = y
 		return old
 	}
@@ -493,7 +493,7 @@ fn atomic_fetch_add_u64(x &void, y u64) u64 {
 		return c_atomic_fetch_add_u64(x, y)
 	} $else {
 		p := &u64(x)
-		old := *p
+		old :: *p
 		*p = old + y
 		return old
 	}
@@ -504,7 +504,7 @@ fn atomic_fetch_sub_u64(x &void, y u64) u64 {
 		return c_atomic_fetch_sub_u64(x, y)
 	} $else {
 		p := &u64(x)
-		old := *p
+		old :: *p
 		*p = old - y
 		return old
 	}

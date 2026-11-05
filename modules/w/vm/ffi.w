@@ -75,7 +75,7 @@ fn user_lib_paths(lib string, allocator mem.Allocator) []string {
 	}
 	base := os.base(lib, allocator)
 	paths << os.join_path(wd, lib, allocator)
-	root_path := os.join_path(root, base, allocator)
+	root_path :: os.join_path(root, base, allocator)
 	if root_path in paths {
 		allocator.free(root_path.str)
 	} else {
@@ -145,7 +145,7 @@ fn (f &FFI) resolve_sym(ffi_sym &bytecode.FFISymbol) !&void {
 	if !ffi_sym.foreign.is_system {
 		f.open_user_lib(ffi_sym.foreign)!
 	}
-	lib := ffi_sym.foreign.lib
+	lib :: ffi_sym.foreign.lib
 	handle := if ffi_sym.foreign.is_system {
 		f.system_libs[lib]
 	} else {
@@ -173,7 +173,7 @@ fn (f &FFI) resolve_sym(ffi_sym &bytecode.FFISymbol) !&void {
 fn (f &FFI) resolve_var_sym(ffi_sym &bytecode.FFISymbol) !&void {
 	$if @os.linux {
 		// `RTLD_DEFAULT` is `NULL` on glibc/musl
-		addr := dl.sym(nil, ffi_sym.foreign.symbol)
+		addr :: dl.sym(nil, ffi_sym.foreign.symbol)
 		if addr != nil {
 			return addr
 		}
@@ -183,7 +183,7 @@ fn (f &FFI) resolve_var_sym(ffi_sym &bytecode.FFISymbol) !&void {
 
 // primitive_ffi_type_ref returns the libffi Type pointer for a W primitive.
 fn (f &FFI) open_user_lib_via_resolver(foreign types.Foreign, sym_name string, original_paths []string, open_err string) ! {
-	searched := original_paths.join("', '", f.allocator)
+	searched :: original_paths.join("', '", f.allocator)
 	defer {
 		f.allocator.free(searched.str)
 	}
@@ -203,7 +203,7 @@ fn (f &FFI) open_user_lib_via_resolver(foreign types.Foreign, sym_name string, o
 	}
 	h := dl.open(alt, dl.c_rtld_lazy)
 	if h == nil {
-		new_searched := new_paths.join("', '", f.allocator)
+		new_searched :: new_paths.join("', '", f.allocator)
 		defer {
 			f.allocator.free(new_searched.str)
 		}
@@ -238,7 +238,7 @@ fn primitive_ffi_type_ref(prim types.Prim) !&void {
 	if symbol == '' {
 		return error('(${@code.file}:${@code.line}) primitive type "${prim.str().trim_string_left('.')}" has no libffi type ref'@error)
 	}
-	t := ffi.type_ref(symbol)
+	t :: ffi.type_ref(symbol)
 	if t == nil {
 		return error('(${@code.file}:${@code.line}) cannot resolve the libffi type descriptors (is libffi installed?)'@error)
 	}
@@ -246,7 +246,7 @@ fn primitive_ffi_type_ref(prim types.Prim) !&void {
 }
 
 fn field_primitive_type(ts &types.Types, tid types.TypeId) ?types.Prim {
-	rec := ts.get(ts.unwrap_alias(tid))
+	rec :: ts.get(ts.unwrap_alias(tid))
 	if rec.kind == .primitive {
 		return rec.data.prim.prim
 	}
@@ -260,8 +260,8 @@ fn field_primitive_type(ts &types.Types, tid types.TypeId) ?types.Prim {
 // TODO: nested struct fields are not yet supported.
 fn (f &FFI) struct_ffi_desc(m &Memory, tid types.TypeId) !FFIStructTypeDesc {
 	ts := m.rt_types.types_reg
-	rec := ts.get(tid)
-	ident := rec.data.st.ident
+	rec :: ts.get(tid)
+	ident :: rec.data.st.ident
 	if ident in f.struct_type_cache {
 		return f.struct_type_cache[ident]
 	}
@@ -280,7 +280,7 @@ fn (f &FFI) struct_ffi_desc(m &Memory, tid types.TypeId) !FFIStructTypeDesc {
 	ep := &usize(elements)
 	i := 0
 	for _, field in rec.data.st.fields {
-		frec := ts.get(ts.unwrap_alias(field.tid))
+		frec :: ts.get(ts.unwrap_alias(field.tid))
 		if frec.refs > 0 {
 			ep[i] = usize(pointer_ffi_type_ref()!)
 			i++
@@ -317,7 +317,7 @@ fn (f &FFI) struct_ffi_desc(m &Memory, tid types.TypeId) !FFIStructTypeDesc {
 	binary.write_le_u16_ptr(tp, c_ptr_size + 2, u16(c_ffi_type_struct))
 	tw[2] = usize(elements)
 
-	desc := FFIStructTypeDesc{
+	desc :: FFIStructTypeDesc{
 		ffi_type: ffi_t
 		elements: elements
 	}
@@ -329,7 +329,7 @@ fn (f &FFI) rtype_for(m &Memory, ffi_fn &bytecode.FFISymbol) !&void {
 	ts := m.rt_types.types_reg
 	ret := fn_return_tid(ts, ffi_fn)
 	if ret == types.c_tid_nothing {
-		t := ffi.type_ref('ffi_type_void')
+		t :: ffi.type_ref('ffi_type_void')
 		if t == nil {
 			return error('(${@code.file}:${@code.line}) cannot resolve the libffi type descriptors (is libffi installed?)'@error)
 		}
@@ -338,9 +338,9 @@ fn (f &FFI) rtype_for(m &Memory, ffi_fn &bytecode.FFISymbol) !&void {
 	if ts.is_ref(ret) {
 		return pointer_ffi_type_ref()!
 	}
-	rrec := ts.get(ts.unwrap_alias(ret))
+	rrec :: ts.get(ts.unwrap_alias(ret))
 	if rrec.kind == .struct_type {
-		desc := f.struct_ffi_desc(m, ts.unwrap_alias(ret))!
+		desc :: f.struct_ffi_desc(m, ts.unwrap_alias(ret))!
 		return desc.ffi_type
 	}
 	if rrec.kind == .enum_type {
@@ -362,7 +362,7 @@ fn (f &FFI) invoke(m &Memory, ffi_fn &bytecode.FFISymbol, cif &void, ff_sym &voi
 		ffi.call(cif, ff_sym, &result, ff_values)
 		return bytecode.pointer_value(result, m.rt_types.register_type(ret))
 	}
-	rrec := ts.get(ts.unwrap_alias(ret))
+	rrec :: ts.get(ts.unwrap_alias(ret))
 	if rrec.kind == .struct_type {
 		// The returned bytes are C-ABI which is also how W's VM stores the value
 		tid := m.rt_types.register_type(ret)
@@ -384,8 +384,8 @@ fn (f &FFI) invoke(m &Memory, ffi_fn &bytecode.FFISymbol, cif &void, ff_sym &voi
 
 fn (f &FFI) gen_ffi_arg(m &Memory, ffi_fn &bytecode.FFISymbol, args &[16]bytecode.Value, offset int, ff_types &usize, val_store &u8, ff_values &usize) ! {
 	ts := m.rt_types.types_reg
-	frec := ts.get(ffi_fn.type)
-	param := frec.data.fnt.params[offset]
+	frec :: ts.get(ffi_fn.type)
+	param :: frec.data.fnt.params[offset]
 	arg := args[offset]
 
 	if ts.is_ref(param.tid) {
@@ -394,19 +394,19 @@ fn (f &FFI) gen_ffi_arg(m &Memory, ffi_fn &bytecode.FFISymbol, args &[16]bytecod
 		return
 	}
 
-	prec := ts.get(ts.unwrap_alias(param.tid))
+	prec :: ts.get(ts.unwrap_alias(param.tid))
 	if prec.kind == .struct_type {
 		if arg.type != .agg {
 			return error('(${@code.file}:${@code.line}) FFI function "${ffi_fn.name}" arg "${param.ident}": expected a W struct value for a struct-by-value parameter, got ${arg.type_name()}'@error)
 		}
-		desc := f.struct_ffi_desc(m, ts.unwrap_alias(param.tid))!
+		desc :: f.struct_ffi_desc(m, ts.unwrap_alias(param.tid))!
 		ff_types[offset] = usize(desc.ffi_type)
 		ff_values[offset] = usize(arg.addr())
 		return
 	}
 	if prec.kind == .string_type && arg.type == .agg {
 		ff_types[offset] = usize(pointer_ffi_type_ref()!)
-		s := m.read_string(arg.addr())
+		s :: m.read_string(arg.addr())
 		binary.write_le_u64_ptr(val_store, offset * 8, u64(s.str))
 		return
 	}
@@ -427,7 +427,7 @@ fn (f &FFI) gen_ffi_arg(m &Memory, ffi_fn &bytecode.FFISymbol, args &[16]bytecod
 
 @[inline]
 fn is_ffi_var_c_value(ts &types.Types, tid types.TypeId) bool {
-	rec := ts.get(ts.unwrap_alias(tid))
+	rec :: ts.get(ts.unwrap_alias(tid))
 	return rec.kind == .struct_type || rec.kind == .union_type || rec.kind == .fixed_array || rec.kind == .enum_type || rec.kind == .rune_type
 }
 
@@ -436,7 +436,7 @@ fn is_ffi_var_c_value(ts &types.Types, tid types.TypeId) bool {
 fn (f &FFI) resolve_getter_addr(ffi_sym &bytecode.FFISymbol) !&void {
 	ff_sym := f.resolve_sym(ffi_sym)!
 	cif := [64]u8{}
-	prep := ffi.prep_cif(&cif[0], ffi.c_default_abi, u32(0), pointer_ffi_type_ref()!, nil)
+	prep :: ffi.prep_cif(&cif[0], ffi.c_default_abi, u32(0), pointer_ffi_type_ref()!, nil)
 	if prep != ffi.c_ok {
 		return error('(${@code.file}:${@code.line}) FFI getter "${ffi_sym.name}" (\$foreign ${ffi_sym.foreign.lib} fn \'${ffi_sym.foreign.symbol}\'): prep_cif returned ${prep}'@error)
 	}
@@ -451,7 +451,7 @@ fn (f &FFI) resolve_getter_addr(ffi_sym &bytecode.FFISymbol) !&void {
 // read_var returns the value of the `$foreign` variable `ffi_sym`.
 pub fn (f &FFI) read_var(m &Memory, ffi_sym &bytecode.FFISymbol) !bytecode.Value {
 	ts := m.rt_types.types_reg
-	rec := ts.get(ts.unwrap_alias(ffi_sym.type))
+	rec :: ts.get(ts.unwrap_alias(ffi_sym.type))
 	if ffi_sym.foreign.is_getter {
 		addr := f.resolve_getter_addr(ffi_sym)!
 		if rec.kind == .primitive && !ts.is_ref(ffi_sym.type) {
@@ -475,7 +475,7 @@ pub fn (f &FFI) read_var(m &Memory, ffi_sym &bytecode.FFISymbol) !bytecode.Value
 // write_var writes `val` to the `$foreign` variable `ffi_sym`.
 pub fn (f &FFI) write_var(m &Memory, ffi_sym &bytecode.FFISymbol, val bytecode.Value) ! {
 	ts := m.rt_types.types_reg
-	rec := ts.get(ts.unwrap_alias(ffi_sym.type))
+	rec :: ts.get(ts.unwrap_alias(ffi_sym.type))
 	if ffi_sym.foreign.is_getter {
 		addr := f.resolve_getter_addr(ffi_sym)!
 		if rec.kind == .primitive && !ts.is_ref(ffi_sym.type) {
@@ -531,11 +531,11 @@ pub fn (f &FFI) call(m &Memory, ffi_fn &bytecode.FFISymbol, args &[16]bytecode.V
 	}
 
 	cif := [64]u8{}
-	prep_cif_res := ffi.prep_cif(&cif[0], ffi.c_default_abi, u32(arg_count), ff_rtype, &ff_types[0])
+	prep_cif_res :: ffi.prep_cif(&cif[0], ffi.c_default_abi, u32(arg_count), ff_rtype, &ff_types[0])
 	if prep_cif_res != ffi.c_ok {
 		panic('the preparation of the call interface for "${ffi_fn.name}" failed at runtime. The `ffi.prep_cif` function returned: ${prep_cif_res}.')
 	}
-	result := f.invoke(m, ffi_fn, &cif[0], ff_sym, &ff_values[0], ret_dest)!
+	result :: f.invoke(m, ffi_fn, &cif[0], ff_sym, &ff_values[0], ret_dest)!
 	f.note_libc_dl_error(ffi_fn)
 	return result
 }
@@ -621,7 +621,7 @@ fn system_lib_candidates(lib string, allocator mem.Allocator) []string {
 }
 
 fn pointer_ffi_type_ref() !&void {
-	t := ffi.type_ref('ffi_type_pointer')
+	t :: ffi.type_ref('ffi_type_pointer')
 	if t == nil {
 		return error('(${@code.file}:${@code.line}) cannot resolve the libffi type descriptors (is libffi installed?)'@error)
 	}
@@ -630,7 +630,7 @@ fn pointer_ffi_type_ref() !&void {
 
 @[inline]
 fn fn_return_tid(ts &types.Types, ffi_fn &bytecode.FFISymbol) types.TypeId {
-	rec := ts.get(ffi_fn.type)
+	rec :: ts.get(ffi_fn.type)
 	return rec.data.fnt.return_type
 }
 
@@ -640,7 +640,7 @@ fn c_callback_ffi_type(b u8) !&void {
 		return pointer_ffi_type_ref()!
 	}
 	if b == u8(types.Prim.unknown) {
-		t := ffi.type_ref('ffi_type_void')
+		t :: ffi.type_ref('ffi_type_void')
 		if t == nil {
 			return error('(${@code.file}:${@code.line}) cannot resolve the libffi type descriptors (is libffi installed?)'@error)
 		}
@@ -695,7 +695,7 @@ pub fn (f &FFI) c_callback(v &VM, callee bytecode.Value, sig string) !&void {
 // c_callback_handler runs W closure in `CCallback` `user_data` (on the VM is was created for).
 // Technically it is then called by C via libffi.
 fn c_callback_handler(cif &void, ret &void, args &void, user_data &void) {
-	cb := &CCallback(user_data)
+	cb :: &CCallback(user_data)
 	v := cb.vm
 	m := v.memory()
 	v.stack_push(cb.callee)
@@ -707,7 +707,7 @@ fn c_callback_handler(cif &void, ret &void, args &void, user_data &void) {
 			v.stack_push(bytecode.read_native_primitive(arg, types.Prim(cb.sig[i])))
 		}
 	}
-	res := v.call_value(cb.callee, int(cb.sig.len) - 1, 0) or {
+	res :: v.call_value(cb.callee, int(cb.sig.len) - 1, 0) or {
 		v.runtime_error('(${@code.file}:${@code.line}) error calling C callback: ${err.msg()}'@error)
 		RunResult.runtime_error
 	}

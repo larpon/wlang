@@ -24,11 +24,11 @@ fn (c &Compiler) type_id_of_ident(ident string, scope_id string) ?u16 {
 fn (c &Compiler) emit_unwrap_to_type(base_tid u16) u16 {
 	tid := base_tid
 	for {
-		rt := c.rt_types().get(tid)
+		rt :: c.rt_types().get(tid)
 		if rt.kind != .ptr {
 			return tid
 		}
-		inner := c.rt_types().get(rt.elem)
+		inner :: c.rt_types().get(rt.elem)
 		if inner.kind != .ptr {
 			// Pointer value *is* the address of the type
 			return rt.elem
@@ -68,7 +68,7 @@ fn (c &Compiler) emit_field_read(base_tid u16, ident string, pos w.Pos) bool {
 		c.emit_constant(int(rt.len))
 		return true
 	}
-	field := rt.field(ident) or { return false }
+	field :: rt.field(ident) or { return false }
 	if field.offset != 0 {
 		c.emit_op_u32(.field, field.offset)
 	}
@@ -81,7 +81,7 @@ fn (c &Compiler) emit_field_read(base_tid u16, ident string, pos w.Pos) bool {
 fn (c &Compiler) emit_field_addr(base_tid u16, ident string, pos w.Pos) u16 {
 	unwrapped_tid := c.emit_unwrap_to_type(base_tid)
 	rt := c.rt_types().get(unwrapped_tid)
-	field := rt.field(ident) or {
+	field :: rt.field(ident) or {
 		c.error('(${@code.file}:${@code.line}) "${rt.ident}" has no field "${ident}"'@error, pos: pos)
 		return u16(bytecode.c_rt_none)
 	}
@@ -112,14 +112,14 @@ fn (c &Compiler) emit_call(expr ast.Expr, arg_count int) {
 	align := u32(1)
 	ret_tid := c.call_return_type_id(expr)
 	if ret_tid != u16(bytecode.c_rt_none) && c.is_aggregate_type(ret_tid) {
-		rt := c.rt_types().get(ret_tid)
+		rt :: c.rt_types().get(ret_tid)
 		size = rt.size
 		align = rt.align
 	}
 	if expr.data.call.propagate || expr.data.call.or_block != ast.c_nothing {
 		// A call can fail and an `IError` returned, so there has to be room ...
 		if err_tid := c.type_id_of_ident(w.c_builtin_ierror_ident, w.c_global_ident) {
-			err_rt := c.rt_types().get(err_tid)
+			err_rt :: c.rt_types().get(err_tid)
 			if err_rt.size > size {
 				size = err_rt.size
 			}
@@ -176,11 +176,11 @@ fn (c &Compiler) call_param_types(expr ast.Expr) []types.TypeId {
 
 // module_fn_type returns the type of the function a `<module>.<fn>`.
 fn (c &Compiler) module_fn_type(callee ast.Expr) ?types.TypeId {
-	left := c.ast.expr(callee.data.ident.left)
+	left :: c.ast.expr(callee.data.ident.left)
 	if left.kind != .ident {
 		return none
 	}
-	module_ast := c.facts().module_ast_of(left.data.ident.value, left.data.ident.scope_id) or { return none }
+	module_ast :: c.facts().module_ast_of(left.data.ident.value, left.data.ident.scope_id) or { return none }
 	key := module_ast.scope_id
 	found := c.find_type(callee.data.ident.value, key)
 	if found <= 0 {
@@ -276,7 +276,7 @@ fn (c &Compiler) emit_view_int(base_tid u16, field string, value int) {
 // call_return_type_id returns the runtime type of `expr`'s' evaluation.
 fn (c &Compiler) call_return_type_id(expr ast.Expr) u16 {
 	scope := if expr.data.call.scope_id != '' { expr.data.call.scope_id } else { c.ast.scope_id }
-	tid := c.expr_type_of(expr, scope)
+	tid :: c.expr_type_of(expr, scope)
 	if tid != u16(bytecode.c_rt_none) {
 		return tid
 	}
@@ -342,12 +342,12 @@ fn (c &Compiler) scan_addr_taken() {
 
 fn (c &Compiler) scan_addr_taken_in(code_ast &ast.Ast) {
 	for i := 0; i < code_ast.exprs.len; i++ {
-		expr := code_ast.exprs[i]
+		expr :: code_ast.exprs[i]
 		if expr.kind == .prefix {
 			if expr.data.prefix.operator.kind == .amp {
 				right_id := expr.data.prefix.right
 				for {
-					right := code_ast.expr(right_id)
+					right :: code_ast.expr(right_id)
 					if right.kind == .member {
 						right_id = right.data.ident.left
 					} else if right.kind == .index {
@@ -365,10 +365,10 @@ fn (c &Compiler) scan_addr_taken_in(code_ast &ast.Ast) {
 }
 
 fn (c &Compiler) alloc_globals_data_for(type_id u16) u32 {
-	rt := c.rt_types().get(type_id)
+	rt :: c.rt_types().get(type_id)
 	align := if rt.align > 0 { rt.align } else { u32(1) }
 	memory := c.config.memory
-	offset := ((memory.globals_data_size + align - 1) / align) * align
+	offset :: ((memory.globals_data_size + align - 1) / align) * align
 	memory.globals_data_size = offset + if rt.size > 0 { rt.size } else { u32(1) }
 	return offset
 }
@@ -388,7 +388,7 @@ fn (c &Compiler) give_storage(symbol Symbol, type_id u16, config StorageConfig) 
 	if !c.is_aggregate_type(type_id) && symbol.ident !in c.addr_taken {
 		return typed
 	}
-	kind := c.rt_types().get(type_id).kind
+	kind :: c.rt_types().get(type_id).kind
 	if (kind == .array || kind == .map) && !config.by_value {
 		// `array` and `map` values are always implicitly passed by reference on VM and C backends
 		return typed
@@ -420,14 +420,14 @@ fn (c &Compiler) var_type_id(ident string, scope_id string) u16 {
 // elem_stride returns the byte stride of an element of type `type_id`, alignment included.
 @[inline]
 fn (c &Compiler) elem_stride(type_id u16) u32 {
-	rt := c.rt_types().get(type_id)
+	rt :: c.rt_types().get(type_id)
 	align := if rt.align > 0 { rt.align } else { u32(1) }
 	return ((rt.size + align - 1) / align) * align
 }
 
 // index_elem_type returns the element type of `base_tid` and whether the index goes through the builtin `array` type.
 fn (c &Compiler) index_elem_type(base_tid u16) ?IndexElemTypeRetRes {
-	rt := c.rt_types().get(base_tid)
+	rt :: c.rt_types().get(base_tid)
 	if rt.kind == .ptr {
 		if rt.elem == u16(bytecode.c_rt_none) {
 			// An untyped `&void` indexes bytes
@@ -435,7 +435,7 @@ fn (c &Compiler) index_elem_type(base_tid u16) ?IndexElemTypeRetRes {
 				elem: u16(0)
 			}
 		}
-		pointee := c.rt_types().get(rt.elem)
+		pointee :: c.rt_types().get(rt.elem)
 		// `&[N]T` and `&[]T` index what they point *at*, not the pointer
 		return match pointee.kind {
 			.fixed_array { IndexElemTypeRetRes{elem: pointee.elem} }
@@ -476,7 +476,7 @@ fn (c &Compiler) base_type_id(expr_id ast.ExprId, scope_id string) u16 {
 		return c.rt_type_id(cat_t, scope_id)
 	}
 	expr := c.ast.expr(expr_id)
-	tid := c.expr_type_of(expr, scope_id)
+	tid :: c.expr_type_of(expr, scope_id)
 	if tid != u16(bytecode.c_rt_none) {
 		return tid
 	}
@@ -485,7 +485,7 @@ fn (c &Compiler) base_type_id(expr_id ast.ExprId, scope_id string) u16 {
 		return c.type_id_of_ident(expr.data.struct_ini.value, scope) or { u16(bytecode.c_rt_none) }
 	}
 	if expr.kind == .ident {
-		by_facts := c.var_type_id(expr.data.ident.value, scope_id)
+		by_facts :: c.var_type_id(expr.data.ident.value, scope_id)
 		if by_facts != u16(bytecode.c_rt_none) {
 			return by_facts
 		}
@@ -507,7 +507,7 @@ fn (c &Compiler) base_type_id(expr_id ast.ExprId, scope_id string) u16 {
 		if expr.data.prefix.operator.kind == .star {
 			base := c.base_type_id(expr.data.prefix.right, scope_id)
 			if base != u16(bytecode.c_rt_none) {
-				rt := c.rt_types().get(base)
+				rt :: c.rt_types().get(base)
 				if rt.kind == .ptr {
 					return rt.elem
 				}
@@ -522,7 +522,7 @@ fn (c &Compiler) base_type_id(expr_id ast.ExprId, scope_id string) u16 {
 			scope_id
 		})
 		if base != u16(bytecode.c_rt_none) {
-			rt_type := c.rt_types().get(base)
+			rt_type :: c.rt_types().get(base)
 			holder := if rt_type.kind == .ptr { c.rt_types().get(rt_type.elem) } else { rt_type }
 			if field := holder.field(expr.data.ident.value) {
 				return field.type_id
@@ -541,7 +541,7 @@ fn (c &Compiler) emit_context_field(ident string, pos w.Pos) {
 
 // emit_enum_value emits a constant of variant in `e`.
 fn (c &Compiler) emit_enum_value(e types.TypeId, value i64) {
-	en := c.types_reg().get(e).data.en
+	en :: c.types_reg().get(e).data.en
 	c.emit_enum_constant(en.ident, en.scope_id, value)
 }
 
@@ -549,7 +549,7 @@ fn (c &Compiler) emit_enum_value(e types.TypeId, value i64) {
 fn (c &Compiler) emit_enum_constant(enum_ident string, scope_id string, value i64) {
 	constant := bytecode.value_of(i64(value))
 	if tid := c.type_id_of_ident(enum_ident, scope_id) {
-		rt := c.rt_types().get(tid)
+		rt :: c.rt_types().get(tid)
 		if rt.kind == .enum {
 			constant = constant.cast_to(rt.prim)
 			constant.type_id = tid
@@ -588,7 +588,7 @@ fn (c &Compiler) emit_load_pointee(expr_id ast.ExprId, scope_id string) {
 	ptr_tid := c.base_type_id(expr_id, scope_id)
 	pointee := u16(bytecode.c_rt_none)
 	if ptr_tid != u16(bytecode.c_rt_none) {
-		rt := c.rt_types().get(ptr_tid)
+		rt :: c.rt_types().get(ptr_tid)
 		if rt.kind == .ptr {
 			pointee = rt.elem
 		}
@@ -602,14 +602,14 @@ fn (c &Compiler) emit_load_pointee(expr_id ast.ExprId, scope_id string) {
 
 fn (c &Compiler) alloc_frame_data(size u32, align u32) u32 {
 	a := if align > 0 { align } else { u32(1) }
-	offset := ((c.data_size + a - 1) / a) * a
+	offset :: ((c.data_size + a - 1) / a) * a
 	c.data_size = offset + if size > 0 { size } else { u32(1) }
 	return offset
 }
 
 @[inline]
 fn (c &Compiler) alloc_frame_data_for(type_id u16) u32 {
-	rt := c.rt_types().get(type_id)
+	rt :: c.rt_types().get(type_id)
 	return c.alloc_frame_data(rt.size, rt.align)
 }
 
@@ -672,7 +672,7 @@ fn resolve_type_ref(f &facts.Facts, t types.TypeId, scope_id string) types.TypeI
 }
 
 fn (c &Compiler) fn_param_types(fn_tid types.TypeId) []types.TypeId {
-	params := c.types_reg().get(fn_tid).data.fnt.params
+	params :: c.types_reg().get(fn_tid).data.fnt.params
 	out := []types.TypeId{cap: params.len, @allocator: c.config.allocator}
 	for _, param in params {
 		out << c.variadic_param_type(param)

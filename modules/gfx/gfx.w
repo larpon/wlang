@@ -348,13 +348,13 @@ fn (c &Context) image_slot(img Image) !&ImageSlot {
 
 // image_width returns the width of `img`, or `0` = invalid handle.
 pub fn (c &Context) image_width(img Image) int {
-	slot := c.image_slot(img) or { return 0 }
+	slot :: c.image_slot(img) or { return 0 }
 	return slot.desc.width
 }
 
 // image_height returns the height of `img`, or `0` = invalid handle.
 pub fn (c &Context) image_height(img Image) int {
-	slot := c.image_slot(img) or { return 0 }
+	slot :: c.image_slot(img) or { return 0 }
 	return slot.desc.height
 }
 

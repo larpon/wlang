@@ -2,7 +2,7 @@ $import './test_modules/accessmod' as accessmod
 
 fn test_import_pub_access() {
 	assert accessmod.answer() == 42
-	b := accessmod.make_box(7)
+	b :: accessmod.make_box(7)
 	assert b.v == 7
 	println('vis ok')
 }
@@ -10,7 +10,7 @@ fn test_import_pub_access() {
 fn test_pub_method_of_module_type() {
 	b := accessmod.make_box(7)
 	assert b.value() == 7
-	value_fn := accessmod.Box.value
+	value_fn :: accessmod.Box.value
 	assert value_fn(&b) == 7
 }
 

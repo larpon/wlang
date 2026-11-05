@@ -14,12 +14,12 @@ fn test_unix_nanosecond() {
 }
 
 fn test_unix_epoch_and_before() {
-	e := time.unix_nanosecond(i64(0), 0)
+	e :: time.unix_nanosecond(i64(0), 0)
 	assert e.year == 1970
 	assert e.month == 1
 	assert e.day == 1
 	assert e.hour == 0
-	b := time.unix_nanosecond(i64(-1), 0)
+	b :: time.unix_nanosecond(i64(-1), 0)
 	assert b.year == 1969
 	assert b.month == 12
 	assert b.day == 31

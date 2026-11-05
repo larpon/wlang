@@ -7,7 +7,7 @@ fn f() !St {
 }
 
 fn main() {
-	s := f() or {
+	s :: f() or {
 		println(0)
 		St{v: 9}
 	}

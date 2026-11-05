@@ -60,7 +60,7 @@ pub struct Writer {
 
 fn take_writer(dst &io.Writer, opts Options) !&Writer {
 	alloc :: __pick_allocator(opts.allocator, context.@allocator)
-	hdr := &u8(alloc.alloc(u64(c_hdr_scratch)))
+	hdr :: &u8(alloc.alloc(u64(c_hdr_scratch)))
 	if hdr == nil {
 		return error('zip: cannot allocate the header buffer', code: c_err_io)
 	}

@@ -24,7 +24,7 @@ fn test_texture_sampling() {
 	ibuf := gfx_context.make_buffer(usage: .index, size: indices.len * 2, data: indices.data) or {
 		panic(err.msg())
 	}
-	shd := gfx_context.make_shader() or { panic(err.msg()) }
+	shd :: gfx_context.make_shader() or { panic(err.msg()) }
 	pip := gfx_context.make_pipeline(
 		shader: shd
 		layout: [gfx.pos2(), gfx.uv2()]

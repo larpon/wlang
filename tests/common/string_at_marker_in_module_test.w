@@ -9,7 +9,7 @@ fn test_string_at_marker_in_module() {
 	assert s == 'value 7'
 	assert arena.offset > u64(0)
 
-	t := strmarkermod.Table{}
+	t :: strmarkermod.Table{}
 	assert t.slot.len == 8
 
 	strmarkermod.fail(3) or {

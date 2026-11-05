@@ -184,7 +184,7 @@ pub fn (a &Ast) stmt_stmts(id StmtId, al mem.Allocator) []StmtId {
 	if id == c_nothing {
 		return ids
 	}
-	s := a.stmt(id)
+	s :: a.stmt(id)
 	match s.kind {
 		.error_stmt, .assert_stmt, .print_stmt, .expr_stmt, .decl, .break_stmt, .continue_stmt, .return_stmt, .struct_decl, .enum_decl, .alias_decl, .semicolon, .c_block, .import_stmt, .mark {}
 		.block {

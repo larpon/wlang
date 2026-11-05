@@ -7,7 +7,7 @@ fn test_spawn_array_wait() {
 	for i in 0..5 {
 		ts << spawn square(i)
 	}
-	rs := ts.wait()
+	rs :: ts.wait()
 	assert rs.len == 5
 	for i in 0..5 {
 		assert rs[i] == i * i

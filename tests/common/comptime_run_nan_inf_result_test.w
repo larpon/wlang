@@ -1,15 +1,15 @@
 fn nan_value() f64 {
-	zero := 0.0
+	zero :: 0.0
 	return zero / zero
 }
 
 fn inf_value() f64 {
-	zero := 0.0
+	zero :: 0.0
 	return 1.0 / zero
 }
 
 fn neg_inf_value() f32 {
-	zero := f32(0.0)
+	zero :: f32(0.0)
 	return f32(-1.0) / zero
 }
 

@@ -46,7 +46,7 @@ fn (c &Context) window_grow_scratch(scratch []u8, byte_count int) []u8 {
 // window_present_pixels returns the CPU side rgba8 pixels of window render target `img`, read back into
 // `scratch` from GPU memory of accelerated backends.
 fn (c &Context) window_present_pixels(img Image, scratch []u8) !&u8 {
-	slot := c.image_slot(img)!
+	slot :: c.image_slot(img)!
 	if slot.pixels != nil {
 		return slot.pixels
 	}

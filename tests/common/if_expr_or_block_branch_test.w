@@ -6,7 +6,7 @@ fn pick(i int) ?int {
 }
 
 fn choose(cond bool) int {
-	x := if cond {
+	x :: if cond {
 		1
 	} else {
 		pick(-1) or { return -7 }
@@ -15,7 +15,7 @@ fn choose(cond bool) int {
 }
 
 fn choose_ok(cond bool) int {
-	x := if cond {
+	x :: if cond {
 		pick(4) or { return -1 }
 	} else {
 		2

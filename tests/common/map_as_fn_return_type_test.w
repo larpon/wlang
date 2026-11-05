@@ -3,13 +3,13 @@ struct Box {
 }
 
 fn mp() #[string]int {
-	m := #{'k': 1}
+	m :: #{'k': 1}
 	return m
 }
 
 fn nested() #[string][]int {
-	a := [1, 2]
-	m := #{'k': a}
+	a :: [1, 2]
+	m :: #{'k': a}
 	return m
 }
 
@@ -17,7 +17,7 @@ fn opt(yes bool) ?#[string]int {
 	if !yes {
 		return none
 	}
-	m := #{'k': 7}
+	m :: #{'k': 7}
 	return m
 }
 
@@ -25,7 +25,7 @@ fn res(yes bool) !#[string]int {
 	if !yes {
 		return error('nope')
 	}
-	m := #{'k': 9}
+	m :: #{'k': 9}
 	return m
 }
 
@@ -47,7 +47,7 @@ fn test_map_as_fn_return_type() {
 		assert false
 	}
 
-	r := res(true) or {
+	r :: res(true) or {
 		assert false
 		return
 	}

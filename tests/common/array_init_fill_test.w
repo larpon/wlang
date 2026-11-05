@@ -39,7 +39,7 @@ fn test_array_init_fill() {
 	assert pts[4].x == 0
 	pts.free()
 
-	empty := []u8{len: 0, init: 9}
+	empty :: []u8{len: 0, init: 9}
 	assert empty.len == 0
 
 	part := []u8{cap: 64, len: 3, init: 5}

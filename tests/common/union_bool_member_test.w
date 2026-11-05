@@ -13,14 +13,14 @@ fn bool_val(x bool) Val {
 }
 
 fn test_union_bool_member() {
-	direct := Val{kind: 1, data: Data{b: true}}
+	direct :: Val{kind: 1, data: Data{b: true}}
 	assert direct.data.b == true
 
-	t := bool_val(true)
-	f := bool_val(false)
+	t :: bool_val(true)
+	f :: bool_val(false)
 	assert t.data.b == true
 	assert f.data.b == false
 
-	n := Val{kind: 2, data: Data{i: 42}}
+	n :: Val{kind: 2, data: Data{i: 42}}
 	assert n.data.i == 42
 }

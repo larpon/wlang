@@ -116,7 +116,7 @@ fn build_assets() string {
 		return ''
 	}
 	path :: cache_path(int(archive.len))
-	cached := os.read_bytes(path) or { []u8{} }
+	cached :: os.read_bytes(path) or { []u8{} }
 	if cached.len > 4 {
 		archive.free()
 		// TODO: miserable way to handover a buffer directly... Copying is ~6s of compile time with the VM on all builds :(
@@ -276,7 +276,7 @@ fn (a &Assets) load(ren &sdl.Renderer) bool {
 	a.sprites = r.read_bank(ren, a.screen_palette, a.sprite_hot)
 	a.icons = r.read_bank(ren, a.panel_palette, a.icon_hot)
 	n :: r.read_u32()
-	bank := []u8{len: n}
+	bank :: []u8{len: n}
 	mem.memcpy(bank.data, &void(r.read_pixels(n)), isize(n))
 	a.samples = bank
 	a.ready = true

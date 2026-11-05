@@ -25,7 +25,7 @@ pub fn make_infer(facts_reg &facts.Facts, types_reg &types.Types) Infer {
 // map_concrete resolves `t` (aliases + Deferred) and resolves untyped primitives to their default type.
 pub fn (c &Infer) map_concrete(tid types.TypeId, scope_id string) types.TypeId {
 	rt := c.facts.resolve_type(tid, scope_id, ptr: false, alias: true)
-	drec := c.ts.get(rt)
+	drec :: c.ts.get(rt)
 	if drec.kind == .deferred {
 		ft := c.facts.find_type(drec.data.type_name.ident, drec.data.type_name.scope_id)
 		if ft > 0 {
@@ -33,7 +33,7 @@ pub fn (c &Infer) map_concrete(tid types.TypeId, scope_id string) types.TypeId {
 			rt = c.ts.with_refs(found, c.ts.refs(found) + drec.refs)
 		}
 	}
-	rec := c.ts.get(rt)
+	rec :: c.ts.get(rt)
 	if rec.kind == .primitive {
 		// NOTE: `default_type` answers for the primitive itself, so a `&<untyped>` would
 		// come back without its `&` - the reference depth is restored here
@@ -58,7 +58,7 @@ pub fn (c &Infer) resolve_type(tid types.TypeId, from_scope string) types.TypeId
 	if tid <= 0 || !c.ts.has_deferred(tid) {
 		return tid
 	}
-	rec := c.ts.get(tid)
+	rec :: c.ts.get(tid)
 	match rec.kind {
 		.fixed_array {
 			return c.ts.with_refs(c.ts.add_fixed_array(c.resolve_type(rec.data.fa.value_type, from_scope), rec.data.fa.len, rec.data.fa.len_expr), rec.refs)
@@ -74,7 +74,7 @@ pub fn (c &Infer) resolve_type(tid types.TypeId, from_scope string) types.TypeId
 			}
 			obj := c.facts.object_at(r.si, r.oi)
 			if obj.kind == .type_obj {
-				rkind := c.ts.kind_of(obj.tid)
+				rkind :: c.ts.kind_of(obj.tid)
 				// NOTE: For types that can have fields and methods we use TRef (so they can be updated)
 				if rkind == .struct_type || rkind == .union_type || rkind == .enum_type || rkind == .alias_type {
 					return c.ts.add_tref(c.facts.scopes[r.si].name, rec.data.type_name.ident, rec.refs)
@@ -194,16 +194,16 @@ pub fn (c &Infer) infer_type_of_expr(code_ast &ast.Ast, scope_id string, expr as
 		return c.ts.add_map(key_type, value_type)
 	}
 	if expr.kind == .ident {
-		vt := c.facts.find_var(expr.data.ident.value, expr.data.ident.scope_id)
+		vt :: c.facts.find_var(expr.data.ident.value, expr.data.ident.scope_id)
 		if vt > 0 {
 			return vt
 		}
-		tt := c.facts.find_type(expr.data.ident.value, expr.data.ident.scope_id)
+		tt :: c.facts.find_type(expr.data.ident.value, expr.data.ident.scope_id)
 		if tt > 0 {
 			return tt
 		}
 		// a bare fn name is a fn value of the declaration's signature type
-		ft := c.facts.find_fn_tid(expr.data.ident.value, expr.data.ident.scope_id)
+		ft :: c.facts.find_fn_tid(expr.data.ident.value, expr.data.ident.scope_id)
 		if ft > 0 {
 			return ft
 		}
@@ -227,7 +227,7 @@ pub fn (c &Infer) infer_type_of_expr(code_ast &ast.Ast, scope_id string, expr as
 		return c.combine_arithmetic(lt, rt)
 	}
 	if expr.kind == .prefix {
-		k := expr.data.prefix.operator.kind
+		k :: expr.data.prefix.operator.kind
 		if k == .dash || k == .plus || k == .bit_not {
 			return c.infer_type_from_expr(code_ast, scope_id, expr.data.prefix.right)!
 		}
@@ -262,7 +262,7 @@ pub fn (c &Infer) infer_type_of_expr(code_ast &ast.Ast, scope_id string, expr as
 		return c.infer_index(code_ast, scope_id, expr)!
 	}
 	if expr.kind == .context_expr {
-		ctx := c.facts.find_type(w.c_builtin_context_ident, w.c_global_ident)
+		ctx :: c.facts.find_type(w.c_builtin_context_ident, w.c_global_ident)
 		if ctx > 0 {
 			return ctx
 		}
@@ -294,7 +294,7 @@ pub fn (c &Infer) infer_type_of_expr(code_ast &ast.Ast, scope_id string, expr as
 		// ... however:
 		if expr.data.ct.ct_ident == .if {
 			// ... before comptime evaluation an `$if` expression only has a type - if all branches are of the same type ...
-			inner := code_ast.expr(expr.data.ct.left)
+			inner :: code_ast.expr(expr.data.ct.left)
 			if inner.kind == .if_expr {
 				branches := []ast.StmtId{cap: inner.data.if.elseif.len + 2, @allocator: c.ts.allocator}
 				branches << inner.data.if.body
@@ -392,7 +392,7 @@ fn (c &Infer) infer_addr_of(code_ast &ast.Ast, scope_id string, right_id ast.Exp
 				}
 			})
 		}
-		found := c.facts.find_type(right.data.struct_ini.value, init_scope)
+		found :: c.facts.find_type(right.data.struct_ini.value, init_scope)
 		if found > 0 {
 			return c.ts.add_tref(init_scope, right.data.struct_ini.value, 1)
 		}
@@ -410,7 +410,7 @@ pub struct ResolvedEnumAccess {
 
 // resolve_enum_member_access returns the enum type referenced by `expr` or `none` if the type is not an enum.
 pub fn (c &Infer) resolve_enum_member_access(code_ast &ast.Ast, expr ast.Expr, scope_id string) ?ResolvedEnumAccess {
-	left := code_ast.expr(expr.data.ident.left)
+	left :: code_ast.expr(expr.data.ident.left)
 	if left.kind == .ident {
 		r := c.facts.find_object(left.data.ident.value, scope_id)
 		if !r.found() {
@@ -432,11 +432,11 @@ pub fn (c &Infer) resolve_enum_member_access(code_ast &ast.Ast, expr ast.Expr, s
 		}
 	}
 	if left.kind == .member {
-		inner_left := code_ast.expr(left.data.ident.left)
+		inner_left :: code_ast.expr(left.data.ident.left)
 		if inner_left.kind != .ident {
 			return none
 		}
-		module_ast := c.facts.module_ast_of(inner_left.data.ident.value, inner_left.data.ident.scope_id) or {
+		module_ast :: c.facts.module_ast_of(inner_left.data.ident.value, inner_left.data.ident.scope_id) or {
 			return none
 		}
 		mod_scope := module_ast.scope_id
@@ -444,11 +444,11 @@ pub fn (c &Infer) resolve_enum_member_access(code_ast &ast.Ast, expr ast.Expr, s
 		if !r.found() {
 			return none
 		}
-		obj := c.facts.object_at(r.si, r.oi)
+		obj :: c.facts.object_at(r.si, r.oi)
 		if obj.kind != .type_obj || obj.tid <= 0 {
 			return none
 		}
-		type_scope := c.facts.scopes[r.si].name
+		type_scope :: c.facts.scopes[r.si].name
 		unwrapped := c.facts.resolve_type(obj.tid, mod_scope, ptr: false, alias: true)
 		if c.ts.kind_of(unwrapped) != .enum_type {
 			return none
@@ -502,14 +502,14 @@ fn (c &Infer) infer_member(code_ast &ast.Ast, scope_id string, expr ast.Expr) !t
 	}
 	// `T.method` method value
 	if left.kind == .ident {
-		ft := c.type_method_fn_type(left, ident, scope_id)
+		ft :: c.type_method_fn_type(left, ident, scope_id)
 		if ft > 0 {
 			return ft
 		}
 	}
 	left_type := c.infer_type_from_expr(code_ast, scope_id, expr.data.ident.left)!
 	resolved := c.facts.resolve_type(left_type, scope_id, alias: true)
-	rec := c.ts.get(resolved)
+	rec :: c.ts.get(resolved)
 	if rec.kind == .struct_type || rec.kind == .union_type {
 		for _, fld in rec.data.st.fields {
 			if fld.ident == ident {
@@ -541,7 +541,7 @@ fn (c &Infer) builtin_field_type(type_ident string, ident string) ?types.TypeId 
 	if btid <= 0 {
 		return none
 	}
-	rec := c.ts.get(btid)
+	rec :: c.ts.get(btid)
 	if rec.kind != .struct_type {
 		return none
 	}
@@ -579,7 +579,7 @@ fn (c &Infer) container_method_return_type(ident string, recv types.TypeId) ?typ
 // - `[]untyped int` -> `[]int`
 // - `#[untyped int]untyped int` -> `#[int]int`
 pub fn (c &Infer) concrete_container_ident(resolved types.TypeId, scope_id string) string {
-	rec := c.ts.get(resolved)
+	rec :: c.ts.get(resolved)
 	if rec.kind == .map_type {
 		return c.ts.ident(c.ts.add_map(c.map_concrete(rec.data.mp.key_type, scope_id), c.map_concrete(rec.data.mp.value_type, scope_id)))
 	}
@@ -592,11 +592,11 @@ pub fn (c &Infer) concrete_container_ident(resolved types.TypeId, scope_id strin
 // array_method_scope_id returns the scope id of user/generated method `method` of array `resolved` (`[]T`/`[N]T`), '' otherwise.
 pub fn (c &Infer) array_method_scope_id(resolved types.TypeId, scope_id string, method string) string {
 	arr_ident := c.concrete_container_ident(resolved, scope_id)
-	rec := c.ts.get(resolved)
+	rec :: c.ts.get(resolved)
 	elem_scope_id := ''
 	if rec.kind == .array || rec.kind == .fixed_array {
 		value_type := if rec.kind == .array { rec.data.wrap.value_type } else { rec.data.fa.value_type }
-		elem := c.ts.get(c.map_concrete(value_type, scope_id))
+		elem :: c.ts.get(c.map_concrete(value_type, scope_id))
 		if elem.kind == .struct_type || elem.kind == .union_type {
 			elem_scope_id = elem.data.st.scope_id
 		} else if elem.kind == .enum_type {
@@ -615,7 +615,7 @@ pub fn (c &Infer) array_method_scope_id(resolved types.TypeId, scope_id string, 
 // user_container_method_return_tid returns the return TypeId of a user declared method on an
 // array/map receiver type (`fn (a []int) sum() int`), or none.
 fn (c &Infer) user_container_method_return_tid(recv types.TypeId, method string, scope_id string) ?types.TypeId {
-	rec := c.ts.get(recv)
+	rec :: c.ts.get(recv)
 	ident := c.concrete_container_ident(recv, scope_id)
 	mid := if rec.kind == .map_type {
 		c.facts.scope_id_of_user_map_method(scope_id, ident, method)
@@ -649,7 +649,7 @@ fn (c &Infer) infer_call(code_ast &ast.Ast, scope_id string, expr ast.Expr) !typ
 		if ft > 0 {
 			return c.fn_return_tid(ft, scope_id)
 		}
-		tt := c.facts.find_type(callee.data.ident.value, callee.data.ident.scope_id)
+		tt :: c.facts.find_type(callee.data.ident.value, callee.data.ident.scope_id)
 		if tt > 0 {
 			// `<Type>(<expr>)` cast
 			return tt
@@ -681,7 +681,7 @@ fn (c &Infer) infer_call(code_ast &ast.Ast, scope_id string, expr ast.Expr) !typ
 
 // infer_member_call infers a `<left>.<method>(...)` call's result.
 fn (c &Infer) infer_member_call(code_ast &ast.Ast, scope_id string, callee ast.Expr) !types.TypeId {
-	left := code_ast.expr(callee.data.ident.left)
+	left :: code_ast.expr(callee.data.ident.left)
 	if left.kind == .ident {
 		if module_ast := c.facts.module_ast_of(left.data.ident.value, scope_id) {
 			// `<mod>.<fn>()` / `<mod>.<Type>(x)`
@@ -690,7 +690,7 @@ fn (c &Infer) infer_member_call(code_ast &ast.Ast, scope_id string, callee ast.E
 			if ft > 0 {
 				return c.fn_return_tid(ft, mod_scope)
 			}
-			tt := c.facts.find_type(callee.data.ident.value, mod_scope)
+			tt :: c.facts.find_type(callee.data.ident.value, mod_scope)
 			if tt > 0 {
 				return tt
 			}
@@ -706,7 +706,7 @@ fn (c &Infer) infer_member_call(code_ast &ast.Ast, scope_id string, callee ast.E
 	// host checks `container_method_return_type` before the receiver scope; an alias receiver
 	// stays an alias here, so its own methods still win below)
 	alias_kept := c.facts.resolve_type(recv_type, scope_id)
-	akind := c.ts.kind_of(alias_kept)
+	akind :: c.ts.kind_of(alias_kept)
 	if akind == .array || akind == .fixed_array || akind == .map_type {
 		if t := c.user_container_method_return_tid(alias_kept, callee.data.ident.value, scope_id) {
 			return t
@@ -763,7 +763,7 @@ fn (c &Infer) infer_member_call(code_ast &ast.Ast, scope_id string, callee ast.E
 // fn_return_tid returns the unwrapped return TypeId of `fn_tid` (an option/result unwraps),
 // or the unknown type for a void fn.
 fn (c &Infer) fn_return_tid(fn_tid types.TypeId, scope_id string) types.TypeId {
-	rec := c.ts.get(fn_tid)
+	rec :: c.ts.get(fn_tid)
 	if rec.kind != .fn_type {
 		return c.ts.tid_unknown()
 	}
@@ -779,7 +779,7 @@ fn (c &Infer) fn_return_tid(fn_tid types.TypeId, scope_id string) types.TypeId {
 fn (c &Infer) infer_index(code_ast &ast.Ast, scope_id string, expr ast.Expr) !types.TypeId {
 	left_type := c.infer_type_from_expr(code_ast, scope_id, expr.data.index.left)!
 	resolved := c.facts.resolve_type(left_type, scope_id, ptr: false, alias: true)
-	rec := c.ts.get(resolved)
+	rec :: c.ts.get(resolved)
 	if rec.kind == .array {
 		return rec.data.wrap.value_type
 	}
@@ -822,17 +822,17 @@ pub fn (c &Infer) infer_branch_result_type(code_ast &ast.Ast, scope_id string, b
 	if branch_id == ast.c_nothing {
 		return none
 	}
-	block := code_ast.stmt(branch_id)
+	block :: code_ast.stmt(branch_id)
 	if block.kind != .block || block.data.block.body.len == 0 {
 		return none
 	}
-	last := code_ast.stmt(block.data.block.body[block.data.block.body.len - 1])
+	last :: code_ast.stmt(block.data.block.body[block.data.block.body.len - 1])
 	if last.kind == .expr_stmt {
 		t := c.infer_type_from_expr(code_ast, scope_id, last.data.es.expr) or { return none }
 		return t
 	}
 	if last.kind == .decl {
-		value := code_ast.expr(last.data.decl.value)
+		value :: code_ast.expr(last.data.decl.value)
 		if value.kind == .fn_expr {
 			t := c.infer_type_from_expr(code_ast, scope_id, last.data.decl.value) or { return none }
 			return t
@@ -842,11 +842,11 @@ pub fn (c &Infer) infer_branch_result_type(code_ast &ast.Ast, scope_id string, b
 		if last.data.ct.ct_ident != .if {
 			return none
 		}
-		inner_stmt := code_ast.stmt(last.data.ct.stmt_body)
+		inner_stmt :: code_ast.stmt(last.data.ct.stmt_body)
 		if inner_stmt.kind != .expr_stmt {
 			panic('(${@code.file}:${@code.line}) malformed comptime `$if`')
 		}
-		inner_expr := code_ast.expr(inner_stmt.data.es.expr)
+		inner_expr :: code_ast.expr(inner_stmt.data.es.expr)
 		if inner_expr.kind != .if_expr {
 			panic('(${@code.file}:${@code.line}) malformed comptime `$if` inner')
 		}
@@ -892,7 +892,7 @@ pub fn (c &Infer) resolve_method_fn_type(code_ast &ast.Ast, scope_id string, cal
 	}
 	ref_resolved := c.facts.resolve_type(receiver_type, scope_id, ptr: false)
 	if c.ts.is_ref(ref_resolved) {
-		base := c.ts.get(c.ts.with_refs(ref_resolved, 0))
+		base :: c.ts.get(c.ts.with_refs(ref_resolved, 0))
 		if base.kind == .primitive || base.kind == .void_type {
 			msid := c.facts.scope_id_of(ref_resolved, scope_id)
 			if msid != '' {
@@ -905,7 +905,7 @@ pub fn (c &Infer) resolve_method_fn_type(code_ast &ast.Ast, scope_id string, cal
 		}
 	}
 	resolved := c.resolve_type(c.ts.default_type(receiver_type), scope_id)
-	rec := c.ts.get(c.ts.with_refs(resolved, 0))
+	rec :: c.ts.get(c.ts.with_refs(resolved, 0))
 	if rec.kind == .array || rec.kind == .fixed_array {
 		mid := c.array_method_scope_id(c.ts.with_refs(resolved, 0), scope_id, callee.data.ident.value)
 		if mid != '' {
@@ -936,7 +936,7 @@ pub fn (c &Infer) resolve_method_fn_type(code_ast &ast.Ast, scope_id string, cal
 	}
 	// method declared *outside* the scope of its receiver type...
 	full := c.facts.resolve_type(resolved, scope_id)
-	fkind := c.ts.kind_of(full)
+	fkind :: c.ts.kind_of(full)
 	if fkind == .struct_type || fkind == .union_type || fkind == .enum_type {
 		outside := c.facts.scope_id_of_outside_method(scope_id, c.ts.bare_ident(full), callee.data.ident.value)
 		if outside != '' {
@@ -962,7 +962,7 @@ pub fn (c &Infer) resolve_method_fn_type(code_ast &ast.Ast, scope_id string, cal
 	if prec.kind == .primitive
 		&& (prec.data.prim.prim.is_integer() || prec.data.prim.prim == .untyped_int || prec.data.prim.prim == .untyped_rune) {
 		for _, owner in [2]string{'global.u8', 'global.int'} {
-			ft := c.method_fn_tid(callee.data.ident.value, owner)
+			ft :: c.method_fn_tid(callee.data.ident.value, owner)
 			if ft > 0 {
 				return ft
 			}
@@ -994,7 +994,7 @@ fn (c &Infer) type_method_fn_type(left ast.Expr, method string, scope_id string)
 	if !r.found() {
 		return -1
 	}
-	obj := c.facts.object_at(r.si, r.oi)
+	obj :: c.facts.object_at(r.si, r.oi)
 	if obj.kind != .fn_obj || obj.tid <= 0 {
 		return -1
 	}
@@ -1006,7 +1006,7 @@ fn (c &Infer) method_fn_tid(ident string, scope_id string) types.TypeId {
 	if !r.found() {
 		return -1
 	}
-	obj := c.facts.object_at(r.si, r.oi)
+	obj :: c.facts.object_at(r.si, r.oi)
 	if obj.kind != .fn_obj || obj.tid <= 0 {
 		return -1
 	}

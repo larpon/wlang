@@ -20,7 +20,7 @@ fn via_alias(c &ResolverConfig, key string) !string {
 	if c.resolver == nil {
 		return error('no resolver')
 	}
-	found := c.resolver(key) or { return error('failed: ${err.msg()}') }
+	found :: c.resolver(key) or { return error('failed: ${err.msg()}') }
 	return found
 }
 

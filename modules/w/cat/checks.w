@@ -19,7 +19,7 @@ struct FileImport {
 // check_unused_imports checks that all files reference the aliases of their `$import`s.
 fn (c &Cat) check_unused_imports() {
 	for _, file_import in c.file_imports {
-		input := c.facts.get_input(file_import.pos.input_id) or { continue }
+		input :: c.facts.get_input(file_import.pos.input_id) or { continue }
 		if input.type != .file || file_import.is_referenced {
 			continue
 		}
@@ -46,12 +46,12 @@ fn (c &Cat) check_foreign_flags(live #[string]bool) {
 		if decl_expr.kind != .fn_expr {
 			continue
 		}
-		fn_data := sym.unit.code_ast.fn_data(decl_expr)
-		lib := fn_data.foreign_lib
+		fn_data :: sym.unit.code_ast.fn_data(decl_expr)
+		lib :: fn_data.foreign_lib
 		if lib == '' || lib in with_block || lib in reported {
 			continue
 		}
-		lib_unit := if lib in sym.unit.ffi_libs { sym.unit } else { c.builtin }
+		lib_unit :: if lib in sym.unit.ffi_libs { sym.unit } else { c.builtin }
 		if lib !in lib_unit.ffi_libs {
 			continue
 		}
@@ -82,7 +82,7 @@ fn (c &Cat) check_top_level_decls() {
 			c.trace_time('checks', sw.elapsed().nanoseconds())
 		}
 	}
-	saved_ctx := c.fn_ctx
+	saved_ctx :: c.fn_ctx
 	defer {
 		c.fn_ctx = saved_ctx
 	}
@@ -121,7 +121,7 @@ fn (c &Cat) check_top_level_decls() {
 					}
 				}
 				.alias_decl {
-					alias_data := st.data.alias_decl
+					alias_data :: st.data.alias_decl
 					c.check_pascal_case('alias', alias_data.ident, st.pos.with_len(5))
 					rec := c.ts.get(alias_data.target_tid)
 					if rec.refs == 0 && rec.kind == .alias_type {
@@ -172,8 +172,8 @@ fn (c &Cat) check_poly_enum_defaults(unit &Unit, struct_data &ast.StructDeclData
 			|| c.type_ref_count(field.tid) > 0 {
 			continue
 		}
-		enum_data := c.ts.get(c.type_of_unaliased(field.tid)).data.en
-		enum_unit := c.unit_of_scope(enum_data.scope_id)
+		enum_data :: c.ts.get(c.type_of_unaliased(field.tid)).data.en
+		enum_unit :: c.unit_of_scope(enum_data.scope_id)
 		if enum_data.ident !in enum_unit.syms {
 			continue
 		}
@@ -196,7 +196,7 @@ fn (c &Cat) is_foreign_unsized(tid types.TypeId) bool {
 
 // foreign_size_error adds an error for `usage` of `@[foreign]` type `tid`, which needs its C size.
 fn (c &Cat) foreign_size_error(usage string, tid types.TypeId, pos w.Pos) {
-	type_name := c.type_source_name(tid)
+	type_name :: c.type_source_name(tid)
 	c.error_details('${usage} needs the C size of `${type_name}`. `@[foreign]` has no `size` defined'@error, pos, 'declare with `@[foreign: <lib>; size: <bytes>]`, or use a reference `&${type_name}` instead'@(c.allocator))
 }
 
@@ -214,14 +214,14 @@ fn (c &Cat) check_pascal_case(kind string, ident string, pos w.Pos) {
 	if ident.len == 0 || (ident[0] >= `A` && ident[0] <= `Z`) {
 		return
 	}
-	fixed := ident.capitalize(c.allocator)
+	fixed :: ident.capitalize(c.allocator)
 	c.error('${kind} `${ident}` must use PascalCase (e.g. `${fixed}`)'@error, pos)
 }
 
 // check_foreign_layout checks `@[size]` and `@[align]` attributes of struct or union `struct_data`.
 fn (c &Cat) check_foreign_layout(unit &Unit, struct_data &ast.StructDeclData, is_foreign bool, pos w.Pos) {
 	a := unit.code_ast
-	size_attr := struct_data.attributes.get(w.c_attr_size) or {
+	size_attr :: struct_data.attributes.get(w.c_attr_size) or {
 		if struct_data.attributes.has(w.c_attr_align) {
 			c.error('`@[align]` needs `@[size]`, a C size can not be derived from alignment alone'@error, pos)
 		}
@@ -231,13 +231,13 @@ fn (c &Cat) check_foreign_layout(unit &Unit, struct_data &ast.StructDeclData, is
 		c.error('`@[size]` is only valid on a `@[foreign]` struct or union'@error, pos)
 		return
 	}
-	size := c.attr_int(a, size_attr.value)
+	size :: c.attr_int(a, size_attr.value)
 	if size <= 0 {
 		c.error('`@[size]` takes a positive integer byte count, e.g. `@[size: 24]`'@error, pos)
 		return
 	}
 	if align_attr := struct_data.attributes.get(w.c_attr_align) {
-		align := c.attr_int(a, align_attr.value)
+		align :: c.attr_int(a, align_attr.value)
 		if align <= 0 || align & (align - 1) != 0 {
 			c.error('`@[align: ${c.expr_source_snippet_in(a, align_attr.value)}]` is not a power of two'@error, pos)
 			return
@@ -250,9 +250,9 @@ fn (c &Cat) check_foreign_layout(unit &Unit, struct_data &ast.StructDeclData, is
 	if struct_data.ident !in unit.syms {
 		return
 	}
-	sym := unit.syms[struct_data.ident]
+	sym :: unit.syms[struct_data.ident]
 	if sym.tid > 0 {
-		need := c.type_fields_size(sym.tid)
+		need :: c.type_fields_size(sym.tid)
 		if need > size {
 			c.error('the declared fields of `${struct_data.ident}` need ${need} bytes, more than the `@[size: ${size}]` of the C struct'@error, pos)
 		}
@@ -272,15 +272,15 @@ fn (c &Cat) type_fields_size(tid types.TypeId) int {
 	if rec.kind == .union_type {
 		max_size := 0
 		for _, field in fields {
-			size := c.type_layout_size(field.tid)
+			size :: c.type_layout_size(field.tid)
 			if size > max_size {
 				max_size = size
 			}
 		}
 		return max_size
 	}
-	offsets := c.layout.field_offsets(c.ts, fields, c.allocator)
-	last := fields.len - 1
+	offsets :: c.layout.field_offsets(c.ts, fields, c.allocator)
+	last :: fields.len - 1
 	return offsets[last] + c.type_layout_size(fields[last].tid)
 }
 
@@ -298,7 +298,7 @@ fn (c &Cat) attr_int(a &ast.Ast, value ast.ExprId) int {
 
 // expr_source_snippet_in returns the literal value of `id` in tree `a`, or `''` if it is no literal.
 fn (c &Cat) expr_source_snippet_in(a &ast.Ast, id ast.ExprId) string {
-	e := a.expr(id)
+	e :: a.expr(id)
 	if e.kind == .basic_lit {
 		return e.data.lit.value
 	}
@@ -310,7 +310,7 @@ fn (c &Cat) check_recursive_struct(unit &Unit, ident string, pos w.Pos) {
 	if ident !in unit.syms {
 		return
 	}
-	sym := unit.syms[ident]
+	sym :: unit.syms[ident]
 	if sym.tid == 0 || sym.tid in c.recursive_structs {
 		return
 	}
@@ -376,10 +376,10 @@ fn (c &Cat) check_param_not_ref_to_array_or_map(param ast.FnParam, is_receiver b
 	if unaliased_kind != .array && unaliased_kind != .map_type {
 		return
 	}
-	container := if unaliased_kind == .array { 'Arrays' } else { 'Maps' }
-	role := if is_receiver { 'receiver' } else { 'parameter' }
+	container :: if unaliased_kind == .array { 'Arrays' } else { 'Maps' }
+	role :: if is_receiver { 'receiver' } else { 'parameter' }
 	if c.ts.kind_of(c.ts.with_refs(param.tid, 0)) == .alias_type {
-		alias_name := c.type_source_name(c.ts.with_refs(param.tid, 0))
+		alias_name :: c.type_source_name(c.ts.with_refs(param.tid, 0))
 		c.error_details('${role} `${param.ident}` cannot be `${c.type_source_name(param.tid)}`. ${container} are always passed by reference'@error, param.pos, 'use `${param.ident} ${alias_name}` instead'@(c.allocator))
 	} else if unaliased_kind == .array {
 		c.error('${role} `${param.ident}` cannot be `&[]Type`. Arrays are always passed by reference, use `[]Type` instead'@error, param.pos)
@@ -443,16 +443,16 @@ fn (c &Cat) check_fn_signature(unit &Unit, st ast.Stmt, fn_data &ast.FnExprData)
 	if !fn_data.is_method || fn_data.params.len == 0 || fn_data.poly_params.len > 0 || c.has_poly_params(fn_data) {
 		return
 	}
-	recv := fn_data.params[0]
+	recv :: fn_data.params[0]
 	recv_tid := recv.tid
 	recv_rec := c.ts.get(recv_tid)
 	base := c.ts.with_refs(recv_tid, 0)
-	base_rec := c.ts.get(base)
+	base_rec :: c.ts.get(base)
 	if base_rec.kind == .primitive {
 		c.error_details('methods on primitive type `${c.type_source_name(base)}` are only allowed in the `builtin` module'@error, st.pos.with_len(2), 'A method on an `alias` is an alternative. For example: `alias MyInt = int; fn (n MyInt) x2() { ... }`')
 		return
 	}
-	is_shadow := fn_data.attributes.has(w.c_attr_shadow)
+	is_shadow :: fn_data.attributes.has(w.c_attr_shadow)
 	if base_rec.kind == .alias_type {
 		target := base_rec.data.al.value_type
 		if c.has_declared_method(target, fn_data.value) {
@@ -477,7 +477,7 @@ fn (c &Cat) check_fn_signature(unit &Unit, st ast.Stmt, fn_data &ast.FnExprData)
 		c.error_details('a method on `enum ${base_rec.data.en.ident}` can only be receiver by value'@error, recv.pos, 'use `${recv.ident} ${base_rec.data.en.ident}` instead of `${recv.ident} &${base_rec.data.en.ident}`'@(c.allocator))
 	}
 	if is_operator_ident(fn_data.value) {
-		type_name := c.type_source_name(base)
+		type_name :: c.type_source_name(base)
 		if fn_data.params.len != 2 || fn_data.return_tid == 0 || !c.is_bool(fn_data.return_tid) {
 			c.error('operator method `${fn_data.value}` must be declared as `fn (a &${type_name}) ${fn_data.value} (b &${type_name}) bool`'@error, st.pos.with_len(2))
 		}
@@ -504,7 +504,7 @@ fn (c &Cat) check_fn_signature(unit &Unit, st ast.Stmt, fn_data &ast.FnExprData)
 			}
 		}
 		if c.facts.intern('global.${builtin}.${fn_data.value}'@(c.facts.allocator)) in c.methods {
-			use := match fn_data.value {
+			use :: match fn_data.value {
 				'__push' { ' is used internally for the `arr << val` operator' }
 				'pop' { ' is used for resolving return types for the array element type' }
 				'__set' { ' is used internally for `arr[i] = val`' }
@@ -527,7 +527,7 @@ fn (c &Cat) type_struct_decl(tid types.TypeId) ?StructDecl {
 	if rec.kind != .struct_type && rec.kind != .union_type {
 		return none
 	}
-	unit := c.unit_of_scope(rec.data.st.scope_id)
+	unit :: c.unit_of_scope(rec.data.st.scope_id)
 	if rec.data.st.ident !in unit.syms {
 		return none
 	}
@@ -549,7 +549,7 @@ fn (c &Cat) has_struct_attr(tid types.TypeId, ident string) bool {
 	if rec.kind != .struct_type && rec.kind != .union_type {
 		return false
 	}
-	unit := c.unit_of_scope(rec.data.st.scope_id)
+	unit :: c.unit_of_scope(rec.data.st.scope_id)
 	if rec.data.st.ident !in unit.syms {
 		return false
 	}
@@ -566,8 +566,8 @@ fn (c &Cat) type_private_name(unit &Unit, tid types.TypeId) ?string {
 	if tid <= 0 {
 		return none
 	}
-	rec := c.ts.get(c.ts.with_refs(tid, 0))
-	ident := match rec.kind {
+	rec :: c.ts.get(c.ts.with_refs(tid, 0))
+	ident :: match rec.kind {
 		.struct_type, .union_type { rec.data.st.ident }
 		.enum_type { rec.data.en.ident }
 		else { '' }
@@ -575,7 +575,7 @@ fn (c &Cat) type_private_name(unit &Unit, tid types.TypeId) ?string {
 	if ident == '' || ident !in unit.syms {
 		return none
 	}
-	sym := unit.syms[ident]
+	sym :: unit.syms[ident]
 	if sym.kind != .type_decl || sym.is_pub || sym.tid != c.ts.with_refs(tid, 0) {
 		return none
 	}
@@ -629,7 +629,7 @@ fn (c &Cat) check_pub_aliases(unit &Unit, start int) {
 		if st.kind != .alias_decl {
 			continue
 		}
-		alias_data := st.data.alias_decl
+		alias_data :: st.data.alias_decl
 		if !alias_data.is_pub {
 			continue
 		}
@@ -638,7 +638,7 @@ fn (c &Cat) check_pub_aliases(unit &Unit, start int) {
 			continue
 		}
 		if alias_data.target_tid in exposed {
-			prev := exposed[alias_data.target_tid]
+			prev :: exposed[alias_data.target_tid]
 			c.error_details('`${rec.data.st.ident}` is already exposed by `alias ${prev}`'@error, st.pos.with_len(5), 'module is only allowed to expose type `pub alias` once. Use `${prev}`'@(c.allocator))
 			continue
 		}
@@ -665,9 +665,9 @@ fn snake_case(ident string, allocator mem.Allocator) string {
 
 // check_int_fits checks that integer literal `value`, negated if `negative`, fits `prim`.
 fn (c &Cat) check_int_fits(value string, negative bool, prim types.Prim, pos w.Pos) {
-	literal := w.parse_integer_literal(value, c.allocator) or { return }
+	literal :: w.parse_integer_literal(value, c.allocator) or { return }
 	if !prim.integer_fits(if negative { -literal.signed } else { literal.signed }, literal.magnitude, negative != literal.negative) {
-		lit := if negative { '-${value}'@(c.allocator) } else { value }
+		lit :: if negative { '-${value}'@(c.allocator) } else { value }
 		if c.overflow_pos.line > 0 {
 			c.error('constant `${lit}` overflows `${prim.name()}`'@error, c.overflow_pos)
 		} else if c.array_literal_depth > 0 {
@@ -712,11 +712,11 @@ fn (c &Cat) check_compare(e ast.Expr, left_tid types.TypeId, right_tid types.Typ
 
 // compare_error adds an error for operand types `left_tid` and `right_tid` of comparison `e` that differ.
 fn (c &Cat) compare_error(left_tid types.TypeId, right_tid types.TypeId, e ast.Expr) {
-	left_name := c.type_source_name(left_tid)
-	right_name := c.type_source_name(right_tid)
+	left_name :: c.type_source_name(left_tid)
+	right_name :: c.type_source_name(right_tid)
 	if left_name == right_name && c.has_same_fields(left_tid, right_tid) {
-		left_full_name := c.ts.fqi(c.ts.with_refs(left_tid, 0)) or { left_name }
-		right_full_name := c.ts.fqi(c.ts.with_refs(right_tid, 0)) or { right_name }
+		left_full_name :: c.ts.fqi(c.ts.with_refs(left_tid, 0)) or { left_name }
+		right_full_name :: c.ts.fqi(c.ts.with_refs(right_tid, 0)) or { right_name }
 		c.error('cannot bind type parameter `\$T` of "eq": argument 2 is `${right_full_name}` but another argument is already using `\$T` as `${left_full_name}`'@error, e.pos)
 		return
 	}
@@ -731,7 +731,7 @@ fn (c &Cat) compare_error(left_tid types.TypeId, right_tid types.TypeId, e ast.E
 // check_assign_target checks that `id` can be assigned to and is not a constant.
 fn (c &Cat) check_assign_target(id ast.ExprId, pos w.Pos) {
 	a := c.fn_ctx.unit.code_ast
-	e := a.expr(id)
+	e :: a.expr(id)
 	match e.kind {
 		.ident {
 			local_index := c.find_local(e.data.ident.value)
@@ -751,10 +751,10 @@ fn (c &Cat) check_assign_target(id ast.ExprId, pos w.Pos) {
 			c.check_modify(id, pos)
 		}
 		.prefix {
-			prefix_data := e.data.prefix
+			prefix_data :: e.data.prefix
 			right_expr := a.expr(prefix_data.right)
 			if prefix_data.operator.kind == .star && right_expr.kind == .ident {
-				local_index := c.find_local(right_expr.data.ident.value)
+				local_index :: c.find_local(right_expr.data.ident.value)
 				if local_index >= 0 && c.fn_ctx.locals[local_index].is_const {
 					c.error('cannot write through `*${right_expr.data.ident.value}`: `${right_expr.data.ident.value}` is a constant pointer (declared with `::`)'@error, pos)
 				}
@@ -775,7 +775,7 @@ fn (c &Cat) check_modify(id ast.ExprId, pos w.Pos) {
 	a := c.fn_ctx.unit.code_ast
 	e := a.expr(id)
 	if e.kind == .member && e.data.ident.value == 'attributes' {
-		left_expr := a.expr(e.data.ident.left)
+		left_expr :: a.expr(e.data.ident.left)
 		if left_expr.kind == .ident && c.comptime_for_items.len > 0 {
 			if _ := c.comptime_for_item(left_expr.data.ident.value) {
 				c.error('cannot modify `attributes` in `\$for`, it is read-only'@error, pos)
@@ -784,16 +784,16 @@ fn (c &Cat) check_modify(id ast.ExprId, pos w.Pos) {
 		}
 	}
 	if e.kind == .index {
-		base_expr := a.expr(e.data.index.left)
+		base_expr :: a.expr(e.data.index.left)
 		if base_expr.kind == .ident {
-			local_index := c.find_local(base_expr.data.ident.value)
+			local_index :: c.find_local(base_expr.data.ident.value)
 			if local_index >= 0 && c.fn_ctx.locals[local_index].is_variadic {
 				c.error('cannot assign to an element of variadic parameter `${base_expr.data.ident.value}`, variadics are immutable'@error, pos)
 				return
 			}
 		}
 	}
-	name := c.const_ident_of(id)
+	name :: c.const_ident_of(id)
 	if name != '' {
 		c.error('cannot modify constant `${name}` (declared with `::`)'@error, pos)
 	}
@@ -802,7 +802,7 @@ fn (c &Cat) check_modify(id ast.ExprId, pos w.Pos) {
 // check_exhaustive checks that `match` `id` without `else` has arms for all variants of enum `enum_tid`.
 fn (c &Cat) check_exhaustive(id ast.ExprId, enum_tid types.TypeId) {
 	a := c.fn_ctx.unit.code_ast
-	if_data := a.expr(id).data.if
+	if_data :: a.expr(id).data.if
 	matched := #[string]bool{@allocator: c.allocator}
 	c.collect_arms(if_data.cond, matched)
 	for _, else_if in if_data.elseif {
@@ -827,8 +827,8 @@ fn (c &Cat) check_fixed_index(idx ast.ExprId, array_tid types.TypeId) {
 	if e.kind != .basic_lit || e.data.lit.lit_kind != .integer {
 		return
 	}
-	array_len := c.ts.get(array_tid).data.fa.len
-	index := e.data.lit.value.i64()
+	array_len :: c.ts.get(array_tid).data.fa.len
+	index :: e.data.lit.value.i64()
 	if index < 0 || index >= array_len {
 		c.error('fixed-size array index ${index} out of bounds for `${c.type_source_name(array_tid)}`'@error, e.pos)
 	}
@@ -837,12 +837,12 @@ fn (c &Cat) check_fixed_index(idx ast.ExprId, array_tid types.TypeId) {
 // check_unnecessary_cast checks that array element `id` is no `T(<literal>)` cast to its element type `T`.
 fn (c &Cat) check_unnecessary_cast(id ast.ExprId, elem_tid types.TypeId) {
 	a := c.fn_ctx.unit.code_ast
-	e := a.expr(id)
+	e :: a.expr(id)
 	if e.kind != .cast_expr || e.data.group.tid != elem_tid || c.ts.kind_of(elem_tid) != .primitive
 		|| a.expr_kind(e.data.group.left) != .basic_lit || a.expr(e.data.group.left).data.lit.lit_kind != .integer {
 		return
 	}
-	type_name := c.type_source_name(elem_tid)
+	type_name :: c.type_source_name(elem_tid)
 	c.error('unnecessary `${type_name}` cast. Use W\'s formatter `fmt` to remove it'@error, w.Pos{
 		...e.pos
 		index: e.pos.index - int(type_name.len)
@@ -854,7 +854,7 @@ fn (c &Cat) check_unnecessary_cast(id ast.ExprId, elem_tid types.TypeId) {
 // check_local_name checks that local `ident` does not redeclare or shadow another declaration.
 fn (c &Cat) check_local_name(ident string, scope_id string, pos w.Pos, kind LocalKind) {
 	for i := int(c.fn_ctx.locals.len) - 1; i >= 0; i-- {
-		local := c.fn_ctx.locals[i]
+		local :: c.fn_ctx.locals[i]
 		if local.ident == ident {
 			if local.decl_scope_id == scope_id {
 				c.error('redeclaration of `${ident}` (declared in `${c.pos_str(local.pos)}`) is not allowed'@error, pos)
@@ -869,12 +869,12 @@ fn (c &Cat) check_local_name(ident string, scope_id string, pos w.Pos, kind Loca
 			c.error('declaration `${ident}` must use snake_case (e.g. `${snake_case(ident, c.allocator)}`)'@error, pos.with_len(int(ident.len)))
 		}
 	}
-	usage := match kind {
+	usage :: match kind {
 		.parameter { 'parameter' }
 		.receiver { 'receiver' }
 		else { 'variable' }
 	}
-	unit := c.fn_ctx.unit
+	unit :: c.fn_ctx.unit
 	if unit.is_program && pos.input_id in c.input_imports && ident in c.input_imports[pos.input_id] {
 		c.error_details('shadowing of imported module `${ident}` is not allowed'@error, pos, 'a ${usage} and an imported module can not share the same name `${ident}`, rename the ${usage}'@(c.allocator))
 		return
@@ -887,7 +887,7 @@ fn (c &Cat) check_local_name(ident string, scope_id string, pos w.Pos, kind Loca
 		// statements of a global initializer are no fn body
 		return
 	}
-	input := c.facts.get_input(pos.input_id) or { w.Input{} }
+	input :: c.facts.get_input(pos.input_id) or { w.Input{} }
 	if input.type != .file {
 		// generated code
 		return
@@ -918,7 +918,7 @@ fn (c &Cat) is_guaranteed_to_return(sid ast.StmtId) bool {
 		return false
 	}
 	a := c.fn_ctx.unit.code_ast
-	st := a.stmt(sid)
+	st :: a.stmt(sid)
 	match st.kind {
 		.return_stmt, .comptime_stmt {
 			return true
@@ -964,7 +964,7 @@ fn (c &Cat) is_guaranteed_to_return(sid ast.StmtId) bool {
 // check_noreturn_end checks that `@[noreturn]` fn `body` ends with a call of another `@[noreturn]` fn or `for {}`.
 fn (c &Cat) check_noreturn_end(body ast.StmtId) {
 	a := c.fn_ctx.unit.code_ast
-	stmts := a.stmt(body).data.block.body
+	stmts :: a.stmt(body).data.block.body
 	if stmts.len == 0 {
 		return
 	}
@@ -976,7 +976,7 @@ fn (c &Cat) check_noreturn_end(body ast.StmtId) {
 		}
 	}
 	if last.kind == .expr_stmt {
-		e := a.expr(last.data.es.expr)
+		e :: a.expr(last.data.es.expr)
 		if e.kind == .call {
 			fn_tid := c.type_of_unaliased(c.type_of(e.data.call.left))
 			if fn_tid > 0 && c.ts.kind_of(fn_tid) == .fn_type && c.ts.get(fn_tid).data.fnt.is_noreturn {
@@ -998,7 +998,7 @@ fn (c &Cat) unhandled_option_error(tid types.TypeId, pos w.Pos) {
 
 // check_foreign_getter checks that a `$foreign <lib> fn '<getter>'` variable is of a primitive value type.
 fn (c &Cat) check_foreign_getter(decl ast.DeclData, tid types.TypeId, pos w.Pos) {
-	symbol := if decl.foreign_symbol != '' { decl.foreign_symbol } else { decl.ident }
+	symbol :: if decl.foreign_symbol != '' { decl.foreign_symbol } else { decl.ident }
 	if c.type_ref_count(tid) > 0 {
 		c.error('(${@code.file}:${@code.line}) `\$foreign ${decl.foreign_lib} fn \'${symbol}\'` for "${decl.ident}": getter vars must be a non-reference primitive type, got "${c.type_source_name(tid)}"'@error, pos)
 	} else if c.type_prim(tid) == .unknown {

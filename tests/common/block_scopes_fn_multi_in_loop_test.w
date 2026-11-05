@@ -1,6 +1,6 @@
 fn test_block_scopes_fn_multi_in_loop() {
 	for i := 10; i > 0; i-- {
-		a := 1
+		a :: 1
 		{
 			b := 2
 			{
@@ -50,7 +50,7 @@ fn test_block_scopes_fn_multi_in_loop() {
 			}
 		}
 		{
-			b := 2
+			b :: 2
 			{
 				c := 3
 				println(a + b + c)

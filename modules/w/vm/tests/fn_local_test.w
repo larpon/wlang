@@ -69,9 +69,9 @@ n()'
 	}
 	ch := cpres.chunk()
 
-	offset := context_init_offset(ch)
-	const_offset := context_init_constants_count(ch)
-	base := user_globals_offset(ch)
+	offset :: context_init_offset(ch)
+	const_offset :: context_init_constants_count(ch)
+	base :: user_globals_offset(ch)
 
 	// cpres.vm.disassemble('test_chunk_state_local_variable_scope_1 ==\n== ${code}'@temp, *ch)
 
@@ -164,8 +164,8 @@ n()'
 	}
 	ch := cpres.chunk()
 
-	offset := context_init_offset(ch)
-	const_offset := context_init_constants_count(ch)
+	offset :: context_init_offset(ch)
+	const_offset :: context_init_constants_count(ch)
 
 	// cpres.vm.disassemble('test_chunk_state_local_variable_scope_2 ==\n== ${code}'@temp, *ch)
 
@@ -258,8 +258,8 @@ n()'
 	}
 	ch := cpres.chunk()
 
-	offset := context_init_offset(ch)
-	const_offset := context_init_constants_count(ch)
+	offset :: context_init_offset(ch)
+	const_offset :: context_init_constants_count(ch)
 
 	// cpres.vm.disassemble('test_chunk_state_local_variable_scope_3 ==\n== ${code}'@temp, *ch)
 

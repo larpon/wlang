@@ -7,7 +7,7 @@ struct Pt {
 
 // poly_in_out *should* return `true` if `T` (`p`) equals `v`.
 pub fn poly_in_out(v $T, p &void) bool {
-	a := $to.<T>(p)
+	a :: $to.<T>(p)
 	b := $to.<$T>(p)
 	return a == v && b == v
 }

@@ -32,9 +32,9 @@ fn run_sanity(src string, al mem.Allocator) []w.WError {
 
 fn main() {
 	arena := mem.make_arena(cap: 268435456)
-	al := arena.allocator()
+	al :: arena.allocator()
 
-	missing := run_sanity("libm :: \$system_library 'libm'
+	missing :: run_sanity("libm :: \$system_library 'libm'
 fn pow(x f64, y f64) f64 \$foreign libm
 
 fn main() {
@@ -45,7 +45,7 @@ fn main() {
 	assert missing[0].text.contains('libm')
 	assert missing[0].text.contains('no C `\$flag` is set for it')
 
-	flagged := run_sanity("libm :: \$system_library 'libm'
+	flagged :: run_sanity("libm :: \$system_library 'libm'
 \$c libm {
 	\$flag .ld -lm
 }

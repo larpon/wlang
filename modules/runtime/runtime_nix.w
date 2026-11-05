@@ -43,12 +43,12 @@ pub fn nr_cpus() int {
 // total_memory returns total physical memory found on the system.
 pub fn total_memory() !usize {
 	page_size := c_sysconf(c_sc_pagesize)
-	c_errno_1 := errno
+	c_errno_1 :: errno
 	if page_size == -1 {
 		return error('total_memory: `C.sysconf(C._SC_PAGESIZE)` return error code = ${c_errno_1}'@error)
 	}
 	phys_pages := c_sysconf(c_sc_phys_pages)
-	c_errno_2 := errno
+	c_errno_2 :: errno
 	if phys_pages == -1 {
 		return error('total_memory: `C.sysconf(C._SC_PHYS_PAGES)` return error code = ${c_errno_2}'@error)
 	}

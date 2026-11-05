@@ -30,21 +30,21 @@ pub fn abs_val(x f64) f64 {
 }
 
 pub fn is_green() bool {
-	c := Color.green
+	c :: Color.green
 	return c == .green
 }
 
 pub fn point_sum(x int, y int) int {
-	p := Point{x: x, y: y}
+	p :: Point{x: x, y: y}
 	return p.x + p.y
 }
 
 pub fn is_loaded_green() bool {
-	c := LoadedColor.green
+	c :: LoadedColor.green
 	return c == .green
 }
 
 pub fn loaded_point_sum(x int, y int) int {
-	p := LoadedPoint{x: x, y: y}
+	p :: LoadedPoint{x: x, y: y}
 	return p.x + p.y
 }

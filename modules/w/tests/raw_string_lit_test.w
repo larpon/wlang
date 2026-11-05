@@ -6,7 +6,7 @@ fn test_raw_string_keeps_escapes() {
 }
 
 fn test_raw_string_keeps_interpolation() {
-	x := 1
+	x :: 1
 	s := r'${x}'
 	assert s.len == 4
 	assert s.at(0) == `$`
@@ -28,6 +28,6 @@ b'
 }
 
 fn test_ident_r_is_not_a_raw_string() {
-	r := 'r'
+	r :: 'r'
 	assert r.len == 1
 }

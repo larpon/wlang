@@ -65,7 +65,7 @@ fn test_select() {
 	sl := i64(0)
 	objs := [&void(&ri), &sl, &rl, &rb]
 	for _ in 0..1200 {
-		idx := sync.channel_select(channels, directions, objs, time.infinite)
+		idx :: sync.channel_select(channels, directions, objs, time.infinite)
 		match idx {
 			0 {
 				sum += ri
@@ -86,7 +86,7 @@ fn test_select() {
 	}
 	// Use Gauß' formula for the first 2 contributions
 	// the 3rd contribution is `byte` and must be seen modulo 256
-	expected_sum := 2 * (300 * (300 - 1) / 2) + 256 * (256 - 1) / 2 + 44 * (44 - 1) / 2
+	expected_sum :: 2 * (300 * (300 - 1) / 2) + 256 * (256 - 1) / 2 + 44 * (44 - 1) / 2
 	assert sum == expected_sum
 }
 

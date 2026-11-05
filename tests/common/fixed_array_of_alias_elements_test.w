@@ -27,10 +27,10 @@ fn test_fixed_array_of_alias_elements() {
 	assert total == 3
 
 	p := Pt{x: 3}
-	pts := [2]PtAl{p, PtAl{x: 4}}
+	pts :: [2]PtAl{p, PtAl{x: 4}}
 	assert pts[1].x == 4
 
-	h := FixedArrayContainer{ids: [2]Id{a, a}, pts: pts}
+	h :: FixedArrayContainer{ids: [2]Id{a, a}, pts: pts}
 	assert h.ids[1] == 1
 	assert h.pts[0].x == 3
 }

@@ -9,13 +9,13 @@ fn test_shader() {
 	img := gfx_context.make_image(width: 8, height: 8) or { panic(err.msg()) }
 	buf := []u8{len: 8 * 8 * 4}
 
-	verts := [
+	verts :: [
 		f32(-1.0), -1.0, 1.0, 1.0, 1.0, 1.0,
 		1.0, -1.0, 1.0, 1.0, 1.0, 1.0,
 		-1.0, 1.0, 1.0, 1.0, 1.0, 1.0,
 		1.0, 1.0, 1.0, 1.0, 1.0, 1.0,
 	]
-	indices := [u16(0), 1, 2, 2, 1, 3]
+	indices :: [u16(0), 1, 2, 2, 1, 3]
 	vbuf := gfx_context.make_buffer(size: verts.len * 4, data: verts.data) or { panic(err.msg()) }
 	ibuf := gfx_context.make_buffer(usage: .index, size: indices.len * 2, data: indices.data) or {
 		panic(err.msg())

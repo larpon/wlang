@@ -59,8 +59,8 @@ fn test_threads_never_share_arena_memory() {
 fn test_thread_arena_memory_outlives_the_thread() {
 	a := spawn label(1)
 	b := spawn label(2)
-	la := a.wait()
-	lb := b.wait()
+	la :: a.wait()
+	lb :: b.wait()
 	c := spawn churn()
 	c.wait()
 	assert la == 'thread 1'

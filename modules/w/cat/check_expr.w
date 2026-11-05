@@ -46,7 +46,7 @@ fn (c &Cat) check_expr_kind(id ast.ExprId, expected_type types.TypeId) types.Typ
 			}
 			if inter.is_comptime {
 				for i, part in inter.exprs {
-					is_const := a.expr_kind(part) == .basic_lit || c.const_ident_of(part) != ''
+					is_const :: a.expr_kind(part) == .basic_lit || c.const_ident_of(part) != ''
 					if !is_const || (i < inter.fmts.len && inter.fmts[i] != '') {
 						c.comptime_string_error(e.pos)
 						break
@@ -108,7 +108,7 @@ fn (c &Cat) check_expr_kind(id ast.ExprId, expected_type types.TypeId) types.Typ
 					fn_data.return_tid = expected_return_type
 				}
 			}
-			tid := c.fn_type(unit, fn_data, e.pos)
+			tid :: c.fn_type(unit, fn_data, e.pos)
 			c.check_fn_literal_body(fn_data)
 			return tid
 		}
@@ -179,7 +179,7 @@ fn (c &Cat) comptime_literal(value ComptimeValue, pos w.Pos) ast.Expr {
 
 // check_basic_lit checks a literal and returns its type.
 fn (c &Cat) check_basic_lit(id ast.ExprId, e ast.Expr, expected_type types.TypeId) types.TypeId {
-	lit := e.data.lit
+	lit :: e.data.lit
 	match lit.lit_kind {
 		.integer {
 			if c.type_ref_count(expected_type) == 0
@@ -228,7 +228,7 @@ fn (c &Cat) convert_type(id ast.ExprId, from types.TypeId, to types.TypeId) {
 		return
 	}
 	a := c.fn_ctx.unit.code_ast
-	e := a.expr_ref(id)
+	e :: a.expr_ref(id)
 	match e.kind {
 		.basic_lit {
 			if e.data.lit.lit_kind == .integer || e.data.lit.lit_kind == .rune {
@@ -275,7 +275,7 @@ fn (c &Cat) convert_type(id ast.ExprId, from types.TypeId, to types.TypeId) {
 			c.set_type(id, to)
 		}
 		.if_expr {
-			if_data := e.data.if
+			if_data :: e.data.if
 			c.convert_branch_value(if_data.body, to)
 			for _, else_if in if_data.elseif {
 				c.convert_branch_value(else_if.body, to)
@@ -294,7 +294,7 @@ fn (c &Cat) convert_branch_value(sid ast.StmtId, to types.TypeId) {
 	if sid == ast.c_nothing || a.stmt_kind(sid) != .block {
 		return
 	}
-	body := a.stmt(sid).data.block.body
+	body :: a.stmt(sid).data.block.body
 	if body.len == 0 || a.stmt_kind(body[body.len - 1]) != .expr_stmt {
 		return
 	}
@@ -324,13 +324,13 @@ fn (c &Cat) to_concrete_type(id ast.ExprId, tid types.TypeId) types.TypeId {
 // expr_source_snippet returns a short source text of `id` for messages.
 fn (c &Cat) expr_source_snippet(id ast.ExprId) string {
 	a := c.fn_ctx.unit.code_ast
-	e := a.expr(id)
+	e :: a.expr(id)
 	match e.kind {
 		.ident {
 			return e.data.ident.value
 		}
 		.call {
-			callee := a.expr(e.data.call.left)
+			callee :: a.expr(e.data.call.left)
 			if callee.kind == .ident || callee.kind == .member {
 				return '${callee.data.ident.value}()'@(c.allocator)
 			}
@@ -352,7 +352,7 @@ fn (c &Cat) check_ident(id ast.ExprId, e ast.Expr) types.TypeId {
 		c.error('cannot use `_` as a value'@error, e.pos)
 		return 0
 	}
-	local_idx := c.find_local(name)
+	local_idx :: c.find_local(name)
 	if local_idx >= 0 {
 		return c.fn_ctx.locals[local_idx].tid
 	}
@@ -409,7 +409,7 @@ fn (c &Cat) sym_value_type(sym Sym, pos w.Pos) types.TypeId {
 // check_infix checks binary operation `e` and returns its type.
 fn (c &Cat) check_infix(id ast.ExprId, e ast.Expr, expected_type types.TypeId) types.TypeId {
 	a := c.fn_ctx.unit.code_ast
-	infix := e.data.infix
+	infix :: e.data.infix
 	operator := infix.operator.kind
 	bool_type := c.ts.add_primitive(.bool)
 	if operator == .and || operator == .or {
@@ -425,14 +425,14 @@ fn (c &Cat) check_infix(id ast.ExprId, e ast.Expr, expected_type types.TypeId) t
 		return bool_type
 	}
 	if operator == .key_in || operator == .not_in {
-		left_kind := a.expr_kind(infix.left)
+		left_kind :: a.expr_kind(infix.left)
 		if a.expr_kind(infix.right) == .array_init
 			&& (left_kind == .ident || left_kind == .member || left_kind == .struct_init || left_kind == .basic_lit)
 			&& a.expr(infix.right).data.array_ini.exprs.len > 0 {
 			// `x in [a, b]` is `x == a || x == b`, aggregates compare with `cmp.eq`
 			chain := ast.c_nothing
 			for _, elem in a.expr(infix.right).data.array_ini.exprs {
-				eq_expr := c.make_expr(ast.Expr{
+				eq_expr :: c.make_expr(ast.Expr{
 					kind: .infix
 					pos:  e.pos
 					data: ast.ExprData{
@@ -494,7 +494,7 @@ fn (c &Cat) check_infix(id ast.ExprId, e ast.Expr, expected_type types.TypeId) t
 				expected_left = c.type_of_elem(right_unaliased)
 				if c.type_kind(expected_left) == .union_type && c.type_ref_count(expected_left) == 0 {
 					if _ := c.find_method(expected_left, '==') {} else {
-						elem_name := c.type_source_name(expected_left)
+						elem_name :: c.type_source_name(expected_left)
 						c.error('`in` on an array of unions needs `fn (a &${elem_name}) == (b &${elem_name}) bool`'@error, e.pos)
 					}
 				}
@@ -555,9 +555,9 @@ fn (c &Cat) check_infix(id ast.ExprId, e ast.Expr, expected_type types.TypeId) t
 		return 0
 	}
 	if operator == .left_shift && c.ts.kind_of(c.type_of_unaliased(c.ts.with_refs(left_type, 0))) == .array {
-		left_expr := a.expr(infix.left)
+		left_expr :: a.expr(infix.left)
 		if left_expr.kind == .ident {
-			local_idx := c.find_local(left_expr.data.ident.value)
+			local_idx :: c.find_local(left_expr.data.ident.value)
 			if local_idx >= 0 && c.fn_ctx.locals[local_idx].is_variadic {
 				c.error('cannot `<<` (push) to variadic parameter `${left_expr.data.ident.value}`, variadics are immutable'@error, e.pos)
 				return 0
@@ -573,7 +573,7 @@ fn (c &Cat) check_infix(id ast.ExprId, e ast.Expr, expected_type types.TypeId) t
 		c.check_push_value(infix.right, right_type, elem_type)
 		return 0
 	}
-	is_shift := operator == .left_shift || operator == .right_shift || operator == .unsigned_right_shift
+	is_shift :: operator == .left_shift || operator == .right_shift || operator == .unsigned_right_shift
 	right_type := c.check_expr(infix.right, if is_shift || c.is_untyped(left_type) { types.TypeId(0) } else { left_type })
 	if c.is_string(left_type) || c.is_string(right_type) {
 		if operator == .plus {
@@ -602,8 +602,8 @@ fn (c &Cat) check_infix(id ast.ExprId, e ast.Expr, expected_type types.TypeId) t
 		return left_type
 	}
 	if c.is_untyped(left_type) && c.is_untyped(right_type) {
-		left_prim := c.type_prim(left_type)
-		right_prim := c.type_prim(right_type)
+		left_prim :: c.type_prim(left_type)
+		right_prim :: c.type_prim(right_type)
 		if left_prim == .untyped_float || right_prim == .untyped_float {
 			// a constant expression of floats is exact, it is rounded once to the type it gets
 			value := c.make_comptime_value_eval(c.fn_ctx.unit, c.cur_scope(), id, false) or { ComptimeValue{} }
@@ -632,7 +632,7 @@ fn (c &Cat) check_infix(id ast.ExprId, e ast.Expr, expected_type types.TypeId) t
 // is_float_literal_expr returns `true` for arithmetic of number literals with at least one float literal.
 fn (c &Cat) is_float_literal_expr(id ast.ExprId) bool {
 	a := c.fn_ctx.unit.code_ast
-	e := a.expr(id)
+	e :: a.expr(id)
 	match e.kind {
 		.basic_lit {
 			return e.data.lit.lit_kind == .float
@@ -645,7 +645,7 @@ fn (c &Cat) is_float_literal_expr(id ast.ExprId) bool {
 			if operator != .plus && operator != .dash && operator != .star && operator != .slash {
 				return false
 			}
-			is_left_number := c.is_float_literal_expr(e.data.infix.left) || c.is_int_literal(e.data.infix.left)
+			is_left_number :: c.is_float_literal_expr(e.data.infix.left) || c.is_int_literal(e.data.infix.left)
 			is_right_number := c.is_float_literal_expr(e.data.infix.right) || c.is_int_literal(e.data.infix.right)
 			return is_left_number && is_right_number && (c.is_float_literal_expr(e.data.infix.left) || c.is_float_literal_expr(e.data.infix.right))
 		}
@@ -671,20 +671,20 @@ fn (c &Cat) is_zero_int_literal(id ast.ExprId) bool {
 	if !c.is_int_literal(inner) {
 		return false
 	}
-	parsed := w.parse_integer_literal(a.expr(inner).data.lit.value, c.allocator) or { return false }
+	parsed :: w.parse_integer_literal(a.expr(inner).data.lit.value, c.allocator) or { return false }
 	return parsed.magnitude == 0
 }
 
 // has_same_fields returns `true` if structs `left` and `right` have same fields.
 fn (c &Cat) has_same_fields(left types.TypeId, right types.TypeId) bool {
-	left_struct := c.ts.get(c.type_of_unaliased(left))
-	right_struct := c.ts.get(c.type_of_unaliased(right))
+	left_struct :: c.ts.get(c.type_of_unaliased(left))
+	right_struct :: c.ts.get(c.type_of_unaliased(right))
 	if left_struct.kind != .struct_type || right_struct.kind != .struct_type
 		|| left_struct.data.st.fields.len != right_struct.data.st.fields.len {
 		return false
 	}
 	for i, field in left_struct.data.st.fields {
-		other_field := right_struct.data.st.fields[i]
+		other_field :: right_struct.data.st.fields[i]
 		if field.ident != other_field.ident || !c.is_same_type(field.tid, other_field.tid) {
 			return false
 		}
@@ -695,11 +695,11 @@ fn (c &Cat) has_same_fields(left types.TypeId, right types.TypeId) bool {
 // check_prefix checks unary operation `e` and returns its type.
 fn (c &Cat) check_prefix(id ast.ExprId, e ast.Expr, expected_type types.TypeId) types.TypeId {
 	a := c.fn_ctx.unit.code_ast
-	prefix := e.data.prefix
+	prefix :: e.data.prefix
 	match prefix.operator.kind {
 		.amp {
 			inner_expected_type := if c.type_ref_count(expected_type) > 0 { c.ts.with_refs(expected_type, c.type_ref_count(expected_type) - 1) } else { types.TypeId(0) }
-			is_generated := c.type_of(id) > 0
+			is_generated :: c.type_of(id) > 0
 			right_kind := a.expr_kind(prefix.right)
 			if right_kind == .prefix && !is_generated {
 				mut_inner := prefix.right
@@ -708,7 +708,7 @@ fn (c &Cat) check_prefix(id ast.ExprId, e ast.Expr, expected_type types.TypeId) 
 				}
 				if a.expr_kind(mut_inner) == .struct_init {
 					inner_pos := a.expr(prefix.right).pos
-					struct_init_expr := a.expr(mut_inner)
+					struct_init_expr :: a.expr(mut_inner)
 					c.error('only a single `&` is allowed before a type literal'@error, inner_pos.with_len(struct_init_expr.pos.index + int(struct_init_expr.data.struct_ini.value.len) - inner_pos.index))
 					return 0
 				}
@@ -718,7 +718,7 @@ fn (c &Cat) check_prefix(id ast.ExprId, e ast.Expr, expected_type types.TypeId) 
 			}
 			operand_type := c.check_expr(prefix.right, inner_expected_type)
 			if !is_generated && right_kind == .struct_init && c.type_ref_count(operand_type) == 0 {
-				unaliased_kind := c.ts.kind_of(c.type_of_unaliased(operand_type))
+				unaliased_kind :: c.ts.kind_of(c.type_of_unaliased(operand_type))
 				if c.ts.kind_of(operand_type) == .alias_type && (unaliased_kind == .array || unaliased_kind == .map_type) {
 					c.error_details('can not heap allocate `${c.type_source_name(operand_type)}`, an alias of `${c.type_source_name(c.type_of_unaliased(operand_type))}`. Use `${c.type_source_name(operand_type)}{...}` instead'@error, e.pos, 'array and map values already keep their elements on the heap')
 				}
@@ -749,7 +749,7 @@ fn (c &Cat) check_prefix(id ast.ExprId, e ast.Expr, expected_type types.TypeId) 
 		}
 		.dash {
 			// a negated literal like `i8(-128)` is checked as a whole
-			lit_operand := a.expr_kind(prefix.right) == .basic_lit
+			lit_operand :: a.expr_kind(prefix.right) == .basic_lit
 			operand_type := c.check_expr(prefix.right, if c.is_number(expected_type) && !lit_operand { expected_type } else { types.TypeId(0) })
 			if !c.is_number(operand_type) {
 				c.error('the operand of `-` must be a number, not `${c.type_source_name(operand_type)}`'@error, e.pos)
@@ -782,7 +782,7 @@ fn (c &Cat) check_prefix(id ast.ExprId, e ast.Expr, expected_type types.TypeId) 
 // check_assign checks `left = right`.
 fn (c &Cat) check_assign(id ast.ExprId, e ast.Expr) {
 	a := c.fn_ctx.unit.code_ast
-	infix := e.data.infix
+	infix :: e.data.infix
 	left_expr := a.expr(infix.left)
 	if left_expr.kind == .ident && left_expr.data.ident.value == w.c_ignore_ident {
 		c.set_type(infix.left, 0)
@@ -794,9 +794,9 @@ fn (c &Cat) check_assign(id ast.ExprId, e ast.Expr) {
 	c.check_assign_target(infix.left, e.pos)
 	right_type := c.check_expr(infix.right, left_type)
 	// `p[i] = x` through a pointer takes any integer, like in C
-	target_expr := a.expr(infix.left)
+	target_expr :: a.expr(infix.left)
 	c.is_ptr_elem_target = target_expr.kind == .index && c.unaliased_ref_count(c.type_of(target_expr.data.index.left)) > 0
-	container_kind := if target_expr.kind == .index { c.type_kind(c.type_of(target_expr.data.index.left)) } else { .void_type }
+	container_kind :: if target_expr.kind == .index { c.type_kind(c.type_of(target_expr.data.index.left)) } else { .void_type }
 	if target_expr.kind == .index && !c.is_ptr_elem_target && (container_kind == .array || container_kind == .fixed_array)
 		&& !c.can_assign(right_type, left_type) && c.check_has_value(infix.right, right_type) {
 		c.error('cannot assign value of type `${c.type_source_name(c.type_of_default(right_type))}` to array element of type `${c.type_source_name(left_type)}`'@error, e.pos)
@@ -809,11 +809,11 @@ fn (c &Cat) check_assign(id ast.ExprId, e ast.Expr) {
 // is_comptime_for_attributes returns `true` for `f.attributes` of a `$for` item `f`.
 fn (c &Cat) is_comptime_for_attributes(id ast.ExprId) bool {
 	a := c.fn_ctx.unit.code_ast
-	e := a.expr(id)
+	e :: a.expr(id)
 	if e.kind != .member || e.data.ident.value != 'attributes' || c.comptime_for_items.len == 0 {
 		return false
 	}
-	left_expr := a.expr(e.data.ident.left)
+	left_expr :: a.expr(e.data.ident.left)
 	if left_expr.kind != .ident {
 		return false
 	}
@@ -824,11 +824,11 @@ fn (c &Cat) is_comptime_for_attributes(id ast.ExprId) bool {
 // const_ident_of returns name of `::` constant that value `id` is or is part of, or `''`.
 fn (c &Cat) const_ident_of(id ast.ExprId) string {
 	a := c.fn_ctx.unit.code_ast
-	e := a.expr(id)
+	e :: a.expr(id)
 	match e.kind {
 		.ident {
 			name := e.data.ident.value
-			local_idx := c.find_local(name)
+			local_idx :: c.find_local(name)
 			if local_idx >= 0 {
 				return if c.fn_ctx.locals[local_idx].is_const { name } else { '' }
 			}
@@ -840,11 +840,11 @@ fn (c &Cat) const_ident_of(id ast.ExprId) string {
 			return ''
 		}
 		.member {
-			left_expr := a.expr(e.data.ident.left)
+			left_expr :: a.expr(e.data.ident.left)
 			if left_expr.kind == .ident && c.find_local(left_expr.data.ident.value) < 0
 				&& !c.is_top_var(c.unit_of_scope(left_expr.data.ident.scope_id), left_expr.data.ident.value) {
 				if key := c.facts.module_key_of(left_expr.data.ident.value, left_expr.data.ident.scope_id) {
-					module_unit := c.units[c.unit_index_by_key[key]]
+					module_unit :: c.units[c.unit_index_by_key[key]]
 					if e.data.ident.value in module_unit.syms {
 						sym := module_unit.syms[e.data.ident.value]
 						if sym.kind == .variable && sym.is_const {
@@ -872,7 +872,7 @@ fn (c &Cat) const_ident_of(id ast.ExprId) string {
 // `(1 << 40) - 1`.
 fn (c &Cat) is_untyped_const(id ast.ExprId) bool {
 	a := c.fn_ctx.unit.code_ast
-	e := a.expr(id)
+	e :: a.expr(id)
 	return match e.kind {
 		.basic_lit { e.data.lit.lit_kind in [.integer, .float, .rune] }
 		.prefix { c.is_untyped_const(e.data.prefix.right) }
@@ -888,7 +888,7 @@ fn (c &Cat) check_cast(id ast.ExprId, e ast.Expr) types.TypeId {
 	cast := e.data.group
 	target := c.type_resolve(cast.tid, c.cur_scope(), e.pos)
 	a.expr_ref(id).data.group.tid = target
-	left_kind := a.expr_kind(cast.left)
+	left_kind :: a.expr_kind(cast.left)
 	// an untyped constant gets target type, other values are checked as they are and converted
 	inner_expected_type := if c.is_untyped_const(cast.left) && c.is_number(target) && c.type_ref_count(target) == 0 { target } else { types.TypeId(0) }
 	inner_lit := if left_kind == .prefix && a.expr_kind(a.expr(cast.left).data.prefix.right) == .basic_lit {
@@ -898,7 +898,7 @@ fn (c &Cat) check_cast(id ast.ExprId, e ast.Expr) types.TypeId {
 	}
 	if a.expr_kind(inner_lit) == .basic_lit {
 		// a constant that does not fit is reported on the whole cast
-		type_len := int(c.type_source_name(target).len) + (if inner_lit != cast.left { 1 } else { 0 })
+		type_len :: int(c.type_source_name(target).len) + (if inner_lit != cast.left { 1 } else { 0 })
 		c.overflow_pos = w.Pos{
 			...e.pos
 			index: e.pos.index - type_len
@@ -916,7 +916,7 @@ fn (c &Cat) check_cast(id ast.ExprId, e ast.Expr) types.TypeId {
 	if c.type_kind(target) == .enum_type && left_expr.kind == .basic_lit && left_expr.data.lit.lit_kind == .integer {
 		enum_type := c.type_of_unaliased(target)
 		c.type_resolve_enum(enum_type)
-		value := left_expr.data.lit.value.i64()
+		value :: left_expr.data.lit.value.i64()
 		found := false
 		for _, field in c.ts.get(enum_type).data.en.enum_fields {
 			if field.value == value {
@@ -930,10 +930,10 @@ fn (c &Cat) check_cast(id ast.ExprId, e ast.Expr) types.TypeId {
 	if cast.is_generated {
 		return target
 	}
-	target_kind := c.type_kind(target)
+	target_kind :: c.type_kind(target)
 	if c.unaliased_ref_count(target) == 0
 		&& (target_kind == .struct_type || target_kind == .union_type || target_kind == .string_type || target_kind == .array || target_kind == .map_type) {
-		kind := match target_kind {
+		kind :: match target_kind {
 			.union_type { 'union' }
 			.string_type { 'string' }
 			.array { 'array' }
@@ -951,7 +951,7 @@ fn (c &Cat) check_cast(id ast.ExprId, e ast.Expr) types.TypeId {
 		return target
 	}
 	if c.type_ref_count(target) > 0 && c.type_prim(c.ts.with_refs(target, 0)) == .bool {
-		target_name := c.type_source_name(target)
+		target_name :: c.type_source_name(target)
 		c.error('cast to `${target_name}` is not allowed. Use `x != 0` instead'@error, w.Pos{
 			...e.pos
 			index: e.pos.index - int(target_name.len)
@@ -990,7 +990,7 @@ fn (c &Cat) check_enum_value(id ast.ExprId, e ast.Expr, expected_type types.Type
 // check_if_expr checks `if` or `match` expression `id`, `is_value` if its value is used, and returns its type.
 fn (c &Cat) check_if_expr(id ast.ExprId, expected_type types.TypeId, is_value bool) types.TypeId {
 	a := c.fn_ctx.unit.code_ast
-	e := a.expr(id)
+	e :: a.expr(id)
 	if_data := e.data.if
 	bool_type := c.ts.add_primitive(.bool)
 	if is_value != if_data.is_expr {
@@ -1018,13 +1018,13 @@ fn (c &Cat) check_if_expr(id ast.ExprId, expected_type types.TypeId, is_value bo
 		}
 		c.declare_local(if_data.unwrap_ident, c.type_of_option_value(cond_type), a.stmt(if_data.body).data.block.scope_id, e.pos, false, .variable)
 	} else if if_data.match_expr == ast.c_nothing {
-		cond_expr := a.expr(if_data.cond)
+		cond_expr :: a.expr(if_data.cond)
 		if cond_expr.kind == .infix
 			&& (c.is_heap_literal(cond_expr.data.infix.left) || c.is_heap_literal(cond_expr.data.infix.right)) {
 			c.amp_on_literal_error(a.expr(if c.is_heap_literal(cond_expr.data.infix.left) { cond_expr.data.infix.left } else { cond_expr.data.infix.right }).pos)
 			return 0
 		}
-		cond_kind := a.expr_kind(if_data.cond)
+		cond_kind :: a.expr_kind(if_data.cond)
 		cond_type := c.check_expr(if_data.cond, if cond_kind == .group || cond_kind == .if_expr { types.TypeId(0) } else { bool_type })
 		if !c.is_bool(cond_type) {
 			c.error('the `if` condition must be a `bool`, not `${c.type_source_name(cond_type)}`'@error, a.expr(if_data.cond).pos)
@@ -1051,7 +1051,7 @@ fn (c &Cat) check_if_expr(id ast.ExprId, expected_type types.TypeId, is_value bo
 		}
 	}
 	if if_data.else_id != ast.c_nothing {
-		branch_type := c.check_branch(if_data.else_id, expected_type, is_value, e.pos)
+		branch_type :: c.check_branch(if_data.else_id, expected_type, is_value, e.pos)
 		if result <= 0 {
 			result = branch_type
 		}
@@ -1081,7 +1081,7 @@ fn (c &Cat) check_branch(sid ast.StmtId, expected_type types.TypeId, is_value bo
 		}
 		last := a.stmt(body[body.len - 1])
 		last_kind := last.kind
-		is_fn_value := last_kind == .decl && last.data.decl.value != ast.c_nothing && a.expr_kind(last.data.decl.value) == .fn_expr
+		is_fn_value :: last_kind == .decl && last.data.decl.value != ast.c_nothing && a.expr_kind(last.data.decl.value) == .fn_expr
 		if last_kind != .expr_stmt && last_kind != .return_stmt && last_kind != .break_stmt && last_kind != .continue_stmt
 			&& last_kind != .comptime_stmt && !is_fn_value {
 			c.error('`if` expression branch must end with an expression that produces a value'@error, if_pos)
@@ -1093,7 +1093,7 @@ fn (c &Cat) check_branch(sid ast.StmtId, expected_type types.TypeId, is_value bo
 		return 0
 	}
 	mark := c.fn_ctx.locals.len
-	body := st.data.block.body
+	body :: st.data.block.body
 	for i, body_sid in body {
 		if i == int(body.len) - 1 && a.stmt_kind(body_sid) == .expr_stmt {
 			value_id := a.stmt(body_sid).data.es.expr
@@ -1131,7 +1131,7 @@ fn (c &Cat) check_branch(sid ast.StmtId, expected_type types.TypeId, is_value bo
 // check_match_conds checks arm values of `match` expression `id` against subject type `subject_type`.
 fn (c &Cat) check_match_conds(id ast.ExprId, subject_type types.TypeId) {
 	a := c.fn_ctx.unit.code_ast
-	if_data := a.expr(id).data.if
+	if_data :: a.expr(id).data.if
 	c.check_match_cond(if_data.cond, if_data.match_expr, subject_type)
 	for _, else_if in if_data.elseif {
 		c.check_match_cond(else_if.cond, if_data.match_expr, subject_type)
@@ -1182,7 +1182,7 @@ fn (c &Cat) collect_arms(id ast.ExprId, tested_fields #[string]bool) {
 		return
 	}
 	a := c.fn_ctx.unit.code_ast
-	e := a.expr(id)
+	e :: a.expr(id)
 	if e.kind != .infix {
 		return
 	}
@@ -1191,7 +1191,7 @@ fn (c &Cat) collect_arms(id ast.ExprId, tested_fields #[string]bool) {
 		c.collect_arms(e.data.infix.right, tested_fields)
 		return
 	}
-	right_expr := a.expr(e.data.infix.right)
+	right_expr :: a.expr(e.data.infix.right)
 	if right_expr.kind == .enum_value || right_expr.kind == .member {
 		tested_fields[right_expr.data.ident.value] = true
 	}
@@ -1202,7 +1202,7 @@ fn (c &Cat) is_aggregate(tid types.TypeId) bool {
 	if tid <= 0 || c.type_ref_count(tid) > 0 || c.is_string(tid) {
 		return false
 	}
-	kind := c.type_kind(tid)
+	kind :: c.type_kind(tid)
 	return kind == .struct_type || kind == .union_type || kind == .array || kind == .fixed_array || kind == .map_type
 }
 
@@ -1220,16 +1220,16 @@ fn (c &Cat) has_content_eq(tid types.TypeId) bool {
 // rewrite_aggregate_compare rewrites comparison `e` of aggregates to a call of user operator method or `cmp.eq`,
 // and returns `bool`.
 fn (c &Cat) rewrite_aggregate_compare(id ast.ExprId, e ast.Expr, left_type types.TypeId, right_type types.TypeId) types.TypeId {
-	unit := c.fn_ctx.unit
-	a := unit.code_ast
-	infix := e.data.infix
+	unit :: c.fn_ctx.unit
+	a :: unit.code_ast
+	infix :: e.data.infix
 	operator := infix.operator.lexeme
 	bool_type := c.ts.add_primitive(.bool)
 	if !c.is_same_type(c.type_of_unaliased(left_type), c.type_of_unaliased(right_type)) {
 		c.compare_error(left_type, right_type, e)
 		return bool_type
 	}
-	left_name := c.type_name(c.ts.with_refs(left_type, 0))
+	left_name :: c.type_name(c.ts.with_refs(left_type, 0))
 	negate := false
 	method_name := operator
 	if _ := c.find_method(left_type, operator) {} else if operator == '!=' {
@@ -1321,7 +1321,7 @@ fn (c &Cat) wide_literal_type(id ast.ExprId) ?types.TypeId {
 	if lit.kind != .basic_lit || lit.data.lit.lit_kind != .integer {
 		return none
 	}
-	parsed := w.parse_integer_literal(lit.data.lit.value, c.allocator) or { return none }
+	parsed :: w.parse_integer_literal(lit.data.lit.value, c.allocator) or { return none }
 	value := if negative { -parsed.signed } else { parsed.signed }
 	if types.Prim.int.integer_fits(value, parsed.magnitude, negative != parsed.negative) {
 		return none

@@ -5,7 +5,7 @@ struct Pt {
 mode :: 5
 
 fn show(p Pt) string {
-	s := '${p}'
+	s :: '${p}'
 	return s
 }
 

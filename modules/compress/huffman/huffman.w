@@ -42,8 +42,8 @@ pub struct Decode {
 pub fn new_decode(cap int, fast_bits int, reversed bool, a mem.Allocator) !&Decode {
 	alloc :: __pick_allocator(a, context.@allocator)
 	size :: 1 << fast_bits
-	symbol := &u16(alloc.alloc(u64(cap) * u64(2)))
-	fast := &u16(alloc.alloc(u64(size) * u64(2)))
+	symbol :: &u16(alloc.alloc(u64(cap) * u64(2)))
+	fast :: &u16(alloc.alloc(u64(size) * u64(2)))
 	h := &Decode{
 		symbol:     symbol
 		fast:       fast
@@ -211,15 +211,15 @@ pub struct EncOptions {
 // new_enc returns a new heap allocated `Enc` builder instance ready for encoding an alphabet >= `cap` symbols.
 pub fn new_enc(cap int, opts EncOptions) !&Enc {
 	alloc :: __pick_allocator(opts.allocator, context.@allocator)
-	freq := &u32(alloc.alloc(u64(cap) * u64(4)))
-	len := &u8(alloc.alloc(u64(cap)))
-	code := &u16(alloc.alloc(u64(cap) * u64(2)))
-	tfreq := &u32(alloc.alloc(u64(2 * cap) * u64(4)))
-	tparent := &u16(alloc.alloc(u64(2 * cap) * u64(2)))
-	order := &u16(alloc.alloc(u64(cap) * u64(2)))
+	freq :: &u32(alloc.alloc(u64(cap) * u64(4)))
+	len :: &u8(alloc.alloc(u64(cap)))
+	code :: &u16(alloc.alloc(u64(cap) * u64(2)))
+	tfreq :: &u32(alloc.alloc(u64(2 * cap) * u64(4)))
+	tparent :: &u16(alloc.alloc(u64(2 * cap) * u64(2)))
+	order :: &u16(alloc.alloc(u64(cap) * u64(2)))
 	hist :: if cap > c_max_code_bits { cap + 2 } else { c_max_code_bits + 2 }
-	blcount := &u16(alloc.alloc(u64(hist) * u64(2)))
-	nextcode := &u16(alloc.alloc(u64(hist) * u64(2)))
+	blcount :: &u16(alloc.alloc(u64(hist) * u64(2)))
+	nextcode :: &u16(alloc.alloc(u64(hist) * u64(2)))
 	h := &Enc{
 		freq:       freq
 		len:        len

@@ -270,7 +270,7 @@ pub fn (a &array) reverse_in_place() {
 		x := &u8(__array_get_unsafe(a, i))
 		y := &u8(__array_get_unsafe(a, a.len - 1 - i))
 		for b := 0; b < a.elem_size; b++ {
-			tmp := x[b]
+			tmp :: x[b]
 			x[b] = y[b]
 			y[b] = tmp
 		}
@@ -282,7 +282,7 @@ pub fn (a &array) reverse_in_place() {
 pub fn (a &array) clone(al mem.Allocator) array {
 	alloc :: __pick_allocator(al, context.@allocator)
 	bytes :: isize(a.len) * isize(a.elem_size)
-	res := array{
+	res :: array{
 		data:      if a.len > 0 { alloc.alloc(u64(bytes)) } else { nil }
 		len:       a.len
 		cap:       a.len

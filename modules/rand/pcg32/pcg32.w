@@ -26,7 +26,7 @@ pub fn (rng &PCG32RNG) seed(seed_data []u32) {
 		eprintln('PCG32RNG needs 4 u32s to be seeded. First two the initial state and the last two the stream/step. Both in little endian format: [lower, higher].')
 		exit(1)
 	}
-	init_state := u64(seed_data[0]) | (u64(seed_data[1]) << 32)
+	init_state :: u64(seed_data[0]) | (u64(seed_data[1]) << 32)
 	init_seq := u64(seed_data[2]) | (u64(seed_data[3]) << 32)
 	rng.state = u64(0)
 	rng.inc = (init_seq << u64(1)) | u64(1)
@@ -48,7 +48,7 @@ pub fn (rng &PCG32RNG) u8() u8 {
 	}
 	rng.buffer = rng.u32()
 	rng.bytes_left = 3
-	value := u8(rng.buffer)
+	value :: u8(rng.buffer)
 	rng.buffer >>= 8
 	return value
 }
@@ -58,7 +58,7 @@ pub fn (rng &PCG32RNG) u8() u8 {
 pub fn (rng &PCG32RNG) u16() u16 {
 	if rng.bytes_left >= 2 {
 		rng.bytes_left -= 2
-		value := u16(rng.buffer)
+		value :: u16(rng.buffer)
 		rng.buffer >>= 16
 		return value
 	}

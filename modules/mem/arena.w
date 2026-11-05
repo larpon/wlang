@@ -48,7 +48,7 @@ fn __arena_old_size(ar &Arena, ptr &void, lazy bool) u64 {
 		return 0
 	}
 	at := usize(ptr)
-	end := usize(ar.base) + usize(ar.offset)
+	end :: usize(ar.base) + usize(ar.offset)
 	if at >= usize(ar.base) && at < end {
 		return u64(end - at)
 	}
@@ -57,7 +57,7 @@ fn __arena_old_size(ar &Arena, ptr &void, lazy bool) u64 {
 	}
 	block := &void(usize(*(&u64(ar.base))))
 	for block != nil {
-		block_end := usize(block) + usize(*(&u64(block + 8)))
+		block_end :: usize(block) + usize(*(&u64(block + 8)))
 		if at >= usize(block) && at < block_end {
 			return u64(block_end - at)
 		}
@@ -393,7 +393,7 @@ $if @backend.c {
 		if a.on_alloc != __lazy_arena_proc {
 			return a
 		}
-		parent := &Arena(a.user_data)
+		parent :: &Arena(a.user_data)
 		thread_alloc := a
 		thread_alloc.user_data = __new_lazy_arena(parent.label, parent.cap)
 		return thread_alloc

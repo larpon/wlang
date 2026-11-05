@@ -7,7 +7,7 @@ fn build() string {
 	scores := []int{}
 	scores << 3
 	scores << 9
-	p := Player{
+	p :: Player{
 		name:   'game'
 		scores: scores
 	}

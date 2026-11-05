@@ -42,7 +42,7 @@ fn main() {
 	srand(1)
 	acc := 0
 	for i := 0; i < 400000; i = i + 1 {
-		r := rand()
+		r :: rand()
 		acc = acc + (r & 0xff)
 	}
 	println(acc)
@@ -66,7 +66,7 @@ fn main() {
 // than `t.max_leaked_bytes`, `''` otherwise.
 fn leak_check(t LeakTest) string {
 	la := leak.make_allocator()
-	al := la.allocator()
+	al :: la.allocator()
 	defer {
 		la.free_leaks()
 	}
@@ -83,7 +83,7 @@ fn leak_check(t LeakTest) string {
 			allocator: al
 		}
 		res := code.interpret(config) or { return '${t.name}: interpret failed: ${err.msg()}'@temp }
-		ran_ok := res.result == .ok && res.vm.errors.len == 0
+		ran_ok :: res.result == .ok && res.vm.errors.len == 0
 		res.shutdown()
 		// the caller owns the `defines` map of the config
 		config.defines.free()
@@ -101,7 +101,7 @@ fn leak_check(t LeakTest) string {
 fn test_vm_pipeline_leak_thresholds() {
 	errs := []string{@allocator: context.temp_allocator}
 	for _, t in c_tests {
-		e := leak_check(t)
+		e :: leak_check(t)
 		if e != '' {
 			errs << e
 		}

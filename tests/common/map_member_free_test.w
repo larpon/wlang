@@ -11,7 +11,7 @@ fn (h &SeenTags) free() {
 }
 
 fn test_map_member_free() {
-	al := mem.default_allocator()
+	al :: mem.default_allocator()
 	h := SeenTags{
 		seen: #[string]bool{@allocator: al}
 		tags: []string{@allocator: al}

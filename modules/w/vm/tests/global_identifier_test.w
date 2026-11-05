@@ -30,9 +30,9 @@ fn test_chunk_state_of_two_mutable_global_idents() {
 	}
 	ch := cpres.chunk()
 
-	offset := context_init_offset(ch)
-	const_offset := context_init_constants_count(ch)
-	base := user_globals_offset(ch)
+	offset :: context_init_offset(ch)
+	const_offset :: context_init_constants_count(ch)
+	base :: user_globals_offset(ch)
 
 	// cpres.vm.disassemble('test_chunk_state_of_two_mutable_global_idents ==\n== ${code}'@temp, *ch)
 
@@ -71,9 +71,9 @@ fn test_chunk_state_of_mutable_global_ident() {
 	}
 	ch := cpres.chunk()
 
-	offset := context_init_offset(ch)
-	const_offset := context_init_constants_count(ch)
-	base := user_globals_offset(ch)
+	offset :: context_init_offset(ch)
+	const_offset :: context_init_constants_count(ch)
+	base :: user_globals_offset(ch)
 
 	// cpres.vm.disassemble('test_chunk_state_of_mutable_global_ident ==\n== ${code}'@temp, *ch)
 
@@ -107,9 +107,9 @@ fn test_chunk_state_of_two_mutable_global_idents_with_tail_literal_expression() 
 	}
 	ch := cpres.chunk()
 
-	offset := context_init_offset(ch)
-	const_offset := context_init_constants_count(ch)
-	base := user_globals_offset(ch)
+	offset :: context_init_offset(ch)
+	const_offset :: context_init_constants_count(ch)
+	base :: user_globals_offset(ch)
 
 	// cpres.vm.disassemble('test_chunk_state_of_two_mutable_global_idents_with_tail_literal_expression ==\n== ${code}'@temp, *ch)
 
@@ -145,9 +145,9 @@ fn test_chunk_state_of_two_mutable_global_idents_with_tail_expression() {
 	}
 	ch := cpres.chunk()
 
-	offset := context_init_offset(ch)
-	const_offset := context_init_constants_count(ch)
-	base := user_globals_offset(ch)
+	offset :: context_init_offset(ch)
+	const_offset :: context_init_constants_count(ch)
+	base :: user_globals_offset(ch)
 
 	// cpres.vm.disassemble('test_chunk_state_of_two_mutable_global_idents_with_tail_expression ==\n== ${code}'@temp, *ch)
 

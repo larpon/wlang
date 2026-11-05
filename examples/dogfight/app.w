@@ -437,7 +437,7 @@ fn (a &App) apply_ai_input(in_gb &Input, in_de &Input) {
 // bomb_limiter returns `true` on the *first* frame `side` drops a bomb.
 fn (a &App) bomb_limiter(side Side, now bool) bool {
 	si :: side.int()
-	fired := now && !a.prev_bomb[side]
+	fired :: now && !a.prev_bomb[side]
 	a.prev_bomb[side] = now
 	return fired
 }

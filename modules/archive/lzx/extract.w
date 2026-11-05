@@ -120,7 +120,7 @@ pub fn (r &Reader) extract_to_bytes(i int) ![]u8 {
 
 fn writer_take(s &io.Writer, a mem.Allocator) []u8 {
 	n :: int(s.size())
-	out := []u8{len: n, @allocator: a}
+	out :: []u8{len: n, @allocator: a}
 	if n > 0 {
 		mem.memcpy(out.data, s.data(), isize(n))
 	}

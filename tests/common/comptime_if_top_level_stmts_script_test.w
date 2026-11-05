@@ -3,7 +3,7 @@ struct Counter {
 }
 
 $if @os.linux || !@os.linux {
-	counter := Counter{n: 1}
+	counter :: Counter{n: 1}
 	assert counter.n == 1
 	println(counter.n)
 	total := 0

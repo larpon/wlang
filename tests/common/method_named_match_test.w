@@ -23,7 +23,7 @@ fn test_method_named_match() {
 	assert c.match(7)
 	assert !c.match(8)
 
-	r := match l.match(3) {
+	r :: match l.match(3) {
 		true { 1 }
 		else { 0 }
 	}

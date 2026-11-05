@@ -22,8 +22,8 @@ fn test_chunk_state_of_bitwise_and_expression() {
 	ch := cpres.chunk()
 	// cpres.vm.disassemble('test_chunk_state_of_bitwise_and_expression ==\n== ${code}'@temp, *ch)
 
-	offset := context_init_offset(ch)
-	const_offset := context_init_constants_count(ch)
+	offset :: context_init_offset(ch)
+	const_offset :: context_init_constants_count(ch)
 	assert ch.code.len == offset + 13
 	assert ch.code.slice_view(offset + 0, offset + 5) == [u8(bytecode.OpCode.constant), 0, 0, 0, u8(const_offset + 0)]
 	assert ch.code.slice_view(offset + 5, offset + 10) == [u8(bytecode.OpCode.constant), 0, 0, 0, u8(const_offset + 1)]
@@ -50,8 +50,8 @@ fn test_chunk_state_of_bitwise_not_expression() {
 	ch := cpres.chunk()
 	// cpres.vm.disassemble('test_chunk_state_of_bitwise_not_expression ==\n== ${code}'@temp, *ch)
 
-	offset := context_init_offset(ch)
-	const_offset := context_init_constants_count(ch)
+	offset :: context_init_offset(ch)
+	const_offset :: context_init_constants_count(ch)
 	assert ch.code.len == offset + 8
 	assert ch.code.slice_view(offset + 0, offset + 5) == [u8(bytecode.OpCode.constant), 0, 0, 0, u8(const_offset + 0)]
 	assert ch.code.slice_view(offset + 5, offset + 6) == [u8(bytecode.OpCode.bit_not)]
@@ -76,8 +76,8 @@ fn test_chunk_state_of_mod_expression() {
 	ch := cpres.chunk()
 	// cpres.vm.disassemble('test_chunk_state_of_mod_expression ==\n== ${code}'@temp, *ch)
 
-	offset := context_init_offset(ch)
-	const_offset := context_init_constants_count(ch)
+	offset :: context_init_offset(ch)
+	const_offset :: context_init_constants_count(ch)
 	assert ch.code.len == offset + 13
 	assert ch.code.slice_view(offset + 0, offset + 5) == [u8(bytecode.OpCode.constant), 0, 0, 0, u8(const_offset + 0)]
 	assert ch.code.slice_view(offset + 5, offset + 10) == [u8(bytecode.OpCode.constant), 0, 0, 0, u8(const_offset + 1)]

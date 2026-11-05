@@ -9,8 +9,8 @@ $import math.bits
 // quicker than BitField.set_bit
 @[inline]
 fn bit_set(a []u64, n int) {
-	byte_offset := n / digit_bits
-	mask := u64(1) << u32(n % digit_bits)
+	byte_offset :: n / digit_bits
+	mask :: u64(1) << u32(n % digit_bits)
 	$if @d.debug {
 		assert a.len >= byte_offset
 	}
@@ -18,8 +18,8 @@ fn bit_set(a []u64, n int) {
 }
 
 fn knuth_divide_array_by_array(operand_a []u64, operand_b []u64, quotient []u64, remainder []u64) {
-	m := operand_a.len - operand_b.len
-	n := operand_b.len
+	m :: operand_a.len - operand_b.len
+	n :: operand_b.len
 	u := []u64{len: operand_a.len + 1}
 	v := []u64{len: n}
 	// NOTE: W has no `array.last()`
@@ -27,7 +27,7 @@ fn knuth_divide_array_by_array(operand_a []u64, operand_b []u64, quotient []u64,
 
 	if leading_zeros > 0 {
 		carry := u64(0)
-		amount := digit_bits - leading_zeros
+		amount :: digit_bits - leading_zeros
 		for i in 0..operand_a.len {
 			temp := (operand_a[i] << leading_zeros) | carry
 			u[i] = temp & max_digit
@@ -36,7 +36,7 @@ fn knuth_divide_array_by_array(operand_a []u64, operand_b []u64, quotient []u64,
 		u[operand_a.len] = carry
 		carry = 0
 		for i in 0..operand_b.len {
-			temp := (operand_b[i] << leading_zeros) | carry
+			temp :: (operand_b[i] << leading_zeros) | carry
 			v[i] = temp & max_digit
 			carry = operand_b[i] >> amount
 		}
@@ -65,7 +65,7 @@ fn knuth_divide_array_by_array(operand_a []u64, operand_b []u64, quotient []u64,
 		u_j_n_1 := u[j + n - 1]
 		u_j_n_2 := u[j + n - 2]
 
-		qr := bits.div_64(u_j_n >> (64 - digit_bits), (u_j_n << digit_bits) | u_j_n_1, v_n_1)
+		qr :: bits.div_64(u_j_n >> (64 - digit_bits), (u_j_n << digit_bits) | u_j_n_1, v_n_1)
 		qhat := qr.quo
 		rhat := qr.rem
 		x := bits.mul_64(qhat, v_n_2)
@@ -75,7 +75,7 @@ fn knuth_divide_array_by_array(operand_a []u64, operand_b []u64, quotient []u64,
 		x1 = (x1 << (64 - digit_bits)) | (x2 >> digit_bits)
 		for greater_than(x1, x2, rhat, u_j_n_2) {
 			qhat--
-			prev := rhat
+			prev :: rhat
 			rhat += v_n_1
 			if rhat < prev {
 				break
@@ -88,9 +88,9 @@ fn knuth_divide_array_by_array(operand_a []u64, operand_b []u64, quotient []u64,
 		}
 		carry := u64(0)
 		for i in 0..n {
-			hl := bits.mul_add_64(v[i], qhat, carry)
+			hl :: bits.mul_add_64(v[i], qhat, carry)
 			hi := hl.hi
-			lo := hl.lo
+			lo :: hl.lo
 			remainder[i] = lo & max_digit
 			carry = (hi << (64 - digit_bits)) | (lo >> digit_bits)
 		}
@@ -98,7 +98,7 @@ fn knuth_divide_array_by_array(operand_a []u64, operand_b []u64, quotient []u64,
 
 		borrow := u64(0)
 		for i in 0..n + 1 {
-			result := u[j + i] - remainder[i] - borrow
+			result :: u[j + i] - remainder[i] - borrow
 			u[j + i] = result & max_digit
 			borrow = (result >> digit_bits) & 1
 		}
@@ -106,7 +106,7 @@ fn knuth_divide_array_by_array(operand_a []u64, operand_b []u64, quotient []u64,
 			qhat--
 			carry = u64(0)
 			for i in 0..n {
-				sum := u[j + i] + v[i] + carry
+				sum :: u[j + i] + v[i] + carry
 				u[j + i] = sum & max_digit
 				carry = sum >> digit_bits
 			}
@@ -120,7 +120,7 @@ fn knuth_divide_array_by_array(operand_a []u64, operand_b []u64, quotient []u64,
 		carry := u64(0)
 		max_leading_digit := (u64(1) << leading_zeros) - 1
 		for i := n - 1; i >= 0; i-- {
-			current_limb := u[i]
+			current_limb :: u[i]
 			remainder[i] = (current_limb >> leading_zeros) | carry
 			carry = (current_limb & max_leading_digit) << (digit_bits - leading_zeros)
 		}

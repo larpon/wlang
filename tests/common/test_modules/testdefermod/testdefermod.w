@@ -12,6 +12,6 @@ pub fn propagate(c &int, ok bool) !int {
 	defer {
 		*c = *c + 10
 	}
-	n := bump_in_defer(c, ok)!
+	n :: bump_in_defer(c, ok)!
 	return n + 1
 }

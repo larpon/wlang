@@ -44,7 +44,7 @@ fn test_map_enum_key() {
 	lu[.star] = mul
 	assert lu[.plus](6, 7) == 13
 	assert lu[.star](6, 7) == 42
-	f := lu[.plus]
+	f :: lu[.plus]
 	assert f(20, 22) == 42
 
 	println('map_enum_key ok')

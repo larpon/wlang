@@ -25,12 +25,12 @@ fn test_assert_rewrite() {
 	assert 100 <= 999
 	assert '' == ''
 	assert 'monkey' != ''
-	n := u8(5)
+	n :: u8(5)
 	assert n == 5
-	c := Color.green
+	c :: Color.green
 	assert c == .green
 	assert c != .red
-	p := &Pt{
+	p :: &Pt{
 		x: 1
 		y: 2
 	}

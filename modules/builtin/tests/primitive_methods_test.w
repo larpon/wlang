@@ -90,7 +90,7 @@ fn test_u8_utf8_char_len() {
 	assert u8(0xbf).utf8_char_len() == 1
 	assert u8(0xf8).utf8_char_len() == 4
 	assert u8(0xff).utf8_char_len() == 4
-	s := 'aä€😀'
+	s :: 'aä€😀'
 	assert s.str[0].utf8_char_len() == 1
 	assert s.str[1].utf8_char_len() == 2
 	assert s.str[3].utf8_char_len() == 3

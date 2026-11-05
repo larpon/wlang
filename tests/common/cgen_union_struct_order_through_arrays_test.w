@@ -26,7 +26,7 @@ struct BNot {
 }
 
 fn test_union_struct_order_through_arrays() {
-	u := BUnary{
+	u :: BUnary{
 		data: BUnaryData{
 			num: 3
 		}

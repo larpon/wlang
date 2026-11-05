@@ -61,14 +61,14 @@ fn body_has_decl(r &code.CompileRetRes, fqn string, kind DeclKind) bool {
 		if fe.kind != .fn_expr {
 			continue
 		}
-		found_fqn := fn_fqn(r, st, fe, kind) or { continue }
+		found_fqn :: fn_fqn(r, st, fe, kind) or { continue }
 		if found_fqn == fqn {
 			in_body = true
 			break
 		}
 	}
 	if kind == .method && r.facts.code.has_fn_main {
-		in_scopes := fqn in r.facts.scope_pos
+		in_scopes :: fqn in r.facts.scope_pos
 		if in_body != in_scopes {
 			panic('body_has_decl: AST/scopes disagree for "${fqn}" (kind=${kind}) - body=${in_body} scopes=${in_scopes}')
 		}
@@ -115,7 +115,7 @@ fn count_nodes(r &code.CompileRetRes) ExpectedCount {
 fn run_group(group string, cases []UnusedTestCase) ! {
 	a := context.temp_allocator
 	dir := os.join_path(@code.dir, group, a)
-	entries := os.ls(dir, a)!
+	entries :: os.ls(dir, a)!
 	seen := #[string]bool{@allocator: a}
 	for _, entry in entries {
 		if !entry.ends_with('.w') {
@@ -132,7 +132,7 @@ fn run_group(group string, cases []UnusedTestCase) ! {
 					assert false, 'compile failed for ${path}: ${err.msg()}'
 					return
 				}
-				actual := count_nodes(&r)
+				actual :: count_nodes(&r)
 				$if @d.dump_unused_counts {
 					eprintln('${entry}: ${actual}')
 				}

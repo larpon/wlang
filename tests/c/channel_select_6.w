@@ -8,8 +8,8 @@
 fn do_select(ch1 chan int, ch2 chan int, chf1 chan f64, chf2 chan f64, sumch1 chan i64, sumch2 chan i64) {
 	sum1 := i64(0)
 	sum2 := i64(0)
-	f1 := 17.0
-	f2 := 7.0
+	f1 :: 17.0
+	f2 :: 7.0
 	for _ in 0..20000 + chf1.cap / 3 {
 		select {
 			chf1 <- f1 {}
@@ -60,16 +60,16 @@ fn test_select() {
 	spawn do_send_int(ch2, 17)
 	spawn do_select(ch1, ch2, chf1, chf2, chsum1, chsum2)
 
-	sum1 := <-chsum1 + <-chsum1 + <-chsum1
-	sum2 := <-chsum2 + <-chsum2 + <-chsum2
+	sum1 :: <-chsum1 + <-chsum1 + <-chsum1
+	sum2 :: <-chsum2 + <-chsum2 + <-chsum2
 	sumf1 := <-chsumf1
 	// empty channel buffer
 	for _ in 0..chf1.cap {
 		sumf1 += <-chf1
 	}
-	sumf2 := <-chsumf2 + <-chsumf2
+	sumf2 :: <-chsumf2 + <-chsumf2
 	// Use Gauß' formula
-	expected_sum := i64(10000) * (10000 - 1) / 2
+	expected_sum :: i64(10000) * (10000 - 1) / 2
 	assert sum1 == 3 * expected_sum
 	assert sum2 == (7 + 17) * expected_sum
 	assert sumf1 == 17.0 * f64(10000 + chf1.cap)

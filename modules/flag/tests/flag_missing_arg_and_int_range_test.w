@@ -10,7 +10,7 @@ struct Config {
 
 fn error_msg(input []string, style flag.Style, delimiter string) string {
 	msg := ''
-	m := flag.to_struct.<Config>(input, style: style, delimiter: delimiter) or {
+	m :: flag.to_struct.<Config>(input, style: style, delimiter: delimiter) or {
 		msg = err.msg()
 		flag.Mapped.<Config>{}
 	}
@@ -28,7 +28,7 @@ fn test_missing_argument() {
 
 fn test_empty_argument_is_an_argument() ! {
 	// An empty argument is *present*, unlike a missing one
-	m := flag.to_struct.<Config>(['--name', ''], style: .v_flag_parser)!
+	m :: flag.to_struct.<Config>(['--name', ''], style: .v_flag_parser)!
 	assert m.res.name == ''
 	assert m.no_matches.len == 0
 }
@@ -40,7 +40,7 @@ fn test_int_out_of_range() {
 }
 
 fn test_int_in_range() ! {
-	m := flag.to_struct.<Config>(['--port', '65535', '--tiny', '-128', '--amount', '2147483647'], style: .v_flag_parser)!
+	m :: flag.to_struct.<Config>(['--port', '65535', '--tiny', '-128', '--amount', '2147483647'], style: .v_flag_parser)!
 	assert m.res.port == 65535
 	assert m.res.tiny == -128
 	assert m.res.amount == 2147483647

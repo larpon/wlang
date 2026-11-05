@@ -15,7 +15,7 @@ fn main() {
 		eprintln(c_usage)
 		exit(2)
 	}
-	mode := args[1]
+	mode :: args[1]
 	defines := #[string]string{}
 	for i in 3..args.len {
 		eq := args[i].index('=') or {

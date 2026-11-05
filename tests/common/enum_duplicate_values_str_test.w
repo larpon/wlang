@@ -12,7 +12,7 @@ fn test_str_of_duplicate_value_is_first_variant() {
 
 fn test_cast_of_duplicate_value_is_first_variant() {
 	n := 1
-	level := Level(n)
+	level :: Level(n)
 	assert level == .low
 	assert level == .min
 	assert '${level}' == '.low'

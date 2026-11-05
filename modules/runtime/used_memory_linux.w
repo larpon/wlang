@@ -16,7 +16,7 @@ pub fn used_memory() !u64 {
 	defer {
 		os.fclose(f)
 	}
-	read := int(os.fread(pc, usize(1), usize(buffer.len), f))
+	read :: int(os.fread(pc, usize(1), usize(buffer.len), f))
 	if read <= 0 {
 		return error('could not read from /proc/self/stat')
 	}
@@ -41,7 +41,7 @@ pub fn used_memory() !u64 {
 		ndigits++
 		c++
 	}
-	rss_pages := string{str: pc, len: u32(ndigits)}.u64()
+	rss_pages :: string{str: pc, len: u32(ndigits)}.u64()
 	page_size := c_sysconf(c_sc_pagesize)
 	return u64(rss_pages * u64(page_size))
 }

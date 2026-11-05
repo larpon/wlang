@@ -7,7 +7,7 @@ fn test_import_all_cat_stages() {
 	assert ism.message(false) == 'code path'
 	assert ism.message(true) == 'ok'
 
-	p := ism.platform()
+	p :: ism.platform()
 	assert p.len > 0
 
 	println('import stages ok')

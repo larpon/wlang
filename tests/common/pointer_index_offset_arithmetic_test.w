@@ -14,7 +14,7 @@ fn test_pointer_index_offset_arithmetic() {
 	assert ptr[7] == 72 // H
 
 	// Index via variable
-	idx := 5
+	idx :: 5
 	assert ptr[idx] == 70 // F
 
 	mem.free(ptr)

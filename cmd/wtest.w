@@ -44,7 +44,7 @@ fn flag_table(a mem.Allocator) []cli.Flag {
 
 // parse_options parses the `wlang test` arguments `args` (without the executable), flags first, then the paths.
 fn parse_options(args []string, a mem.Allocator) !Options {
-	p := cli.parse(args, flag_table(a), program: '${exe.name(a)} test'@(a), allocator: a)!
+	p :: cli.parse(args, flag_table(a), program: '${exe.name(a)} test'@(a), allocator: a)!
 	opt := Options{
 		paths: p.rest
 	}
@@ -87,12 +87,12 @@ struct Session {
 
 fn worker(s &Session, todo chan int, started chan int, done chan int) {
 	for {
-		i := <-todo or { -1 }
+		i :: <-todo or { -1 }
 		if i < 0 {
 			break
 		}
 		started <- i
-		job := s.jobs[i]
+		job :: s.jobs[i]
 		tf := s.files[job.file]
 		a := mem.default_allocator()
 		s.results[i] = runner.run(runner.command(s.wlang, s.w_flags, &tf, job.backend, a), tf.retry, a)
@@ -118,7 +118,7 @@ fn (m &Monitor) wait_done(s &Session, a mem.Allocator) int {
 	}
 	for {
 		ji := -1
-		wait := m.next - m.sw.elapsed()
+		wait :: m.next - m.sw.elapsed()
 		select {
 			i := <-m.started {
 				if m.starts[i] == 0 {
@@ -154,7 +154,7 @@ fn (m &Monitor) report(s &Session, a mem.Allocator) {
 	lines << ''
 	lines << '       >>>>> ${time.now().format_ss_micro(a)} | period ${m.reports:2} | started: ${now.string(a):10} ago | w_jobs: ${m.njobs} | _test.w files: ${m.nfiles:5} | R: ${running.len:3}'@(a)
 	for k, i in running {
-		job := s.jobs[i]
+		job :: s.jobs[i]
 		ago := time.Duration(i64(now) - (m.starts[i] - 1)).string(a)
 		lines << '       >>>>>   running ${k + 1:2}/${running.len:-2}, ${job.backend:-2}, started: ${ago:10} ago, `${s.files[job.file].path}`'@(a)
 	}
@@ -171,7 +171,7 @@ fn pad(s string, n int, a mem.Allocator) string {
 
 // progress returns `[n/total]` with `n` left padded to the width of `total`.
 fn progress(n int, total int, a mem.Allocator) string {
-	total_s := '${total:2}'@(a)
+	total_s :: '${total:2}'@(a)
 	n_s := '${n}'@(a)
 	if int(n_s.len) < int(total_s.len) {
 		n_s = '${' '.repeat(int(total_s.len) - int(n_s.len), a)}${n_s}'@(a)
@@ -199,12 +199,12 @@ fn cell(backend string, r &runner.JobResult, ran bool, a mem.Allocator) string {
 }
 
 fn first_difference(vm_out string, c_out string, a mem.Allocator) string {
-	vm_lines := vm_out.split_into_lines(a)
-	c_lines := c_out.split_into_lines(a)
-	n := if vm_lines.len > c_lines.len { vm_lines.len } else { c_lines.len }
+	vm_lines :: vm_out.split_into_lines(a)
+	c_lines :: c_out.split_into_lines(a)
+	n :: if vm_lines.len > c_lines.len { vm_lines.len } else { c_lines.len }
 	for i in 0..n {
-		l1 := if i < vm_lines.len { vm_lines[i] } else { '<no line>' }
-		l2 := if i < c_lines.len { c_lines[i] } else { '<no line>' }
+		l1 :: if i < vm_lines.len { vm_lines[i] } else { '<no line>' }
+		l2 :: if i < c_lines.len { c_lines[i] } else { '<no line>' }
 		if l1 != l2 {
 			return '   output line ${i + 1} differs:\n     vm: ${l1}\n      c: ${l2}'@(a)
 		}
@@ -240,7 +240,7 @@ fn main() {
 		return
 	}
 	if opt.help || opt.paths.len == 0 {
-		exe_name := exe.name(a)
+		exe_name :: exe.name(a)
 		println(cli.usage('Usage: ${exe_name} [${exe_name} flags] test [flags] <dirs or files>\n\nFlags:'@(a), flag_table(a), a))
 		exit(if opt.help { 0 } else { 64 })
 	}
@@ -255,15 +255,15 @@ fn main() {
 		eprintln('unknown -backend "${opt.backend}", use vm, c or both'@(a))
 		exit(64)
 	}
-	wlang := exe.w(allocator: a) or {
+	wlang :: exe.w(allocator: a) or {
 		eprintln(err.msg())
 		exit(1)
 		return
 	}
 	eprintln('Testing using ${wlang}'@temp) // keep in dual implementation phase
-	w_flags := os.getenv('W_TEST_WFLAGS', a) or { ''.clone(a) }
+	w_flags :: os.getenv('W_TEST_WFLAGS', a) or { ''.clone(a) }
 	only := os.getenv('W_TEST_ONLY', a) or { opt.run_only.clone(a) }
-	w_jobs := if opt.jobs > 0 { opt.jobs } else { runtime.w_jobs() }
+	w_jobs :: if opt.jobs > 0 { opt.jobs } else { runtime.w_jobs() }
 
 	s := Session{
 		wlang:   wlang
@@ -307,7 +307,7 @@ fn main() {
 	todo := chan int{cap: s.jobs.len}
 	started := chan int{cap: s.jobs.len}
 	done := chan int{cap: s.jobs.len}
-	period := runner.report_period(a)
+	period :: runner.report_period(a)
 	m := Monitor{
 		started: started
 		done:    done
@@ -338,14 +338,14 @@ fn main() {
 		}
 		n++
 		skipped++
-		reason := if skips[fi] != '' { skips[fi] } else { 'backends: ${tf.backends}'@(a) }
+		reason :: if skips[fi] != '' { skips[fi] } else { 'backends: ${tf.backends}'@(a) }
 		if !opt.silent {
 			println('${term.colorize(term.bright_yellow, ' SKIP ', a)}${progress(n, s.files.len, a)} ${pad('', 36, a)}${tf.kind()} ${tf.path}   (${reason})'@(a))
 		}
 	}
 	for _ in 0..s.jobs.len {
-		ji := m.wait_done(&s, a)
-		fi := s.jobs[ji].file
+		ji :: m.wait_done(&s, a)
+		fi :: s.jobs[ji].file
 		pending[fi]--
 		if pending[fi] > 0 {
 			continue
@@ -356,7 +356,7 @@ fn main() {
 		ran := []bool{len: 2, @allocator: a}
 		details := []string{@allocator: a}
 		for bi, backend in w.c_supported_backends {
-			j := file_jobs[fi * 2 + bi]
+			j :: file_jobs[fi * 2 + bi]
 			if j < 0 {
 				continue
 			}
@@ -380,10 +380,10 @@ fn main() {
 			details << first_difference(s.results[vm_j].output, s.results[c_j].output, a)
 			reproduce << s.results[c_j].cmd
 		}
-		empty := runner.JobResult{}
+		empty :: runner.JobResult{}
 		vm_r := if vm_j >= 0 { s.results[vm_j] } else { empty }
 		c_r := if c_j >= 0 { s.results[c_j] } else { empty }
-		status := if ok { term.colorize(term.green, ' OK   ', a) } else { term.failed(' FAIL ', a) }
+		status :: if ok { term.colorize(term.green, ' OK   ', a) } else { term.failed(' FAIL ', a) }
 		if ok {
 			passed++
 		} else {
@@ -403,14 +403,14 @@ fn main() {
 	for i, cmd in reproduce {
 		println('${term.failed('To reproduce failure ${i + 1} run:'@(a), a)}    ${cmd}'@(a))
 	}
-	total := passed + failed + skipped
+	total :: passed + failed + skipped
 	ms := sw.elapsed().milliseconds()
-	summary := term.colorize(term.bold, 'Summary for ${term.colorize(term.gray, 'all W _test.w files', a)}:'@(a), a)
-	failed_s := count_label(failed, 'failed', term.red, a)
-	passed_s := count_label(passed, 'passed', term.green, a)
-	skipped_s := count_label(skipped, 'skipped', term.yellow, a)
-	elapsed := term.colorize(term.bold, 'Elapsed time:', a)
-	jobs_s := term.colorize(term.bold, '${w_jobs}'@(a), a)
+	summary :: term.colorize(term.bold, 'Summary for ${term.colorize(term.gray, 'all W _test.w files', a)}:'@(a), a)
+	failed_s :: count_label(failed, 'failed', term.red, a)
+	passed_s :: count_label(passed, 'passed', term.green, a)
+	skipped_s :: count_label(skipped, 'skipped', term.yellow, a)
+	elapsed :: term.colorize(term.bold, 'Elapsed time:', a)
+	jobs_s :: term.colorize(term.bold, '${w_jobs}'@(a), a)
 	println('${summary} ${failed_s}, ${passed_s}, ${skipped_s}, ${total} total. ${elapsed} ${ms} ms, on ${jobs_s} jobs.'@(a))
 	if failed > 0 {
 		exit(1)

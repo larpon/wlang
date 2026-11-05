@@ -179,7 +179,7 @@ fn test_direct_to_doc() ! {
 }
 
 fn test_attrs() ! {
-	d2 := flag.to_doc(Config{},
+	d2 :: flag.to_doc(Config{},
 		fields: #{
 			'level': 'This is a doc string of the field `level` on struct `Config`'
 			'-e, --extra': 'Extra flag that does not exist on the struct, but we want documented (in same format as the others)'
@@ -189,7 +189,7 @@ fn test_attrs() ! {
 }
 
 fn test_attrs_override() ! {
-	d3 := flag.to_doc(Config{},
+	d3 :: flag.to_doc(Config{},
 		name:        'my app'
 		version:     '1.0'
 		description: 'My application'
@@ -198,7 +198,7 @@ fn test_attrs_override() ! {
 }
 
 fn test_flag_to_doc_spacing_and_new_lines() ! {
-	d4 := flag.to_doc(DocTest{},
+	d4 :: flag.to_doc(DocTest{},
 		description: 'Flag to doc test.\nContent here'
 		footer:      '\nFooter content'
 		fields:      field_docs()
@@ -206,7 +206,7 @@ fn test_flag_to_doc_spacing_and_new_lines() ! {
 	assert d4 == doc4()
 
 	// Test in compact mode also
-	d5 := flag.to_doc(DocTest{},
+	d5 :: flag.to_doc(DocTest{},
 		options:     flag.DocOptions{
 			compact: true
 		}

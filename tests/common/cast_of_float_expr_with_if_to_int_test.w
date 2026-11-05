@@ -1,6 +1,6 @@
 fn test_cast_of_float_expr_with_if_to_int() {
-	v := f64(-2.5)
-	neg := v < 0.0
+	v :: f64(-2.5)
+	neg :: v < 0.0
 	assert i64((if neg { -v } else { v }) * 2.0 + 0.5) == 5
 	assert i64(if neg { -v } else { v }) == 2
 	assert i64(v * 2.0) == -5

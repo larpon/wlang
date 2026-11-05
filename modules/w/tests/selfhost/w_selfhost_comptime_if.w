@@ -56,7 +56,7 @@ fn run_src_in(src string, defines []string, al mem.Allocator) string {
 	if code_ast.errors.len > 0 {
 		return 'ERR:${code_ast.errors[0].text}'
 	}
-	memory := vm.new_memory(ts, al)
+	memory :: vm.new_memory(ts, al)
 	cp := vm.make_compiler(vm.CompilerConfig{
 		facts:     fs
 		memory:    memory

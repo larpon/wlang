@@ -18,10 +18,10 @@ fn test_push_and_pop_past_2gib() {
 	block := Block64K{}
 	block.bytes[7] = 42
 	blocks << block
-	last := &u8(data + isize(c_blocks_over_2gib) * isize(c_block_size))
+	last :: &u8(data + isize(c_blocks_over_2gib) * isize(c_block_size))
 	assert last[7] == 42
 	assert blocks[c_blocks_over_2gib].bytes[7] == 42
-	popped := blocks.pop()
+	popped :: blocks.pop()
 	assert popped.bytes[7] == 42
 	mem.free(data)
 }

@@ -38,7 +38,7 @@ pub fn utf8_data(data &u8, len int) bool {
 	state := 0
 
 	for i := 0; i < len; i++ {
-		b := data[i]
+		b :: data[i]
 		state = int(c_utf8d[256 + state + int(c_utf8d[b])])
 		if state == 12 {
 			return false

@@ -46,7 +46,7 @@ fn test_split_into_lines() {
 		'${line_content}\n${line_content}\n${line_content}',
 		'${line_content}\n${line_content}\r\n${line_content}',
 	] {
-		lines := text.split_into_lines()
+		lines :: text.split_into_lines()
 		assert lines.len == 3
 		for line in lines {
 			assert line == line_content

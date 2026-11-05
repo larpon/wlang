@@ -17,9 +17,9 @@ fn rune_literal_bytes(s string, al mem.Allocator) []u8 {
 	out := []u8{cap: int(s.len), @allocator: al}
 	i := 0
 	for i < int(s.len) {
-		c := s.at(i)
+		c :: s.at(i)
 		if c == `\\` && i + 1 < int(s.len) {
-			n := s.at(i + 1)
+			n :: s.at(i + 1)
 			match n {
 				`n` {
 					out << `\n`
@@ -63,7 +63,7 @@ fn c_integer_literal(value string, al mem.Allocator) string {
 	if value.len > 0 && value.len <= 9 && (value.len == 1 || value.str[0] != `0`) {
 		plain := true
 		for i := 0; i < int(value.len); i++ {
-			ch := value.str[i]
+			ch :: value.str[i]
 			if ch < `0` || ch > `9` {
 				plain = false
 				break
@@ -74,7 +74,7 @@ fn c_integer_literal(value string, al mem.Allocator) string {
 		}
 	}
 	v := value.replace('_', '', al)
-	parsed := w.parse_integer_literal(v, al) or { return v }
+	parsed :: w.parse_integer_literal(v, al) or { return v }
 	if parsed.magnitude > u64(9223372036854775807) {
 		return '${parsed.magnitude}ULL'@(al) // exceeds i64 range
 	}
@@ -129,7 +129,7 @@ fn c_string_literal(value string, al mem.Allocator) string {
 		i++
 	}
 	sb.write_byte(`"`)
-	out := sb.clone(al)
+	out :: sb.clone(al)
 	sb.free()
 	return out
 }

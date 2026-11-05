@@ -38,9 +38,9 @@ r := a == b'
 			assert ts.kind_of(ta) == .struct_type && ts.bare_ident(ta) == 'Pt'
 		}
 		if st.kind == .decl && st.data.decl.ident == 'r' {
-			ve := code_ast.expr(st.data.decl.value)
+			ve :: code_ast.expr(st.data.decl.value)
 			assert ve.kind == .call
-			callee := code_ast.expr(ve.data.call.left)
+			callee :: code_ast.expr(ve.data.call.left)
 			assert callee.kind == .member
 			assert code_ast.expr(callee.data.ident.left).data.ident.value == 'cmp'
 			assert callee.data.ident.value == 'eq_Pt'

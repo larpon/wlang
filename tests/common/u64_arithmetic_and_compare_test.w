@@ -4,11 +4,11 @@ fn test_u64_arithmetic_and_compare() {
 	assert a != u64(999)
 
 	b :u64: 500
-	sum := a + b
-	diff := a - b
-	prod := a * 2
-	quot := a / b
-	rem := a % b
+	sum :: a + b
+	diff :: a - b
+	prod :: a * 2
+	quot :: a / b
+	rem :: a % b
 	assert sum == u64(1500)
 	assert diff == u64(500)
 	assert prod == u64(2000)
@@ -54,7 +54,7 @@ fn test_u64_arithmetic_and_compare() {
 	assert bits_a | bits_b == 0xFFFF
 	assert bits_a ^ bits_b == 0xFF00
 
-	wide_a := u64(0xFF_FF_FF_FF_FF_FF)
+	wide_a :: u64(0xFF_FF_FF_FF_FF_FF)
 	wide_b := u64(0x00_FF_FF_FF_00_00)
 	assert wide_a & wide_b == u64(0x00_FF_FF_FF_00_00)
 	assert wide_a | wide_b == u64(0xFF_FF_FF_FF_FF_FF)

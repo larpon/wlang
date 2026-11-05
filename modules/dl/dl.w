@@ -101,7 +101,7 @@ pub fn dlerror(a mem.Allocator) string {
 
 // open_opt loads the dynamic shared object at `filename`, or errors with the `dl` diagnostic.
 pub fn open_opt(filename string, flags int, a mem.Allocator) !&void {
-	handle := open(filename, flags)
+	handle :: open(filename, flags)
 	if handle == nil {
 		return error(dlerror(a))
 	}
@@ -111,7 +111,7 @@ pub fn open_opt(filename string, flags int, a mem.Allocator) !&void {
 // sym_opt returns the address of `symbol` in the shared object `handle`, or errors with
 // the `dl` diagnostic.
 pub fn sym_opt(handle &void, symbol string, a mem.Allocator) !&void {
-	sym_handle := sym(handle, symbol)
+	sym_handle :: sym(handle, symbol)
 	if sym_handle == nil {
 		return error(dlerror(a))
 	}

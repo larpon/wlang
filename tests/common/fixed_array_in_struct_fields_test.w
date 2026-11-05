@@ -11,7 +11,7 @@ struct Planet {
 }
 
 fn test_fixed_array_in_struct_fields() {
-	p := Planet{in_solar_system: true}
+	p :: Planet{in_solar_system: true}
 	assert p.in_solar_system == true
 	assert p.moons_1.len == 2
 	assert p.moons_1[0] == 0.0

@@ -16,8 +16,8 @@ fn main() {
 	for _ in 0..c_workers {
 		ts << spawn nap()
 	}
-	napped := ts.wait()
-	elapsed := sw.elapsed().milliseconds()
+	napped :: ts.wait()
+	elapsed :: sw.elapsed().milliseconds()
 
 	assert napped.len == c_workers
 	for n in napped {

@@ -2,7 +2,7 @@ $import term.termios
 
 fn test_portable() {
 	assert 123 == termios.flag(123)
-	o := termios.Termios{
+	o :: termios.Termios{
 		c_lflag: u32(termios.flag(0xFFFF))
 	}
 	n := o

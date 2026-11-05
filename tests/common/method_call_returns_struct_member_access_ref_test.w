@@ -3,7 +3,7 @@ struct Box {
 }
 
 fn (b &Box) doubled() &Box {
-	out := &Box{v: b.v * 2}
+	out :: &Box{v: b.v * 2}
 	return out
 }
 

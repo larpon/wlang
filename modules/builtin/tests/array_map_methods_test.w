@@ -100,7 +100,7 @@ fn test_map_clone() {
 	for i in 0..100 {
 		c[i] = 'v${i}'
 	}
-	d := c.clone()
+	d :: c.clone()
 	c.clear()
 	assert d.len == 100
 	assert d[42] == 'v42'

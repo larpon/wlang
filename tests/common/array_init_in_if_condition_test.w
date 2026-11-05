@@ -3,7 +3,7 @@ struct Bag {
 }
 
 fn test_array_init_in_if_condition() {
-	n := 2
+	n :: 2
 	if [1, 2].len == n {
 		println('cond')
 	}
@@ -12,7 +12,7 @@ fn test_array_init_in_if_condition() {
 	} else if [1, 2, 3].len == 3 {
 		println('else if cond')
 	}
-	x := if [4, 5].len == n { 'expr' } else { 'no' }
+	x :: if [4, 5].len == n { 'expr' } else { 'no' }
 	assert x == 'expr'
 	match n {
 		[9].len {

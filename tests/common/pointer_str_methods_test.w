@@ -12,7 +12,7 @@ fn test_pointer_str_methods() {
 	raw := mem.malloc(1)
 	raw[0] = 7
 
-	addr_void := raw.str()
+	addr_void :: raw.str()
 	assert addr_void.len > u32(0)
 	assert addr_void == ptr_str(raw)
 	assert show_u8(raw).len > u32(0)

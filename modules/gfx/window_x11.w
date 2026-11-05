@@ -477,7 +477,7 @@ fn (c &Context) window_index(window Window) !int {
 	if c.window_state == nil {
 		return error('gfx: no window system connection'@error)
 	}
-	x11 := &XState(c.window_state)
+	x11 :: &XState(c.window_state)
 	slot_index :: int(window.id & u32(0xffff)) - 1
 	generation :: u16(window.id >> u32(16))
 	if slot_index < 0 || slot_index >= x11.windows.len {

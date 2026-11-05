@@ -17,7 +17,7 @@ fn test_any_init() {
 	iv := any{type: $typeof(int), data: &x}
 	assert iv.type.size == 4
 	println(describe(iv))
-	ip := &int(iv.data)
+	ip :: &int(iv.data)
 	assert *ip == 42
 
 	s := 'hello'

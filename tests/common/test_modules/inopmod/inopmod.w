@@ -14,7 +14,7 @@ pub fn in_array_literal(s string) bool {
 
 pub fn in_dynamic_array(s string) bool {
 	a := ['x', 'y']
-	r := s in a
+	r :: s in a
 	a.free()
 	return r
 }
@@ -22,7 +22,7 @@ pub fn in_dynamic_array(s string) bool {
 pub fn in_map(k string) bool {
 	m := #[string]int{}
 	m['a'] = 1
-	r := k in m
+	r :: k in m
 	m.free()
 	return r
 }

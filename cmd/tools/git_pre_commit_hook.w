@@ -35,7 +35,7 @@ fn main() {
 	// This hook cares only about the changed W files, that will be committed, as reported by git itself:
 	changed := os.execute('git diff --cached --name-only --diff-filter=ACMR -- "*.w"')
 
-	all_changed_wfiles := changed.output.trim_space().split_into_lines()
+	all_changed_wfiles :: changed.output.trim_space().split_into_lines()
 	wfiles := []string{}
 	for _, file in all_changed_wfiles {
 		if file != '' {
@@ -46,15 +46,15 @@ fn main() {
 		eprintln('>>> 0 changed W files, that may need formatting found.')
 		exit(0)
 	}
-	wexe := wlang()
+	wexe :: wlang()
 	quoted := []string{}
 	for _, wfile in wfiles {
 		quoted << os.quoted_path(wfile)
 	}
-	all_wfiles_on_a_line := quoted.join(' ')
+	all_wfiles_on_a_line :: quoted.join(' ')
 	configured_stop_committing := os.execute('git config --bool hooks.stopCommitOfNonWfmtedWFiles')
 	if configured_stop_committing.output.trim_space().bool() {
-		verify_result := os.execute('${wexe} fmt -verify ${all_wfiles_on_a_line}')
+		verify_result :: os.execute('${wexe} fmt -verify ${all_wfiles_on_a_line}')
 		if verify_result.exit_code != 0 {
 			eprintln(verify_result.output)
 		}

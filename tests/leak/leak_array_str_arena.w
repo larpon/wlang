@@ -7,7 +7,7 @@ struct Point {
 
 fn main() {
 	arena := mem.make_arena(cap: 1024 * 1024)
-	al := arena.allocator()
+	al :: arena.allocator()
 	acc := 0
 	push_context {
 		context.@allocator = al
@@ -28,7 +28,7 @@ fn main() {
 			iref := &i
 			int_refs := [2]&int{iref, iref}
 			acc = acc + int(int_refs.str().len)
-			pref := &Point{x: i, y: 2}
+			pref :: &Point{x: i, y: 2}
 			pt_refs := []&Point{}
 			pt_refs << pref
 			acc = acc + int(pt_refs.str().len)

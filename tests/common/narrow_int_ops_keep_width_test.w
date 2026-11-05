@@ -24,7 +24,7 @@ fn test_narrow_int_ops_keep_width() {
 	assert m + u16(10000) == u16(4464)
 	assert m << u16(1) == u16(54464)
 
-	i := i16(30000)
+	i :: i16(30000)
 	assert i + i16(10000) == i16(-25536)
 
 	u := u32(4000000000)

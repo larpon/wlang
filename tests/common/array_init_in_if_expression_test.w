@@ -49,7 +49,7 @@ fn test_array_init_in_if_expression() {
 	assert c2.len == 4
 	c2.free()
 
-	f := true
+	f :: true
 	b := Box{
 		items: if f {
 			[1, 2, 3]

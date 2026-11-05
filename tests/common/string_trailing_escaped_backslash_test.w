@@ -1,11 +1,11 @@
 fn test_string_trailing_escaped_backslash() {
-	a := 'x\\'
+	a :: 'x\\'
 	assert a.len == u32(2)
-	b := '\\'
+	b :: '\\'
 	assert b.len == u32(1)
-	r := `\\`
+	r :: `\\`
 	assert r == rune(92)
-	c := 'after'
+	c :: 'after'
 	assert c.len == u32(5)
 	println('ok')
 }

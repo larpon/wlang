@@ -13,7 +13,7 @@ $if @os.linux {
 }
 
 fn test_compile_time_if_else_top_level_struct_visible() {
-	p := Point{}
+	p :: Point{}
 	println(p.x)
 	assert p.x == 1
 	assert p.y == 2

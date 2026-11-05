@@ -170,7 +170,7 @@ pub fn chan_init_expr(p &Parser) ast.ExprId {
 	start_pos := p.cur().pos
 	p.next() // consume `chan`
 	p.chan_mark_used()
-	elem_tid := p.type()
+	elem_tid :: p.type()
 	p.expect(.lcbr) or {
 		return p.error_expr('(${@code.file}:${@code.line}) expected `{` in channel init `chan <type>{}`: ${err.msg()}'@error,
 			pos: start_pos.extend(p.cur().pos)
@@ -183,10 +183,10 @@ pub fn chan_init_expr(p &Parser) ast.ExprId {
 				pos: start_pos.extend(p.cur().pos)
 			)
 		}
-		key_tok := p.cur()
+		key_tok :: p.cur()
 		p.next() // ident
 		p.next() // colon
-		value := p.expr(.lowest)
+		value :: p.expr(.lowest)
 		if key_tok.lexeme != w.c_chan_cap_field {
 			return p.error_expr('(${@code.file}:${@code.line}) channel initializer does not accept `${key_tok.lexeme}:` key, use `${w.c_chan_cap_field}`'@error,
 				pos: key_tok.pos
@@ -308,7 +308,7 @@ pub fn arrow_infix_expr(p &Parser, left ast.ExprId) ast.ExprId {
 
 // chan_guard_pop turns the `<-ch` of `if x := <-ch {` into the option pop.
 fn (p &Parser) chan_guard_pop(cond ast.ExprId) {
-	call := p.code_ast.expr(cond)
+	call :: p.code_ast.expr(cond)
 	if call.kind != .call {
 		return
 	}
@@ -356,7 +356,7 @@ pub fn select_expr(p &Parser) ast.ExprId {
 			branch.kind = .else
 			has_else = true
 		} else {
-			saved_in_select_head := p.state.in_select_head
+			saved_in_select_head :: p.state.in_select_head
 			p.state.in_select_head = true
 			if p.cur_kind() == .ident && p.peek_kind(1) == .decl_assign {
 				branch.kind = .pop_decl
@@ -392,7 +392,7 @@ pub fn select_expr(p &Parser) ast.ExprId {
 			}
 			p.state.in_select_head = saved_in_select_head
 			if branch.kind == .pop_decl || branch.kind == .pop_assign {
-				pop := p.code_ast.expr(branch.expr)
+				pop :: p.code_ast.expr(branch.expr)
 				if pop.kind != .chan_expr || pop.data.chan.chan_kind != .pop {
 					p.errors << w.make_error(.parser, 'select key: receive expression expected',
 						pos: branch_pos
@@ -438,7 +438,7 @@ pub fn select_expr(p &Parser) ast.ExprId {
 // ```
 // The value is `__select_N_idx != -2`.
 fn (p &Parser) desugar_select(pos w.Pos, branches []ast.SelectBranch) ast.ExprId {
-	prefix := '${w.c_select_tmp_prefix}${p.state.selects}_'@(p.code_ast.allocator)
+	prefix :: '${w.c_select_tmp_prefix}${p.state.selects}_'@(p.code_ast.allocator)
 	p.state.selects++
 	scope_id := p.facts.cur_scope_id()
 	no_suffix := ChanOrSuffix{}
@@ -460,10 +460,10 @@ fn (p &Parser) desugar_select(pos w.Pos, branches []ast.SelectBranch) ast.ExprId
 			obj_idents << ''
 			continue
 		}
-		ce := p.code_ast.expr(branch.expr).data.chan
+		ce :: p.code_ast.expr(branch.expr).data.chan
 		ch_tmp := '${prefix}ch_${chans.len}'@(p.code_ast.allocator)
 		obj_tmp := '${prefix}obj_${chans.len}'@(p.code_ast.allocator)
-		is_push := branch.kind == .push
+		is_push :: branch.kind == .push
 		prelude << p.chan_decl(ch_tmp, if is_push { ce.left } else { ce.right }, scope_id, branch.pos)
 		obj_value := if is_push {
 			p.chan_call(p.chan_ident(ch_tmp, branch.pos), w.c_chan_elem_method, p.chan_args(ce.right), no_suffix, branch.pos)
@@ -647,7 +647,7 @@ fn (p &Parser) chan_branch_body(branch ast.SelectBranch, obj_tmp string) ast.Stm
 			}
 		}
 	})
-	assign := if branch.kind == .pop_decl {
+	assign :: if branch.kind == .pop_decl {
 		p.chan_decl(branch.ident, obj, block_scope, branch.pos)
 	} else {
 		p.chan_expr_stmt(p.code_ast.make_expr(ast.Expr{
@@ -675,15 +675,15 @@ fn (p &Parser) chan_branch_body(branch ast.SelectBranch, obj_tmp string) ast.Stm
 
 // select_for_stmt returns `for select { ... } { <body> }` as `for { <prelude>; if !(<value>) { break }; <body> }`.
 fn (p &Parser) select_for_stmt(pos w.Pos, prelude []ast.StmtId, value ast.ExprId, body_id ast.StmtId) ast.StmtId {
-	scope_id := p.facts.cur_scope_id()
-	brk := p.code_ast.make_stmt(ast.Stmt{
+	scope_id :: p.facts.cur_scope_id()
+	brk :: p.code_ast.make_stmt(ast.Stmt{
 		kind: .break_stmt
 		pos:  pos
 		data: ast.StmtData{
 			scoperef: ast.ScopeRefData{scope_id: scope_id}
 		}
 	})
-	not_value := p.code_ast.make_expr(ast.Expr{
+	not_value :: p.code_ast.make_expr(ast.Expr{
 		kind: .prefix
 		pos:  pos
 		data: ast.ExprData{
@@ -701,7 +701,7 @@ fn (p &Parser) select_for_stmt(pos w.Pos, prelude []ast.StmtId, value ast.ExprId
 	})
 	brk_body := []ast.StmtId{cap: 1, @allocator: p.code_ast.allocator}
 	brk_body << brk
-	exit_if := p.chan_expr_stmt(p.code_ast.make_expr(ast.Expr{
+	exit_if :: p.chan_expr_stmt(p.code_ast.make_expr(ast.Expr{
 		kind: .if_expr
 		pos:  pos
 		data: ast.ExprData{

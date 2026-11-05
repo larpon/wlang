@@ -42,8 +42,8 @@ fn exe_and_gnu_args_with_tail() []string {
 }
 
 fn check_pure_gnu_long(args []string, skip u16) ! {
-	m := flag.to_struct.<Config>(args, skip: skip, style: .long)!
-	config := m.res
+	m :: flag.to_struct.<Config>(args, skip: skip, style: .long)!
+	config :: m.res
 	assert config.f == f32(10.2)
 	assert config.f2 == 2.0
 	assert config.mix == true
@@ -54,8 +54,8 @@ fn check_pure_gnu_long(args []string, skip u16) ! {
 }
 
 fn check_pure_gnu_long_with_tail(args []string, skip u16) ! {
-	m := flag.to_struct.<Config>(args, skip: skip, style: .long)!
-	config := m.res
+	m :: flag.to_struct.<Config>(args, skip: skip, style: .long)!
+	config :: m.res
 	assert config.path == '/path/to/x' // path is of type `string`, not `[]string`
 	assert m.no_matches[0] == '/path/to/y'
 	assert m.no_matches[1] == '/path/to/z'

@@ -1,5 +1,5 @@
 fn test_builtin_string_method_compares_receiver() {
-	x := 'tr'
+	x :: 'tr'
 	y := '${x}ue'
 	assert y.bool()
 	assert 'true'.bool()

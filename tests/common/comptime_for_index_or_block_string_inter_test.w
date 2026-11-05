@@ -12,7 +12,7 @@ fn test_comptime_for_index_or_block_string_inter() {
 	m['speed'] = 1
 	total := 0
 	$for f in $typeof(Tune).fields {
-		v := m[f.name] or {
+		v :: m[f.name] or {
 			assert slen('missing ${f.name}') > 7
 			0
 		}

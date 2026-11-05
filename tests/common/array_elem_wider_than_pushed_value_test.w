@@ -4,7 +4,7 @@ fn test_array_elem_wider_than_pushed_value() {
 	xs[0] = 5
 	assert xs[0] == 5
 
-	n := int(7)
+	n :: int(7)
 	ys := []i64{}
 	ys << n
 	assert ys[0] == 7

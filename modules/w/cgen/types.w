@@ -7,7 +7,7 @@ $import w.ast
 $import w.types
 
 fn (g &Gen) resolve_type(t types.TypeId) types.TypeId {
-	rec := g.types_reg.rec_ref(t)
+	rec :: g.types_reg.rec_ref(t)
 	match rec.kind {
 		.deferred, .tref {
 			// TODO: this should NOT be needed:
@@ -26,7 +26,7 @@ fn (g &Gen) resolve_type(t types.TypeId) types.TypeId {
 
 fn (g &Gen) unalias_type(t types.TypeId) types.TypeId {
 	resolved := g.resolve_type(t)
-	rec := g.types_reg.get(resolved)
+	rec :: g.types_reg.get(resolved)
 	if rec.kind == .alias_type {
 		target := g.unalias_type(rec.data.al.value_type)
 		return g.types_reg.with_refs(target, g.types_reg.get(target).refs + rec.refs)
@@ -37,7 +37,7 @@ fn (g &Gen) unalias_type(t types.TypeId) types.TypeId {
 // member_prefix returns C code `left` followed by `.` or `->` for a member access, dereferencing all but one ref.
 fn (g &Gen) member_prefix(left string, left_t types.TypeId) string {
 	al := g.allocator
-	refs := g.types_reg.refs(g.unalias_type(left_t))
+	refs :: g.types_reg.refs(g.unalias_type(left_t))
 	if refs == 0 {
 		return '(${left}).'@(al)
 	}
@@ -46,14 +46,14 @@ fn (g &Gen) member_prefix(left string, left_t types.TypeId) string {
 
 fn (g &Gen) fixed_array_name(fa types.TypeId) string {
 	al := g.allocator
-	rec := g.types_reg.get(fa)
+	rec :: g.types_reg.get(fa)
 	elem := g.unalias_type(rec.data.fa.value_type)
-	n := if rec.data.fa.len < 0 { 0 } else { rec.data.fa.len }
+	n :: if rec.data.fa.len < 0 { 0 } else { rec.data.fa.len }
 	name := 'w_fa_${mangle('', g.c_type(elem), al)}_${n}'@(al)
 	if !g.emitted[name] {
 		g.emitted[name] = true
 		g.ensure_type_emitted(elem)
-		elem_c := g.c_type(elem)
+		elem_c :: g.c_type(elem)
 		g.types_b.writeln('typedef struct ${name} { ${elem_c} data[${n}]; } ${name};')
 	}
 	return name
@@ -91,7 +91,7 @@ fn (g &Gen) collect_clashing_type_names() {
 			if ident == '' {
 				continue
 			}
-			scope_id := match stmt.kind {
+			scope_id :: match stmt.kind {
 				.struct_decl { g.a.struct_decl_data(stmt).scope_id }
 				.enum_decl { g.a.enum_decl_data(stmt).scope_id }
 				else { stmt.data.alias_decl.scope_id }
@@ -137,7 +137,7 @@ fn (g &Gen) collect_clashing_type_names() {
 				if !g.clashing_type_names[ad.ident] {
 					continue
 				}
-				key := g.alias_key(ad.ident, ad.target_tid)
+				key :: g.alias_key(ad.ident, ad.target_tid)
 				if key !in g.clash_c_names {
 					g.clash_c_names[key] = g.mangled_type('${ad.scope_id}.${ad.ident}')
 				}
@@ -159,7 +159,7 @@ fn (g &Gen) alias_c_name(ident string, target types.TypeId) string {
 }
 
 fn (g &Gen) clash_safe_c_name(ident string, t types.TypeId) string {
-	trec := g.types_reg.get(t)
+	trec :: g.types_reg.get(t)
 	if trec.kind == .alias_type {
 		return g.alias_c_name(ident, trec.data.al.value_type)
 	}
@@ -178,11 +178,11 @@ fn (g &Gen) clash_safe_c_name(ident string, t types.TypeId) string {
 	if rrec.kind != .struct_type && rrec.kind != .union_type {
 		panic('(${@code.file}:${@code.line}) "${ident}" resolved to a "${g.types_reg.ident(resolved)}", not a struct or union')
 	}
-	key := '${ident}|${rrec.data.st.scope_id}'
+	key :: '${ident}|${rrec.data.st.scope_id}'
 	if key !in g.clash_c_names {
 		panic('(${@code.file}:${@code.line}) no C name of the clashing type "${ident}" declared in "${rrec.data.st.scope_id}"')
 	}
-	name := g.clash_c_names[key]
+	name :: g.clash_c_names[key]
 	context.@allocator.free(key.str)
 	return name
 }
@@ -288,7 +288,7 @@ fn mangle_op_segments(s string, al mem.Allocator) string {
 		al.free(part.str)
 	}
 	parts.free()
-	joined := out.clone(al)
+	joined :: out.clone(al)
 	out.free()
 	return joined
 }
@@ -298,7 +298,7 @@ fn (g &Gen) mangled_var(s string) string {
 	if m := g.var_mangles[s] {
 		return m
 	}
-	m := mangle(c_prefix_var, s, g.allocator)
+	m :: mangle(c_prefix_var, s, g.allocator)
 	g.var_mangles[s] = m
 	return m
 }
@@ -308,7 +308,7 @@ fn (g &Gen) mangled_type(s string) string {
 	if m := g.type_mangles[s] {
 		return m
 	}
-	m := mangle(c_prefix_type, s, g.allocator)
+	m :: mangle(c_prefix_type, s, g.allocator)
 	g.type_mangles[s] = m
 	return m
 }
@@ -334,7 +334,7 @@ fn mangle(prefix string, s_in string, al mem.Allocator) string {
 			out.write_byte(`_`)
 		}
 	}
-	mangled := out.clone(al)
+	mangled :: out.clone(al)
 	out.free()
 	return mangled
 }
@@ -345,7 +345,7 @@ fn (g &Gen) add_global_c_name(key string) {
 		return
 	}
 	al := g.allocator
-	base := mangle(c_prefix_global, key, al)
+	base :: mangle(c_prefix_global, key, al)
 	name := base
 	for n := 1; name in g.global_c_keys; n++ {
 		name = '${base}_${n}'@(al)
@@ -362,12 +362,12 @@ fn (g &Gen) unique_fn_c_name(key string) string {
 		return g.fn_c_names[key]
 	}
 	al := g.allocator
-	base := mangle(c_prefix_fn, key, al)
+	base :: mangle(c_prefix_fn, key, al)
 	name := base
 	for n := 1; name in g.fn_c_keys; n++ {
 		name = '${base}_${n}'@(al)
 	}
-	k := key.clone(al)
+	k :: key.clone(al)
 	g.fn_c_names[k] = name
 	g.fn_c_keys[name] = k
 	return name
@@ -400,8 +400,8 @@ fn (g &Gen) c_type(t_in types.TypeId) string {
 	refs := g.types_reg.refs(t)
 	stars := '*'.repeat(refs, al)
 	base := g.types_reg.with_refs(t, 0)
-	rec := g.types_reg.get(base)
-	bare := match rec.kind {
+	rec :: g.types_reg.get(base)
+	bare :: match rec.kind {
 		.primitive {
 			c_prim(rec.data.prim.prim)
 		}
@@ -460,7 +460,7 @@ fn (g &Gen) c_type(t_in types.TypeId) string {
 
 fn (g &Gen) fnptr_type(ft types.TypeId, name string) string {
 	al := g.allocator
-	rec := g.types_reg.get(ft)
+	rec :: g.types_reg.get(ft)
 	// implicit `context` is first param
 	params := strings.new_builder(64, al)
 	params.write_string('${c_ty_context}*')
@@ -505,7 +505,7 @@ fn (g &Gen) c_decl(t_in types.TypeId, name string) string {
 }
 
 fn (g &Gen) emit_alias(s ast.Stmt) {
-	ad := s.data.alias_decl
+	ad :: s.data.alias_decl
 	name := g.alias_c_name(ad.ident, ad.target_tid)
 	if g.emitted[name] {
 		return
@@ -515,20 +515,20 @@ fn (g &Gen) emit_alias(s ast.Stmt) {
 	g.ensure_type_emitted(tt)
 	base := g.types_reg.unwrap_alias(g.resolve_type(tt))
 	if !g.types_reg.is_ref(tt) && g.types_reg.kind_of(base) == .fn_type {
-		decl := g.fnptr_type(base, name)
+		decl :: g.fnptr_type(base, name)
 		g.types_b.writeln('typedef ${decl};')
 		return
 	}
-	target_c := g.c_type(tt)
+	target_c :: g.c_type(tt)
 	g.types_b.writeln('typedef ${target_c} ${name};')
 }
 
 fn (g &Gen) emit_enum(s ast.Stmt) {
-	al := g.allocator
-	ed := g.a.enum_decl_data(s)
-	foreign := g.foreign_types[ed.ident]
+	al :: g.allocator
+	ed :: g.a.enum_decl_data(s)
+	foreign :: g.foreign_types[ed.ident]
 	prefix := g.enum_c_name(ed.ident, ed.scope_id)
-	name := if foreign { ed.ident } else { prefix }
+	name :: if foreign { ed.ident } else { prefix }
 	if g.emitted[prefix] {
 		return
 	}
@@ -542,7 +542,7 @@ fn (g &Gen) emit_enum(s ast.Stmt) {
 	type_obj := g.facts.find_type(ed.ident, ed.scope_id)
 	if type_obj > 0 {
 		resolved := g.facts.resolve_type(type_obj, ed.scope_id, ptr: false, alias: true)
-		rrec := g.types_reg.get(resolved)
+		rrec :: g.types_reg.get(resolved)
 		if rrec.kind == .enum_type {
 			for _, f in rrec.data.en.enum_fields {
 				g.types_b.writeln('#define ${prefix}_${f.ident} ((${name})${f.value})')
@@ -594,7 +594,7 @@ fn (g &Gen) emit_struct_or_union_type(s ast.Stmt) {
 		g.types_b.writeln('\tchar __empty;') // C forbids empty structs
 	}
 	for _, f in sd.struct_fields {
-		decl := g.c_decl(f.tid, c_field(f.ident, g.allocator))
+		decl :: g.c_decl(f.tid, c_field(f.ident, g.allocator))
 		g.types_b.writeln('\t${decl};')
 	}
 	g.types_b.writeln('};')
@@ -610,7 +610,7 @@ fn (g &Gen) emit_struct_or_union_type(s ast.Stmt) {
 fn (g &Gen) ensure_field_type_emitted(t_in types.TypeId) {
 	t := g.resolve_type(t_in)
 	if !g.types_reg.is_ref(t) {
-		rec := g.types_reg.get(g.types_reg.with_refs(t, 0))
+		rec :: g.types_reg.get(g.types_reg.with_refs(t, 0))
 		if rec.kind == .array {
 			g.elem_types << rec.data.wrap.value_type
 			g.emit_type_by_ident(w.c_builtin_array_ident, '')
@@ -630,7 +630,7 @@ fn (g &Gen) ensure_field_type_emitted(t_in types.TypeId) {
 // This is useful for checking memory layout in both the VM and C backends (C error - is likely also a VM error)
 // TODO: does this need to be hidden behind `$if !prod`??
 fn (g &Gen) emit_layout_asserts(s ast.Stmt, keyword string, name string) {
-	sd := g.a.struct_decl_data(s)
+	sd :: g.a.struct_decl_data(s)
 	if sd.struct_fields.len == 0 {
 		return
 	}
@@ -660,7 +660,7 @@ fn (g &Gen) emit_layout_asserts(s ast.Stmt, keyword string, name string) {
 	if sd.is_union {
 		return
 	}
-	offsets := g.layout.field_offsets(g.types_reg, fields, al)
+	offsets :: g.layout.field_offsets(g.types_reg, fields, al)
 	for i, f in fields {
 		g.types_b.writeln('_Static_assert(offsetof(${keyword} ${name}, ${c_field(f.ident, al)}) == ${offsets[i]}, "W DataLayout offset disagrees with the C ABI for `${sd.ident}.${f.ident}`");')
 	}
@@ -671,9 +671,9 @@ fn (g &Gen) emit_layout_asserts(s ast.Stmt, keyword string, name string) {
 fn (g &Gen) emit_foreign_layout_asserts(s ast.Stmt) {
 	al := g.allocator
 	sd := g.a.struct_decl_data(s)
-	size_attr := sd.attributes.get(w.c_attr_size) or { return }
-	size := ast.expr_literal_string(g.a.expr(size_attr.value)) or { return }
-	name := g.type_c_name(sd.ident)
+	size_attr :: sd.attributes.get(w.c_attr_size) or { return }
+	size :: ast.expr_literal_string(g.a.expr(size_attr.value)) or { return }
+	name :: g.type_c_name(sd.ident)
 	assert_key := '__layout_asserts_${sd.ident}'@(al)
 	if g.emitted[assert_key] {
 		return
@@ -699,7 +699,7 @@ fn (g &Gen) emit_foreign_layout_asserts(s ast.Stmt) {
 			tid:   ft
 		}
 	}
-	offsets := g.layout.field_offsets(g.types_reg, fields, al)
+	offsets :: g.layout.field_offsets(g.types_reg, fields, al)
 	for i, f in fields {
 		g.types_b.writeln('_Static_assert(offsetof(${name}, ${c_field(f.ident, al)}) == ${offsets[i]}, "`${sd.ident}.${f.ident}` is not at the offset the C type has it at - a `@[${w.c_attr_foreign}]` mirror must be a prefix of the C type");')
 	}
@@ -711,7 +711,7 @@ fn (g &Gen) ensure_type_emitted(t_in types.TypeId) {
 		return
 	}
 	base := g.types_reg.with_refs(t, 0)
-	rec := g.types_reg.get(base)
+	rec :: g.types_reg.get(base)
 	match rec.kind {
 		.struct_type, .union_type {
 			g.emit_type_by_ident(rec.data.st.ident, rec.data.st.scope_id)
@@ -760,7 +760,7 @@ fn (g &Gen) add_type_decl(decls #[string]TypeDeclAt, ident string, scope_id stri
 	if ident !in decls {
 		decls[ident] = at
 	}
-	scoped_key := '${ident}|${scope_id}'@(g.allocator)
+	scoped_key :: '${ident}|${scope_id}'@(g.allocator)
 	if scoped_key !in decls {
 		decls[scoped_key] = at
 	}
@@ -768,7 +768,7 @@ fn (g &Gen) add_type_decl(decls #[string]TypeDeclAt, ident string, scope_id stri
 
 fn (g &Gen) find_type_decl(decls #[string]TypeDeclAt, ident string, scope_id string) ?TypeDeclAt {
 	if scope_id != '' {
-		scoped_key := '${ident}|${scope_id}'@temp
+		scoped_key :: '${ident}|${scope_id}'@temp
 		if scoped_key in decls {
 			return decls[scoped_key]
 		}
@@ -780,7 +780,7 @@ fn (g &Gen) find_type_decl(decls #[string]TypeDeclAt, ident string, scope_id str
 }
 
 fn (g &Gen) emit_type_by_ident(ident string, scope_id string) {
-	at := g.find_type_decl(g.struct_decls, ident, scope_id) or { return }
+	at :: g.find_type_decl(g.struct_decls, ident, scope_id) or { return }
 	saved := g.ai
 	g.set_ai(at.ai)
 	g.emit_struct_or_union_type(g.a.stmt(at.sid))
@@ -788,7 +788,7 @@ fn (g &Gen) emit_type_by_ident(ident string, scope_id string) {
 }
 
 fn (g &Gen) emit_enum_by_ident(ident string, scope_id string) {
-	at := g.find_type_decl(g.enum_decls, ident, scope_id) or { return }
+	at :: g.find_type_decl(g.enum_decls, ident, scope_id) or { return }
 	saved := g.ai
 	g.set_ai(at.ai)
 	g.emit_enum(g.a.stmt(at.sid))
@@ -799,7 +799,7 @@ fn (g &Gen) emit_alias_by_ident(ident string) {
 	if ident !in g.alias_decls {
 		return
 	}
-	at := g.alias_decls[ident]
+	at :: g.alias_decls[ident]
 	saved := g.ai
 	g.set_ai(at.ai)
 	g.emit_alias(g.a.stmt(at.sid))

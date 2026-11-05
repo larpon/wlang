@@ -54,7 +54,7 @@ pub fn parse_test_file(path string, src string, a mem.Allocator) !TestFile {
 	for _, line in block.split_into_lines(a) {
 		l := attributes.strip_test_block_comment(line, a).trim_space(a)
 		colon := l.index(':') or { continue }
-		key := l.substr(0, colon, a).trim_space(a)
+		key :: l.substr(0, colon, a).trim_space(a)
 		value := l.substr(colon + 1, int(l.len), a).trim_space(a)
 		if key == 'backends' {
 			tf.backends = value
@@ -135,15 +135,15 @@ pub fn collect_files(paths []string, a mem.Allocator) []string {
 }
 
 pub fn quote(s string, a mem.Allocator) string {
-	escaped := s.replace("'", "'\\''", a)
+	escaped :: s.replace("'", "'\\''", a)
 	return "'${escaped}'"@(a)
 }
 
 pub fn command(wlang string, w_flags string, tf &TestFile, backend string, a mem.Allocator) string {
 	// the flags go to `sh` as written, so their quotes and spaces stay intact
-	global_flags := w_flags.trim_space(a)
-	file_flags := tf.w_flags.trim_space(a)
-	flags := '${global_flags} ${file_flags} -b ${backend}'@(a).trim_space(a)
+	global_flags :: w_flags.trim_space(a)
+	file_flags :: tf.w_flags.trim_space(a)
+	flags :: '${global_flags} ${file_flags} -b ${backend}'@(a).trim_space(a)
 	return '${quote(wlang, a)} ${flags} run ${quote(tf.path, a)}'@(a)
 }
 
@@ -155,7 +155,7 @@ pub fn run(cmd string, retry int, a mem.Allocator) JobResult {
 		r.tries++
 		sw := time.new_stopwatch()
 		// eprintln('running: "${cmd}"'@temp) // keep in dual implementation phase
-		res := os.execute(cmd, a)
+		res :: os.execute(cmd, a)
 		r.ms = f64(sw.elapsed().microseconds()) / 1000.0
 		r.ok = res.exit_code == 0
 		r.output = res.output

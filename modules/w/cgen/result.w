@@ -7,7 +7,7 @@ $import w.types
 
 @[inline]
 fn is_opt_res(ts &types.Types, t types.TypeId) bool {
-	k := ts.kind_of(t)
+	k :: ts.kind_of(t)
 	return k == .option || k == .result
 }
 
@@ -16,8 +16,8 @@ fn (g &Gen) result_type_name(inner_in types.TypeId) string {
 	ts := g.types_reg
 	inner := g.resolve_type(inner_in)
 
-	is_void := ts.is_void(inner)
-	id := if is_void { 'void' } else { mangle('', g.c_type(inner), al) }
+	is_void :: ts.is_void(inner)
+	id :: if is_void { 'void' } else { mangle('', g.c_type(inner), al) }
 	name := 'w_res_${id}'@(al)
 	if !g.emitted[name] {
 		g.emitted[name] = true
@@ -42,7 +42,7 @@ fn (g &Gen) cur_result_name() ?string {
 	if g.cur_ret == types.c_tid_nothing {
 		return none
 	}
-	rec := g.types_reg.get(g.cur_ret)
+	rec :: g.types_reg.get(g.cur_ret)
 	if rec.kind == .option || rec.kind == .result {
 		return g.result_type_name(rec.data.wrap.value_type)
 	}
@@ -56,10 +56,10 @@ fn (g &Gen) is_ierror(t types.TypeId) bool {
 
 fn (g &Gen) gen_result_return(b strings.Builder, stmt ast.Stmt, rt types.TypeId) {
 	ts := g.types_reg
-	name := g.result_type_name(ts.unwrap_option_result(rt))
-	is_result := ts.kind_of(rt) == .result
+	name :: g.result_type_name(ts.unwrap_option_result(rt))
+	is_result :: ts.kind_of(rt) == .result
 	if stmt.data.es.expr == ast.c_nothing {
-		state := if is_result { c_res_state_ok } else { c_res_state_none }
+		state :: if is_result { c_res_state_ok } else { c_res_state_none }
 		g.line(b, 'return (${name}){ .${c_res_state} = ${state} };')
 		return
 	}
@@ -90,14 +90,14 @@ fn (g &Gen) gen_result_return(b strings.Builder, stmt ast.Stmt, rt types.TypeId)
 			}
 		}
 	}
-	s := g.gen_expr(stmt.data.es.expr)
+	s :: g.gen_expr(stmt.data.es.expr)
 	g.flush_pending(b)
 	g.line(b, 'return (${name}){ .${c_res_state} = ${c_res_state_ok}, .${c_res_val} = ${s} };')
 }
 
 fn (g &Gen) try_unwrap_decl(b strings.Builder, st ast.Stmt) bool {
 	ts := g.types_reg
-	s := st.data.decl
+	s :: st.data.decl
 	if s.value == ast.c_nothing {
 		return false
 	}
@@ -113,13 +113,13 @@ fn (g &Gen) try_unwrap_decl(b strings.Builder, st ast.Stmt) bool {
 		return false
 	}
 	inner := ts.unwrap_option_result(crt)
-	res_name := g.result_type_name(inner)
+	res_name :: g.result_type_name(inner)
 	tmp_name := g.new_tmp()
-	call_s := g.gen_call_raw(&call)
+	call_s :: g.gen_call_raw(&call)
 	g.flush_pending(b)
 	g.line(b, '${res_name} ${tmp_name} = ${call_s};')
 	name := g.mangled_var(s.ident)
-	is_ignore := s.ident == '_'
+	is_ignore :: s.ident == '_'
 	if !is_ignore {
 		g.mark_declared(name)
 		g.line(b, '${g.c_decl(inner, name)};')
@@ -166,9 +166,9 @@ fn (g &Gen) try_discarded_or_call(b strings.Builder, call ast.Expr) bool {
 	if ts.is_void(inner) {
 		return false
 	}
-	res_name := g.result_type_name(inner)
-	tmp_name := g.new_tmp()
-	call_s := g.gen_call_raw(&call)
+	res_name :: g.result_type_name(inner)
+	tmp_name :: g.new_tmp()
+	call_s :: g.gen_call_raw(&call)
 	g.flush_pending(b)
 	g.line(b, '${res_name} ${tmp_name} = ${call_s};')
 	g.line(b, 'if (${tmp_name}.${c_res_state} != ${c_res_state_ok}) {')
@@ -193,11 +193,11 @@ fn (g &Gen) unwrap_call_into_temp(call ast.Expr, crt types.TypeId) string {
 	ts := g.types_reg
 	inner := ts.unwrap_option_result(crt)
 
-	is_void := ts.is_void(inner)
-	res_name := g.result_type_name(inner)
+	is_void :: ts.is_void(inner)
+	res_name :: g.result_type_name(inner)
 	tmp_name := g.new_tmp()
 	val := if is_void { '(void)0' } else { g.new_tmp() }
-	call_s := g.gen_call_raw(&call)
+	call_s :: g.gen_call_raw(&call)
 	pb := strings.new_builder(128, al)
 	// NOTE: temps *before* this call (`a() or { 0 } == b() or { 0 }`) should not be flushed into the `or` below
 	g.flush_pending(pb)

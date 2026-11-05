@@ -31,11 +31,11 @@ fn apply(f FooFn, foo &Foo) int {
 
 fn test_method_value_call_result() {
 	foo := Foo{n: 40}
-	g := Foo.plus_two
+	g :: Foo.plus_two
 	assert g(&foo) == 42
-	h := Foo.name
+	h :: Foo.name
 	assert h(&foo) == 'foo'
-	lb := Bits.low_byte
+	lb :: Bits.low_byte
 	bits := Bits{i: 0x1234}
 	assert lb(&bits) == 0x34
 }

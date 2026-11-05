@@ -20,9 +20,9 @@ fn test_struct_heap_return() {
 	assert p.y == 6
 	p.x = 10
 	assert p.x == 10
-	q := maybe_point(true)
+	q :: maybe_point(true)
 	assert q.x == 1
-	r := maybe_point(false)
+	r :: maybe_point(false)
 	assert r.x == 2
 	println('ok')
 }

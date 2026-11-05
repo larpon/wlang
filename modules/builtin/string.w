@@ -11,7 +11,7 @@ pub struct string {
 }
 
 pub fn (s string) substr(start int, end int, a mem.Allocator) string {
-	s_len := int(s.len)
+	s_len :: int(s.len)
 	$if !@d.no_bounds_checking {
 		if start < 0 || start > s_len {
 			panic('string.substr: start index out of range')
@@ -59,7 +59,7 @@ pub fn (s string) at(i int) u8 {
 pub fn (s string) bytes(a mem.Allocator) []u8 {
 	alloc :: __pick_allocator(a, context.@allocator)
 	n := int(s.len)
-	res := []u8{len: n, @allocator: alloc}
+	res :: []u8{len: n, @allocator: alloc}
 	if n > 0 {
 		mem.memcpy(res.data, s.str, isize(n))
 	}
@@ -75,7 +75,7 @@ pub fn (s string) repeat(count int, a mem.Allocator) string {
 	}
 	alloc :: __pick_allocator(a, context.@allocator)
 	n := int(s.len)
-	new_len := n * count
+	new_len :: n * count
 	new_str := alloc.alloc(u64(new_len + 1))
 	for i in 0..count {
 		mem.memcpy(new_str + i * n, s.str, n)
@@ -1074,7 +1074,7 @@ pub fn (b []u8) bytestr(a mem.Allocator) string {
 
 // to_upper returns a heap copy of `s` with ASCII lowercase letters uppercased.
 pub fn (s string) to_upper(a mem.Allocator) string {
-	n := int(s.len)
+	n :: int(s.len)
 	alloc :: __pick_allocator(a, context.@allocator)
 	new_str := alloc.alloc(u64(n + 1))
 	for i := 0; i < n; i++ {
@@ -1147,7 +1147,7 @@ pub fn (s string) camel_to_snake(a mem.Allocator) string {
 	}
 	for i := 2; i < n; i++ {
 		c := s.str[i]
-		c_is_upper := c.is_capital()
+		c_is_upper :: c.is_capital()
 		// `aBcd == a_bcd` || `ABcd == ab_cd`
 		if ((c_is_upper && !prev_is_upper) || (!c_is_upper && prev_is_upper && s.str[i - 2].is_capital())) && c != `_` {
 			if b[pos - 1] != `_` {
@@ -1155,7 +1155,7 @@ pub fn (s string) camel_to_snake(a mem.Allocator) string {
 				pos = pos + 1
 			}
 		}
-		lower_c := if c_is_upper { c + u8(32) } else { c }
+		lower_c :: if c_is_upper { c + u8(32) } else { c }
 		b[pos] = lower_c
 		prev_is_upper = c_is_upper
 		pos = pos + 1
@@ -1166,7 +1166,7 @@ pub fn (s string) camel_to_snake(a mem.Allocator) string {
 
 // to_lower returns a heap copy of `s` with ASCII uppercase letters lowercased.
 pub fn (s string) to_lower(a mem.Allocator) string {
-	n := int(s.len)
+	n :: int(s.len)
 	alloc :: __pick_allocator(a, context.@allocator)
 	new_str := alloc.alloc(u64(n + 1))
 	for i := 0; i < n; i++ {

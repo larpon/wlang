@@ -24,7 +24,7 @@ fn test_chunk_state_of_struct_with_one_field() {
 	// cpres.vm.disassemble('test_chunk_state_of_struct_with_one_field ==\n== ${code}'@temp, *ch)
 
 	offset := context_init_offset(ch)
-	const_offset := context_init_constants_count(ch)
+	const_offset :: context_init_constants_count(ch)
 	assert ops(ch, offset, a) == [
 		bytecode.OpCode.global_addr,
 		.zero,
@@ -59,7 +59,7 @@ fn test_chunk_state_of_struct_with_one_field_one_init() {
 	// cpres.vm.disassemble('test_chunk_state_of_struct_with_one_field_one_init ==\n== ${code}'@temp, *ch)
 
 	offset := context_init_offset(ch)
-	const_offset := context_init_constants_count(ch)
+	const_offset :: context_init_constants_count(ch)
 	assert ops(ch, offset, a) == [
 		bytecode.OpCode.global_addr, .zero, .frame_addr, .dup,
 		.constant, .store, .load, .store,
@@ -88,7 +88,7 @@ fn test_chunk_state_of_struct_with_two_fields_one_init() {
 	// cpres.vm.disassemble('test_chunk_state_of_struct_with_two_fields_one_init ==\n== ${code}'@temp, *ch)
 
 	offset := context_init_offset(ch)
-	const_offset := context_init_constants_count(ch)
+	const_offset :: context_init_constants_count(ch)
 	assert ops(ch, offset, a) == [
 		bytecode.OpCode.global_addr, .zero, .frame_addr, .dup,
 		.constant, .store, .load, .store,
@@ -117,7 +117,7 @@ fn test_chunk_state_of_struct_member_get_access() {
 	// cpres.vm.disassemble('test_chunk_state_of_struct_member_get_access ==\n== ${code}'@temp, *ch)
 
 	offset := context_init_offset(ch)
-	const_offset := context_init_constants_count(ch)
+	const_offset :: context_init_constants_count(ch)
 	assert ops(ch, offset, a) == [
 		bytecode.OpCode.global_addr,
 		.zero,
@@ -156,7 +156,7 @@ fn test_chunk_state_of_struct_with_one_field_access() {
 	// cpres.vm.disassemble('test_chunk_state_of_struct_with_one_field_access ==\n== ${code}'@temp, *ch)
 
 	offset := context_init_offset(ch)
-	const_offset := context_init_constants_count(ch)
+	const_offset :: context_init_constants_count(ch)
 	assert ops(ch, offset, a) == [
 		bytecode.OpCode.global_addr, .zero,
 		.frame_addr, .load,
@@ -189,7 +189,7 @@ fn test_chunk_state_of_struct_with_one_field_one_method_no_receiver_use() {
 	// cpres.vm.disassemble('test_chunk_state_of_struct_with_one_field_one_method_no_receiver_use ==\n== ${code}'@temp, *ch)
 
 	offset := context_init_offset(ch)
-	const_offset := context_init_constants_count(ch)
+	const_offset :: context_init_constants_count(ch)
 	assert ops(ch, offset, a) == [
 		bytecode.OpCode.closure,
 		.set_global,
@@ -232,7 +232,7 @@ fn test_chunk_state_of_struct_with_one_field_one_method_use() {
 	// cpres.vm.disassemble('test_chunk_state_of_struct_with_one_field_one_method_use ==\n== ${code}'@temp, *ch)
 
 	offset := context_init_offset(ch)
-	const_offset := context_init_constants_count(ch)
+	const_offset :: context_init_constants_count(ch)
 	assert ops(ch, offset, a) == [
 		bytecode.OpCode.closure, .set_global, .global_addr, .zero,
 		.frame_addr, .dup, .constant, .store,

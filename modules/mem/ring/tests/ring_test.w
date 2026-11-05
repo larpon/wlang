@@ -271,7 +271,7 @@ fn test_as_error_allocator() {
 	push_context {
 		context.error_allocator = r.allocator()
 		for _ in 0..20000 {
-			v := fails(11) or {
+			v :: fails(11) or {
 				assert err.msg() == 'some call failed (errno 11)'
 				assert err.code == 11
 				0

@@ -37,7 +37,7 @@ fn test_primitive_and_ref_types() {
 	}
 	int_id := t.register_type(ts.add_primitive(.int))
 	assert int_id != bc.c_rt_none
-	int_rt := t.get(int_id)
+	int_rt :: t.get(int_id)
 	assert int_rt.kind == .prim
 	assert int_rt.size == 4
 	assert int_rt.prim == .int
@@ -46,7 +46,7 @@ fn test_primitive_and_ref_types() {
 
 	ref_id := t.register_type(ts.with_refs(ts.add_primitive(.int), 1))
 	assert ref_id != int_id
-	ref_rt := t.get(ref_id)
+	ref_rt :: t.get(ref_id)
 	assert ref_rt.kind == .ptr
 	assert ref_rt.size == u32(target.host_64().pointer_size)
 	assert ref_rt.elem == int_id
@@ -66,8 +66,8 @@ fn test_struct_fields_carry_c_abi_offsets() {
 	// `u8` then `i64`: 1 byte, 7 padding, 8 bytes
 	assert rt.size == 16
 	assert rt.align == 8
-	x := rt.field('x') or { panic('no field x') }
-	y := rt.field('y') or { panic('no field y') }
+	x :: rt.field('x') or { panic('no field x') }
+	y :: rt.field('y') or { panic('no field y') }
 	assert x.offset == 0
 	assert y.offset == 8
 	assert t.get(y.type_id).size == 8
@@ -80,7 +80,7 @@ fn test_struct_identity_is_per_declaring_scope() {
 		t.free()
 		ts.free()
 	}
-	local := t.register_type(point_type(ts))
+	local :: t.register_type(point_type(ts))
 	other_fields := []types.TypeField{@allocator: ts.allocator}
 	other_fields << types.TypeField{ident: 'x', tid: ts.add_primitive(.u8)}
 	other_fields << types.TypeField{ident: 'y', tid: ts.add_primitive(.i64)}
@@ -99,8 +99,8 @@ fn test_string_type_is_native() {
 	assert rt.kind == .string
 	layout := target.host_64()
 	assert rt.size == u32(layout.size_of(ts, ts.tid_string()))
-	str_field := rt.field(w.c_string_str_field) or { panic('no str field') }
-	len_field := rt.field(w.c_string_len_field) or { panic('no len field') }
+	str_field :: rt.field(w.c_string_str_field) or { panic('no str field') }
+	len_field :: rt.field(w.c_string_len_field) or { panic('no len field') }
 	assert str_field.offset == 0
 	assert len_field.offset == 8
 }
@@ -112,7 +112,7 @@ fn test_fixed_array_stride() {
 		t.free()
 		ts.free()
 	}
-	rt := t.get(t.register_type(ts.add_fixed_array(point_type(ts), 4, 0)))
+	rt :: t.get(t.register_type(ts.add_fixed_array(point_type(ts), 4, 0)))
 	assert rt.kind == .fixed_array
 	assert rt.len == 4
 	assert rt.size == 4 * 16
@@ -132,7 +132,7 @@ fn test_enum_uses_its_backing_kind() {
 			en: types.EnumData{ident: 'Color', scope_id: w.c_global_ident, as_prim: .u16}
 		}
 	})
-	rt := t.get(t.register_type(color))
+	rt :: t.get(t.register_type(color))
 	assert rt.kind == .enum
 	assert rt.size == 2
 	assert rt.prim == .u16
@@ -151,8 +151,8 @@ fn test_self_referencing_struct_terminates() {
 	rt := t.get(t.register_type(struct_type(ts, 'Node', w.c_global_ident, fields)))
 	assert rt.kind == .struct
 	assert rt.size == u32(target.host_64().pointer_size)
-	next := rt.field('next') or { panic('no field next') }
-	next_rt := t.get(next.type_id)
+	next :: rt.field('next') or { panic('no field next') }
+	next_rt :: t.get(next.type_id)
 	assert next_rt.kind == .ptr
 	assert next_rt.elem == bc.c_rt_none
 }
@@ -174,6 +174,6 @@ fn test_array_value_is_the_builtin_type() {
 	assert rt.kind == .array
 	assert rt.size == u32(t.layout.array_size), 'a `[]T` value is the builtin `array` type'
 	assert t.get(rt.elem).ident == 'Point'
-	data := rt.field('data') or { panic('no data field') }
+	data :: rt.field('data') or { panic('no data field') }
 	assert data.offset == 0
 }

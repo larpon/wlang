@@ -3,7 +3,7 @@ pub struct Quad {
 }
 
 pub fn make_quad() Quad {
-	q := Quad{
+	q :: Quad{
 		octets: [127, 0, 0, 1] // dynamic array syntax, but value becomes fixed-size
 	}
 	return q
@@ -29,11 +29,11 @@ enum Side {
 }
 
 pub fn local_enum_pad() int {
-	e := [3]Side{}
+	e :: [3]Side{}
 	return int(e[0])
 }
 
 pub fn nested_local_struct_pad() int {
-	a := [2][2]Pt{}
+	a :: [2][2]Pt{}
 	return a[1][1].y
 }

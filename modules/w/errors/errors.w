@@ -38,7 +38,7 @@ pub fn pretty(f &facts.Facts, werr w.WError, a mem.Allocator) string {
 	}
 
 	if werr.details.text != '' {
-		with_details := '${text}\ndetails:\n${werr.details.text}'@(a)
+		with_details :: '${text}\ndetails:\n${werr.details.text}'@(a)
 		free_str(text, a)
 		text = with_details
 	}
@@ -57,7 +57,7 @@ fn free_str(s string, a mem.Allocator) {
 // clamped_str returns `source[start..end]` as a string, the bounds clamped into `source` (V's `#[..]`).
 fn clamped_str(source []u8, start int, end int, a mem.Allocator) string {
 	s := if start < 0 { 0 } else if start > source.len { source.len } else { start }
-	e := if end < 0 { 0 } else if end > source.len { source.len } else { end }
+	e :: if end < 0 { 0 } else if end > source.len { source.len } else { end }
 	if e <= s {
 		return ''
 	}
@@ -104,14 +104,14 @@ fn make_excerpt(source []u8, pos w.Pos, a mem.Allocator) string {
 			free_str(pad, a)
 		}
 		if excerpt_after.len > 0 {
-			grown := '${excerpt}${excerpt_after}'@(a)
+			grown :: '${excerpt}${excerpt_after}'@(a)
 			free_str(excerpt, a)
 			excerpt = grown
 		}
 		free_str(excerpt_before, a)
 		free_str(excerpt_mid, a)
 		free_str(excerpt_after, a)
-		out := excerpt.replace('\t', c_render_tab_as, a)
+		out :: excerpt.replace('\t', c_render_tab_as, a)
 		free_str(excerpt, a)
 		return out
 	}

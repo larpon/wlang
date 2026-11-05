@@ -10,18 +10,18 @@ fn test_same_named_enums_in_other_modules() {
 	assert int(zip.Op.scan) == 0
 	assert int(lha.Op.finalize) == 3
 
-	m := lha.Method.lh5
+	m :: lha.Method.lh5
 	assert m == .lh5
 	assert m != .lh0
 
 	assert m == .lh5
 	assert m != .lh0
 
-	z := zip.Method.deflate
+	z :: zip.Method.deflate
 	assert z == .deflate
 	assert z != .stored
 
-	o := lha.Op.extract
+	o :: lha.Op.extract
 	assert o == .extract
 	assert o != .scan
 

@@ -15,7 +15,7 @@ fn test_method_index_receiver_same_stmt() {
 	arr := [Counter{}, Counter{}]
 	assert '${arr[0].bump()} ${arr[0].bump()}'@temp == '1 2'
 	assert arr[0].n == 2
-	i := 1
+	i :: 1
 	assert '${arr[i].bump()} ${arr[i].bump()} ${arr[i].bump()}'@temp == '1 2 3'
 	assert arr[i].n == 3
 	assert '${arr[0].bump()} ${arr[1].bump()}'@temp == '3 4'

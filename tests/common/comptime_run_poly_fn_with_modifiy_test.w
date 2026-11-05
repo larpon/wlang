@@ -16,7 +16,7 @@ fn boost(v $T) $T {
 
 fn first(a $T, b $T) $T
 $modify {
-	ti := $typeof(T)
+	ti :: $typeof(T)
 	if ti.kind != .primitive {
 		$error('first requires a primitive type')
 		return false

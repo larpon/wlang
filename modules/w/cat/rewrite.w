@@ -36,7 +36,7 @@ fn (c &Cat) rewrite_all() {
 fn (c &Cat) rewrite_pending() {
 	// NOTE: declarations still being checked, if a compile time call runs inside one, are rewritten later
 	if c.rewrite_later.len > 0 {
-		later := c.rewrite_later.clone(c.allocator)
+		later :: c.rewrite_later.clone(c.allocator)
 		c.rewrite_later.clear()
 		for _, sym in later {
 			if sym.key in c.checking_keys {
@@ -63,15 +63,15 @@ fn (c &Cat) rewrite_pending() {
 fn (c &Cat) rewrite_decl(sym Sym) {
 	unit := sym.unit
 	a := unit.code_ast
-	saved := c.fn_ctx
-	saved_env := c.poly_env
+	saved :: c.fn_ctx
+	saved_env :: c.poly_env
 	c.poly_env = if sym.key in c.instance_envs { c.instance_envs[sym.key] } else { &PolyEnv(nil) }
 	defer {
 		c.poly_env = saved_env
 	}
 	if sym.kind == .function {
 		unit.rewritten_exprs.set(sym.expr)
-		decl_fn := a.fn_data(a.expr(sym.expr))
+		decl_fn :: a.fn_data(a.expr(sym.expr))
 		c.fn_ctx = c.make_fn_ctx(unit, decl_fn.value, sym.key, decl_fn.return_tid)
 		c.fn_ctx.scope_id = sym.key
 		if decl_fn.body != ast.c_nothing {
@@ -109,10 +109,10 @@ fn (c &Cat) rewrite_script() {
 	c.fn_ctx = c.make_fn_ctx(unit, w.c_main_fn_ident, c.program_key, 0)
 	c.fn_ctx.scope_id = unit.scope_id
 	out := []ast.StmtId{cap: int(a.body.len), @allocator: a.allocator}
-	body_len := int(a.body.len)
+	body_len :: int(a.body.len)
 	for i := 0; i < body_len; i++ {
 		sid := a.body[i]
-		kind := a.stmt_kind(sid)
+		kind :: a.stmt_kind(sid)
 		if i < c.builtin_stmt_count || kind == .decl || kind == .struct_decl || kind == .enum_decl || kind == .alias_decl {
 			out << sid
 			continue
@@ -171,7 +171,7 @@ fn (c &Cat) rewrite_script_defers(out []ast.StmtId) {
 
 // is_script_decl returns `true` if `sid` is a fn or type declaration of a script.
 fn (c &Cat) is_script_decl(a &ast.Ast, sid ast.StmtId) bool {
-	st := a.stmt(sid)
+	st :: a.stmt(sid)
 	match st.kind {
 		.struct_decl, .enum_decl, .alias_decl {
 			return true
@@ -189,9 +189,9 @@ fn (c &Cat) is_script_decl(a &ast.Ast, sid ast.StmtId) bool {
 // rewrite_block rewrites statements of block `sid` in place.
 fn (c &Cat) rewrite_block(sid ast.StmtId) {
 	a := c.fn_ctx.unit.code_ast
-	st := a.stmt(sid)
+	st :: a.stmt(sid)
 	if st.kind != .block {
-		saved := c.fn_ctx.pre_stmts
+		saved :: c.fn_ctx.pre_stmts
 		c.fn_ctx.pre_stmts = []ast.StmtId{@allocator: c.fn_ctx.unit.code_ast.allocator}
 		c.rewrite_stmt(sid)
 		if c.fn_ctx.pre_stmts.len > 0 {
@@ -209,7 +209,7 @@ fn (c &Cat) rewrite_block(sid ast.StmtId) {
 		c.fn_ctx.pre_stmts = saved
 		return
 	}
-	saved_scope := c.fn_ctx.scope_id
+	saved_scope :: c.fn_ctx.scope_id
 	c.fn_ctx.scope_id = st.data.block.scope_id
 	out := []ast.StmtId{cap: int(st.data.block.body.len) + 4, @allocator: a.allocator}
 	for _, child_sid in st.data.block.body {
@@ -221,13 +221,13 @@ fn (c &Cat) rewrite_block(sid ast.StmtId) {
 
 // rewrite_stmt_into rewrites `sid` and appends it to `out`, after the statements it needs.
 fn (c &Cat) rewrite_stmt_into(sid ast.StmtId, out []ast.StmtId) {
-	saved := c.fn_ctx.pre_stmts
+	saved :: c.fn_ctx.pre_stmts
 	c.fn_ctx.pre_stmts = []ast.StmtId{@allocator: c.fn_ctx.unit.code_ast.allocator}
 	c.rewrite_stmt(sid)
 	for _, pre_sid in c.fn_ctx.pre_stmts {
 		out << pre_sid
 	}
-	kind := c.fn_ctx.unit.code_ast.stmt_kind(sid)
+	kind :: c.fn_ctx.unit.code_ast.stmt_kind(sid)
 	if kind != .semicolon {
 		out << sid
 	}
@@ -236,7 +236,7 @@ fn (c &Cat) rewrite_stmt_into(sid ast.StmtId, out []ast.StmtId) {
 
 // rewrite_stmt rewrites statement `sid` in place.
 fn (c &Cat) rewrite_stmt(sid ast.StmtId) {
-	unit := c.fn_ctx.unit
+	unit :: c.fn_ctx.unit
 	a := unit.code_ast
 	st := a.stmt(sid)
 	match st.kind {
@@ -256,7 +256,7 @@ fn (c &Cat) rewrite_stmt(sid ast.StmtId) {
 		}
 		.decl {
 			if st.data.decl.value != ast.c_nothing {
-				saved_const := c.fn_ctx.is_in_const
+				saved_const :: c.fn_ctx.is_in_const
 				c.fn_ctx.is_in_const = st.data.decl.hints.has(.const)
 				c.rewrite_expr(st.data.decl.value)
 				c.fn_ctx.is_in_const = saved_const
@@ -327,7 +327,7 @@ fn (c &Cat) rewrite_expr(id ast.ExprId) {
 		return
 	}
 	unit.rewritten_exprs.set(id)
-	kind := a.expr_kind(id)
+	kind :: a.expr_kind(id)
 	if kind == .ident || kind == .basic_lit || kind == .nil_lit {
 		// most common nodes, nothing to rewrite
 		return
@@ -353,7 +353,7 @@ fn (c &Cat) rewrite_expr(id ast.ExprId) {
 			c.rewrite_index(id, e)
 		}
 		.infix {
-			op_kind := e.data.infix.operator.kind
+			op_kind :: e.data.infix.operator.kind
 			if op_kind == .key_in || op_kind == .not_in {
 				c.rewrite_in(id, e)
 				return
@@ -399,7 +399,7 @@ fn (c &Cat) rewrite_expr(id ast.ExprId) {
 		.fn_expr {
 			fn_lit := a.fn_data(e)
 			if fn_lit.body != ast.c_nothing {
-				saved := c.fn_ctx
+				saved :: c.fn_ctx
 				c.fn_ctx = c.make_fn_ctx(unit, fn_lit.value, saved.key, fn_lit.return_tid)
 				c.fn_ctx.scope_id = ast.fn_scope_id(c.ts, fn_lit)
 				c.rewrite_block(fn_lit.body)
@@ -438,7 +438,7 @@ fn (c &Cat) rewrite_if(id ast.ExprId, e ast.Expr) {
 fn (c &Cat) rewrite_if_else_branches(id ast.ExprId, if_data ast.IfExprData) {
 	a := c.fn_ctx.unit.code_ast
 	for i, branch in if_data.elseif {
-		saved := c.fn_ctx.pre_stmts
+		saved :: c.fn_ctx.pre_stmts
 		c.fn_ctx.pre_stmts = []ast.StmtId{@allocator: c.fn_ctx.unit.code_ast.allocator}
 		for _, pre_sid in branch.prelude {
 			c.rewrite_stmt(pre_sid)
@@ -466,7 +466,7 @@ fn (c &Cat) rewrite_if_else_branches(id ast.ExprId, if_data ast.IfExprData) {
 fn (c &Cat) rewrite_call(id ast.ExprId, e ast.Expr) {
 	unit := c.fn_ctx.unit
 	a := unit.code_ast
-	call_data := e.data.call
+	call_data :: e.data.call
 	c.rewrite_expr(call_data.left)
 	callee_type := c.type_of(call_data.left)
 	if fnt := c.type_fn_data(callee_type) {
@@ -491,10 +491,10 @@ fn (c &Cat) rewrite_call(id ast.ExprId, e ast.Expr) {
 // dereferences an element result.
 fn (c &Cat) rewrite_container_call(id ast.ExprId) {
 	a := c.fn_ctx.unit.code_ast
-	e := a.expr(id)
-	callee := a.expr(e.data.call.left)
-	method := c.find_method(c.type_of(callee.data.ident.left), callee.data.ident.value) or { return }
-	fnt := c.ts.get(method.tid).data.fnt
+	e :: a.expr(id)
+	callee :: a.expr(e.data.call.left)
+	method :: c.find_method(c.type_of(callee.data.ident.left), callee.data.ident.value) or { return }
+	fnt :: c.ts.get(method.tid).data.fnt
 	args := e.data.call.exprs
 	for i, param in fnt.params {
 		if i > 0 && i < int(args.len) && c.ts.is_voidptr(param.tid) {
@@ -504,7 +504,7 @@ fn (c &Cat) rewrite_container_call(id ast.ExprId) {
 		}
 	}
 	// `make_member` can grow `a.exprs`, so `expr_ref` comes after it
-	member := c.make_member(callee.data.ident.left, callee.data.ident.value, callee.data.ident.scope_id, method.tid, callee.pos)
+	member :: c.make_member(callee.data.ident.left, callee.data.ident.value, callee.data.ident.scope_id, method.tid, callee.pos)
 	a.expr_ref(id).data.call.left = member
 	c.set_member_access(a.expr(id).data.call.left, facts.Access{
 		kind:            .method
@@ -532,14 +532,14 @@ fn (c &Cat) pack_variadic(id ast.ExprId, fnt types.FnData) {
 	if variadic_index < 0 {
 		return
 	}
-	e := a.expr(id)
-	args := e.data.call.exprs
+	e :: a.expr(id)
+	args :: e.data.call.exprs
 	after := int(fnt.params.len) - 1 - variadic_index
 	variadic_count := int(args.len) - variadic_index - after
 	if variadic_count == 1 {
 		// an array is passed as is
 		arg_type := c.type_of(args[variadic_index])
-		arg_kind := c.type_kind(arg_type)
+		arg_kind :: c.type_kind(arg_type)
 		if (arg_kind == .array || arg_kind == .fixed_array)
 			&& c.is_same_type(c.type_of_elem(arg_type), c.type_of_elem(fnt.params[variadic_index].tid)) {
 			return
@@ -551,7 +551,7 @@ fn (c &Cat) pack_variadic(id ast.ExprId, fnt types.FnData) {
 		elems << args[i]
 	}
 	fixed_type := c.ts.add_fixed_array(elem_type, variadic_count, 0)
-	pack := c.make_expr(ast.Expr{
+	pack :: c.make_expr(ast.Expr{
 		kind: .array_init
 		pos:  e.pos
 		data: ast.ExprData{array_ini: ast.ArrayInitData{tid: fixed_type, exprs: elems, is_fixed: true}}
@@ -570,7 +570,7 @@ fn (c &Cat) pack_variadic(id ast.ExprId, fnt types.FnData) {
 // rewrite_comptime_expr replaces `$sizeof` with an integer literal.
 fn (c &Cat) rewrite_comptime_expr(id ast.ExprId, e ast.Expr) {
 	a := c.fn_ctx.unit.code_ast
-	comptime_data := e.data.ct
+	comptime_data :: e.data.ct
 	match comptime_data.ct_ident {
 		.sizeof {
 			tid := if comptime_data.poly_args.len > 0 { c.type_resolve(comptime_data.poly_args[0], c.cur_scope(), e.pos) } else { c.type_of(comptime_data.left) }
@@ -618,7 +618,7 @@ fn (c &Cat) addr_of(expr_id ast.ExprId, prefix string) ast.ExprId {
 	a := c.fn_ctx.unit.code_ast
 	tid := c.type_of(expr_id)
 	pos := a.expr(expr_id).pos
-	kind := a.expr_kind(expr_id)
+	kind :: a.expr_kind(expr_id)
 	target := expr_id
 	if kind != .ident {
 		target = c.make_tmp_decl(prefix, expr_id, tid, pos)
@@ -675,14 +675,14 @@ fn (c &Cat) make_args(exprs ...ast.ExprId) []ast.ExprId {
 
 // rewrite_push rewrites `arr << x` into `arr.__push(&x)`.
 fn (c &Cat) rewrite_push(id ast.ExprId, e ast.Expr) {
-	a := c.fn_ctx.unit.code_ast
-	infix := e.data.infix
+	a :: c.fn_ctx.unit.code_ast
+	infix :: e.data.infix
 	c.rewrite_lvalue(infix.left)
 	c.rewrite_expr(infix.right)
 	arr_type := c.type_of(infix.left)
 	elem_type := c.type_of_elem(c.type_of_unaliased(c.ts.with_refs(arr_type, 0)))
 	val := c.cast_if_needed(infix.right, elem_type)
-	value_ref := c.addr_of_tmp(val, elem_type, 'arr_push_', e.pos)
+	value_ref :: c.addr_of_tmp(val, elem_type, 'arr_push_', e.pos)
 	c.call_method_in_place(id, infix.left, arr_type, '__push', [1]ast.ExprId{value_ref}, e.pos)
 }
 
@@ -700,7 +700,7 @@ fn (c &Cat) call_method_in_place(id ast.ExprId, recv ast.ExprId, recv_type types
 		return
 	}
 	c.use_decl(method)
-	fnt := c.ts.get(method.tid).data.fnt
+	fnt :: c.ts.get(method.tid).data.fnt
 	callee := c.make_member(recv, name, c.cur_scope(), method.tid, pos)
 	c.set_member_access(callee, facts.Access{
 		kind:            .method
@@ -731,7 +731,7 @@ fn (c &Cat) rewrite_map_set(id ast.ExprId, index ast.Expr, right ast.ExprId) {
 	c.rewrite_expr(index.data.index.right)
 	c.rewrite_expr(right)
 	map_type := c.type_of_unaliased(c.ts.with_refs(c.type_of(index.data.index.left), 0))
-	map_data := c.ts.get(map_type).data.mp
+	map_data :: c.ts.get(map_type).data.mp
 	pos := a.expr(id).pos
 	key_ref := c.addr_of_tmp(c.cast_if_needed(index.data.index.right, map_data.key_type), map_data.key_type, 'mset_k_', pos)
 	value_ref := c.addr_of_tmp(c.cast_if_needed(right, map_data.value_type), map_data.value_type, 'mset_v_', pos)
@@ -780,7 +780,7 @@ fn (c &Cat) rewrite_index(id ast.ExprId, e ast.Expr) {
 	}
 	kind := c.ts.kind_of(base_type)
 	if kind == .map_type && c.type_ref_count(base_type) == 0 {
-		map_data := c.ts.get(base_type).data.mp
+		map_data :: c.ts.get(base_type).data.mp
 		pos := e.pos
 		key_ref := c.addr_of_tmp(c.cast_if_needed(index.right, map_data.key_type), map_data.key_type, 'mget_k_', pos)
 		zero := c.type_zero_value(map_data.value_type, pos)
@@ -800,11 +800,11 @@ fn (c &Cat) rewrite_index(id ast.ExprId, e ast.Expr) {
 		return
 	}
 	if kind == .fixed_array && index.or_block == ast.c_nothing && !c.build_env.has_define(w.c_no_bounds_checking_define) {
-		index_expr := a.expr(index.right)
+		index_expr :: a.expr(index.right)
 		if index_expr.kind != .basic_lit {
 			fixed_len := c.ts.get(base_type).data.fa.len
 			i64_type := c.ts.add_primitive(.i64)
-			checked_index := c.make_builtin_call(w.c_builtin_fixed_index_fn, c.make_args(c.make_cast(index.right, i64_type, e.pos), c.make_int(fixed_len, .i64, e.pos)), e.pos)
+			checked_index :: c.make_builtin_call(w.c_builtin_fixed_index_fn, c.make_args(c.make_cast(index.right, i64_type, e.pos), c.make_int(fixed_len, .i64, e.pos)), e.pos)
 			a.expr_ref(id).data.index.right = checked_index
 		}
 	}
@@ -821,7 +821,7 @@ fn (c &Cat) rewrite_index(id ast.ExprId, e ast.Expr) {
 		&& (kind == .array || kind == .fixed_array || kind == .string_type || c.ts.is_builtin_string(base_type)) {
 		if kind != .fixed_array && !c.is_pure(index.left) {
 			// `len` and the element both read the left operand
-			left_tmp := c.make_tmp_decl('idx_left_', index.left, left_type, e.pos)
+			left_tmp :: c.make_tmp_decl('idx_left_', index.left, left_type, e.pos)
 			a.expr_ref(id).data.index.left = left_tmp
 		}
 		index_tmp := c.make_tmp_decl('idx_', c.cast_if_needed(index.right, c.ts.add_primitive(.int)), c.ts.add_primitive(.int), e.pos)
@@ -844,7 +844,7 @@ fn (c &Cat) rewrite_index(id ast.ExprId, e ast.Expr) {
 // rewrite_index_or rewrites `m[k] or { ... }`, where `missing` checks for a missing key and `value_ptr` points
 // at the value.
 fn (c &Cat) rewrite_index_or(id ast.ExprId, or_block ast.StmtId, missing ast.ExprId, value_ptr ast.ExprId, value_type types.TypeId, pos w.Pos) {
-	a := c.fn_ctx.unit.code_ast
+	a :: c.fn_ctx.unit.code_ast
 	val := c.make_prefix(.star, '*', c.make_cast(value_ptr, c.type_of_ref(value_type), pos), value_type, pos)
 	c.rewrite_index_or_value(id, or_block, missing, val, value_type, pos)
 }
@@ -887,10 +887,10 @@ fn (c &Cat) make_stmts(sids ...ast.StmtId) []ast.StmtId {
 // rewrite_in rewrites `x in m`, `x in arr` and `!in` into builtin helper calls.
 fn (c &Cat) rewrite_in(id ast.ExprId, e ast.Expr) {
 	a := c.fn_ctx.unit.code_ast
-	infix := e.data.infix
+	infix :: e.data.infix
 	c.rewrite_expr(infix.left)
 	pos := e.pos
-	right := a.expr(infix.right)
+	right :: a.expr(infix.right)
 	right_type := c.type_of_unaliased(c.ts.with_refs(c.type_of(infix.right), 0))
 	bool_type := c.ts.add_primitive(.bool)
 	result := ast.c_nothing
@@ -939,8 +939,8 @@ fn (c &Cat) rewrite_in(id ast.ExprId, e ast.Expr) {
 // NOTE: if it needs statements first, like a map read storing its key, the expression becomes an `if`.
 fn (c &Cat) rewrite_lazy_right(id ast.ExprId, e ast.Expr) {
 	a := c.fn_ctx.unit.code_ast
-	infix := e.data.infix
-	saved := c.fn_ctx.pre_stmts
+	infix :: e.data.infix
+	saved :: c.fn_ctx.pre_stmts
 	c.fn_ctx.pre_stmts = []ast.StmtId{@allocator: c.fn_ctx.unit.code_ast.allocator}
 	c.rewrite_expr(infix.right)
 	pre := c.fn_ctx.pre_stmts
@@ -952,8 +952,8 @@ fn (c &Cat) rewrite_lazy_right(id ast.ExprId, e ast.Expr) {
 	scope := c.cur_scope()
 	bool_type := c.ts.add_primitive(.bool)
 	pre << c.make_expr_stmt(infix.right, pos)
-	lazy := c.make_block(pre, scope, true, pos)
-	short := c.make_block(c.make_stmts(c.make_expr_stmt(c.make_bool(infix.operator.kind == .or, pos), pos)), scope, true, pos)
+	lazy :: c.make_block(pre, scope, true, pos)
+	short :: c.make_block(c.make_stmts(c.make_expr_stmt(c.make_bool(infix.operator.kind == .or, pos), pos)), scope, true, pos)
 	a.set_expr(id, ast.Expr{
 		kind: .if_expr
 		pos:  pos
@@ -971,7 +971,7 @@ fn (c &Cat) rewrite_lazy_right(id ast.ExprId, e ast.Expr) {
 
 // array_view returns a temporary `[]T` of fixed array `expr_id` of type `fixed_type`.
 fn (c &Cat) array_view(expr_id ast.ExprId, fixed_type types.TypeId, pos w.Pos) ast.ExprId {
-	rec := c.ts.get(fixed_type).data.fa
+	rec :: c.ts.get(fixed_type).data.fa
 	elem_type := rec.value_type
 	arr_type := c.ts.add_array(elem_type)
 	fixed_expr := expr_id
@@ -1036,7 +1036,7 @@ fn (c &Cat) type_zero_value(tid types.TypeId, pos w.Pos) ast.ExprId {
 		c.set_type(zero, tid)
 		return zero
 	}
-	kind := c.type_kind(tid)
+	kind :: c.type_kind(tid)
 	match kind {
 		.string_type {
 			return c.make_string('', pos)
@@ -1047,7 +1047,7 @@ fn (c &Cat) type_zero_value(tid types.TypeId, pos w.Pos) ast.ExprId {
 			return c.make_cast(c.make_int(value, rec.as_prim, pos), tid, pos)
 		}
 		.array {
-			elem_type := c.type_of_elem(c.type_of_unaliased(tid))
+			elem_type :: c.type_of_elem(c.type_of_unaliased(tid))
 			init := c.make_expr(ast.Expr{
 				kind: .array_init
 				pos:  pos
@@ -1076,7 +1076,7 @@ fn (c &Cat) type_zero_value(tid types.TypeId, pos w.Pos) ast.ExprId {
 			return init
 		}
 		.struct_type, .union_type {
-			rec := c.ts.get(c.type_of_unaliased(tid)).data.st
+			rec :: c.ts.get(c.type_of_unaliased(tid)).data.st
 			init := c.make_expr(ast.Expr{
 				kind: .struct_init
 				pos:  pos
@@ -1102,8 +1102,8 @@ fn (c &Cat) type_zero_value(tid types.TypeId, pos w.Pos) ast.ExprId {
 fn (c &Cat) rewrite_enum_value(id ast.ExprId, e ast.Expr) {
 	a := c.fn_ctx.unit.code_ast
 	tid := c.type_of_unaliased(c.type_of(id))
-	rec := c.ts.get(tid).data.en
-	left := c.make_ident(rec.ident, rec.scope_id, tid, e.pos)
+	rec :: c.ts.get(tid).data.en
+	left :: c.make_ident(rec.ident, rec.scope_id, tid, e.pos)
 	a.set_expr(id, ast.Expr{
 		kind: .member
 		pos:  e.pos
@@ -1124,7 +1124,7 @@ fn (c &Cat) rewrite_enum_value(id ast.ExprId, e ast.Expr) {
 // rewrite_struct_init fills omitted fields with their defaults and expands `...src`.
 fn (c &Cat) rewrite_struct_init(id ast.ExprId, e ast.Expr) {
 	a := c.fn_ctx.unit.code_ast
-	init_data := e.data.struct_ini
+	init_data :: e.data.struct_ini
 	tid := c.type_of(id)
 	struct_type := c.type_of_struct(tid)
 	if struct_type <= 0 || c.type_prim(tid) != .unknown || c.type_ref_count(tid) > 0 {
@@ -1146,11 +1146,11 @@ fn (c &Cat) rewrite_struct_init(id ast.ExprId, e ast.Expr) {
 		return
 	}
 	rec := c.ts.get(struct_type).data.st
-	is_context := rec.ident == w.c_builtin_context_ident && rec.scope_id == w.c_global_ident
+	is_context :: rec.ident == w.c_builtin_context_ident && rec.scope_id == w.c_global_ident
 	kvs := []ast.KeyValue{cap: int(rec.fields.len), @allocator: a.allocator}
 	spread := ast.c_nothing
 	for _, field_init in init_data.kvs {
-		key := a.expr(field_init.key).data.ident.value
+		key :: a.expr(field_init.key).data.ident.value
 		if key == w.c_spread_init_key {
 			spread = field_init.value
 			continue
@@ -1189,7 +1189,7 @@ fn (c &Cat) rewrite_struct_init(id ast.ExprId, e ast.Expr) {
 		}
 		value := ast.c_nothing
 		if src != ast.c_nothing {
-			src_expr := a.expr(src)
+			src_expr :: a.expr(src)
 			value = c.make_member(c.make_ident(src_expr.data.ident.value, src_expr.data.ident.scope_id, c.type_of(src), e.pos), field.ident, c.cur_scope(), field.tid, e.pos)
 		} else if field.default_expr != 0 {
 			value = c.copy_default(struct_type, field.default_expr, field.tid, e.pos)
@@ -1218,7 +1218,7 @@ fn (c &Cat) has_nonzero_zero_value(tid types.TypeId) bool {
 	if c.type_ref_count(tid) > 0 {
 		return false
 	}
-	kind := c.type_kind(tid)
+	kind :: c.type_kind(tid)
 	if kind == .array || kind == .map_type {
 		return true
 	}
@@ -1227,7 +1227,7 @@ fn (c &Cat) has_nonzero_zero_value(tid types.TypeId) bool {
 		return rec.enum_fields.len > 0 && rec.enum_fields[0].value != 0
 	}
 	if kind == .struct_type {
-		rec := c.ts.get(c.type_of_unaliased(tid)).data.st
+		rec :: c.ts.get(c.type_of_unaliased(tid)).data.st
 		if rec.is_foreign {
 			return false
 		}
@@ -1242,15 +1242,15 @@ fn (c &Cat) has_nonzero_zero_value(tid types.TypeId) bool {
 
 // copy_default returns a checked and rewritten copy of default value `default_expr` of a field of `struct_type`.
 fn (c &Cat) copy_default(struct_type types.TypeId, default_expr u32, field_type types.TypeId, pos w.Pos) ast.ExprId {
-	rec := c.ts.get(struct_type).data.st
-	src := c.unit_of_scope(rec.scope_id)
+	rec :: c.ts.get(struct_type).data.st
+	src :: c.unit_of_scope(rec.scope_id)
 	a := c.fn_ctx.unit.code_ast
 	copy := a.copy_expr_from(src.code_ast, default_expr)
-	saved_scope := c.fn_ctx.scope_id
-	saved_locals := c.fn_ctx.locals
+	saved_scope :: c.fn_ctx.scope_id
+	saved_locals :: c.fn_ctx.locals
 	c.fn_ctx.locals = []Local{@allocator: c.allocator}
-	saved_env := c.poly_env
-	decl_type := c.type_of_declaration(struct_type)
+	saved_env :: c.poly_env
+	decl_type :: c.type_of_declaration(struct_type)
 	if decl_type in c.struct_instances {
 		// a field default of an instance uses its type arguments
 		c.poly_env = c.struct_instances[decl_type].env
@@ -1347,7 +1347,7 @@ fn (c &Cat) const_string_inter(inter &ast.StringInterData) ?string {
 		out = '${out}${part}'@(c.allocator)
 		if i < inter.exprs.len {
 			// only constants and literals, anything else would run at compile time
-			expr := unit.code_ast.expr(inter.exprs[i])
+			expr :: unit.code_ast.expr(inter.exprs[i])
 			if !(expr.kind == .ident || expr.kind == .basic_lit || (expr.kind == .member && unit.code_ast.expr_kind(expr.data.ident.left) == .ident)) {
 				return none
 			}
@@ -1381,7 +1381,7 @@ fn (c &Cat) make_str_call(expr_id ast.ExprId, tid types.TypeId, pos w.Pos) ast.E
 		return c.make_string('', pos)
 	}
 	c.use_decl(method)
-	fnt := c.ts.get(method.tid).data.fnt
+	fnt :: c.ts.get(method.tid).data.fnt
 	callee := c.make_member(expr_id, w.c_str_method, c.cur_scope(), method.tid, pos)
 	c.set_member_access(callee, facts.Access{
 		kind:            .method
@@ -1414,7 +1414,7 @@ fn (c &Cat) make_str_call(expr_id ast.ExprId, tid types.TypeId, pos w.Pos) ast.E
 // rewrite_assert rewrites `assert cond, msg` into `if !cond { __assert_failed(...) }`.
 fn (c &Cat) rewrite_assert(sid ast.StmtId, st ast.Stmt) {
 	a := c.fn_ctx.unit.code_ast
-	assert_data := st.data.es
+	assert_data :: st.data.es
 	pos := st.pos
 	if c.build_env.prod && st.data.es.report == .exit {
 		a.set_stmt(sid, ast.Stmt{kind: .semicolon, pos: pos})
@@ -1422,7 +1422,7 @@ fn (c &Cat) rewrite_assert(sid ast.StmtId, st ast.Stmt) {
 	}
 	c.rewrite_expr(assert_data.expr)
 	bool_type := c.ts.add_primitive(.bool)
-	input := c.facts.get_input(pos.input_id) or { w.Input{} }
+	input :: c.facts.get_input(pos.input_id) or { w.Input{} }
 	file := if input.type == .file { os_file_name(input.source) } else { '' }
 	loc := '${file}:${pos.line}'@(a.allocator)
 	// a failing comparison prints its operands, each evaluated once
@@ -1442,8 +1442,8 @@ fn (c &Cat) rewrite_assert(sid ast.StmtId, st ast.Stmt) {
 			cond_ref := a.expr_ref(assert_data.expr)
 			cond_ref.data.infix.left = left_tmp
 			cond_ref.data.infix.right = right_tmp
-			left_ident := a.expr(left_tmp).data.ident
-			right_ident := a.expr(right_tmp).data.ident
+			left_ident :: a.expr(left_tmp).data.ident
+			right_ident :: a.expr(right_tmp).data.ident
 			outer_pre = c.fn_ctx.pre_stmts
 			c.fn_ctx.pre_stmts = fail_pre
 			in_fail = true
@@ -1467,7 +1467,7 @@ fn (c &Cat) rewrite_assert(sid ast.StmtId, st ast.Stmt) {
 	}
 	fail_pre = c.fn_ctx.pre_stmts
 	c.fn_ctx.pre_stmts = outer_pre
-	report := st.data.es.report
+	report :: st.data.es.report
 	body_stmts := []ast.StmtId{cap: int(fail_pre.len) + 2, @allocator: a.allocator}
 	for _, fail_sid in fail_pre {
 		body_stmts << fail_sid
@@ -1506,20 +1506,20 @@ fn (c &Cat) is_printable_operand(tid types.TypeId) bool {
 	if tid <= 0 || c.type_ref_count(tid) > 0 {
 		return false
 	}
-	kind := c.type_kind(tid)
+	kind :: c.type_kind(tid)
 	return kind == .primitive || kind == .string_type || kind == .enum_type || kind == .rune_type
 }
 
 // rewrite_for rewrites loops, `for x in ...` becomes an index loop.
 fn (c &Cat) rewrite_for(sid ast.StmtId, st ast.Stmt) {
 	a := c.fn_ctx.unit.code_ast
-	for_data := st.data.for
+	for_data :: st.data.for
 	match for_data.style {
 		.for, .while {
 			if for_data.init != ast.c_nothing {
 				c.rewrite_stmt(for_data.init)
 			}
-			saved := c.fn_ctx.pre_stmts
+			saved :: c.fn_ctx.pre_stmts
 			c.fn_ctx.pre_stmts = []ast.StmtId{@allocator: c.fn_ctx.unit.code_ast.allocator}
 			for _, pre_sid in for_data.prelude {
 				c.rewrite_stmt(pre_sid)
@@ -1562,7 +1562,7 @@ fn (c &Cat) rewrite_for(sid ast.StmtId, st ast.Stmt) {
 // prelude, which runs before the condition of all iterations and after a `continue`.
 fn (c &Cat) move_incr_into_prelude(sid ast.StmtId, incr_pre []ast.StmtId, pos w.Pos) {
 	a := c.fn_ctx.unit.code_ast
-	for_data := a.stmt(sid).data.for
+	for_data :: a.stmt(sid).data.for
 	scope := c.cur_scope()
 	bool_type := c.ts.add_primitive(.bool)
 	flag := c.tmp_name('for_next_')
@@ -1574,7 +1574,7 @@ fn (c &Cat) move_incr_into_prelude(sid ast.StmtId, incr_pre []ast.StmtId, pos w.
 	step << c.make_expr_stmt(for_data.incr, pos)
 	first := []ast.StmtId{cap: 1, @allocator: a.allocator}
 	first << c.make_assign_stmt(c.make_ident(flag, scope, bool_type, pos), c.make_bool(true, pos), pos)
-	guard := c.make_if_stmt(c.make_ident(flag, scope, bool_type, pos), c.make_block(step, scope, false, pos), c.make_block(first, scope, false, pos), pos)
+	guard :: c.make_if_stmt(c.make_ident(flag, scope, bool_type, pos), c.make_block(step, scope, false, pos), c.make_block(first, scope, false, pos), pos)
 	prelude := []ast.StmtId{cap: int(for_data.prelude.len) + 1, @allocator: a.allocator}
 	prelude << guard
 	for _, pre_sid in for_data.prelude {
@@ -1599,12 +1599,12 @@ fn (c &Cat) rewrite_for_in(sid ast.StmtId, st ast.Stmt) {
 	body_scope := a.stmt(for_data.stmt_body).data.block.scope_id
 	arr := for_data.cond
 	arr_type := iter_type
-	is_tmp_arr := a.expr_kind(arr) != .ident
+	is_tmp_arr :: a.expr_kind(arr) != .ident
 	if is_tmp_arr {
 		arr = c.make_tmp_decl('for_arr_', arr, iter_type, pos)
 	}
-	arr_ident := a.expr(arr).data.ident
-	is_map := c.ts.kind_of(base) == .map_type
+	arr_ident :: a.expr(arr).data.ident
+	is_map :: c.ts.kind_of(base) == .map_type
 	len_expr := ast.c_nothing
 	if is_map {
 		len_expr = c.make_builtin_call('__map_kv_len', c.make_args(c.map_ref(c.make_ident(arr_ident.value, arr_ident.scope_id, arr_type, pos))), pos)
@@ -1618,9 +1618,9 @@ fn (c &Cat) rewrite_for_in(sid ast.StmtId, st ast.Stmt) {
 	}
 	len_tmp := c.make_tmp_decl('for_len_', len_expr, int_type, pos)
 	index_ident := if for_data.key_ident != '' && for_data.key_ident != w.c_ignore_ident && !is_map { for_data.key_ident } else { c.tmp_name('for_i_') }
-	init := c.make_decl(index_ident, c.make_int(0, .int, pos), int_type, body_scope, pos)
-	cond := c.make_infix(.lt, '<', c.make_ident(index_ident, body_scope, int_type, pos), c.make_ident(a.expr(len_tmp).data.ident.value, scope, int_type, pos), bool_type, pos)
-	incr := c.make_expr(ast.Expr{
+	init :: c.make_decl(index_ident, c.make_int(0, .int, pos), int_type, body_scope, pos)
+	cond :: c.make_infix(.lt, '<', c.make_ident(index_ident, body_scope, int_type, pos), c.make_ident(a.expr(len_tmp).data.ident.value, scope, int_type, pos), bool_type, pos)
+	incr :: c.make_expr(ast.Expr{
 		kind: .assign
 		pos:  pos
 		data: ast.ExprData{
@@ -1633,7 +1633,7 @@ fn (c &Cat) rewrite_for_in(sid ast.StmtId, st ast.Stmt) {
 	}, 0)
 	head := []ast.StmtId{cap: 4, @allocator: a.allocator}
 	if is_map {
-		map_data := c.ts.get(base).data.mp
+		map_data :: c.ts.get(base).data.mp
 		skip := c.make_prefix(.not, '!', c.make_builtin_call('__map_kv_has_index', c.make_args(c.map_ref(c.make_ident(arr_ident.value, arr_ident.scope_id, arr_type, pos)), c.make_ident(index_ident, body_scope, int_type, pos)), pos), bool_type, pos)
 		cont := c.make_stmt(ast.Stmt{kind: .continue_stmt, pos: pos, data: ast.StmtData{scoperef: ast.ScopeRefData{scope_id: scope}}})
 		head << c.make_if_stmt(skip, c.make_block(c.make_stmts(cont), scope, true, pos), ast.c_nothing, pos)
@@ -1654,7 +1654,7 @@ fn (c &Cat) rewrite_for_in(sid ast.StmtId, st ast.Stmt) {
 		head << c.make_decl(for_data.ident, elem, elem_type, body_scope, pos)
 	}
 	c.rewrite_block(for_data.stmt_body)
-	body := a.stmt(for_data.stmt_body).data.block.body
+	body :: a.stmt(for_data.stmt_body).data.block.body
 	new_body := []ast.StmtId{cap: int(head.len + body.len), @allocator: a.allocator}
 	for _, child_sid in head {
 		new_body << child_sid
@@ -1686,11 +1686,11 @@ fn (c &Cat) rewrite_array_init(id ast.ExprId, e ast.Expr) {
 	c.rewrite_expr(init_data.alloc_id)
 	tid := c.type_of(id)
 	if init_data.is_fixed {
-		fixed_data := c.ts.get(c.type_of_unaliased(tid)).data.fa
+		fixed_data :: c.ts.get(c.type_of_unaliased(tid)).data.fa
 		if init_data.len_id != ast.c_nothing && a.expr_kind(init_data.len_id) != .basic_lit {
 			// fixed-array length is a constant of the type
 			a.delete_expr(init_data.len_id)
-			len_id := c.make_int(fixed_data.len, .int, pos)
+			len_id :: c.make_int(fixed_data.len, .int, pos)
 			a.expr_ref(id).data.array_ini.len_id = len_id
 		}
 		if init_data.init_id == ast.c_nothing && int(init_data.exprs.len) < fixed_data.len {
@@ -1754,9 +1754,9 @@ fn (c &Cat) rewrite_array_init(id ast.ExprId, e ast.Expr) {
 		return
 	}
 	arr := c.make_tmp_decl('arr_', call, tid, pos)
-	arr_ident := a.expr(arr).data.ident
+	arr_ident :: a.expr(arr).data.ident
 	for _, elem_id in init_data.exprs {
-		value_ref := c.addr_of_tmp(c.cast_if_needed(elem_id, elem_type), elem_type, 'arr_init_', pos)
+		value_ref :: c.addr_of_tmp(c.cast_if_needed(elem_id, elem_type), elem_type, 'arr_init_', pos)
 		push := c.make_expr(ast.Expr{kind: .call, pos: pos}, 0)
 		recv := c.make_ident(arr_ident.value, arr_ident.scope_id, tid, pos)
 		c.call_method_in_place(push, recv, tid, '__push', [1]ast.ExprId{value_ref}, pos)
@@ -1769,10 +1769,10 @@ fn (c &Cat) rewrite_array_init(id ast.ExprId, e ast.Expr) {
 // rewrite_map_init rewrites `#{k: v}` and `#[K]V{}` into `__new_map*` and `__map_set` calls.
 fn (c &Cat) rewrite_map_init(id ast.ExprId, e ast.Expr) {
 	a := c.fn_ctx.unit.code_ast
-	init_data := e.data.map_ini
+	init_data :: e.data.map_ini
 	pos := e.pos
 	tid := c.type_of(id)
-	map_data := c.ts.get(c.type_of_unaliased(tid)).data.mp
+	map_data :: c.ts.get(c.type_of_unaliased(tid)).data.mp
 	kind := if c.is_string(map_data.key_type) { w.c_map_key_kind_string } else { w.c_map_key_kind_int }
 	key_size := c.type_size_expr(map_data.key_type, pos)
 	value_size := c.type_size_expr(map_data.value_type, pos)
@@ -1806,7 +1806,7 @@ fn (c &Cat) rewrite_map_init(id ast.ExprId, e ast.Expr) {
 		key_ref := c.addr_of_tmp(c.cast_if_needed(pair.key, map_data.key_type), map_data.key_type, 'mset_k_', pos)
 		value_ref := c.addr_of_tmp(c.cast_if_needed(pair.value, map_data.value_type), map_data.value_type, 'mset_v_', pos)
 		map_arg := c.make_prefix(.amp, '&', c.make_ident(map_ident.value, map_ident.scope_id, tid, pos), c.type_of_ref(tid), pos)
-		set := c.make_expr_stmt(c.make_builtin_call('__map_set', c.make_args(map_arg, key_ref, value_ref), pos), pos)
+		set :: c.make_expr_stmt(c.make_builtin_call('__map_set', c.make_args(map_arg, key_ref, value_ref), pos), pos)
 		if c.fn_ctx.target_expr == id {
 			// entries are set after the global is declared
 			c.fn_ctx.post_stmts << set
@@ -1845,7 +1845,7 @@ fn (c &Cat) rewrite_heap_init(id ast.ExprId, e ast.Expr) {
 	size := c.type_size_expr(tid, pos)
 	mem_ptr := c.make_builtin_call(w.c_builtin_heap_alloc_fn, c.make_args(size, allocator), pos)
 	ptr_tmp := c.make_tmp_decl('heap_', c.make_cast(mem_ptr, ptr_type, pos), ptr_type, pos)
-	ptr_ident := a.expr(ptr_tmp).data.ident
+	ptr_ident :: a.expr(ptr_tmp).data.ident
 	target := c.make_prefix(.star, '*', c.make_ident(ptr_ident.value, ptr_ident.scope_id, ptr_type, pos), tid, pos)
 	c.fn_ctx.pre_stmts << c.make_assign_stmt(target, init, pos)
 	a.set_expr(id, a.expr(c.make_ident(ptr_ident.value, ptr_ident.scope_id, ptr_type, pos)))
@@ -1856,9 +1856,9 @@ fn (c &Cat) rewrite_heap_init(id ast.ExprId, e ast.Expr) {
 // `&*p` into `p`.
 fn (c &Cat) rewrite_addr_of(id ast.ExprId) {
 	a := c.fn_ctx.unit.code_ast
-	e := a.expr(id)
+	e :: a.expr(id)
 	right_id := e.data.prefix.right
-	right := a.expr(right_id)
+	right :: a.expr(right_id)
 	match right.kind {
 		.ident, .index, .context_expr {}
 		.member {
@@ -1886,7 +1886,7 @@ fn (c &Cat) rewrite_addr_of(id ast.ExprId) {
 		}
 		else {
 			tid := c.type_of(right_id)
-			tmp := c.make_tmp_decl('addr_', right_id, tid, e.pos)
+			tmp :: c.make_tmp_decl('addr_', right_id, tid, e.pos)
 			a.expr_ref(id).data.prefix.right = tmp
 		}
 	}
@@ -1896,7 +1896,7 @@ fn (c &Cat) rewrite_addr_of(id ast.ExprId) {
 // value a call returns.
 fn (c &Cat) has_own_memory(id ast.ExprId) bool {
 	a := c.fn_ctx.unit.code_ast
-	e := a.expr(id)
+	e :: a.expr(id)
 	return match e.kind {
 		.ident, .index, .context_expr { true }
 		.member { c.type_ref_count(c.type_of(e.data.ident.left)) > 0 || c.has_own_memory(e.data.ident.left) }
@@ -1910,24 +1910,24 @@ fn (c &Cat) has_own_memory(id ast.ExprId) bool {
 fn (c &Cat) rewrite_if_map_unwrap(id ast.ExprId, e ast.Expr) {
 	a := c.fn_ctx.unit.code_ast
 	if_data := e.data.if
-	index_expr := a.expr(if_data.cond)
+	index_expr :: a.expr(if_data.cond)
 	c.rewrite_expr(index_expr.data.index.left)
 	c.rewrite_expr(index_expr.data.index.right)
 	pos := e.pos
 	map_type := c.type_of_unaliased(c.ts.with_refs(c.type_of(index_expr.data.index.left), 0))
-	map_data := c.ts.get(map_type).data.mp
+	map_data :: c.ts.get(map_type).data.mp
 	key_ref := c.addr_of_tmp(c.cast_if_needed(index_expr.data.index.right, map_data.key_type), map_data.key_type, 'mget_k_', pos)
 	voidptr_type := c.ts.with_refs(c.ts.tid_void(), 1)
 	check := c.make_builtin_call('__map_get_check', c.make_args(c.map_ref(index_expr.data.index.left), key_ref), pos)
 	value_ptr := c.make_tmp_decl('mget_r_', check, voidptr_type, pos)
-	value_ptr_ident := a.expr(value_ptr).data.ident
+	value_ptr_ident :: a.expr(value_ptr).data.ident
 	bool_type := c.ts.add_primitive(.bool)
 	nil_expr := c.make_expr(ast.Expr{kind: .nil_lit, pos: pos}, c.ts.tid_nil())
-	cond := c.make_infix(.ne, '!=', value_ptr, nil_expr, bool_type, pos)
+	cond :: c.make_infix(.ne, '!=', value_ptr, nil_expr, bool_type, pos)
 	body_scope := a.stmt(if_data.body).data.block.scope_id
 	val := c.make_prefix(.star, '*', c.make_cast(c.make_ident(value_ptr_ident.value, value_ptr_ident.scope_id, voidptr_type, pos), c.type_of_ref(map_data.value_type), pos), map_data.value_type, pos)
 	c.rewrite_block(if_data.body)
-	body := a.stmt(if_data.body).data.block.body
+	body :: a.stmt(if_data.body).data.block.body
 	new_body := []ast.StmtId{cap: int(body.len) + 1, @allocator: a.allocator}
 	new_body << c.make_decl(if_data.unwrap_ident, val, map_data.value_type, body_scope, pos)
 	for _, child_sid in body {
@@ -1953,7 +1953,7 @@ fn (c &Cat) rewrite_enum_cast(id ast.ExprId, e ast.Expr) {
 	for a.expr_kind(inner) == .group {
 		inner = a.expr(inner).data.group.left
 	}
-	inner_kind := a.expr_kind(inner)
+	inner_kind :: a.expr_kind(inner)
 	if inner_kind == .basic_lit || inner_kind == .enum_value {
 		return
 	}
@@ -2015,11 +2015,11 @@ fn (c &Cat) rewrite_lvalue(id ast.ExprId) {
 // rewrite_map_elem replaces map read `m[k]` at `id` with the map element itself, created with zero value if missing.
 fn (c &Cat) rewrite_map_elem(id ast.ExprId, e ast.Expr, map_type types.TypeId) {
 	a := c.fn_ctx.unit.code_ast
-	index := e.data.index
+	index :: e.data.index
 	pos := e.pos
 	c.rewrite_lvalue(index.left)
 	c.rewrite_expr(index.right)
-	map_data := c.ts.get(map_type).data.mp
+	map_data :: c.ts.get(map_type).data.mp
 	value_type := map_data.value_type
 	scope := c.cur_scope()
 	voidptr_type := c.ts.with_refs(c.ts.tid_void(), 1)
@@ -2035,12 +2035,12 @@ fn (c &Cat) rewrite_map_elem(id ast.ExprId, e ast.Expr, map_type types.TypeId) {
 		map_left = c.make_prefix(.star, '*', map_ptr_tmp, c.type_of(map_left), pos)
 	}
 	value_ptr := c.make_tmp_decl('mget_r_', c.make_builtin_call('__map_get_check', c.make_args(c.map_ref(map_left), key_ref), pos), voidptr_type, pos)
-	value_ptr_ident := a.expr(value_ptr).data.ident
+	value_ptr_ident :: a.expr(value_ptr).data.ident
 	// if missing, store the zero value and point at it
 	zero_ident := c.tmp_name('mset_v_')
 	missing := []ast.StmtId{cap: 3, @allocator: a.allocator}
 	missing << c.make_decl(zero_ident, c.type_zero_value(value_type, pos), value_type, scope, pos)
-	value_kind := c.ts.kind_of(c.type_of_unaliased(value_type))
+	value_kind :: c.ts.kind_of(c.type_of_unaliased(value_type))
 	if c.type_ref_count(value_type) == 0 && (value_kind == .array || value_kind == .map_type) {
 		// a container made in a map uses the allocator of the map
 		alloc_type := c.allocator_type()
@@ -2067,7 +2067,7 @@ fn (c &Cat) key_ident_ref(key_ident ast.IdentData, key_type types.TypeId, pos w.
 // arithmetic of those.
 fn (c &Cat) is_pure(id ast.ExprId) bool {
 	a := c.fn_ctx.unit.code_ast
-	e := a.expr(id)
+	e :: a.expr(id)
 	return match e.kind {
 		.ident, .basic_lit, .context_expr { true }
 		.member { c.is_pure(e.data.ident.left) }
@@ -2081,11 +2081,11 @@ fn (c &Cat) is_pure(id ast.ExprId) bool {
 // simple_or_value returns value of `or { v }` block `or_block` if it is just a pure value, or `none`.
 fn (c &Cat) simple_or_value(or_block ast.StmtId) ?ast.ExprId {
 	a := c.fn_ctx.unit.code_ast
-	st := a.stmt(or_block)
+	st :: a.stmt(or_block)
 	if st.kind != .block || st.data.block.body.len != 1 {
 		return none
 	}
-	only_stmt := a.stmt(st.data.block.body[0])
+	only_stmt :: a.stmt(st.data.block.body[0])
 	if only_stmt.kind != .expr_stmt || !c.is_pure(only_stmt.data.es.expr) {
 		return none
 	}
@@ -2095,7 +2095,7 @@ fn (c &Cat) simple_or_value(or_block ast.StmtId) ?ast.ExprId {
 // rewrite_index_or_ternary replaces `a[i] or { v }` at `id` with `if i >= 0 && i < a.len { a[i] } else { v }`.
 fn (c &Cat) rewrite_index_or_ternary(id ast.ExprId, e ast.Expr, kind types.TypeKind, fallback ast.ExprId) {
 	a := c.fn_ctx.unit.code_ast
-	index := e.data.index
+	index :: e.data.index
 	pos := e.pos
 	scope := c.cur_scope()
 	int_type := c.ts.add_primitive(.int)
@@ -2114,7 +2114,7 @@ fn (c &Cat) rewrite_index_or_ternary(id ast.ExprId, e ast.Expr, kind types.TypeK
 	a.expr_ref(elem).data.index.is_checked = true
 	c.rewrite_expr(fallback)
 	body := c.make_block(c.make_stmts(c.make_expr_stmt(elem, pos)), scope, true, pos)
-	other := c.make_block(c.make_stmts(c.make_expr_stmt(c.cast_if_needed(fallback, elem_type), pos)), scope, true, pos)
+	other :: c.make_block(c.make_stmts(c.make_expr_stmt(c.cast_if_needed(fallback, elem_type), pos)), scope, true, pos)
 	a.set_expr(id, ast.Expr{
 		kind: .if_expr
 		pos:  pos

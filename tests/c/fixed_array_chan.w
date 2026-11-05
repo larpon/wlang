@@ -12,7 +12,7 @@ fn listen(ch chan int) {
 }
 
 fn sp_array() {
-	arr := [3]chan int{}
+	arr :: [3]chan int{}
 	for a in 0..3 {
 		spawn listen(arr[a])
 	}

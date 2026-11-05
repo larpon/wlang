@@ -175,7 +175,7 @@ fn (f &Fmt) build_wfmt_spans() {
 		if c.is_block {
 			continue
 		}
-		directive := c.text.trim_string_left('//', f.allocator).trim_space(f.allocator)
+		directive :: c.text.trim_string_left('//', f.allocator).trim_space(f.allocator)
 		if directive == c_wfmt_off {
 			if off < 0 {
 				off = f.line_start(c.pos.index)
@@ -233,7 +233,7 @@ fn (f &Fmt) line_at(index int) int {
 	lo := 0
 	hi := f.newlines.len
 	for lo < hi {
-		mid := (lo + hi) / 2
+		mid :: (lo + hi) / 2
 		if f.newlines[mid] < index {
 			lo = mid + 1
 		} else {
@@ -313,7 +313,7 @@ fn (f &Fmt) stmt_start_index(a &Ast, id StmtId) int {
 		}
 		return ls
 	}
-	is_pub := match stmt.kind {
+	is_pub :: match stmt.kind {
 		.decl { stmt.data.decl.is_pub }
 		.struct_decl { a.struct_decl_data(stmt).is_pub }
 		.enum_decl { a.enum_decl_data(stmt).is_pub }
@@ -327,7 +327,7 @@ fn (f &Fmt) stmt_start_index(a &Ast, id StmtId) int {
 }
 
 fn (f &Fmt) stmt_end_line(a &Ast, id StmtId) int {
-	stmt := a.stmt(id)
+	stmt :: a.stmt(id)
 	end := stmt.pos.index + stmt.pos.len
 	if stmt.kind == .decl {
 		value := a.expr(stmt.data.decl.value)
@@ -337,7 +337,7 @@ fn (f &Fmt) stmt_end_line(a &Ast, id StmtId) int {
 	} else if stmt.kind == .for_stmt {
 		end = f.block_end(a, stmt.data.for.stmt_body, end)
 	} else if stmt.kind == .expr_stmt {
-		expr := a.expr(stmt.data.es.expr)
+		expr :: a.expr(stmt.data.es.expr)
 		if expr.kind == .if_expr {
 			block := expr.data.if.body
 			if expr.data.if.else_id != c_nothing {
@@ -352,7 +352,7 @@ fn (f &Fmt) stmt_end_line(a &Ast, id StmtId) int {
 }
 
 fn (f &Fmt) block_end(a &Ast, block StmtId, fallback int) int {
-	body := a.stmt(block)
+	body :: a.stmt(block)
 	if body.kind == .block {
 		return body.pos.index + body.pos.len
 	}
@@ -372,7 +372,7 @@ fn (f &Fmt) is_init_single_source_line(start int) bool {
 	}
 	depth := 0
 	for i < f.source.len {
-		ch := f.source[i]
+		ch :: f.source[i]
 		if ch == `{` {
 			depth++
 		} else if ch == `}` {
@@ -401,7 +401,7 @@ fn (f &Fmt) is_call_args_single_source_line(start int) bool {
 	}
 	depth := 0
 	for i := start; i < f.source.len; i++ {
-		ch := f.source[i]
+		ch :: f.source[i]
 		if ch == `\n` {
 			return false
 		} else if ch == `(` {
@@ -418,7 +418,7 @@ fn (f &Fmt) is_call_args_single_source_line(start int) bool {
 
 fn (f &Fmt) call_named_args_multiline(a &Ast, e Expr, kv Expr, targs string) string {
 	al := f.allocator
-	col := f.col
+	col :: f.col
 	field_indent := c_indent.repeat(f.indent + 1, al)
 	keys := []string{cap: kv.data.struct_ini.kvs.len, @allocator: al}
 	for _, kv_pairs in kv.data.struct_ini.kvs {
@@ -432,7 +432,7 @@ fn (f &Fmt) call_named_args_multiline(a &Ast, e Expr, kv Expr, targs string) str
 	}
 	sb := strings.new_builder(64, al)
 	sb.write_string('${f.expr(a, e.data.call.left)}${targs}('@(al))
-	prev_inline := f.force_inline
+	prev_inline :: f.force_inline
 	f.force_inline = true
 	for i := 0; i < e.data.call.exprs.len - 1; i++ {
 		if i > 0 {
@@ -446,14 +446,14 @@ fn (f &Fmt) call_named_args_multiline(a &Ast, e Expr, kv Expr, targs string) str
 	}
 	sb.write_string('\n')
 	for i, kv_pairs in kv.data.struct_ini.kvs {
-		key_pos := a.expr(kv_pairs.key).pos
+		key_pos :: a.expr(kv_pairs.key).pos
 		// keep comments between named arguments
 		sb.write_string(f.leading_comments(key_pos.index, field_indent))
-		pad := ' '.repeat(max_key - int(keys[i].len) + 1, al)
+		pad :: ' '.repeat(max_key - int(keys[i].len) + 1, al)
 		f.col = int(field_indent.len) + int(keys[i].len) + 1 + int(pad.len)
 		// nested blocks indent relative to the named arguments
 		f.indent++
-		value := f.expr(a, kv_pairs.value)
+		value :: f.expr(a, kv_pairs.value)
 		f.indent--
 		sb.write_string('${field_indent}${keys[i]}:${pad}${value}${f.trailing_comments(key_pos.line)}\n'@(al))
 	}
@@ -467,7 +467,7 @@ fn (f &Fmt) inline_block(a &Ast, block StmtId) ?string {
 	body := a.stmt(block)
 	if body.kind == .block && body.data.block.body.len == 1 && f.is_init_single_source_line(body.pos.index)
 		&& !f.has_comment_in(body.pos.index, body.pos.index + body.pos.len) {
-		inner := a.stmt(body.data.block.body[0])
+		inner :: a.stmt(body.data.block.body[0])
 		if inner.kind == .expr_stmt {
 			return '{ ${f.expr(a, inner.data.es.expr)} }'@(al)
 		}
@@ -519,7 +519,7 @@ fn (f &Fmt) array_line_counts(a &Ast, exprs []ExprId) []int {
 	counts := []int{@allocator: f.allocator}
 	cur_line := -1
 	for _, ex in exprs {
-		line := f.line_at(a.expr(ex).pos.index)
+		line :: f.line_at(a.expr(ex).pos.index)
 		if line != cur_line {
 			counts << 0
 			cur_line = line
@@ -554,8 +554,8 @@ fn (f &Fmt) array_fit(els []string) int {
 			max_w = int(s.len)
 		}
 	}
-	avail := c_max_line_width - (f.indent + 1) // grid rows are one level deeper
-	fit := avail / (max_w + 2) // `, ` between elements
+	avail :: c_max_line_width - (f.indent + 1) // grid rows are one level deeper
+	fit :: avail / (max_w + 2) // `, ` between elements
 	return if fit < 1 { 1 } else { fit }
 }
 
@@ -570,7 +570,7 @@ fn (f &Fmt) array_pick_cols(counts []int, els []string) int {
 			return if g < 1 { 1 } else { g }
 		}
 	}
-	fit := f.array_fit(els)
+	fit :: f.array_fit(els)
 	cols := 1
 	for d := 1; d <= fit && d <= els.len; d++ {
 		if els.len % d == 0 {
@@ -635,7 +635,7 @@ fn (f &Fmt) literal_close(start int, is_fixed bool) int {
 		// the `{` after the `[N]T` type
 		depth := 0
 		for i < f.source.len {
-			c := f.source[i]
+			c :: f.source[i]
 			if c == `[` {
 				depth++
 			} else if c == `]` {
@@ -655,7 +655,7 @@ fn (f &Fmt) group_close(open int) int {
 	depth := 0
 	i := open
 	for i < src.len {
-		c := src[i]
+		c :: src[i]
 		if c == `(` || c == `[` || c == `{` {
 			depth++
 		} else if c == `)` || c == `]` || c == `}` {
@@ -690,7 +690,7 @@ fn (f &Fmt) quoted_end(start int) int {
 	quote := src[start]
 	i := start + 1
 	for i < src.len {
-		c := src[i]
+		c :: src[i]
 		if c == `\\` {
 			i += 2
 			continue
@@ -699,7 +699,7 @@ fn (f &Fmt) quoted_end(start int) int {
 			return i + 1
 		}
 		if c == `$` && quote != u8(96) && i + 1 < src.len && src[i + 1] == `{` {
-			end := f.group_close(i + 1)
+			end :: f.group_close(i + 1)
 			if end < 0 {
 				return int(src.len)
 			}
@@ -714,13 +714,13 @@ fn (f &Fmt) quoted_end(start int) int {
 // for_header returns the `for ...` part (without the body block) for a `ForStmt`.
 fn (f &Fmt) for_header(a &Ast, stmt Stmt) string {
 	al := f.allocator
-	fd := stmt.data.for
+	fd :: stmt.data.for
 	match fd.style {
 		.for_in_range {
 			return 'for ${fd.ident} in ${f.expr(a, fd.cond)}..${f.expr(a, fd.incr)}'@(al)
 		}
 		.for_in_array {
-			idents := if fd.key_ident != '' {
+			idents :: if fd.key_ident != '' {
 				'${fd.key_ident}, ${fd.ident}'@(al)
 			} else {
 				fd.ident
@@ -736,9 +736,9 @@ fn (f &Fmt) for_header(a &Ast, stmt Stmt) string {
 			return 'for ${f.expr(a, fd.cond)}'@(al)
 		}
 		.for {
-			init := if fd.init != c_nothing { f.walk(a, fd.init).trim('\n\t ', al) } else { '' }
-			cond := if fd.cond != c_nothing { f.expr(a, fd.cond) } else { '' }
-			incr := if fd.incr != c_nothing { f.for_incr(a, fd.incr) } else { '' }
+			init :: if fd.init != c_nothing { f.walk(a, fd.init).trim('\n\t ', al) } else { '' }
+			cond :: if fd.cond != c_nothing { f.expr(a, fd.cond) } else { '' }
+			incr :: if fd.incr != c_nothing { f.for_incr(a, fd.incr) } else { '' }
 			return 'for ${init}; ${cond}; ${incr}'@(al)
 		}
 	}
@@ -779,11 +779,11 @@ fn (f &Fmt) has_comment_in(lo int, hi int) bool {
 }
 
 fn (f &Fmt) line_has_interior_comment(start int) bool {
-	end := f.line_end(start)
+	end :: f.line_end(start)
 	i := start
 	comment_seen := false
 	for i < end {
-		c := f.source[i]
+		c :: f.source[i]
 		if c == ` ` || c == `\t` {
 			i++
 			continue
@@ -913,10 +913,10 @@ fn (f &Fmt) walk_seq(a &Ast, id StmtId) string {
 	stmt := a.stmt(id)
 	indents := f.indents()
 	sb := strings.new_builder(128, al)
-	is_top_level := f.indent == 0
-	is_block := is_top_level && is_block_decl(a, stmt)
+	is_top_level :: f.indent == 0
+	is_block :: is_top_level && is_block_decl(a, stmt)
 	// separate top-level block declarations by a blank line
-	needs_blank := is_top_level && (is_block || f.last_was_block) && f.last_emitted_line > 0
+	needs_blank :: is_top_level && (is_block || f.last_was_block) && f.last_emitted_line > 0
 	lead := f.leading_comments(stmt.pos.index, indents)
 	if needs_blank && lead != '' && !lead.starts_with('\n') {
 		sb.write_string('\n')
@@ -925,8 +925,8 @@ fn (f &Fmt) walk_seq(a &Ast, id StmtId) string {
 	if stmt.pos.index < f.wfmt_until_index {
 		return sb.clone(al)
 	}
-	gap_blank := f.is_source_blank_before(f.stmt_start_index(a, id))
-	prev_was_alias := f.last_was_alias
+	gap_blank :: f.is_source_blank_before(f.stmt_start_index(a, id))
+	prev_was_alias :: f.last_was_alias
 	f.last_was_alias = stmt.kind == .alias_decl
 	if gap_blank {
 		sb.write_string('\n')
@@ -968,7 +968,7 @@ pub fn (f &Fmt) walk(a &Ast, id StmtId) string {
 	stmt := a.stmt(id)
 	indents := f.indents()
 
-	is_simple := match stmt.kind {
+	is_simple :: match stmt.kind {
 		.expr_stmt, .assert_stmt, .print_stmt, .return_stmt, .break_stmt, .continue_stmt { true }
 		.decl { a.expr(stmt.data.decl.value).kind != .fn_expr }
 		else { false }
@@ -1011,13 +1011,13 @@ pub fn (f &Fmt) walk(a &Ast, id StmtId) string {
 				sb.write_string('${indents}${f.expr(a, d.value)}${f.trailing_comments(stmt.pos.line)}\n'@(al))
 			} else {
 				pub_str := if d.is_pub { w.c_pub_decl_prefix } else { '' }
-				is_const := d.hints.has(.const)
-				head := if d.type_hint_tid > 0 && !f.types_reg.is_unknown(d.type_hint_tid) {
+				is_const :: d.hints.has(.const)
+				head :: if d.type_hint_tid > 0 && !f.types_reg.is_unknown(d.type_hint_tid) {
 					// `x :<type>: ..` (const) or `x :<type>= ..` (mutable)
-					sep := if is_const { ':' } else { '=' }
+					sep :: if is_const { ':' } else { '=' }
 					'${d.ident} :${f.type(a, d.type_hint_tid)}${sep}'@(al)
 				} else {
-					assign := if is_const { '::' } else { ':=' }
+					assign :: if is_const { '::' } else { ':=' }
 					'${d.ident} ${assign}'@(al)
 				}
 				expr := if d.foreign_lib != '' {
@@ -1041,7 +1041,7 @@ pub fn (f &Fmt) walk(a &Ast, id StmtId) string {
 		.assert_stmt {
 			f.col = int(indents.len) + int('assert '.len)
 			expr := f.expr(a, stmt.data.es.expr)
-			message := if stmt.data.es.message == c_nothing {
+			message :: if stmt.data.es.message == c_nothing {
 				''
 			} else {
 				', ${f.expr(a, stmt.data.es.message)}'@(al)
@@ -1049,13 +1049,13 @@ pub fn (f &Fmt) walk(a &Ast, id StmtId) string {
 			sb.write_string('${indents}assert ${expr}${message}${f.trailing_comments(a.stmt_end_line(id, stmt.pos.line))}\n'@(al))
 		}
 		.print_stmt {
-			kind := print_kind_name(stmt.data.print.print_kind)
+			kind :: print_kind_name(stmt.data.print.print_kind)
 			f.col = int(indents.len) + int(kind.len) + 1
 			expr := f.expr(a, stmt.data.print.expr)
 			sb.write_string('${indents}${kind}(${expr})${f.trailing_comments(a.stmt_end_line(id, stmt.pos.line))}\n'@(al))
 		}
 		.for_stmt {
-			header := f.for_header(a, stmt)
+			header :: f.for_header(a, stmt)
 			label := if stmt.data.for.label != '' { '${stmt.data.for.label}: '@(al) } else { '' }
 			sb.write_string('${indents}${label}${header} ${f.braced_body(a, stmt.data.for.stmt_body, indents)}\n'@(al))
 		}
@@ -1076,7 +1076,7 @@ pub fn (f &Fmt) walk(a &Ast, id StmtId) string {
 			sb.write_string('${indents}break${label}${f.trailing_comments(stmt.pos.line)}\n'@(al))
 		}
 		.continue_stmt {
-			label := if stmt.data.scoperef.label != '' { ' ${stmt.data.scoperef.label}'@(al) } else { '' }
+			label :: if stmt.data.scoperef.label != '' { ' ${stmt.data.scoperef.label}'@(al) } else { '' }
 			sb.write_string('${indents}continue${label}${f.trailing_comments(stmt.pos.line)}\n'@(al))
 		}
 		.struct_decl {
@@ -1099,19 +1099,19 @@ pub fn (f &Fmt) walk(a &Ast, id StmtId) string {
 					fields.write_string('\n')
 				}
 				pad := ' '.repeat(max_ident - int(field.ident.len) + 1, al)
-				default := if field.default_id != c_nothing {
+				default :: if field.default_id != c_nothing {
 					' = ${f.expr(a, field.default_id)}'@(al)
 				} else {
 					''
 				}
-				fattr := if s := f.attributes_str(a, field.attributes) { ' ${s}'@(al) } else { '' }
+				fattr :: if s := f.attributes_str(a, field.attributes) { ' ${s}'@(al) } else { '' }
 				fields.write_string('${indents}${field.ident}${pad}${f.type(a, field.tid)}${default}${fattr}${f.trailing_comments(field.pos.line)}\n'@(al))
 				f.last_emitted_line = field.pos.line
 			}
 			fields.write_string(f.leading_comments(stmt.pos.index + stmt.pos.len - 1, indents))
 			f.indent--
 			indents = f.indents()
-			keyword := if sd.is_union { w.c_keyword_union_ident } else { w.c_keyword_struct_ident }
+			keyword :: if sd.is_union { w.c_keyword_union_ident } else { w.c_keyword_struct_ident }
 			pub_str := if sd.is_pub { w.c_pub_decl_prefix } else { '' }
 			attr := ''
 			if !sd.attributes.is_empty() {
@@ -1129,7 +1129,7 @@ pub fn (f &Fmt) walk(a &Ast, id StmtId) string {
 				attr = '${indents}@[${parts.join('; ', al)}]\n'@(al)
 			}
 			body := fields.clone(al)
-			open_close := if body == '' { '{}' } else { '{\n${body}${indents}}'@(al) }
+			open_close :: if body == '' { '{}' } else { '{\n${body}${indents}}'@(al) }
 			closing_line := f.line_at(stmt.pos.index + stmt.pos.len - 1)
 			tps := f.poly_param_decls(a, sd.poly_params)
 			sb.write_string('${attr}${indents}${pub_str}${keyword} ${sd.ident}${tps} ${open_close}${f.trailing_comments(closing_line)}\n'@(al))
@@ -1149,7 +1149,7 @@ pub fn (f &Fmt) walk(a &Ast, id StmtId) string {
 			for _, field in ed.enum_fields {
 				fields.write_string(f.leading_comments(field.pos.index, indents))
 				if field.value_id != c_nothing {
-					pad := ' '.repeat(max_enum_ident - int(field.ident.len) + 1, al)
+					pad :: ' '.repeat(max_enum_ident - int(field.ident.len) + 1, al)
 					fields.write_string('${indents}${field.ident}${pad}= ${f.expr(a, field.value_id)}${f.trailing_comments(field.pos.line)}\n'@(al))
 				} else {
 					fields.write_string('${indents}${field.ident}${f.trailing_comments(field.pos.line)}\n'@(al))
@@ -1159,15 +1159,15 @@ pub fn (f &Fmt) walk(a &Ast, id StmtId) string {
 			fields.write_string(f.leading_comments(stmt.pos.index + stmt.pos.len - 1, indents))
 			f.indent--
 			indents = f.indents()
-			as_str := if ed.as_prim != .int { ' as ${ed.as_prim.name()}'@(al) } else { '' }
+			as_str :: if ed.as_prim != .int { ' as ${ed.as_prim.name()}'@(al) } else { '' }
 			pub_str := if ed.is_pub { w.c_pub_decl_prefix } else { '' }
-			tps := f.poly_param_decls(a, ed.poly_params)
-			attr := if s := f.attributes_str(a, ed.attributes) { '${indents}${s}\n'@(al) } else { '' }
+			tps :: f.poly_param_decls(a, ed.poly_params)
+			attr :: if s := f.attributes_str(a, ed.attributes) { '${indents}${s}\n'@(al) } else { '' }
 			sb.write_string('${attr}${indents}${pub_str}${w.c_keyword_enum_ident} ${ed.ident}${tps}${as_str} {\n${fields.clone(al)}${indents}}\n'@(al))
 		}
 		.alias_decl {
-			ad := stmt.data.alias_decl
-			pub_str := if ad.is_pub { w.c_pub_decl_prefix } else { '' }
+			ad :: stmt.data.alias_decl
+			pub_str :: if ad.is_pub { w.c_pub_decl_prefix } else { '' }
 			sb.write_string('${indents}${pub_str}${w.c_keyword_alias_ident} ${ad.ident} = ${f.type(a, ad.target_tid)}${f.trailing_comments(stmt.pos.line)}\n'@(al))
 		}
 		.error_stmt {
@@ -1189,15 +1189,15 @@ pub fn (f &Fmt) walk(a &Ast, id StmtId) string {
 			sb.write_string('${indents}}\n'@(al))
 		}
 		.comptime_stmt {
-			ct := stmt.data.ct
-			inner := a.stmt(ct.stmt_body)
-			name := ct_ident_name(ct.ct_ident)
+			ct :: stmt.data.ct
+			inner :: a.stmt(ct.stmt_body)
+			name :: ct_ident_name(ct.ct_ident)
 			if ct.ct_ident == .import {
 				// formats all of `$import ... (as ...)`
 				sb.write_string(f.walk(a, ct.stmt_body))
 			} else if ct.ct_ident == .if {
 				ifx := if inner.kind == .expr_stmt { a.expr(inner.data.es.expr) } else { Expr{kind: .nil_lit} }
-				body := if ifx.kind == .if_expr {
+				body :: if ifx.kind == .if_expr {
 					f.comptime_if(a, ifx)
 				} else {
 					f.walk(a, ct.stmt_body).trim_space(al)
@@ -1210,7 +1210,7 @@ pub fn (f &Fmt) walk(a &Ast, id StmtId) string {
 				sb.write_string('${indents}\$${f.walk(a, ct.stmt_body).trim_left(' \t', al)}'@(al))
 			} else {
 				// `$println`/`$print`/`$eprintln`/`$eprint`/`$error`
-				arg := if inner.kind == .expr_stmt { f.expr(a, inner.data.es.expr) } else { '' }
+				arg :: if inner.kind == .expr_stmt { f.expr(a, inner.data.es.expr) } else { '' }
 				sb.write_string('${indents}\$${name}${arg}${f.trailing_comments(stmt.pos.line)}\n'@(al))
 			}
 		}
@@ -1227,7 +1227,7 @@ pub fn (f &Fmt) walk(a &Ast, id StmtId) string {
 			sb.write_string('${indents}push_context ${f.walk(a, stmt.data.defer.stmt_body).trim_left(' \t', al)}'@(al))
 		}
 		.defer_stmt {
-			mode_suffix := if stmt.data.defer.defer_fn_mode { '(fn)' } else { '' }
+			mode_suffix :: if stmt.data.defer.defer_fn_mode { '(fn)' } else { '' }
 			sb.write_string('${indents}defer${mode_suffix} ${f.walk(a, stmt.data.defer.stmt_body).trim_left(' \t', al)}'@(al))
 		}
 		.mark {
@@ -1242,8 +1242,8 @@ pub fn (f &Fmt) walk(a &Ast, id StmtId) string {
 // comptime_if formats `e` as a `$if` / `$else $if` / `$else`.
 fn (f &Fmt) comptime_if(a &Ast, e Expr) string {
 	al := f.allocator
-	ie := e.data.if
-	cond_str := if ie.unwrap_ident != '' {
+	ie :: e.data.if
+	cond_str :: if ie.unwrap_ident != '' {
 		'${ie.unwrap_ident} := ${f.expr(a, ie.cond)}'@(al)
 	} else {
 		f.expr(a, ie.cond)
@@ -1265,7 +1265,7 @@ fn (f &Fmt) infix(a &Ast, e Expr) string {
 	node := e
 	for {
 		chain << node
-		left := a.expr(node.data.infix.left)
+		left :: a.expr(node.data.infix.left)
 		if left.kind == .infix {
 			node = left
 		} else {
@@ -1275,7 +1275,7 @@ fn (f &Fmt) infix(a &Ast, e Expr) string {
 	sb := strings.new_builder(64, al)
 	sb.write_string(f.expr(a, node.data.infix.left))
 	for i := chain.len - 1; i >= 0; i-- {
-		n := chain[i]
+		n :: chain[i]
 		sb.write_string(' ${n.data.infix.operator.lexeme} ${f.expr(a, n.data.infix.right)}'@(al))
 	}
 	chain.free()
@@ -1293,8 +1293,8 @@ struct SplitLogicalRetRes {
 }
 
 fn (f &Fmt) split_logical(a &Ast, e Expr) SplitLogicalRetRes {
-	al := f.allocator
-	prec := e.data.infix.operator.precedence()
+	al :: f.allocator
+	prec :: e.data.infix.operator.precedence()
 	chain := []Expr{@allocator: al}
 	node := e
 	for {
@@ -1306,10 +1306,10 @@ fn (f &Fmt) split_logical(a &Ast, e Expr) SplitLogicalRetRes {
 			break
 		}
 	}
-	head := f.expr(a, node.data.infix.left)
+	head :: f.expr(a, node.data.infix.left)
 	parts := []ChainPart{cap: chain.len, @allocator: al}
 	for i := chain.len - 1; i >= 0; i-- {
-		n := chain[i]
+		n :: chain[i]
 		parts << ChainPart{
 			op:      n.data.infix.operator.lexeme
 			operand: f.expr(a, n.data.infix.right)
@@ -1324,7 +1324,7 @@ fn (f &Fmt) split_logical(a &Ast, e Expr) SplitLogicalRetRes {
 
 fn (f &Fmt) wrap_cond(a &Ast, cond_id ExprId, start_col int) string {
 	al := f.allocator
-	inline := f.expr(a, cond_id)
+	inline :: f.expr(a, cond_id)
 	cond := a.expr(cond_id)
 	if cond.kind != .infix {
 		return inline
@@ -1333,19 +1333,19 @@ fn (f &Fmt) wrap_cond(a &Ast, cond_id ExprId, start_col int) string {
 	if cond.data.infix.operator.precedence() != .cond || start_col + int(inline.len) + 2 <= c_max_line_width {
 		return inline
 	}
-	sl := f.split_logical(a, cond)
+	sl :: f.split_logical(a, cond)
 	head := sl.head
-	parts := sl.parts
+	parts :: sl.parts
 	if parts.len == 0 {
 		return inline
 	}
-	cont_indent := c_indent.repeat(f.indent + 1, al)
+	cont_indent :: c_indent.repeat(f.indent + 1, al)
 	sb := strings.new_builder(int(inline.len) + parts.len * int(cont_indent.len), al)
 	sb.write_string(head)
 	col := start_col + int(head.len)
 	for i, p in parts {
-		piece_len := 1 + int(p.op.len) + 1 + int(p.operand.len)
-		reserve := if i == parts.len - 1 { 2 } else { 0 } // trailing ` {`
+		piece_len :: 1 + int(p.op.len) + 1 + int(p.operand.len)
+		reserve :: if i == parts.len - 1 { 2 } else { 0 } // trailing ` {`
 		if col + piece_len + reserve > c_max_line_width {
 			sb.write_string('\n${cont_indent}${p.op} ${p.operand}'@(al))
 			col = int(cont_indent.len) + int(p.op.len) + 1 + int(p.operand.len)
@@ -1358,7 +1358,7 @@ fn (f &Fmt) wrap_cond(a &Ast, cond_id ExprId, start_col int) string {
 }
 
 fn (f &Fmt) match_case_value(a &Ast, match_id ExprId, cond_id ExprId) string {
-	cond := a.expr(cond_id)
+	cond :: a.expr(cond_id)
 	if cond.kind == .infix {
 		if cond.data.infix.operator.kind == .or {
 			right := a.expr(cond.data.infix.right)
@@ -1509,7 +1509,7 @@ pub fn (f &Fmt) expr(a &Ast, id ExprId) string {
 		}
 		.comptime_expr {
 			ct := e.data.ct
-			name := ct_ident_name(ct.ct_ident)
+			name :: ct_ident_name(ct.ct_ident)
 			if ct.ct_ident == .sizeof && ct.poly_args.len == 1 {
 				return '\$sizeof(${f.type(a, ct.poly_args[0])})'@(al)
 			}
@@ -1570,8 +1570,8 @@ pub fn (f &Fmt) expr(a &Ast, id ExprId) string {
 // chan_expr formats `chan T{cap: <n>}`, `<-ch`, `ch <- x` and `select { ... }`.
 fn (f &Fmt) chan_expr(a &Ast, e Expr) string {
 	al := f.allocator
-	ce := e.data.chan
-	or_str := if ce.or_block != c_nothing {
+	ce :: e.data.chan
+	or_str :: if ce.or_block != c_nothing {
 		f.or_str(a, ce.or_block)
 	} else if ce.propagate {
 		'!'
@@ -1580,7 +1580,7 @@ fn (f &Fmt) chan_expr(a &Ast, e Expr) string {
 	}
 	match ce.chan_kind {
 		.init {
-			cap := if ce.cap_id != c_nothing { '${w.c_chan_cap_field}: ${f.expr(a, ce.cap_id)}'@(al) } else { '' }
+			cap :: if ce.cap_id != c_nothing { '${w.c_chan_cap_field}: ${f.expr(a, ce.cap_id)}'@(al) } else { '' }
 			return 'chan ${f.type(a, ce.elem_tid)}{${cap}}'@(al)
 		}
 		.pop {
@@ -1590,13 +1590,13 @@ fn (f &Fmt) chan_expr(a &Ast, e Expr) string {
 			return '${f.expr(a, ce.left)} <- ${f.expr(a, ce.right)}${or_str}'@(al)
 		}
 		.select {
-			indents := f.indents()
+			indents :: f.indents()
 			sb := strings.new_builder(128, al)
 			sb.write_string('select {\n')
 			f.indent++
-			inner_indents := f.indents()
+			inner_indents :: f.indents()
 			for _, branch in ce.branches {
-				head := match branch.kind {
+				head :: match branch.kind {
 					.pop_decl { '${branch.ident} := ${f.expr(a, branch.expr)}'@(al) }
 					.pop_assign { '${f.expr(a, branch.left)} = ${f.expr(a, branch.expr)}'@(al) }
 					.push, .timeout { f.expr(a, branch.expr) }
@@ -1606,7 +1606,7 @@ fn (f &Fmt) chan_expr(a &Ast, e Expr) string {
 			}
 			f.indent--
 			sb.write_string('${indents}}'@(al))
-			out := sb.clone(al)
+			out :: sb.clone(al)
 			sb.free()
 			return out
 		}
@@ -1618,8 +1618,8 @@ fn (f &Fmt) chan_expr(a &Ast, e Expr) string {
 fn (f &Fmt) struct_init(a &Ast, e Expr) string {
 	al := f.allocator
 	si := e.data.struct_ini
-	targs := f.poly_args_str(a, si.poly_args)
-	ident := if si.origin_scope_id != '' {
+	targs :: f.poly_args_str(a, si.poly_args)
+	ident :: if si.origin_scope_id != '' {
 		'${si.origin_scope_id.all_after_last('.', al)}.${si.value}${targs}'@(al)
 	} else {
 		'${si.value}${targs}'@(al)
@@ -1638,15 +1638,15 @@ fn (f &Fmt) struct_init(a &Ast, e Expr) string {
 	if si.kvs.len == 0 {
 		return '${ident}{}'@(al)
 	}
-	col := f.col
+	col :: f.col
 	keys := []string{cap: si.kvs.len, @allocator: al}
 	for _, kv_pairs in si.kvs {
 		keys << f.expr(a, kv_pairs.key)
 	}
 
-	comment_idx := f.comment_idx
-	last_emitted_line := f.last_emitted_line
-	prev_inline := f.force_inline
+	comment_idx :: f.comment_idx
+	last_emitted_line :: f.last_emitted_line
+	prev_inline :: f.force_inline
 	f.force_inline = true
 	pairs := []string{cap: si.kvs.len, @allocator: al}
 	for i, kv_pairs in si.kvs {
@@ -1677,11 +1677,11 @@ fn (f &Fmt) struct_init(a &Ast, e Expr) string {
 	sb := strings.new_builder(64, al)
 	sb.write_string('${ident}{\n'@(al))
 	for i, kv_pairs in si.kvs {
-		key_pos := a.expr(kv_pairs.key).pos
+		key_pos :: a.expr(kv_pairs.key).pos
 		// keep comments between init fields
 		if f.comment_idx < f.comments.len && f.comments[f.comment_idx].pos.index < key_pos.index {
-			c := f.comments[f.comment_idx]
-			gap := if f.is_source_blank_before(c.pos.index) { 2 } else { 1 }
+			c :: f.comments[f.comment_idx]
+			gap :: if f.is_source_blank_before(c.pos.index) { 2 } else { 1 }
 			f.last_emitted_line = c.pos.line - gap
 		}
 		sb.write_string(f.leading_comments(key_pos.index, field_indent))
@@ -1693,11 +1693,11 @@ fn (f &Fmt) struct_init(a &Ast, e Expr) string {
 			sb.write_string('${field_indent}...${value}${f.trailing_comments(key_pos.line)}\n'@(al))
 			continue
 		}
-		pad := ' '.repeat(max_key - int(keys[i].len) + 1, al)
+		pad :: ' '.repeat(max_key - int(keys[i].len) + 1, al)
 		f.col = int(field_indent.len) + int(keys[i].len) + 1 + int(pad.len)
 		// nested blocks in e.g. `or { }` should indent relative to fields
 		f.indent++
-		value := f.expr(a, kv_pairs.value)
+		value :: f.expr(a, kv_pairs.value)
 		f.indent--
 		sb.write_string('${field_indent}${keys[i]}:${pad}${value}${f.trailing_comments(key_pos.line)}\n'@(al))
 	}
@@ -1730,7 +1730,7 @@ fn (f &Fmt) array_init(a &Ast, e Expr) string {
 	// short `[e1, e2]` or fixed `[<len>]<elem>{e1, e2}` / `{init: <expr>}`
 	open := '['
 	close := ']'
-	hint := array_init_elem_hint(a, f.types_reg, e)
+	hint :: array_init_elem_hint(a, f.types_reg, e)
 	elem_type := hint.tid
 	keep_first_cast := hint.first_states_type
 	if ai.is_fixed {
@@ -1744,7 +1744,7 @@ fn (f &Fmt) array_init(a &Ast, e Expr) string {
 		return '${open}${close}'@(al)
 	}
 	col := f.col
-	prev_inline := f.force_inline
+	prev_inline :: f.force_inline
 	f.force_inline = true
 	first_enum_chain := array_first_enum_chain(a, e, al)
 	els := []string{cap: ai.exprs.len, @allocator: al}
@@ -1766,11 +1766,11 @@ fn (f &Fmt) array_init(a &Ast, e Expr) string {
 		els << f.expr(a, strip_redundant_cast(a, f.types_reg, ex, elem_type))
 	}
 	f.force_inline = prev_inline
-	inline := '${open}${els.join(', ', al)}${close}'@(al)
+	inline :: '${open}${els.join(', ', al)}${close}'@(al)
 	counts := f.array_line_counts(a, ai.exprs)
 	cols := f.array_pick_cols(counts, els)
 
-	one_row := counts.len <= 1 || cols >= els.len
+	one_row :: counts.len <= 1 || cols >= els.len
 	close_index := f.literal_close(e.pos.index, ai.is_fixed)
 	if close_index > 0 && f.has_comment_in(e.pos.index, close_index) {
 		return f.array_commented(a, ai.exprs, els, open, close, e.pos.index, close_index)
@@ -1784,19 +1784,19 @@ fn (f &Fmt) array_init(a &Ast, e Expr) string {
 // map_init formats a map init, the `MapInitExpr` arm of the host's `expr`.
 fn (f &Fmt) map_init(a &Ast, e Expr) string {
 	al := f.allocator
-	mi := e.data.map_ini
+	mi :: e.data.map_ini
 	if mi.kvs.len == 0 {
-		map_type := '#[${f.type(a, mi.key_tid)}]${f.type(a, mi.value_tid)}'@(al)
+		map_type :: '#[${f.type(a, mi.key_tid)}]${f.type(a, mi.value_tid)}'@(al)
 		if mi.alloc_id != c_nothing {
 			return '${map_type}{${w.c_at_allocator_key}: ${f.expr(a, mi.alloc_id)}}'@(al)
 		}
 		return '${map_type}{}'@(al)
 	}
-	comment_idx := f.comment_idx
-	last_emitted_line := f.last_emitted_line
-	prev_inline := f.force_inline
+	comment_idx :: f.comment_idx
+	last_emitted_line :: f.last_emitted_line
+	prev_inline :: f.force_inline
 	f.force_inline = true
-	hint := map_init_kv_hint(a, e)
+	hint :: map_init_kv_hint(a, e)
 	pairs := []string{cap: mi.kvs.len, @allocator: al}
 	for i, kv_pairs in mi.kvs {
 		if i == 0 {
@@ -1804,8 +1804,8 @@ fn (f &Fmt) map_init(a &Ast, e Expr) string {
 			pairs << '${f.expr(a, kv_pairs.key)}: ${f.expr(a, kv_pairs.value)}'@(al)
 			continue
 		}
-		key := f.expr(a, strip_redundant_cast(a, f.types_reg, kv_pairs.key, hint.key))
-		value := f.expr(a, strip_redundant_cast(a, f.types_reg, kv_pairs.value, hint.value))
+		key :: f.expr(a, strip_redundant_cast(a, f.types_reg, kv_pairs.key, hint.key))
+		value :: f.expr(a, strip_redundant_cast(a, f.types_reg, kv_pairs.value, hint.value))
 		pairs << '${key}: ${value}'@(al)
 	}
 	f.force_inline = prev_inline
@@ -1819,11 +1819,11 @@ fn (f &Fmt) map_init(a &Ast, e Expr) string {
 	sb := strings.new_builder(64, al)
 	sb.write_string('#{\n')
 	for i, pair in pairs {
-		key_pos := a.expr(mi.kvs[i].key).pos
+		key_pos :: a.expr(mi.kvs[i].key).pos
 		// keep comments between pairs
 		if f.comment_idx < f.comments.len && f.comments[f.comment_idx].pos.index < key_pos.index {
-			c := f.comments[f.comment_idx]
-			gap := if f.is_source_blank_before(c.pos.index) { 2 } else { 1 }
+			c :: f.comments[f.comment_idx]
+			gap :: if f.is_source_blank_before(c.pos.index) { 2 } else { 1 }
 			f.last_emitted_line = c.pos.line - gap
 		}
 		sb.write_string(f.leading_comments(key_pos.index, field_indent))
@@ -1860,14 +1860,14 @@ fn (f &Fmt) call_expr(a &Ast, e Expr) string {
 		argsb.write_string(')')
 		args = argsb.clone(al)
 	}
-	or_str := if ce.or_block != c_nothing {
+	or_str :: if ce.or_block != c_nothing {
 		f.or_str(a, ce.or_block)
 	} else if ce.propagate {
 		'!'
 	} else {
 		''
 	}
-	spawn_str := if ce.is_spawn { 'spawn ' } else { '' }
+	spawn_str :: if ce.is_spawn { 'spawn ' } else { '' }
 	if named_multiline != '' {
 		return '${spawn_str}${named_multiline}${or_str}'@(al)
 	}
@@ -1880,11 +1880,11 @@ fn (f &Fmt) fn_expr(a &Ast, e Expr) string {
 	fe := a.fn_data(e)
 	receiver := ''
 	if fe.is_method && fe.params.len > 0 {
-		recv := fe.params[0]
+		recv :: fe.params[0]
 		receiver = ' (${recv.ident} ${f.type(a, recv.tid)})'@(al)
 	}
 
-	ident := if fe.value != '' && !fe.is_anonymous {
+	ident :: if fe.value != '' && !fe.is_anonymous {
 		is_op := false
 		for _, op in w.c_op_method_idents {
 			if op == fe.value {
@@ -1926,7 +1926,7 @@ fn (f &Fmt) fn_expr(a &Ast, e Expr) string {
 		}
 		first = false
 		if p.is_variadic {
-			prec := f.types_reg.get(p.tid)
+			prec :: f.types_reg.get(p.tid)
 			elem := if prec.kind == .array {
 				prec.data.wrap.value_type
 			} else if prec.kind == .fixed_array {
@@ -1940,9 +1940,9 @@ fn (f &Fmt) fn_expr(a &Ast, e Expr) string {
 		}
 	}
 	pb.write_string(')')
-	params := pb.clone(al)
+	params :: pb.clone(al)
 
-	type_str := if fe.return_tid != types.c_tid_nothing && !f.types_reg.is_void(fe.return_tid) {
+	type_str :: if fe.return_tid != types.c_tid_nothing && !f.types_reg.is_void(fe.return_tid) {
 		' ${f.type(a, fe.return_tid)}'@(al)
 	} else {
 		''
@@ -1959,19 +1959,19 @@ fn (f &Fmt) fn_expr(a &Ast, e Expr) string {
 			aparts << at.ident
 		}
 	}
-	attr := if aparts.len > 0 { '@[${aparts.join('; ', al)}]\n${f.indents()}'@(al) } else { '' }
-	pub_str := if fe.is_pub { w.c_pub_decl_prefix } else { '' }
+	attr :: if aparts.len > 0 { '@[${aparts.join('; ', al)}]\n${f.indents()}'@(al) } else { '' }
+	pub_str :: if fe.is_pub { w.c_pub_decl_prefix } else { '' }
 
 	if fe.foreign_lib != '' {
-		sym_str := if fe.foreign_symbol != '' { " '${fe.foreign_symbol}'"@(al) } else { '' }
+		sym_str :: if fe.foreign_symbol != '' { " '${fe.foreign_symbol}'"@(al) } else { '' }
 		return '${attr}${pub_str}fn${receiver}${captures}${ident}${params}${type_str} \$foreign ${fe.foreign_lib}${sym_str}'@(al)
 	}
-	outer_indents := f.indents()
-	body_stmt := a.stmt(fe.body)
+	outer_indents :: f.indents()
+	body_stmt :: a.stmt(fe.body)
 	body_open := if body_stmt.kind == .block { body_stmt.pos.index } else { e.pos.index }
 
 	if f.has_comment_in(e.pos.index, body_open) {
-		sig := f.source_str(e.pos.index, body_open)
+		sig :: f.source_str(e.pos.index, body_open)
 		f.consume_comments_until(body_open)
 		body := f.walk(a, fe.body).trim_right('\n', al)
 		return '${attr}${pub_str}${sig}{\n${body}\n${outer_indents}}'@(al)
@@ -1981,7 +1981,7 @@ fn (f &Fmt) fn_expr(a &Ast, e Expr) string {
 		modify_str = '\n${outer_indents}\$modify ${f.walk(a, fe.modify_body).trim_left(' \t', al).trim_right('\n', al)}'@(al)
 	}
 	body := f.walk(a, fe.body).trim_right('\n', al)
-	head := '${attr}${pub_str}fn${receiver}${captures}${ident}${params}${type_str}${modify_str}'@(al)
+	head :: '${attr}${pub_str}fn${receiver}${captures}${ident}${params}${type_str}${modify_str}'@(al)
 	if body.trim_space(al) == '' {
 		return '${head} {}'@(al)
 	}
@@ -1991,13 +1991,13 @@ fn (f &Fmt) fn_expr(a &Ast, e Expr) string {
 // if_expr formats an `if` / `match`, the `IfExpr` arm of the host's `expr`.
 fn (f &Fmt) if_expr(a &Ast, e Expr) string {
 	al := f.allocator
-	ie := e.data.if
-	indents := f.indents()
+	ie :: e.data.if
+	indents :: f.indents()
 	sb := strings.new_builder(128, al)
 	if ie.match_expr != c_nothing {
 		sb.write_string('match ${f.expr(a, ie.match_expr)} {\n'@(al))
 		f.indent++
-		inner_indents := f.indents()
+		inner_indents :: f.indents()
 		sb.write_string('${inner_indents}${f.match_case_value(a, ie.match_expr, ie.cond)} ${f.branch_body(a, ie.body, true)}\n'@(al))
 		for _, el in ie.elseif {
 			sb.write_string('${inner_indents}${f.match_case_value(a, ie.match_expr, el.cond)} ${f.branch_body(a, el.body, true)}\n'@(al))
@@ -2009,15 +2009,15 @@ fn (f &Fmt) if_expr(a &Ast, e Expr) string {
 		sb.write_string('${indents}}'@(al))
 		return sb.clone(al)
 	}
-	if_col := f.col
-	cond_str := if ie.unwrap_ident != '' {
+	if_col :: f.col
+	cond_str :: if ie.unwrap_ident != '' {
 		'${ie.unwrap_ident} := ${f.expr(a, ie.cond)}'@(al)
 	} else {
 		f.wrap_cond(a, ie.cond, if_col + int('if '.len))
 	}
 	sb.write_string('if ${cond_str} ${f.branch_body(a, ie.body, ie.is_expr)}'@(al))
 	for _, el in ie.elseif {
-		el_cond := f.wrap_cond(a, el.cond, if_col + int('} else if '.len))
+		el_cond :: f.wrap_cond(a, el.cond, if_col + int('} else if '.len))
 		sb.write_string(' else if ${el_cond} ${f.branch_body(a, el.body, ie.is_expr)}'@(al))
 	}
 	if ie.else_id != c_nothing {
@@ -2066,8 +2066,8 @@ pub fn (f &Fmt) poly_param_decls(a &Ast, tps []PolyParamDecl) string {
 pub fn (f &Fmt) type(a &Ast, tid types.TypeId) string {
 	al := f.allocator
 	ts := f.types_reg
-	rec := ts.get(tid)
-	refs := '&'.repeat(rec.refs, al)
+	rec :: ts.get(tid)
+	refs :: '&'.repeat(rec.refs, al)
 	match rec.kind {
 		.primitive {
 			return '${refs}${f.w_type(rec.data.prim.prim)}'@(al)
@@ -2108,7 +2108,7 @@ pub fn (f &Fmt) type(a &Ast, tid types.TypeId) string {
 			return '${refs}${rec.data.type_name.ident}'@(al)
 		}
 		.fixed_array {
-			size := if rec.data.fa.len_expr != c_nothing {
+			size :: if rec.data.fa.len_expr != c_nothing {
 				f.expr(a, rec.data.fa.len_expr)
 			} else {
 				'${rec.data.fa.len}'@(al)
@@ -2151,7 +2151,7 @@ pub fn (f &Fmt) type(a &Ast, tid types.TypeId) string {
 fn (f &Fmt) fn_type_ident(a &Ast, tid types.TypeId) string {
 	al := f.allocator
 	ts := f.types_reg
-	rec := ts.get(tid)
+	rec :: ts.get(tid)
 	sb := strings.new_builder(32, al)
 	sb.write_string('fn (')
 	for i, param in rec.data.fnt.params {

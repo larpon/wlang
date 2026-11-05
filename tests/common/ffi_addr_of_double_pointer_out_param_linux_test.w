@@ -11,7 +11,7 @@ fn test_ffi_addr_of_double_pointer_out_param_linux() {
 	ptr :&void: nil
 	assert ptr == nil
 
-	result := posix_memalign(&ptr, 16, 64)
+	result :: posix_memalign(&ptr, 16, 64)
 	assert result == 0
 	assert ptr != nil
 

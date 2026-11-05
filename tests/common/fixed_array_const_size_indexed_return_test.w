@@ -1,7 +1,7 @@
 n :: 6
 
 fn pick(row int) u8 {
-	cr := [n]u8{10, 20, 30, 40, 50, 60}
+	cr :: [n]u8{10, 20, 30, 40, 50, 60}
 	return cr[row]
 }
 

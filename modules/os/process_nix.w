@@ -47,7 +47,7 @@ fn (p &Process) unix_spawn_process() int {
 	// 		return pid
 	// 	}
 	// }
-	pid := fork()
+	pid :: fork()
 	if pid != 0 {
 		// This is the parent process after the fork.
 		// NOTE: pid contains the process ID of the child process

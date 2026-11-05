@@ -3,8 +3,8 @@ fn f() !int {
 }
 
 fn main() {
-	n := f() or {
-		c := err.code
+	n :: f() or {
+		c :: err.code
 		c
 	}
 	assert n == 5

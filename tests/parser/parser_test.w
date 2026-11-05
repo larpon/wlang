@@ -14,7 +14,7 @@ fn test_parser() {
 		arena.free()
 	}
 	a := arena.allocator()
-	files := os.walk_ext(c_testdata_dir, '.w', allocator: a)
+	files :: os.walk_ext(c_testdata_dir, '.w', allocator: a)
 	assert files.len > 0
 	for _, file in files {
 		if file.ends_with('_test.w') {
@@ -27,7 +27,7 @@ fn test_parser() {
 		println('[INFO] parsing ${file}'@(a))
 		source := os.read_file(file, a) or { panic(err.msg()) }
 		l := lexer.make(buffer: source.bytes(a), input_id: 0, allocator: a)
-		toks := l.lex_all()
+		toks :: l.lex_all()
 		assert l.errors.len == 0, '${file}: ${l.errors[0].text}'@(a)
 		ts := types.new_types(a)
 		p := parser.make(

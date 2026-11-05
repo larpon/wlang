@@ -100,14 +100,14 @@ pub fn new_decoder(src &io.Reader, opts Options) !&Decoder {
 	alloc :: __pick_allocator(opts.allocator, context.@allocator)
 	chunk :: opts.effective_chunk_size()
 	outcap :: c_window + chunk + 2 * c_max_match
-	inbuf := &u8(alloc.alloc(u64(chunk)))
-	out := &u8(alloc.alloc(u64(outcap)))
-	offset_len := &u8(alloc.alloc(u64(c_num_offsets)))
-	offset_table := &u16(alloc.alloc(u64(c_offset_table_size) * u64(2)))
-	length_len := &u8(alloc.alloc(u64(c_num_lengths)))
-	length_table := &u16(alloc.alloc(u64(c_length_table_size) * u64(2)))
-	literal_len := &u8(alloc.alloc(u64(c_num_literals)))
-	literal_table := &u16(alloc.alloc(u64(c_literal_table_size) * u64(2)))
+	inbuf :: &u8(alloc.alloc(u64(chunk)))
+	out :: &u8(alloc.alloc(u64(outcap)))
+	offset_len :: &u8(alloc.alloc(u64(c_num_offsets)))
+	offset_table :: &u16(alloc.alloc(u64(c_offset_table_size) * u64(2)))
+	length_len :: &u8(alloc.alloc(u64(c_num_lengths)))
+	length_table :: &u16(alloc.alloc(u64(c_length_table_size) * u64(2)))
+	literal_len :: &u8(alloc.alloc(u64(c_num_literals)))
+	literal_table :: &u16(alloc.alloc(u64(c_literal_table_size) * u64(2)))
 	d := &Decoder{
 		src:           src
 		src_at:        u64(0)
@@ -286,7 +286,7 @@ fn (d &Decoder) read_bits(n int) !int {
 }
 
 fn make_table(n int, bits int, lengths &u8, table &u16, table_size int) ! {
-	mask := 1 << bits
+	mask :: 1 << bits
 	table_mask :: mask
 	bit_mask := mask >> 1
 	bit_num := 1
@@ -332,7 +332,7 @@ fn make_table(n int, bits int, lengths &u8, table &u16, table_size int) ! {
 		}
 		next_symbol := table_mask >> 1
 		wide_pos := pos << 16
-		wide_mask := table_mask << 16
+		wide_mask :: table_mask << 16
 		bit_mask = 32768
 
 		for bit_num <= 16 {
@@ -503,7 +503,7 @@ fn (d &Decoder) decrunch(stop int) ! {
 		}
 		s :: sym - 256
 
-		slot := s & 31
+		slot :: s & 31
 		off := int(c_slot_base[slot])
 		extra := int(c_extra_bits[slot])
 		if extra >= 3 && d.method == c_method_offsets {

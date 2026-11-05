@@ -4,7 +4,7 @@ struct QuotedAttrs {
 }
 
 fn test_type_attribute_value_with_quote() {
-	attrs := $typeof(QuotedAttrs).attributes
+	attrs :: $typeof(QuotedAttrs).attributes
 	assert attrs.len == 1
 	assert attrs[0] == 'note: it\'s \${x}'
 }

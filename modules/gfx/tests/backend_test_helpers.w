@@ -26,7 +26,7 @@ fn run_gfx_suite(w_bin string, w_flags string, root string, a mem.Allocator) []s
 	for _, file in files {
 		cmds << '"${w_bin}" -b c ${w_flags} run "${file}"'@(a)
 	}
-	results := jobs.execute(cmds, allocator: a)
+	results :: jobs.execute(cmds, allocator: a)
 	failures := []string{@allocator: a}
 	for i, file in files {
 		if results[i].exit_code != 0 {

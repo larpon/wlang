@@ -50,7 +50,7 @@ fn set_via_helper(p &string) {
 }
 
 fn helper_noise() int {
-	s := 'abcdef'.substr(1, 4)
+	s :: 'abcdef'.substr(1, 4)
 	return int(s.len)
 }
 

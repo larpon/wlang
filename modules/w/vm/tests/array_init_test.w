@@ -22,7 +22,7 @@ fn test_chunk_state_of_array_init_expression() {
 	}
 
 	offset := context_init_offset(cpres.chunk())
-	const_offset := context_init_constants_count(cpres.chunk())
+	const_offset :: context_init_constants_count(cpres.chunk())
 
 	// cpres.vm.disassemble('test_chunk_state_of_array_init_expression ==\n== ${code}'@temp, *cpres.chunk())
 
@@ -83,7 +83,7 @@ fn test_chunk_state_of_expressions_in_array_init_expression() {
 	}
 
 	offset := context_init_offset(cpres.chunk())
-	const_offset := context_init_constants_count(cpres.chunk())
+	const_offset :: context_init_constants_count(cpres.chunk())
 
 	// cpres.vm.disassemble('test_chunk_state_of_expressions_in_array_init_expression ==\n== ${code}'@temp, *cpres.chunk())
 
@@ -168,7 +168,7 @@ fn test_chunk_state_of_empty_array_init_expression() {
 	}
 
 	offset := context_init_offset(cpres.chunk())
-	const_offset := context_init_constants_count(cpres.chunk())
+	const_offset :: context_init_constants_count(cpres.chunk())
 
 	// cpres.vm.disassemble('test_chunk_state_of_empty_array_init_expression ==\n== ${code}'@temp, *cpres.chunk())
 

@@ -6,7 +6,7 @@ fn small_archive(al mem.Allocator) []u8 {
 	w.add_string('a.txt', 'the quick brown fox') or { panic(err.msg()) }
 	total := w.finish() or { panic(err.msg()) }
 	src := w.bytes()
-	out := src.slice_clone(0, int(total), al)
+	out :: src.slice_clone(0, int(total), al)
 	w.free()
 	return out
 }
@@ -102,7 +102,7 @@ fn test_out_of_range() {
 	r.extract_to_bytes(9) or { failed = true }
 	assert failed
 	assert !entry_fail(r, 0)
-	hit := r.find('a.txt') or { panic('a.txt is missing') }
+	hit :: r.find('a.txt') or { panic('a.txt is missing') }
 	assert hit.name == 'a.txt'
 	assert r.index_of('missing.txt') == -1
 	r.free()
@@ -179,7 +179,7 @@ fn test_long_name_needs_level2() {
 
 	r := lha.new_bytes_reader(a, allocator: al) or { panic(err.msg()) }
 	assert r.len() == 1
-	e := r.entry(0) or { panic(err.msg()) }
+	e :: r.entry(0) or { panic(err.msg()) }
 	assert e.name.len == u32(300)
 	r.test_all() or { panic(err.msg()) }
 	r.free()

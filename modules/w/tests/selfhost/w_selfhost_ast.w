@@ -8,13 +8,13 @@ fn main() {
 	al := arena.allocator()
 	code_ast := ast.new_ast(al)
 
-	e0 := code_ast.expr(ast.c_nothing)
+	e0 :: code_ast.expr(ast.c_nothing)
 	assert e0.kind == .error_expr
-	s0 := code_ast.stmt(ast.c_nothing)
+	s0 :: code_ast.stmt(ast.c_nothing)
 	assert s0.kind == .error_stmt
 
 	// build `x := 1 + 2` by hand
-	one := code_ast.make_expr(ast.Expr{
+	one :: code_ast.make_expr(ast.Expr{
 		kind: .basic_lit
 		data: ast.ExprData{
 			lit: ast.BasicLitData{
@@ -33,8 +33,8 @@ fn main() {
 		}
 	})
 	pos := w.Pos{line: 1}
-	op := token.make(.plus, '+', pos)
-	sum := code_ast.make_expr(ast.Expr{
+	op :: token.make(.plus, '+', pos)
+	sum :: code_ast.make_expr(ast.Expr{
 		kind: .infix
 		data: ast.ExprData{
 			infix: ast.InfixData{
@@ -57,10 +57,10 @@ fn main() {
 	code_ast.body << decl
 	assert code_ast.body.len == 1
 
-	got := code_ast.stmt(decl)
+	got :: code_ast.stmt(decl)
 	assert got.kind == .decl
 	assert got.data.decl.ident == 'x'
-	vsum := code_ast.expr(got.data.decl.value)
+	vsum :: code_ast.expr(got.data.decl.value)
 	assert vsum.kind == .infix
 	assert vsum.data.infix.operator.kind == .plus
 	assert code_ast.expr(vsum.data.infix.left).data.lit.value == '1'
@@ -84,7 +84,7 @@ fn main() {
 			ident: ast.IdentData{value: 'obj', scope_id: 'global'}
 		}
 	})
-	mem1 := code_ast.make_expr(ast.Expr{
+	mem1 :: code_ast.make_expr(ast.Expr{
 		kind: .member
 		data: ast.ExprData{
 			ident: ast.IdentData{left: base, value: 'field'}
@@ -114,7 +114,7 @@ fn main() {
 			struct_ini: ast.StructInitData{value: 'Point', kvs: kvs}
 		}
 	})
-	si := code_ast.expr(sinit)
+	si :: code_ast.expr(sinit)
 	assert si.data.struct_ini.kvs.len == 1
 	assert si.data.struct_ini.value == 'Point'
 

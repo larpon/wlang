@@ -6,7 +6,7 @@ enum Kind {
 }
 
 fn test_array_in_enum() {
-	k := Kind.at
+	k :: Kind.at
 	assert k in [.dollar, .at]
 	assert k in [.dollar, .at]
 	assert Kind.number !in [.dollar, .at]

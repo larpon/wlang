@@ -81,16 +81,16 @@ fn main() {
 	assert t.lexeme == 'hello'
 	assert t.pos.len == 5
 	assert t.pos.line == 2
-	tp := t.precedence()
+	tp :: t.precedence()
 	assert tp == .lowest
 
-	e := token.eof()
+	e :: token.eof()
 	assert e.kind == .eof
 
-	p2 := pos.with_len(7)
+	p2 :: pos.with_len(7)
 	assert p2.len == 7
 	assert p2.index == 10
 	to := w.Pos{input_id: 0, index: 20, len: 5, col: 1, line: 2}
-	ext := pos.extend(to)
+	ext :: pos.extend(to)
 	assert ext.len == 15
 }

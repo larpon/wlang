@@ -41,9 +41,9 @@ pub fn (f &Facts) cur_scope_id() string {
 // `s` must be allocated via the facts allocator, a pooled duplicate is freed.
 // Interned paths live until `Facts.free`, so storing them anywhere is safe.
 pub fn (f &Facts) intern(s string) string {
-	pos := f.scope_id_pos[s]
+	pos :: f.scope_id_pos[s]
 	if pos > 0 {
-		sid := f.scope_ids[pos - 1]
+		sid :: f.scope_ids[pos - 1]
 		if s.str != sid.str {
 			f.allocator.free(s.str)
 		}
@@ -58,7 +58,7 @@ pub fn (f &Facts) intern_copy(s string) string {
 	if s.len == 0 {
 		return s
 	}
-	pos := f.scope_id_pos[s]
+	pos :: f.scope_id_pos[s]
 	if pos > 0 {
 		return f.scope_ids[pos - 1]
 	}
@@ -105,14 +105,14 @@ pub fn (f &Facts) scope_leave() {
 
 // scope_index returns the pool index of `scope_id`, creating the scope if needed.
 pub fn (f &Facts) scope_index(path string) int {
-	pos := f.scope_pos[path]
+	pos :: f.scope_pos[path]
 	if pos > 0 {
 		return pos - 1
 	}
 	scope_id := f.intern_copy(path)
 
 	last_dot := last_dot_index(scope_id)
-	parent := if last_dot >= 0 { f.scope_index(w.str_view(scope_id, 0, last_dot)) } else { -1 }
+	parent :: if last_dot >= 0 { f.scope_index(w.str_view(scope_id, 0, last_dot)) } else { -1 }
 	f.scopes << Scope{
 		name:    scope_id
 		objects: []ObjectRec{cap: 8, @allocator: f.allocator}
@@ -127,12 +127,12 @@ pub fn (f &Facts) scope_index(path string) int {
 
 // insert registers `obj` in `scope_id`. Returns `false` when the ident already exists.
 pub fn (f &Facts) insert(scope_id string, obj ObjectRec) bool {
-	si := f.scope_index(scope_id)
+	si :: f.scope_index(scope_id)
 	obj_pos := f.scopes[si].obj_pos
 	if obj_pos[obj.ident] > 0 {
 		return false
 	}
-	owned := f.own_object(obj)
+	owned :: f.own_object(obj)
 	f.scopes[si].objects << owned
 	obj_pos[owned.ident] = f.scopes[si].objects.len
 	// NOTE: a map write may grow the map, the scope keeps the updated header
@@ -142,7 +142,7 @@ pub fn (f &Facts) insert(scope_id string, obj ObjectRec) bool {
 
 // insert_owned is `Fact.insert` but for objects whose strings live as long as the facts.
 pub fn (f &Facts) insert_owned(scope_id string, obj ObjectRec) bool {
-	si := f.scope_index(scope_id)
+	si :: f.scope_index(scope_id)
 	obj_pos := f.scopes[si].obj_pos
 	if obj_pos[obj.ident] > 0 {
 		return false
@@ -155,9 +155,9 @@ pub fn (f &Facts) insert_owned(scope_id string, obj ObjectRec) bool {
 
 // update replaces the object named `obj.ident` in `scope_id`. Returns `false` when absent.
 pub fn (f &Facts) update(scope_id string, obj ObjectRec) bool {
-	si := f.scope_index(scope_id)
-	obj_pos := f.scopes[si].obj_pos
-	pos := obj_pos[obj.ident]
+	si :: f.scope_index(scope_id)
+	obj_pos :: f.scopes[si].obj_pos
+	pos :: obj_pos[obj.ident]
 	if pos == 0 {
 		return false
 	}
@@ -168,12 +168,12 @@ pub fn (f &Facts) update(scope_id string, obj ObjectRec) bool {
 // remove_from_scope deletes the object named `ident` from `scope_id`. Returns `false` when
 // absent. The host deletes straight out of `Scope.objects`, which is a map there.
 pub fn (f &Facts) remove_from_scope(scope_id string, ident string) bool {
-	si := f.scope_pos[scope_id] - 1
+	si :: f.scope_pos[scope_id] - 1
 	if si < 0 {
 		return false
 	}
 	obj_pos := f.scopes[si].obj_pos
-	pos := obj_pos[ident]
+	pos :: obj_pos[ident]
 	if pos == 0 {
 		return false
 	}
@@ -215,8 +215,8 @@ pub fn (f &Facts) find_in_scope(ident string, scope_id string) ObjRef {
 	if si < 0 {
 		return ObjRef{}
 	}
-	obj_pos := f.scopes[si].obj_pos
-	oi := obj_pos[ident] - 1
+	obj_pos :: f.scopes[si].obj_pos
+	oi :: obj_pos[ident] - 1
 	if oi < 0 {
 		return ObjRef{}
 	}
@@ -233,7 +233,7 @@ pub fn (f &Facts) object_at(si int, oi int) ObjectRec {
 // `global.mod.Type.method`), the host's `ScopeKey.last()`.
 // The result is a view into `scope_id`, valid for as long as it is.
 pub fn last_scope_segment(scope_id string) string {
-	last_dot := last_dot_index(scope_id)
+	last_dot :: last_dot_index(scope_id)
 	if last_dot < 0 {
 		return scope_id
 	}

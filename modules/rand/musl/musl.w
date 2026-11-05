@@ -38,7 +38,7 @@ pub fn (rng &MuslRNG) u8() u8 {
 	}
 	rng.buffer = rng.u32()
 	rng.bytes_left = 3
-	value := u8(rng.buffer)
+	value :: u8(rng.buffer)
 	rng.buffer >>= 8
 	return value
 }
@@ -48,7 +48,7 @@ pub fn (rng &MuslRNG) u8() u8 {
 pub fn (rng &MuslRNG) u16() u16 {
 	if rng.bytes_left >= 2 {
 		rng.bytes_left -= 2
-		value := u16(rng.buffer)
+		value :: u16(rng.buffer)
 		rng.buffer >>= 16
 		return value
 	}

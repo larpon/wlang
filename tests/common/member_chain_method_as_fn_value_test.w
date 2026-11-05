@@ -7,7 +7,7 @@ fn (b Bumper) bump(by int) int {
 }
 
 fn test_member_chain_method_as_fn_value() {
-	b := Bumper{v: 5}
-	func := b.bump
+	b :: Bumper{v: 5}
+	func :: b.bump
 	assert func(Bumper{v: 10}, 7) == 17
 }

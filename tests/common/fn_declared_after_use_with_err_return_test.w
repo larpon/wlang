@@ -1,10 +1,10 @@
 fn wrap_plain() int {
-	n := later_num()
+	n :: later_num()
 	return n + 1
 }
 
 fn wrap_result() !int {
-	n := later_fail(true)!
+	n :: later_fail(true)!
 	return n + 1
 }
 
@@ -21,7 +21,7 @@ fn later_fail(ok bool) !int {
 
 fn test_fn_declared_after_use_with_err_return() {
 	assert wrap_plain() == 8
-	r := wrap_result() or {
+	r :: wrap_result() or {
 		assert false
 		0
 	}

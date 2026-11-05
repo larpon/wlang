@@ -19,7 +19,7 @@ fn test_map_read_is_same_in_same_stmt() {
 
 	assert '${m['b'].add(1)} ${m['b'].add(2)}' == '11 13'
 
-	k := 'b'
+	k :: 'b'
 	assert '${m[k].add(5)} ${m[k].x}' == '18 18'
 
 	m['b'] = Cnt{x: 100}

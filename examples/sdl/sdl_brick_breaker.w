@@ -158,7 +158,7 @@ fn sinf_approx(x f32) f32 {
 	for v < -pi {
 		v = v + twopi
 	}
-	x2 := v * v
+	x2 :: v * v
 	return v * (1.0 - x2 * (0.16666667 - x2 * (0.00833333 - x2 * 0.00019841)))
 }
 
@@ -298,7 +298,7 @@ fn first_active_ball(balls []Ball) int {
 
 fn spawn_extras(balls []Ball, src int, want int) {
 	added := 0
-	s := balls[src].speed
+	s :: balls[src].speed
 	for i := 0; i < balls.len; i++ {
 		if added >= want {
 			break
@@ -458,7 +458,7 @@ fn catch_powerup(powerups []Powerup, paddle_x f32, paddle_w f32) int {
 		if !powerups[i].active {
 			continue
 		}
-		py := powerups[i].y
+		py :: powerups[i].y
 		if py + pup_h < f32(paddle_y) {
 			continue
 		}
@@ -467,7 +467,7 @@ fn catch_powerup(powerups []Powerup, paddle_x f32, paddle_w f32) int {
 		}
 		px := powerups[i].x
 		if px + pup_w >= paddle_x && px <= paddle_x + paddle_w {
-			kind := powerups[i].kind
+			kind :: powerups[i].kind
 			powerups[i].active = false
 			return kind
 		}
@@ -531,7 +531,7 @@ fn draw_bricks(ren &SDL_Renderer, alive []int, ox f32, oy f32) {
 		cg := brick_rgb(row, 1)
 		cb := brick_rgb(row, 2)
 		y := brick_y(row) + oy
-		row_base := row * brick_cols
+		row_base :: row * brick_cols
 		for col := 0; col < brick_cols; col++ {
 			if alive[row_base + col] == 1 {
 				x := brick_x(col) + ox
@@ -546,19 +546,19 @@ fn draw_hud(ren &SDL_Renderer, score int, level int, lives int, combo int, best_
 
 	SDL_SetRenderDrawColor(ren, 255, 255, 255, 255)
 	SDL_RenderDebugText(ren, 12.0, 8.0, c'SCORE')
-	score_text := int_to_str(score, 7)
+	score_text :: int_to_str(score, 7)
 	SDL_RenderDebugText(ren, 12.0, 22.0, score_text.str)
 
 	SDL_RenderDebugText(ren, 140.0, 8.0, c'STAGE')
-	stage_text := int_to_str(level, 3)
+	stage_text :: int_to_str(level, 3)
 	SDL_RenderDebugText(ren, 140.0, 22.0, stage_text.str)
 
 	SDL_RenderDebugText(ren, 230.0, 8.0, c'COMBO')
-	combo_text := int_to_str(combo, 3)
+	combo_text :: int_to_str(combo, 3)
 	SDL_RenderDebugText(ren, 230.0, 22.0, combo_text.str)
 
 	SDL_RenderDebugText(ren, 320.0, 8.0, c'BEST')
-	best_text := int_to_str(best_combo, 3)
+	best_text :: int_to_str(best_combo, 3)
 	SDL_RenderDebugText(ren, 320.0, 22.0, best_text.str)
 
 	SDL_RenderDebugText(ren, 700.0, 8.0, c'LIVES')
@@ -584,7 +584,7 @@ fn draw_powerup_status(ren &SDL_Renderer, expand_timer f32, slow_timer f32) {
 		SDL_SetRenderDrawColor(ren, 20, 20, 30, 255)
 		SDL_RenderDebugText(ren, x + 6.0, 14.0, c'S')
 		SDL_SetRenderDrawColor(ren, 255, 255, 255, 255)
-		t := int_to_str(int(slow_timer + 0.5), 2)
+		t :: int_to_str(int(slow_timer + 0.5), 2)
 		SDL_RenderDebugText(ren, x + 22.0, 14.0, t.str)
 	}
 }
@@ -688,7 +688,7 @@ fn dead_slot(particles []Particle) int {
 }
 
 fn spawn_particle(particles []Particle, x f32, y f32, vx f32, vy f32, life f32, size f32, cr u8, cg u8, cb u8) {
-	idx := dead_slot(particles)
+	idx :: dead_slot(particles)
 	if idx < 0 {
 		return
 	}
@@ -707,7 +707,7 @@ fn spawn_particle(particles []Particle, x f32, y f32, vx f32, vy f32, life f32, 
 fn spawn_brick_particles(particles []Particle, x f32, y f32, cr u8, cg u8, cb u8) {
 	for i := 0; i < 16; i++ {
 		ang := fsigned() * pi
-		spd := 70.0 + frand() * 220.0
+		spd :: 70.0 + frand() * 220.0
 		vx := sinf_approx(ang) * spd
 		vy := cosf_approx(ang) * spd - 40.0
 		life := 0.45 + frand() * 0.5
@@ -737,7 +737,7 @@ fn spawn_paddle_particles(particles []Particle, x f32, y f32) {
 fn spawn_death_particles(particles []Particle, x f32, y f32) {
 	for i := 0; i < 32; i++ {
 		ang := fsigned() * pi
-		spd := 100.0 + frand() * 240.0
+		spd :: 100.0 + frand() * 240.0
 		vx := sinf_approx(ang) * spd
 		vy := cosf_approx(ang) * spd
 		life := 0.5 + frand() * 0.5
@@ -763,7 +763,7 @@ fn spawn_brick_flash(particles []Particle, x f32, y f32) {
 fn spawn_powerup_sparks(particles []Particle, x f32, y f32, cr u8, cg u8, cb u8) {
 	for i := 0; i < 10; i++ {
 		ang := fsigned() * pi
-		spd := 60.0 + frand() * 140.0
+		spd :: 60.0 + frand() * 140.0
 		vx := sinf_approx(ang) * spd
 		vy := cosf_approx(ang) * spd - 80.0
 		life := 0.35 + frand() * 0.4
@@ -785,7 +785,7 @@ fn update_particles(particles []Particle, dt f32) {
 fn draw_particles(ren &SDL_Renderer, particles []Particle, ox f32, oy f32) {
 	for i := 0; i < particles.len; i++ {
 		if particles[i].life > 0.0 {
-			t := particles[i].life / particles[i].max_life
+			t :: particles[i].life / particles[i].max_life
 			a := u8(t * 255.0)
 			draw_solid(ren, particles[i].x + ox, particles[i].y + oy, particles[i].size, particles[i].size, particles[i].cr, particles[i].cg, particles[i].cb, a)
 		}
@@ -821,7 +821,7 @@ fn update_stars(stars []Star, dt f32) {
 
 fn draw_stars(ren &SDL_Renderer, stars []Star, ox f32, oy f32) {
 	for i := 0; i < stars.len; i++ {
-		flicker := sinf_approx(stars[i].phase) * 0.5 + 0.5
+		flicker :: sinf_approx(stars[i].phase) * 0.5 + 0.5
 		b := u8_clamp(int(stars[i].base) + int(flicker * 90.0))
 		draw_solid(ren, stars[i].x + ox, stars[i].y + oy, 2.0, 2.0, b, b, b, 255)
 	}
@@ -830,10 +830,10 @@ fn draw_stars(ren &SDL_Renderer, stars []Star, ox f32, oy f32) {
 // ---------------- Brick field ----------------
 
 fn reset_field(alive []int, level int) {
-	gap_pattern := level % 4
+	gap_pattern :: level % 4
 	for r := 0; r < brick_rows; r++ {
 		for c := 0; c < brick_cols; c++ {
-			idx := r * brick_cols + c
+			idx :: r * brick_cols + c
 			a := 1
 			if gap_pattern == 1 && (c == 0 || c == brick_cols - 1) {
 				a = 0
@@ -943,7 +943,7 @@ fn (voices []Voice) pick() int {
 }
 
 fn (voices []Voice) play(waveform int, freq f32, slide f32, amp f32, decay_seconds f32, life_seconds f32, pw f32) {
-	i := voices.pick()
+	i :: voices.pick()
 	voices[i].active = true
 	voices[i].waveform = waveform
 	voices[i].freq = freq
@@ -1007,7 +1007,7 @@ fn audio_tick(stream &SDL_AudioStream, buf &void, mix_buf []f32, voices []Voice,
 	if n > audio_buf_samples {
 		n = audio_buf_samples
 	}
-	inv_sr := f32(1.0) / f32(sample_rate)
+	inv_sr :: f32(1.0) / f32(sample_rate)
 
 	for i := 0; i < n; i++ {
 		mix_buf[i] = 0.0
@@ -1020,12 +1020,12 @@ fn audio_tick(stream &SDL_AudioStream, buf &void, mix_buf []f32, voices []Voice,
 		// Cache voice state
 		phase := voices[v].phase
 		freq := voices[v].freq
-		slide_step := voices[v].freq_slide * inv_sr
+		slide_step :: voices[v].freq_slide * inv_sr
 		amp := voices[v].amp
-		decay_step := voices[v].decay * inv_sr
+		decay_step :: voices[v].decay * inv_sr
 		life := voices[v].life
-		pw := voices[v].pulse_w
-		wf := voices[v].waveform
+		pw :: voices[v].pulse_w
+		wf :: voices[v].waveform
 
 		for i := 0; i < n; i++ {
 			phase = phase + freq * inv_sr
@@ -1080,8 +1080,8 @@ fn audio_tick(stream &SDL_AudioStream, buf &void, mix_buf []f32, voices []Voice,
 		if m < -1.0 {
 			m = -1.0
 		}
-		si := int(m * 32000.0)
-		bits := si & 0xFFFF
+		si :: int(m * 32000.0)
+		bits :: si & 0xFFFF
 		buf[i * 2] = bits & 0xFF
 		buf[i * 2 + 1] = (bits >> 8) & 0xFF
 	}
@@ -1140,7 +1140,7 @@ fn main() {
 		voices << Voice{}
 	}
 
-	keys := SDL_GetKeyboardState(nil)
+	keys :: SDL_GetKeyboardState(nil)
 
 	gs := &GameState{}
 
@@ -1192,7 +1192,7 @@ fn main() {
 	}
 
 	for {
-		now := SDL_GetTicks()
+		now :: SDL_GetTicks()
 		$if @d.auto_quit {
 			if f32(now - start_ticks) >= f32(@d.auto_quit) * 1000.0 {
 				break
@@ -1219,16 +1219,16 @@ fn main() {
 			break
 		}
 
-		space_now := keys[key_space] > 0 || keys[key_return] > 0
+		space_now :: keys[key_space] > 0 || keys[key_return] > 0
 		space_pressed := space_now && !prev_space
 		prev_space = space_now
 
-		p_now := keys[key_p] > 0
+		p_now :: keys[key_p] > 0
 		p_pressed := p_now && !prev_p
 		prev_p = p_now
 
-		r_now := keys[key_r] > 0
-		r_pressed := r_now && !prev_r
+		r_now :: keys[key_r] > 0
+		r_pressed :: r_now && !prev_r
 		prev_r = r_now
 
 		if r_pressed {
@@ -1251,12 +1251,12 @@ fn main() {
 
 		mx := f32(0)
 		my := f32(0)
-		mouse_buttons := SDL_GetMouseState(&mx, &my)
-		mouse_moved := prev_mx >= 0.0 && mx != prev_mx
+		mouse_buttons :: SDL_GetMouseState(&mx, &my)
+		mouse_moved :: prev_mx >= 0.0 && mx != prev_mx
 		prev_mx = mx
 
-		mouse_left_now := (mouse_buttons & 1) != 0
-		mouse_left_pressed := mouse_left_now && !prev_mouse_left
+		mouse_left_now :: (mouse_buttons & 1) != 0
+		mouse_left_pressed :: mouse_left_now && !prev_mouse_left
 		prev_mouse_left = mouse_left_now
 		if mouse_left_pressed {
 			space_pressed = true
@@ -1405,7 +1405,7 @@ fn main() {
 					balls[bi].y = f32(paddle_y) - f32(ball_size)
 					if space_pressed {
 						balls[bi].stuck = false
-						s := balls[bi].speed
+						s :: balls[bi].speed
 						balls[bi].vx = s * 0.45
 						balls[bi].vy = -s * 0.9
 						if frand() < 0.5 {
@@ -1419,8 +1419,8 @@ fn main() {
 				balls[bi].x = balls[bi].x + balls[bi].vx * dt
 				balls[bi].y = balls[bi].y + balls[bi].vy * dt
 
-				bx_cache := balls[bi].x
-				by_cache := balls[bi].y
+				bx_cache :: balls[bi].x
+				by_cache :: balls[bi].y
 				vx_cache := balls[bi].vx
 				vy_cache := balls[bi].vy
 
@@ -1457,7 +1457,7 @@ fn main() {
 				}
 
 				// Paddle hit
-				vy_now := balls[bi].vy
+				vy_now :: balls[bi].vy
 				by_now := balls[bi].y
 				if vy_now > 0.0 && by_now + f32(ball_size) >= f32(paddle_y) && by_now < f32(paddle_y) + f32(paddle_h) {
 					ball_cx := balls[bi].x + f32(ball_size) * 0.5
@@ -1470,7 +1470,7 @@ fn main() {
 							rel = 1.0
 						}
 						ang := rel * 1.05
-						speed := balls[bi].speed
+						speed :: balls[bi].speed
 						balls[bi].vx = speed * sinf_approx(ang)
 						balls[bi].vy = -speed * cosf_approx(ang)
 						balls[bi].y = f32(paddle_y) - f32(ball_size) - 1.0
@@ -1506,17 +1506,17 @@ fn main() {
 					}
 				}
 				if hit_row >= 0 {
-					idx := hit_row * brick_cols + hit_col
-					ball_cx := balls[bi].x + f32(ball_size) * 0.5
-					ball_cy := balls[bi].y + f32(ball_size) * 0.5
-					bx := brick_x(hit_col)
-					by := brick_y(hit_row)
-					bw := f32(brick_w)
-					bh := f32(brick_h)
+					idx :: hit_row * brick_cols + hit_col
+					ball_cx :: balls[bi].x + f32(ball_size) * 0.5
+					ball_cy :: balls[bi].y + f32(ball_size) * 0.5
+					bx :: brick_x(hit_col)
+					by :: brick_y(hit_row)
+					bw :: f32(brick_w)
+					bh :: f32(brick_h)
 					bcx := bx + bw * 0.5
 					bcy := by + bh * 0.5
-					dx := ball_cx - bcx
-					dy := ball_cy - bcy
+					dx :: ball_cx - bcx
+					dy :: ball_cy - bcy
 					ax := dx
 					if ax < 0.0 {
 						ax = -ax
@@ -1530,7 +1530,7 @@ fn main() {
 					} else {
 						balls[bi].vy = -balls[bi].vy
 					}
-					gained := row_score(hit_row) * gs.combo
+					gained :: row_score(hit_row) * gs.combo
 					alive[idx] = 0
 					bricks_alive = bricks_alive - 1
 					gs.score = gs.score + gained

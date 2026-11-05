@@ -7,23 +7,23 @@ fn main() {
 	al := arena.allocator()
 	ts := types.new_types(al)
 	fs := facts.new_facts(ts, al)
-	tid_int := ts.add_primitive(.int)
+	tid_int :: ts.add_primitive(.int)
 	fields := []types.TypeField{cap: 1, @allocator: al}
 	fields << types.TypeField{ident: 'x', tid: tid_int}
-	stid := ts.add(types.TypeRec{
+	stid :: ts.add(types.TypeRec{
 		kind: .struct_type
 		data: types.TypeData{st: types.StructData{ident: 'Pt', scope_id: 'global', fields: fields}}
 	})
 	fs.insert('global', facts.ObjectRec{kind: .type_obj, ident: 'Pt', tid: stid})
 
 	tref := ts.add_tref('global.main', 'Pt', 0)
-	got := fs.find_type('Pt', 'global.main')
+	got :: fs.find_type('Pt', 'global.main')
 	assert got == stid
 	resolved := fs.resolve_type(tref, 'global.main', alias: true)
 	assert resolved == stid
 	assert ts.kind_of(resolved) == .struct_type
 	// alias resolution
-	atid := ts.add(types.TypeRec{
+	atid :: ts.add(types.TypeRec{
 		kind: .alias_type
 		data: types.TypeData{al: types.AliasData{ident: 'MyInt', value_type: tid_int}}
 	})

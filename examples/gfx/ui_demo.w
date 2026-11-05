@@ -203,7 +203,7 @@ fn (a &App) run_window() {
 fn main() {
 	app := new_app() or { panic(err.msg()) }
 	is_windowed := false
-	args := arguments(context.temp_allocator)
+	args :: arguments(context.temp_allocator)
 	for i := 0; i < args.len; i++ {
 		if args[i] == '--windowed' {
 			is_windowed = true

@@ -33,9 +33,9 @@ pub fn (d &DataLayout) c_layout(ts &types.Types, tid types.TypeId) ?CLayout {
 	if rec.kind != .struct_type && rec.kind != .union_type {
 		return none
 	}
-	key := '${rec.data.st.scope_id}.${rec.data.st.ident}' // scratch
+	key :: '${rec.data.st.scope_id}.${rec.data.st.ident}' // scratch
 	if key in d.foreign {
-		out := d.foreign[key]
+		out :: d.foreign[key]
 		context.@allocator.free(key.str)
 		return out
 	}
@@ -154,7 +154,7 @@ pub fn (d &DataLayout) size_of(ts &types.Types, tid types.TypeId) int {
 	if ts.is_ref(base) {
 		return int(d.pointer_size)
 	}
-	rec := ts.get(base)
+	rec :: ts.get(base)
 	match rec.kind {
 		.primitive {
 			return d.prim_size(rec.data.prim.prim)
@@ -173,7 +173,7 @@ pub fn (d &DataLayout) size_of(ts &types.Types, tid types.TypeId) int {
 			if rec.data.fa.len <= 0 {
 				return 0
 			}
-			stride := round_up(d.size_of(ts, rec.data.fa.value_type), d.align_of(ts, rec.data.fa.value_type))
+			stride :: round_up(d.size_of(ts, rec.data.fa.value_type), d.align_of(ts, rec.data.fa.value_type))
 			return stride * rec.data.fa.len
 		}
 		.struct_type {
@@ -188,7 +188,7 @@ pub fn (d &DataLayout) size_of(ts &types.Types, tid types.TypeId) int {
 			}
 			max := 0
 			for _, f in rec.data.st.fields {
-				s := d.size_of(ts, f.tid)
+				s :: d.size_of(ts, f.tid)
 				if s > max {
 					max = s
 				}
@@ -221,10 +221,10 @@ pub fn (d &DataLayout) align_of(ts &types.Types, tid types.TypeId) int {
 	if ts.is_ref(base) {
 		return int(d.pointer_align)
 	}
-	rec := ts.get(base)
+	rec :: ts.get(base)
 	match rec.kind {
 		.primitive {
-			a := d.prim_size(rec.data.prim.prim)
+			a :: d.prim_size(rec.data.prim.prim)
 			if a < 1 {
 				return 1
 			}
@@ -271,7 +271,7 @@ pub fn (d &DataLayout) align_of(ts &types.Types, tid types.TypeId) int {
 fn (d &DataLayout) fields_align(ts &types.Types, fields []types.TypeField) int {
 	max := 1
 	for _, f in fields {
-		a := d.align_of(ts, f.tid)
+		a :: d.align_of(ts, f.tid)
 		if a > max {
 			max = a
 		}

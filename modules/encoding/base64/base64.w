@@ -35,7 +35,7 @@ pub fn url_encode_str(data string, a mem.Allocator) string {
 pub fn decode(data string, a mem.Allocator) []u8 {
 	alloc :: __pick_allocator(a, context.@allocator)
 	n :: __decoded_len(data.str, int(data.len))
-	bytes := []u8{len: n, @allocator: alloc}
+	bytes :: []u8{len: n, @allocator: alloc}
 	if n > 0 {
 		__decode(data.str, int(data.len), &u8(bytes.data))
 	}

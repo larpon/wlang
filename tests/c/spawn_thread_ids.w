@@ -17,9 +17,9 @@ fn main() {
 	for _ in 0..c_workers {
 		ts << spawn my_id(started)
 	}
-	ids := ts.wait()
+	ids :: ts.wait()
 
-	main_id := async.thread_id()
+	main_id :: async.thread_id()
 	assert ids.len == c_workers
 	for i in 0..c_workers {
 		assert ids[i] != u64(0)

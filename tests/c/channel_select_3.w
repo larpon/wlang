@@ -69,7 +69,7 @@ fn test_select_blocks() {
 	ch5 := chan int{}
 	sem := sync.new_semaphore()
 	r := false
-	t := select {
+	t :: select {
 		b := <-ch1 {
 			println(b)
 		}
@@ -81,7 +81,7 @@ fn test_select_blocks() {
 	assert r == true
 	assert t == true
 	spawn f2(ch2, ch3, sem)
-	n := <-ch3
+	n :: <-ch3
 	assert n == 23
 	ch2 <- St{
 		a: 13
@@ -90,7 +90,7 @@ fn test_select_blocks() {
 	stopwatch := time.new_stopwatch()
 	spawn f1(ch1, ch2, ch3, ch4, ch5, sem)
 	sem.wait()
-	elapsed_ms := f64(stopwatch.elapsed()) / time.millisecond
+	elapsed_ms :: f64(stopwatch.elapsed()) / time.millisecond
 	// https://docs.microsoft.com/en-us/windows-hardware/drivers/kernel/high-resolution-timers
 	// > For example, for Windows running on an x86 processor, the default interval between
 	// > system clock ticks is typically about 15 milliseconds, and the minimum interval

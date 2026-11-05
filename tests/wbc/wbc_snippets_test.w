@@ -90,7 +90,7 @@ fn test_wbc_snippets() {
 		// NOTE: PID to keep parallel runs separate
 		path := os.join_path(os.w_tmp_dir(a), 'wbc_snippet_${i}_${os.getpid()}.w'@(a), a)
 		os.write_file(path, src, a) or { panic(err.msg()) }
-		direct := run_direct(path, a) or { panic('snippet ${i} direct failed: ${err.msg()}\nsrc: ${src}') }
+		direct :: run_direct(path, a) or { panic('snippet ${i} direct failed: ${err.msg()}\nsrc: ${src}') }
 		via_wbc := run_via_wbc(path, a) or { panic('snippet ${i} via .wbc failed: ${err.msg()}\nsrc: ${src}') }
 		os.rm(path, a) or {}
 		assert direct == via_wbc, 'snippet ${i} differs\nsrc: ${src}'

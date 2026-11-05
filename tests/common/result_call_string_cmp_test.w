@@ -24,6 +24,6 @@ fn run() ! {
 
 fn test_result_call_string_cmp() {
 	run() or { panic(err.msg()) }
-	b := get_a() or { 'z' }
+	b :: get_a() or { 'z' }
 	assert (get_o() or { 'z' }) == b
 }

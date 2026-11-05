@@ -95,21 +95,21 @@ fn is_skipped(rel string) bool {
 }
 
 fn build_wbc_run(root string, a mem.Allocator) string {
-	w_exe := exe.w(allocator: a) or { panic(err.msg()) }
-	src := os.join_path(root, 'tests', 'wbc', 'testdata', 'wbc_run.w', a)
+	w_exe :: exe.w(allocator: a) or { panic(err.msg()) }
+	src :: os.join_path(root, 'tests', 'wbc', 'testdata', 'wbc_run.w', a)
 	// NOTE: PID to keep parallel runs separate
-	bin := os.join_path(os.w_tmp_dir(a), 'wbc_run_${os.getpid()}'@(a), a)
-	res := os.execute('"${w_exe}" -b c -o "${bin}" "${src}"'@(a), a)
+	bin :: os.join_path(os.w_tmp_dir(a), 'wbc_run_${os.getpid()}'@(a), a)
+	res :: os.execute('"${w_exe}" -b c -o "${bin}" "${src}"'@(a), a)
 	assert res.exit_code == 0, 'building ${src} failed:\n${res.output}'
 	return bin
 }
 
 fn file_runs(bin string, root string, rel string, a mem.Allocator) FileRuns {
-	compile_only := rel in c_compile_only
-	run_mode := if compile_only { 'compile' } else { 'direct' }
-	wbc_mode := if compile_only { 'load' } else { 'wbc' }
-	file := os.join_path(root, rel, a)
-	file_defines := defines.faster_exits(rel)
+	compile_only :: rel in c_compile_only
+	run_mode :: if compile_only { 'compile' } else { 'direct' }
+	wbc_mode :: if compile_only { 'load' } else { 'wbc' }
+	file :: os.join_path(root, rel, a)
+	file_defines :: defines.faster_exits(rel)
 	return FileRuns{
 		file:   rel
 		direct: '"${bin}" ${run_mode} "${file}" ${file_defines}'@(a)
@@ -124,11 +124,11 @@ fn check(runs []FileRuns, a mem.Allocator) []string {
 		cmds << t.direct
 		cmds << t.wbc
 	}
-	results := jobs.execute(cmds, allocator: a)
+	results :: jobs.execute(cmds, allocator: a)
 	errs := []string{@allocator: a}
 	for i, t in runs {
 		direct := results[i * 2]
-		wbc := results[i * 2 + 1]
+		wbc :: results[i * 2 + 1]
 		if direct.exit_code != wbc.exit_code || (t.file !in c_exit_code_only && direct.output != wbc.output) {
 			errs << '${t.file}:\n  direct (exit ${direct.exit_code}): `${t.direct}`\n${direct.output}\n  wbc (exit ${wbc.exit_code}): `${t.wbc}`\n${wbc.output}'@(a)
 		}
@@ -156,7 +156,7 @@ fn test_wbc_all_w_files() {
 	}
 	assert runs.len > 0
 
-	errs := check(runs, a)
+	errs :: check(runs, a)
 	for _, e in errs {
 		eprintln('[ERROR] ${e}'@(a))
 	}

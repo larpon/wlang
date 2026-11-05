@@ -175,7 +175,7 @@ pub fn column_blob(stmt &void, col int, a mem.Allocator) []u8 {
 	if p == nil {
 		return []u8{@allocator: alloc}
 	}
-	out := []u8{len: n, @allocator: alloc}
+	out :: []u8{len: n, @allocator: alloc}
 	mem.memcpy(out.data, p, isize(n))
 	return out
 }

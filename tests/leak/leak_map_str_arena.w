@@ -13,7 +13,7 @@ enum Color {
 
 fn main() {
 	arena := mem.make_arena(cap: 1024 * 1024)
-	al := arena.allocator()
+	al :: arena.allocator()
 	acc := 0
 	push_context {
 		context.@allocator = al

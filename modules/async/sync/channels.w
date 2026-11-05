@@ -62,8 +62,8 @@ pub fn new_channel.<$T>(n u32) &Channel {
 fn new_channel_st(n u32, st u32) &Channel {
 	wsem := if n > 0 { n } else { 1 }
 	rsem := if n > 0 { u32(0) } else { 1 }
-	rbuf := if n > 0 { &u8(mem.malloc(usize(n * st))) } else { &u8(nil) }
-	sbuf := if n > 0 { &u8(mem.calloc(usize(n * 2), usize(1))) } else { &u8(nil) }
+	rbuf :: if n > 0 { &u8(mem.malloc(usize(n * st))) } else { &u8(nil) }
+	sbuf :: if n > 0 { &u8(mem.calloc(usize(n * 2), usize(1))) } else { &u8(nil) }
 	ch := &Channel{
 		objsize:          st
 		cap:              n
@@ -141,8 +141,8 @@ fn (ch &Channel) try_push_priv(src &void, no_block bool) ChanState {
 	if atomic_load_u16(&ch.closed_) != 0 {
 		return .closed
 	}
-	spinloops_sem_ := if no_block { u32(1) } else { spinloops }
-	spinloops_ := if no_block { u32(1) } else { spinloops_sem }
+	spinloops_sem_ :: if no_block { u32(1) } else { spinloops }
+	spinloops_ :: if no_block { u32(1) } else { spinloops_sem }
 	have_swapped := false
 	for {
 		got_sem := false
@@ -306,8 +306,8 @@ pub fn (ch &Channel) try_pop(dest &void) ChanState {
 }
 
 fn (ch &Channel) try_pop_priv(dest &void, no_block bool) ChanState {
-	spinloops_sem_ := if no_block { u32(1) } else { spinloops }
-	spinloops_ := if no_block { u32(1) } else { spinloops_sem }
+	spinloops_sem_ :: if no_block { u32(1) } else { spinloops }
+	spinloops_ :: if no_block { u32(1) } else { spinloops_sem }
 	have_swapped := false
 	write_in_progress := false
 	for {
@@ -396,7 +396,7 @@ fn (ch &Channel) try_pop_priv(dest &void, no_block bool) ChanState {
 		// try to advertise `dest` as writable
 		atomic_store_ptr(&ch.write_adr, dest)
 		if ch.cap == 0 {
-			rdadr := atomic_load_ptr(&ch.read_adr)
+			rdadr :: atomic_load_ptr(&ch.read_adr)
 			if rdadr != nil {
 				dest2 := dest
 				if atomic_compare_exchange_strong_ptr(&ch.write_adr, &dest2, isize(0)) {
@@ -490,14 +490,14 @@ pub fn channel_select(channels []&Channel, dir []Direction, objrefs []&void, tim
 	}
 	event_idx := -1 // negative index means `timed out`
 	outer: for {
-		rnd := rand.intn(channels.len) or { 0 }
+		rnd :: rand.intn(channels.len) or { 0 }
 		num_closed := 0
 		for j, _ in channels {
 			i := j + rnd
 			if i >= channels.len {
 				i -= channels.len
 			}
-			stat := if dir[i] == .push {
+			stat :: if dir[i] == .push {
 				channels[i].try_push_priv(objrefs[i], true)
 			} else {
 				channels[i].try_pop_priv(objrefs[i], true)

@@ -18,7 +18,7 @@ fn may_fail(fail bool) !int {
 }
 
 fn handled() string {
-	v := may_fail(true) or { return err.msg() }
+	v :: may_fail(true) or { return err.msg() }
 	return '${v}'
 }
 

@@ -376,9 +376,9 @@ pub fn new_types(a mem.Allocator) &Types {
 // `s` must be allocated via `base_allocator`, a pooled duplicate is freed.
 // Interned idents live until `Types.free`, so callers never free them.
 pub fn (ts &Types) intern(s string) string {
-	pos := ts.intern_pos[s]
+	pos :: ts.intern_pos[s]
 	if pos > 0 {
-		t := ts.interned[pos - 1]
+		t :: ts.interned[pos - 1]
 		if s.str != t.str {
 			ts.base_allocator.free(s.str)
 		}
@@ -393,7 +393,7 @@ pub fn (ts &Types) intern_copy(s string) string {
 	if s.len == 0 {
 		return s
 	}
-	pos := ts.intern_pos[s]
+	pos :: ts.intern_pos[s]
 	if pos > 0 {
 		return ts.interned[pos - 1]
 	}
@@ -521,11 +521,11 @@ pub fn (ts &Types) kind_of(id TypeId) TypeKind {
 
 // add_primitive registers a primitive type and returns its TypeId.
 pub fn (ts &Types) add_primitive(p Prim) TypeId {
-	slot := int(p) * 4
+	slot :: int(p) * 4
 	if ts.prim_tids[slot] != 0 {
 		return ts.prim_tids[slot]
 	}
-	id := ts.add(TypeRec{kind: .primitive, data: TypeData{prim: PrimData{prim: p}}})
+	id :: ts.add(TypeRec{kind: .primitive, data: TypeData{prim: PrimData{prim: p}}})
 	ts.prim_tids[slot] = id
 	return id
 }
@@ -640,7 +640,7 @@ pub fn (ts &Types) with_refs(id TypeId, n int) TypeId {
 	if ts.rec_ref(id).refs == n {
 		return id
 	}
-	rec := ts.get(id)
+	rec :: ts.get(id)
 	patched := TypeRec{
 		kind: rec.kind
 		refs: n
@@ -652,25 +652,25 @@ pub fn (ts &Types) with_refs(id TypeId, n int) TypeId {
 			if ts.prim_tids[slot] != 0 {
 				return ts.prim_tids[slot]
 			}
-			pid := ts.add(patched)
+			pid :: ts.add(patched)
 			ts.prim_tids[slot] = pid
 			return pid
 		}
 		if rec.kind == .void_type || rec.kind == .nil_type || rec.kind == .string_type || rec.kind == .rune_type {
-			slot := int(rec.kind) * 4 + n
+			slot :: int(rec.kind) * 4 + n
 			if ts.small_tids[slot] != 0 {
 				return ts.small_tids[slot]
 			}
-			sid := ts.add(patched)
+			sid :: ts.add(patched)
 			ts.small_tids[slot] = sid
 			return sid
 		}
-		key := id * 4 + n
-		known := ts.ref_tids[key] // `0` if absent, type ids start at `1`
+		key :: id * 4 + n
+		known :: ts.ref_tids[key] // `0` if absent, type ids start at `1`
 		if known > 0 {
 			return known
 		}
-		rid := ts.add(patched)
+		rid :: ts.add(patched)
 		ts.ref_tids[key] = rid
 		return rid
 	}
@@ -679,7 +679,7 @@ pub fn (ts &Types) with_refs(id TypeId, n int) TypeId {
 
 // unref returns `id` with reference depth decremented by one (saturating at `0`).
 pub fn (ts &Types) unref(id TypeId) TypeId {
-	r := ts.refs(id)
+	r :: ts.refs(id)
 	if r == 0 {
 		return id
 	}
@@ -706,7 +706,7 @@ pub fn (ts &Types) ref_to(id TypeId) ?TypeId {
 // is_unresolved returns `true` if `id` is an unresolved type.
 @[inline]
 pub fn (ts &Types) is_unresolved(id TypeId) bool {
-	kind := ts.rec_ref(id).kind
+	kind :: ts.rec_ref(id).kind
 	return kind == .err || kind == .tref || kind == .deferred
 }
 
@@ -727,7 +727,7 @@ pub fn (ts &Types) is_untyped(id TypeId) bool {
 // default_type returns the typed form of a maybe-untyped `id`
 // (`untyped int` becomes `int`, `untyped float` becomes `f64`, ...).
 pub fn (ts &Types) default_type(id TypeId) TypeId {
-	rec := ts.get(id)
+	rec :: ts.get(id)
 	// `[]untyped int` -> `[]int`
 	// `#[int][]untyped int` -> `#[int][]int`
 	// etc.
@@ -766,7 +766,7 @@ pub fn (ts &Types) default_type(id TypeId) TypeId {
 
 // unwrap_alias returns the (recursively resolved) target of an alias, or `id`.
 pub fn (ts &Types) unwrap_alias(id TypeId) TypeId {
-	rec := ts.rec_ref(id)
+	rec :: ts.rec_ref(id)
 	if rec.kind == .alias_type {
 		// `ts.add` of the recursion can move `rec`
 		alias_refs := rec.refs
@@ -782,7 +782,7 @@ pub fn (ts &Types) unwrap_alias(id TypeId) TypeId {
 
 // unwrap_option_result returns the inner value type of an option/result, or `id`.
 pub fn (ts &Types) unwrap_option_result(id TypeId) TypeId {
-	rec := ts.get(id)
+	rec :: ts.get(id)
 	if rec.kind == .option || rec.kind == .result {
 		return rec.data.wrap.value_type
 	}
@@ -863,7 +863,7 @@ pub fn (ts &Types) native_scalar_prim(id TypeId) ?Prim {
 
 // has_field returns `true` if struct/union/enum `id` has a field named `ident`.
 pub fn (ts &Types) has_field(id TypeId, ident string) bool {
-	rec := ts.get(id)
+	rec :: ts.get(id)
 	if rec.kind == .struct_type || rec.kind == .union_type {
 		for _, f in rec.data.st.fields {
 			if f.ident == ident {
@@ -884,7 +884,7 @@ pub fn (ts &Types) has_field(id TypeId, ident string) bool {
 
 // field_type returns the TypeId of struct/union field `ident`, or an err type.
 pub fn (ts &Types) field_type(id TypeId, ident string) TypeId {
-	rec := ts.get(id)
+	rec :: ts.get(id)
 	for _, f in rec.data.st.fields {
 		if f.ident == ident {
 			return f.tid
@@ -895,7 +895,7 @@ pub fn (ts &Types) field_type(id TypeId, ident string) TypeId {
 
 // enum_field_value returns the value of enum field `ident` (see `has_field` first).
 pub fn (ts &Types) enum_field_value(id TypeId, ident string) i64 {
-	rec := ts.get(id)
+	rec :: ts.get(id)
 	for _, f in rec.data.en.enum_fields {
 		if f.ident == ident {
 			return f.value
@@ -906,7 +906,7 @@ pub fn (ts &Types) enum_field_value(id TypeId, ident string) i64 {
 
 // accepts_untyped returns `true` if `expected` can hold an untyped operand of kind `up`.
 pub fn (ts &Types) accepts_untyped(expected TypeId, up Prim) bool {
-	rec := ts.get(ts.unwrap_alias(expected))
+	rec :: ts.get(ts.unwrap_alias(expected))
 	if rec.kind == .primitive {
 		ep := rec.data.prim.prim
 		if up == .untyped_int {
@@ -941,7 +941,7 @@ pub fn (ts &Types) can_be_assigned_to(actual TypeId, expected TypeId) bool {
 	if act_rec.kind == .primitive && act_rec.data.prim.prim.is_untyped() {
 		return ts.accepts_untyped(exp, act_rec.data.prim.prim)
 	}
-	exp_rec := ts.get(exp)
+	exp_rec :: ts.get(exp)
 	// `nil` is assignable to any reference-typed slot and any function type
 	if act_rec.kind == .nil_type && (exp_rec.kind == .fn_type || exp_rec.refs > 0) {
 		return true
@@ -949,8 +949,8 @@ pub fn (ts &Types) can_be_assigned_to(actual TypeId, expected TypeId) bool {
 	if exp_rec.kind == .fn_type && act_rec.kind == .fn_type {
 		return ts.fn_types_compatible(exp, act)
 	}
-	ei := ts.ident(exp)
-	ai := ts.ident(act)
+	ei :: ts.ident(exp)
+	ai :: ts.ident(act)
 	return ei == ai
 }
 
@@ -963,7 +963,7 @@ fn (ts &Types) is_rune_type(id TypeId) bool {
 
 // fn_types_compatible compares two fn_type signatures.
 pub fn (ts &Types) fn_types_compatible(aid TypeId, bid TypeId) bool {
-	ar := ts.get(aid)
+	ar :: ts.get(aid)
 	br := ts.get(bid)
 	if ar.data.fnt.params.len != br.data.fnt.params.len {
 		return false
@@ -984,7 +984,7 @@ pub fn (ts &Types) fn_types_compatible(aid TypeId, bid TypeId) bool {
 
 // ident returns the W source identifier of `id` including `&` prefixes.
 pub fn (ts &Types) ident(id TypeId) string {
-	rec := ts.get(id)
+	rec :: ts.get(id)
 	bare := ts.bare_ident(id)
 	if rec.refs == 0 {
 		return bare
@@ -1069,7 +1069,7 @@ pub fn (ts &Types) bare_ident(id TypeId) string {
 
 // fn_type_ident builds `fn (a int, b string) rt` for a fn_type record.
 pub fn (ts &Types) fn_type_ident(id TypeId) string {
-	rec := ts.get(id)
+	rec :: ts.get(id)
 	bld := strings.new_builder(32, ts.base_allocator)
 	bld.write_string('fn (')
 	for i, p in rec.data.fnt.params {
@@ -1102,7 +1102,7 @@ fn (ts &Types) fqi_of(scope_id string, ident string) string {
 // fqi returns the full scope ident of `id` (`<declaring scope>.<ident>`), otherwise `none`.
 // NOTE: `TRef`/`Deferred` is *not* resolved.
 pub fn (ts &Types) fqi(id TypeId) ?string {
-	rec := ts.get(id)
+	rec :: ts.get(id)
 	match rec.kind {
 		.struct_type, .union_type {
 			return ts.fqi_of(rec.data.st.scope_id, rec.data.st.ident)
@@ -1123,17 +1123,17 @@ pub fn (ts &Types) fqi(id TypeId) ?string {
 			return ts.intern('?${inner}'@(ts.base_allocator))
 		}
 		.result {
-			inner := ts.fqi(rec.data.wrap.value_type)!
+			inner :: ts.fqi(rec.data.wrap.value_type)!
 			return ts.intern('!${inner}'@(ts.base_allocator))
 		}
 		.map_type {
-			key_fqi := ts.fqi(rec.data.mp.key_type) or { '' }
+			key_fqi :: ts.fqi(rec.data.mp.key_type) or { '' }
 			value_fqi := ts.fqi(rec.data.mp.value_type) or { '' }
 			if key_fqi == '' && value_fqi == '' {
 				return none
 			}
-			key := if key_fqi != '' { key_fqi } else { ts.ident(rec.data.mp.key_type) }
-			value := if value_fqi != '' { value_fqi } else { ts.ident(rec.data.mp.value_type) }
+			key :: if key_fqi != '' { key_fqi } else { ts.ident(rec.data.mp.key_type) }
+			value :: if value_fqi != '' { value_fqi } else { ts.ident(rec.data.mp.value_type) }
 			return ts.intern('#[${key}]${value}'@(ts.base_allocator))
 		}
 		else {
@@ -1167,7 +1167,7 @@ pub fn (ts &Types) is_nil(id TypeId) bool {
 // method_receiver_ident returns the ident the methods of `id` are declared under: a `&` primitive
 // or void receiver keeps its `&` depth (`&u8`).
 pub fn (ts &Types) method_receiver_ident(id TypeId) string {
-	rec := ts.get(id)
+	rec :: ts.get(id)
 	if rec.refs > 0 && (rec.kind == .primitive || rec.kind == .void_type) {
 		return ts.ident(id)
 	}

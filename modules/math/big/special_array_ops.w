@@ -267,7 +267,7 @@ fn toom3_multiply_digit_array(operand_a []u64, operand_b []u64, storage []u64) {
 	// shift amount
 	s := u32(k) * digit_bits
 
-	result := (((pinf.left_shift(s).plus(t2)).left_shift(s).plus(t1)).left_shift(s).plus(tm1)).left_shift(s).plus(p0)
+	result :: (((pinf.left_shift(s).plus(t2)).left_shift(s).plus(t1)).left_shift(s).plus(tm1)).left_shift(s).plus(p0)
 
 	storage.clear()
 	for d in result.digits {
@@ -313,8 +313,8 @@ fn right_shift_digits_in_place(a []u64, amount int) {
 fn add_in_place(a []u64, b []u64) {
 	len_a := a.len
 	len_b := b.len
-	max := imax(len_a, len_b)
-	min := imin(len_a, len_b)
+	max :: imax(len_a, len_b)
+	min :: imin(len_a, len_b)
 	carry := u64(0)
 	for index in 0..min {
 		partial := carry + a[index] + b[index]
@@ -344,8 +344,8 @@ fn add_in_place(a []u64, b []u64) {
 fn subtract_in_place(a []u64, b []u64) {
 	len_a := a.len
 	len_b := b.len
-	max := imax(len_a, len_b)
-	min := imin(len_a, len_b)
+	max :: imax(len_a, len_b)
+	min :: imin(len_a, len_b)
 
 	borrow := false
 	for index in 0..min {
@@ -361,7 +361,7 @@ fn subtract_in_place(a []u64, b []u64) {
 	if len_a >= len_b {
 		for index in min..max {
 			a_digit := a[index]
-			b_digit := if borrow { u64(1) } else { u64(0) }
+			b_digit :: if borrow { u64(1) } else { u64(0) }
 			borrow = a_digit < b_digit
 			if borrow {
 				a_digit = a_digit | (u64(1) << digit_bits)

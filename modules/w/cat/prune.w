@@ -56,11 +56,11 @@ fn (c &Cat) prune_unused_decls() {
 
 // decl_key returns key of top level declaration `sid`, or `''` if it is not a fn or a global.
 fn (c &Cat) decl_key(a &ast.Ast, sid ast.StmtId) string {
-	st := a.stmt(sid)
+	st :: a.stmt(sid)
 	if st.kind != .decl {
 		return ''
 	}
-	decl := st.data.decl
+	decl :: st.data.decl
 	if decl.value != ast.c_nothing && a.expr_kind(decl.value) == .fn_expr {
 		return ast.fn_scope_id(c.ts, a.fn_data(a.expr(decl.value)))
 	}
@@ -81,7 +81,7 @@ fn (c &Cat) prune_unit(unit &Unit, live #[string]bool) {
 			continue
 		}
 		if st.kind == .decl && st.data.decl.value != ast.c_nothing && a.expr_kind(st.data.decl.value) == .comptime_expr {
-			comptime_ident := a.expr(st.data.decl.value).data.ct.ct_ident
+			comptime_ident :: a.expr(st.data.decl.value).data.ct.ct_ident
 			if comptime_ident == .system_library || comptime_ident == .library {
 				a.delete_stmt(sid)
 				continue
@@ -97,9 +97,9 @@ fn (c &Cat) prune_unit(unit &Unit, live #[string]bool) {
 			out << sid
 			continue
 		}
-		decl := a.stmt(sid).data.decl
+		decl :: a.stmt(sid).data.decl
 		if decl.value != ast.c_nothing && a.expr_kind(decl.value) == .fn_expr {
-			decl_fn := a.fn_data(a.expr(decl.value))
+			decl_fn :: a.fn_data(a.expr(decl.value))
 			if decl_fn.is_method {
 				// method lookups must not find it either
 				c.facts.remove_unused_method(key, decl_fn.value)
@@ -131,7 +131,7 @@ fn (c &Cat) prune_unit(unit &Unit, live #[string]bool) {
 
 @[inline]
 fn (c &Cat) is_fn_decl(a &ast.Ast, sid ast.StmtId) bool {
-	decl := a.stmt(sid).data.decl
+	decl :: a.stmt(sid).data.decl
 	return decl.value != ast.c_nothing && a.expr_kind(decl.value) == .fn_expr
 }
 
@@ -147,7 +147,7 @@ fn (c &Cat) prepare_entry() {
 	pos := if a.body.len > 0 { a.stmt(a.body[int(a.body.len) - 1]).pos } else { w.Pos{} }
 	c.entry_pre = []ast.StmtId{@allocator: a.allocator}
 	c.entry_post = []ast.StmtId{@allocator: a.allocator}
-	has_main := w.c_main_fn_ident in unit.syms && unit.syms[w.c_main_fn_ident].kind == .function
+	has_main :: w.c_main_fn_ident in unit.syms && unit.syms[w.c_main_fn_ident].kind == .function
 	c.facts.code.has_fn_main = has_main
 	if c.type_of_builtin(w.c_builtin_context_ident) > 0 {
 		c.mark_context_used()
@@ -168,7 +168,7 @@ fn (c &Cat) prepare_entry() {
 		c.entry_post << c.make_expr_stmt(call, call_pos)
 	}
 	if has_main && w.c_mem_module in c.unit_index_by_key {
-		mem_unit := c.units[c.unit_index_by_key[w.c_mem_module]]
+		mem_unit :: c.units[c.unit_index_by_key[w.c_mem_module]]
 		if '__free_lazy_arena' in mem_unit.syms {
 			sym := mem_unit.syms['__free_lazy_arena']
 			c.use_decl(sym)
@@ -208,7 +208,7 @@ fn (c &Cat) finish_program() {
 	out := []ast.StmtId{cap: int(a.body.len + c.entry_pre.len + c.entry_post.len) + 2, @allocator: a.allocator}
 	for i := 0; i < c.builtin_stmt_count && i < int(a.body.len); i++ {
 		sid := a.body[i]
-		kind := a.stmt_kind(sid)
+		kind :: a.stmt_kind(sid)
 		if c.builtin_types != nil && (kind == .struct_decl || kind == .enum_decl || kind == .alias_decl) {
 			c.builtin_types.body << c.builtin_types.copy_stmt_from(a, sid)
 			continue
@@ -379,7 +379,7 @@ fn (c &Cat) emit_dep_first(a &ast.Ast, stmts []ast.StmtId, i int, keys #[string]
 // and after it. Globals of an unscoped block, like statements after a top level `defer`, get them inside the block.
 fn (c &Cat) emit_with_inits(unit &Unit, sid ast.StmtId, out []ast.StmtId) {
 	a := unit.code_ast
-	st := a.stmt(sid)
+	st :: a.stmt(sid)
 	if st.kind == .block && !st.data.block.is_scoped {
 		body := []ast.StmtId{cap: int(st.data.block.body.len), @allocator: a.allocator}
 		for _, child_sid in st.data.block.body {

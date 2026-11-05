@@ -51,7 +51,7 @@ pub fn lib_handle() &void {
 		[4]string{'libffi${dl.c_dl_ext}', 'libffi${dl.c_dl_ext}.8', 'libffi${dl.c_dl_ext}.7', 'libffi${dl.c_dl_ext}.6'}
 	}
 	for _, name in names {
-		h := dl.open(name, dl.c_rtld_lazy)
+		h :: dl.open(name, dl.c_rtld_lazy)
 		if h != nil {
 			__ffi_handle = h
 			return h

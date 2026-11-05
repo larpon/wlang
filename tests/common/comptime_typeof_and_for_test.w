@@ -10,27 +10,27 @@ enum Color {
 }
 
 fn test_comptime_typeof_and_for() {
-	ti := $typeof(int)
+	ti :: $typeof(int)
 	assert ti.name == 'int'
 	assert ti.size == 4
 	assert ti.is_signed
 	assert ti.kind == .primitive
 
-	tu := $typeof(u8)
+	tu :: $typeof(u8)
 	assert tu.size == 1
 	assert !tu.is_signed
 
-	ts := $typeof(string)
+	ts :: $typeof(string)
 	assert ts.name == 'string'
 	assert ts.kind == .string
 	assert ts.size == 2 * $sizeof(&void) // `str &u8` + `len u32` padded to the pointer alignment
 
-	tp := $typeof(Point)
+	tp :: $typeof(Point)
 	assert tp.name == 'Point'
 	assert tp.kind == .struct
 	assert tp.size == 16
 
-	tc := $typeof(Color)
+	tc :: $typeof(Color)
 	assert tc.kind == .enum
 	assert tc.size == 4
 

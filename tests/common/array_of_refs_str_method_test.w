@@ -31,7 +31,7 @@ fn test_array_of_refs_str_method() {
 	assert enum_refs.str().len > 6
 
 	p := &Pt{x: 5}
-	q := &Pt{x: 6}
+	q :: &Pt{x: 6}
 	println('${[2]&Pt{p, q}}'@temp)
 
 	u := &Un{i: 3}

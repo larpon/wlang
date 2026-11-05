@@ -43,8 +43,8 @@ u64_iter_count :: calculate_iterations_for(64)
 
 @[inline]
 fn calculate_iterations_for(bits_ int) int {
-	base := bits_ / rand_bitsize
-	extra := if bits_ % rand_bitsize == 0 { 0 } else { 1 }
+	base :: bits_ / rand_bitsize
+	extra :: if bits_ % rand_bitsize == 0 { 0 } else { 1 }
 	return base + extra
 }
 
@@ -86,7 +86,7 @@ pub fn (r &SysRNG) u8() u8 {
 	}
 	r.buffer = u64(r.default_rand())
 	r.bytes_left = rand_bytesize - 1
-	value := u8(r.buffer)
+	value :: u8(r.buffer)
 	r.buffer >>= 8
 	return value
 }
@@ -96,7 +96,7 @@ pub fn (r &SysRNG) u8() u8 {
 pub fn (r &SysRNG) u16() u16 {
 	if r.bytes_left >= 2 {
 		r.bytes_left -= 2
-		value := u16(r.buffer)
+		value :: u16(r.buffer)
 		r.buffer >>= 16
 		return value
 	}

@@ -38,8 +38,8 @@ pub fn (p Prim) is_float_kind() bool {
 // over primitive operands `lp`/`rp`. Mirrors `types.combine_arithmetic_types`; the caller
 // handles non-primitive operands.
 pub fn combine_arithmetic_types(lp Prim, rp Prim) Prim {
-	l_float := lp.is_float_kind()
-	r_float := rp.is_float_kind()
+	l_float :: lp.is_float_kind()
+	r_float :: rp.is_float_kind()
 	l_int := lp.is_integer() || lp == .untyped_int || lp == .untyped_rune
 	r_int := rp.is_integer() || rp == .untyped_int || rp == .untyped_rune
 	if l_float && r_int {
@@ -82,10 +82,10 @@ pub fn promote_num(left Prim, right Prim) ?Prim {
 	}
 	// sort to save time
 	if hi_rank < lo_rank {
-		tmp := hi
+		tmp :: hi
 		hi = lo
 		lo = tmp
-		tmp_rank := hi_rank
+		tmp_rank :: hi_rank
 		hi_rank = lo_rank
 		lo_rank = tmp_rank
 	}
@@ -137,8 +137,8 @@ pub fn (ts &Types) can_be_promoted_to(actual TypeId, expected TypeId) bool {
 	if ts.is_ref(exp) || ts.is_ref(act) {
 		return false
 	}
-	exp_rec := ts.get(exp)
-	act_rec := ts.get(act)
+	exp_rec :: ts.get(exp)
+	act_rec :: ts.get(act)
 	if exp_rec.kind != .primitive || act_rec.kind != .primitive {
 		return false
 	}
@@ -148,7 +148,7 @@ pub fn (ts &Types) can_be_promoted_to(actual TypeId, expected TypeId) bool {
 	if (exp_kind == .int || exp_kind == .i32) && (act_kind == .int || act_kind == .i32) {
 		return true
 	}
-	promoted := promote_num(exp_kind, act_kind) or { return false }
+	promoted :: promote_num(exp_kind, act_kind) or { return false }
 	return promoted == exp_kind
 }
 
@@ -157,8 +157,8 @@ pub fn (ts &Types) can_be_promoted_to(actual TypeId, expected TypeId) bool {
 pub fn (ts &Types) combine_arithmetic_type(lt TypeId, rt TypeId) TypeId {
 	lrec := ts.get(lt)
 	rrec := ts.get(rt)
-	l_float := lrec.kind == .primitive && lrec.data.prim.prim.is_float_kind()
-	r_float := rrec.kind == .primitive && rrec.data.prim.prim.is_float_kind()
+	l_float :: lrec.kind == .primitive && lrec.data.prim.prim.is_float_kind()
+	r_float :: rrec.kind == .primitive && rrec.data.prim.prim.is_float_kind()
 	l_int := lrec.kind == .primitive && lrec.data.prim.prim.is_integer_kind()
 	r_int := rrec.kind == .primitive && rrec.data.prim.prim.is_integer_kind()
 	if l_float && r_int {

@@ -31,14 +31,14 @@ fn test_poly_field_in_dynamic_array() {
 	assert hs[0].b.v == 1
 	assert hs[0].p.k == 'a'
 
-	fa := [2]PolyTypeFields{}
+	fa :: [2]PolyTypeFields{}
 	assert fa[0].b.v == 0
 	assert fa[0].u.i == 0
 	assert fa[1].e == .on
 
-	hs2 := [PolyTypeFields{b: Box.<int>{v: 7}}]
+	hs2 :: [PolyTypeFields{b: Box.<int>{v: 7}}]
 	assert hs2[0].b.v == 7
 
-	nested := []Box.<Box.<int>>{}
+	nested :: []Box.<Box.<int>>{}
 	assert nested.len == 0
 }

@@ -8,10 +8,10 @@ fn run() int {
 		x := i
 		y := x + 1
 		z := y * 2
-		px := &x
-		py := &y
-		pz := &z
-		r := rand()
+		px :: &x
+		py :: &y
+		pz :: &z
+		r :: rand()
 		total = total + (r & 1) + i - i
 		_ := px
 		_ := py
@@ -21,7 +21,7 @@ fn run() int {
 }
 
 fn test_ffi_libc_loop_200k() {
-	t := run()
+	t :: run()
 	assert t >= 0
 	assert t <= 200000
 }

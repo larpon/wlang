@@ -36,7 +36,7 @@ pub fn (p &Parser) fn_type() !types.TypeId {
 			p.match(.ident)
 		}
 
-		tid := p.type()
+		tid :: p.type()
 		parameters << types.ParamRec{
 			ident: param_ident
 			tid:   tid
@@ -47,7 +47,7 @@ pub fn (p &Parser) fn_type() !types.TypeId {
 		break
 	}
 
-	rpar_line := p.cur().pos.line
+	rpar_line :: p.cur().pos.line
 	p.expect(.rpar) or {
 		return error('(${@code.file}:${@code.line}) could not parse end of function type expression ${err.msg()}'@error)
 	}
@@ -68,7 +68,7 @@ pub fn (p &Parser) fn_type() !types.TypeId {
 		})
 	} else if p.cur_kind() == .question {
 		p.next()
-		inner := if p.cur_kind() in c_value_type_start_kinds || p.at_poly_param() {
+		inner :: if p.cur_kind() in c_value_type_start_kinds || p.at_poly_param() {
 			p.type()
 		} else {
 			p.types_reg.tid_void()
@@ -88,10 +88,10 @@ pub fn (p &Parser) fn_type() !types.TypeId {
 fn (p &Parser) thread_type() types.TypeId {
 	p.facts.code.has_spawn = true
 	p.dotted_idents[w.c_async_module] = true // `thread` implicitly `$import` `async` module
-	thread_tok := p.cur()
+	thread_tok :: p.cur()
 	p.next() // consume `thread`
-	next := p.cur()
-	has_value_type := next.pos.line == thread_tok.pos.line && (next.kind in c_value_type_start_kinds || p.at_poly_param())
+	next :: p.cur()
+	has_value_type :: next.pos.line == thread_tok.pos.line && (next.kind in c_value_type_start_kinds || p.at_poly_param())
 	if has_value_type {
 		poly_args := []types.TypeId{cap: 1, @allocator: p.types_reg.allocator}
 		poly_args << p.type()
@@ -135,7 +135,7 @@ pub fn (p &Parser) parse_poly_arg_list(al mem.Allocator) []types.TypeId {
 	for !p.done() {
 		cur := p.cur()
 		// compile time value arg (`List.<4, int>`, `List.<size, int>`)
-		is_value := cur.kind == .number || cur.kind in [3]token.Kind{.lpar, .dash, .bit_not} || (cur.kind == .ident && !w.is_type_ident(cur.lexeme) && types.prim_from_ident(cur.lexeme) == .unknown && !p.is_import(cur.lexeme))
+		is_value :: cur.kind == .number || cur.kind in [3]token.Kind{.lpar, .dash, .bit_not} || (cur.kind == .ident && !w.is_type_ident(cur.lexeme) && types.prim_from_ident(cur.lexeme) == .unknown && !p.is_import(cur.lexeme))
 		if cur.kind == .number {
 			p.next()
 			args << p.types_reg.add(types.TypeRec{
@@ -143,7 +143,7 @@ pub fn (p &Parser) parse_poly_arg_list(al mem.Allocator) []types.TypeId {
 				data: types.TypeData{poly: types.PolyValueData{value: cur.lexeme.int()}}
 			})
 		} else if is_value {
-			e := p.expr(.lowest)
+			e :: p.expr(.lowest)
 			args << p.types_reg.add(types.TypeRec{
 				kind: .poly_value
 				data: types.TypeData{poly: types.PolyValueData{expr: e}}
@@ -162,7 +162,7 @@ pub fn (p &Parser) parse_poly_arg_list(al mem.Allocator) []types.TypeId {
 
 // expect_poly_arg_gt eats the closing `>` in a `.<...>` polymorphic type argument list
 fn (p &Parser) expect_poly_arg_gt() {
-	cur := p.cur()
+	cur :: p.cur()
 	match cur.kind {
 		.gt {
 			p.next()
@@ -236,7 +236,7 @@ pub fn (p &Parser) type() types.TypeId {
 	} else if p.at_poly_param() {
 		// `$T` polymorphic type parameter (always a single uppercase ascii letter)
 		p.next() // consume `$`
-		tp_tok := p.cur()
+		tp_tok :: p.cur()
 		p.next() // consume ident
 		return p.types_reg.add_poly_param(tp_tok.lexeme)
 	} else if p.cur_kind() == .key_chan {
@@ -275,9 +275,9 @@ pub fn (p &Parser) type() types.TypeId {
 			mod_alias := type_ident.lexeme
 			p.dotted_idents[mod_alias] = true
 			p.match(.dot)
-			module_id := p.cur()
+			module_id :: p.cur()
 			p.match(.ident)
-			ident := if p.mode == .fmt {
+			ident :: if p.mode == .fmt {
 				p.facts.intern('${mod_alias}.${module_id.lexeme}'@(p.facts.allocator))
 			} else {
 				module_id.lexeme

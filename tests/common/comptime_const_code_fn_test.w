@@ -21,7 +21,7 @@ fn test_code_fn_in_method() {
 }
 
 fn test_code_fn_in_fn_literal() {
-	f := fn() string {
+	f :: fn() string {
 		return @code.fn
 	}
 	assert f() == 'f'

@@ -20,7 +20,7 @@ fn ret_pop(a []int) int {
 }
 
 fn ret_pop_local(a []int) int {
-	x := a.pop()
+	x :: a.pop()
 	return x
 }
 
@@ -31,7 +31,7 @@ fn ret_pop_item(a []Item) Item {
 fn test_array_pop_as_value() {
 	a := []int{cap: 8}
 	a << 7
-	x := a.pop()
+	x :: a.pop()
 	assert x == 7
 
 	y := 0

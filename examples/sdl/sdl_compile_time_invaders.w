@@ -125,8 +125,8 @@ fn compile_time_invaders() int {
 	fire_was := false
 	prev_mx :f32= -1.0
 
-	keys := SDL_GetKeyboardState(nil)
-	start := SDL_GetTicks()
+	keys :: SDL_GetKeyboardState(nil)
+	start :: SDL_GetTicks()
 	now := start
 
 	for {
@@ -155,14 +155,14 @@ fn compile_time_invaders() int {
 
 		mx :f32: 0.0
 		my :f32: 0.0
-		btns := SDL_GetMouseState(&mx, &my)
+		btns :: SDL_GetMouseState(&mx, &my)
 		if prev_mx >= 0.0 && mx != prev_mx {
 			player_x = int(mx) - player_w / 2
 		}
 		prev_mx = mx
 
 		// Fire on space or click (edge-triggered)
-		fire := keys[key_space] > 0 || btns > 0
+		fire :: keys[key_space] > 0 || btns > 0
 		if fire && !fire_was && !bullet_on {
 			bullet_on = true
 			bullet_x = player_x + player_w / 2 - bullet_w / 2
@@ -185,10 +185,10 @@ fn compile_time_invaders() int {
 			j := 0
 			for j < enemy_count {
 				if alive[j] == 1 {
-					row := j / enemy_cols
-					col := j - row * enemy_cols
-					ex := start_x + col * gap_x + fleet_x
-					ey := start_y + row * gap_y + fleet_y
+					row :: j / enemy_cols
+					col :: j - row * enemy_cols
+					ex :: start_x + col * gap_x + fleet_x
+					ey :: start_y + row * gap_y + fleet_y
 					if bullet_x + bullet_w > ex && bullet_x < ex + enemy_w && bullet_y + bullet_h > ey && bullet_y < ey + enemy_h {
 						alive[j] = 0
 						bullet_on = false
@@ -207,19 +207,19 @@ fn compile_time_invaders() int {
 
 		// Move fleet horizontally, bounce and descend
 		fleet_x = fleet_x + fleet_dir
-		right_edge := start_x + (enemy_cols - 1) * gap_x + enemy_w + fleet_x
+		right_edge :: start_x + (enemy_cols - 1) * gap_x + enemy_w + fleet_x
 		if right_edge > win_width - 8 && fleet_dir > 0 {
 			fleet_dir = -1
 			fleet_y = fleet_y + 10
 		}
-		left_edge := start_x + fleet_x
+		left_edge :: start_x + fleet_x
 		if left_edge < 8 && fleet_dir < 0 {
 			fleet_dir = 1
 			fleet_y = fleet_y + 10
 		}
 
 		// Enemies reached player - invasion succeeds, player loses
-		bottom := start_y + (enemy_rows - 1) * gap_y + enemy_h + fleet_y
+		bottom :: start_y + (enemy_rows - 1) * gap_y + enemy_h + fleet_y
 		if bottom > player_y {
 			kills = 0
 			break
@@ -236,8 +236,8 @@ fn compile_time_invaders() int {
 		k := 0
 		for k < enemy_count {
 			if alive[k] == 1 {
-				kr := k / enemy_cols
-				kc := k - kr * enemy_cols
+				kr :: k / enemy_cols
+				kc :: k - kr * enemy_cols
 				kx := start_x + kc * gap_x + fleet_x
 				ky := start_y + kr * gap_y + fleet_y
 				if kr == 0 {
@@ -277,7 +277,7 @@ fn compile_time_invaders() int {
 		}
 
 		// Timer bar (shrinks as time runs out)
-		elapsed := now - start
+		elapsed :: now - start
 		trem_ms := game_ms - elapsed
 		tw := int(trem_ms) * win_width / int(game_ms)
 		SDL_SetRenderDrawColor(ren, 40, 40, 160, 255)
@@ -292,8 +292,8 @@ fn compile_time_invaders() int {
 	}
 
 	// --- Result splash (~1.5 seconds) ---
-	won := kills > 0
-	splash_start := SDL_GetTicks()
+	won :: kills > 0
+	splash_start :: SDL_GetTicks()
 	for SDL_GetTicks() - splash_start < splash_ms {
 		SDL_PumpEvents()
 		if won {

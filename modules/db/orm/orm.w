@@ -221,7 +221,7 @@ pub fn (q &Query.<$T>) query(a mem.Allocator) ![]T {
 // TODO: use ? here...
 pub fn (q &Query.<$T>) first(a mem.Allocator) !T {
 	q.lim = 1
-	found := q.query(a)!
+	found :: q.query(a)!
 	if found.len == 0 {
 		return error('db.orm: no `${q.table}` row matches the query'@error)
 	}

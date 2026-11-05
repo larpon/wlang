@@ -12,7 +12,7 @@ pub fn (mat #[string]&Table) get(key string, id int) ?int {
 	if !(key in mat) {
 		return none
 	}
-	t := mat[key]
+	t :: mat[key]
 	if !(id in t.vals) {
 		return none
 	}

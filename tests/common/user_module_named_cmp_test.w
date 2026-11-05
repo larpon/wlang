@@ -7,11 +7,11 @@ struct CmpPoint {
 
 fn test_user_module_named_cmp_and_struct_eq() {
 	assert usercmp.answer() == 42
-	a := CmpPoint{
+	a :: CmpPoint{
 		name: 'a'
 		x:    1
 	}
-	b := CmpPoint{
+	b :: CmpPoint{
 		name: 'a'
 		x:    1
 	}

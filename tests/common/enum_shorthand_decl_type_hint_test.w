@@ -14,7 +14,7 @@ fn pick(s string) Aa {
 }
 
 fn test_enum_shorthand_decl_type_hint() {
-	s := 'x'
+	s :: 'x'
 	a :Aa: .x
 	c :Aa: match s {
 		'x' { .x }

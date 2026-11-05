@@ -10,8 +10,8 @@ c_string_at_markers :: '`@(<allocator>)`, `@temp`, `@error` and `@comptime`'
 
 pub fn number_expr(prefix string, tok token.Token) ast.Expr {
 	lit := tok.lexeme
-	is_base := int(lit.len) > 1 && lit.at(0) == `0` && (lit.at(1) == `x` || lit.at(1) == `X` || lit.at(1) == `o` || lit.at(1) == `O` || lit.at(1) == `b` || lit.at(1) == `B`)
-	kind := if !is_base && (lit.contains_u8(`.`) || lit.contains_u8(`e`) || lit.contains_u8(`E`)) {
+	is_base :: int(lit.len) > 1 && lit.at(0) == `0` && (lit.at(1) == `x` || lit.at(1) == `X` || lit.at(1) == `o` || lit.at(1) == `O` || lit.at(1) == `b` || lit.at(1) == `B`)
+	kind :: if !is_base && (lit.contains_u8(`.`) || lit.contains_u8(`e`) || lit.contains_u8(`E`)) {
 		ast.BasicLitKind.float
 	} else {
 		.integer
@@ -107,7 +107,7 @@ pub fn (p &Parser) expr(bp token.Precedence) ast.ExprId {
 		p.state.is_inside_scope = false
 	}
 
-	prefix_fn := p.prefix_lu[int(tok.kind)]
+	prefix_fn :: p.prefix_lu[int(tok.kind)]
 	if prefix_fn == nil {
 		if p.state.is_inside_scope && p.match(.colon) {
 			return p.error_expr('(${@code.file}:${@code.line}) use `#{...}` or `#[Type]Type{}` to declare maps'@error,
@@ -137,7 +137,7 @@ pub fn (p &Parser) expr(bp token.Precedence) ast.ExprId {
 		if tok.kind.is_keyword() && p.peek_kind(1) == .colon {
 			return left
 		}
-		infix_fn := p.infix_lu[int(tok.kind)]
+		infix_fn :: p.infix_lu[int(tok.kind)]
 		if infix_fn == nil {
 			return left
 		}
@@ -156,7 +156,7 @@ pub fn grouping_expr(p &Parser) ast.ExprId {
 			pos: start_pos
 		)
 	}
-	expr := p.expr(.lowest)
+	expr :: p.expr(.lowest)
 	p.expect(.rpar) or {
 		return p.error_expr('(${@code.file}:${@code.line}) could not parse end in group expression: ${err.msg()}'@error,
 			pos: start_pos
@@ -193,7 +193,7 @@ pub fn spawn_expr(p &Parser) ast.ExprId {
 	}
 
 	call_id := p.expr(.postfix)
-	call := p.code_ast.expr(call_id)
+	call :: p.code_ast.expr(call_id)
 	if call.kind != .call {
 		return p.error_expr('(${@code.file}:${@code.line}) `spawn` expects a function or method call'@error,
 			pos:     start_pos
@@ -246,7 +246,7 @@ pub fn enum_value_expr(p &Parser) ast.ExprId {
 		)
 	}
 	p.next()
-	field_ident := p.peek(-1).lexeme
+	field_ident :: p.peek(-1).lexeme
 	p.facts.stats.desugar.enum_value_expr++
 	return p.code_ast.make_expr(ast.Expr{
 		kind: .enum_value
@@ -268,7 +268,7 @@ pub fn comptime_const_expr(p &Parser) ast.ExprId {
 			pos: start_pos
 		)
 	}
-	ns_tok := p.cur()
+	ns_tok :: p.cur()
 	p.expect(.ident) or {
 		return p.error_expr('expected namespace after `@` (e.g., `@os`, `@arch`, `@code`)',
 			pos: start_pos
@@ -295,7 +295,7 @@ pub fn comptime_const_expr(p &Parser) ast.ExprId {
 	}
 
 	if p.mode != .fmt && namespace == 'code' && ident_tok.lexeme == 'fn' {
-		fn_name := if p.state.fn_frames.len > 0 {
+		fn_name :: if p.state.fn_frames.len > 0 {
 			p.state.fn_frames[p.state.fn_frames.len - 1].name
 		} else {
 			w.c_main_fn_ident
@@ -334,11 +334,11 @@ pub fn (p &Parser) ident_expr() ast.ExprId {
 		)
 	}
 
-	tok := p.cur()
+	tok :: p.cur()
 
 	ident := tok.lexeme
 
-	next_kind := p.peek_kind(1)
+	next_kind :: p.peek_kind(1)
 
 	// c'...' C string literal
 	if next_kind == .string && ident == 'c' {
@@ -390,15 +390,15 @@ pub fn (p &Parser) ident_expr() ast.ExprId {
 
 // cast_expr parses `<Type>(<expr>)` (e.g. `i16(x)`, `&void(s)`).
 pub fn (p &Parser) cast_expr() ast.ExprId {
-	type_tok := p.cur()
+	type_tok :: p.cur()
 	start_pos := type_tok.pos
-	target_type := p.type()
+	target_type :: p.type()
 	p.expect(.lpar) or {
 		return p.error_expr('(${@code.file}:${@code.line}) expected "(" after type "${type_tok.lexeme}" in cast expression: ${err.msg()}'@error,
 			pos: p.cur().pos
 		)
 	}
-	inner := p.expr(.lowest)
+	inner :: p.expr(.lowest)
 	if !p.check(.rpar) {
 		return p.error_expr('(${@code.file}:${@code.line}) expected ")" as end of cast expression, got "${p.cur_kind()}"'@error,
 			pos: start_pos.extend(p.cur().pos)
@@ -419,7 +419,7 @@ pub fn (p &Parser) cast_expr() ast.ExprId {
 // cstring_expr parses the string token of a `c'...'` C string literal.
 pub fn (p &Parser) cstring_expr() ast.ExprId {
 	tok := p.cur()
-	delim := if int(tok.lexeme.len) > 0 {
+	delim :: if int(tok.lexeme.len) > 0 {
 		tok.lexeme.substr(0, 1, p.code_ast.allocator)
 	} else {
 		''
@@ -452,7 +452,7 @@ pub fn (p &Parser) string_expr() ast.ExprId {
 	if is_raw_string_lexeme(tok.lexeme) {
 		return p.raw_string_expr()
 	}
-	delim := if int(tok.lexeme.len) > 0 {
+	delim :: if int(tok.lexeme.len) > 0 {
 		tok.lexeme.substr(0, 1, p.code_ast.allocator)
 	} else {
 		''
@@ -468,7 +468,7 @@ pub fn (p &Parser) string_expr() ast.ExprId {
 		has_marker = true
 	}
 	// the parts are the tree's (`strs`, `fmts`, `raws`), the rest goes with it
-	parts := parse_string_interpolation(tok.lexeme, p.code_ast.allocator)
+	parts :: parse_string_interpolation(tok.lexeme, p.code_ast.allocator)
 	if parts.ok {
 		expr_ids := []ast.ExprId{cap: int(parts.exprs.len), @allocator: p.code_ast.allocator}
 		for i, src in parts.exprs {
@@ -570,7 +570,7 @@ fn (p &Parser) literal_raw(lexeme string) string {
 // NOTE: `@` must be adjacent (no space) and on the same source line as the string literal :/ FFS language design is hard...
 fn (p &Parser) at_string_marker(tok token.Token) bool {
 	at := p.peek(1)
-	tp := tok.pos
+	tp :: tok.pos
 	return at.kind == .at && at.pos.line == tp.line && at.pos.index == tp.index + int(tok.lexeme.len)
 }
 
@@ -578,7 +578,7 @@ fn (p &Parser) at_string_marker(tok token.Token) bool {
 // string_at_marker returns the allocator expression and a `bool` for which was written (`@temp`/`@error`/`@comptime`).
 fn (p &Parser) string_at_marker() StringAtMarkerRetRes {
 	p.next() // now on `@`
-	at := p.cur()
+	at :: p.cur()
 	nxt := p.peek(1)
 	if nxt.pos.line != at.pos.line || nxt.pos.index != at.pos.index + 1 {
 		p.record_error('(${@code.file}:${@code.line}) expected a marker directly after `@`, valid markers are ${c_string_at_markers}'@error,
@@ -589,7 +589,7 @@ fn (p &Parser) string_at_marker() StringAtMarkerRetRes {
 	if nxt.kind == .lpar {
 		p.next() // now on `(`
 		p.next() // now on the first allocator expression token
-		alloc_id := p.expr(.lowest)
+		alloc_id :: p.expr(.lowest)
 		if !p.check(.rpar) {
 			p.record_error('(${@code.file}:${@code.line}) expected ")" as end of `@(<allocator>)` string literal marker, got "${p.cur_kind()}"'@error,
 				pos: p.cur().pos
@@ -621,7 +621,7 @@ fn (p &Parser) string_at_marker() StringAtMarkerRetRes {
 // context_allocator_expr returns a `context.<field>` member expression.
 fn (p &Parser) context_allocator_expr(field string, pos w.Pos) ast.ExprId {
 	p.facts.code.has_context = true
-	ctx := p.code_ast.make_expr(ast.Expr{kind: .context_expr})
+	ctx :: p.code_ast.make_expr(ast.Expr{kind: .context_expr})
 	return p.code_ast.make_expr(ast.Expr{
 		kind: .member
 		pos:  pos
@@ -662,14 +662,14 @@ fn (p &Parser) parse_inter_source(source string, pos w.Pos, index int) ast.ExprI
 			len:   int(tp.lexeme.len)
 		}
 	}
-	tokens := sub_tokens
-	old_tokens := p.tokens
-	old_index := p.index
+	tokens :: sub_tokens
+	old_tokens :: p.tokens
+	old_index :: p.index
 	p.tokens = tokens
 	p.index = -1
 	p.next()
-	expr_id := p.expr(.lowest)
-	trailing := p.cur_kind()
+	expr_id :: p.expr(.lowest)
+	trailing :: p.cur_kind()
 	p.tokens = old_tokens
 	p.index = old_index
 	if trailing != .eof {
@@ -685,7 +685,7 @@ fn (p &Parser) parse_inter_source(source string, pos w.Pos, index int) ast.ExprI
 pub fn infix_expr(p &Parser, left ast.ExprId) ast.ExprId {
 	tok_operator := p.cur()
 	p.next()
-	right := p.expr(tok_operator.precedence())
+	right :: p.expr(tok_operator.precedence())
 	if tok_operator.kind == .key_in || tok_operator.kind == .not_in {
 		// the CAT rewrite stage desugars it (`cat/rewrite_in_array.w`)
 		p.facts.stats.desugar.in_expr++
@@ -716,7 +716,7 @@ pub fn match_prefix_expr(p &Parser) ast.ExprId {
 // prefix_expr parses code like `-<expr>` where `-` is the prefix.
 // An "prefix expression" is also known as NUD/Null Denotation/nud.
 pub fn prefix_expr(p &Parser) ast.ExprId {
-	tok_operator := p.cur()
+	tok_operator :: p.cur()
 	if tok_operator.kind == .not {
 		prev := p.prev()
 		// `$if` lexes `if` as an ident
@@ -739,7 +739,7 @@ pub fn prefix_expr(p &Parser) ast.ExprId {
 			}
 		}
 		type_tok := p.peek(i8(depth))
-		after := p.peek(i8(depth + 1))
+		after :: p.peek(i8(depth + 1))
 		if after.kind == .lpar && type_tok.kind == .ident
 			&& (w.is_primitive_type_ident(type_tok.lexeme) || w.is_type_ident(type_tok.lexeme)) {
 			result := p.cast_expr()
@@ -750,7 +750,7 @@ pub fn prefix_expr(p &Parser) ast.ExprId {
 		member_tok := p.peek(i8(depth + 2))
 		if after.kind == .dot && type_tok.kind == .ident && !w.is_type_ident(type_tok.lexeme) && member_tok.kind == .ident
 			&& w.is_type_ident(member_tok.lexeme) && p.peek(i8(depth + 3)).kind == .lpar {
-			result := p.cast_expr()
+			result :: p.cast_expr()
 			p.next() // eat `)`
 			return result
 		}
@@ -806,7 +806,7 @@ pub fn assignment_expr(p &Parser, left ast.ExprId) ast.ExprId {
 	} else if tok_operator.kind == .dash_dash {
 		// De-sugar `<left>--` to `<left> = <left> - 1`
 		p.next()
-		one := p.code_ast.make_expr(number_expr('', token.make(.number, '1', tok_operator.pos)))
+		one :: p.code_ast.make_expr(number_expr('', token.make(.number, '1', tok_operator.pos)))
 		infix := p.code_ast.make_expr(ast.Expr{
 			kind: .infix
 			pos:  tok_operator.pos
@@ -832,7 +832,7 @@ pub fn assignment_expr(p &Parser, left ast.ExprId) ast.ExprId {
 		})
 	}
 	p.next()
-	right := p.expr(tok_operator.precedence())
+	right :: p.expr(tok_operator.precedence())
 
 	// Map compound assignment operator to its binary operator for de-sugaring.
 	// `<left> X= <right>` -> `<left> = <left> X <right>`
@@ -873,7 +873,7 @@ pub fn assignment_expr(p &Parser, left ast.ExprId) ast.ExprId {
 	}
 
 	// De-sugar `<left> <op>= <right>` to `<left> = <left> <op> <right>`
-	infix := p.code_ast.make_expr(ast.Expr{
+	infix :: p.code_ast.make_expr(ast.Expr{
 		kind: .infix
 		pos:  tok_operator.pos
 		data: ast.ExprData{
@@ -899,7 +899,7 @@ pub fn assignment_expr(p &Parser, left ast.ExprId) ast.ExprId {
 }
 
 pub fn call_expr(p &Parser, left ast.ExprId) ast.ExprId {
-	tok := p.cur()
+	tok :: p.cur()
 	start_pos := tok.pos
 
 	// NOTE: no "p.expect(.lpar) or { ... }" here since the caller (primary_expr) does a p.next()...
@@ -922,7 +922,7 @@ pub fn call_expr(p &Parser, left ast.ExprId) ast.ExprId {
 }
 
 fn finish_call(p &Parser, start_pos w.Pos, callee ast.ExprId) ast.ExprId {
-	tok := p.cur()
+	tok :: p.cur()
 	call_args := []ast.ExprId{cap: 4, @allocator: p.code_ast.allocator}
 	kv_fields := []ast.KeyValue{@allocator: p.code_ast.allocator}
 	kv_mode := false
@@ -944,7 +944,7 @@ fn finish_call(p &Parser, start_pos w.Pos, callee ast.ExprId) ast.ExprId {
 					kv_start_pos = cur.pos
 					kv_mode = true
 				}
-				key_expr := p.code_ast.make_expr(ast.Expr{
+				key_expr :: p.code_ast.make_expr(ast.Expr{
 					kind: .ident
 					pos:  cur.pos
 					data: ast.ExprData{
@@ -960,7 +960,7 @@ fn finish_call(p &Parser, start_pos w.Pos, callee ast.ExprId) ast.ExprId {
 						pos: p.cur().pos
 					)
 				}
-				value_expr := p.expr(.lowest)
+				value_expr :: p.expr(.lowest)
 				kv_fields << ast.KeyValue{
 					key:   key_expr
 					value: value_expr
@@ -1043,8 +1043,8 @@ fn finish_call(p &Parser, start_pos w.Pos, callee ast.ExprId) ast.ExprId {
 
 // index_expr parses code like `<left expr>[<index expr>]`
 pub fn index_expr(p &Parser, left ast.ExprId) ast.ExprId {
-	tok := p.cur()
-	start_pos := tok.pos
+	tok :: p.cur()
+	start_pos :: tok.pos
 
 	p.expect(.lsbr) or {
 		return p.error_expr('(${@code.file}:${@code.line}) could not parse end of index access expression: ${err.msg()}'@error,
@@ -1052,7 +1052,7 @@ pub fn index_expr(p &Parser, left ast.ExprId) ast.ExprId {
 		)
 	}
 
-	idx_expr := p.expr(.lowest)
+	idx_expr :: p.expr(.lowest)
 
 	p.expect(.rsbr) or {
 		return p.error_expr('(${@code.file}:${@code.line}) could not parse end of index access expression: ${err.msg()}'@error,
@@ -1088,7 +1088,7 @@ fn (p &Parser) is_cur_module_type() string {
 	for p.peek(n).kind == .amp {
 		n++
 	}
-	mod_tok := p.peek(n)
+	mod_tok :: p.peek(n)
 	type_tok := p.peek(n + 2)
 	if mod_tok.kind == .ident && p.peek(n + 1).kind == .dot && type_tok.kind == .ident
 		&& w.is_type_ident(type_tok.lexeme) {
@@ -1207,7 +1207,7 @@ fn (p &Parser) scan_receiver_type(idx int) int {
 // fn_expr parses code like `fn <(r Receiver)> <ident>(<parameter,>?) <{block stmt}>`
 pub fn fn_expr(p &Parser) ast.ExprId {
 	start_pos := p.cur().pos
-	fn_token_index := p.index
+	fn_token_index :: p.index
 	p.expect(.key_fn) or {
 		return p.error_expr('(${@code.file}:${@code.line}) error parsing start of function declaration statement ${err.msg()}'@error,
 			pos: start_pos
@@ -1216,7 +1216,7 @@ pub fn fn_expr(p &Parser) ast.ExprId {
 	scope_def_id := p.facts.cur_scope_id()
 
 	// NOTE: for checking `$returned` placement
-	saved_in_defer := p.state.in_defer
+	saved_in_defer :: p.state.in_defer
 	p.state.in_defer = false
 	defer {
 		p.state.in_defer = saved_in_defer
@@ -1245,7 +1245,7 @@ pub fn fn_expr(p &Parser) ast.ExprId {
 		receiver_module_type := p.is_cur_module_type()
 		receiver_type = p.type()
 		if receiver_module_type != '' {
-			mod_name := receiver_module_type.all_before('.', p.allocator)
+			mod_name :: receiver_module_type.all_before('.', p.allocator)
 			p.errors << w.make_error(.parser, 'a method can not be declared on `${receiver_module_type}`, a type of the module `${mod_name}`'@error,
 				pos: receiver_type_start.extend(p.prev().pos)
 			)
@@ -1253,7 +1253,7 @@ pub fn fn_expr(p &Parser) ast.ExprId {
 			p.allocator.free(receiver_module_type.str)
 		}
 		if p.types_reg.is_ref(receiver_type) {
-			receiver_base_kind := p.types_reg.kind_of(p.types_reg.with_refs(receiver_type, 0))
+			receiver_base_kind :: p.types_reg.kind_of(p.types_reg.with_refs(receiver_type, 0))
 			if receiver_base_kind == .array {
 				return p.error_expr('method receiver cannot be `&[]Type`. Arrays are always passed by reference, use `[]Type` instead',
 					pos: receiver_type_start
@@ -1275,7 +1275,7 @@ pub fn fn_expr(p &Parser) ast.ExprId {
 		// Captured variables
 		if p.match(.lsbr) {
 			for !p.done() {
-				capture_ident := p.cur()
+				capture_ident :: p.cur()
 				p.expect(.ident) or {
 					return p.error_expr('(${@code.file}:${@code.line}) no identifier found in capture list for function declaration statement ${err.msg()}'@error,
 						pos: p.cur().pos
@@ -1329,8 +1329,8 @@ pub fn fn_expr(p &Parser) ast.ExprId {
 		p.next() // consume operator
 	} else {
 		is_anonymous = true
-		def_last := scope_def_id.all_after_last('.', p.allocator)
-		named_by_decl := decl_data.ident != '' && decl_data.ident != def_last && decl_data.value_token_index == fn_token_index
+		def_last :: scope_def_id.all_after_last('.', p.allocator)
+		named_by_decl :: decl_data.ident != '' && decl_data.ident != def_last && decl_data.value_token_index == fn_token_index
 		p.allocator.free(def_last.str)
 		if !named_by_decl {
 			p.state.anonymous++
@@ -1339,7 +1339,7 @@ pub fn fn_expr(p &Parser) ast.ExprId {
 			ident = decl_data.ident
 		}
 	}
-	outer_ident := decl_data.ident
+	outer_ident :: decl_data.ident
 	decl_data.ident = ident
 	p.state.decl_stack << decl_data
 	if is_anonymous {
@@ -1353,7 +1353,7 @@ pub fn fn_expr(p &Parser) ast.ExprId {
 	}
 
 	// `fn f.<$T>(...)`
-	poly_params := if !is_anonymous { p.parse_poly_param_decls() } else { []ast.PolyParamDecl{@allocator: p.code_ast.allocator} }
+	poly_params :: if !is_anonymous { p.parse_poly_param_decls() } else { []ast.PolyParamDecl{@allocator: p.code_ast.allocator} }
 
 	if int(captures.len) > w.c_max_closure_captures {
 		return p.error_expr('(${@code.file}:${@code.line}) capture list of "${ident}" is longer than the allowed ${w.c_max_closure_captures}'@error,
@@ -1377,7 +1377,7 @@ pub fn fn_expr(p &Parser) ast.ExprId {
 
 	seen_variadic := false
 	for !p.done() && p.cur_kind() != .rpar {
-		param_ident := p.cur()
+		param_ident :: p.cur()
 		p.expect(.ident) or {
 			return p.error_expr('(${@code.file}:${@code.line}) no identifier found in function "${ident}" parameters declaration statement ${err.msg()}'@error,
 				pos: p.cur().pos
@@ -1385,7 +1385,7 @@ pub fn fn_expr(p &Parser) ast.ExprId {
 		}
 
 		// `<ident> ...<type>` variadic parameter
-		is_variadic := p.match(.ellipsis)
+		is_variadic :: p.match(.ellipsis)
 		if is_variadic && seen_variadic {
 			return p.error_expr('(${@code.file}:${@code.line}) function "${ident}" cannot declare more than one variadic parameter'@error,
 				pos: param_ident.pos
@@ -1395,7 +1395,7 @@ pub fn fn_expr(p &Parser) ast.ExprId {
 
 		tid := p.type()
 		// NOTE: Quirk: a variadic param is "seen" in the body as an array of the element type.
-		param_type := if is_variadic {
+		param_type :: if is_variadic {
 			p.types_reg.add_array(tid)
 		} else {
 			tid
@@ -1434,7 +1434,7 @@ pub fn fn_expr(p &Parser) ast.ExprId {
 	} else if p.cur_kind() == .question {
 		// `?T` option return type (or `?` when no value type follows).
 		p.next()
-		inner := if p.cur_kind() in c_value_type_start_kinds || p.at_poly_param() {
+		inner :: if p.cur_kind() in c_value_type_start_kinds || p.at_poly_param() {
 			p.type()
 		} else {
 			p.types_reg.tid_void()
@@ -1448,8 +1448,8 @@ pub fn fn_expr(p &Parser) ast.ExprId {
 	}
 
 	body_segment := if is_method {
-		rrec := p.types_reg.get(receiver_type)
-		recv_ident := if rrec.refs > 0 && (rrec.kind == .primitive || rrec.kind == .void_type || rrec.kind == .nil_type) {
+		rrec :: p.types_reg.get(receiver_type)
+		recv_ident :: if rrec.refs > 0 && (rrec.kind == .primitive || rrec.kind == .void_type || rrec.kind == .nil_type) {
 			p.types_reg.ident(receiver_type)
 		} else {
 			p.types_reg.bare_ident(p.types_reg.with_refs(receiver_type, 0))
@@ -1469,7 +1469,7 @@ pub fn fn_expr(p &Parser) ast.ExprId {
 	}
 
 	// Check for trailing `$foreign <ident>`.
-	is_foreign := p.at_combined_ident(.dollar, w.c_comptime_foreign_ident)
+	is_foreign :: p.at_combined_ident(.dollar, w.c_comptime_foreign_ident)
 
 	// If `$foreign` no body `{ ... }` follows.
 	if is_foreign {
@@ -1485,19 +1485,19 @@ pub fn fn_expr(p &Parser) ast.ExprId {
 				pos: p.cur().pos
 			)
 		}
-		lib_tok := p.cur()
+		lib_tok :: p.cur()
 		p.expect(.ident) or {
 			p.facts.scope_leave()
 			return p.error_expr('(${@code.file}:${@code.line}) expected library identifier after `\$foreign`: ${err.msg()}'@error,
 				pos: p.cur().pos
 			)
 		}
-		foreign_lib := lib_tok.lexeme
+		foreign_lib :: lib_tok.lexeme
 
 		foreign_symbol := ''
 		if p.cur_kind() == .string {
 			// The optional `<symbol>` in `$foreign <lib> '<symbol>'`
-			sym_tok := p.cur()
+			sym_tok :: p.cur()
 			sym_pos := sym_tok.pos
 			p.expect(.string) or {
 				p.facts.scope_leave()
@@ -1515,7 +1515,7 @@ pub fn fn_expr(p &Parser) ast.ExprId {
 		}
 
 		p.facts.scope_leave()
-		foreign_body := p.code_ast.make_stmt(ast.Stmt{
+		foreign_body :: p.code_ast.make_stmt(ast.Stmt{
 			kind: .block
 			pos:  p.cur().pos
 			data: ast.StmtData{
@@ -1542,12 +1542,12 @@ pub fn fn_expr(p &Parser) ast.ExprId {
 		})
 	}
 
-	saved_in_fn_body := p.state.in_fn_body
+	saved_in_fn_body :: p.state.in_fn_body
 	p.state.in_fn_body = true
 	if p.mode != .fmt {
 		p.fn_enter(ident, is_method || is_anonymous, parameters.len, return_type, start_pos)
 	}
-	body := p.block_stmt(is_scoped: false)
+	body :: p.block_stmt(is_scoped: false)
 	if p.mode != .fmt {
 		p.state.fn_frames.pop()
 	}
@@ -1614,7 +1614,7 @@ pub fn member_expr(p &Parser, left ast.ExprId) ast.ExprId {
 	}
 
 	// `.@<ident>` member access (e.g. `context.@allocator`)
-	is_at := p.cur_kind() == .at && p.peek_kind(1) == .ident
+	is_at :: p.cur_kind() == .at && p.peek_kind(1) == .ident
 	if is_at {
 		p.next() // consume `@`
 	}
@@ -1650,14 +1650,14 @@ pub fn member_expr(p &Parser, left ast.ExprId) ast.ExprId {
 
 // finish_poly_args_call parses `<callee>.<T, ...>(<args>)` explicit type arguments for a polymorphic function call (e.g. `mem.new.<int>()`).
 fn (p &Parser) finish_poly_args_call(start_pos w.Pos, callee ast.ExprId) ast.ExprId {
-	poly_args := p.parse_poly_arg_list(p.code_ast.allocator)
+	poly_args :: p.parse_poly_arg_list(p.code_ast.allocator)
 	p.expect(.lpar) or {
 		return p.error_expr('(${@code.file}:${@code.line}) expected "(" after `.<...>` type argument list (only calls take explicit type arguments): ${err.msg()}'@error,
 			pos: start_pos.extend(p.cur().pos)
 		)
 	}
 	call_id := finish_call(p, start_pos, callee)
-	call := p.code_ast.expr(call_id)
+	call :: p.code_ast.expr(call_id)
 	if call.kind == .call {
 		p.code_ast.set_expr(call_id, ast.Expr{
 			kind: .call
@@ -1693,7 +1693,7 @@ pub fn (p &Parser) union_or_struct_init_expr() ast.ExprId {
 		p.next() // consume `.`
 		tok = p.cur()
 	}
-	ident := tok
+	ident :: tok
 
 	p.expect(.ident) or {
 		return p.error_expr('(${@code.file}:${@code.line}) could not parse init expression: ${err.msg()}'@error,
@@ -1707,7 +1707,7 @@ pub fn (p &Parser) union_or_struct_init_expr() ast.ExprId {
 	}
 
 	// `List.<int>{...}` polymorphic type arguments
-	poly_args := p.parse_opt_poly_args(p.code_ast.allocator)
+	poly_args :: p.parse_opt_poly_args(p.code_ast.allocator)
 
 	fields := []ast.KeyValue{@allocator: p.code_ast.allocator}
 
@@ -1716,7 +1716,7 @@ pub fn (p &Parser) union_or_struct_init_expr() ast.ExprId {
 		for !p.done() && p.cur_kind() != .rcbr {
 			// `...<expr>` spread operator (e.g. `St{...st1, f: v}`). (NOTE: stored as a `...` keyed field!)
 			if p.cur_kind() == .ellipsis {
-				ellipsis_tok := p.cur()
+				ellipsis_tok :: p.cur()
 				if int(fields.len) != 0 {
 					return p.error_expr('(${@code.file}:${@code.line}) `...` spread must be the first entry in an init expression'@error,
 						pos: ellipsis_tok.pos
@@ -1745,7 +1745,7 @@ pub fn (p &Parser) union_or_struct_init_expr() ast.ExprId {
 				continue
 			}
 			// `@<ident>:` field keys (e.g. `@allocator:`)
-			key_expr := if p.cur_kind() == .at && p.peek_kind(1) == .ident {
+			key_expr :: if p.cur_kind() == .at && p.peek_kind(1) == .ident {
 				at_tok := p.cur()
 				p.next() // consume `@`
 				name_tok := p.cur()
@@ -1762,7 +1762,7 @@ pub fn (p &Parser) union_or_struct_init_expr() ast.ExprId {
 				})
 			} else if p.cur_kind().is_keyword() && p.peek_kind(1) == .colon {
 				// NOTE: allows for keyword as field keys (e.g. `type:`)
-				name_tok := p.cur()
+				name_tok :: p.cur()
 				p.next() // consume keyword
 				p.code_ast.make_expr(ast.Expr{
 					kind: .ident
@@ -1784,7 +1784,7 @@ pub fn (p &Parser) union_or_struct_init_expr() ast.ExprId {
 				)
 			}
 
-			value_expr := p.expr(.lowest)
+			value_expr :: p.expr(.lowest)
 			fields << ast.KeyValue{
 				key:   key_expr
 				value: value_expr
@@ -1850,7 +1850,7 @@ pub fn (p &Parser) array_init_expr() ast.ExprId {
 		init_expr := ast.c_nothing
 		alloc_expr := ast.c_nothing
 		for !p.check(.rcbr) && !p.done() {
-			is_at_key := p.cur_kind() == .at && p.peek_kind(1) == .ident
+			is_at_key :: p.cur_kind() == .at && p.peek_kind(1) == .ident
 			if is_at_key {
 				p.next() // consume `@`
 			}
@@ -1859,11 +1859,11 @@ pub fn (p &Parser) array_init_expr() ast.ExprId {
 					pos: start_pos.extend(p.cur().pos)
 				)
 			}
-			key_tok := p.cur()
+			key_tok :: p.cur()
 			key := if is_at_key { '@${key_tok.lexeme}'@(p.allocator) } else { key_tok.lexeme }
 			p.next() // ident
 			p.next() // colon
-			value := p.expr(.lowest)
+			value :: p.expr(.lowest)
 			match key {
 				w.c_array_len_field {
 					len_expr = value
@@ -1914,7 +1914,7 @@ pub fn (p &Parser) array_init_expr() ast.ExprId {
 		})
 	}
 
-	tok := p.cur()
+	tok :: p.cur()
 	exprs := []ast.ExprId{@allocator: p.code_ast.allocator}
 	fixed_size_expr := ast.c_nothing
 	if tok.kind != .rsbr {
@@ -2007,7 +2007,7 @@ fn (p &Parser) fixed_array_lookahead_matches(start_idx int) bool {
 		idx = p.peek_over_index(1, idx)
 		tok = p.token_at(idx)
 	}
-	is_type_token := tok.kind == .ident || tok.kind == .key_fn || w.is_complex_type_ident(tok.lexeme)
+	is_type_token :: tok.kind == .ident || tok.kind == .key_fn || w.is_complex_type_ident(tok.lexeme)
 	if !is_type_token {
 		return false
 	}
@@ -2068,7 +2068,7 @@ fn (p &Parser) finish_fixed_array_init_expr(start_pos w.Pos, size_expr ast.ExprI
 	if !p.check(.rcbr) {
 		// `[<length expr>]<Type>{<key>: <expr>}` only accepts `init:`; any other key is an error.
 		if p.cur_kind() == .ident && p.peek_kind(1) == .colon {
-			key_tok := p.cur()
+			key_tok :: p.cur()
 			p.next() // ident
 			p.next() // colon
 			init_expr = p.expr(.lowest)
@@ -2128,14 +2128,14 @@ pub fn (p &Parser) map_init_expr() ast.ExprId {
 		if p.cur_kind() != .rcbr {
 			for !p.done() {
 				kv_tok_start := p.cur()
-				key_expr := p.expr(.lowest)
+				key_expr :: p.expr(.lowest)
 				p.expect(.colon) or {
 					return p.error_expr('(${@code.file}:${@code.line}) could not parse map key/value pair expression: ${err.msg()}'@error,
 						pos: kv_tok_start.pos.extend(p.cur().pos)
 					)
 				}
 
-				value_expr := p.expr(.lowest)
+				value_expr :: p.expr(.lowest)
 				kv_exprs << ast.KeyValue{
 					key:   key_expr
 					value: value_expr
@@ -2180,7 +2180,7 @@ pub fn (p &Parser) map_init_expr() ast.ExprId {
 
 		// `#[K]V{@allocator: <expr>}` - only `@allocator:` is accepted
 		for !p.check(.rcbr) && !p.done() {
-			is_at_key := p.cur_kind() == .at && p.peek_kind(1) == .ident
+			is_at_key :: p.cur_kind() == .at && p.peek_kind(1) == .ident
 			if is_at_key {
 				p.next() // consume `@`
 			}
@@ -2189,11 +2189,11 @@ pub fn (p &Parser) map_init_expr() ast.ExprId {
 					pos: start_pos.extend(p.cur().pos)
 				)
 			}
-			key_tok := p.cur()
-			key := if is_at_key { '@${key_tok.lexeme}'@(p.allocator) } else { key_tok.lexeme }
+			key_tok :: p.cur()
+			key :: if is_at_key { '@${key_tok.lexeme}'@(p.allocator) } else { key_tok.lexeme }
 			p.next() // ident
 			p.next() // colon
-			value := p.expr(.lowest)
+			value :: p.expr(.lowest)
 			if key == w.c_at_allocator_key {
 				alloc_expr = value
 			} else {
@@ -2240,7 +2240,7 @@ pub fn comp_time_expr(p &Parser) ast.ExprId {
 		)
 	}
 
-	tok := p.cur()
+	tok :: p.cur()
 	start_pos := tok.pos
 
 	p.expect(.ident) or {
@@ -2248,7 +2248,7 @@ pub fn comp_time_expr(p &Parser) ast.ExprId {
 			pos: start_pos
 		)
 	}
-	ident := tok.lexeme
+	ident :: tok.lexeme
 
 	// $if in expression position: `x :: $if flag { a } $else { b }`
 	if ident == w.c_keyword_if_ident {
@@ -2300,7 +2300,7 @@ pub fn comp_time_expr(p &Parser) ast.ExprId {
 	if ident == 'typeof' {
 		// `$typeof(&T)` / `$typeof([N]T)` / `$typeof(#[K]V)` / `$typeof(T.<...>)` carry a
 		// parsed type, like `$sizeof`
-		is_poly_arg := (p.peek_kind(1) == .ident && p.peek_kind(2) == .dot && p.peek_kind(3) == .lt) || (p.peek_kind(1) == .amp && p.typeof_amp_is_type()) || p.peek_kind(1) == .lsbr || p.peek_kind(1) == .hash
+		is_poly_arg :: (p.peek_kind(1) == .ident && p.peek_kind(2) == .dot && p.peek_kind(3) == .lt) || (p.peek_kind(1) == .amp && p.typeof_amp_is_type()) || p.peek_kind(1) == .lsbr || p.peek_kind(1) == .hash
 		p.expect(.lpar) or {
 			return p.error_expr('(${@code.file}:${@code.line}) `\$typeof` expects `\$typeof(<type>)`'@error,
 				pos: start_pos
@@ -2310,7 +2310,7 @@ pub fn comp_time_expr(p &Parser) ast.ExprId {
 		if is_poly_arg {
 			poly_arg << p.type()
 		}
-		inner := if is_poly_arg { ast.c_nothing } else { p.expr(.lowest) }
+		inner :: if is_poly_arg { ast.c_nothing } else { p.expr(.lowest) }
 		p.expect(.rpar) or {
 			return p.error_expr('(${@code.file}:${@code.line}) expected `)` to close `\$typeof(`'@error,
 				pos: p.cur().pos
@@ -2366,11 +2366,11 @@ pub fn comp_time_expr(p &Parser) ast.ExprId {
 	}
 
 	// `$sizeof(&T)` / `$sizeof([N]T)` / `$sizeof(T.<...>)`
-	is_poly_operand := p.peek_kind(1) == .ident && p.peek_kind(2) == .dot && p.peek_kind(3) == .lt
+	is_poly_operand :: p.peek_kind(1) == .ident && p.peek_kind(2) == .dot && p.peek_kind(3) == .lt
 	if compile_time_ident == .sizeof && p.check(.lpar)
 		&& (is_poly_operand || p.peek_kind(1) in [2]token.Kind{.amp, .lsbr}) {
 		p.next() // consume `(`
-		type := p.type()
+		type :: p.type()
 		p.expect(.rpar) or {
 			return p.error_expr('(${@code.file}:${@code.line}) expected `)` to close `\$sizeof(`'@error,
 				pos: p.cur().pos
@@ -2465,7 +2465,7 @@ fn (p &Parser) comptime_to_expr(start_pos w.Pos) ast.ExprId {
 			pos: start_pos.extend(p.cur().pos)
 		)
 	}
-	inner := p.expr(.lowest)
+	inner :: p.expr(.lowest)
 	p.expect(.rpar) or {
 		return p.error_expr('(${@code.file}:${@code.line}) expected `)` to close `\$to.<T>(`: ${err.msg()}'@error,
 			pos: p.cur().pos
@@ -2486,7 +2486,7 @@ fn (p &Parser) comptime_to_expr(start_pos w.Pos) ast.ExprId {
 		})
 	}
 	poly_args.free() // `$to` desugars to a cast, the list carried only `tid`
-	cast := p.code_ast.make_expr(ast.Expr{
+	cast :: p.code_ast.make_expr(ast.Expr{
 		kind: .cast_expr
 		pos:  pos
 		data: ast.ExprData{
@@ -2514,7 +2514,7 @@ fn (p &Parser) typeof_amp_is_type() bool {
 	for p.peek(i).kind == .amp {
 		i++
 	}
-	tok := p.peek(i)
+	tok :: p.peek(i)
 	if tok.kind != .ident {
 		return true
 	}

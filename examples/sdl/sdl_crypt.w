@@ -94,11 +94,11 @@ fn gen_level(sd int) [625]u8 {
 	sp := 1
 	stack[0] = n + 1
 	m[n + 1] = 0
-	steps := [4]int{1, -1, n, -n}
+	steps :: [4]int{1, -1, n, -n}
 	for sp > 0 {
-		cur := stack[sp - 1]
-		cx := cur % n
-		cy := cur / n
+		cur :: stack[sp - 1]
+		cx :: cur % n
+		cy :: cur / n
 		opts := [4]int{}
 		no := 0
 		if cx + 2 < n - 1 && m[cur + 2] == 1 {
@@ -121,7 +121,7 @@ fn gen_level(sd int) [625]u8 {
 			sp--
 		} else {
 			s = rng_next(s)
-			st := steps[opts[rng_pick(s, no)]]
+			st :: steps[opts[rng_pick(s, no)]]
 			m[cur + st] = 0
 			m[cur + 2 * st] = 0
 			stack[sp] = cur + 2 * st
@@ -146,7 +146,7 @@ fn gen_level(sd int) [625]u8 {
 			far = c
 		}
 		for k := 0; k < 4; k++ {
-			nc := c + steps[k]
+			nc :: c + steps[k]
 			if m[nc] == 0 && dist[nc] < 0 {
 				dist[nc] = dist[c] + 1
 				queue[qt] = nc
@@ -179,7 +179,7 @@ fn gen_level(sd int) [625]u8 {
 		gems++
 	}
 
-	maxd := dist[far]
+	maxd :: dist[far]
 	for gi := 1; gi <= 3; gi++ {
 		want := maxd * (gi + 1) / 5
 		best := -1
@@ -197,8 +197,8 @@ fn gen_level(sd int) [625]u8 {
 		for x := 1; x < n - 1; x++ {
 			c := y * n + x
 			if m[c] == 1 {
-				h := !is_wall(m[c - 1]) && !is_wall(m[c + 1]) && is_wall(m[c - n]) && is_wall(m[c + n])
-				v := !is_wall(m[c - n]) && !is_wall(m[c + n]) && is_wall(m[c - 1]) && is_wall(m[c + 1])
+				h :: !is_wall(m[c - 1]) && !is_wall(m[c + 1]) && is_wall(m[c - n]) && is_wall(m[c + n])
+				v :: !is_wall(m[c - n]) && !is_wall(m[c + n]) && is_wall(m[c - 1]) && is_wall(m[c + 1])
 				if h || v {
 					s = rng_next(s)
 					if rng_pick(s, 100) < 11 {
@@ -211,8 +211,8 @@ fn gen_level(sd int) [625]u8 {
 
 	for c := 0; c < lvl_cells; c++ {
 		if m[c] == 1 {
-			x := c % n
-			y := c / n
+			x :: c % n
+			y :: c / n
 			s = rng_next(s)
 			if rng_pick(s, 100) < 6 {
 				m[c] = 4
@@ -255,7 +255,7 @@ fn fmin(a f32, b f32) f32 {
 
 // fatan2 returns an approximation of `atan2(y, x)` in radians.
 fn fatan2(y f32, x f32) f32 {
-	ax := fabs(x)
+	ax :: fabs(x)
 	ay := fabs(y)
 	if ax < 1e-6 && ay < 1e-6 {
 		return 0
@@ -289,16 +289,16 @@ fn hash2(x int, y int, s int) u32 {
 
 fn vnoise(x int, y int, cell int, s int) int {
 	per := tex_sz / cell
-	gx := x / cell
-	gy := y / cell
-	fx := x % cell
-	fy := y % cell
+	gx :: x / cell
+	gy :: y / cell
+	fx :: x % cell
+	fy :: y % cell
 	a := int(hash2(gx % per, gy % per, s) & 255)
-	b := int(hash2((gx + 1) % per, gy % per, s) & 255)
+	b :: int(hash2((gx + 1) % per, gy % per, s) & 255)
 	c := int(hash2(gx % per, (gy + 1) % per, s) & 255)
-	d := int(hash2((gx + 1) % per, (gy + 1) % per, s) & 255)
+	d :: int(hash2((gx + 1) % per, (gy + 1) % per, s) & 255)
 	top := a + (b - a) * fx / cell
-	bot := c + (d - c) * fx / cell
+	bot :: c + (d - c) * fx / cell
 	return top + (bot - top) * fy / cell
 }
 
@@ -309,7 +309,7 @@ fn rgb(r int, g int, b int) u32 {
 fn shade(c u32, f int) u32 {
 	r := int((c >> 16) & 255) * f >> 8
 	g := int((c >> 8) & 255) * f >> 8
-	b := int(c & 255) * f >> 8
+	b :: int(c & 255) * f >> 8
 	fog := (256 - clampi(f, 0, 256)) >> 5
 	return rgb(r, g, b + fog)
 }
@@ -323,7 +323,7 @@ fn blend(dst u32, src u32, a int) u32 {
 
 // seg_dist returns the distance from point `(px, py)` to the segment `(ax, ay)`-`(bx, by)`.
 fn seg_dist(px f32, py f32, ax f32, ay f32, bx f32, by f32) f32 {
-	dx := bx - ax
+	dx :: bx - ax
 	dy := by - ay
 	t := ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)
 	if t < 0 {
@@ -332,7 +332,7 @@ fn seg_dist(px f32, py f32, ax f32, ay f32, bx f32, by f32) f32 {
 	if t > 1 {
 		t = 1
 	}
-	ex := px - (ax + dx * t)
+	ex :: px - (ax + dx * t)
 	ey := py - (ay + dy * t)
 	return fsqrt(ex * ex + ey * ey)
 }
@@ -347,16 +347,16 @@ fn w_glyph_dist(x f32, y f32) f32 {
 fn gen_textures(tex []u32) {
 	for y := 0; y < tex_sz; y++ {
 		for x := 0; x < tex_sz; x++ {
-			i := y * tex_sz + x
-			grain := int(hash2(x, y, 7) & 31) - 16
-			n1 := vnoise(x, y, 8, 3)
-			n2 := vnoise(x, y, 16, 11)
+			i :: y * tex_sz + x
+			grain :: int(hash2(x, y, 7) & 31) - 16
+			n1 :: vnoise(x, y, 8, 3)
+			n2 :: vnoise(x, y, 16, 11)
 
 			// 0: red brick
 			row := y / 16
-			bx := (x + (row % 2) * 16) % 32
-			by := y % 16
-			brick_id := int(hash2((x + (row % 2) * 16) / 32, row, 5) & 63)
+			bx :: (x + (row % 2) * 16) % 32
+			by :: y % 16
+			brick_id :: int(hash2((x + (row % 2) * 16) / 32, row, 5) & 63)
 			if bx < 2 || by < 2 {
 				m := 60 + n1 / 8 + grain / 2
 				tex[i] = rgb(m, m - 4, m - 10)
@@ -370,7 +370,7 @@ fn gen_textures(tex []u32) {
 			sx := (x + (brow % 2) * 21) % 32
 			sy := y % 32
 			stone := 105 + n2 / 5 + grain + int(hash2((x + (brow % 2) * 21) / 32, brow, 9) & 31)
-			crack := iabs(vnoise(x, y, 4, 21) - 128) < 6
+			crack :: iabs(vnoise(x, y, 4, 21) - 128) < 6
 			if sx < 2 || sy < 2 {
 				stone = 45 + grain / 2
 			} else if crack {
@@ -379,7 +379,7 @@ fn gen_textures(tex []u32) {
 			tex[tex_px + i] = rgb(stone * 92 / 100, stone * 95 / 100, stone)
 
 			// 2: mossy stone
-			moss := vnoise(x, y, 8, 31) + vnoise(x, y, 4, 37) / 3
+			moss :: vnoise(x, y, 8, 31) + vnoise(x, y, 4, 37) / 3
 			if moss > 190 && sx >= 2 && sy >= 2 {
 				gm := 70 + (moss - 190) + grain
 				tex[2 * tex_px + i] = rgb(gm * 45 / 100, gm, gm * 30 / 100)
@@ -401,8 +401,8 @@ fn gen_textures(tex []u32) {
 			}
 
 			// 4: floor
-			fsx := x % 32
-			fsy := y % 32
+			fsx :: x % 32
+			fsy :: y % 32
 			flag := 95 + n2 / 6 + grain + int(hash2(x / 32, y / 32, 13) & 31)
 			if fsx < 2 || fsy < 2 {
 				flag = 35
@@ -420,13 +420,13 @@ fn gen_textures(tex []u32) {
 			tex[t_ceil * tex_px + i] = rgb(plank, plank * 70 / 100, plank * 45 / 100)
 
 			// 6: gem (alpha 0 = transparent)
-			dx := fabs(f32(x) - 31.5)
+			dx :: fabs(f32(x) - 31.5)
 			dy := f32(y) - 34
-			shape := dx / 16 + fabs(dy) / (if dy < 0 { f32(12) } else { f32(24) })
+			shape :: dx / 16 + fabs(dy) / (if dy < 0 { f32(12) } else { f32(24) })
 			if shape <= 1 {
 				facet := if dy < 0 { 60 } else { 0 }
 				facet += if f32(x) < 31.5 { 50 } else { 0 }
-				edge := if shape > 0.82 { 70 } else { 0 }
+				edge :: if shape > 0.82 { 70 } else { 0 }
 				gl := 120 + facet + edge + n1 / 8
 				tex[t_gem * tex_px + i] = rgb(gl * 40 / 100, gl, gl * 90 / 100)
 			} else {
@@ -435,14 +435,14 @@ fn gen_textures(tex []u32) {
 
 			// 7: ghost
 			gx := f32(x) - 31.5
-			gy := f32(y) - 24
-			head := gx * gx + gy * gy < 20 * 20
-			hem := 54 + 5 * fsin(f32(x) * 0.55)
-			body := fabs(gx) < 20 && y >= 24 && f32(y) < hem
+			gy :: f32(y) - 24
+			head :: gx * gx + gy * gy < 20 * 20
+			hem :: 54 + 5 * fsin(f32(x) * 0.55)
+			body :: fabs(gx) < 20 && y >= 24 && f32(y) < hem
 			if head || body {
-				ex1 := (f32(x) - 23) * (f32(x) - 23) / 16 + (f32(y) - 24) * (f32(y) - 24) / 36
-				ex2 := (f32(x) - 40) * (f32(x) - 40) / 16 + (f32(y) - 24) * (f32(y) - 24) / 36
-				mouth := (f32(x) - 31.5) * (f32(x) - 31.5) / 30 + (f32(y) - 38) * (f32(y) - 38) / 12
+				ex1 :: (f32(x) - 23) * (f32(x) - 23) / 16 + (f32(y) - 24) * (f32(y) - 24) / 36
+				ex2 :: (f32(x) - 40) * (f32(x) - 40) / 16 + (f32(y) - 24) * (f32(y) - 24) / 36
+				mouth :: (f32(x) - 31.5) * (f32(x) - 31.5) / 30 + (f32(y) - 38) * (f32(y) - 38) / 12
 				if ex1 < 1 || ex2 < 1 {
 					tex[t_ghost * tex_px + i] = rgb(20, 0, 10)
 				} else if mouth < 1 {
@@ -460,14 +460,14 @@ fn gen_textures(tex []u32) {
 			py := f32(y) - 31.5
 			r := fsqrt(px * px + py * py)
 			if r < 30 {
-				ang := fatan2(py, px)
+				ang :: fatan2(py, px)
 				swirl := fsin(ang * 5 + r * 0.35) * 0.5 + 0.5
 				ring := 1 - fabs(r - 22) / 8
 				if ring < 0 {
 					ring = 0
 				}
-				core := if r < 15 { (15 - r) / 15 } else { f32(0) }
-				v := ring * (0.55 + 0.45 * swirl) + core * 0.6
+				core :: if r < 15 { (15 - r) / 15 } else { f32(0) }
+				v :: ring * (0.55 + 0.45 * swirl) + core * 0.6
 				if v < 0.08 {
 					tex[t_portal * tex_px + i] = 0
 				} else {
@@ -543,13 +543,13 @@ fn (g &Game) solid_at(x int, y int) bool {
 }
 
 fn (g &Game) reset() {
-	lv := level
+	lv :: level
 	g.gems.clear()
 	g.ghosts.clear()
 	for c := 0; c < lvl_cells; c++ {
 		v := lv[c]
-		x := f32(c % lvl_n) + 0.5
-		y := f32(c / lvl_n) + 0.5
+		x :: f32(c % lvl_n) + 0.5
+		y :: f32(c / lvl_n) + 0.5
 		if v == c_gem {
 			g.gems << Gem{
 				x: x
@@ -605,7 +605,7 @@ fn (g &Game) respawn() {
 }
 
 fn (g &Game) update_flow() {
-	pc := int(g.py) * lvl_n + int(g.px)
+	pc :: int(g.py) * lvl_n + int(g.px)
 	if pc == g.flow_at {
 		return
 	}
@@ -618,9 +618,9 @@ fn (g &Game) update_flow() {
 	qt := 1
 	queue[0] = pc
 	g.flow[pc] = 0
-	steps := [4]int{1, -1, lvl_n, -lvl_n}
+	steps :: [4]int{1, -1, lvl_n, -lvl_n}
 	for qh < qt {
-		c := queue[qh]
+		c :: queue[qh]
 		qh++
 		for k := 0; k < 4; k++ {
 			nc := c + steps[k]
@@ -640,10 +640,10 @@ fn (g &Game) rand(n int) int {
 
 fn (g &Game) ghost_next(gh Ghost) Ghost {
 	r := gh
-	c := int(r.y) * lvl_n + int(r.x)
-	steps := [4]int{1, -1, lvl_n, -lvl_n}
+	c :: int(r.y) * lvl_n + int(r.x)
+	steps :: [4]int{1, -1, lvl_n, -lvl_n}
 	best := -1
-	hunt := g.flow[c] >= 0 && g.flow[c] <= 9 + g.got
+	hunt :: g.flow[c] >= 0 && g.flow[c] <= 9 + g.got
 	if hunt && g.rand(100) < 90 {
 		for k := 0; k < 4; k++ {
 			nc := c + steps[k]
@@ -677,12 +677,12 @@ fn (g &Game) ghost_next(gh Ghost) Ghost {
 
 fn (g &Game) try_move(dx f32, dy f32) {
 	rad := f32(0.22)
-	nx := g.px + dx
+	nx :: g.px + dx
 	ox := if dx > 0 { rad } else { -rad }
 	if !g.solid_at(int(nx + ox), int(g.py - rad)) && !g.solid_at(int(nx + ox), int(g.py + rad)) {
 		g.px = nx
 	}
-	ny := g.py + dy
+	ny :: g.py + dy
 	oy := if dy > 0 { rad } else { -rad }
 	if !g.solid_at(int(g.px - rad), int(ny + oy)) && !g.solid_at(int(g.px + rad), int(ny + oy)) {
 		g.py = ny
@@ -703,7 +703,7 @@ fn tone(buf []i16, at int, secs f32, f0 f32, f1 f32, vol f32, noise bool) int {
 			return buf.len
 		}
 		k := f32(i) / f32(n)
-		f := f0 + (f1 - f0) * k
+		f :: f0 + (f1 - f0) * k
 		phase += f / f32(sample_rate)
 		phase -= f32(int(phase))
 		v := if phase < 0.5 { f32(1) } else { f32(-1) }
@@ -745,48 +745,48 @@ fn (g &Game) sfx(kind int) {
 }
 
 fn (g &Game) light(d f32) int {
-	flicker := 0.94 + 0.06 * fsin(g.t * 13) * fsin(g.t * 7.3)
+	flicker :: 0.94 + 0.06 * fsin(g.t * 13) * fsin(g.t * 7.3)
 	f := int(330 * flicker / (1 + 0.16 * d * d))
 	return clampi(f, 0, 256)
 }
 
 fn (g &Game) render() {
 	fb := &u32(g.fb.data)
-	tex := &u32(g.tex.data)
-	dirx := fcos(g.pa)
-	diry := fsin(g.pa)
-	planex := -diry * 0.66
+	tex :: &u32(g.tex.data)
+	dirx :: fcos(g.pa)
+	diry :: fsin(g.pa)
+	planex :: -diry * 0.66
 	planey := dirx * 0.66
 	portal_open := g.got == g.gems.len
 
 	// floor and ceiling
 	rdx0 := dirx - planex
 	rdy0 := diry - planey
-	rdx1 := dirx + planex
-	rdy1 := diry + planey
-	exit_cell := int(g.exit_y) * lvl_n + int(g.exit_x)
+	rdx1 :: dirx + planex
+	rdy1 :: diry + planey
+	exit_cell :: int(g.exit_y) * lvl_n + int(g.exit_x)
 	for x := 0; x < scr_w; x++ {
 		fb[(half_h - 1) * scr_w + x] = 0xff000000
 		fb[half_h * scr_w + x] = 0xff000000
 	}
 	for y := half_h + 1; y < scr_h; y++ {
 		row_dist := f32(half_h) / f32(y - half_h)
-		stepx := row_dist * (rdx1 - rdx0) / f32(scr_w)
-		stepy := row_dist * (rdy1 - rdy0) / f32(scr_w)
+		stepx :: row_dist * (rdx1 - rdx0) / f32(scr_w)
+		stepy :: row_dist * (rdy1 - rdy0) / f32(scr_w)
 		fx := g.px + row_dist * rdx0
 		fy := g.py + row_dist * rdy0
-		lf := g.light(row_dist)
-		frow := y * scr_w
-		crow := (scr_h - y - 1) * scr_w
+		lf :: g.light(row_dist)
+		frow :: y * scr_w
+		crow :: (scr_h - y - 1) * scr_w
 		for x := 0; x < scr_w; x++ {
 			cx := int(fx)
 			cy := int(fy)
 			tx := int(f32(tex_sz) * (fx - f32(cx))) & 63
-			ty := int(f32(tex_sz) * (fy - f32(cy))) & 63
+			ty :: int(f32(tex_sz) * (fy - f32(cy))) & 63
 			fx += stepx
 			fy += stepy
 			f := (lf * g.cone[x]) >> 8
-			ti := ty * tex_sz + tx
+			ti :: ty * tex_sz + tx
 			fc := shade(tex[t_floor * tex_px + ti], f)
 			if portal_open && cy * lvl_n + cx == exit_cell {
 				fc = blend(fc, rgb(200, 60, 255), 110)
@@ -798,13 +798,13 @@ fn (g &Game) render() {
 
 	// walls
 	for x := 0; x < scr_w; x++ {
-		camx := 2 * f32(x) / f32(scr_w) - 1
+		camx :: 2 * f32(x) / f32(scr_w) - 1
 		rdx := dirx + planex * camx
 		rdy := diry + planey * camx
 		mx := int(g.px)
 		my := int(g.py)
-		ddx := if rdx == 0 { f32(1e30) } else { fabs(1 / rdx) }
-		ddy := if rdy == 0 { f32(1e30) } else { fabs(1 / rdy) }
+		ddx :: if rdx == 0 { f32(1e30) } else { fabs(1 / rdx) }
+		ddy :: if rdy == 0 { f32(1e30) } else { fabs(1 / rdy) }
 		sdx := f32(0)
 		sdy := f32(0)
 		stx := 1
@@ -842,8 +842,8 @@ fn (g &Game) render() {
 		}
 		g.zbuf[x] = perp
 		lh := int(f32(scr_h) / perp)
-		ds := clampi(half_h - lh / 2, 0, scr_h - 1)
-		de := clampi(half_h + lh / 2, 0, scr_h - 1)
+		ds :: clampi(half_h - lh / 2, 0, scr_h - 1)
+		de :: clampi(half_h + lh / 2, 0, scr_h - 1)
 		wallx := if side == 0 { g.py + perp * rdy } else { g.px + perp * rdx }
 		wallx -= f32(int(wallx))
 		tx := int(wallx * f32(tex_sz)) & 63
@@ -859,8 +859,8 @@ fn (g &Game) render() {
 		if side == 1 {
 			f = f * 3 / 4
 		}
-		glow := 170 + int(80 * fsin(g.t * 3 + f32(mx + my)))
-		step := f32(tex_sz) / f32(lh)
+		glow :: 170 + int(80 * fsin(g.t * 3 + f32(mx + my)))
+		step :: f32(tex_sz) / f32(lh)
 		tpos := (f32(ds - half_h) + f32(lh) / 2) * step
 		for y := ds; y <= de; y++ {
 			c := tex[toff + (int(tpos) & 63) * tex_sz + tx]
@@ -886,16 +886,16 @@ fn (g &Game) render() {
 		}
 	}
 	for i := 0; i < g.ghosts.len; i++ {
-		dx := g.ghosts[i].x - g.px
-		dy := g.ghosts[i].y - g.py
+		dx :: g.ghosts[i].x - g.px
+		dy :: g.ghosts[i].y - g.py
 		g.sprites << Sprite{
 			kind: t_ghost
 			idx:  i
 			dist: dx * dx + dy * dy
 		}
 	}
-	edx := g.exit_x - g.px
-	edy := g.exit_y - g.py
+	edx :: g.exit_x - g.px
+	edy :: g.exit_y - g.py
 	g.sprites << Sprite{
 		kind: t_portal
 		idx:  0
@@ -904,15 +904,15 @@ fn (g &Game) render() {
 	for i := 1; i < g.sprites.len; i++ {
 		j := i
 		for j > 0 && g.sprites[j - 1].dist < g.sprites[j].dist {
-			tmp := g.sprites[j]
+			tmp :: g.sprites[j]
 			g.sprites[j] = g.sprites[j - 1]
 			g.sprites[j - 1] = tmp
 			j--
 		}
 	}
-	inv := 1 / (planex * diry - dirx * planey)
+	inv :: 1 / (planex * diry - dirx * planey)
 	for si := 0; si < g.sprites.len; si++ {
-		sp := g.sprites[si]
+		sp :: g.sprites[si]
 		sx := f32(0)
 		sy := f32(0)
 		size := f32(1)
@@ -933,24 +933,24 @@ fn (g &Game) render() {
 			size = if portal_open { 0.95 + 0.05 * fsin(g.t * 6) } else { f32(0.6) }
 			lift = 0.1
 		}
-		rx := sx - g.px
+		rx :: sx - g.px
 		ry := sy - g.py
-		tfx := inv * (diry * rx - dirx * ry)
+		tfx :: inv * (diry * rx - dirx * ry)
 		tfy := inv * (-planey * rx + planex * ry)
 		if tfy < 0.15 {
 			continue
 		}
-		scx := int(f32(scr_w) / 2 * (1 + tfx / tfy))
-		full := f32(scr_h) / tfy
+		scx :: int(f32(scr_w) / 2 * (1 + tfx / tfy))
+		full :: f32(scr_h) / tfy
 		sz := int(full * size)
 		if sz < 1 {
 			continue
 		}
-		vmove := int(full * lift)
+		vmove :: int(full * lift)
 		ys := half_h - sz / 2 + vmove
 		xs := scx - sz / 2
-		f := g.light(fsqrt(sp.dist))
-		toff := sp.kind * tex_px
+		f :: g.light(fsqrt(sp.dist))
+		toff :: sp.kind * tex_px
 		for x := clampi(xs, 0, scr_w); x < clampi(xs + sz, 0, scr_w); x++ {
 			if tfy >= g.zbuf[x] {
 				continue
@@ -960,7 +960,7 @@ fn (g &Game) render() {
 				ttx = (ttx + int(g.t * 40)) & 63
 			}
 			for y := clampi(ys, 0, scr_h); y < clampi(ys + sz, 0, scr_h); y++ {
-				tty := (y - ys) * tex_sz / sz
+				tty :: (y - ys) * tex_sz / sz
 				c := tex[toff + (tty & 63) * tex_sz + (ttx & 63)]
 				if (c >> 24) == 0 {
 					continue
@@ -980,16 +980,16 @@ fn (g &Game) render() {
 	}
 
 	// danger and hurt
-	tint := g.hurt * 200 + g.danger * 110
+	tint :: g.hurt * 200 + g.danger * 110
 	if tint > 4 {
 		for y := 0; y < scr_h; y++ {
-			ey := fabs(f32(y - half_h)) / f32(half_h)
+			ey :: fabs(f32(y - half_h)) / f32(half_h)
 			for x := 0; x < scr_w; x++ {
-				ex := fabs(f32(x - scr_w / 2)) / f32(scr_w / 2)
-				e := ex * ex + ey * ey
+				ex :: fabs(f32(x - scr_w / 2)) / f32(scr_w / 2)
+				e :: ex * ex + ey * ey
 				a := int(tint * (0.25 + e * 0.75))
 				if a > 0 {
-					o := y * scr_w + x
+					o :: y * scr_w + x
 					fb[o] = blend(fb[o], rgb(180, 0, 20), clampi(a, 0, 230))
 				}
 			}
@@ -1003,8 +1003,8 @@ fn (g &Game) render() {
 
 fn (g &Game) render_minimap(fb &u32) {
 	cs := 3
-	ox := scr_w - lvl_n * cs - 4
-	oy := 4
+	ox :: scr_w - lvl_n * cs - 4
+	oy :: 4
 	for c := 0; c < lvl_cells; c++ {
 		if g.seen[c] == 0 {
 			continue
@@ -1020,11 +1020,11 @@ fn (g &Game) render_minimap(fb &u32) {
 			col = rgb(200, 60, 255)
 			a = 255
 		}
-		x0 := ox + (c % lvl_n) * cs
-		y0 := oy + (c / lvl_n) * cs
+		x0 :: ox + (c % lvl_n) * cs
+		y0 :: oy + (c / lvl_n) * cs
 		for yy := 0; yy < cs; yy++ {
 			for xx := 0; xx < cs; xx++ {
-				o := (y0 + yy) * scr_w + x0 + xx
+				o :: (y0 + yy) * scr_w + x0 + xx
 				fb[o] = blend(fb[o], col, a)
 			}
 		}
@@ -1036,23 +1036,23 @@ fn (g &Game) render_minimap(fb &u32) {
 		}
 	}
 	for i := 0; i < g.ghosts.len; i++ {
-		c := int(g.ghosts[i].y) * lvl_n + int(g.ghosts[i].x)
+		c :: int(g.ghosts[i].y) * lvl_n + int(g.ghosts[i].x)
 		if g.seen[c] != 0 {
-			gx := ox + int(g.ghosts[i].x * f32(cs))
-			gy := oy + int(g.ghosts[i].y * f32(cs))
+			gx :: ox + int(g.ghosts[i].x * f32(cs))
+			gy :: oy + int(g.ghosts[i].y * f32(cs))
 			fb[gy * scr_w + gx] = rgb(255, 40, 40)
 			fb[gy * scr_w + gx + 1] = rgb(255, 40, 40)
 		}
 	}
-	ppx := ox + int(g.px * f32(cs))
-	ppy := oy + int(g.py * f32(cs))
+	ppx :: ox + int(g.px * f32(cs))
+	ppy :: oy + int(g.py * f32(cs))
 	fb[ppy * scr_w + ppx] = rgb(255, 255, 255)
 	fb[(ppy + int(fsin(g.pa) * 2.5)) * scr_w + ppx + int(fcos(g.pa) * 2.5)] = rgb(255, 230, 120)
 }
 
 fn (g &Game) reveal() {
-	cx := int(g.px)
-	cy := int(g.py)
+	cx :: int(g.px)
+	cy :: int(g.py)
 	for dy := -2; dy <= 2; dy++ {
 		for dx := -2; dx <= 2; dx++ {
 			x := cx + dx
@@ -1078,9 +1078,9 @@ fn (g &Game) update(dt f32, inp &input.Input, mouse_dx f32) {
 	}
 	g.play_t += dt
 
-	run := inp.shift_down()
-	speed := if run { f32(3.6) } else { f32(2.2) }
-	turn := f32(2.6)
+	run :: inp.shift_down()
+	speed :: if run { f32(3.6) } else { f32(2.2) }
+	turn :: f32(2.6)
 	if inp.key_down(.key_left) {
 		g.pa -= turn * dt
 	}
@@ -1088,8 +1088,8 @@ fn (g &Game) update(dt f32, inp &input.Input, mouse_dx f32) {
 		g.pa += turn * dt
 	}
 	g.pa += mouse_dx * 0.0035
-	dirx := fcos(g.pa)
-	diry := fsin(g.pa)
+	dirx :: fcos(g.pa)
+	diry :: fsin(g.pa)
 	mvx := f32(0)
 	mvy := f32(0)
 	if inp.key_down(.key_w) || inp.key_down(.key_up) {
@@ -1108,7 +1108,7 @@ fn (g &Game) update(dt f32, inp &input.Input, mouse_dx f32) {
 		mvx -= diry
 		mvy += dirx
 	}
-	ml := fsqrt(mvx * mvx + mvy * mvy)
+	ml :: fsqrt(mvx * mvx + mvy * mvy)
 	if ml > 0.01 {
 		g.try_move(mvx / ml * speed * dt, mvy / ml * speed * dt)
 	}
@@ -1147,14 +1147,14 @@ fn (g &Game) update(dt f32, inp &input.Input, mouse_dx f32) {
 	}
 
 	g.update_flow()
-	gspeed := 1.55 + 0.11 * f32(g.got)
+	gspeed :: 1.55 + 0.11 * f32(g.got)
 	nearest := f32(99)
 	for i := 0; i < g.ghosts.len; i++ {
 		gh := g.ghosts[i]
-		dx := gh.tx - gh.x
+		dx :: gh.tx - gh.x
 		dy := gh.ty - gh.y
-		d := fsqrt(dx * dx + dy * dy)
-		st := gspeed * dt
+		d :: fsqrt(dx * dx + dy * dy)
+		st :: gspeed * dt
 		if d <= st {
 			gh.x = gh.tx
 			gh.y = gh.ty
@@ -1164,9 +1164,9 @@ fn (g &Game) update(dt f32, inp &input.Input, mouse_dx f32) {
 			gh.y += dy / d * st
 		}
 		g.ghosts[i] = gh
-		pdx := gh.x - g.px
+		pdx :: gh.x - g.px
 		pdy := gh.y - g.py
-		pd := fsqrt(pdx * pdx + pdy * pdy)
+		pd :: fsqrt(pdx * pdx + pdy * pdy)
 		if pd < nearest {
 			nearest = pd
 		}
@@ -1208,7 +1208,7 @@ fn band(ren &sdl.Renderer, y f32, h f32, a u8) {
 
 fn (g &Game) hud(ren &sdl.Renderer) {
 	full_w := f32(scr_w * win_scale)
-	full_h := f32(scr_h * win_scale)
+	full_h :: f32(scr_h * win_scale)
 	if g.state == s_title {
 		band(ren, full_h * 0.22, full_h * 0.56, 170)
 		sdl.set_render_scale(ren, 5, 5)
@@ -1229,7 +1229,7 @@ fn (g &Game) hud(ren &sdl.Renderer) {
 	gem_col := if g.got == g.gems.len { u8(255) } else { u8(120) }
 	text(ren, 8, 8, 'GEMS ${g.got}/${g.gems.len}'@temp, gem_col, 255, 220)
 	text(ren, 8, 20, 'LIVES ${g.lives}'@temp, 255, 110, 110)
-	secs := int(g.play_t)
+	secs :: int(g.play_t)
 	text(ren, 8, 32, 'TIME ${secs / 60}:${secs % 60 / 10}${secs % 10}'@temp, 220, 220, 220)
 	if g.open_t > 0 && int(g.t * 4) % 2 == 0 {
 		center_text(ren, full_w / 2, full_h / 2 * 0.3, 'THE PORTAL IS OPEN!'@temp, 230, 120, 255)
@@ -1353,7 +1353,7 @@ fn main() {
 		if quit || inp.key_down(.key_esc) {
 			break
 		}
-		now := sdl.get_ticks()
+		now :: sdl.get_ticks()
 		$if @d.auto_quit {
 			if f32(now - start_ticks) >= f32(@d.auto_quit) * 1000.0 {
 				break
@@ -1371,7 +1371,7 @@ fn main() {
 		mdy := f32(0)
 		sdl.get_relative_mouse_state(&mdx, &mdy)
 
-		start := inp.key_pressed(.key_space) || inp.key_pressed(.key_enter)
+		start :: inp.key_pressed(.key_space) || inp.key_pressed(.key_enter)
 		if start && g.state != s_play {
 			if g.state != s_title {
 				g.reset()
@@ -1383,7 +1383,7 @@ fn main() {
 		if inp.key_pressed(.key_m) {
 			g.minimap = !g.minimap
 		}
-		was_playing := g.state == s_play
+		was_playing :: g.state == s_play
 		g.update(dt, &inp, if g.state == s_play { mdx } else { f32(0) })
 		if was_playing && g.state != s_play {
 			sdl.set_window_relative_mouse_mode(win, false)

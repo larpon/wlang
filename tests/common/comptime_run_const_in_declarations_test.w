@@ -37,7 +37,7 @@ fn make_row() Row {
 }
 
 fn body_only_len() int {
-	values := [c_count * 2]i64{}
+	values :: [c_count * 2]i64{}
 	return values.len
 }
 
@@ -52,7 +52,7 @@ fn test_struct_field_len_from_comptime_run() {
 }
 
 fn test_alias_len_from_comptime_run() {
-	row := make_row()
+	row :: make_row()
 	assert row.len == 3
 }
 

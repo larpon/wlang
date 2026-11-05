@@ -8,7 +8,7 @@ fn test(c chan int, s $T) {
 fn test_go_generic_fn() {
 	c := chan int{}
 	spawn test.<string>(c, 'abcd')
-	x := <-c
+	x :: <-c
 	assert x == 123
 	println('bye')
 }

@@ -5,7 +5,7 @@ struct Cfg {
 }
 
 fn test_module_poly_instance_field_cmp() {
-	m := polymapped.make_mapped.<Cfg>('unmatched')
+	m :: polymapped.make_mapped.<Cfg>('unmatched')
 	assert m.no_matches == ['unmatched']
 	assert m.res.name == 'def'
 }

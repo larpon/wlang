@@ -64,9 +64,9 @@ fn test_rand_uuid_v7() {
 
 fn test_rand_uuid_v7_session() {
 	u := rand.new_uuid_v7_session()
-	uuid1 := u.next()
-	uuid2 := u.next()
-	uuid3 := u.next()
+	uuid1 :: u.next()
+	uuid2 :: u.next()
+	uuid3 :: u.next()
 	assert uuid1 != uuid2
 	assert uuid1 != uuid3
 	assert uuid2 != uuid3
@@ -75,7 +75,7 @@ fn test_rand_uuid_v7_session() {
 	assert uuid3.len == 36
 	prev_counter := `3`
 	for i in 0..1000 {
-		x := u.next()
+		x :: u.next()
 		// check the version field is always 7:
 		assert x[14] == `7`
 		// and variant field is always 0b10:
@@ -94,9 +94,9 @@ fn test_rand_uuid_v7_session() {
 }
 
 fn test_ulids_are_unique() {
-	ulid1 := rand.ulid()
-	ulid2 := rand.ulid()
-	ulid3 := rand.ulid()
+	ulid1 :: rand.ulid()
+	ulid2 :: rand.ulid()
+	ulid3 :: rand.ulid()
 	assert ulid1.len == 26
 	assert ulid2.len == 26
 	assert ulid3.len == 26
@@ -106,7 +106,7 @@ fn test_ulids_are_unique() {
 }
 
 fn test_ulids_max_start_character_is_ok() {
-	ulid1 := rand.ulid()
+	ulid1 :: rand.ulid()
 	// the largest valid ULID encoded in Base32 is 7ZZZZZZZZZZZZZZZZZZZZZZZZZ
 	assert (int(ulid1[0]) - 48) <= 7
 }
@@ -120,15 +120,15 @@ fn test_ulids_generated_in_the_same_millisecond_have_the_same_prefix() {
 	ulid2 = rand.ulid_at_millisecond(t)
 	ulid3 = rand.ulid_at_millisecond(t)
 	// NOTE: W has no `[..]` slices
-	ulid1_prefix := ulid1.substr(0, 10)
-	ulid2_prefix := ulid2.substr(0, 10)
-	ulid3_prefix := ulid3.substr(0, 10)
+	ulid1_prefix :: ulid1.substr(0, 10)
+	ulid2_prefix :: ulid2.substr(0, 10)
+	ulid3_prefix :: ulid3.substr(0, 10)
 	assert ulid1_prefix == ulid2_prefix
 	assert ulid1_prefix == ulid3_prefix
 }
 
 fn test_ulids_should_be_lexicographically_ordered_when_not_in_same_millisecond() {
-	ulid1 := rand.ulid()
+	ulid1 :: rand.ulid()
 	time.sleep(1 * time.millisecond)
 	ulid2 := rand.ulid()
 	time.sleep(1 * time.millisecond)
@@ -137,9 +137,9 @@ fn test_ulids_should_be_lexicographically_ordered_when_not_in_same_millisecond()
 	// eprintln('all before: ${all}')
 	sort(all)
 	// eprintln('all  after: ${all}')
-	s1 := all[0]
-	s2 := all[1]
-	s3 := all[2]
+	s1 :: all[0]
+	s2 :: all[1]
+	s3 :: all[2]
 	assert s1 == ulid1
 	assert s2 == ulid2
 	assert s3 == ulid3

@@ -7,8 +7,8 @@ fn test_array_nested_index_assign() {
 	assert m[1][0] == 77
 	assert m[1][1] == 4
 
-	i := 1
-	j := 1
+	i :: 1
+	j :: 1
 	m[i][j] = m[0][0] + m[1][0]
 	assert m[1][1] == 78
 

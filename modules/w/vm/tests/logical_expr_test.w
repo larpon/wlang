@@ -21,8 +21,8 @@ fn test_chunk_state_of_logical_or_expression_1() {
 	}
 	ch := cpres.chunk()
 
-	offset := context_init_offset(ch)
-	const_offset := context_init_constants_count(ch)
+	offset :: context_init_offset(ch)
+	const_offset :: context_init_constants_count(ch)
 
 	// cpres.vm.disassemble('test_chunk_state_of_logical_or_expression_1 ==\n== ${code}'@temp, *ch)
 
@@ -55,8 +55,8 @@ fn test_chunk_state_of_logical_or_expression_2() {
 	}
 	ch := cpres.chunk()
 
-	offset := context_init_offset(ch)
-	const_offset := context_init_constants_count(ch)
+	offset :: context_init_offset(ch)
+	const_offset :: context_init_constants_count(ch)
 
 	// cpres.vm.disassemble('test_chunk_state_of_logical_or_expression_2 ==\n== ${code}'@temp, *ch)
 
@@ -89,8 +89,8 @@ fn test_chunk_state_of_logical_or_expression_3() {
 	}
 	ch := cpres.chunk()
 
-	offset := context_init_offset(ch)
-	const_offset := context_init_constants_count(ch)
+	offset :: context_init_offset(ch)
+	const_offset :: context_init_constants_count(ch)
 
 	// cpres.vm.disassemble('test_chunk_state_of_logical_or_expression_3 ==\n== ${code}'@temp, *ch)
 
@@ -123,8 +123,8 @@ fn test_chunk_state_of_logical_and_expression_1() {
 	}
 	ch := cpres.chunk()
 
-	offset := context_init_offset(ch)
-	const_offset := context_init_constants_count(ch)
+	offset :: context_init_offset(ch)
+	const_offset :: context_init_constants_count(ch)
 
 	// cpres.vm.disassemble('test_chunk_state_of_logical_and_expression_1 ==\n== ${code}'@temp, *ch)
 
@@ -157,8 +157,8 @@ fn test_chunk_state_of_logical_and_expression_2() {
 	}
 	ch := cpres.chunk()
 
-	offset := context_init_offset(ch)
-	const_offset := context_init_constants_count(ch)
+	offset :: context_init_offset(ch)
+	const_offset :: context_init_constants_count(ch)
 
 	// cpres.vm.disassemble('test_chunk_state_of_logical_and_expression_2 ==\n== ${code}'@temp, *ch)
 
@@ -191,8 +191,8 @@ fn test_chunk_state_of_logical_and_expression_3() {
 	}
 	ch := cpres.chunk()
 
-	offset := context_init_offset(ch)
-	const_offset := context_init_constants_count(ch)
+	offset :: context_init_offset(ch)
+	const_offset :: context_init_constants_count(ch)
 
 	// cpres.vm.disassemble('test_chunk_state_of_logical_and_expression_3 ==\n== ${code}'@temp, *ch)
 

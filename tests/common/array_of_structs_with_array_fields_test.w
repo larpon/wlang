@@ -35,10 +35,10 @@ fn test_array_of_structs_with_array_fields() {
 	arena := mem.make_arena(cap: 65536)
 	al := arena.allocator()
 	r := new_reg(al)
-	g := r.get(0)
+	g :: r.get(0)
 	assert g.kind == 1
 	assert g.ident == 'string'
-	g2 := r.get(1)
+	g2 :: r.get(1)
 	assert g2.ident == 'rune'
 	println('ok ${g.ident} ${g2.ident}')
 	arena.free()

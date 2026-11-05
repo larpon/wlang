@@ -308,10 +308,10 @@ fn (c &Compiler) call_returns_option_result(expr ast.Expr) bool {
 		if rt == types.c_tid_nothing {
 			return false
 		}
-		k := ts.kind_of(rt)
+		k :: ts.kind_of(rt)
 		return k == .option || k == .result
 	}
-	callee := c.ast.expr(expr.data.call.left)
+	callee :: c.ast.expr(expr.data.call.left)
 	if callee.kind != .ident || expr.data.call.scope_id == '' {
 		return false
 	}
@@ -328,7 +328,7 @@ fn (c &Compiler) call_returns_option_result(expr ast.Expr) bool {
 	if rt == types.c_tid_nothing {
 		return false
 	}
-	kind := ts.kind_of(rt)
+	kind :: ts.kind_of(rt)
 	return kind == .option || kind == .result
 }
 
@@ -389,7 +389,7 @@ pub fn (c &Compiler) define_var(ident string, var_config VarConfig) Symbol {
 	}
 
 	// NOTE: functions and members is only used in the compiler so this is to prevent "<NIL>-holes" in the VM `globals`.
-	var_index := match scope {
+	var_index :: match scope {
 		.function { -1 }
 		.struct { -2 }
 		.member { -3 }
@@ -400,7 +400,7 @@ pub fn (c &Compiler) define_var(ident string, var_config VarConfig) Symbol {
 	}
 
 	// eprintln('compiler (${ptr_str(c)}) symbol.index: ${var_index} ident: "${ident}" scope: "${scope}"')
-	symbol := Symbol{
+	symbol :: Symbol{
 		ident:    ident
 		scope:    scope
 		is_const: var_config.is_const
@@ -458,8 +458,8 @@ pub struct ResolveVarConfig {
 
 pub fn (c &Compiler) resolve_var(ident string, config ResolveVarConfig) !Symbol {
 	if ident in c.symbols {
-		sym := c.symbols[ident]
-		matches := if config.globals_only {
+		sym :: c.symbols[ident]
+		matches :: if config.globals_only {
 			sym.scope == .global
 		} else {
 			sym.scope !in c_non_value_scopes
@@ -508,7 +508,7 @@ fn (c &Compiler) resolve_module_var(ident string) !Symbol {
 		}
 		scoped_ident := '${c.ast.scope_id}.${ident}'
 		found = true
-		scoped := c.resolve_var(scoped_ident, globals_only: true) or {
+		scoped :: c.resolve_var(scoped_ident, globals_only: true) or {
 			found = false
 			Symbol{}
 		}
@@ -522,7 +522,7 @@ fn (c &Compiler) resolve_module_var(ident string) !Symbol {
 
 // try_emit_method_global emits a closure of method `method_scope_id`, returns `true` if emitted.
 pub fn (c &Compiler) try_emit_method_global(method_scope_id string, pos w.Pos) bool {
-	symbol := c.resolve_var(method_scope_id, globals_only: true) or { return false }
+	symbol :: c.resolve_var(method_scope_id, globals_only: true) or { return false }
 	c.emit_get_global(symbol.index, pos)
 	return true
 }
@@ -552,7 +552,7 @@ fn (c &Compiler) module_inits_run_code(mfacts &facts.Facts) bool {
 			if !c.stmt_allocates_global(module_name, m.code_ast, stmt_id) || c.decl_value_is_fn(m.code_ast, stmt_id) {
 				continue
 			}
-			stmt := m.code_ast.stmt(stmt_id)
+			stmt :: m.code_ast.stmt(stmt_id)
 			if stmt.kind == .decl && !ast.is_simple_init_expr(m.code_ast, stmt.data.decl.value) {
 				return true
 			}
@@ -568,11 +568,11 @@ fn (c &Compiler) is_global_fn_decl(code_ast &ast.Ast, stmt_id ast.StmtId) bool {
 
 // append_fn_def_code appends the code from `start` to the end to `defs` (fn without captures).
 fn (c &Compiler) append_fn_def_code(defs []u8, start u32) {
-	code := c.fun.chunk.code
+	code :: c.fun.chunk.code
 	i := start
 	for i < u32(code.len) {
 		op := bytecode.OpCode(code[i])
-		size := u32(bytecode.instruction_size(op))
+		size :: u32(bytecode.instruction_size(op))
 		if op == .closure {
 			if code[i + size - 1] != 0 {
 				return
@@ -588,7 +588,7 @@ fn (c &Compiler) append_fn_def_code(defs []u8, start u32) {
 }
 
 fn (c &Compiler) stmt_allocates_global(module_name string, code_ast &ast.Ast, stmt_id ast.StmtId) bool {
-	stmt := code_ast.stmt(stmt_id)
+	stmt :: code_ast.stmt(stmt_id)
 	if stmt.kind != .decl {
 		return false
 	}
@@ -620,7 +620,7 @@ fn (c &Compiler) stmt_allocates_global(module_name string, code_ast &ast.Ast, st
 
 // preregister_fn_slot preregisters global slot for the fn or method decl `stmt_id`.
 fn (c &Compiler) preregister_fn_slot(code_ast &ast.Ast, stmt_id ast.StmtId, slot int) {
-	decl := code_ast.stmt(stmt_id)
+	decl :: code_ast.stmt(stmt_id)
 	value := code_ast.expr(decl.data.decl.value)
 	if value.kind == .fn_expr {
 		// NOTE: methods and module fns are keyed by full scope id to allow fn, methods in program/module scopes to coexist
@@ -646,7 +646,7 @@ fn (c &Compiler) declare_global_at(ident string, slot int) {
 
 // decl_kept returns `true` if `stmt_id` of `module_name` is compiled.
 fn (c &Compiler) decl_kept(module_name string, stmt_id ast.StmtId) bool {
-	f := c.config.compile_filter
+	f :: c.config.compile_filter
 	if f == nil {
 		return true
 	}
@@ -658,7 +658,7 @@ fn (c &Compiler) decl_kept(module_name string, stmt_id ast.StmtId) bool {
 }
 
 fn (c &Compiler) decl_value_is_fn(code_ast &ast.Ast, stmt_id ast.StmtId) bool {
-	stmt := code_ast.stmt(stmt_id)
+	stmt :: code_ast.stmt(stmt_id)
 	if stmt.kind == .decl {
 		return code_ast.expr(stmt.data.decl.value).kind == .fn_expr
 	}
@@ -679,11 +679,11 @@ enum ModuleInits {
 
 // TODO: I am still unsure if this approach is feasible in terms of complexity and speed long-term.
 fn (c &Compiler) compile_module_decls(module_name string, module_ast &ast.Ast, pass ModuleCompilePass) {
-	saved_ast := c.ast
+	saved_ast :: c.ast
 	c.ast = module_ast
 	for _, stmt_id in module_ast.body {
 		stmt := module_ast.stmt(stmt_id)
-		allocates := c.stmt_allocates_global(module_name, module_ast, stmt_id)
+		allocates :: c.stmt_allocates_global(module_name, module_ast, stmt_id)
 		if pass.fns {
 			if allocates && c.decl_value_is_fn(module_ast, stmt_id) {
 				if c.decl_kept(module_name, stmt_id) {
@@ -695,7 +695,7 @@ fn (c &Compiler) compile_module_decls(module_name string, module_ast &ast.Ast, p
 		} else {
 			if allocates && !c.decl_value_is_fn(module_ast, stmt_id) {
 				if pass.inits != .all && stmt.kind == .decl {
-					simple := ast.is_simple_init_expr(module_ast, stmt.data.decl.value)
+					simple :: ast.is_simple_init_expr(module_ast, stmt.data.decl.value)
 					if simple != (pass.inits == .simple) {
 						continue
 					}
@@ -726,7 +726,7 @@ pub fn (c &Compiler) emit_byte(b u8) int {
 }
 
 pub fn (c &Compiler) emit_op_byte(op_code bytecode.OpCode, b1 u8) int {
-	code_index := c.emit_op(op_code)
+	code_index :: c.emit_op(op_code)
 	c.fun.chunk.write(b1)
 	return code_index
 }
@@ -757,7 +757,7 @@ pub fn (c &Compiler) emit_op_short(op_code bytecode.OpCode, b u16) int {
 	if op_code == .get_global && c.config.compile_filter != nil && int(b) in c.config.compile_filter.skipped {
 		c.config.compile_filter.missed = true
 	}
-	code_index := c.emit_op(op_code)
+	code_index :: c.emit_op(op_code)
 	c.fun.chunk.write_u16(b)
 	return code_index
 }
@@ -767,7 +767,7 @@ pub fn (c &Compiler) emit_u32(b u32) int {
 }
 
 pub fn (c &Compiler) emit_op_u32(op_code bytecode.OpCode, b u32) int {
-	code_index := c.emit_op(op_code)
+	code_index :: c.emit_op(op_code)
 	c.fun.chunk.write_u32(b)
 	return code_index
 }
@@ -855,18 +855,18 @@ pub fn (c &Compiler) remove_last_op() {
 
 pub fn (c &Compiler) emit_jump(op_code bytecode.OpCode) int {
 	assert op_code == .jump || op_code == .jump_if_false || op_code == .jump_if_true || op_code == .jump_if_no_opt_res || op_code == .loop_end || op_code == .code_end
-	ci := c.emit_op_u32(op_code, max_u32) // 32bit address placeholder for jumping
+	ci :: c.emit_op_u32(op_code, max_u32) // 32bit address placeholder for jumping
 	// eprintln('emitting jump .${op_code} at index ${ci}')
 	return ci // code index where op_code was inserted
 }
 
 pub fn (c &Compiler) patch_jump(jump_code_index int, jump_address u32) {
 	// eprintln('patching jump at index ${jump_code_index}/${c.fun.chunk.code.len}...')
-	op_code := bytecode.OpCode(c.fun.chunk.code[jump_code_index])
+	op_code :: bytecode.OpCode(c.fun.chunk.code[jump_code_index])
 	assert op_code == .jump || op_code == .jump_if_false || op_code == .jump_if_true || op_code == .jump_if_no_opt_res // , c.config.source
 	// eprintln('patching jump .${op_code} at index ${jump_code_index}')
 
-	offset := jump_code_index + 1
+	offset :: jump_code_index + 1
 	c.fun.chunk.code[offset] = u8((jump_address >> 24) & 0xff)
 	c.fun.chunk.code[offset + 1] = u8((jump_address >> 16) & 0xff)
 	c.fun.chunk.code[offset + 2] = u8((jump_address >> 8) & 0xff)
@@ -896,7 +896,7 @@ pub fn (c &Compiler) patch_ends(op_end bytecode.OpCode, from u32) {
 	code_end := c.code_end()
 	for i < code_end {
 		op_code := bytecode.OpCode(c.fun.chunk.code[i])
-		op_size := u32(bytecode.instruction_size(op_code))
+		op_size :: u32(bytecode.instruction_size(op_code))
 		if op_code == op_end {
 			c.fun.chunk.code[i] = u8(bytecode.OpCode.jump)
 			c.patch_jump(int(i), code_end)
@@ -908,7 +908,7 @@ pub fn (c &Compiler) patch_ends(op_end bytecode.OpCode, from u32) {
 }
 
 pub fn (c &Compiler) emit_loop(loop_start u32) int {
-	ci := c.emit_op_u32(.loop, loop_start)
+	ci :: c.emit_op_u32(.loop, loop_start)
 	return ci // code index where '.loop' was inserted
 }
 
@@ -1015,7 +1015,7 @@ fn (c &Compiler) find_type(ident string, scope_id string) types.TypeId {
 	if !r.found() {
 		return -1
 	}
-	obj := c.facts().object_at(r.si, r.oi)
+	obj :: c.facts().object_at(r.si, r.oi)
 	if obj.kind == .var_obj || obj.tid <= 0 {
 		return -1
 	}

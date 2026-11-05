@@ -16,7 +16,7 @@ fn test_alias_array_method_on_struct_field() {
 		lexeme: strings.new_builder(8, al)
 	}
 	h.lexeme.write_u8(`b`)
-	s := h.lexeme.clone(al)
+	s :: h.lexeme.clone(al)
 	assert s.len == 1
 	// builtin `array` method must resolve through the alias
 	h.buf.free()

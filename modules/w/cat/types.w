@@ -13,7 +13,7 @@ fn (c &Cat) type_resolve(tid types.TypeId, scope_id string, pos w.Pos) types.Typ
 	match rec.kind {
 		.deferred, .tref {
 			type_ref := rec.data.type_name
-			is_cacheable := type_ref.poly_args.len == 0 && c.poly_env == nil
+			is_cacheable :: type_ref.poly_args.len == 0 && c.poly_env == nil
 			if is_cacheable && tid in c.resolved_parser_types {
 				return c.resolved_parser_types[tid]
 			}
@@ -22,7 +22,7 @@ fn (c &Cat) type_resolve(tid types.TypeId, scope_id string, pos w.Pos) types.Typ
 			if found <= 0 {
 				return tid
 			}
-			resolved := c.ts.with_refs(found, c.ts.refs(found) + rec.refs)
+			resolved :: c.ts.with_refs(found, c.ts.refs(found) + rec.refs)
 			if is_cacheable {
 				c.resolved_parser_types[tid] = resolved
 			}
@@ -46,11 +46,11 @@ fn (c &Cat) type_resolve(tid types.TypeId, scope_id string, pos w.Pos) types.Typ
 			})
 		}
 		.fixed_array {
-			inner := c.type_resolve(rec.data.fa.value_type, scope_id, pos)
+			inner :: c.type_resolve(rec.data.fa.value_type, scope_id, pos)
 			length := rec.data.fa.len
 			if length < 0 && rec.data.fa.len_expr != 0 {
 				unit := c.unit_of_scope(scope_id)
-				len_value := c.make_comptime_value_eval(unit, scope_id, rec.data.fa.len_expr, false) or {
+				len_value :: c.make_comptime_value_eval(unit, scope_id, rec.data.fa.len_expr, false) or {
 					if c.is_decl_delayed {
 						return tid
 					}
@@ -98,7 +98,7 @@ fn (c &Cat) type_resolve(tid types.TypeId, scope_id string, pos w.Pos) types.Typ
 			changed := false
 			params := []types.ParamRec{cap: int(rec.data.fnt.params.len), @allocator: c.ts.allocator}
 			for _, param in rec.data.fnt.params {
-				param_tid := c.type_resolve(param.tid, scope_id, pos)
+				param_tid :: c.type_resolve(param.tid, scope_id, pos)
 				changed = changed || param_tid != param.tid
 				params << types.ParamRec{
 					ident:       param.ident
@@ -139,11 +139,11 @@ fn (c &Cat) find_type_by_name(type_ref types.TypeNameData, from string, pos w.Po
 		}
 		mod := w.str_view(from, qualifier_index + 1, int(from.len))
 		parent_scope := w.str_view(from, 0, qualifier_index)
-		key := c.facts.module_key_of(mod, parent_scope) or {
+		key :: c.facts.module_key_of(mod, parent_scope) or {
 			c.error('unknown module "${mod}", did you `\$import ${mod}`?'@error, pos)
 			return 0
 		}
-		mod_unit := c.units[c.unit_index_by_key[key]]
+		mod_unit :: c.units[c.unit_index_by_key[key]]
 		if type_ref.ident in mod_unit.syms {
 			sym = mod_unit.syms[type_ref.ident]
 			found = sym.kind == .type_decl
@@ -227,7 +227,7 @@ fn (c &Cat) is_string(tid types.TypeId) bool {
 
 @[inline]
 fn (c &Cat) is_bool(tid types.TypeId) bool {
-	prim := c.type_prim(tid)
+	prim :: c.type_prim(tid)
 	return prim == .bool || prim == .untyped_bool
 }
 
@@ -309,8 +309,8 @@ fn (c &Cat) is_same_type(tid_a types.TypeId, tid_b types.TypeId) bool {
 			return c.is_same_type(type_a.data.mp.key_type, type_b.data.mp.key_type) && c.is_same_type(type_a.data.mp.value_type, type_b.data.mp.value_type)
 		}
 		.fn_type {
-			params_a := type_a.data.fnt.params
-			params_b := type_b.data.fnt.params
+			params_a :: type_a.data.fnt.params
+			params_b :: type_b.data.fnt.params
 			if params_a.len != params_b.len
 				|| !c.is_same_type_or_void(type_a.data.fnt.return_type, type_b.data.fnt.return_type) {
 				return false
@@ -333,7 +333,7 @@ fn (c &Cat) is_same_type(tid_a types.TypeId, tid_b types.TypeId) bool {
 
 @[inline]
 fn (c &Cat) is_same_type_or_void(tid_a types.TypeId, tid_b types.TypeId) bool {
-	is_void_a := tid_a <= 0 || c.ts.is_void(tid_a)
+	is_void_a :: tid_a <= 0 || c.ts.is_void(tid_a)
 	is_void_b := tid_b <= 0 || c.ts.is_void(tid_b)
 	if is_void_a || is_void_b {
 		return is_void_a && is_void_b
@@ -357,11 +357,11 @@ fn (c &Cat) cycle_error(scope_id string, pos w.Pos) {
 
 // type_resolve_in is `type_resolve` and reports unknown types as `unknown <usage> \`T\`<suffix>`.
 fn (c &Cat) type_resolve_in(tid types.TypeId, from string, pos w.Pos, usage string, suffix string) types.TypeId {
-	saved_usage := c.unknown_type_usage
-	saved_suffix := c.unknown_type_suffix
+	saved_usage :: c.unknown_type_usage
+	saved_suffix :: c.unknown_type_suffix
 	c.unknown_type_usage = usage
 	c.unknown_type_suffix = suffix
-	resolved := c.type_resolve(tid, from, pos)
+	resolved :: c.type_resolve(tid, from, pos)
 	c.unknown_type_usage = saved_usage
 	c.unknown_type_suffix = saved_suffix
 	return resolved
@@ -369,7 +369,7 @@ fn (c &Cat) type_resolve_in(tid types.TypeId, from string, pos w.Pos, usage stri
 
 // type_enum_name returns name of enum `tid`, prefixed by its module if declared in another module.
 fn (c &Cat) type_enum_name(tid types.TypeId) string {
-	rec := c.ts.get(c.type_of_unaliased(tid))
+	rec :: c.ts.get(c.type_of_unaliased(tid))
 	scope := rec.data.en.scope_id
 	if scope == c.fn_ctx.unit.scope_id || scope == w.c_global_ident || scope == '' {
 		return rec.data.en.ident
@@ -385,14 +385,14 @@ fn (c &Cat) type_source_name(tid types.TypeId) string {
 	if elem := c.type_of_chan_elem(tid) {
 		return 'chan ${c.type_source_name(elem)}'@(c.allocator)
 	}
-	base := c.type_of_declaration(tid)
+	base :: c.type_of_declaration(tid)
 	if base in c.struct_instances {
 		inst := c.struct_instances[base]
 		args := []string{cap: int(inst.env.tids.len), @allocator: c.allocator}
 		for i, arg_tid in inst.env.tids {
 			args << if inst.env.is_value[i] { '${inst.env.values[i]}'@(c.allocator) } else { c.type_source_name(arg_tid) }
 		}
-		refs := '&'.repeat(c.type_ref_count(tid), c.allocator)
+		refs :: '&'.repeat(c.type_ref_count(tid), c.allocator)
 		return '${refs}${inst.template_key.all_after_last('.', c.allocator)}.<${args.join(', ', c.allocator)}>'@(c.allocator)
 	}
 	return c.ts.ident(tid)
@@ -405,7 +405,7 @@ fn (c &Cat) type_of_struct(tid types.TypeId) types.TypeId {
 		return 0
 	}
 	base := c.ts.with_refs(c.type_of_unaliased(tid), 0)
-	kind := c.ts.kind_of(base)
+	kind :: c.ts.kind_of(base)
 	if kind == .struct_type || kind == .union_type {
 		return base
 	}
@@ -424,7 +424,7 @@ fn (c &Cat) type_of_struct(tid types.TypeId) types.TypeId {
 // type_of_builtin returns type `ident` declared in builtin module, or 0.
 fn (c &Cat) type_of_builtin(ident string) types.TypeId {
 	if ident in c.builtin.syms {
-		sym := c.builtin.syms[ident]
+		sym :: c.builtin.syms[ident]
 		if sym.kind == .type_decl {
 			return sym.tid
 		}
@@ -438,7 +438,7 @@ fn (c &Cat) type_of_field(struct_tid types.TypeId, ident string) ?types.TypeId {
 		return none
 	}
 	// NOTE: struct copies made before fields were known have no fields, declared type has them
-	rec := c.ts.get(c.type_of_declaration(struct_tid))
+	rec :: c.ts.get(c.type_of_declaration(struct_tid))
 	for _, field in rec.data.st.fields {
 		if field.ident == ident {
 			return field.tid
@@ -450,7 +450,7 @@ fn (c &Cat) type_of_field(struct_tid types.TypeId, ident string) ?types.TypeId {
 // type_of_elem returns element type of array, fixed array, map or string `tid`, or 0.
 fn (c &Cat) type_of_elem(tid types.TypeId) types.TypeId {
 	unaliased := c.type_of_unaliased(tid)
-	rec := c.ts.get(unaliased)
+	rec :: c.ts.get(unaliased)
 	match rec.kind {
 		.array { return rec.data.wrap.value_type }
 		.fixed_array { return rec.data.fa.value_type }
@@ -470,7 +470,7 @@ fn (c &Cat) type_fn_data(tid types.TypeId) ?types.FnData {
 		return none
 	}
 	unaliased := c.type_of_unaliased(tid)
-	rec := c.ts.get(unaliased)
+	rec :: c.ts.get(unaliased)
 	if rec.kind != .fn_type {
 		return none
 	}
@@ -482,7 +482,7 @@ fn (c &Cat) type_of_option_value(tid types.TypeId) types.TypeId {
 	if tid <= 0 {
 		return tid
 	}
-	rec := c.ts.get(tid)
+	rec :: c.ts.get(tid)
 	if rec.kind == .option || rec.kind == .result {
 		return rec.data.wrap.value_type
 	}
@@ -494,7 +494,7 @@ fn (c &Cat) is_option_or_result(tid types.TypeId) bool {
 	if tid <= 0 {
 		return false
 	}
-	kind := c.ts.kind_of(tid)
+	kind :: c.ts.kind_of(tid)
 	return kind == .option || kind == .result
 }
 
@@ -510,7 +510,7 @@ fn (c &Cat) type_identity_key(rec types.TypeRec) string {
 
 // type_register_declared saves `tid` as declared type of its struct, union or enum.
 fn (c &Cat) type_register_declared(tid types.TypeId) {
-	key := c.type_identity_key(c.ts.get(tid))
+	key :: c.type_identity_key(c.ts.get(tid))
 	if key != '' {
 		c.declared_types_by_key[key] = tid
 	}
@@ -532,11 +532,11 @@ fn (c &Cat) refresh_ref_copies() {
 			}
 			continue
 		}
-		key := c.type_identity_key(rec)
+		key :: c.type_identity_key(rec)
 		if key == '' || key !in c.declared_types_by_key {
 			continue
 		}
-		base := c.declared_types_by_key[key]
+		base :: c.declared_types_by_key[key]
 		if base == i {
 			continue
 		}
@@ -566,12 +566,12 @@ fn (c &Cat) type_of_alias(ident string) ?types.TypeId {
 
 // alias_decl_scope returns scope id of declaration of alias `alias_tid` or of its original.
 fn (c &Cat) alias_decl_scope(alias_tid types.TypeId) string {
-	rec := c.ts.get(alias_tid)
+	rec :: c.ts.get(alias_tid)
 	if rec.data.al.scope_id != '' {
 		return rec.data.al.scope_id
 	}
 	for tid, scope in c.alias_scope {
-		other := c.ts.recs[tid]
+		other :: c.ts.recs[tid]
 		if other.data.al.ident == rec.data.al.ident && c.is_same_type(other.data.al.value_type, rec.data.al.value_type) {
 			return scope
 		}
@@ -589,7 +589,7 @@ fn (c &Cat) type_of_declaration(tid types.TypeId) types.TypeId {
 	}
 	key := c.type_identity_key(c.ts.get(tid))
 	if key != '' && key in c.declared_types_by_key {
-		declared := c.declared_types_by_key[key]
+		declared :: c.declared_types_by_key[key]
 		for int(c.declared_types_by_tid.len) <= int(tid) {
 			c.declared_types_by_tid << 0
 		}
@@ -610,7 +610,7 @@ fn (c &Cat) type_of_unaliased(tid types.TypeId) types.TypeId {
 	if tid <= 0 {
 		return tid
 	}
-	rec := c.ts.rec_ref(tid)
+	rec :: c.ts.rec_ref(tid)
 	if rec.kind != .alias_type {
 		return tid
 	}

@@ -3,7 +3,7 @@ one :: fn() int {
 }
 
 two :: fn() int {
-	r := one()
+	r :: one()
 	return r + r
 }
 

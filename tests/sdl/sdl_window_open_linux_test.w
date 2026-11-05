@@ -36,7 +36,7 @@ fn main() {
 	assert SDL_CreateWindowAndRenderer(c'W SDL regression', 320, 240, 0, &win, &renderer)
 	assert win != nil
 	assert renderer != nil
-	id := SDL_GetWindowID(win)
+	id :: SDL_GetWindowID(win)
 	assert id != 0
 	// Show + pump + small delay so the window is briefly visible (give the API time to paint)
 	// It should show a black background with white text 'TEST' centered-ish

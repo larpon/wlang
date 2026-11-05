@@ -47,7 +47,7 @@ fn test_select() {
 		}
 	}
 	// Use Gauß' formula
-	expected_sum := i64(30000) * (30000 - 1) / 2
+	expected_sum :: i64(30000) * (30000 - 1) / 2
 	assert sum == expected_sum
 
 	sumrec := <-chsum

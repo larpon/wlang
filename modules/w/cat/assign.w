@@ -34,7 +34,7 @@ fn (c &Cat) can_assign(from types.TypeId, to types.TypeId) bool {
 	to_refs := c.type_ref_count(to_unaliased)
 	if from_refs == 0 && to_refs == 1 {
 		// arrays and maps are references so value passes for `&` of type
-		from_container_kind := c.ts.kind_of(from_unaliased)
+		from_container_kind :: c.ts.kind_of(from_unaliased)
 		if (from_container_kind == .array || from_container_kind == .map_type)
 			&& c.is_same_type(from_unaliased, c.ts.with_refs(to_unaliased, 0)) {
 			return true
@@ -44,15 +44,15 @@ fn (c &Cat) can_assign(from types.TypeId, to types.TypeId) bool {
 		// `[]T`/`#[K]V` are the builtin `array`/`map` structs
 		from_base := c.ts.with_refs(from_unaliased, 0)
 		to_base := c.ts.with_refs(to_unaliased, 0)
-		from_base_kind := c.ts.kind_of(from_base)
+		from_base_kind :: c.ts.kind_of(from_base)
 		to_decl := c.type_of_declaration(to_base)
 		if (from_base_kind == .array && to_decl == c.type_of_declaration(c.type_of_builtin_struct('array')))
 			|| (from_base_kind == .map_type && to_decl == c.type_of_declaration(c.type_of_builtin_struct('map'))) {
 			return true
 		}
 	}
-	from_base_prim := c.type_prim(c.ts.with_refs(from_unaliased, 0))
-	to_base_prim := c.type_prim(c.ts.with_refs(to_unaliased, 0))
+	from_base_prim :: c.type_prim(c.ts.with_refs(from_unaliased, 0))
+	to_base_prim :: c.type_prim(c.ts.with_refs(to_unaliased, 0))
 	if from_refs > 0 && from_refs == to_refs && (from_base_prim == .u8 || from_base_prim == .char || from_base_prim == .i8)
 		&& (to_base_prim == .u8 || to_base_prim == .char || to_base_prim == .i8) {
 		// `&u8`, `&char` and `&i8` C strings point at same bytes
@@ -70,11 +70,11 @@ fn (c &Cat) can_assign(from types.TypeId, to types.TypeId) bool {
 		}
 		return c.ts.can_be_promoted_to(from_unaliased, to_unaliased)
 	}
-	from_kind := c.ts.kind_of(from_unaliased)
+	from_kind :: c.ts.kind_of(from_unaliased)
 	to_kind := c.ts.kind_of(to_unaliased)
 	if from_kind == .fixed_array && to_kind == .fixed_array && from_refs == to_refs {
-		from_fixed := c.ts.get(from_unaliased).data.fa
-		to_fixed := c.ts.get(to_unaliased).data.fa
+		from_fixed :: c.ts.get(from_unaliased).data.fa
+		to_fixed :: c.ts.get(to_unaliased).data.fa
 		return from_fixed.len == to_fixed.len && c.is_same_type(c.type_of_unaliased(from_fixed.value_type), c.type_of_unaliased(to_fixed.value_type))
 	}
 	if from_kind == .array && to_kind == .array && from_refs == to_refs {
@@ -90,7 +90,7 @@ fn (c &Cat) can_assign(from types.TypeId, to types.TypeId) bool {
 }
 
 fn (c &Cat) is_fn_type_call(id ast.ExprId) bool {
-	e := c.fn_ctx.unit.code_ast.expr(id)
+	e :: c.fn_ctx.unit.code_ast.expr(id)
 	if e.kind != .call {
 		return false
 	}
@@ -103,7 +103,7 @@ fn (c &Cat) check_has_value(id ast.ExprId, from types.TypeId) bool {
 	if from > 0 && !c.is_void(from) {
 		return true
 	}
-	e := c.fn_ctx.unit.code_ast.expr(id)
+	e :: c.fn_ctx.unit.code_ast.expr(id)
 	if e.kind != .call {
 		return true
 	}
@@ -120,8 +120,8 @@ fn (c &Cat) check_same_type_names(from types.TypeId, to types.TypeId, pos w.Pos)
 	if c.type_source_name(from) != c.type_source_name(to) {
 		return false
 	}
-	from_ident := c.ts.fqi(c.ts.with_refs(from, 0)) or { return false }
-	to_ident := c.ts.fqi(c.ts.with_refs(to, 0)) or { return false }
+	from_ident :: c.ts.fqi(c.ts.with_refs(from, 0)) or { return false }
+	to_ident :: c.ts.fqi(c.ts.with_refs(to, 0)) or { return false }
 	c.error_details('`${from_ident}` is not `${to_ident}`'@error, pos, 'both types are named `${c.type_source_name(from)}` but they are declared in different modules'@(c.allocator))
 	return true
 }
@@ -162,7 +162,7 @@ fn (c &Cat) check_assign_value(id ast.ExprId, from types.TypeId, to types.TypeId
 
 fn (c &Cat) is_comptime_number(id ast.ExprId) bool {
 	unit := c.fn_ctx.unit
-	value := c.make_comptime_value_eval(unit, c.cur_scope(), id, false) or { return false }
+	value :: c.make_comptime_value_eval(unit, c.cur_scope(), id, false) or { return false }
 	return value.kind == .int || value.kind == .float
 }
 

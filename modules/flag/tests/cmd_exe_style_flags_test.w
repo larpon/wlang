@@ -14,8 +14,8 @@ struct Config {
 
 fn test_cmd_exe() ! {
 	cmd_exe_args := ['/a', 'C:\\', '/B', 'xyz', '/a', 'D:\\', '/d', '/e', '/c', '"xyz"']
-	m := flag.to_struct.<Config>(cmd_exe_args, style: .cmd_exe, delimiter: '/')!
-	config := m.res
+	m :: flag.to_struct.<Config>(cmd_exe_args, style: .cmd_exe, delimiter: '/')!
+	config :: m.res
 	assert config.big_b == 'xyz'
 	assert config.small_b == false
 	assert config.a_device.len == 2
@@ -30,8 +30,8 @@ fn test_cmd_exe() ! {
 
 fn test_cmd_exe_mixed() ! {
 	cmd_exe_mixed_args := ['/a', 'C:\\', '/Big', 'hij', '/a', 'D:\\', '/Dev', '/e', '/c', '"xyz"']
-	m := flag.to_struct.<Config>(cmd_exe_mixed_args, style: .cmd_exe, delimiter: '/')!
-	config := m.res
+	m :: flag.to_struct.<Config>(cmd_exe_mixed_args, style: .cmd_exe, delimiter: '/')!
+	config :: m.res
 	assert config.big_b == 'hij'
 	assert config.small_b == false
 	assert config.a_device.len == 2
@@ -54,8 +54,8 @@ fn test_cmd_exe_with_tail() ! {
 		'"xyz"', '"/path/to/x"',
 		'"/path/to/y"', '"/path/to/z"',
 	]
-	m := flag.to_struct.<Config>(cmd_exe_args_with_tail, style: .cmd_exe, delimiter: '/')!
-	config := m.res
+	m :: flag.to_struct.<Config>(cmd_exe_args_with_tail, style: .cmd_exe, delimiter: '/')!
+	config :: m.res
 	assert config.big_b == 'xyz'
 	assert config.small_b
 	assert config.a_device.len == 2

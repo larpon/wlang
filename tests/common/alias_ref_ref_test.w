@@ -15,7 +15,7 @@ fn take(p &Pt) int {
 }
 
 fn field_of_ref(r PosRef) int {
-	rr := &r
+	rr :: &r
 	return rr.x
 }
 

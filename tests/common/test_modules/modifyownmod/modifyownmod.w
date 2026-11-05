@@ -4,21 +4,21 @@ struct Opt {
 
 fn make() $T
 $modify {
-	ti := $typeof(T)
+	ti :: $typeof(T)
 	return ti.kind == TypeInfoKind.struct
 } {
 	return T{}
 }
 
 fn four() int {
-	o := Opt{}
+	o :: Opt{}
 	return o.x + 1
 }
 
 run_four :: $run four()
 
 pub fn made_x() int {
-	o := make.<Opt>()
+	o :: make.<Opt>()
 	return o.x
 }
 

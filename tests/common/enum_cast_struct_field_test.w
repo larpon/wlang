@@ -25,7 +25,7 @@ fn test_cast_struct_field_to_enum() {
 	assert Kind(instr.imm) == .second
 	assert kind_of(Instr{imm: 7}) == .third
 	assert kind_of_ref(&instr) == .second
-	prog := Program{instr: Instr{imm: 7}}
+	prog :: Program{instr: Instr{imm: 7}}
 	assert Kind(prog.instr.imm) == .third
 	assert Kind((instr.imm)) == .second
 }

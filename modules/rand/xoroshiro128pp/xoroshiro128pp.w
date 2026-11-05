@@ -27,8 +27,8 @@ pub fn (rng &XOROS128PPRNG) seed(seed_data []u32) {
 		eprintln('XOROS128PPRNG needs 4 u32s to be seeded.')
 		exit(1)
 	}
-	init_state0 := u64(seed_data[0]) | (u64(seed_data[1]) << 32)
-	init_state1 := u64(seed_data[2]) | (u64(seed_data[3]) << 32)
+	init_state0 :: u64(seed_data[0]) | (u64(seed_data[1]) << 32)
+	init_state1 :: u64(seed_data[2]) | (u64(seed_data[3]) << 32)
 	rng.state0 = init_state0
 	rng.state1 = init_state1
 	rng.u64()
@@ -42,7 +42,7 @@ pub fn (rng &XOROS128PPRNG) seed(seed_data []u32) {
 pub fn (rng &XOROS128PPRNG) u8() u8 {
 	if rng.bytes_left >= 1 {
 		rng.bytes_left -= 1
-		value := u8(rng.buffer)
+		value :: u8(rng.buffer)
 		rng.buffer >>= 8
 		return value
 	}
@@ -57,7 +57,7 @@ pub fn (rng &XOROS128PPRNG) u8() u8 {
 pub fn (rng &XOROS128PPRNG) u16() u16 {
 	if rng.bytes_left >= 2 {
 		rng.bytes_left -= 2
-		value := u16(rng.buffer)
+		value :: u16(rng.buffer)
 		rng.buffer >>= 16
 		return value
 	}
@@ -72,7 +72,7 @@ pub fn (rng &XOROS128PPRNG) u16() u16 {
 pub fn (rng &XOROS128PPRNG) u32() u32 {
 	if rng.bytes_left >= 4 {
 		rng.bytes_left -= 4
-		value := u32(rng.buffer)
+		value :: u32(rng.buffer)
 		rng.buffer >>= 32
 		return value
 	}
@@ -87,7 +87,7 @@ pub fn (rng &XOROS128PPRNG) u32() u32 {
 pub fn (rng &XOROS128PPRNG) u64() u64 {
 	oldstate0 := rng.state0
 	oldstate1 := rng.state1
-	res := rotl(oldstate0 + oldstate1, 17) + oldstate0
+	res :: rotl(oldstate0 + oldstate1, 17) + oldstate0
 	oldstate1 = oldstate1 ^ oldstate0
 	rng.state0 = rotl(oldstate0, 49) ^ oldstate1 ^ (oldstate1 << 21)
 	rng.state1 = rotl(oldstate1, 28)

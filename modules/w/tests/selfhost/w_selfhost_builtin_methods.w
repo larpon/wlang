@@ -43,7 +43,7 @@ fn run_src(src string, arena &mem.Arena) string {
 		eprintln('cat error: ${e.text}')
 	}
 	assert code_ast.errors.len == 0
-	memory := vm.new_memory(ts, al)
+	memory :: vm.new_memory(ts, al)
 	cp := vm.make_compiler(vm.CompilerConfig{
 		facts:     fs
 		memory:    memory
@@ -107,7 +107,7 @@ fn batch_want(wants []string) string {
 
 fn main() {
 	arena := mem.make_arena(cap: 268435456)
-	dl := '$'
+	dl :: '$'
 
 	srcs := []string{}
 	wants := []string{}

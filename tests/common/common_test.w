@@ -23,7 +23,7 @@ struct Session {
 
 fn worker(s &Session, todo chan int, done chan int) {
 	for {
-		i := <-todo or { -1 }
+		i :: <-todo or { -1 }
 		if i < 0 {
 			break
 		}

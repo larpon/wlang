@@ -9,8 +9,8 @@ $import w.types
 
 fn main() {
 	arena := mem.make_arena(cap: 268435456)
-	al := arena.allocator()
-	src := 'struct Pt { x int }
+	al :: arena.allocator()
+	src :: 'struct Pt { x int }
 r := Pt{x: 1} == Pt{x: 2}
 n := Pt{x: 1} != Pt{x: 2}
 q := 1 == 2
@@ -39,7 +39,7 @@ if q { } else if Uo{x: 5} == Uo{x: 6} { }'
 		if st.kind != .decl {
 			continue
 		}
-		ve := code_ast.expr(st.data.decl.value)
+		ve :: code_ast.expr(st.data.decl.value)
 		if st.data.decl.ident == 'r' {
 			found++
 			assert ve.kind == .call
@@ -52,7 +52,7 @@ if q { } else if Uo{x: 5} == Uo{x: 6} { }'
 			found++
 
 			assert ve.kind == .prefix
-			inner := code_ast.expr(ve.data.prefix.right)
+			inner :: code_ast.expr(ve.data.prefix.right)
 			assert inner.kind == .call
 		}
 		if st.data.decl.ident == 'q' {
@@ -63,7 +63,7 @@ if q { } else if Uo{x: 5} == Uo{x: 6} { }'
 			found++
 
 			assert ve.kind == .call
-			callee := code_ast.expr(ve.data.call.left)
+			callee :: code_ast.expr(ve.data.call.left)
 			assert callee.kind == .member
 			assert callee.data.ident.value == '=='
 		}
@@ -74,12 +74,12 @@ if q { } else if Uo{x: 5} == Uo{x: 6} { }'
 	for_calls := 0
 	elseif_calls := 0
 	for _, sid in code_ast.body {
-		st := code_ast.stmt(sid)
+		st :: code_ast.stmt(sid)
 		if st.kind == .for_stmt && code_ast.expr(st.data.for.cond).kind == .call {
 			for_calls++
 		}
 		if st.kind == .expr_stmt {
-			e := code_ast.expr(st.data.es.expr)
+			e :: code_ast.expr(st.data.es.expr)
 			if e.kind == .if_expr {
 				for _, ei in e.data.if.elseif {
 					if code_ast.expr(ei.cond).kind == .call {

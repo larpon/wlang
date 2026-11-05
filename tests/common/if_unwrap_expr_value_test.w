@@ -6,9 +6,9 @@ fn find(ok bool) ?int {
 }
 
 fn test_if_unwrap_expr_value() {
-	a := if _ := find(true) { true } else { false }
-	b := if _ := find(false) { true } else { false }
-	c := if v := find(true) { v + 1 } else { -1 }
+	a :: if _ := find(true) { true } else { false }
+	b :: if _ := find(false) { true } else { false }
+	c :: if v := find(true) { v + 1 } else { -1 }
 	assert a
 	assert !b
 	assert c == 1

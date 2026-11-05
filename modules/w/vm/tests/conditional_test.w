@@ -12,7 +12,7 @@ c_arena_cap :: u64(64 * 1024 * 1024)
 fn test_last_popped_values_of_if_else_stmts() {
 	// 'if 1 { 10 }':                               10 // TODO: type mismatch error
 	// 'if ((if false { 10 } else { 20 })) { 10 } else { 20 }': 10 // TODO: type mismatch error
-	cases := #{
+	cases :: #{
 		'if true { 10 }': 10
 		'if true { 10 } else { 20 }': 10
 		'if false { 10 } else { 20 }': 20
@@ -56,8 +56,8 @@ fn test_chunk_state_for_if_tail_expr() {
 	}
 	ch := cpres.chunk()
 
-	offset := context_init_offset(ch)
-	const_offset := context_init_constants_count(ch)
+	offset :: context_init_offset(ch)
+	const_offset :: context_init_constants_count(ch)
 
 	// cpres.vm.disassemble('test_chunk_state_for_if_tail_expr ==\n== ${code}'@temp, *ch)
 
@@ -96,8 +96,8 @@ fn test_chunk_state_for_if_else_tail_expr() {
 	}
 	ch := cpres.chunk()
 
-	offset := context_init_offset(ch)
-	const_offset := context_init_constants_count(ch)
+	offset :: context_init_offset(ch)
+	const_offset :: context_init_constants_count(ch)
 
 	// cpres.vm.disassemble('test_chunk_state_for_if_else_tail_expr ==\n== ${code}'@temp, *ch)
 
@@ -140,8 +140,8 @@ fn test_chunk_state_of_if_with_else_if_branches_and_tail_expression() {
 	}
 	ch := cpres.chunk()
 
-	offset := context_init_offset(ch)
-	const_offset := context_init_constants_count(ch)
+	offset :: context_init_offset(ch)
+	const_offset :: context_init_constants_count(ch)
 
 	// cpres.vm.disassemble('test_chunk_state_of_if_with_else_if_branches_and_tail_expression ==\n== ${code}'@temp, *ch)
 
@@ -190,8 +190,8 @@ fn test_chunk_state_of_if_with_else_if_branches_an_else_and_tail_expression() {
 	}
 	ch := cpres.chunk()
 
-	offset := context_init_offset(ch)
-	const_offset := context_init_constants_count(ch)
+	offset :: context_init_offset(ch)
+	const_offset :: context_init_constants_count(ch)
 
 	// cpres.vm.disassemble('test_chunk_state_of_if_with_else_if_branches_an_else_and_tail_expression ==\n== ${code}'@temp, *ch)
 

@@ -255,7 +255,7 @@ fn make_mapper(input []string, config ParseConfig) FlagMapper.<$T> {
 // that could *not* be matched with any field on `T`.
 pub fn to_struct(input []string, config ParseConfig) !Mapped.<$T>
 $modify {
-	ti := $typeof(T)
+	ti :: $typeof(T)
 	if ti.kind != TypeInfoKind.struct {
 		$error('flag.to_struct: `T` must be a struct')
 		return false
@@ -264,7 +264,7 @@ $modify {
 } {
 	fm := make_mapper.<T>(input, config)
 	fm.parse()!
-	st := fm.to_struct(T{})!
+	st :: fm.to_struct(T{})!
 	return Mapped.<T>{
 		res:        st
 		no_matches: fm.no_matches()
@@ -278,7 +278,7 @@ $modify {
 // that could *not* be matched with any field on `T`.
 pub fn using(defaults $T, input []string, config ParseConfig) !Mapped.<$T>
 $modify {
-	ti := $typeof(T)
+	ti :: $typeof(T)
 	if ti.kind != TypeInfoKind.struct {
 		$error('flag.using: `T` must be a struct')
 		return false
@@ -287,7 +287,7 @@ $modify {
 } {
 	fm := make_mapper.<T>(input, config)
 	fm.parse()!
-	st := fm.to_struct(defaults)!
+	st :: fm.to_struct(defaults)!
 	return Mapped.<T>{
 		res:        st
 		no_matches: fm.no_matches()
@@ -298,7 +298,7 @@ $modify {
 // `of` only selects the type: `flag.to_doc(Config{})`.
 pub fn to_doc(of $T, dc DocConfig) !string
 $modify {
-	ti := $typeof(T)
+	ti :: $typeof(T)
 	if ti.kind != TypeInfoKind.struct {
 		$error('flag.to_doc: `T` must be a struct')
 		return false
@@ -369,7 +369,7 @@ fn (fm &FlagMapper.<$T>) get_struct_info() !StructInfo {
 	struct_name := ''
 	used_names := []string{@allocator: alloc}
 	$if $typeof(T).kind == TypeInfoKind.struct {
-		ti := $typeof(T)
+		ti :: $typeof(T)
 		struct_name = ti.name
 		for raw_attr in ti.attributes {
 			struct_attrs << parse_attr(raw_attr, alloc)
@@ -410,7 +410,7 @@ fn (fm &FlagMapper.<$T>) get_struct_info() !StructInfo {
 			}
 			used_names << match_name
 
-			type_name := field.type.name
+			type_name :: field.type.name
 			if type_name == 'int' || type_name == 'i64' || type_name == 'u64' || type_name == 'i32' || type_name == 'u32'
 				|| type_name == 'i16' || type_name == 'u16' || type_name == 'i8' || type_name == 'u8' {
 				hints.is_int_type = true
@@ -474,10 +474,10 @@ fn parse_attr(raw string, alloc mem.Allocator) Attr {
 
 // parse parses `T` to an internal data representation.
 pub fn (fm &FlagMapper.<$T>) parse() ! {
-	config := fm.config
-	style := config.style
+	config :: fm.config
+	style :: config.style
 	delimiter := config.delimiter
-	args := fm.input
+	args :: fm.input
 	alloc :: fm.allocator
 
 	if int(config.skip) > 0 {
@@ -522,7 +522,7 @@ pub fn (fm &FlagMapper.<$T>) parse() ! {
 		}
 
 		// peek next arg
-		next := if pos + 1 < args.len { args[pos + 1] } else { '' }
+		next :: if pos + 1 < args.len { args[pos + 1] } else { '' }
 
 		// Parse arg entry (potential flag)
 		is_flag := false // `flag` starts with `-` (default value) or user defined
@@ -540,9 +540,9 @@ pub fn (fm &FlagMapper.<$T>) parse() ! {
 		if is_flag {
 			// Figure out and validate used delimiter
 			used_delimiter := arg.all_before(flag_name, alloc)
-			is_long_delimiter := used_delimiter.count(delimiter) == 2
-			is_short_delimiter := used_delimiter.count(delimiter) == 1
-			is_invalid_delimiter := !is_long_delimiter && !is_short_delimiter
+			is_long_delimiter :: used_delimiter.count(delimiter) == 2
+			is_short_delimiter :: used_delimiter.count(delimiter) == 1
+			is_invalid_delimiter :: !is_long_delimiter && !is_short_delimiter
 			if is_invalid_delimiter {
 				if config.mode == .relaxed {
 					fm.no_match << pos
@@ -677,7 +677,7 @@ pub fn (fm &FlagMapper.<$T>) parse() ! {
 					continue
 				}
 				if field.hints.has_tail {
-					last_handled_pos := if fm.handled_pos.len > 0 {
+					last_handled_pos :: if fm.handled_pos.len > 0 {
 						fm.handled_pos[fm.handled_pos.len - 1]
 					} else {
 						0
@@ -709,7 +709,7 @@ pub fn (fm &FlagMapper.<$T>) parse() ! {
 		if !contains_int(fm.handled_pos, pos) && !contains_int(fm.no_match, pos) {
 			fm.no_match << pos
 			if already_flag := fm.query_flag_with_name(arg.trim_left(delimiter, alloc)) {
-				already_arg := if already_flag.has_arg { already_flag.arg } else { '' }
+				already_arg :: if already_flag.has_arg { already_flag.arg } else { '' }
 				return error('flag `${arg} ${next}` is already mapped to field `${already_flag.field_name}` via `${already_flag.delimiter}${already_flag.name} ${already_arg}`'@error)
 			}
 		}
@@ -779,7 +779,7 @@ pub fn (fm &FlagMapper.<$T>) to_doc(dc DocConfig) !string {
 	}
 
 	if dc.options.show.flags {
-		fields_docs := fm.fields_docs(dc)!
+		fields_docs :: fm.fields_docs(dc)!
 		if fields_docs.len > 0 {
 			if dc.options.show.flags_header {
 				docs << dc.options.flag_header
@@ -840,30 +840,30 @@ fn longest_line_width(s string) int {
 // fields_docs returns every line of the combined field documentation.
 pub fn (fm &FlagMapper.<$T>) fields_docs(dc DocConfig) ![]string {
 	alloc :: __pick_allocator(dc.allocator, fm.allocator)
-	short_delimiter := match dc.style {
+	short_delimiter :: match dc.style {
 		.short, .short_long, .w, .v_flag_parser, .go_flag, .cmd_exe { dc.delimiter }
 		.long { dc.delimiter.repeat(2, alloc) }
 	}
-	long_delimiter := match dc.style {
+	long_delimiter :: match dc.style {
 		.short, .w, .go_flag, .cmd_exe { dc.delimiter }
 		.long, .v_flag_parser, .short_long { dc.delimiter.repeat(2, alloc) }
 	}
 
 	pad_desc := if dc.layout.description_padding < 0 { 0 } else { dc.layout.description_padding }
-	empty_padding := ' '.repeat(pad_desc, alloc)
+	empty_padding :: ' '.repeat(pad_desc, alloc)
 	indent_flags := if dc.layout.flag_indent < 0 { 0 } else { dc.layout.flag_indent }
-	indent_flags_padding := ' '.repeat(indent_flags, alloc)
+	indent_flags_padding :: ' '.repeat(indent_flags, alloc)
 	desc_max := if dc.layout.description_width < 1 { 1 } else { dc.layout.description_width }
 	nl_padding := '\n${empty_padding}'@(alloc)
 
 	docs := []string{@allocator: alloc}
-	doc_fields := dc.fields
+	doc_fields :: dc.fields
 	for field in fm.si.fields {
 		if field.hints.is_ignore {
 			continue
 		}
 		doc := if field.name in doc_fields { doc_fields[field.name] } else { field.doc }
-		short := field.shortest_match_name() or { '' }
+		short :: field.shortest_match_name() or { '' }
 		long := field.match_name
 
 		// -f, --flag <type>
@@ -914,7 +914,7 @@ pub fn (fm &FlagMapper.<$T>) fields_docs(dc DocConfig) ![]string {
 	// Look for custom flag entries starting with delimiter
 	for entry, doc in doc_fields {
 		if entry.starts_with(dc.delimiter) {
-			flag_line_diff := int(entry.len) - pad_desc + indent_flags
+			flag_line_diff :: int(entry.len) - pad_desc + indent_flags
 			entry_trim :: entry.trim(' ', alloc)
 			fitted_doc :: keep_at_max(doc, desc_max, alloc).replace('\n', nl_padding, alloc)
 			if flag_line_diff < 0 {
@@ -957,7 +957,7 @@ fn keep_at_max(str string, max int, alloc mem.Allocator) string {
 	never_touched := true
 	s := str.trim_space(alloc)
 	for i := 0; i < int(s.len); i++ {
-		c := s.str[i]
+		c :: s.str[i]
 		width = width + 1
 		if c == ` ` {
 			last_possible_break = i
@@ -1089,9 +1089,9 @@ pub fn (fm &FlagMapper.<$T>) to_struct(defaults T) !T {
 
 fn (fm &FlagMapper.<$T>) map_w(flag_ctx FlagContext, field StructField) !bool {
 	flag_raw := flag_ctx.raw
-	flag_name := flag_ctx.name
-	pos := flag_ctx.pos
-	used_delimiter := flag_ctx.delimiter
+	flag_name :: flag_ctx.name
+	pos :: flag_ctx.pos
+	used_delimiter :: flag_ctx.delimiter
 	alloc :: fm.allocator
 
 	if field.hints.is_bool {
@@ -1113,7 +1113,7 @@ fn (fm &FlagMapper.<$T>) map_w(flag_ctx FlagContext, field StructField) !bool {
 	}
 
 	if flag_name == field.match_name || flag_name == field.short {
-		arg := next_arg(flag_ctx, fm.input)!
+		arg :: next_arg(flag_ctx, fm.input)!
 		if field.hints.is_array {
 			fm.array_flags << FlagData{
 				raw:        flag_raw
@@ -1144,9 +1144,9 @@ fn (fm &FlagMapper.<$T>) map_w(flag_ctx FlagContext, field StructField) !bool {
 
 fn (fm &FlagMapper.<$T>) map_v_flag_parser_short(flag_ctx FlagContext, field StructField) !bool {
 	flag_raw := flag_ctx.raw
-	flag_name := flag_ctx.name
-	pos := flag_ctx.pos
-	used_delimiter := flag_ctx.delimiter
+	flag_name :: flag_ctx.name
+	pos :: flag_ctx.pos
+	used_delimiter :: flag_ctx.delimiter
 
 	if int(flag_name.len) != 1 {
 		return error('`${flag_raw}` is not supported in V `flag.FlagParser` (short) style parsing mode. Only single character flag names are supported. Use `-f value` instead'@error)
@@ -1171,7 +1171,7 @@ fn (fm &FlagMapper.<$T>) map_v_flag_parser_short(flag_ctx FlagContext, field Str
 	}
 
 	if flag_name == field.match_name || flag_name == field.short {
-		arg := next_arg(flag_ctx, fm.input)!
+		arg :: next_arg(flag_ctx, fm.input)!
 		if field.hints.is_array {
 			fm.array_flags << FlagData{
 				raw:        flag_raw
@@ -1202,9 +1202,9 @@ fn (fm &FlagMapper.<$T>) map_v_flag_parser_short(flag_ctx FlagContext, field Str
 
 fn (fm &FlagMapper.<$T>) map_v_flag_parser_long(flag_ctx FlagContext, field StructField) !bool {
 	flag_raw := flag_ctx.raw
-	flag_name := flag_ctx.name
-	pos := flag_ctx.pos
-	used_delimiter := flag_ctx.delimiter
+	flag_name :: flag_ctx.name
+	pos :: flag_ctx.pos
+	used_delimiter :: flag_ctx.delimiter
 
 	if flag_raw.contains('=') {
 		return error('`=` in flag `${flag_raw}` is not supported in V `flag.FlagParser` (long) style parsing mode. Use `--flag value` instead'@error)
@@ -1225,7 +1225,7 @@ fn (fm &FlagMapper.<$T>) map_v_flag_parser_long(flag_ctx FlagContext, field Stru
 	}
 
 	if flag_name == field.match_name || flag_name == field.short {
-		arg := next_arg(flag_ctx, fm.input)!
+		arg :: next_arg(flag_ctx, fm.input)!
 		if field.hints.is_array {
 			fm.array_flags << FlagData{
 				raw:        flag_raw
@@ -1256,9 +1256,9 @@ fn (fm &FlagMapper.<$T>) map_v_flag_parser_long(flag_ctx FlagContext, field Stru
 
 fn (fm &FlagMapper.<$T>) map_go_flag_short(flag_ctx FlagContext, field StructField) !bool {
 	flag_raw := flag_ctx.raw
-	flag_name := flag_ctx.name
-	pos := flag_ctx.pos
-	used_delimiter := flag_ctx.delimiter
+	flag_name :: flag_ctx.name
+	pos :: flag_ctx.pos
+	used_delimiter :: flag_ctx.delimiter
 	alloc :: fm.allocator
 
 	if field.hints.is_bool {
@@ -1280,7 +1280,7 @@ fn (fm &FlagMapper.<$T>) map_go_flag_short(flag_ctx FlagContext, field StructFie
 	}
 
 	if flag_name == field.match_name || flag_name == field.short {
-		arg := next_arg(flag_ctx, fm.input)!
+		arg :: next_arg(flag_ctx, fm.input)!
 		if field.hints.is_array {
 			fm.array_flags << FlagData{
 				raw:        flag_raw
@@ -1311,9 +1311,9 @@ fn (fm &FlagMapper.<$T>) map_go_flag_short(flag_ctx FlagContext, field StructFie
 
 fn (fm &FlagMapper.<$T>) map_go_flag_long(flag_ctx FlagContext, field StructField) !bool {
 	flag_raw := flag_ctx.raw
-	flag_name := flag_ctx.name
-	pos := flag_ctx.pos
-	used_delimiter := flag_ctx.delimiter
+	flag_name :: flag_ctx.name
+	pos :: flag_ctx.pos
+	used_delimiter :: flag_ctx.delimiter
 	alloc :: fm.allocator
 
 	if flag_name == field.match_name {
@@ -1340,7 +1340,7 @@ fn (fm &FlagMapper.<$T>) map_go_flag_long(flag_ctx FlagContext, field StructFiel
 			return error('long delimiter `${used_delimiter}` flag `${flag_raw}` mapping to `${field.name}` in ${fm.config.style} style parsing mode, expects GO (GNU) style assignment. E.g.: --name=value'@error)
 		}
 
-		arg := if flag_raw.contains('=') { flag_raw.all_after('=', alloc) } else { '' }
+		arg :: if flag_raw.contains('=') { flag_raw.all_after('=', alloc) } else { '' }
 		if field.hints.is_array {
 			fm.array_flags << FlagData{
 				raw:        flag_raw
@@ -1370,9 +1370,9 @@ fn (fm &FlagMapper.<$T>) map_go_flag_long(flag_ctx FlagContext, field StructFiel
 
 fn (fm &FlagMapper.<$T>) map_gnu_long(flag_ctx FlagContext, field StructField) !bool {
 	flag_raw := flag_ctx.raw
-	flag_name := flag_ctx.name
-	pos := flag_ctx.pos
-	used_delimiter := flag_ctx.delimiter
+	flag_name :: flag_ctx.name
+	pos :: flag_ctx.pos
+	used_delimiter :: flag_ctx.delimiter
 	alloc :: fm.allocator
 
 	if flag_name == field.match_name {
@@ -1397,7 +1397,7 @@ fn (fm &FlagMapper.<$T>) map_gnu_long(flag_ctx FlagContext, field StructField) !
 			return error('long delimiter `${used_delimiter}` flag `${flag_raw}` mapping to `${field.name}` in ${fm.config.style} style parsing mode, expects GNU style assignment. E.g.: --name=value'@error)
 		}
 
-		arg := if flag_raw.contains('=') { flag_raw.all_after('=', alloc) } else { '' }
+		arg :: if flag_raw.contains('=') { flag_raw.all_after('=', alloc) } else { '' }
 		if field.hints.is_array {
 			fm.array_flags << FlagData{
 				raw:        flag_raw
@@ -1520,14 +1520,14 @@ fn (fm &FlagMapper.<$T>) map_posix_short_cluster(flag_ctx FlagContext) ! {
 fn (fm &FlagMapper.<$T>) map_posix_short(flag_ctx FlagContext, field StructField) !bool {
 	flag_raw := flag_ctx.raw
 	flag_name := flag_ctx.name
-	pos := flag_ctx.pos
+	pos :: flag_ctx.pos
 	used_delimiter := flag_ctx.delimiter
 	next := flag_ctx.next
 	alloc :: fm.allocator
 
 	first_letter := flag_name.substr(0, 1, alloc)
 	next_first_letter := if int(next.len) > 0 { next.substr(0, 1, alloc) } else { '' }
-	count_of_first_letter_repeats := flag_name.count(first_letter)
+	count_of_first_letter_repeats :: flag_name.count(first_letter)
 	count_of_next_first_letter_repeats := next.count(next_first_letter)
 
 	if field.hints.is_bool {
@@ -1690,10 +1690,10 @@ fn (fm &FlagMapper.<$T>) map_posix_short(flag_ctx FlagContext, field StructField
 }
 
 fn (fm &FlagMapper.<$T>) map_cmd_exe(flag_ctx FlagContext, field StructField) !bool {
-	flag_raw := flag_ctx.raw
-	flag_name := flag_ctx.name
-	pos := flag_ctx.pos
-	used_delimiter := flag_ctx.delimiter
+	flag_raw :: flag_ctx.raw
+	flag_name :: flag_ctx.name
+	pos :: flag_ctx.pos
+	used_delimiter :: flag_ctx.delimiter
 
 	if flag_name == field.match_name {
 		if field.hints.is_bool {
@@ -1750,7 +1750,7 @@ fn (fm &FlagMapper.<$T>) map_cmd_exe(flag_ctx FlagContext, field StructField) !b
 			}
 
 			// Not sure original CMD.EXE flags supported multiple flags with same name??
-			arg := next_arg(flag_ctx, fm.input)!
+			arg :: next_arg(flag_ctx, fm.input)!
 			if field.hints.is_array {
 				fm.array_flags << FlagData{
 					raw:        flag_raw

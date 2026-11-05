@@ -23,15 +23,15 @@ fn (g &Gen) gen_spawn(e &ast.Expr) string {
 		return '0 /* spawn without a resolved thread type */'
 	}
 
-	thread_c := g.c_type(thread_type)
-	is_void := ts.bare_ident(ts.with_refs(thread_type, 0)) == w.c_async_void_thread_ident
+	thread_c :: g.c_type(thread_type)
+	is_void :: ts.bare_ident(ts.with_refs(thread_type, 0)) == w.c_async_void_thread_ident
 
 	target := g.spawn_target(e) or { return '0 /* spawn of an unsupported call */' }
 
-	id := g.new_tmp()
-	arg_struct := 'w_spawn_arg${id}'@(al)
-	wrapper := 'w_spawn_wrap${id}'@(al)
-	by_value := target.c_name == ''
+	id :: g.new_tmp()
+	arg_struct :: 'w_spawn_arg${id}'@(al)
+	wrapper :: 'w_spawn_wrap${id}'@(al)
+	by_value :: target.c_name == ''
 
 	// argument struct
 	tb := strings.new_builder(256, al)
@@ -57,7 +57,7 @@ fn (g &Gen) gen_spawn(e &ast.Expr) string {
 	for i, _ in target.param_types {
 		call_args.write_string(if target.by_ref[i] { ', &a->a${i}' } else { ', a->a${i}' })
 	}
-	callee := if by_value { 'a->fn' } else { target.c_name }
+	callee :: if by_value { 'a->fn' } else { target.c_name }
 	fb := strings.new_builder(256, al)
 	g.protos.writeln('void* ${wrapper}(void* p);')
 	fb.writeln('void* ${wrapper}(void* p) {')
@@ -66,9 +66,9 @@ fn (g &Gen) gen_spawn(e &ast.Expr) string {
 	fb.writeln('\t${c_ty_context}* ${c_ctx_var} = &${c_ctx_own_var};')
 	fb.writeln('\t(void)${c_ctx_var};')
 	// NOTE: like passed `context`s, threads get their own temp/error arenas (shared ones are not thread safe)
-	arena_fn := g.unique_fn_c_name('${w.c_mem_scope_id}.${w.c_mem_thread_arena_fn}'@(al))
-	arena_end_fn := g.unique_fn_c_name('${w.c_mem_scope_id}.${w.c_mem_thread_arena_end_fn}'@(al))
-	arenas := [2]string{
+	arena_fn :: g.unique_fn_c_name('${w.c_mem_scope_id}.${w.c_mem_thread_arena_fn}'@(al))
+	arena_end_fn :: g.unique_fn_c_name('${w.c_mem_scope_id}.${w.c_mem_thread_arena_end_fn}'@(al))
+	arenas :: [2]string{
 		'${c_ctx_own_var}.${c_field(w.c_temp_allocator_field, al)}'@(al),
 		'${c_ctx_own_var}.${c_field(w.c_error_allocator_field, al)}'@(al),
 	}
@@ -76,7 +76,7 @@ fn (g &Gen) gen_spawn(e &ast.Expr) string {
 		fb.writeln('\t${arena} = ${arena_fn}(${c_ctx_var}, ${arena});')
 	}
 	fb.writeln('\tatomic_store_explicit(a->ready, 1, memory_order_release);')
-	cargs := call_args.clone(al)
+	cargs :: call_args.clone(al)
 	if is_void {
 		fb.writeln('\t${callee}(${cargs});')
 	} else {
@@ -90,10 +90,10 @@ fn (g &Gen) gen_spawn(e &ast.Expr) string {
 	fb.writeln('}')
 	g.fns.write_bytes(fb)
 
-	ctx_var := '${id}_arg'@(al)
-	ready_var := '${id}_ready'@(al)
-	ret_var := '${id}_ret'@(al)
-	handle_var := '${id}_h'@(al)
+	ctx_var :: '${id}_arg'@(al)
+	ready_var :: '${id}_ready'@(al)
+	ret_var :: '${id}_ret'@(al)
+	handle_var :: '${id}_h'@(al)
 	pb := strings.new_builder(256, al)
 	g.line(pb, '${arg_struct}* ${ctx_var} = (${arg_struct}*)malloc(sizeof(${arg_struct}));')
 	g.line(pb, 'atomic_int ${ready_var} = 0;')
@@ -109,24 +109,24 @@ fn (g &Gen) gen_spawn(e &ast.Expr) string {
 		g.line(pb, '${target.ret_type}* ${ret_var} = (${target.ret_type}*)malloc(sizeof(${target.ret_type}));')
 		g.line(pb, '${ctx_var}->ret = ${ret_var};')
 	}
-	start := g.unique_fn_c_name('${w.c_async_scope_id}.${w.c_async_thread_start_fn}')
-	handle_type := g.mangled_type(w.c_async_handle_ident)
+	start :: g.unique_fn_c_name('${w.c_async_scope_id}.${w.c_async_thread_start_fn}')
+	handle_type :: g.mangled_type(w.c_async_handle_ident)
 	g.line(pb, '${handle_type} ${handle_var}_raw = ${start}(${c_ctx_var}, (void*)${wrapper}, (void*)${ctx_var});')
 	g.line(pb, 'uintptr_t ${handle_var} = ${handle_var}_raw.${c_field(w.c_async_thread_handle_field, al)};')
 
 	g.line(pb, 'if (${handle_var} != 0) {')
 	g.line(pb, '\twhile (!atomic_load_explicit(&${ready_var}, memory_order_acquire)) {')
-	yield_fn := g.unique_fn_c_name('${w.c_async_scope_id}.${w.c_async_yield_fn}')
+	yield_fn :: g.unique_fn_c_name('${w.c_async_scope_id}.${w.c_async_yield_fn}')
 	g.line(pb, '\t\t${yield_fn}(${c_ctx_var});')
 	g.line(pb, '\t}')
 	g.line(pb, '}')
 	g.pending.write_bytes(pb)
 
-	handle_field := c_field(w.c_async_thread_handle_field, al)
+	handle_field :: c_field(w.c_async_thread_handle_field, al)
 	if is_void {
 		return '((${thread_c}){ .${handle_field} = ${handle_var} })'@(al)
 	}
-	result_field := c_field(w.c_async_thread_result_field, al)
+	result_field :: c_field(w.c_async_thread_result_field, al)
 	return '((${thread_c}){ .${handle_field} = ${handle_var}, .${result_field} = ${ret_var} })'@(al)
 }
 
@@ -141,7 +141,7 @@ fn (g &Gen) spawn_target(e &ast.Expr) ?SpawnTarget {
 	ret_type := c_ty_void
 	key := g.spawn_callee_key(e)
 	if key != '' {
-		fe := g.find_fn_data(key) or { return none }
+		fe :: g.find_fn_data(key) or { return none }
 		c_name = g.unique_fn_c_name(key)
 		if fe.return_tid != types.c_tid_nothing {
 			ret_type = g.c_type(fe.return_tid)
@@ -152,14 +152,14 @@ fn (g &Gen) spawn_target(e &ast.Expr) ?SpawnTarget {
 				by_ref << false
 				continue
 			}
-			p := fe.params[i]
+			p :: fe.params[i]
 			wtypes << p.tid
 			// NOTE: foreign fns and variadics take the type as declared
 			by_ref << (fe.foreign_lib == '' && !p.is_variadic && g.passes_by_ref(p.tid))
 		}
 	} else {
 		ft := ts.unwrap_alias(g.resolve_type(g.infer(e.data.call.left)))
-		frec := ts.get(ft)
+		frec :: ts.get(ft)
 		if frec.kind != .fn_type {
 			return none
 		}
@@ -213,9 +213,9 @@ fn (g &Gen) spawn_arg(target SpawnTarget, i int, arg ast.ExprId) string {
 
 fn (g &Gen) gen_discarded_spawn(b strings.Builder, e &ast.Expr) {
 	al := g.allocator
-	s := g.gen_spawn(e)
+	s :: g.gen_spawn(e)
 	g.flush_pending(b)
-	tmp_name := g.new_tmp()
+	tmp_name :: g.new_tmp()
 	thread_type := e.data.call.thread_tid
 	if thread_type == 0 {
 		g.line(b, '${s};')
@@ -223,8 +223,8 @@ fn (g &Gen) gen_discarded_spawn(b strings.Builder, e &ast.Expr) {
 	}
 
 	g.line(b, '${g.c_type(thread_type)} ${tmp_name} = ${s};')
-	detach := g.unique_fn_c_name('${w.c_async_scope_id}.${w.c_async_thread_detach_fn}')
-	handle_field := c_field(w.c_async_thread_handle_field, al)
-	handle_type := g.mangled_type(w.c_async_handle_ident)
+	detach :: g.unique_fn_c_name('${w.c_async_scope_id}.${w.c_async_thread_detach_fn}')
+	handle_field :: c_field(w.c_async_thread_handle_field, al)
+	handle_type :: g.mangled_type(w.c_async_handle_ident)
 	g.line(b, '${detach}(${c_ctx_var}, (${handle_type}){ .${handle_field} = ${tmp_name}.${handle_field} });')
 }

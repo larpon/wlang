@@ -12,21 +12,21 @@ $import w.types
 // type can not have one.
 fn (c &Cat) gen_str_method(tid types.TypeId) ?Sym {
 	base := c.type_of_declaration(tid)
-	rec := c.ts.get(base)
+	rec :: c.ts.get(base)
 	if c.is_string(base) || rec.kind == .primitive || rec.kind == .rune_type || rec.kind == .void_type
 		|| rec.kind == .fn_type || rec.kind == .nil_type {
 		return none
 	}
-	key := c.gen_str_key(base)
+	key :: c.gen_str_key(base)
 	if key in c.gen_strs {
 		return c.gen_strs[key]
 	}
 	scope := c.str_scope(base)
 	base_name := c.type_name(base)
-	source := c.str_source(base, base_name) or { return none }
+	source :: c.str_source(base, base_name) or { return none }
 	unit := c.unit_of_scope(scope)
 	a := unit.code_ast
-	stmts := c.parse_input(a, w.Input{source: '\$import mem\n${source}'@(c.allocator), type: .code}, scope) or {
+	stmts :: c.parse_input(a, w.Input{source: '\$import mem\n${source}'@(c.allocator), type: .code}, scope) or {
 		c.error('internal error: generated `str()` of `${base_name}` does not parse:\n${source}'@error, w.Pos{})
 		return none
 	}
@@ -42,7 +42,7 @@ fn (c &Cat) gen_str_method(tid types.TypeId) ?Sym {
 		if st.kind == .decl && st.data.decl.value != ast.c_nothing && a.expr_kind(st.data.decl.value) == .fn_expr {
 			fn_data := a.fn_data(a.expr(st.data.decl.value))
 			c.declare_fn(c.unit_for_decl(unit, scope), sid, st.data.decl.value)
-			str_method_key := c.method_key(facts.parent_scope_id(ast.fn_scope_id(c.ts, fn_data)), fn_data.value)
+			str_method_key :: c.method_key(facts.parent_scope_id(ast.fn_scope_id(c.ts, fn_data)), fn_data.value)
 			if str_method_key in c.methods {
 				sym = c.methods[str_method_key]
 			}
@@ -53,7 +53,7 @@ fn (c &Cat) gen_str_method(tid types.TypeId) ?Sym {
 	}
 	// also add it under instance key used by `find_method` for container methods
 	if rec.kind == .array || rec.kind == .map_type || rec.kind == .fixed_array {
-		instance_method_key := c.method_key('${scope}.${ast.instance_key_ident(c.ts, base)}'@(c.allocator), w.c_str_method)
+		instance_method_key :: c.method_key('${scope}.${ast.instance_key_ident(c.ts, base)}'@(c.allocator), w.c_str_method)
 		c.methods[instance_method_key] = sym
 	}
 	c.gen_strs[key] = sym
@@ -69,7 +69,7 @@ fn (c &Cat) gen_str_key(tid types.TypeId) string {
 // str_scope returns scope of generated `str()` of `tid`, which is scope of `tid` or of its element type
 // for containers.
 fn (c &Cat) str_scope(tid types.TypeId) string {
-	rec := c.ts.get(tid)
+	rec :: c.ts.get(tid)
 	match rec.kind {
 		.struct_type, .union_type {
 			return rec.data.st.scope_id
@@ -87,7 +87,7 @@ fn (c &Cat) str_scope(tid types.TypeId) string {
 			return c.str_scope(c.ts.with_refs(rec.data.fa.value_type, 0))
 		}
 		.map_type {
-			value_scope := c.str_scope(c.ts.with_refs(rec.data.mp.value_type, 0))
+			value_scope :: c.str_scope(c.ts.with_refs(rec.data.mp.value_type, 0))
 			return if value_scope == w.c_global_ident { c.str_scope(c.ts.with_refs(rec.data.mp.key_type, 0)) } else { value_scope }
 		}
 		else {
@@ -99,7 +99,7 @@ fn (c &Cat) str_scope(tid types.TypeId) string {
 // str_source returns W source of `str()` method of type `tid` spelled `name`, or `none`.
 fn (c &Cat) str_source(tid types.TypeId, name string) ?string {
 	allocator := c.allocator
-	rec := c.ts.get(tid)
+	rec :: c.ts.get(tid)
 	match rec.kind {
 		.struct_type {
 			body := "\tb := __sb_new(a)\n\t__sb_write(&b, '${rec.data.st.ident} {\\n')\n"@(allocator)
@@ -158,7 +158,7 @@ fn (c &Cat) str_value_write(value_source string, tid types.TypeId, in_struct boo
 		base := c.ts.with_refs(tid, 0)
 		kind := c.type_kind(base)
 		if in_struct || (kind != .struct_type && kind != .union_type) || c.type_ref_count(tid) > 1 {
-			ptr := if in_struct { '<ptr>' } else { '&' }
+			ptr :: if in_struct { '<ptr>' } else { '&' }
 			if !in_struct {
 				return "\t\tif ${value_source} == nil {\n\t\t\t__sb_write(&b, 'nil')\n\t\t} else {\n\t\t\t__sb_write_and_free(&b, ptr_str(${value_source}, a))\n\t\t}\n"@(allocator)
 			}
@@ -211,7 +211,7 @@ fn (c &Cat) fmt_value(id ast.ExprId, tid types.TypeId, fmt string, pos w.Pos) as
 	width_arg := c.make_int(width, .int, pos)
 	left_arg := c.make_bool(is_left_aligned, pos)
 	zero_arg := c.make_bool(is_zero_padded, pos)
-	is_float := c.type_prim(tid).is_float()
+	is_float :: c.type_prim(tid).is_float()
 	match verb {
 		`x`, `X`, `o`, `b` {
 			base := match verb {
@@ -250,9 +250,9 @@ fn (c &Cat) fmt_value(id ast.ExprId, tid types.TypeId, fmt string, pos w.Pos) as
 
 // enum_from_int_fn returns generated fn symbol `__enum_from_int_<Enum>(n i64) Enum` of enum `enum_tid`, or `none`.
 fn (c &Cat) enum_from_int_fn(enum_tid types.TypeId) ?Sym {
-	enum_data := c.ts.get(enum_tid).data.en
-	name := '__enum_from_int_${enum_data.ident}'@(c.allocator)
-	key := c.facts.intern('${enum_data.scope_id}.${name}'@(c.facts.allocator))
+	enum_data :: c.ts.get(enum_tid).data.en
+	name :: '__enum_from_int_${enum_data.ident}'@(c.allocator)
+	key :: c.facts.intern('${enum_data.scope_id}.${name}'@(c.facts.allocator))
 	if key in c.gen_strs {
 		return c.gen_strs[key]
 	}
@@ -267,10 +267,10 @@ fn (c &Cat) enum_from_int_fn(enum_tid types.TypeId) ?Sym {
 	source := "fn ${name}(n i64) ${enum_data.ident} {\n\tmatch n {\n${arms}\t\telse {}\n\t}\n\tpanic('invalid value for enum ${enum_data.ident} cast')\n}\n"@(allocator)
 	unit := c.unit_of_scope(enum_data.scope_id)
 	a := unit.code_ast
-	stmts := c.parse_input(a, w.Input{source: source, type: .code}, enum_data.scope_id) or { return none }
+	stmts :: c.parse_input(a, w.Input{source: source, type: .code}, enum_data.scope_id) or { return none }
 	decl_unit := c.unit_for_decl(unit, enum_data.scope_id)
 	for _, sid in stmts {
-		st := a.stmt(sid)
+		st :: a.stmt(sid)
 		if st.kind == .decl {
 			a.body << sid
 			if a == c.program.code_ast {

@@ -33,8 +33,8 @@ pub fn fields(v $T) int {
 }
 
 fn test_poly_types_with_same_name_in_other_module() {
-	local := id(Pt{name: 'hi', flag: true})
-	other := id(polycmpmod.Pt{x: 1, y: 2})
+	local :: id(Pt{name: 'hi', flag: true})
+	other :: id(polycmpmod.Pt{x: 1, y: 2})
 	assert local.name == 'hi'
 	assert other.x == 1
 	assert other.y == 2
@@ -46,12 +46,12 @@ fn test_poly_types_with_same_name_in_other_module() {
 	assert int(id(Color.green)) == 1
 	assert int(id(polycmpmod.Color.blue)) == 2
 
-	arr_local := id([Pt{name: 'a', flag: false}])
-	arr_other := id([polycmpmod.Pt{x: 7, y: 8}])
+	arr_local :: id([Pt{name: 'a', flag: false}])
+	arr_other :: id([polycmpmod.Pt{x: 7, y: 8}])
 	assert arr_local[0].name == 'a'
 	assert arr_other[0].x == 7
 
-	fixed_local := id([1]Pt{init: Pt{name: 'f', flag: true}})
+	fixed_local :: id([1]Pt{init: Pt{name: 'f', flag: true}})
 	assert fixed_local[0].name == 'f'
 
 	println('${variants(Color.green)} ${variants(polycmpmod.Color.blue)} ${other.x}')

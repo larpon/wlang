@@ -3,7 +3,7 @@ struct Sock {
 }
 
 fn main() {
-	x := Sock{fd: 3}
+	x :: Sock{fd: 3}
 
 	s := 'Sock{fd: ${x.fd}}'
 	println(s)

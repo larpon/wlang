@@ -622,7 +622,7 @@ fn (w &World) spawn_flak(x f32, y f32, tx f32, ty f32, owner Side, airburst bool
 	}
 
 	w.add_explosion(x, y, 8.0, bob_small_boom)
-	dx := shortest_dx(x, tx) + w.rng.range_f(-spread, spread)
+	dx :: shortest_dx(x, tx) + w.rng.range_f(-spread, spread)
 	dy := ty - y + w.rng.range_f(-spread, spread)
 	dist :: fmax(fsqrt(dx * dx + dy * dy), 1.0)
 	speed :: if airburst { w.tune.flak_speed } else { w.tune.aa_shell_speed }

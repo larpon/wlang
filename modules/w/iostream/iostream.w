@@ -94,7 +94,7 @@ pub fn (s &IOStream) read_exact(n int) ![]u8 {
 	if n < 0 {
 		return error('(${@code.file}:${@code.line}) read_exact: negative count ${n}'@error)
 	}
-	buf := []u8{len: n, @allocator: s.allocator}
+	buf :: []u8{len: n, @allocator: s.allocator}
 	if n == 0 {
 		return buf
 	}
@@ -131,7 +131,7 @@ pub fn (s &IOStream) write_all(buf []u8) ! {
 // open_file_read opens `path` for reading.
 pub fn open_file_read(path string, a mem.Allocator) !&IOStream {
 	alloc :: __pick_allocator(a, context.@allocator)
-	fd := c_open(&char(path.str), c_o_rdonly, u32(0))
+	fd :: c_open(&char(path.str), c_o_rdonly, u32(0))
 	if fd < 0 {
 		return error('(${@code.file}:${@code.line}) open_file_read: open("${path}") failed (errno=${errno})'@error)
 	}
@@ -146,7 +146,7 @@ pub fn open_file_read(path string, a mem.Allocator) !&IOStream {
 // open_file_write opens (creates/truncates) `path` for writing (mode 0644).
 pub fn open_file_write(path string, a mem.Allocator) !&IOStream {
 	alloc :: __pick_allocator(a, context.@allocator)
-	fd := c_open(&char(path.str), c_o_wronly | c_o_creat | c_o_trunc, u32(0o644))
+	fd :: c_open(&char(path.str), c_o_wronly | c_o_creat | c_o_trunc, u32(0o644))
 	if fd < 0 {
 		return error('(${@code.file}:${@code.line}) open_file_write: open("${path}") failed (errno=${errno})'@error)
 	}

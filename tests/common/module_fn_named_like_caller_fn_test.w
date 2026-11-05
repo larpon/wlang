@@ -13,7 +13,7 @@ fn open() Conn {
 }
 
 fn test_module_fn_named_like_caller_fn() {
-	c := open()
+	c :: open()
 	assert c.n == 5
 	println(c.n)
 }

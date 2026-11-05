@@ -108,11 +108,11 @@ fn new_app(font_path string) !&App {
 	ctx := gfx.new()!
 	vertices := cube_vertices()
 	indices := cube_indices()
-	vertex_buffer := ctx.make_buffer(size: vertices.len * 4, data: vertices.data)!
-	index_buffer := ctx.make_buffer(usage: .index, size: indices.len * 2, data: indices.data)!
+	vertex_buffer :: ctx.make_buffer(size: vertices.len * 4, data: vertices.data)!
+	index_buffer :: ctx.make_buffer(usage: .index, size: indices.len * 2, data: indices.data)!
 	vertices.free()
 	indices.free()
-	shader := ctx.make_shader()!
+	shader :: ctx.make_shader()!
 	app := &App{
 		ctx:           ctx
 		input_state:   input.new()!
@@ -299,7 +299,7 @@ fn main() {
 	is_terminal := false
 	is_vsync := true
 	run_seconds := c_auto_quit_seconds
-	args := arguments(context.temp_allocator)
+	args :: arguments(context.temp_allocator)
 	for i := 0; i < args.len; i++ {
 		if args[i] == '--terminal' {
 			is_terminal = true

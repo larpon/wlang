@@ -13,7 +13,7 @@ fn test_map_str_array_value() {
 	e := #{1: [[3], [4, 5]]}
 	println(e.str())
 
-	p := &Point{x: 1, y: 2}
+	p :: &Point{x: 1, y: 2}
 	f := #{7: p}
 	println(f.str())
 

@@ -22,7 +22,7 @@ fn test_map_nested_assign() {
 	assert counts['b'][1] == 30
 	assert counts['a'][9] == 0
 
-	inner := counts['a']
+	inner :: counts['a']
 	assert inner[1] == 10
 
 	counts['a'][1] = 11

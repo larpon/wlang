@@ -70,7 +70,7 @@ fn (g &Gen) gen_expr(id ast.ExprId) string {
 
 fn (g &Gen) gen_cast(e &ast.Expr) string {
 	ct := g.c_type(e.data.group.tid)
-	inner := g.a.expr(e.data.group.left)
+	inner :: g.a.expr(e.data.group.left)
 	if inner.kind == .ident && g.types_reg.is_ref(g.unalias_type(g.resolve_type(e.data.group.tid))) {
 		if key := g.resolve_fn_key(inner.data.ident.value, inner.data.ident.scope_id) {
 			if inner.data.ident.value !in g.local_types {
@@ -117,7 +117,7 @@ fn (g &Gen) gen_basic_lit(e &ast.Expr) string {
 		}
 		.float {
 			v := lit.value.replace('_', '', al)
-			f := if v.contains('.') || v.contains('e') || v.contains('E') { v } else { '${v}.0'@(al) }
+			f :: if v.contains('.') || v.contains('e') || v.contains('E') { v } else { '${v}.0'@(al) }
 			// an `f32` literal keeps `f32` arithmetic in `f32`, as the VM computes it
 			if lit.lit_type == .f32 {
 				'${f}f'@(al)
@@ -141,7 +141,7 @@ fn (g &Gen) gen_basic_lit(e &ast.Expr) string {
 }
 
 fn (g &Gen) gen_string_value(value string) string {
-	lit := c_string_literal(value, g.allocator)
+	lit :: c_string_literal(value, g.allocator)
 	return 'W_STR(${lit}, ${value.len})'@(g.allocator)
 }
 
@@ -189,7 +189,7 @@ fn (g &Gen) gen_infix(e &ast.Expr) string {
 	// NOTE: string comparison cannot use C `==`/`!=` on the struct...
 	lt := g.infer(e.data.infix.left)
 	rt := g.infer(e.data.infix.right)
-	l_str := !ts.is_ref(lt) && (ts.kind_of(ts.unwrap_alias(lt)) == .string_type || ts.is_builtin_string(ts.unwrap_alias(lt)))
+	l_str :: !ts.is_ref(lt) && (ts.kind_of(ts.unwrap_alias(lt)) == .string_type || ts.is_builtin_string(ts.unwrap_alias(lt)))
 	r_str := !ts.is_ref(rt) && ts.kind_of(ts.unwrap_alias(rt)) == .string_type
 	if l_str {
 		if op == '==' {
@@ -210,11 +210,11 @@ fn (g &Gen) gen_infix(e &ast.Expr) string {
 	}
 
 	if (op == '+' || op == '-') && ts.is_ref(lt) && !ts.is_ref(rt) {
-		ltype := g.c_type(lt)
+		ltype :: g.c_type(lt)
 		return '((${ltype})((${c_ty_u8}*)(${left}) ${op} (${right})))'@(al)
 	}
 	if e.data.infix.operator.lexeme == '>>>' {
-		shifted := '((${g.unsigned_c_type(lt)})(${left}) >> (${right}))'@(al)
+		shifted :: '((${g.unsigned_c_type(lt)})(${left}) >> (${right}))'@(al)
 		if narrow := g.narrow_int_c_type(op, lt, rt) {
 			return '((${narrow})${shifted})'@(al)
 		}
@@ -230,7 +230,7 @@ fn (g &Gen) gen_infix(e &ast.Expr) string {
 }
 
 fn (g &Gen) gen_logical_chain(e &ast.Expr) string {
-	al := g.allocator
+	al :: g.allocator
 	expr_ids := []ast.Expr{cap: 8, @allocator: al}
 	cur := *e
 	for cur.kind == .infix && (cur.data.infix.operator.kind == .and || cur.data.infix.operator.kind == .or) {
@@ -248,17 +248,17 @@ fn (g &Gen) gen_logical_chain(e &ast.Expr) string {
 
 fn (g &Gen) gen_logical_operand(left string, node ast.Expr) string {
 	al := g.allocator
-	op := c_binop(node.data.infix.operator.lexeme)
+	op :: c_binop(node.data.infix.operator.lexeme)
 	pb := strings.new_builder(128, al)
 	g.flush_pending(pb)
-	right := g.gen_expr(node.data.infix.right)
+	right :: g.gen_expr(node.data.infix.right)
 	if g.pending.len == 0 {
 		g.pending.write_bytes(pb)
 		return '(${left} ${op} ${right})'@(al)
 	}
-	tmp_name := g.new_tmp()
+	tmp_name :: g.new_tmp()
 	g.line(pb, '${c_ty_bool} ${tmp_name} = ${left};')
-	cond := if node.data.infix.operator.kind == .and { tmp_name } else { '!${tmp_name}'@(al) }
+	cond :: if node.data.infix.operator.kind == .and { tmp_name } else { '!${tmp_name}'@(al) }
 	g.line(pb, 'if (${cond}) {')
 	g.flush_pending(pb)
 	g.indent++
@@ -330,7 +330,7 @@ fn swap_cmp_op(op string) string {
 
 fn (g &Gen) unsigned_c_type(t types.TypeId) string {
 	ts := g.types_reg
-	base := ts.get(ts.with_refs(ts.unwrap_alias(g.resolve_type(t)), 0))
+	base :: ts.get(ts.with_refs(ts.unwrap_alias(g.resolve_type(t)), 0))
 	if base.kind == .primitive {
 		return match base.data.prim.prim {
 			.i8, .u8 { c_ty_u8 }
@@ -361,7 +361,7 @@ fn (g &Gen) stringify(id ast.ExprId) string {
 	al := g.allocator
 	if key := g.str_method_key(id) {
 		if fe := g.find_fn_data(key) {
-			recv := g.coerce_arg(id, g.effective_param_type(fe, 0))
+			recv :: g.coerce_arg(id, g.effective_param_type(fe, 0))
 			return '${g.unique_fn_c_name(key)}(${c_ctx_var}, ${recv}, ${c_ctx_var}->${c_field(w.c_allocator_field, al)})'@(al)
 		}
 	}
@@ -392,7 +392,7 @@ fn (g &Gen) amp_depth(e &ast.Expr) AmpDepthRetRes {
 }
 
 fn (g &Gen) is_from_context(id ast.ExprId) bool {
-	e := g.a.expr(id)
+	e :: g.a.expr(id)
 	match e.kind {
 		.context_expr {
 			return true
@@ -415,14 +415,14 @@ fn (g &Gen) is_from_context(id ast.ExprId) bool {
 fn (g &Gen) gen_prefix(e &ast.Expr) string {
 	al := g.allocator
 	ts := g.types_reg
-	op := if e.data.prefix.operator.lexeme == 'not' { '!' } else { e.data.prefix.operator.lexeme }
+	op :: if e.data.prefix.operator.lexeme == 'not' { '!' } else { e.data.prefix.operator.lexeme }
 	right := g.a.expr(e.data.prefix.right)
 	if e.data.prefix.operator.lexeme == '&' && g.is_from_context(e.data.prefix.right) {
 		g.owns_ctx = true
 	}
 	// `&&ident`, `&&&&ident`, ... N derefs (even depth 2N)
 	if e.data.prefix.operator.lexeme == '&' {
-		amp := g.amp_depth(e)
+		amp :: g.amp_depth(e)
 		if amp.depth % 2 == 0 && g.a.expr(amp.inner).kind == .ident {
 			return '(${'*'.repeat(amp.depth / 2, al)}${g.gen_expr(amp.inner)})'@(al)
 		}
@@ -430,10 +430,10 @@ fn (g &Gen) gen_prefix(e &ast.Expr) string {
 	if e.data.prefix.operator.lexeme == '&' && right.kind == .struct_init {
 		// heap allocated struct `&T{...}` allocate via `context` or a user supplied `@allocator:`
 		t := g.infer(e.data.prefix.right)
-		ct := g.c_type(t)
-		tmp_name := g.new_tmp()
-		alloc := g.unique_fn_c_name('${w.c_mem_scope_id}.${w.c_allocator_ident}.alloc')
-		alloc_arg := if kv := g.a.at_allocator_field(right) {
+		ct :: g.c_type(t)
+		tmp_name :: g.new_tmp()
+		alloc :: g.unique_fn_c_name('${w.c_mem_scope_id}.${w.c_allocator_ident}.alloc')
+		alloc_arg :: if kv := g.a.at_allocator_field(right) {
 			g.gen_expr(kv.value)
 		} else {
 			'${c_ctx_var}->${c_field(w.c_allocator_field, al)}'@(al)
@@ -443,8 +443,8 @@ fn (g &Gen) gen_prefix(e &ast.Expr) string {
 		init_value := ''
 		enum_t := ts.unwrap_alias(t)
 		if ts.kind_of(enum_t) == .enum_type && ts.get(enum_t).refs == 0 {
-			erec := ts.get(enum_t)
-			ed := g.enum_decl_in(erec.data.en.ident, erec.data.en.scope_id) or {
+			erec :: ts.get(enum_t)
+			ed :: g.enum_decl_in(erec.data.en.ident, erec.data.en.scope_id) or {
 				panic('(${@code.file}:${@code.line}) no declaration of enum "${erec.data.en.ident}" in "${erec.data.en.scope_id}"')
 			}
 			if ed.enum_fields.len == 0 {
@@ -466,7 +466,7 @@ fn (g &Gen) gen_member(e &ast.Expr) string {
 	left := g.a.expr(e.data.ident.left)
 
 	cat_t := g.a.expr_type(e.data.ident.left)
-	is_value := cat_t > 0 && ts.kind_of(ts.unwrap_alias(cat_t)) != .enum_type
+	is_value :: cat_t > 0 && ts.kind_of(ts.unwrap_alias(cat_t)) != .enum_type
 	if !is_value && left.kind == .ident {
 		if enum_name := g.enum_c_type_name(left.data.ident.value, left.data.ident.scope_id) {
 			return '${enum_name}_${ident}'@(al)
@@ -495,11 +495,11 @@ fn (g &Gen) gen_member(e &ast.Expr) string {
 	brec := ts.get(base)
 	// `.len` on a fixed array is known at compile time
 	if ident == 'len' && brec.kind == .fixed_array {
-		n := if brec.data.fa.len < 0 { 0 } else { brec.data.fa.len }
+		n :: if brec.data.fa.len < 0 { 0 } else { brec.data.fa.len }
 		return '${n}'@(al)
 	}
 	// A method used as a value (e.g. `x := recv.method`)
-	is_field := (brec.kind == .struct_type || brec.kind == .union_type) && ts.has_field(base, ident)
+	is_field :: (brec.kind == .struct_type || brec.kind == .union_type) && ts.has_field(base, ident)
 	if !is_field {
 		if key := g.method_key_for(left_t, ident) {
 			return g.unique_fn_c_name(key)
@@ -512,7 +512,7 @@ fn (g &Gen) gen_member(e &ast.Expr) string {
 }
 
 fn (g &Gen) module_member(mod_ident ast.Expr, ident string) ?string {
-	mod_key := g.facts.module_key_of(mod_ident.data.ident.value, mod_ident.data.ident.scope_id) or { return none }
+	mod_key :: g.facts.module_key_of(mod_ident.data.ident.value, mod_ident.data.ident.scope_id) or { return none }
 	module_scope := g.facts.modules[mod_key].code_ast.scope_id
 	obj := g.facts.find_object(ident, module_scope)
 	if !obj.found() {
@@ -545,7 +545,7 @@ fn (g &Gen) module_enum_field(e &ast.Expr) ?string {
 		type_obj := g.facts.find_type(enum_type_name, key)
 		if type_obj > 0 {
 			resolved := g.facts.resolve_type(type_obj, key, alias: true)
-			rrec := ts.get(resolved)
+			rrec :: ts.get(resolved)
 			if rrec.kind == .enum_type && ts.has_field(resolved, e.data.ident.value) {
 				return '${g.enum_c_name(rrec.data.en.ident, rrec.data.en.scope_id)}_${e.data.ident.value}'@(g.allocator)
 			}
@@ -587,16 +587,16 @@ fn (g &Gen) gen_index(e &ast.Expr) string {
 	ts := g.types_reg
 	left_t := g.infer(e.data.index.left)
 	base := ts.with_refs(ts.unwrap_alias(left_t), 0)
-	brec := ts.get(base)
+	brec :: ts.get(base)
 	left := g.gen_expr(e.data.index.left)
-	idx := g.gen_expr(e.data.index.right)
+	idx :: g.gen_expr(e.data.index.right)
 	// `&void`
 	if ts.is_voidptr(ts.unwrap_alias(left_t)) {
 		return '((${c_ty_u8}*)(${left}))[${idx}]'@(al)
 	}
 
 	if brec.kind == .array {
-		et := g.c_ptr_type(brec.data.wrap.value_type)
+		et :: g.c_ptr_type(brec.data.wrap.value_type)
 		arr_p := ''
 		if ts.is_ref(g.unalias_type(left_t)) {
 			arr_p = '(${left})'@(al)
@@ -612,7 +612,7 @@ fn (g &Gen) gen_index(e &ast.Expr) string {
 				n := g.new_tmp()
 				return '(*({ const w_array* ${n}a = ${arr_p}; (${et})((uint8_t*)${n}a->data + (int64_t)(${idx}) * ${n}a->elem_size); }))'@(al)
 			}
-			n := g.new_tmp()
+			n :: g.new_tmp()
 			return '(*({ const w_array* ${n}a = ${arr_p}; int64_t ${n}i = (${idx}); if (${n}i < 0 || ${n}i >= ${n}a->len) w_array_oob(${n}i, ${n}a->len); (${et})((uint8_t*)${n}a->data + ${n}i * ${n}a->elem_size); }))'@(al)
 		}
 		return '(*(${et})w_array_at(${left}, ${idx}))'@(al)
@@ -620,7 +620,7 @@ fn (g &Gen) gen_index(e &ast.Expr) string {
 
 	if brec.kind == .fixed_array {
 		// TODO: fixed array *member of a `@[foreign]` struct* is a C array in the real C type??
-		left_expr := g.a.expr(e.data.index.left)
+		left_expr :: g.a.expr(e.data.index.left)
 		if left_expr.kind == .member {
 			owner := ts.get(ts.with_refs(ts.unwrap_alias(g.infer(left_expr.data.ident.left)), 0))
 			if owner.kind == .struct_type {
@@ -640,7 +640,7 @@ fn (g &Gen) gen_index(e &ast.Expr) string {
 
 fn (g &Gen) fixed_array_type(e &ast.Expr) types.TypeId {
 	ts := g.types_reg
-	ai := e.data.array_ini
+	ai :: e.data.array_ini
 	if ts.kind_of(ai.tid) == .fixed_array {
 		return ai.tid
 	}
@@ -657,9 +657,9 @@ fn (g &Gen) fixed_array_type(e &ast.Expr) types.TypeId {
 fn (g &Gen) gen_fixed_array_init(e &ast.Expr) string {
 	al := g.allocator
 	fa := g.fixed_array_type(e)
-	name := g.fixed_array_name(fa)
-	fa_rec := g.types_reg.get(fa)
-	n := if fa_rec.data.fa.len < 0 { 0 } else { fa_rec.data.fa.len }
+	name :: g.fixed_array_name(fa)
+	fa_rec :: g.types_reg.get(fa)
+	n :: if fa_rec.data.fa.len < 0 { 0 } else { fa_rec.data.fa.len }
 	fill := if e.data.array_ini.init_id != ast.c_nothing { g.gen_expr(e.data.array_ini.init_id) } else { '' }
 	if n == 0 {
 		return '((${name}){0})'@(al)
@@ -686,10 +686,10 @@ struct FindStructOrUnionTypeRetRes {
 }
 
 fn (g &Gen) find_struct_or_union_type(ident string, t types.TypeId) ?FindStructOrUnionTypeRetRes {
-	name_clashes := g.clashing_type_names[ident]
+	name_clashes :: g.clashing_type_names[ident]
 	resolved := g.types_reg.with_refs(g.resolve_type(t), 0)
-	rrec := g.types_reg.get(resolved)
-	want_scope := if rrec.kind == .struct_type || rrec.kind == .union_type { rrec.data.st.scope_id } else { '' }
+	rrec :: g.types_reg.get(resolved)
+	want_scope :: if rrec.kind == .struct_type || rrec.kind == .union_type { rrec.data.st.scope_id } else { '' }
 	saved_ai_6 := g.ai
 	defer {
 		g.set_ai(saved_ai_6)
@@ -731,11 +731,11 @@ fn (g &Gen) gen_struct_init(e &ast.Expr) string {
 	if prim != .unknown && e.data.struct_ini.kvs.len == 0 {
 		return '((${g.c_type(g.types_reg.add_primitive(prim))})0)'@(al)
 	}
-	ct := g.init_c_name(e)
+	ct :: g.init_c_name(e)
 	parts := strings.new_builder(64, al)
 	n := 0
 	for _, kv in e.data.struct_ini.kvs {
-		key := g.a.expr(kv.key)
+		key :: g.a.expr(kv.key)
 		fname := if key.kind == .ident { key.data.ident.value } else { '' }
 		if fname.starts_with('@') && e.data.struct_ini.value != w.c_builtin_context_ident {
 			// `@` keys (e.g. the `@allocator:` in a heap init) are semi-magic fields but a real one on `context`
@@ -774,7 +774,7 @@ fn (g &Gen) gen_if_expr(id ast.ExprId, e &ast.Expr) string {
 	}
 	tmp_name := g.new_tmp()
 	sb := strings.new_builder(256, al)
-	saved := g.indent
+	saved :: g.indent
 	g.indent = 0
 	sb.write_string('({ ${g.c_type(t)} ${tmp_name};')
 	tb := strings.new_builder(256, al)
@@ -838,10 +838,10 @@ fn (g &Gen) expr_has_or_unwrap(id ast.ExprId) bool {
 }
 
 fn (g &Gen) single_block_expr(body_id ast.StmtId) ?ast.ExprId {
-	body := g.a.stmt(body_id)
+	body :: g.a.stmt(body_id)
 	if body.kind == .block {
 		if body.data.block.body.len == 1 {
-			st := g.a.stmt(body.data.block.body[0])
+			st :: g.a.stmt(body.data.block.body[0])
 			if st.kind == .expr_stmt {
 				return st.data.es.expr
 			}
@@ -851,10 +851,10 @@ fn (g &Gen) single_block_expr(body_id ast.StmtId) ?ast.ExprId {
 }
 
 fn (g &Gen) last_block_expr(body_id ast.StmtId) ?ast.ExprId {
-	body := g.a.stmt(body_id)
+	body :: g.a.stmt(body_id)
 	if body.kind == .block {
 		if body.data.block.body.len > 0 {
-			st := g.a.stmt(body.data.block.body[body.data.block.body.len - 1])
+			st :: g.a.stmt(body.data.block.body[body.data.block.body.len - 1])
 			if st.kind == .expr_stmt {
 				return st.data.es.expr
 			}
@@ -902,7 +902,7 @@ fn (g &Gen) gen_call(e &ast.Expr) string {
 			}
 		}
 	}
-	raw := g.gen_call_raw(e)
+	raw :: g.gen_call_raw(e)
 	if !e.data.call.propagate && e.data.call.or_block == ast.c_nothing {
 		if crt := g.call_return_type(e) {
 			if is_opt_res(g.types_reg, crt) {
@@ -933,7 +933,7 @@ fn (g &Gen) gen_call_raw(e &ast.Expr) string {
 	args := strings.new_builder(64, al)
 	args.write_string(c_ctx_var)
 	callee_type := ts.unwrap_alias(g.resolve_type(g.infer(e.data.call.left)))
-	crec := ts.get(callee_type)
+	crec :: ts.get(callee_type)
 	if crec.kind == .fn_type {
 		for i, arg in e.data.call.exprs {
 			args.write_string(', ')
@@ -955,7 +955,7 @@ fn (g &Gen) gen_call_raw(e &ast.Expr) string {
 fn (g &Gen) check_member_call_field(e &ast.Expr) {
 	ts := g.types_reg
 	recv := ts.with_refs(ts.unwrap_alias(g.resolve_type(g.infer(e.data.ident.left))), 0)
-	rrec := ts.get(recv)
+	rrec :: ts.get(recv)
 	if (rrec.kind == .struct_type || rrec.kind == .union_type) && ts.has_field(recv, e.data.ident.value) {
 		return
 	}
@@ -966,7 +966,7 @@ fn (g &Gen) emit_resolved_call(key string, arg_ids []ast.ExprId) string {
 	al := g.allocator
 	ts := g.types_reg
 	fe := g.find_fn_data(key) or { return '0 /* unresolved fn ${key} */'@(al) }
-	f := fe
+	f :: fe
 	name := g.unique_fn_c_name(key)
 	cast := ''
 	from_header := false
@@ -976,7 +976,7 @@ fn (g &Gen) emit_resolved_call(key string, arg_ids []ast.ExprId) string {
 		if g.foreign_lib_has_include(f.foreign_lib) {
 			from_header = true
 			if f.return_tid != types.c_tid_nothing {
-				ct := g.c_type(f.return_tid)
+				ct :: g.c_type(f.return_tid)
 				if ct != c_ty_void {
 					cast = '(${ct})'@(al)
 				}
@@ -1014,13 +1014,13 @@ fn (g &Gen) coerce_arg(arg ast.ExprId, ptype types.TypeId) string {
 	ts := g.types_reg
 	pt := g.resolve_type(ptype)
 	at := g.infer(arg)
-	prec := ts.get(pt)
+	prec :: ts.get(pt)
 	arec := ts.get(at)
 	// A fixed-array argument, passed to a dynamic array parameter (is currently a variadic call) is passed as a "view".
 	if prec.kind == .array && arec.kind == .fixed_array {
-		elem_c := g.c_type(prec.data.wrap.value_type)
-		n := arec.data.fa.len
-		amp := if prec.refs > 0 { '&' } else { '' }
+		elem_c :: g.c_type(prec.data.wrap.value_type)
+		n :: arec.data.fa.len
+		amp :: if prec.refs > 0 { '&' } else { '' }
 		if n <= 0 {
 			// Empty var arg = an empty view. (Do not emit a zero length C fixed array (`int x[0]`))
 			return '(${amp}(${c_ty_array}){ .data = (void*)0, .len = 0, .cap = 0, .elem_size = sizeof(${elem_c}) })'@(al)
@@ -1028,9 +1028,9 @@ fn (g &Gen) coerce_arg(arg ast.ExprId, ptype types.TypeId) string {
 		s := g.gen_expr(arg)
 		return '(${amp}(${c_ty_array}){ .data = (void*)(${s}).data, .len = ${n}, .cap = ${n}, .elem_size = sizeof(${elem_c}) })'@(al)
 	}
-	s := g.gen_expr(arg)
+	s :: g.gen_expr(arg)
 	// NOTE: an alias like `alias PtRef = &Pt` is a reference
-	pt_is_ref := ts.is_ref(g.unalias_type(pt))
+	pt_is_ref :: ts.is_ref(g.unalias_type(pt))
 	at_is_ref := ts.is_ref(g.unalias_type(at))
 	if pt_is_ref && !at_is_ref && !ts.is_nil(at) {
 		if !g.is_addressable_arg(arg) {
@@ -1049,7 +1049,7 @@ fn (g &Gen) coerce_arg(arg ast.ExprId, ptype types.TypeId) string {
 
 fn (g &Gen) is_addressable_arg(arg ast.ExprId) bool {
 	ts := g.types_reg
-	e := g.a.expr(arg)
+	e :: g.a.expr(arg)
 	match e.kind {
 		.ident {
 			return true
@@ -1075,7 +1075,7 @@ fn (g &Gen) is_addressable_arg(arg ast.ExprId) bool {
 
 fn (g &Gen) foreign_symbol(ident string, scope_id string) ?string {
 	key := g.resolve_fn_key(ident, scope_id) or { return none }
-	fe := g.find_fn_data(key) or { return none }
+	fe :: g.find_fn_data(key) or { return none }
 	if fe.foreign_lib == '' {
 		return none
 	}
@@ -1111,8 +1111,8 @@ fn (g &Gen) member_call_key(id ast.ExprId, e &ast.Expr) ?string {
 
 fn (g &Gen) method_key_for(t types.TypeId, method string) ?string {
 	ts := g.types_reg
-	tsi := g.type_scope_ident(t) or { return none }
-	type_scope := tsi.scope
+	tsi :: g.type_scope_ident(t) or { return none }
+	type_scope :: tsi.scope
 	type_ident := tsi.ident
 	scoped := '${type_scope}.${type_ident}.${method}'@(g.allocator)
 	if g.fn_keys[scoped] {
@@ -1131,7 +1131,7 @@ fn (g &Gen) method_key_for(t types.TypeId, method string) ?string {
 			}
 		}
 	}
-	base := ts.get(ts.with_refs(t, 0))
+	base :: ts.get(ts.with_refs(t, 0))
 	if base.kind == .array {
 		return g.method_key(w.c_builtin_array_ident, method)
 	}
@@ -1149,8 +1149,8 @@ fn (g &Gen) method_key(type_ident string, method string) ?string {
 	if !g.suffix_ready {
 		panic('(${@code.file}:${@code.line}) method_key called before `fn_keys` is complete')
 	}
-	suffix := '.${type_ident}.${method}'
-	key := g.suffix_keys[suffix]
+	suffix :: '.${type_ident}.${method}'
+	key :: g.suffix_keys[suffix]
 	context.@allocator.free(suffix.str)
 	if key.len == 0 {
 		return none
@@ -1162,7 +1162,7 @@ fn (g &Gen) index_suffix_keys() {
 	for k, _ in g.fn_keys {
 		for i := 0; i < int(k.len); i = i + 1 {
 			if k.str[i] == `.` {
-				suffix := w.str_view(k, i, int(k.len))
+				suffix :: w.str_view(k, i, int(k.len))
 				if suffix !in g.suffix_keys {
 					g.suffix_keys[suffix] = k
 				}
@@ -1180,7 +1180,7 @@ struct TypeScopeIdentRetRes {
 fn (g &Gen) type_scope_ident(t types.TypeId) ?TypeScopeIdentRetRes {
 	ts := g.types_reg
 	base := ts.with_refs(t, 0)
-	brec := ts.get(base)
+	brec :: ts.get(base)
 	if ts.is_ref(t) && (brec.kind == .primitive || brec.kind == .void_type) {
 		return TypeScopeIdentRetRes{
 			scope: w.c_global_ident
@@ -1266,15 +1266,15 @@ fn (g &Gen) find_fn_data(key string) ?&ast.FnExprData {
 
 fn (g &Gen) gen_print(b strings.Builder, st ast.Stmt) {
 	ts := g.types_reg
-	s := st.data.print
-	stream := if s.print_kind == .eprint || s.print_kind == .eprintln { 'stderr' } else { 'stdout' }
-	newline := s.print_kind == .println || s.print_kind == .eprintln
+	s :: st.data.print
+	stream :: if s.print_kind == .eprint || s.print_kind == .eprintln { 'stderr' } else { 'stdout' }
+	newline :: s.print_kind == .println || s.print_kind == .eprintln
 	t := ts.unwrap_alias(g.infer(s.expr))
-	val := g.gen_expr(s.expr)
-	nl := if newline { 'fputc(\'\\n\', ${stream});'@(g.allocator) } else { '' }
+	val :: g.gen_expr(s.expr)
+	nl :: if newline { 'fputc(\'\\n\', ${stream});'@(g.allocator) } else { '' }
 	base := ts.get(ts.with_refs(t, 0))
 	if !ts.is_ref(t) && base.kind == .string_type {
-		tmp_name := g.new_tmp()
+		tmp_name :: g.new_tmp()
 		g.line(b, '{ w_string ${tmp_name} = ${val}; fwrite(${tmp_name}.str, 1, ${tmp_name}.len, ${stream}); ${nl} }')
 		return
 	}
@@ -1284,8 +1284,8 @@ fn (g &Gen) gen_print(b strings.Builder, st ast.Stmt) {
 	}
 	if base.kind == .primitive {
 		p := base.data.prim.prim
-		fmt := print_fmt(p)
-		cast := print_cast(p)
+		fmt :: print_fmt(p)
+		cast :: print_cast(p)
 		if p == .bool || p == .untyped_bool {
 			g.line(b, 'fprintf(${stream}, "%s", (${val}) ? "true" : "false"); ${nl}')
 			return

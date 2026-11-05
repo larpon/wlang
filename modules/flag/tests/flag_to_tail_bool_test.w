@@ -10,7 +10,7 @@ struct CliOptions2 {
 }
 
 fn test_w_style_short_tail_bool() ! {
-	m := flag.to_struct.<CliOptions>(['some.exe', '-h'],
+	m :: flag.to_struct.<CliOptions>(['some.exe', '-h'],
 		skip:  1
 		style: .w
 		mode:  .relaxed
@@ -27,7 +27,7 @@ fn test_w_style_short_tail_bool() ! {
 }
 
 fn test_w_style_long_tail_bool() ! {
-	m := flag.to_struct.<CliOptions>(['some.exe', '-help'],
+	m :: flag.to_struct.<CliOptions>(['some.exe', '-help'],
 		skip:  1
 		style: .w
 		mode:  .relaxed
@@ -44,7 +44,7 @@ fn test_w_style_long_tail_bool() ! {
 }
 
 fn test_w_style_short_bool() ! {
-	m := flag.to_struct.<CliOptions2>(['some.exe', '-h', '-long', 'val'],
+	m :: flag.to_struct.<CliOptions2>(['some.exe', '-h', '-long', 'val'],
 		skip:  1
 		style: .w
 		mode:  .relaxed
@@ -62,7 +62,7 @@ fn test_w_style_short_bool() ! {
 }
 
 fn test_w_style_long_bool() ! {
-	m := flag.to_struct.<CliOptions2>(['some.exe', '-help', '-long', 'val'],
+	m :: flag.to_struct.<CliOptions2>(['some.exe', '-help', '-long', 'val'],
 		skip:  1
 		style: .w
 		mode:  .relaxed

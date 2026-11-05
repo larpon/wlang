@@ -24,8 +24,8 @@ pub fn format_int(n i64, radix int, a mem.Allocator) string {
 	}
 	res := ''
 	for n_copy != 0 {
-		tmp_0 := res
-		bdx := int(n_copy % radix)
+		tmp_0 :: res
+		bdx :: int(n_copy % radix)
 		// NOTE: `builtin` imports `strconv`, `u8.ascii_str()`'s return type is not known yet, hence the type hint
 		tmp_1 :string= base_digits[bdx].ascii_str(a)
 		res = '${tmp_1}${res}'@(a)
@@ -37,7 +37,7 @@ pub fn format_int(n i64, radix int, a mem.Allocator) string {
 		n_copy /= radix
 	}
 	if have_minus {
-		final_res := '-${res}'@(a)
+		final_res :: '-${res}'@(a)
 		a.free(res.str)
 		return final_res
 	}
@@ -55,9 +55,9 @@ pub fn format_uint(n u64, radix int, a mem.Allocator) string {
 	}
 	n_copy := n
 	res := ''
-	uradix := u64(radix)
+	uradix :: u64(radix)
 	for n_copy != 0 {
-		tmp_0 := res
+		tmp_0 :: res
 		tmp_1 :string= base_digits[n_copy % uradix].ascii_str(a)
 		res = '${tmp_1}${res}'@(a)
 		if tmp_0.len > 0 {

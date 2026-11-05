@@ -161,7 +161,7 @@ pub fn (a &Ast) expr_lookup_ident(id ExprId, ident string, cfg LookupIdentConfig
 			return found
 		}
 		for _, arg in e.data.call.exprs {
-			afound := a.expr_lookup_ident(arg, ident, cfg)
+			afound :: a.expr_lookup_ident(arg, ident, cfg)
 			if afound != c_nothing {
 				return afound
 			}
@@ -173,7 +173,7 @@ pub fn (a &Ast) expr_lookup_ident(id ExprId, ident string, cfg LookupIdentConfig
 		if found != c_nothing {
 			return found
 		}
-		ifound := a.expr_lookup_ident(e.data.index.right, ident, cfg)
+		ifound :: a.expr_lookup_ident(e.data.index.right, ident, cfg)
 		if ifound != c_nothing {
 			return ifound
 		}
@@ -201,7 +201,7 @@ pub fn (a &Ast) expr_lookup_ident(id ExprId, ident string, cfg LookupIdentConfig
 		return c_nothing
 	}
 	if e.kind == .array_init {
-		ai := e.data.array_ini
+		ai :: e.data.array_ini
 		for _, expr_id in ai.exprs {
 			found := a.expr_lookup_ident(expr_id, ident, cfg)
 			if found != c_nothing {
@@ -209,7 +209,7 @@ pub fn (a &Ast) expr_lookup_ident(id ExprId, ident string, cfg LookupIdentConfig
 			}
 		}
 		for _, field_id in [4]ExprId{ai.len_id, ai.cap_id, ai.init_id, ai.alloc_id} {
-			ffound := a.expr_lookup_ident(field_id, ident, cfg)
+			ffound :: a.expr_lookup_ident(field_id, ident, cfg)
 			if ffound != c_nothing {
 				return ffound
 			}
@@ -218,11 +218,11 @@ pub fn (a &Ast) expr_lookup_ident(id ExprId, ident string, cfg LookupIdentConfig
 	}
 	if e.kind == .map_init {
 		for _, kv in e.data.map_ini.kvs {
-			kfound := a.expr_lookup_ident(kv.key, ident, cfg)
+			kfound :: a.expr_lookup_ident(kv.key, ident, cfg)
 			if kfound != c_nothing {
 				return kfound
 			}
-			vfound := a.expr_lookup_ident(kv.value, ident, cfg)
+			vfound :: a.expr_lookup_ident(kv.value, ident, cfg)
 			if vfound != c_nothing {
 				return vfound
 			}
@@ -230,20 +230,20 @@ pub fn (a &Ast) expr_lookup_ident(id ExprId, ident string, cfg LookupIdentConfig
 		return c_nothing
 	}
 	if e.kind == .if_expr {
-		found := a.expr_lookup_ident(e.data.if.cond, ident, cfg)
+		found :: a.expr_lookup_ident(e.data.if.cond, ident, cfg)
 		if found != c_nothing {
 			return found
 		}
-		bfound := a.stmt_lookup_ident(e.data.if.body, ident, cfg)
+		bfound :: a.stmt_lookup_ident(e.data.if.body, ident, cfg)
 		if bfound != c_nothing {
 			return bfound
 		}
 		for _, ei in e.data.if.elseif {
-			cfound := a.expr_lookup_ident(ei.cond, ident, cfg)
+			cfound :: a.expr_lookup_ident(ei.cond, ident, cfg)
 			if cfound != c_nothing {
 				return cfound
 			}
-			ebfound := a.stmt_lookup_ident(ei.body, ident, cfg)
+			ebfound :: a.stmt_lookup_ident(ei.body, ident, cfg)
 			if ebfound != c_nothing {
 				return ebfound
 			}
@@ -266,7 +266,7 @@ fn (a &Ast) write_expr_scope_string(b strings.Builder, ts &types.Types, id ExprI
 			b.write_string('nil')
 		}
 		.basic_lit {
-			k := e.data.lit.lit_kind
+			k :: e.data.lit.lit_kind
 			if k == .integer || k == .float || k == .bool {
 				b.write_string(e.data.lit.value)
 			} else if k == .string {
@@ -383,7 +383,7 @@ fn (a &Ast) write_expr_scope_string(b strings.Builder, ts &types.Types, id ExprI
 			b.write_string(')')
 		}
 		.fn_expr {
-			f := a.fn_data(e)
+			f :: a.fn_data(e)
 			b.write_string('fn')
 			if f.is_method {
 				b.write_string(' (')
@@ -407,7 +407,7 @@ fn (a &Ast) write_expr_scope_string(b strings.Builder, ts &types.Types, id ExprI
 				b.write_string(f.value)
 			}
 			b.write_string('(')
-			first := if f.is_method { 1 } else { 0 }
+			first :: if f.is_method { 1 } else { 0 }
 			for i, param in f.params {
 				if i < first {
 					continue
@@ -629,7 +629,7 @@ pub struct StructInitData {
 // at_allocator_field returns the `@allocator:` init field if present, `none otherwise.
 pub fn (a &Ast) at_allocator_field(sie Expr) ?KeyValue {
 	for _, kv in sie.data.struct_ini.kvs {
-		key := a.expr(kv.key)
+		key :: a.expr(kv.key)
 		if key.kind == .ident {
 			if key.data.ident.value == w.c_at_allocator_key {
 				return kv
@@ -641,7 +641,7 @@ pub fn (a &Ast) at_allocator_field(sie Expr) ?KeyValue {
 
 pub fn (a &Ast) has_field(sie Expr, ident string) bool {
 	for _, field in sie.data.struct_ini.kvs {
-		key := a.expr(field.key)
+		key :: a.expr(field.key)
 		if key.kind == .ident {
 			if key.data.ident.value == ident {
 				return true
@@ -744,8 +744,8 @@ pub struct FnExprData {
 pub fn fn_scope_id(ts &types.Types, fd &FnExprData) string {
 	if fd.is_method && fd.params.len > 0 {
 		tid := fd.params[0].tid
-		rec := ts.get(tid)
-		recv_ident := if rec.refs > 0 && (rec.kind == .primitive || rec.kind == .void_type || rec.kind == .nil_type) {
+		rec :: ts.get(tid)
+		recv_ident :: if rec.refs > 0 && (rec.kind == .primitive || rec.kind == .void_type || rec.kind == .nil_type) {
 			ts.ident(tid)
 		} else {
 			instance_key_ident(ts, ts.with_refs(tid, 0))
@@ -772,11 +772,11 @@ pub fn instance_key_ident(ts &types.Types, tid types.TypeId) string {
 	out := '${ts.bare_ident(tid)}.<' // interim scratch, the final key interns below
 	for i, pa in rec.data.type_name.poly_args {
 		if i > 0 {
-			grown := '${out}, '
+			grown :: '${out}, '
 			context.@allocator.free(out.str)
 			out = grown
 		}
-		with_arg := '${out}${ts.ident(pa)}'
+		with_arg :: '${out}${ts.ident(pa)}'
 		context.@allocator.free(out.str)
 		out = with_arg
 	}
@@ -830,7 +830,7 @@ pub struct IndexData {
 // left_most returns the expression "to the left most of" `id`.
 // left_most is used for walking e.g. MemberExpr (`<ident>.field.field.method()`) backwards.
 pub fn (a &Ast) left_most(id ExprId) ExprId {
-	e := a.expr(id)
+	e :: a.expr(id)
 	if e.kind == .group {
 		return a.left_most(e.data.group.left)
 	}
@@ -936,7 +936,7 @@ pub fn (a &Ast) or_block_of(expr Expr) StmtId {
 		return expr.data.call.or_block
 	}
 	if expr.kind == .assign {
-		right := a.expr(expr.data.infix.right)
+		right :: a.expr(expr.data.infix.right)
 		if right.kind == .call {
 			return right.data.call.or_block
 		}

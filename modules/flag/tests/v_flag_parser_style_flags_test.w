@@ -48,8 +48,8 @@ fn exe_and_v_flag_parser_args_with_tail() []string {
 }
 
 fn check_long_v_style(args []string, skip u16) ! {
-	m := flag.to_struct.<Prefs>(args, skip: skip, style: .v_flag_parser)!
-	prefs := m.res
+	m :: flag.to_struct.<Prefs>(args, skip: skip, style: .v_flag_parser)!
+	prefs :: m.res
 	assert prefs.version
 	assert prefs.is_live
 	assert prefs.is_done
@@ -64,8 +64,8 @@ fn check_long_v_style(args []string, skip u16) ! {
 }
 
 fn check_long_v_style_with_tail(args []string, skip u16) ! {
-	m := flag.to_struct.<Prefs>(args, skip: skip, style: .v_flag_parser)!
-	prefs := m.res
+	m :: flag.to_struct.<Prefs>(args, skip: skip, style: .v_flag_parser)!
+	prefs :: m.res
 	assert prefs.version
 	assert prefs.is_live
 	assert prefs.is_done
@@ -84,11 +84,11 @@ fn check_long_v_style_with_tail(args []string, skip u16) ! {
 }
 
 fn test_long_v_style_with_exe_and_short_alias() ! {
-	m := flag.to_struct.<Prefs>(['/path/to/exe', '-h'],
+	m :: flag.to_struct.<Prefs>(['/path/to/exe', '-h'],
 		skip:  1
 		style: .v_flag_parser
 	)!
-	prefs := m.res
+	prefs :: m.res
 	assert prefs.version == false
 	assert prefs.is_live == false
 	assert prefs.is_done == false
@@ -103,7 +103,7 @@ fn test_long_v_style_with_exe_and_short_alias() ! {
 
 fn test_long_v_style_error_message() ! {
 	failed1 := false
-	m1 := flag.to_struct.<Prefs>(tail_of(exe_and_v_flag_parser_args()), style: .w) or {
+	m1 :: flag.to_struct.<Prefs>(tail_of(exe_and_v_flag_parser_args()), style: .w) or {
 		assert err.msg() == 'long delimiter `--` encountered in flag `--version` in .w (W) style parsing mode. Maybe you meant `.v_flag_parser`?'
 		failed1 = true
 		flag.Mapped.<Prefs>{}
@@ -112,7 +112,7 @@ fn test_long_v_style_error_message() ! {
 	assert failed1
 
 	failed2 := false
-	m2 := flag.to_struct.<Prefs>(['--o=error'], style: .v_flag_parser) or {
+	m2 :: flag.to_struct.<Prefs>(['--o=error'], style: .v_flag_parser) or {
 		assert err.msg() == '`=` in flag `--o=error` is not supported in V `flag.FlagParser` (long) style parsing mode. Use `--flag value` instead'
 		failed2 = true
 		flag.Mapped.<Prefs>{}

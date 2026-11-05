@@ -16,7 +16,7 @@ fn test_array_index_push() {
 	assert f[1][0] == 9
 
 	c := [[1], [2]]
-	i := 1
+	i :: 1
 	c[i] << 88
 	assert c[1].len == 2
 	assert c[1][1] == 88

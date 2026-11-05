@@ -36,7 +36,7 @@ pub struct Reader {
 pub fn new_reader_from_file(path string, a mem.Allocator) !&Reader {
 	alloc :: __pick_allocator(a, context.@allocator)
 	fp :: os.vfopen(path, 'rb', alloc)!
-	total := stream_size(fp) or {
+	total :: stream_size(fp) or {
 		os.fclose(fp)
 		return err
 	}

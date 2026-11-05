@@ -1,7 +1,7 @@
 fn test_string_interp_join() {
-	a := 'foo'
-	b := 'bar'
-	n := 42
+	a :: 'foo'
+	b :: 'bar'
+	n :: 42
 	assert '${a}${b}' == 'foobar'
 	assert '${a}-${b}-${n}' == 'foo-bar-42'
 	assert 'x=${n}, y=${n + 1}' == 'x=42, y=43'

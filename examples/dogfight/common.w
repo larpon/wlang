@@ -41,7 +41,7 @@ fn make_config(args []string) Config {
 	defer {
 		scratch.free()
 	}
-	m := flag.using(Config{
+	m :: flag.using(Config{
 		mode:  mode_local
 		port:  default_port
 		scale: default_scale

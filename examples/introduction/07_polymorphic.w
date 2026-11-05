@@ -45,7 +45,7 @@ fn main() {
 	s.push('first')
 	s.push('second')
 	for {
-		v := s.pop() or { break }
+		v :: s.pop() or { break }
 		println('popped ${v}'@temp)
 	}
 }

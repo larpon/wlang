@@ -9,7 +9,7 @@ d_4 :: big.integer_from_int(4)
 d_10 :: big.integer_from_int(10)
 
 fn test_dividing_big_numbers() {
-	n := 250_000
+	n :: 250_000
 	base := d_10.pow(u32(n - 1))
 	eprintln('> n: ${n} | base.bit_len: ${base.bit_len()}')
 	// NOTE: W has no arithmetic operator methods, `a.mul(b)` and `a.div(b)` are V's `a * b` and `a / b`

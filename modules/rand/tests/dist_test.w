@@ -13,7 +13,7 @@ error_ :: 0.05
 seeds :: [[u32(0x24ffff), 0xabcd], [u32(0x141024), 0x42851], [u32(0x1452), 0x90cd]]
 
 fn test_bernoulli() {
-	ps := [0.0, 0.1, 1.0 / 3.0, 0.5, 0.8, 17.0 / 18.0, 1.0]
+	ps :: [0.0, 0.1, 1.0 / 3.0, 0.5, 0.8, 17.0 / 18.0, 1.0]
 
 	for seed in seeds {
 		rand.seed(seed)
@@ -30,8 +30,8 @@ fn test_bernoulli() {
 }
 
 fn test_binomial() {
-	ns := [100, 200, 1000]
-	ps := [0.0, 0.5, 0.95, 1.0]
+	ns :: [100, 200, 1000]
+	ps :: [0.0, 0.5, 0.95, 1.0]
 
 	for seed in seeds {
 		rand.seed(seed)
@@ -45,7 +45,7 @@ fn test_binomial() {
 				for _ in 0..count {
 					x := rand.binomial(n, p) or { 0 }
 					sum += x
-					dist := (f64(x) - np)
+					dist :: (f64(x) - np)
 					var += dist * dist
 				}
 
@@ -57,8 +57,8 @@ fn test_binomial() {
 }
 
 fn test_normal_pair() {
-	mus := [0, 10, 100, -40]
-	sigmas := [1, 2, 40, 5]
+	mus :: [0, 10, 100, -40]
+	sigmas :: [1, 2, 40, 5]
 	total := 2 * count
 
 	for seed in seeds {
@@ -68,12 +68,12 @@ fn test_normal_pair() {
 				sum := 0.0
 				var := 0.0
 				for _ in 0..count {
-					pair := rand.normal_pair(mu: mu, sigma: sigma) or { rand.NormalPairRetRes{} }
-					x := pair.x
-					y := pair.y
+					pair :: rand.normal_pair(mu: mu, sigma: sigma) or { rand.NormalPairRetRes{} }
+					x :: pair.x
+					y :: pair.y
 					sum += x + y
-					dist_x := x - mu
-					dist_y := y - mu
+					dist_x :: x - mu
+					dist_y :: y - mu
 					var += dist_x * dist_x
 					var += dist_y * dist_y
 				}
@@ -87,8 +87,8 @@ fn test_normal_pair() {
 }
 
 fn test_normal() {
-	mus := [0, 10, 100, -40, 20]
-	sigmas := [1, 2, 5]
+	mus :: [0, 10, 100, -40, 20]
+	sigmas :: [1, 2, 5]
 
 	for seed in seeds {
 		rand.seed(seed)
@@ -97,9 +97,9 @@ fn test_normal() {
 				sum := 0.0
 				var := 0.0
 				for _ in 0..count {
-					x := rand.normal(mu: mu, sigma: sigma) or { 0.0 }
+					x :: rand.normal(mu: mu, sigma: sigma) or { 0.0 }
 					sum += x
-					dist := x - mu
+					dist :: x - mu
 					var += dist * dist
 				}
 
@@ -112,7 +112,7 @@ fn test_normal() {
 }
 
 fn test_exponential() {
-	lambdas := [1.0, 10, 1 / 20.0, 1 / 10000.0, 1 / 524.0, 200]
+	lambdas :: [1.0, 10, 1 / 20.0, 1 / 10000.0, 1 / 524.0, 200]
 
 	for seed in seeds {
 		rand.seed(seed)
@@ -122,9 +122,9 @@ fn test_exponential() {
 			sum := 0.0
 			var := 0.0
 			for _ in 0..count {
-				x := rand.exponential(lambda)
+				x :: rand.exponential(lambda)
 				sum += x
-				dist := x - mu
+				dist :: x - mu
 				var += dist * dist
 			}
 

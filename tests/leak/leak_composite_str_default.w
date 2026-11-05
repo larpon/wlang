@@ -15,9 +15,9 @@ fn main() {
 	]
 	i := 0
 	for i < 3000 {
-		s1 := items[0].str()
+		s1 :: items[0].str()
 		al.free(s1.str)
-		s2 := items.str()
+		s2 :: items.str()
 		al.free(s2.str)
 		i = i + 1
 	}

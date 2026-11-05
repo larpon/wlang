@@ -27,7 +27,7 @@ fn (v &VM) format_value_depth(value bytecode.Value, depth int) string {
 			return bld.clone(v.config.allocator)
 		}
 		if value.type == .ptr && rt.kind == .ptr && rt.elem != u16(bytecode.c_rt_none) && value.addr() != 0 {
-			pointee := v.memory().rt_types.get(rt.elem)
+			pointee :: v.memory().rt_types.get(rt.elem)
 			if pointee.kind == .struct || pointee.kind == .union {
 				return '&${v.format_aggregate(bytecode.aggregate_value(value.addr(), rt.elem), depth)}'
 			}
@@ -57,7 +57,7 @@ fn (v &VM) format_aggregate(value bytecode.Value, depth int) string {
 	if addr == 0 {
 		return 'nil'
 	}
-	rt_kind := v.memory().rt_types.get(value.type_id).kind
+	rt_kind :: v.memory().rt_types.get(value.type_id).kind
 	rt_ident := v.memory().rt_types.get(value.type_id).ident
 	match rt_kind {
 		.string {
@@ -71,7 +71,7 @@ fn (v &VM) format_aggregate(value bytecode.Value, depth int) string {
 			return bld.clone(v.config.allocator)
 		}
 		.struct {
-			fields := v.memory().rt_types.get(value.type_id).fields
+			fields :: v.memory().rt_types.get(value.type_id).fields
 			bld := strings.new_builder(32, v.config.allocator)
 			bld.write_string(rt_ident)
 			bld.write_string(' {')
@@ -86,7 +86,7 @@ fn (v &VM) format_aggregate(value bytecode.Value, depth int) string {
 					bld.write_string('<fn>')
 					continue
 				}
-				frt := v.memory().rt_types.get(f.type_id)
+				frt :: v.memory().rt_types.get(f.type_id)
 				if frt.kind == .ptr && (frt.elem == u16(bytecode.c_rt_none) || v.memory().rt_types.get(frt.elem).kind != .struct) {
 					bld.write_string('<ptr>')
 					continue
@@ -104,7 +104,7 @@ fn (v &VM) format_aggregate(value bytecode.Value, depth int) string {
 		.fixed_array {
 			rt := v.memory().rt_types.get(value.type_id)
 			elem := rt.elem
-			len := int(rt.len)
+			len :: int(rt.len)
 			stride := v.elem_stride(elem)
 			bld := strings.new_builder(16, v.config.allocator)
 			bld.write_string('[')
@@ -119,9 +119,9 @@ fn (v &VM) format_aggregate(value bytecode.Value, depth int) string {
 			return bld.clone(v.config.allocator)
 		}
 		.array {
-			rt := v.memory().rt_types.get(value.type_id)
+			rt :: v.memory().rt_types.get(value.type_id)
 			elem := rt.elem
-			at := v.array_type(addr, value.type_id) or { return '[]' }
+			at :: v.array_type(addr, value.type_id) or { return '[]' }
 			bld := strings.new_builder(16, v.config.allocator)
 			bld.write_string('[')
 			for i in 0..at.len {
@@ -143,7 +143,7 @@ fn (v &VM) format_aggregate(value bytecode.Value, depth int) string {
 
 // elem_stride returns the byte stride of an element of type `type_id`, alignment included.
 fn (v &VM) elem_stride(type_id u16) u32 {
-	rt := v.memory().rt_types.get(type_id)
+	rt :: v.memory().rt_types.get(type_id)
 	align := if rt.align > u32(0) { rt.align } else { u32(1) }
 	return ((rt.size + align - u32(1)) / align) * align
 }
@@ -151,9 +151,9 @@ fn (v &VM) elem_stride(type_id u16) u32 {
 // array_type returns `(data, len, elem_size)` of the builtin `array` type at `addr`.
 fn (v &VM) array_type(addr u64, type_id u16) ?ArrayTypeRetRes {
 	rt := v.memory().rt_types.get(type_id)
-	data_field := rt.field(w.c_array_data_field)!
-	len_field := rt.field(w.c_array_len_field)!
-	elem_size_field := rt.field(w.c_array_elem_size_field)!
+	data_field :: rt.field(w.c_array_data_field)!
+	len_field :: rt.field(w.c_array_len_field)!
+	elem_size_field :: rt.field(w.c_array_elem_size_field)!
 	return ArrayTypeRetRes{
 		data:      bytecode.read_native_ptr(&void(addr + u64(data_field.offset)))
 		len:       int($to.<i32>(&void(addr + u64(len_field.offset))))
@@ -172,14 +172,14 @@ fn (v &VM) array_elem_addr(array bytecode.Value, index int, elem_type_id u16) !u
 		// Index raw `&T` pointer arithmetic by element size, like C and V do.
 		return array.addr() + u64(index) * u64(v.elem_stride(elem_type_id))
 	}
-	value_rt := v.memory().rt_types.get(array.type_id)
+	value_rt :: v.memory().rt_types.get(array.type_id)
 	if value_rt.kind == .fixed_array {
 		if index < 0 || index >= int(value_rt.len) {
 			return error('fixed array index ${index} out of range 0..${value_rt.len}'@error, code: c_err_code_index_out_of_range)
 		}
 		return array.addr() + u64(index) * u64(v.elem_stride(value_rt.elem))
 	}
-	at := v.array_type(array.addr(), array.type_id) or {
+	at :: v.array_type(array.addr(), array.type_id) or {
 		return error('"${v.memory().rt_types.get(array.type_id).ident}" is not an array type'@error)
 	}
 	if index < 0 || index >= at.len {
@@ -219,7 +219,7 @@ pub fn (v &VM) aggregates_equal(a_addr u64, b_addr u64, type_id u16, depth int) 
 	if a_addr == 0 || b_addr == 0 || depth > 32 {
 		return false
 	}
-	rt := v.memory().rt_types.get(type_id)
+	rt :: v.memory().rt_types.get(type_id)
 	match rt.kind {
 		.string {
 			return v.strings_equal(a_addr, b_addr)
@@ -243,8 +243,8 @@ pub fn (v &VM) aggregates_equal(a_addr u64, b_addr u64, type_id u16, depth int) 
 			return true
 		}
 		.array {
-			a_at := v.array_type(a_addr, type_id) or { return false }
-			b_at := v.array_type(b_addr, type_id) or { return false }
+			a_at :: v.array_type(a_addr, type_id) or { return false }
+			b_at :: v.array_type(b_addr, type_id) or { return false }
 			if a_at.len != b_at.len || a_at.elem_size != b_at.elem_size {
 				return false
 			}
@@ -278,10 +278,10 @@ fn (v &VM) strings_equal(a_addr u64, b_addr u64) bool {
 		return true
 	}
 	rt := v.memory().rt_types.get(v.memory_ptr.string_type_id())
-	str_field := rt.field(w.c_string_str_field) or { return false }
-	len_field := rt.field(w.c_string_len_field) or { return false }
+	str_field :: rt.field(w.c_string_str_field) or { return false }
+	len_field :: rt.field(w.c_string_len_field) or { return false }
 	a_len := $to.<u32>(&void(a_addr + u64(len_field.offset)))
-	b_len := $to.<u32>(&void(b_addr + u64(len_field.offset)))
+	b_len :: $to.<u32>(&void(b_addr + u64(len_field.offset)))
 	if a_len != b_len {
 		return false
 	}
@@ -302,15 +302,15 @@ fn (v &VM) strings_compare(a_addr u64, b_addr u64) int {
 		return 0
 	}
 	rt := v.memory().rt_types.get(v.memory_ptr.string_type_id())
-	str_field := rt.field(w.c_string_str_field) or { return 0 }
-	len_field := rt.field(w.c_string_len_field) or { return 0 }
+	str_field :: rt.field(w.c_string_str_field) or { return 0 }
+	len_field :: rt.field(w.c_string_len_field) or { return 0 }
 	a_len := $to.<u32>(&void(a_addr + u64(len_field.offset)))
 	b_len := $to.<u32>(&void(b_addr + u64(len_field.offset)))
 	n := if a_len < b_len { a_len } else { b_len }
 	if n > u32(0) {
 		a_str := bytecode.read_native_ptr(&void(a_addr + u64(str_field.offset)))
 		b_str := bytecode.read_native_ptr(&void(b_addr + u64(str_field.offset)))
-		res := mem.memcmp(&void(a_str), &void(b_str), isize(n))
+		res :: mem.memcmp(&void(a_str), &void(b_str), isize(n))
 		if res != 0 {
 			return res
 		}
@@ -335,7 +335,7 @@ fn (v &VM) make_thread_value(tid u16, result bytecode.Value) bytecode.Value {
 		} else {
 			result.type_id
 		}
-		size := if result_tid != u16(bytecode.c_rt_none) {
+		size :: if result_tid != u16(bytecode.c_rt_none) {
 			int(memory.rt_types.size_of(result_tid))
 		} else {
 			8

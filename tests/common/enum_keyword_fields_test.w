@@ -29,8 +29,8 @@ fn test_enum_keyword_fields() {
 	assert int(o3) == 0
 	assert !o3.is_return()
 
-	b := Op.true
-	s := match b {
+	b :: Op.true
+	s :: match b {
 		.true { 'yes' }
 		.false { 'no' }
 		else { 'other' }

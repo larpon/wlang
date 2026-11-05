@@ -26,14 +26,14 @@ fn run_file(job FileJob) FileResult {
 	a :: context.temp_allocator
 	bin := os.join_path(job.work, os.file_name(job.file, a).all_before_last('.', a), a)
 
-	build_res := os.execute('cd ${os.quoted_path(job.root, a)} && ${os.quoted_path(job.ww, a)} -b c -o ${os.quoted_path(bin, a)} ${os.quoted_path(job.file, a)}'@(a), a)
+	build_res :: os.execute('cd ${os.quoted_path(job.root, a)} && ${os.quoted_path(job.ww, a)} -b c -o ${os.quoted_path(bin, a)} ${os.quoted_path(job.file, a)}'@(a), a)
 	if build_res.exit_code != 0 {
 		return FileResult{
 			file: job.file
 			err:  'build failed (exit ${build_res.exit_code}):\n${build_res.output}'@(a)
 		}
 	}
-	res := os.execute('cd ${os.quoted_path(job.root, a)} && ${os.quoted_path(bin, a)}'@(a), a)
+	res :: os.execute('cd ${os.quoted_path(job.root, a)} && ${os.quoted_path(bin, a)}'@(a), a)
 	if res.exit_code != 0 {
 		return FileResult{
 			file: job.file
@@ -51,8 +51,8 @@ fn check_expects(output string) string {
 	got := []string{@allocator: a}
 	for _, line in output.split_into_lines(a) {
 		if line.starts_with(c_want_marker) {
-			want := line.all_after(c_want_marker, a)
-			have := got.join('|', a)
+			want :: line.all_after(c_want_marker, a)
+			have :: got.join('|', a)
 			if have != want {
 				return 'output differs:\ngot:  ${have}\nwant: ${want}\n--- output ---\n${output}'@(a)
 			}
@@ -77,13 +77,13 @@ fn test_selfhost() {
 		assert false, 'no C compiler (tcc/cc) found'
 		return
 	}
-	root := os.real_path(os.dir(@w.modules, a), a)
+	root :: os.real_path(os.dir(@w.modules, a), a)
 	work := os.join_path(os.w_tmp_dir(a), 'w_selfhost_test_${os.getpid()}'@(a), a)
 	os.mkdir_all(work, allocator: a) or { panic(err.msg()) }
 	defer {
 		os.rmdir_all(work, a) or {}
 	}
-	ww := build.w(name: 'w_selfhost_test', allocator: a) or {
+	ww :: build.w(name: 'w_selfhost_test', allocator: a) or {
 		panic('building `ww` (cmd/wlang.w) failed:\n${err.msg()}')
 	}
 
@@ -99,8 +99,8 @@ fn test_selfhost() {
 
 	jobs_ch := chan FileJob{cap: files.len + 1}
 	results_ch := chan FileResult{cap: files.len + 1}
-	num_cpus := runtime.nr_cpus()
-	num_workers := if files.len < num_cpus { files.len } else { num_cpus }
+	num_cpus :: runtime.nr_cpus()
+	num_workers :: if files.len < num_cpus { files.len } else { num_cpus }
 	threads := []thread{}
 	for _ in 0..num_workers {
 		threads << spawn file_worker(jobs_ch, results_ch)
@@ -116,7 +116,7 @@ fn test_selfhost() {
 	jobs_ch.close()
 	errs := []string{@allocator: a}
 	for _ in 0..files.len {
-		res := <-results_ch
+		res :: <-results_ch
 		if res.err != '' {
 			errs << '[ERROR] ${res.file}:\n${res.err}'@(a)
 		}

@@ -58,24 +58,24 @@ void main() {
 
 // gl_custom_program returns the translated GL program of the shader of `pipeline`, or `0`.
 fn (c &Context) gl_custom_program(pipeline &PipelineSlot) u32 {
-	slot := c.shader_slot(pipeline.shader) or { return u32(0) }
+	slot :: c.shader_slot(pipeline.shader) or { return u32(0) }
 	return slot.gl_program
 }
 
 fn (c &Context) gl_applied_image() &ImageSlot {
-	slot := c.image_slot(c.applied_image) or { return nil }
+	slot :: c.image_slot(c.applied_image) or { return nil }
 	return slot
 }
 
 fn (c &Context) gl_applied_index_buffer() &BufferSlot {
-	slot := c.buffer_slot(c.applied_index_buffer) or { return nil }
+	slot :: c.buffer_slot(c.applied_index_buffer) or { return nil }
 	return slot
 }
 
 fn (c &Context) backend_draw(base int, count int) {
-	gl := c.gl_state()
+	gl :: c.gl_state()
 	pipeline := c.pipeline_slot(c.applied_pipeline) or { return }
-	vertex_buffer := c.buffer_slot(c.applied_vertex_buffer) or { return }
+	vertex_buffer :: c.buffer_slot(c.applied_vertex_buffer) or { return }
 	image :: c.gl_applied_image()
 	is_textured := pipeline.uv_offset >= 0 && image != nil
 	custom_program :: c.gl_custom_program(pipeline)
@@ -122,7 +122,7 @@ fn (c &Context) gl_apply_viewport(viewport Rect) {
 		gl_viewport(viewport.x, target_height - (viewport.y + viewport.h), viewport.w, viewport.h)
 		return
 	}
-	slot := c.image_slot(c.pass_target) or { return }
+	slot :: c.image_slot(c.pass_target) or { return }
 	gl_viewport(0, 0, slot.desc.width, slot.desc.height)
 }
 
@@ -195,12 +195,12 @@ fn gl_apply_scissor(scissor Rect, target_height int) {
 }
 
 fn (c &Context) gl_target_height() int {
-	slot := c.image_slot(c.pass_target) or { return 0 }
+	slot :: c.image_slot(c.pass_target) or { return 0 }
 	return slot.desc.height
 }
 
 fn (c &Context) gl_applied_sampler() &SamplerSlot {
-	slot := c.sampler_slot(c.applied_sampler) or { return nil }
+	slot :: c.sampler_slot(c.applied_sampler) or { return nil }
 	return slot
 }
 
@@ -287,8 +287,8 @@ fn (c &Context) backend_dispatch(shader &ShaderProgram, slot &ImageSlot) ! {
 }
 
 fn (c &Context) backend_draw_geometry(topology PrimitiveType, vertices []f32, vertex_count int) {
-	gl := c.gl_state()
-	slot := c.image_slot(c.pass_target) or { return }
+	gl :: c.gl_state()
+	slot :: c.image_slot(c.pass_target) or { return }
 	gl_use_program(gl.color_program)
 	gl_disable(c_gl_depth_test)
 	gl_depth_mask(u8(0))

@@ -40,7 +40,7 @@ fn new_iter(ch chan $T) Iter.<$T> {
 
 fn (self Iter.<$T>) next() ?$T {
 	self.item.close()
-	ch := <-self.item or { return none }
+	ch :: <-self.item or { return none }
 	return ch
 }
 

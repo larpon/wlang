@@ -16,9 +16,9 @@ fn test_in_array_of_enum_and_refs() {
 	assert .blue in colors
 	assert .green !in colors
 
-	x := &Node{v: 1}
-	y := &Node{v: 2}
-	z := &Node{v: 3}
+	x :: &Node{v: 1}
+	y :: &Node{v: 2}
+	z :: &Node{v: 3}
 	nodes := []&Node{}
 	nodes << x
 	nodes << y

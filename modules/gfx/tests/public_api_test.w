@@ -16,8 +16,8 @@ fn api_difference(api []string, reference []string, prefix string, a mem.Allocat
 
 fn test_all_backends_have_same_public_api() {
 	a := context.temp_allocator
-	w_bin := build.w(name: 'w_for_gfx_api_test', allocator: a) or { panic(err.msg()) }
-	variants := [
+	w_bin :: build.w(name: 'w_for_gfx_api_test', allocator: a) or { panic(err.msg()) }
+	variants :: [
 		'',
 		'-d gfx_backend=gl',
 		'-d gfx_backend=vulkan',
@@ -30,7 +30,7 @@ fn test_all_backends_have_same_public_api() {
 	for _, flags in variants {
 		cmds << '"${w_bin}" -b c ${flags} -e \'${c_print_public_api}\''@(a)
 	}
-	results := jobs.execute(cmds, allocator: a)
+	results :: jobs.execute(cmds, allocator: a)
 	for i, result in results {
 		assert result.exit_code == 0, '`${variants[i]}` failed (exit ${result.exit_code}):\n${result.output}'
 	}
@@ -39,7 +39,7 @@ fn test_all_backends_have_same_public_api() {
 	failures := ''
 	for i := 1; i < variants.len; i++ {
 		api := results[i].output.trim_space(a).split_into_lines(a)
-		difference := '${api_difference(reference, api, '-', a)}${api_difference(api, reference, '+', a)}'@(a)
+		difference :: '${api_difference(reference, api, '-', a)}${api_difference(api, reference, '+', a)}'@(a)
 		if difference != '' {
 			failures = '${failures}\n`${variants[i]}` differs from the default build:${difference}'@(a)
 		}

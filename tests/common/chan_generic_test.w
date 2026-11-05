@@ -11,6 +11,6 @@ fn check(input $T) $T {
 }
 
 fn test_main() {
-	out := check.<int>(5)
+	out :: check.<int>(5)
 	assert out == 5
 }

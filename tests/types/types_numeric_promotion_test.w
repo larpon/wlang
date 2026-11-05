@@ -34,13 +34,13 @@ fn test_numeric_promotion_matches_v() {
 		ts.free()
 	}
 	for _, target in c_kinds {
-		accepted := c_promotion_matrix[target] or {
+		accepted :: c_promotion_matrix[target] or {
 			assert false, 'no matrix row for `${target}`'
 			continue
 		}
 		for _, source in c_kinds {
 			expected := source in accepted
-			actual := ts.can_be_promoted_to(scalar(ts, source), scalar(ts, target))
+			actual :: ts.can_be_promoted_to(scalar(ts, source), scalar(ts, target))
 			assert actual == expected, '`${source}` -> `${target}`: expected ${expected}, got ${actual}'
 		}
 	}
@@ -63,7 +63,7 @@ fn test_untyped_float_only_fills_float_slots() {
 	}
 	for _, target in c_kinds {
 		expected := target in [.f32, .f64]
-		actual := ts.can_be_promoted_to(scalar(ts, .untyped_float), scalar(ts, target))
+		actual :: ts.can_be_promoted_to(scalar(ts, .untyped_float), scalar(ts, target))
 		assert actual == expected, 'untyped float -> `${target}`: expected ${expected}, got ${actual}'
 	}
 }

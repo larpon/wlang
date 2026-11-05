@@ -8,8 +8,8 @@ $import w.iostream
 
 pub fn load_stream(s &iostream.IOStream, memory &vm.Memory, al mem.Allocator) !LoadedProgram {
 	header :WByteCode= s.read_exact(24)!
-	magic := header.u32_be(0)
-	ver_major := header.u16_be(4)
+	magic :: header.u32_be(0)
+	ver_major :: header.u16_be(4)
 	flags := header.u32_be(8)
 	value_width := header[12]
 	header.free()
@@ -20,7 +20,7 @@ pub fn load_stream(s &iostream.IOStream, memory &vm.Memory, al mem.Allocator) !L
 		return error('(${@code.file}:${@code.line}) major version ${ver_major} not supported (loader = ${c_version_major})'@error)
 	}
 	verify_host_compat(flags, value_width)!
-	has_context := flag_has(flags, .has_context)
+	has_context :: flag_has(flags, .has_context)
 
 	ctx := &LoadCtx{
 		mem:        memory
@@ -39,7 +39,7 @@ pub fn load_stream(s &iostream.IOStream, memory &vm.Memory, al mem.Allocator) !L
 	for {
 		tag_bytes :WByteCode= s.read_exact(4)!
 		len_bytes :WByteCode= s.read_exact(4)!
-		tag := tag_bytes.u32_be(0)
+		tag :: tag_bytes.u32_be(0)
 		ln := int(len_bytes.u32_be(0))
 		tag_bytes.free()
 		len_bytes.free()
@@ -62,11 +62,11 @@ pub fn load_stream(s &iostream.IOStream, memory &vm.Memory, al mem.Allocator) !L
 			verifier := StreamVerifier{
 				inner: s
 			}
-			count := stream_read_varint_verified(&verifier)!
+			count :: stream_read_varint_verified(&verifier)!
 			for _ in 0..count {
 				blob_len := int(stream_read_varint_verified(&verifier)!)
 				blob := verifier.read_exact(blob_len)!
-				f := blob.decode_fn(ctx, fns)!
+				f :: blob.decode_fn(ctx, fns)!
 				fns << f
 			}
 			if verifier.read != ln {
@@ -113,7 +113,7 @@ fn stream_read_varint(s &iostream.IOStream) !u64 {
 	shift := u32(0)
 	for _ in 0..c_varint_max_bytes {
 		one := s.read_exact(1)!
-		b := one[0]
+		b :: one[0]
 		one.free()
 		result = result | (u64(b & c_varint_payload_mask) << shift)
 		if b & c_varint_cont_bit == 0 {
@@ -140,7 +140,7 @@ fn stream_read_varint_verified(v &StreamVerifier) !u64 {
 	shift := u32(0)
 	for _ in 0..c_varint_max_bytes {
 		one := v.read_exact(1)!
-		b := one[0]
+		b :: one[0]
 		one.free()
 		result = result | (u64(b & c_varint_payload_mask) << shift)
 		if b & c_varint_cont_bit == 0 {

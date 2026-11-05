@@ -69,11 +69,11 @@ fn print_usage() {
 }
 
 fn main() {
-	mapped := flag.to_struct.<Options>(arguments(), skip: 1, style: .w) or {
+	mapped :: flag.to_struct.<Options>(arguments(), skip: 1, style: .w) or {
 		fail(err.msg(), 64)
 		return
 	}
-	opt := mapped.res
+	opt :: mapped.res
 	if opt.help {
 		print_usage()
 		exit(0)
@@ -110,7 +110,7 @@ fn main() {
 			arch:      if opt.arch == '' { target.host_arch() } else { opt.arch }
 		}
 	}
-	status := os.execute('git status --porcelain --untracked-files=no')
+	status :: os.execute('git status --porcelain --untracked-files=no')
 	if status.exit_code != 0 {
 		fail('`git status` failed:\n${status.output}', 1)
 	}
@@ -119,21 +119,21 @@ fn main() {
 		eprintln('${c_name}: warning: the seed is generated from source that has uncommitted changes:\n${status.output}')
 	}
 	// compiler running *this* program builds `w1`, `w1` builds `w2`, `w2` generate seed C source file(s)
-	wlang := os.executable()
+	wlang :: os.executable()
 	tmp := os.join_path(os.temp_dir(), '${c_name}_${os.getpid()}')
 	os.mkdir_all(tmp) or { fail(err.msg(), 1) }
-	w1 := os.join_path(tmp, 'w1')
-	w2 := os.join_path(tmp, 'w2')
+	w1 :: os.join_path(tmp, 'w1')
+	w2 :: os.join_path(tmp, 'w2')
 	run('${wlang} -b c -o ${w1} cmd/wlang.w')
 	run('${w1} -b c -o ${w2} cmd/wlang.w')
 	for _, t in targets {
-		target_os := t.target_os
+		target_os :: t.target_os
 		arch := t.arch
 		seed := os.join_path(opt.out, 'wlang_${target_os}_${arch}.c')
 		run('${w2} -os ${target_os} -arch ${arch} -o ${seed} cmd/wlang.w')
 		if target_os == os.user_os() && arch == target.host_arch() {
 			// seed built by the C compiler must be able to generate itself again
-			s0 := os.join_path(tmp, 's0')
+			s0 :: os.join_path(tmp, 's0')
 			s0_c := os.join_path(tmp, 's0.c')
 			run('cc -std=gnu11 -w ${seed} -o ${s0} -lffi -ldl')
 			run('${s0} -os ${target_os} -arch ${arch} -o ${s0_c} cmd/wlang.w')
@@ -158,12 +158,12 @@ fn seed_commit(path string) !string {
 	src := os.read_file(path)!
 	// close to end of seed C source, e.g. `wg_g_main_version_info = W_STR("wlang v0.0.1 0bc2ba7f", 22);`
 	marker := '${c_version_info_c_ident} = W_STR("wlang v'
-	start := src.last_index(marker) or {
+	start :: src.last_index(marker) or {
 		return error('`${path}` has no `${marker}`, refresh it or update `c_version_info_c_ident` if the C name changed')
 	}
 
 	// `<version> <commit>`, older seed C sources have a ` built with W` postfix
-	words := src.substr(start + int(marker.len), int(src.len)).all_before('"').split(' ')
+	words :: src.substr(start + int(marker.len), int(src.len)).all_before('"').split(' ')
 	if words.len < 2 || words[1] == '' {
 		return error('`${path}` embeds no W commit (`wlang -v` without a commit), refresh it from a git checkout')
 	}
@@ -172,8 +172,8 @@ fn seed_commit(path string) !string {
 
 // check fails and exits if seed C sources in `dir` can not bootstrap the wlang compiler in it's current state.
 fn check(dir string) {
-	out_flag := if dir == 'seed' { '' } else { ' -o ${dir}' }
-	refresh := 'refresh the seed C sources with `cmd/wlang run cmd/tools/${c_name}.w -all${out_flag}`'
+	out_flag :: if dir == 'seed' { '' } else { ' -o ${dir}' }
+	refresh :: 'refresh the seed C sources with `cmd/wlang run cmd/tools/${c_name}.w -all${out_flag}`'
 	seeds := []string{}
 	for _, file in os.ls(dir) or { fail(err.msg(), 1) } {
 		if file.starts_with('wlang_') && file.ends_with('.c') {
@@ -213,20 +213,20 @@ fn check(dir string) {
 	os.setenv('W_ROOT', os.getwd(), true)
 	tmp := os.join_path(os.w_tmp_dir(), '${c_name}_check_${os.getpid()}')
 	os.mkdir_all(tmp) or { fail(err.msg(), 1) }
-	dot_exe := $if @os.windows { '.exe' } $else { '' }
-	w0 := os.join_path(tmp, 'w0${dot_exe}')
+	dot_exe :: $if @os.windows { '.exe' } $else { '' }
+	w0 :: os.join_path(tmp, 'w0${dot_exe}')
 	w1 := os.join_path(tmp, 'w1${dot_exe}')
 	w2 := os.join_path(tmp, 'w2${dot_exe}')
 	w3 := os.join_path(tmp, 'w3${dot_exe}')
 
-	cc := $if @os.windows { os.getenv('CC') or { 'gcc' } } $else { 'cc' }
+	cc :: $if @os.windows { os.getenv('CC') or { 'gcc' } } $else { 'cc' }
 	libffi := os.getenv('W_LIBFFI') or { 'libffi' }
-	cc_flags := $if @os.windows {
+	cc_flags :: $if @os.windows {
 		'-I${libffi} -L${libffi} -lffi -lkernel32 -Wl,--stack,67108864'
 	} $else {
 		'-lffi -ldl'
 	}
-	w_flags := $if @os.windows {
+	w_flags :: $if @os.windows {
 		' -cc ${cc} -cflags -I${libffi} -ldflags "-L${libffi} -Wl,--stack,67108864"'
 	} $else {
 		''
@@ -247,7 +247,7 @@ fn check(dir string) {
 		if t.target_os == os.user_os() && t.arch == target.host_arch() {
 			continue
 		}
-		c_file := os.join_path(tmp, 'w1_${t.target_os}_${t.arch}.c')
+		c_file :: os.join_path(tmp, 'w1_${t.target_os}_${t.arch}.c')
 		check_run('${w0} -os ${t.target_os} -arch ${t.arch} -o ${c_file} cmd/wlang.w', 'seed C source compiler (W commit ${commit}) can not build current source for `-os ${t.target_os} -arch ${t.arch}`, ${refresh}', tmp)
 	}
 	check_run('${w0}${w_flags} -b c -o ${w1} cmd/wlang.w', 'the seed C source compiler (W commit ${commit}) can not build the current source, ${refresh}', tmp)
@@ -264,7 +264,7 @@ fn check(dir string) {
 // check_run runs `cmd` and fails with `msg` and output of `cmd` if it fails. `tmp` is removed on failure.
 fn check_run(cmd string, msg string, tmp string) {
 	println('> ${cmd}')
-	res := os.execute(cmd)
+	res :: os.execute(cmd)
 	if res.exit_code != 0 {
 		os.rmdir_all(tmp) or {}
 		fail('${msg}\n--- `${cmd}` (exit ${res.exit_code}) ---\n${res.output}', 1)

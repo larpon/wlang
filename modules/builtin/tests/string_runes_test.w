@@ -16,7 +16,7 @@ fn test_runes_counts_code_points() {
 	a :: arena.allocator()
 	assert 'abc'.runes(a).len == 3
 	assert 'æøå'.runes(a).len == 3
-	runes := 'a🐈'.runes(a)
+	runes :: 'a🐈'.runes(a)
 	assert runes.len == 2
 	assert runes[0] == `a`
 	assert u32(runes[1]) == u32(0x1f408)
@@ -28,7 +28,7 @@ fn test_runes_truncated_sequence() {
 	a :: arena.allocator()
 	// `€` is `e2 82 ac`, cut after two bytes
 	s := string{str: 'a€'.str, len: 3}
-	runes := s.runes(a)
+	runes :: s.runes(a)
 	assert runes.len == 2
 	assert u32(runes[1]) == u32(0x82)
 	// a stray continuation byte is one rune

@@ -43,7 +43,7 @@ pub fn (rng &WyRandRNG) u8() u8 {
 	// Add a new value to the buffer
 	rng.buffer = rng.u64()
 	rng.bytes_left = 7
-	value := u8(rng.buffer)
+	value :: u8(rng.buffer)
 	rng.buffer >>= 8
 	return value
 }
@@ -53,7 +53,7 @@ pub fn (rng &WyRandRNG) u8() u8 {
 pub fn (rng &WyRandRNG) u16() u16 {
 	if rng.bytes_left >= 2 {
 		rng.bytes_left -= 2
-		value := u16(rng.buffer)
+		value :: u16(rng.buffer)
 		rng.buffer >>= 16
 		return value
 	}
@@ -68,7 +68,7 @@ pub fn (rng &WyRandRNG) u16() u16 {
 pub fn (rng &WyRandRNG) u32() u32 {
 	if rng.bytes_left >= 4 {
 		rng.bytes_left -= 4
-		value := u32(rng.buffer)
+		value :: u32(rng.buffer)
 		rng.buffer >>= 32
 		return value
 	}
@@ -92,19 +92,19 @@ pub fn (rng &WyRandRNG) free(a mem.Allocator) {
 
 // wymum is the portable branch of `_wymum` from V's wyhash C header.
 fn wymum(a &u64, b &u64) {
-	ha := *a >> 32
-	hb := *b >> 32
-	la := u64(u32(*a))
-	lb := u64(u32(*b))
-	rh := ha * hb
+	ha :: *a >> 32
+	hb :: *b >> 32
+	la :: u64(u32(*a))
+	lb :: u64(u32(*b))
+	rh :: ha * hb
 	rm0 := ha * lb
 	rm1 := hb * la
-	rl := la * lb
-	t := rl + (rm0 << 32)
+	rl :: la * lb
+	t :: rl + (rm0 << 32)
 	c := if t < rl { u64(1) } else { u64(0) }
-	lo := t + (rm1 << 32)
+	lo :: t + (rm1 << 32)
 	c += if lo < t { u64(1) } else { u64(0) }
-	hi := rh + (rm0 >> 32) + (rm1 >> 32) + c
+	hi :: rh + (rm0 >> 32) + (rm1 >> 32) + c
 	*a = lo
 	*b = hi
 }

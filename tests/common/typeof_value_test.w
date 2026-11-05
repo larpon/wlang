@@ -26,6 +26,6 @@ fn test_typeof_value() {
 	assert $typeof(w).name == 'Wrap_f64'
 	ch := chan int{cap: 2}
 	assert $typeof(ch).name == 'chan int'
-	ti := $typeof(ch)
+	ti :: $typeof(ch)
 	assert ti.name == 'chan int'
 }

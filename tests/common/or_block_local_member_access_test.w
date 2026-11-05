@@ -16,27 +16,27 @@ fn parse(s string) !f32 {
 
 fn fallback() f32 {
 	return parse('nan') or {
-		msg := 'bad'
+		msg :: 'bad'
 		assert msg.len == 3
 		f32(4.0)
 	}
 }
 
 fn test_or_block_local_member_access() {
-	v := parse('nan') or {
+	v :: parse('nan') or {
 		msg := 'bad value'
 		assert msg.len == 9
 		f32(0.0)
 	}
 	assert v == f32(0.0)
 
-	nested := parse('nan') or {
-		info := Info{
+	nested :: parse('nan') or {
+		info :: Info{
 			name: 'x'
 		}
 		assert info.name.len == 1
 		parse('nan') or {
-			inner := 'deep'
+			inner :: 'deep'
 			assert inner.len == 4
 			f32(2.0)
 		}
@@ -46,8 +46,8 @@ fn test_or_block_local_member_access() {
 	assert fallback() == f32(4.0)
 
 	$for f in $typeof(Tune).fields {
-		w := parse('nan') or {
-			msg := 'bad ${f.name}'
+		w :: parse('nan') or {
+			msg :: 'bad ${f.name}'
 			assert msg.len > 4
 			f32(0.0)
 		}

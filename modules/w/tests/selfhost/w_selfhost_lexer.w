@@ -17,7 +17,7 @@ fn main() {
 	al := arena.allocator()
 
 	l := lexer.make(buffer: 'x := 10 + 2'.bytes(al), input_id: 0, allocator: al, keep_ignored: true)
-	toks := l.lex_all()
+	toks :: l.lex_all()
 	assert toks.len == 10
 	assert toks[0].kind == .ident
 	assert toks[0].lexeme == 'x'
@@ -31,7 +31,7 @@ fn main() {
 	assert l.errors.len == 0
 
 	l2 := lexer.make(buffer: "fn main() {\n\tprintln('hi')\n}".bytes(al), input_id: 0, allocator: al, keep_ignored: true)
-	t2 := l2.lex_all()
+	t2 :: l2.lex_all()
 	assert t2[0].kind == .key_fn
 	assert t2[2].kind == .ident
 	assert t2[2].lexeme == 'main'
@@ -68,7 +68,7 @@ fn main() {
 	assert count_kind(t5, .comment) == 2
 	assert l5.errors.len == 0
 
-	dl := '$'
+	dl :: '$'
 	l6 := lexer.make(buffer: 'r := `A`\ns := \'v=${dl}{a.b(1)} w\''.bytes(al), input_id: 0, allocator: al, keep_ignored: true)
 	t6 := l6.lex_all()
 	assert count_kind(t6, .rune) == 1
@@ -114,7 +114,7 @@ fn main() {
 	assert t11[4].lexeme == '2'
 	assert t11[5].kind == .eof
 	l12 := lexer.make(buffer: src.bytes(al), input_id: 0, allocator: al, keep_ignored: true)
-	t12 := l12.lex_all()
+	t12 :: l12.lex_all()
 	assert t12.len == 13
 
 	arena.free()

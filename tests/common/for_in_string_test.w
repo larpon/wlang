@@ -19,7 +19,7 @@ fn test_for_in_string_bytes() {
 }
 
 fn test_for_in_string_index_and_byte() {
-	s := 'a€'
+	s :: 'a€'
 	idx := 0
 	last := u8(0)
 	for i, b in s {

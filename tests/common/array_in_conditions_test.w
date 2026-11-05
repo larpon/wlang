@@ -24,11 +24,11 @@ fn test_array_in_conditions() {
 		assert false
 	}
 
-	label := if `e` in c_vowels { 'vowel' } else { 'consonant' }
+	label :: if `e` in c_vowels { 'vowel' } else { 'consonant' }
 	assert label == 'vowel'
 
 	count := 0
-	word := 'sequoia'
+	word :: 'sequoia'
 	for i := 0; i < int(word.len); i = i + 1 {
 		if word.str[i] in c_vowels {
 			count = count + 1

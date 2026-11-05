@@ -22,7 +22,7 @@ fn main() {
 	assert cb.buffer_u8[5] == `1`
 
 	// buffer_u8 -> buffer_u8 shares the same buffer
-	bb := cb.to(.buffer_u8, al) or { panic('buffer_u8 to buffer_u8 failed: ${err.msg()}') }
+	bb :: cb.to(.buffer_u8, al) or { panic('buffer_u8 to buffer_u8 failed: ${err.msg()}') }
 	assert bb.buffer_u8.len == cb.buffer_u8.len
 	assert bb.buffer_u8[0] == `x`
 
@@ -30,7 +30,7 @@ fn main() {
 		source: '${@code.root}/w_selfhost_input.w'
 		type:   .file
 	}
-	fb := fi.to(.buffer_u8, al) or { panic('file to buffer_u8 failed: ${err.msg()}') }
+	fb :: fi.to(.buffer_u8, al) or { panic('file to buffer_u8 failed: ${err.msg()}') }
 	assert fb.buffer_u8.len > 100
 	assert fb.buffer_u8[0] == `$`
 
@@ -39,7 +39,7 @@ fn main() {
 		type:   .file
 	}
 	missing_failed := false
-	mr := mi.to(.buffer_u8, al) or {
+	mr :: mi.to(.buffer_u8, al) or {
 		missing_failed = true
 		w.Input{}
 	}
@@ -47,7 +47,7 @@ fn main() {
 	assert mr.buffer_u8.len == 0
 
 	unsupported_failed := false
-	ur := cb.to(.code, al) or {
+	ur :: cb.to(.code, al) or {
 		unsupported_failed = true
 		w.Input{}
 	}

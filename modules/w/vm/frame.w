@@ -21,7 +21,7 @@ pub struct Frame {
 
 @[inline]
 fn (f &Frame) read_byte() u8 {
-	b := f.closure.fun.chunk.code[f.ip]
+	b :: f.closure.fun.chunk.code[f.ip]
 	f.ip++
 	return b
 }
@@ -35,7 +35,7 @@ fn (f &Frame) read_short() u16 {
 	f.ip += 2
 	m2 := f.closure.fun.chunk.code[f.ip - 2]
 	m1 := f.closure.fun.chunk.code[f.ip - 1]
-	b := u16((u16(m2) << 8) | m1)
+	b :: u16((u16(m2) << 8) | m1)
 
 	return b
 }
@@ -44,9 +44,9 @@ fn (f &Frame) read_u32() u32 {
 	b0 := u32(f.closure.fun.chunk.code[f.ip])
 	b1 := u32(f.closure.fun.chunk.code[f.ip + 1])
 	b2 := u32(f.closure.fun.chunk.code[f.ip + 2])
-	b3 := u32(f.closure.fun.chunk.code[f.ip + 3])
+	b3 :: u32(f.closure.fun.chunk.code[f.ip + 3])
 	f.ip += 4
-	b := (b0 << 24) | (b1 << 16) | (b2 << 8) | b3
+	b :: (b0 << 24) | (b1 << 16) | (b2 << 8) | b3
 	return b
 }
 
@@ -59,6 +59,6 @@ fn (f &Frame) read_constant() bytecode.Value {
 	if constant_index < 0 || constant_index >= f.closure.fun.chunk.constants.len {
 		return f.missing_constant(constant_index)
 	}
-	constant_value := f.closure.fun.chunk.constants[constant_index]
+	constant_value :: f.closure.fun.chunk.constants[constant_index]
 	return constant_value
 }

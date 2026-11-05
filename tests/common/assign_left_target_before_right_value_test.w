@@ -35,7 +35,7 @@ fn test_assign_through_ref_after_pool_grows() {
 		items: []Node{cap: 1}
 	}
 	p.items << Node{x: 1}
-	count := p.add(7)
+	count :: p.add(7)
 	p.node_ref(0).x = count
 	assert p.items[0].x == 2
 	assert p.items[1].x == 7

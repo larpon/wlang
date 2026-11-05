@@ -5,9 +5,9 @@ $load './backend_test_helpers.w'
 
 fn test_webgpu_offscreen() {
 	a := context.temp_allocator
-	w_bin := build.w(name: 'w_for_webgpu_test', allocator: a) or { panic(err.msg()) }
+	w_bin :: build.w(name: 'w_for_webgpu_test', allocator: a) or { panic(err.msg()) }
 	root := os.real_path(os.dir(@w.modules, a), a)
-	example := os.join_path(root, 'examples', 'gfx', 'webgpu_offscreen.w', a)
+	example :: os.join_path(root, 'examples', 'gfx', 'webgpu_offscreen.w', a)
 	lvp := '/usr/share/vulkan/icd.d/lvp_icd.json'
 	if os.exists(lvp, a) {
 		os.setenv('VK_ICD_FILENAMES', lvp, true)

@@ -33,13 +33,13 @@ fn on_error(c &int, ok bool) !int {
 
 fn use_scoped() int {
 	count := 0
-	a := scoped(&count)
+	a :: scoped(&count)
 	return a + count
 }
 
 fn use_fn_mode() int {
 	count := 0
-	a := fn_mode(&count)
+	a :: fn_mode(&count)
 	return a + count
 }
 
@@ -50,8 +50,8 @@ fn use_in_loop() int {
 
 fn use_on_error() int {
 	count := 0
-	a := on_error(&count, true) or { -1 }
-	b := on_error(&count, false) or { -1 }
+	a :: on_error(&count, true) or { -1 }
+	b :: on_error(&count, false) or { -1 }
 	return a + b + count
 }
 

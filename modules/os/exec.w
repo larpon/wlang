@@ -317,10 +317,10 @@ pub fn execute(cmd string, a mem.Allocator) Result {
 pub fn execvp(cmdpath string, cmdargs []string, a mem.Allocator) ! {
 	alloc :: __pick_allocator(a, context.@allocator)
 	cargs := []&char{cap: cmdargs.len + 2, @allocator: alloc}
-	cpath := cmdpath.clone(alloc) // NUL terminated copy
+	cpath :: cmdpath.clone(alloc) // NUL terminated copy
 	cargs << &char(cpath.str)
 	for _, arg in cmdargs {
-		carg := arg.clone(alloc)
+		carg :: arg.clone(alloc)
 		cargs << &char(carg.str)
 	}
 	cargs << &char(nil)

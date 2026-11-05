@@ -18,7 +18,7 @@ struct Session {
 fn worker(s &Session, todo chan int, done chan int) {
 	wjobsverbose_env :: os.getenv('W_JOBS_VERBOSE', context.temp_allocator) or { ''.clone(context.temp_allocator) }
 	for {
-		i := <-todo or { -1 }
+		i :: <-todo or { -1 }
 		if i < 0 {
 			break
 		}
@@ -44,13 +44,13 @@ pub fn execute(cmds []string, config Config) []os.Result {
 		todo <- i
 	}
 	todo.close()
-	n := if config.jobs > 0 { config.jobs } else { runtime.w_jobs() }
+	n :: if config.jobs > 0 { config.jobs } else { runtime.w_jobs() }
 	for _ in 0..n {
 		spawn worker(&s, todo, done)
 	}
 	results := []os.Result{len: cmds.len, @allocator: a}
 	for _ in 0..cmds.len {
-		i := <-done
+		i :: <-done
 		res := s.results[i]
 		results[i] = os.Result{
 			exit_code: res.exit_code

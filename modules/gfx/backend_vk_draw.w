@@ -187,7 +187,7 @@ fn (c &Context) backend_make_shader(slot &ShaderSlot) ! {
 
 fn (c &Context) backend_discard_shader(slot &ShaderSlot) {
 	if slot.vk_fragment_module != nil {
-		vk_state := c.vk_state_of()
+		vk_state :: c.vk_state_of()
 		vk_destroy_shader_module(vk_state.device, slot.vk_fragment_module, nil)
 		slot.vk_fragment_module = nil
 	}
@@ -202,7 +202,7 @@ fn (c &Context) backend_discard_pipeline(slot &PipelineSlot) {
 	if slot.vk_pipeline == nil && slot.vk_textured_pipeline == nil {
 		return
 	}
-	vk_state := c.vk_state_of()
+	vk_state :: c.vk_state_of()
 	if slot.vk_pipeline != nil {
 		vk_destroy_pipeline(vk_state.device, slot.vk_pipeline, nil)
 		slot.vk_pipeline = nil
@@ -271,7 +271,7 @@ fn (c &Context) vk_build_pipeline(vk_state &VkState, pipeline_slot &PipelineSlot
 // vk_shader_module_of returns the shader's translated SPIR-V fragment module, or
 // `nil` for a stale handle or the built-in shader with empty source.
 fn (c &Context) vk_shader_module_of(shader Shader) &void {
-	slot := c.shader_slot(shader) or { return nil }
+	slot :: c.shader_slot(shader) or { return nil }
 	return slot.vk_fragment_module
 }
 
@@ -292,7 +292,7 @@ fn (s &VkState) create_pipeline(position_format VertexFormat, position_offset in
 		module: s.builtin_vertex_module
 		pName:  main_name
 	}
-	fragment_stage := VkPipelineShaderStageCreateInfo{
+	fragment_stage :: VkPipelineShaderStageCreateInfo{
 		sType:  c_vk_structure_type_pipeline_shader_stage_create_info
 		stage:  c_vk_shader_stage_fragment
 		module: fragment_module
@@ -431,7 +431,7 @@ struct VkTextureDescriptor {
 }
 
 fn (c &Context) vk_current_image() &ImageSlot {
-	slot := c.image_slot(c.applied_image) or { return nil }
+	slot :: c.image_slot(c.applied_image) or { return nil }
 	return slot
 }
 
@@ -457,7 +457,7 @@ fn vk_address_mode(wrap Wrap) u32 {
 fn (c &Context) vk_make_texture_descriptor(vk_state &VkState, texture &ImageSlot) VkTextureDescriptor {
 	descriptor := VkTextureDescriptor{}
 	sampler_desc := SamplerDesc{}
-	sampler_slot := c.sampler_slot(c.applied_sampler) or { nil }
+	sampler_slot :: c.sampler_slot(c.applied_sampler) or { nil }
 	if sampler_slot != nil {
 		sampler_desc = sampler_slot.desc
 	}
@@ -530,7 +530,7 @@ fn (s &VkState) destroy_texture_descriptor(descriptor VkTextureDescriptor) {
 }
 
 fn (c &Context) vk_current_index_buffer() &BufferSlot {
-	slot := c.buffer_slot(c.applied_index_buffer) or { return nil }
+	slot :: c.buffer_slot(c.applied_index_buffer) or { return nil }
 	return slot
 }
 
@@ -663,7 +663,7 @@ fn (c &Context) backend_draw(base int, count int) {
 	c.vk_flush_immediate() // keeps 2D and 3D in the order they were issued
 	vk_state := c.vk_state_of()
 	pipeline_slot := c.pipeline_slot(c.applied_pipeline) or { return }
-	vertex_slot := c.buffer_slot(c.applied_vertex_buffer) or { return }
+	vertex_slot :: c.buffer_slot(c.applied_vertex_buffer) or { return }
 	target := c.image_slot(c.pass_target) or { return }
 	if target.vk_view == nil || vertex_slot.vk_buffer == nil {
 		return
@@ -706,7 +706,7 @@ fn (c &Context) backend_draw(base int, count int) {
 	width :: target.desc.width
 	height :: target.desc.height
 	vk_state.begin_commands()
-	area := VkRect2D{
+	area :: VkRect2D{
 		extent: VkExtent2D{
 			width:  u32(width)
 			height: u32(height)
@@ -976,7 +976,7 @@ fn (c &Context) vk_submit_immediate(topology u32, vertices []f32, vertex_count i
 		return
 	}
 	size :: u64(vertex_count * 6 * 4)
-	host_buffer := c.vk_make_host_buffer(vk_state, size, c_vk_buffer_usage_vertex_buffer | c_vk_buffer_usage_transfer_dst) or {
+	host_buffer :: c.vk_make_host_buffer(vk_state, size, c_vk_buffer_usage_vertex_buffer | c_vk_buffer_usage_transfer_dst) or {
 		return
 	}
 	mapped := &void(0)
@@ -992,7 +992,7 @@ fn (c &Context) vk_submit_immediate(topology u32, vertices []f32, vertex_count i
 	width :: target.desc.width
 	height :: target.desc.height
 	vk_state.begin_commands()
-	area := VkRect2D{
+	area :: VkRect2D{
 		extent: VkExtent2D{
 			width:  u32(width)
 			height: u32(height)

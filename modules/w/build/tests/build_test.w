@@ -32,7 +32,7 @@ fn test_w_builds_and_caches() {
 	assert res.exit_code == 0, res.output
 	assert res.output.trim_space(a) == '42'
 	// a second build is a cache hit, the same executable
-	mod := os.file_last_mod_unix(w_bin, a)
+	mod :: os.file_last_mod_unix(w_bin, a)
 	assert build.w(name: 'w_build_test', allocator: a) or { panic(err.msg()) } == w_bin
 	assert os.file_last_mod_unix(w_bin, a) == mod
 }
@@ -43,7 +43,7 @@ fn test_w_wflags() {
 		arena.free()
 	}
 	a := arena.allocator()
-	plain := build.w(name: 'w_build_test', allocator: a) or { panic(err.msg()) }
+	plain :: build.w(name: 'w_build_test', allocator: a) or { panic(err.msg()) }
 	w_bin := build.w(name: 'w_build_dump_orphaned_test', wflags: ['-d', 'dump_orphaned'], allocator: a) or {
 		panic(err.msg())
 	}

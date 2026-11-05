@@ -2,7 +2,7 @@ $import time
 $import './test_modules/fieldconstmod' as fieldconstmod
 
 fn local_named_like_module_globals() int {
-	second := 3
+	second :: 3
 	return second
 }
 

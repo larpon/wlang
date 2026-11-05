@@ -7,9 +7,9 @@ fn half_width(w int) int {
 }
 
 fn do_stuff() bool {
-	v1 := init_video * 2
+	v1 :: init_video * 2
 
-	h_win := half_width(win_width)
+	h_win :: half_width(win_width)
 
 	frame := 0
 

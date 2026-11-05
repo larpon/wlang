@@ -55,7 +55,7 @@ fn dump_ids(ids []ExprId, al mem.Allocator) string {
 }
 
 fn (a &Ast) dump_stmt(ts &types.Types, id StmtId, depth int, label string, al mem.Allocator) {
-	ind := istr(depth, al)
+	ind :: istr(depth, al)
 	if id == c_nothing {
 		eprintln('${ind}${label}<nothing>'@(al))
 		return
@@ -92,7 +92,7 @@ fn (a &Ast) dump_stmt(ts &types.Types, id StmtId, depth int, label string, al me
 		}
 		.decl {
 			d := stmt.data.decl
-			op := if d.hints.has(.const) { '::' } else { ':=' }
+			op :: if d.hints.has(.const) { '::' } else { ':=' }
 			eprintln('${ind}${label}DeclStmt{'@(al))
 			eprintln('${ind}    op: \'${op}\''@(al))
 			eprintln('${ind}    ident: \'${d.ident}\''@(al))
@@ -104,7 +104,7 @@ fn (a &Ast) dump_stmt(ts &types.Types, id StmtId, depth int, label string, al me
 			eprintln('${ind}}'@(al))
 		}
 		.for_stmt {
-			f := stmt.data.for
+			f :: stmt.data.for
 			match f.style {
 				.for {
 					eprintln('${ind}${label}ForStmt{'@(al))
@@ -223,7 +223,7 @@ fn (a &Ast) dump_stmt(ts &types.Types, id StmtId, depth int, label string, al me
 			eprintln('${ind}}'@(al))
 		}
 		.defer_stmt {
-			mode := if stmt.data.defer.defer_fn_mode { 'function' } else { 'scoped' }
+			mode :: if stmt.data.defer.defer_fn_mode { 'function' } else { 'scoped' }
 			eprintln('${ind}${label}DeferStmt{'@(al))
 			eprintln('${ind}    mode: .${mode}'@(al))
 			a.dump_stmt(ts, stmt.data.defer.stmt_body, depth + 1, 'body: ', al)
@@ -236,7 +236,7 @@ fn (a &Ast) dump_stmt(ts &types.Types, id StmtId, depth int, label string, al me
 }
 
 fn (a &Ast) dump_expr(ts &types.Types, id ExprId, depth int, label string, al mem.Allocator) {
-	ind := istr(depth, al)
+	ind :: istr(depth, al)
 	if id == c_nothing {
 		eprintln('${ind}${label}<nothing>'@(al))
 		return
@@ -252,10 +252,10 @@ fn (a &Ast) dump_expr(ts &types.Types, id ExprId, depth int, label string, al me
 			eprintln('${ind}${label}NilExpr{}'@(al))
 		}
 		.basic_lit {
-			lit := expr.data.lit
+			lit :: expr.data.lit
 			eprintln('${ind}${label}BasicLitExpr{'@(al))
 			eprintln('${ind}    kind:  ${enum_name('${lit.lit_kind}'@(al))}'@(al))
-			rendered := match lit.lit_kind {
+			rendered :: match lit.lit_kind {
 				.string { '${lit.delim}${lit.value}${lit.delim}'@(al) }
 				.cstring { 'c${lit.delim}${lit.value}${lit.delim}'@(al) }
 				.rune { '`${lit.value}`'@(al) }
@@ -303,7 +303,7 @@ fn (a &Ast) dump_expr(ts &types.Types, id ExprId, depth int, label string, al me
 			eprintln('${ind}}'@(al))
 		}
 		.array_init {
-			ai := expr.data.array_ini
+			ai :: expr.data.array_ini
 			eprintln('${ind}${label}ArrayInitExpr{'@(al))
 			if ai.exprs.len > 0 {
 				eprintln('${ind}    exprs: ['@(al))
@@ -396,7 +396,7 @@ fn (a &Ast) dump_expr(ts &types.Types, id ExprId, depth int, label string, al me
 			eprintln('${ind}}'@(al))
 		}
 		.fn_expr {
-			f := a.fn_data(expr)
+			f :: a.fn_data(expr)
 			eprintln('${ind}${label}FnExpr{'@(al))
 			if f.value != '' {
 				eprintln('${ind}    ident: \'${f.value}\''@(al))
@@ -445,7 +445,7 @@ fn (a &Ast) dump_expr(ts &types.Types, id ExprId, depth int, label string, al me
 			eprintln('${ind}}'@(al))
 		}
 		.if_expr {
-			ie := expr.data.if
+			ie :: expr.data.if
 			eprintln('${ind}${label}IfExpr{'@(al))
 			if ie.match_expr != c_nothing {
 				a.dump_expr(ts, ie.match_expr, depth + 1, 'match_expr: ', al)

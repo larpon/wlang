@@ -12,7 +12,7 @@ $code 'sum_no_separator :: fn(a int, b int) int {
 }'
 
 sum_global :: fn(a int, b int) int {
-	c := a + b
+	c :: a + b
 	return c + global_num
 }
 

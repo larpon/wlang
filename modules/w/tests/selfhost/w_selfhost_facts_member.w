@@ -16,12 +16,12 @@ fn main() {
 	})
 	fs.insert('global', facts.ObjectRec{kind: .type_obj, ident: 'Pt', tid: stid})
 
-	ftid := ts.add_fn([]types.ParamRec{@allocator: al}, tid_int, 0)
+	ftid :: ts.add_fn([]types.ParamRec{@allocator: al}, tid_int, 0)
 	fs.insert('global.Pt', facts.ObjectRec{kind: .fn_obj, ident: 'area', tid: ftid})
 	assert fs.scope_id_of(stid, 'global') == 'global.Pt'
-	fi := fs.resolve_member(stid, 'x', 'global') or { panic('no x') }
+	fi :: fs.resolve_member(stid, 'x', 'global') or { panic('no x') }
 	assert fi.kind == .field
-	mi := fs.resolve_member(stid, 'area', 'global') or { panic('no area') }
+	mi :: fs.resolve_member(stid, 'area', 'global') or { panic('no area') }
 	assert mi.kind == .method
 	assert mi.method_scope_id == 'global.Pt.area'
 	if _ := fs.resolve_member(stid, 'nope', 'global') {

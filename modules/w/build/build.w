@@ -40,8 +40,8 @@ fn sources_key(root string, a mem.Allocator) u64 {
 // remove_outdated removes the builds in `dir` with the `flags_hash` prefix older than `c_outdated_after_minutes`, except `keep`.
 fn remove_outdated(dir string, flags_hash string, keep string, a mem.Allocator) {
 	prefix := 'w_build_${flags_hash}_'@(a)
-	now := time.now().unix()
-	entries := os.ls(dir, a) or { return }
+	now :: time.now().unix()
+	entries :: os.ls(dir, a) or { return }
 	for _, entry in entries {
 		// NOTE: `keep` is to prevent removal of ongoing builds from the same process
 		if entry.starts_with(prefix) && !entry.starts_with(keep) {
@@ -77,7 +77,7 @@ pub fn w(config Config) !string {
 	wexe := exe.w(allocator: t)!
 	root := project_root(t)
 
-	no_cache := $if @d.w_build_no_cache { true } $else { !config.cache }
+	no_cache :: $if @d.w_build_no_cache { true } $else { !config.cache }
 	if no_cache {
 		w_bin := os.join_path(out_dir, config.name, t)
 		$if @d.trace_build_cache {
@@ -88,7 +88,7 @@ pub fn w(config Config) !string {
 	}
 
 	// Attempt to take all cache factors into account for the key
-	w_flags := os.getenv('W_FLAGS', t) or { '' }
+	w_flags :: os.getenv('W_FLAGS', t) or { '' }
 	flags := '${config.wflags.join(' ', t)}\x00${w_flags}\x00${wexe}\x00${os.file_last_mod_unix(wexe, t)}'@(t)
 	flags_hash := fnv1a.sum64_string(flags).hex(t)
 	base := 'w_build_${flags_hash}_${sources_key(root, t).hex(t)}'@(t)
@@ -125,7 +125,7 @@ fn build_w_bin(wexe string, wflags []string, root string, w_bin string, a mem.Al
 	}
 	src := os.join_path(root, 'cmd', 'wlang.w', a)
 	cmd := '${parts.join(' ', a)} -b c -o ${os.quoted_path(w_bin, a)} ${os.quoted_path(src, a)}'@(a)
-	res := os.execute(cmd, a)
+	res :: os.execute(cmd, a)
 	if res.exit_code != 0 {
 		os.rm(w_bin, a) or {}
 		return error('`w.build.w` failed with `${cmd}`:\n${res.output}'@error)

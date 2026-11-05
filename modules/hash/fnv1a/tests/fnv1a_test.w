@@ -1,11 +1,11 @@
 $import hash.fnv1a
 
 fn test_fnv1a_sum32() {
-	ahash := u32(0x10bc2abf)
+	ahash :: u32(0x10bc2abf)
 	a := 'apple'
-	b := fnv1a.sum32_string(a)
-	c := fnv1a.sum32(a.bytes())
-	d := fnv1a.sum32_bytes(a.str, int(a.len))
+	b :: fnv1a.sum32_string(a)
+	c :: fnv1a.sum32(a.bytes())
+	d :: fnv1a.sum32_bytes(a.str, int(a.len))
 	assert b == ahash
 	assert c == ahash
 	assert d == ahash
@@ -15,10 +15,10 @@ fn test_fnv1a_sum32() {
 
 fn test_fnv1a_sum64() {
 	a := 'apple'
-	ahash := u64(0xf74a62a458befdbf)
-	b := fnv1a.sum64_string(a)
-	c := fnv1a.sum64(a.bytes())
-	d := fnv1a.sum64_bytes(a.str, int(a.len))
+	ahash :: u64(0xf74a62a458befdbf)
+	b :: fnv1a.sum64_string(a)
+	c :: fnv1a.sum64(a.bytes())
+	d :: fnv1a.sum64_bytes(a.str, int(a.len))
 	assert b == ahash
 	assert c == ahash
 	assert d == ahash

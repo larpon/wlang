@@ -12,7 +12,7 @@ struct Config {
 }
 
 fn main() {
-	info := $typeof(Config)
+	info :: $typeof(Config)
 	println('${info.name} is ${info.size} bytes:'@temp)
 	$for f in $typeof(Config).fields {
 		println('  ${f.name} ${f.type.name} (${f.type.size} bytes)'@temp)

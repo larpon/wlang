@@ -36,7 +36,7 @@ fn run_src(src string, al mem.Allocator) string {
 	assert pr.errors.len == 0
 	ct.finalize(code_ast)
 	assert code_ast.errors.len == 0
-	memory := vm.new_memory(ts, al)
+	memory :: vm.new_memory(ts, al)
 	cp := vm.make_compiler(vm.CompilerConfig{
 		facts:     fs
 		memory:    memory
@@ -101,7 +101,7 @@ fn batch_want(wants []string) string {
 fn main() {
 	arena := mem.make_arena(cap: 536870912)
 	al := arena.allocator()
-	dl := '$'
+	dl :: '$'
 
 	srcs := []string{@allocator: al}
 	wants := []string{@allocator: al}

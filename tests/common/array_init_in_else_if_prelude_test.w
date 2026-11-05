@@ -20,7 +20,7 @@ fn test_array_init_in_else_if_prelude() {
 	}
 	assert calls == 1
 
-	n := 3
+	n :: 3
 	if [9].len == n {
 		assert false
 	} else if [8, 7].len == n {

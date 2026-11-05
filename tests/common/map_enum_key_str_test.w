@@ -9,17 +9,17 @@ struct Paint {
 
 fn test_map_enum_key_str() {
 	m := #{Color.red: 'r', .green: 'g'}
-	ms := m.str()
+	ms :: m.str()
 	assert ms == "#{.red: 'r', .green: 'g'}"
 	context.@allocator.free(ms.str)
 	n := #{Color.green: Color.red}
-	ns := '${n}'
+	ns :: '${n}'
 	assert ns == '#{.green: .red}'
 	context.@allocator.free(ns.str)
 	p := Paint{
 		m: #{.red: 1}
 	}
-	ps := p.str()
+	ps :: p.str()
 	assert ps == 'Paint {\n  m: #{.red: 1}\n}'
 	context.@allocator.free(ps.str)
 	keys := 0

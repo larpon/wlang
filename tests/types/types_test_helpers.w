@@ -25,7 +25,7 @@ fn type_desc(ts &types.Types, id types.TypeId) string {
 
 // type_desc_at is `type_desc` that describes a declared type as `tref(...)` if `is_nested`.
 fn type_desc_at(ts &types.Types, id types.TypeId, is_nested bool) string {
-	rec := ts.get(id)
+	rec :: ts.get(id)
 	if is_nested {
 		refs := '&'.repeat(rec.refs, context.temp_allocator)
 		match rec.kind {
@@ -49,11 +49,11 @@ fn type_desc_at(ts &types.Types, id types.TypeId, is_nested bool) string {
 		return '${refs}alias ${rec.data.al.ident} = ${type_desc_at(ts, rec.data.al.value_type, true)}'@temp
 	}
 	if rec.kind == .tref || rec.kind == .deferred {
-		kind := if rec.kind == .tref { 'tref' } else { 'deferred' }
+		kind :: if rec.kind == .tref { 'tref' } else { 'deferred' }
 		return '${refs}${kind}(${rec.data.type_name.scope_id}.${rec.data.type_name.ident})'@temp
 	}
 	if rec.kind == .struct_type || rec.kind == .union_type {
-		keyword := if rec.kind == .struct_type { 'struct' } else { 'union' }
+		keyword :: if rec.kind == .struct_type { 'struct' } else { 'union' }
 		fields := ''
 		for _, f in rec.data.st.fields {
 			fields = '${fields} ${f.ident} ${type_desc_at(ts, f.tid, true)}'@temp
@@ -63,8 +63,8 @@ fn type_desc_at(ts &types.Types, id types.TypeId, is_nested bool) string {
 	if rec.kind == .fn_type {
 		params := ''
 		for i, p in rec.data.fnt.params {
-			sep := if i > 0 { ', ' } else { '' }
-			name := if p.ident != '' { '${p.ident} '@temp } else { '' }
+			sep :: if i > 0 { ', ' } else { '' }
+			name :: if p.ident != '' { '${p.ident} '@temp } else { '' }
 			params = '${params}${sep}${name}${type_desc_at(ts, p.tid, true)}'@temp
 		}
 		if rec.data.fnt.return_type == types.c_tid_nothing || ts.is_void(rec.data.fnt.return_type) {
@@ -93,7 +93,7 @@ fn expect_types(source string, checks []TypeCheck) {
 		ref := f.find_object(check.ident, check.scope_id)
 		assert ref.found(), '`${check.ident}` not found from `${check.scope_id}` in `${source}`'
 		assert f.scopes[ref.si].name == check.expected_decl_scope_id, '`${check.ident}` in `${source}`'
-		obj := f.object_at(ref.si, ref.oi)
+		obj :: f.object_at(ref.si, ref.oi)
 		tid := f.object_tid(ref, facts.FindConfig{}) // resolve var `tref`
 		assert obj.kind == check.expected_kind, '`${check.ident}` in `${source}`'
 		assert compiled.types_reg.ident(tid) == check.expected_type_ident, '`${check.ident}` in `${source}`'

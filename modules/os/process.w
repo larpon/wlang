@@ -187,7 +187,7 @@ fn (p &Process) _spawn() int {
 	if !p.env_is_custom {
 		t := p.arena.allocator()
 		p.env = []string{@allocator: t}
-		current_environment := environ(t)
+		current_environment :: environ(t)
 		for k, v in current_environment {
 			p.env << '${k}=${v}'@(t)
 		}
@@ -236,7 +236,7 @@ pub fn (p &Process) stdin_write(s string) {
 // It will block until it either reads all the data, or until the pipe is closed (end of file).
 pub fn (p &Process) stdout_slurp(a mem.Allocator) string {
 	p._check_redirection_call(@code.fn)
-	res := p._slurp_from(.stdout, a)
+	res :: p._slurp_from(.stdout, a)
 	$if @d.trace_process_pipes {
 		eprintln('${@code.file}:${@code.line}, ${@code.fn}, pid: ${p.pid}, status: ${p.status}, res.len: ${res.len}, res: `${res}`'@temp)
 	}
@@ -247,7 +247,7 @@ pub fn (p &Process) stdout_slurp(a mem.Allocator) string {
 // It will block until it either reads all the data, or until the pipe is closed (end of file).
 pub fn (p &Process) stderr_slurp(a mem.Allocator) string {
 	p._check_redirection_call(@code.fn)
-	res := p._slurp_from(.stderr, a)
+	res :: p._slurp_from(.stderr, a)
 	$if @d.trace_process_pipes {
 		eprintln('${@code.file}:${@code.line}, ${@code.fn}, pid: ${p.pid}, status: ${p.status}, res.len: ${res.len}, res: `${res}`'@temp)
 	}
@@ -259,7 +259,7 @@ pub fn (p &Process) stderr_slurp(a mem.Allocator) string {
 // there is data to be read, if you do not want to block.
 pub fn (p &Process) stdout_read(a mem.Allocator) string {
 	p._check_redirection_call(@code.fn)
-	res := p._read_from(.stdout, a)
+	res :: p._read_from(.stdout, a)
 	$if @d.trace_process_pipes {
 		eprintln('${@code.file}:${@code.line}, ${@code.fn}, pid: ${p.pid}, status: ${p.status}, res.len: ${res.len}, res: `${res}`'@temp)
 	}
@@ -271,7 +271,7 @@ pub fn (p &Process) stdout_read(a mem.Allocator) string {
 // there is data to be read, if you do not want to block.
 pub fn (p &Process) stderr_read(a mem.Allocator) string {
 	p._check_redirection_call(@code.fn)
-	res := p._read_from(.stderr, a)
+	res :: p._read_from(.stderr, a)
 	$if @d.trace_process_pipes {
 		eprintln('${@code.file}:${@code.line}, ${@code.fn}, pid: ${p.pid}, status: ${p.status}, res.len: ${res.len}, res: `${res}`'@temp)
 	}
@@ -288,7 +288,7 @@ pub fn (p &Process) pipe_read(pkind ChildProcessPipeKind, a mem.Allocator) ?stri
 		}
 		return none
 	}
-	res := p._read_from(pkind, a)
+	res :: p._read_from(pkind, a)
 	$if @d.trace_process_pipes {
 		eprintln('${@code.file}:${@code.line}, ${@code.fn}, pid: ${p.pid}, status: ${p.status}, res.len: ${res.len}, res: `${res}`'@temp)
 	}
@@ -299,7 +299,7 @@ pub fn (p &Process) pipe_read(pkind ChildProcessPipeKind, a mem.Allocator) ?stri
 // For example `if p.is_pending(.stdout) { println(p.stdout_read()) }` will not block indefinitely.
 pub fn (p &Process) is_pending(pkind ChildProcessPipeKind) bool {
 	p._check_redirection_call(@code.fn)
-	res := p._is_pending(pkind)
+	res :: p._is_pending(pkind)
 	$if @d.trace_process_pipes {
 		eprintln('${@code.file}:${@code.line}, ${@code.fn}, pid: ${p.pid}, status: ${p.status}, pkind: ${pkind}, res: ${res}'@temp)
 	}

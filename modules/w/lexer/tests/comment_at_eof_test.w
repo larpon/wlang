@@ -21,7 +21,7 @@ fn test_inline_comment_at_eof() {
 		arena.free()
 	}
 	a := arena.allocator()
-	toks := comments('x := 1 // tail comment', a)
+	toks :: comments('x := 1 // tail comment', a)
 	assert toks.len == 1
 	assert toks[0].lexeme == '// tail comment'
 }
@@ -32,7 +32,7 @@ fn test_block_comment_at_eof() {
 		arena.free()
 	}
 	a := arena.allocator()
-	toks := comments('x := 1 /* tail block comment */', a)
+	toks :: comments('x := 1 /* tail block comment */', a)
 	assert toks.len == 1
 	assert toks[0].lexeme == '/* tail block comment */'
 }

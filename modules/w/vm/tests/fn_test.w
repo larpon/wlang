@@ -23,20 +23,20 @@ fn test_chunk_state_of_short_decl_function_with_body_with_return() {
 	}
 	ch := cpres.chunk()
 
-	offset := context_init_offset(ch)
-	const_offset := context_init_constants_count(ch)
+	offset :: context_init_offset(ch)
+	const_offset :: context_init_constants_count(ch)
 
 	// cpres.vm.disassemble('test_chunk_state_of_short_decl_function_with_body_with_return ==\n== ${code}'@temp, *ch)
 
 	assert ch.code.len == offset + 16
 
 	assert ch.code.slice_view(offset + 0, offset + 6) == [u8(bytecode.OpCode.closure), 0, 0, 0, u8(const_offset + 0), 0]
-	glob_slot_lo := ch.code[offset + 8]
+	glob_slot_lo :: ch.code[offset + 8]
 	assert ch.code.slice_view(offset + 6, offset + 9) == [u8(bytecode.OpCode.set_global), 0, glob_slot_lo]
 	// 0009 (b := a): read `a`, then store into `b`
-	ref_slot_lo := ch.code[offset + 11]
+	ref_slot_lo :: ch.code[offset + 11]
 	assert ch.code.slice_view(offset + 9, offset + 12) == [u8(bytecode.OpCode.get_global), 0, ref_slot_lo]
-	b_slot_lo := ch.code[offset + 14]
+	b_slot_lo :: ch.code[offset + 14]
 	assert ch.code.slice_view(offset + 12, offset + 15) == [u8(bytecode.OpCode.set_global), 0, b_slot_lo]
 	assert ch.code.slice_view(offset + 15, offset + 16) == [u8(bytecode.OpCode.return)]
 
@@ -80,20 +80,20 @@ fn test_chunk_state_of_short_decl_function_with_body() {
 	}
 	ch := cpres.chunk()
 
-	offset := context_init_offset(ch)
-	const_offset := context_init_constants_count(ch)
+	offset :: context_init_offset(ch)
+	const_offset :: context_init_constants_count(ch)
 
 	// cpres.vm.disassemble('test_chunk_state_of_short_decl_function_with_body ==\n== ${code}'@temp, *ch)
 
 	assert ch.code.len == offset + 16
 
 	assert ch.code.slice_view(offset + 0, offset + 6) == [u8(bytecode.OpCode.closure), 0, 0, 0, u8(const_offset + 0), 0]
-	glob_slot_lo := ch.code[offset + 8]
+	glob_slot_lo :: ch.code[offset + 8]
 	assert ch.code.slice_view(offset + 6, offset + 9) == [u8(bytecode.OpCode.set_global), 0, glob_slot_lo]
 	// 0009 (b := a): read `a`, then store into `b`
-	ref_slot_lo := ch.code[offset + 11]
+	ref_slot_lo :: ch.code[offset + 11]
 	assert ch.code.slice_view(offset + 9, offset + 12) == [u8(bytecode.OpCode.get_global), 0, ref_slot_lo]
-	b_slot_lo := ch.code[offset + 14]
+	b_slot_lo :: ch.code[offset + 14]
 	assert ch.code.slice_view(offset + 12, offset + 15) == [u8(bytecode.OpCode.set_global), 0, b_slot_lo]
 	assert ch.code.slice_view(offset + 15, offset + 16) == [u8(bytecode.OpCode.return)]
 
@@ -138,20 +138,20 @@ fn test_chunk_state_of_short_decl_function_with_multi_stmt_body() {
 	}
 	ch := cpres.chunk()
 
-	offset := context_init_offset(ch)
-	const_offset := context_init_constants_count(ch)
+	offset :: context_init_offset(ch)
+	const_offset :: context_init_constants_count(ch)
 
 	// cpres.vm.disassemble('test_chunk_state_of_short_decl_function_with_multi_stmt_body ==\n== ${code}'@temp, *ch)
 
 	assert ch.code.len == offset + 16
 
 	assert ch.code.slice_view(offset + 0, offset + 6) == [u8(bytecode.OpCode.closure), 0, 0, 0, u8(const_offset + 0), 0]
-	glob_slot_lo := ch.code[offset + 8]
+	glob_slot_lo :: ch.code[offset + 8]
 	assert ch.code.slice_view(offset + 6, offset + 9) == [u8(bytecode.OpCode.set_global), 0, glob_slot_lo]
 	// 0009 (b := a): read `a`, then store into `b`
-	ref_slot_lo := ch.code[offset + 11]
+	ref_slot_lo :: ch.code[offset + 11]
 	assert ch.code.slice_view(offset + 9, offset + 12) == [u8(bytecode.OpCode.get_global), 0, ref_slot_lo]
-	b_slot_lo := ch.code[offset + 14]
+	b_slot_lo :: ch.code[offset + 14]
 	assert ch.code.slice_view(offset + 12, offset + 15) == [u8(bytecode.OpCode.set_global), 0, b_slot_lo]
 	assert ch.code.slice_view(offset + 15, offset + 16) == [u8(bytecode.OpCode.return)]
 
@@ -196,20 +196,20 @@ fn test_chunk_state_of_short_decl_function_with_empty_body() {
 	}
 	ch := cpres.chunk()
 
-	offset := context_init_offset(ch)
-	const_offset := context_init_constants_count(ch)
+	offset :: context_init_offset(ch)
+	const_offset :: context_init_constants_count(ch)
 
 	// cpres.vm.disassemble('test_chunk_state_of_short_decl_function_with_empty_body ==\n== ${code}'@temp, *ch)
 
 	assert ch.code.len == offset + 16
 
 	assert ch.code.slice_view(offset + 0, offset + 6) == [u8(bytecode.OpCode.closure), 0, 0, 0, u8(const_offset + 0), 0]
-	glob_slot_lo := ch.code[offset + 8]
+	glob_slot_lo :: ch.code[offset + 8]
 	assert ch.code.slice_view(offset + 6, offset + 9) == [u8(bytecode.OpCode.set_global), 0, glob_slot_lo]
 	// 0009 (b := a): read `a`, then store into `b`
-	ref_slot_lo := ch.code[offset + 11]
+	ref_slot_lo :: ch.code[offset + 11]
 	assert ch.code.slice_view(offset + 9, offset + 12) == [u8(bytecode.OpCode.get_global), 0, ref_slot_lo]
-	b_slot_lo := ch.code[offset + 14]
+	b_slot_lo :: ch.code[offset + 14]
 	assert ch.code.slice_view(offset + 12, offset + 15) == [u8(bytecode.OpCode.set_global), 0, b_slot_lo]
 	assert ch.code.slice_view(offset + 15, offset + 16) == [u8(bytecode.OpCode.return)]
 
@@ -255,7 +255,7 @@ fn test_chunk_state_one_arg_no_body() {
 	ch := cpres.chunk()
 
 	offset := context_init_offset(ch)
-	const_offset := context_init_constants_count(ch)
+	const_offset :: context_init_constants_count(ch)
 
 	// cpres.vm.disassemble('test_chunk_state_one_arg_no_body ==\n== ${code}'@temp, *ch)
 
@@ -300,7 +300,7 @@ fn test_chunk_state_multiple_args_no_body() {
 	ch := cpres.chunk()
 
 	offset := context_init_offset(ch)
-	const_offset := context_init_constants_count(ch)
+	const_offset :: context_init_constants_count(ch)
 
 	// cpres.vm.disassemble('test_chunk_state_multiple_args_no_body ==\n== ${code}'@temp, *ch)
 
@@ -347,7 +347,7 @@ fn test_chunk_state_one_arg_with_body() {
 	ch := cpres.chunk()
 
 	offset := context_init_offset(ch)
-	const_offset := context_init_constants_count(ch)
+	const_offset :: context_init_constants_count(ch)
 
 	// cpres.vm.disassemble('test_chunk_state_one_arg_with_body ==\n== ${code}'@temp, *ch)
 
@@ -392,7 +392,7 @@ fn test_chunk_state_multiple_args_with_body() {
 	ch := cpres.chunk()
 
 	offset := context_init_offset(ch)
-	const_offset := context_init_constants_count(ch)
+	const_offset :: context_init_constants_count(ch)
 
 	// cpres.vm.disassemble('test_chunk_state_multiple_args_with_body ==\n== ${code}'@temp, *ch)
 
@@ -468,8 +468,8 @@ fn test_chunk_state_of_calling_function_directly_after_short_declaration() {
 	}
 	ch := cpres.chunk()
 
-	offset := context_init_offset(ch)
-	const_offset := context_init_constants_count(ch)
+	offset :: context_init_offset(ch)
+	const_offset :: context_init_constants_count(ch)
 
 	// cpres.vm.disassemble('test_chunk_state_of_calling_function_directly_after_short_declaration ==\n== ${code}'@temp, *ch)
 
@@ -556,7 +556,7 @@ fn test_chunk_state_of_calling_no_arg_function_after_declaration() {
 	ch := cpres.chunk()
 
 	offset := context_init_offset(ch)
-	const_offset := context_init_constants_count(ch)
+	const_offset :: context_init_constants_count(ch)
 
 	// cpres.vm.disassemble('test_chunk_state_of_calling_no_arg_function_after_declaration ==\n== ${code}'@temp, *ch)
 
@@ -599,7 +599,7 @@ fn test_chunk_state_of_calling_anonymous_function_directly_after_short_declarati
 	ch := cpres.chunk()
 
 	offset := context_init_offset(ch)
-	const_offset := context_init_constants_count(ch)
+	const_offset :: context_init_constants_count(ch)
 
 	// cpres.vm.disassemble('test_chunk_state_of_calling_anonymous_function_directly_after_short_declaration ==\n== ${code}'@temp, *ch)
 

@@ -46,7 +46,7 @@ fn test_channel_polling() {
 		println('> running sum: ${sum}')
 	}
 	// use sum formula by Gauß to calculate the expected result
-	expected_sum := i64(nobj) * (nobj - 1) / 2
+	expected_sum :: i64(nobj) * (nobj - 1) / 2
 	println('expected sum: ${expected_sum} | sum: ${sum}')
 	assert sum == expected_sum
 }

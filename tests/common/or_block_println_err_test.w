@@ -6,7 +6,7 @@ fn double_positive(n int) !int {
 }
 
 fn test_or_block_value_println_err() {
-	x := double_positive(-2) or {
+	x :: double_positive(-2) or {
 		println(err)
 		-1
 	}
@@ -23,8 +23,8 @@ fn test_or_block_stmt_println_err() {
 }
 
 fn test_nested_or_block_println_err() {
-	z := double_positive(-5) or {
-		y := double_positive(-6) or {
+	z :: double_positive(-5) or {
+		y :: double_positive(-6) or {
 			println(err)
 			-6
 		}

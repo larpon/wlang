@@ -8,11 +8,11 @@ $import w.types
 // `p<integer>` (a float its IEEE bits as `f64`), a string `s<len>:<bytes>`, a struct or fixed-size array `n<count>`
 // followed by its items, all ending with a newline.
 fn (g &Gen) gen_comptime_result(b strings.Builder, expr ast.ExprId) {
-	cr := g.comptime_result
+	cr :: g.comptime_result
 	if cr.type == 0 {
 		return
 	}
-	s := g.gen_expr(expr)
+	s :: g.gen_expr(expr)
 	g.flush_pending(b)
 	rt := g.resolve_type(cr.type)
 	g.line(b, '${g.c_type(rt)} __w_ctr = ${s};')
@@ -26,7 +26,7 @@ fn (g &Gen) gen_comptime_result_value(b strings.Builder, t types.TypeId, v strin
 	ts := g.types_reg
 	al := g.allocator
 	rt := g.resolve_type(t)
-	rec := ts.get(rt)
+	rec :: ts.get(rt)
 	match rec.kind {
 		.primitive {
 			g.line(b, '${comptime_result_write(v, rec.data.prim.prim)} fputc(0x0a, __w_ctrf);'@(al))
@@ -38,8 +38,8 @@ fn (g &Gen) gen_comptime_result_value(b strings.Builder, t types.TypeId, v strin
 			g.line(b, 'fprintf(__w_ctrf, "s%lld:", (long long)(${v}).len); fwrite((${v}).str, 1, (${v}).len, __w_ctrf); fputc(0x0a, __w_ctrf);'@(al))
 		}
 		.fixed_array {
-			n := if rec.data.fa.len < 0 { 0 } else { rec.data.fa.len }
-			i := '__w_ctri${depth}'@(al)
+			n :: if rec.data.fa.len < 0 { 0 } else { rec.data.fa.len }
+			i :: '__w_ctri${depth}'@(al)
 			g.line(b, 'fprintf(__w_ctrf, "n%d", ${n}); fputc(0x0a, __w_ctrf);'@(al))
 			g.line(b, 'for (int ${i} = 0; ${i} < ${n}; ${i}++) {'@(al))
 			g.gen_comptime_result_value(b, rec.data.fa.value_type, '${v}.data[${i}]'@(al), depth + 1)

@@ -33,7 +33,7 @@ fn test_call_argument() {
 }
 
 fn test_struct_field() {
-	bag := ByteBag{b: [3, 4], m: #{1: 500}}
+	bag :: ByteBag{b: [3, 4], m: #{1: 500}}
 	assert bag.b[1] == 4
 	assert bag.m[1] == 500
 }
@@ -53,7 +53,7 @@ fn test_declared_type() {
 
 fn test_return() {
 	assert bytes()[1] == 2
-	r := maybe_bytes() or { []u8{} }
+	r :: maybe_bytes() or { []u8{} }
 	assert r[0] == 3
 	assert wide_map()[1] == -300
 }

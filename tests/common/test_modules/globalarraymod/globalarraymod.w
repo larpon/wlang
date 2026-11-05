@@ -28,6 +28,6 @@ pub fn at(i int) u64 {
 pub fn lanes_sum() u64 {
 	l := Lanes{}
 	l.a[1][1] = 5
-	b := [2][2]Lane{}
+	b :: [2][2]Lane{}
 	return l.a[1][1] + b[0][1] + cubes[0] + cubes[2]
 }

@@ -155,7 +155,7 @@ pub fn (rng &$T) u32n(max u32) !u32 {
 	// max evenly divides 2^32. So we divide evenly to
 	// the closest power of two. Then we loop until we find
 	// an int in the required range
-	bit_len := bits.len_32(max)
+	bit_len :: bits.len_32(max)
 	if bit_len == 32 {
 		for {
 			value := rng.u32()
@@ -170,7 +170,7 @@ pub fn (rng &$T) u32n(max u32) !u32 {
 			(u32(1) << (bit_len + 1)) - 1
 		}
 		for {
-			value := rng.u32() & mask
+			value :: rng.u32() & mask
 			if value < max {
 				return value
 			}
@@ -184,7 +184,7 @@ pub fn (rng &$T) u64n(max u64) !u64 {
 	if max == 0 {
 		return error('max must be positive integer')
 	}
-	bit_len := bits.len_64(max)
+	bit_len :: bits.len_64(max)
 	if bit_len == 64 {
 		for {
 			value := rng.u64()
@@ -199,7 +199,7 @@ pub fn (rng &$T) u64n(max u64) !u64 {
 			(u64(1) << (bit_len + 1)) - 1
 		}
 		for {
-			value := rng.u64() & mask
+			value :: rng.u64() & mask
 			if value < max {
 				return value
 			}
@@ -477,7 +477,7 @@ pub fn (rng &$T) bernoulli(p f64) !bool {
 // By default, `mu` is 0.0 and `sigma` is 1.0.
 // NOTE: Use normal_pair() instead if you're generating a lot of normal variates.
 pub fn (rng &$T) normal(conf config.NormalConfigStruct) !f64 {
-	pair := rng.normal_pair(conf)!
+	pair :: rng.normal_pair(conf)!
 	return pair.x
 }
 
@@ -497,16 +497,16 @@ pub fn (rng &$T) normal_pair(conf config.NormalConfigStruct) !NormalPairRetRes {
 	// See: https://doi.org/10.1137%2F1006063
 	// Also: https://en.wikipedia.org/wiki/Marsaglia_polar_method
 	for {
-		u := rng.f64_in_range(-1, 1) or { 0.0 }
-		v := rng.f64_in_range(-1, 1) or { 0.0 }
+		u :: rng.f64_in_range(-1, 1) or { 0.0 }
+		v :: rng.f64_in_range(-1, 1) or { 0.0 }
 
 		s := u * u + v * v
 		if s >= 1 || s == 0 {
 			continue
 		}
-		t := msqrt(-2 * mlog(s) / s)
-		x := conf.mu + conf.sigma * t * u
-		y := conf.mu + conf.sigma * t * v
+		t :: msqrt(-2 * mlog(s) / s)
+		x :: conf.mu + conf.sigma * t * u
+		y :: conf.mu + conf.sigma * t * v
 		return NormalPairRetRes{
 			x: x
 			y: y
@@ -550,9 +550,9 @@ pub fn (rng &$T) shuffle(a []$U, config_ config.ShuffleConfigStruct) ! {
 	// https://en.wikipedia.org/wiki/Fisher%E2%80%93Yates_shuffle#The_modern_algorithm
 
 	for i in config_.start..new_end - 1 {
-		x := rng.int_in_range(i, new_end) or { i }
+		x :: rng.int_in_range(i, new_end) or { i }
 		// swap
-		a_i := a[i]
+		a_i :: a[i]
 		a[i] = a[x]
 		a[x] = a_i
 	}
@@ -570,7 +570,7 @@ pub fn (rng &$T) shuffle_clone(a []$U, config_ config.ShuffleConfigStruct) ![]$U
 // This means the indices cannot repeat and it restricts the sample size to be less than or equal to the size of the given array.
 // Note that if the array has repeating elements, then the sample may have repeats as well.
 pub fn (rng &$T) choose(array_ []$U, k int) ![]$U {
-	n := array_.len
+	n :: array_.len
 	if k > n {
 		return error('Cannot choose ${k} elements without replacement from a ${n}-element array.'@error)
 	}
@@ -935,7 +935,7 @@ fn internal_uuid(version u8, rand_1 u64, rand_2 u64, a mem.Allocator) string {
 	buf := &u8(alloc.alloc(37))
 	start := 0
 	for i in 0..8 {
-		val := parts[i]
+		val :: parts[i]
 		buf[start] = hex_chars[(val >> 12) & 0xF]
 		buf[start + 1] = hex_chars[(val >> 8) & 0xF]
 		buf[start + 2] = hex_chars[(val >> 4) & 0xF]
@@ -957,7 +957,7 @@ fn internal_uuid(version u8, rand_1 u64, rand_2 u64, a mem.Allocator) string {
 // uuid_v7 generates a time-ordered (v7) UUID.
 // See https://datatracker.ietf.org/doc/html/rfc9562#name-uuid-version-7
 pub fn uuid_v7(a mem.Allocator) string {
-	timestamp_48 := u64(time.now().unix_milli()) << 16
+	timestamp_48 :: u64(time.now().unix_milli()) << 16
 	rand_1 := timestamp_48 | default_rng.u16()
 	rand_2 := default_rng.u64()
 	return internal_uuid(7, rand_1, rand_2, a)
@@ -977,9 +977,9 @@ pub fn new_uuid_v7_session() UUIDSession {
 
 // next get a new uuid_v7 from current session.
 pub fn (u &UUIDSession) next(a mem.Allocator) string {
-	timestamp := u64(time.now().unix_nano())
+	timestamp :: u64(time.now().unix_nano())
 	// make place for holding 4 bits `version`
-	timestamp_shift_4bits := (timestamp & 0xFFFF_FFFF_FFFF_0000) | ((timestamp & 0x0000_0000_0000_FFFF) >> 4)
+	timestamp_shift_4bits :: (timestamp & 0xFFFF_FFFF_FFFF_0000) | ((timestamp & 0x0000_0000_0000_FFFF) >> 4)
 	rand_1 := (timestamp_shift_4bits & 0xFFFF_FFFF_FFFF_FFC0) | u64(u.counter & 0x3F) // 6 bits session counter
 	rand_2 := default_rng.u64()
 	u.counter++
@@ -989,7 +989,7 @@ pub fn (u &UUIDSession) next(a mem.Allocator) string {
 ulid_encoding :: '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
 
 fn internal_ulid_at_millisecond(rng &$T, unix_time_milli u64, a mem.Allocator) string {
-	buflen := 26
+	buflen :: 26
 	alloc :: __pick_allocator(a, context.@allocator)
 	buf := &u8(alloc.alloc(27))
 	t := unix_time_milli
@@ -1041,7 +1041,7 @@ fn internal_fill_buffer_from_set(rng &$T, charset string, buf []u8) {
 	if buf.len == 0 {
 		return
 	}
-	blen := buf.len
+	blen :: buf.len
 	for i in 0..blen {
 		buf[i] = charset[rng.u32() % u32(charset.len)]
 	}
@@ -1051,7 +1051,7 @@ fn internal_fill_buffer_from_set(rng &$T, charset string, buf []u8) {
 
 fn read_32(rng &$T, buf []u8) {
 	p32 := &u32(buf.data)
-	u32s := buf.len / 4
+	u32s :: buf.len / 4
 	for i in 0..u32s {
 		p32[i] = rng.u32()
 	}
@@ -1068,7 +1068,7 @@ fn read_64(rng &$T, buf []u8) {
 		}
 		return
 	}
-	u64s := buf.len / 8
+	u64s :: buf.len / 8
 	for i in 0..u64s {
 		p64[i] = rng.u64()
 	}
@@ -1110,10 +1110,10 @@ fn msqrt(a f64) f64 {
 		return a
 	}
 	x := a
-	fe := frexp(x)
-	z := fe.f
-	ex := fe.e
-	w := x
+	fe :: frexp(x)
+	z :: fe.f
+	ex :: fe.e
+	w :: x
 	// approximate square root of number between 0.5 and 1
 	// relative error of approximation = 7.47e-3
 	x = 4.173075996388649989089e-1 + 5.9016206709064458299663e-1 * z // adjust for odd powers of 2
@@ -1131,16 +1131,16 @@ fn msqrt(a f64) f64 {
 // a simplified approximation (without the edge cases), see math.log
 fn mlog(a f64) f64 {
 	ln2_lo := 1.90821492927058770002e-10
-	ln2_hi := 0.693147180369123816490
-	l1 := 0.6666666666666735130
-	l2 := 0.3999999999940941908
-	l3 := 0.2857142874366239149
-	l4 := 0.2222219843214978396
-	l5 := 0.1818357216161805012
+	ln2_hi :: 0.693147180369123816490
+	l1 :: 0.6666666666666735130
+	l2 :: 0.3999999999940941908
+	l3 :: 0.2857142874366239149
+	l4 :: 0.2222219843214978396
+	l5 :: 0.1818357216161805012
 	l6 := 0.1531383769920937332
 	l7 := 0.1479819860511658591
 	x := a
-	fe := frexp(x)
+	fe :: frexp(x)
 	f1 := fe.f
 	ki := fe.e
 	if f1 < sqrt2 / 2 {
@@ -1148,14 +1148,14 @@ fn mlog(a f64) f64 {
 		ki--
 	}
 	f := f1 - 1
-	k := f64(ki)
-	s := f / (2 + f)
-	s2 := s * s
-	s4 := s2 * s2
-	t1 := s2 * (l1 + s4 * (l3 + s4 * (l5 + s4 * l7)))
-	t2 := s4 * (l2 + s4 * (l4 + s4 * l6))
+	k :: f64(ki)
+	s :: f / (2 + f)
+	s2 :: s * s
+	s4 :: s2 * s2
+	t1 :: s2 * (l1 + s4 * (l3 + s4 * (l5 + s4 * l7)))
+	t2 :: s4 * (l2 + s4 * (l4 + s4 * l6))
 	r := t1 + t2
-	hfsq := 0.5 * f * f
+	hfsq :: 0.5 * f * f
 	return k * ln2_hi - ((hfsq - (s * (hfsq + r) + k * ln2_lo)) - f)
 }
 
@@ -1167,11 +1167,11 @@ struct FrexpRetRes {
 
 fn frexp(x f64) FrexpRetRes {
 	y := f64_bits(x)
-	ee := int((y >> 52) & 0x7ff)
+	ee :: int((y >> 52) & 0x7ff)
 	if ee == 0 {
 		if x != 0.0 {
 			x1p64 := f64_from_bits(u64(0x43f0000000000000))
-			r := frexp(x * x1p64)
+			r :: frexp(x * x1p64)
 			return FrexpRetRes{
 				f: r.f
 				e: r.e - 64
@@ -1187,7 +1187,7 @@ fn frexp(x f64) FrexpRetRes {
 			e: 0
 		}
 	}
-	e_ := ee - 0x3fe
+	e_ :: ee - 0x3fe
 	y &= u64(0x800fffffffffffff)
 	y |= u64(0x3fe0000000000000)
 	return FrexpRetRes{
@@ -1198,9 +1198,9 @@ fn frexp(x f64) FrexpRetRes {
 
 fn scalbn(x f64, n_ int) f64 {
 	n := n_
-	x1p1023 := f64_from_bits(u64(0x7fe0000000000000))
-	x1p53 := f64_from_bits(u64(0x4340000000000000))
-	x1p_1022 := f64_from_bits(u64(0x0010000000000000))
+	x1p1023 :: f64_from_bits(u64(0x7fe0000000000000))
+	x1p53 :: f64_from_bits(u64(0x4340000000000000))
+	x1p_1022 :: f64_from_bits(u64(0x0010000000000000))
 	y := x
 	if n > 1023 {
 		y *= x1p1023

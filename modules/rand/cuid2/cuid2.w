@@ -63,23 +63,23 @@ pub fn (g &Cuid2Generator) cuid2() string {
 	}
 
 	prng := g.prng
-	first_letter := prng.string(1).to_lower()
-	now := strconv.format_int(time.now().unix_milli(), 36)
+	first_letter :: prng.string(1).to_lower()
+	now :: strconv.format_int(time.now().unix_milli(), 36)
 	if g.session_counter == 0 {
 		// First call, init session counter, fingerprint.
 		g.session_counter = i64(prng.f64() * max_session_count)
 		g.fingerprint = create_fingerprint(prng, get_environment_key_string())
 	}
 	g.session_counter = g.session_counter + 1
-	count := strconv.format_int(g.session_counter, 36)
+	count :: strconv.format_int(g.session_counter, 36)
 
 	// The salt should be long enough to be globally unique
 	// across the full length of the hash. For simplicity,
 	// we use the same length as the intended id output.
-	salt := create_entropy(g.length, prng)
+	salt :: create_entropy(g.length, prng)
 	hash_input := '${now}${salt}${count}${g.fingerprint}'
 	// NOTE: W has no `[..]` slices
-	hash_digest := '${first_letter}${hash(hash_input).substr(1, g.length)}'
+	hash_digest :: '${first_letter}${hash(hash_input).substr(1, g.length)}'
 	return hash_digest
 }
 
@@ -145,13 +145,13 @@ fn hash(input string) string {
 }
 
 fn get_environment_key_string() string {
-	env := os.environ()
+	env :: os.environ()
 	keys := []string{}
 
 	// Discard values of environment variables
 	for _, variable in env {
 		index := variable.index('=') or { int(variable.len) }
-		key := variable.substr(0, index)
+		key :: variable.substr(0, index)
 		keys << key
 	}
 	return keys.join('')

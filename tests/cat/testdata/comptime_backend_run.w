@@ -17,7 +17,7 @@ fn main() {
 		eprintln(c_usage)
 		exit(2)
 	}
-	comptime_backend := if args[1] == 'vm' { w.Backend.vm } else { .c }
+	comptime_backend :: if args[1] == 'vm' { w.Backend.vm } else { .c }
 	file := args[2]
 	defines := #[string]string{}
 	defines[w.c_program_args_define] = file
@@ -39,7 +39,7 @@ fn main() {
 		eprintln(err.msg())
 		exit(1)
 	}
-	r := os.execute(os.quoted_path(bin))
+	r :: os.execute(os.quoted_path(bin))
 	os.rm(bin) or {}
 	if r.exit_code != 0 {
 		eprintln('exit code ${r.exit_code}:\n${r.output}')

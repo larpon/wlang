@@ -72,11 +72,11 @@ fn wait_for_click() bool {
 	}
 
 	result := false
-	start := SDL_GetTicks()
+	start :: SDL_GetTicks()
 
 	for SDL_GetTicks() - start < deadline_ms {
 		SDL_PumpEvents()
-		buttons := SDL_GetMouseState(nil, nil)
+		buttons :: SDL_GetMouseState(nil, nil)
 		if buttons > 0 {
 			result = true
 			break

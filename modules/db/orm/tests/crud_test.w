@@ -37,11 +37,11 @@ fn test_crud() ! {
 
 	id1 := orm.insert(&c, User{name: 'Alice', age: 36, score: 9.5, admin: true, notes: 'unmapped'})!
 	assert id1 == i64(1)
-	id2 := orm.insert(&c, User{name: 'Erica', age: 45, score: 8.0})!
+	id2 :: orm.insert(&c, User{name: 'Erica', age: 45, score: 8.0})!
 	orm.insert(&c, User{name: 'Joan', age: 17, score: 5.5})!
 	orm.insert(&c, Tag{label: 'w'})!
 
-	adults := orm.from.<User>(&c).where('age >= ?', [db.val(18)]).order_by('name').query()!
+	adults :: orm.from.<User>(&c).where('age >= ?', [db.val(18)]).order_by('name').query()!
 	assert adults.len == 2
 	assert adults[0].name == 'Alice'
 	assert adults[0].admin
@@ -53,16 +53,16 @@ fn test_crud() ! {
 	assert orm.from.<User>(&c).count()! == i64(3)
 	assert orm.from.<User>(&c).where('age > ?', [db.val(100)]).count()! == i64(0)
 
-	either := orm.from.<User>(&c).where('name = ?', [db.val('Alice')]).or_where('name = ?', [db.val('Joan')]).order_by('age DESC').query()!
+	either :: orm.from.<User>(&c).where('name = ?', [db.val('Alice')]).or_where('name = ?', [db.val('Joan')]).order_by('age DESC').query()!
 	assert either.len == 2
 	assert either[0].name == 'Alice'
 
-	paged := orm.from.<User>(&c).order_by('age').limit(1).offset(1).query()!
+	paged :: orm.from.<User>(&c).order_by('age').limit(1).offset(1).query()!
 	assert paged.len == 1
 	assert paged[0].name == 'Alice'
 
 	orm.update(&c, User{id: id1, name: 'Alice Clover', age: 37, score: 9.9, admin: true})!
-	first := orm.from.<User>(&c).where('id = ?', [db.val(id1)]).first()!
+	first :: orm.from.<User>(&c).where('id = ?', [db.val(id1)]).first()!
 	assert first.name == 'Alice Clover'
 	assert first.age == 37
 

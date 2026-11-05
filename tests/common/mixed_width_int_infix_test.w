@@ -16,7 +16,7 @@ fn test_narrow_left_wide_right_bitwise() {
 }
 
 fn test_narrow_left_wide_right_arithmetic() {
-	a := u32(0xffffffff)
+	a :: u32(0xffffffff)
 	w := Wide{}
 	w.u = a + u64(1)
 	assert w.u == 4294967296

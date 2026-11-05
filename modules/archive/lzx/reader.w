@@ -57,7 +57,7 @@ pub struct Reader {
 
 fn open(src &io.Reader, opts Options) !&Reader {
 	alloc :: __pick_allocator(opts.allocator, context.@allocator)
-	hdr := &u8(alloc.alloc(u64(c_entry_header_size + 2 * (c_max_name_size + 1))))
+	hdr :: &u8(alloc.alloc(u64(c_entry_header_size + 2 * (c_max_name_size + 1))))
 	r := &Reader{
 		src:        src
 		entries:    []Entry{@allocator: alloc}
@@ -147,7 +147,7 @@ fn (r &Reader) read_headers() ! {
 		packed :: u64(binary.read_le_u32_ptr(p, 6))
 		method :: method_from_id(p[11])
 		merged :: (p[12] & c_flag_merged) != u8(0)
-		e := Entry{
+		e :: Entry{
 			name:              path_from(p + c_entry_header_size, nlen, r.allocator)
 			comment:           if clen > 0 {
 				str_from(p + (c_entry_header_size + nlen), clen, r.allocator)

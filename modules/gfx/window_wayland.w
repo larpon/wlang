@@ -491,7 +491,7 @@ fn (c &Context) window_index(window Window) !int {
 	if c.window_state == nil {
 		return error('gfx: no window system connection'@error)
 	}
-	wayland := &WaylandState(c.window_state)
+	wayland :: &WaylandState(c.window_state)
 	slot :: int(window.id & u32(0xffff)) - 1
 	generation :: u16(window.id >> u32(16))
 	if slot < 0 || slot >= wayland.windows.len {
@@ -506,14 +506,14 @@ fn (c &Context) window_index(window Window) !int {
 // window_image returns the render target of `window` - `begin_pass` on it, draw, `present`.
 pub fn (c &Context) window_image(window Window) !Image {
 	slot :: c.window_index(window)!
-	wayland := &WaylandState(c.window_state)
+	wayland :: &WaylandState(c.window_state)
 	return wayland.windows[slot].image
 }
 
 // window_should_close returns `true` after the user asked `window` to close.
 pub fn (c &Context) window_should_close(window Window) bool {
 	slot :: c.window_index(window) or { return true }
-	wayland := &WaylandState(c.window_state)
+	wayland :: &WaylandState(c.window_state)
 	return wayland.windows[slot].should_close
 }
 
@@ -522,7 +522,7 @@ pub fn (c &Context) present(window Window) ! {
 	slot :: c.window_index(window)!
 	wayland := &WaylandState(c.window_state)
 	window_slot := &wayland.windows[slot]
-	image_slot := c.image_slot(window_slot.image)!
+	image_slot :: c.image_slot(window_slot.image)!
 	c.wl_wait_frame(wayland, slot)!
 	buffer_index := window_slot.next_buffer_index
 	if window_slot.is_buffer_in_use[buffer_index] {
@@ -541,7 +541,7 @@ pub fn (c &Context) present(window Window) ! {
 		wayland.readback_scratch = c.window_grow_scratch(wayland.readback_scratch, buffer_size)
 	}
 	// rgba8 to little endian XRGB8888, bytes `b g r x`
-	rgba_pixels := c.window_present_pixels(window_slot.image, wayland.readback_scratch)!
+	rgba_pixels :: c.window_present_pixels(window_slot.image, wayland.readback_scratch)!
 	shm_pixels := window_slot.shm_data + (buffer_index * buffer_size)
 	pixel_count :: window_slot.width * window_slot.height
 	for pixel := 0; pixel < pixel_count; pixel++ {
@@ -595,7 +595,7 @@ pub fn (c &Context) set_vsync(window Window, is_vsync bool) ! {
 // is_vsync returns `true` if `window` paces `present` to the display, or `false` for a stale handle.
 pub fn (c &Context) is_vsync(window Window) bool {
 	slot :: c.window_index(window) or { return false }
-	wayland := &WaylandState(c.window_state)
+	wayland :: &WaylandState(c.window_state)
 	return wayland.windows[slot].is_vsync
 }
 
@@ -648,7 +648,7 @@ pub fn (c &Context) set_window_decorated(window Window, is_decorated bool) ! {
 // is_window_decorated returns `true` if the compositor draws the frame of `window`.
 pub fn (c &Context) is_window_decorated(window Window) bool {
 	slot :: c.window_index(window) or { return false }
-	wayland := &WaylandState(c.window_state)
+	wayland :: &WaylandState(c.window_state)
 	return wayland.windows[slot].is_decorated
 }
 
@@ -684,28 +684,28 @@ pub fn (c &Context) set_window_pos(window Window, x int, y int) ! {
 // window_x returns the requested x position of `window`. Wayland never reports window positions back.
 pub fn (c &Context) window_x(window Window) int {
 	slot :: c.window_index(window) or { return 0 }
-	wayland := &WaylandState(c.window_state)
+	wayland :: &WaylandState(c.window_state)
 	return wayland.windows[slot].requested_x
 }
 
 // window_y returns the requested y position of `window`, see `window_x`.
 pub fn (c &Context) window_y(window Window) int {
 	slot :: c.window_index(window) or { return 0 }
-	wayland := &WaylandState(c.window_state)
+	wayland :: &WaylandState(c.window_state)
 	return wayland.windows[slot].requested_y
 }
 
 // window_width returns the current width of `window` in pixels, or `0` for a stale handle.
 pub fn (c &Context) window_width(window Window) int {
 	slot :: c.window_index(window) or { return 0 }
-	wayland := &WaylandState(c.window_state)
+	wayland :: &WaylandState(c.window_state)
 	return wayland.windows[slot].width
 }
 
 // window_height returns the current height of `window` in pixels, or `0` for a stale handle.
 pub fn (c &Context) window_height(window Window) int {
 	slot :: c.window_index(window) or { return 0 }
-	wayland := &WaylandState(c.window_state)
+	wayland :: &WaylandState(c.window_state)
 	return wayland.windows[slot].height
 }
 

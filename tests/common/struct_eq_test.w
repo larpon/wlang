@@ -23,7 +23,7 @@ fn test_struct_eq() {
 	assert make_pt(1) == a
 	assert make_pt(3) != a
 	w1 := Wrap{p: a, s: 'hi'}
-	w2 := Wrap{p: b, s: 'hi'}
+	w2 :: Wrap{p: b, s: 'hi'}
 	assert w1 == w2
 	assert w1.p == w2.p
 	if a == b && w1 == w2 {

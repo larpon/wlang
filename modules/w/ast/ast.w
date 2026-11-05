@@ -303,7 +303,7 @@ pub fn (a &Ast) move_comptime_if_value(from ExprId, to ExprId) {
 
 // delete_comptime_if deletes all of compile time `if` expression `id` *except* branch `taken`.
 pub fn (a &Ast) delete_comptime_if(id ExprId, taken StmtId) {
-	if_data := a.expr(id).data.if
+	if_data :: a.expr(id).data.if
 	a.delete_expr(if_data.cond)
 	if if_data.body != taken {
 		a.delete_stmt(if_data.body)
@@ -850,7 +850,7 @@ pub fn (a &Ast) collect_idents_in_stmt(id StmtId, out []ExprId) {
 }
 
 pub fn is_simple_init_expr(code_ast &Ast, id ExprId) bool {
-	e := code_ast.expr(id)
+	e :: code_ast.expr(id)
 	return match e.kind {
 		.nil_lit, .basic_lit, .enum_value, .comptime_const {
 			true
@@ -876,11 +876,11 @@ pub fn is_simple_init_expr(code_ast &Ast, id ExprId) bool {
 // is_module_init_stmt returns `true` if module statement `id` is a desugared global initializer
 // (`tab :: [1, 2]` -> `__new_array` + `__push` calls), not e.g. the idents of a stray `module mod` line.
 pub fn is_module_init_stmt(code_ast &Ast, id StmtId) bool {
-	stmt := code_ast.stmt(id)
+	stmt :: code_ast.stmt(id)
 	if stmt.kind != .expr_stmt {
 		return false
 	}
-	e := code_ast.expr(stmt.data.es.expr)
+	e :: code_ast.expr(stmt.data.es.expr)
 	return e.kind == .call || e.kind == .assign
 }
 

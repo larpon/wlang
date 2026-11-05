@@ -149,7 +149,7 @@ pub fn (p &Parser) free() {
 // This helps CAT report unused imports once comptime (`$if`) resolution decides which branch is used.
 fn (p &Parser) register_used_imports() {
 	for _, stmt_id in p.import_stmt_ids {
-		st := p.code_ast.stmt(stmt_id)
+		st :: p.code_ast.stmt(stmt_id)
 		if st.kind == .import_stmt {
 			if st.data.import.alias_name in p.dotted_idents {
 				p.code_ast.set_stmt(stmt_id, ast.Stmt{
@@ -256,7 +256,7 @@ fn (p &Parser) is_skipped(k token.Kind) bool {
 pub fn (p &Parser) prev() token.Token {
 	i := p.index - 1
 	for i >= 0 {
-		cur := p.token_at(i)
+		cur :: p.token_at(i)
 		if is_ignored(cur.kind) {
 			i--
 			continue
@@ -314,7 +314,7 @@ pub fn (p &Parser) peek_kind(n i8) token.Kind {
 pub fn (p &Parser) peek(n i8) token.Token {
 	i := p.index + n
 	for {
-		peek := p.token_at(i)
+		peek :: p.token_at(i)
 		if is_ignored(peek.kind) {
 			if n > 0 {
 				i++
@@ -357,7 +357,7 @@ pub fn (p &Parser) check(expected token.Kind) bool {
 // expect advances to the next token if the current token matches `expect`
 // the next token is returned.
 pub fn (p &Parser) expect(expect token.Kind) !token.Token {
-	kind := p.cur_kind()
+	kind :: p.cur_kind()
 	if expect == kind {
 		p.next()
 		return p.cur()
@@ -366,7 +366,7 @@ pub fn (p &Parser) expect(expect token.Kind) !token.Token {
 }
 
 pub fn (p &Parser) expect_any(expects ...token.Kind) !token.Token {
-	cur := p.cur()
+	cur :: p.cur()
 	for expect in expects {
 		if expect == cur.kind {
 			p.next()
@@ -405,7 +405,7 @@ pub fn (p &Parser) parse() {
 	p.register_used_imports() // TODO: find out if this can be done *during* parsing...
 
 	if !p.state.attributes.is_empty() {
-		attr_idents := p.state.attributes.collect_idents(p.allocator)
+		attr_idents :: p.state.attributes.collect_idents(p.allocator)
 		idents := strings.new_builder(32, p.allocator)
 		for i, attr_ident in attr_idents {
 			if i > 0 {

@@ -19,13 +19,13 @@ fn test_map_index_or_block_method_call() {
 	r := &Reg{}
 	m := #[string]int{}
 	m['a'] = 7
-	v := m['x'] or { r.ident(3).len }
+	v :: m['x'] or { r.ident(3).len }
 	assert v == 3
-	w := m['a'] or { r.ident(3).len }
+	w :: m['a'] or { r.ident(3).len }
 	assert w == 7
-	u := m['y'] or {
-		s := r.ident(123)
-		n := s.len + 1
+	u :: m['y'] or {
+		s :: r.ident(123)
+		n :: s.len + 1
 		context.@allocator.free(s.str)
 		n
 	}

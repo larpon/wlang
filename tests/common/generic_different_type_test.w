@@ -12,7 +12,7 @@ fn (f &DBFoo2) close() {}
 
 pub fn new_conn_pool(size int) !&ConnectionPoolGeneric.<$T> {
 	$if $typeof(T).name == 'DBFoo2' {
-		pool := &ConnectionPoolGeneric.<DBFoo2>{
+		pool :: &ConnectionPoolGeneric.<DBFoo2>{
 			connections: chan DBFoo2{cap: size}
 		}
 		return pool
@@ -22,7 +22,7 @@ pub fn new_conn_pool(size int) !&ConnectionPoolGeneric.<$T> {
 }
 
 pub fn (pool &ConnectionPoolGeneric.<$T>) acquire() !$T {
-	conn := <-pool.connections or { return error('Failed mysql') }
+	conn :: <-pool.connections or { return error('Failed mysql') }
 	return conn
 }
 

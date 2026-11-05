@@ -225,7 +225,7 @@ fn test_bits() {
 	i = 1
 	for x in 0..63 {
 		v := u64(i) << x
-		r_sum := bits.add_64(v, v, u64(0))
+		r_sum :: bits.add_64(v, v, u64(0))
 		sum := r_sum.sum
 		carry := r_sum.carry_out
 		// C.printf("x:%16x [%llu,%llu] %llu\n", u64(i) << x, sum, carry, u64(v >> 32) + u64(v >> 32))
@@ -322,16 +322,16 @@ fn test_bits() {
 	for x in 0..64 {
 		v0 := u64(i) << x
 		v1 := v0 - 1
-		r_hi := bits.mul_64(v0, v1)
+		r_hi :: bits.mul_64(v0, v1)
 		hi := r_hi.hi
 		lo := r_hi.lo
 		// C.printf("v0: %llu v1: %llu [%llu,%llu] tt: %llu\n", v0, v1, hi, lo, (v0 >> 32) * (v1 >> 32))
 		assert (hi & 0xFFFF_FFFF_0000_0000) == (((v0 >> 32) * (v1 >> 32)) & 0xFFFF_FFFF_0000_0000)
 		assert (lo & 0x0000_0000_FFFF_FFFF) == (((v0 & 0x0000_0000_FFFF_FFFF) * (v1 & 0x0000_0000_FFFF_FFFF)) & 0x0000_0000_FFFF_FFFF)
 		v2 := u64(x)
-		r_h := bits.mul_add_64(v0, v1, v2)
-		h := r_h.hi
-		l := r_h.lo
+		r_h :: bits.mul_add_64(v0, v1, v2)
+		h :: r_h.hi
+		l :: r_h.lo
 		assert (h & 0xFFFF_FFFF_0000_0000) == (((v0 >> 32) * (v1 >> 32)) & 0xFFFF_FFFF_0000_0000)
 		assert (l & 0x0000_0000_FFFF_FFFF) == (((v0 & 0x0000_0000_FFFF_FFFF) * (v1 & 0x0000_0000_FFFF_FFFF) + v2) & 0x0000_0000_FFFF_FFFF)
 	}
@@ -350,7 +350,7 @@ fn test_bits() {
 		quo := r_quo.quo
 		rem := r_quo.rem
 		// C.printf("[%08x_%08x] %08x (%08x,%08x)\n", hi, lo, y, quo, rem)
-		tst := ((u64(hi) << 32) | u64(lo))
+		tst :: ((u64(hi) << 32) | u64(lo))
 		assert quo == (tst / u64(y))
 		assert rem == (tst % u64(y))
 		assert rem == bits.rem_32(hi, lo, y)
@@ -362,27 +362,27 @@ fn test_bits() {
 		hi := u64(i) << x
 		lo := u64(2) // hi - 1
 		y := u64(0x4000_0000_0000_0000)
-		r_quo := bits.div_64(hi, lo, y)
+		r_quo :: bits.div_64(hi, lo, y)
 		quo := r_quo.quo
 		rem := r_quo.rem
 		// C.printf("[%016llx_%016llx] %016llx (%016llx,%016llx)\n", hi, lo, y, quo, rem)
 		assert quo == u64(2) << (x + 1)
-		r_rem1 := bits.div_64(hi % y, lo, y)
-		rem1 := r_rem1.rem
+		r_rem1 :: bits.div_64(hi % y, lo, y)
+		rem1 :: r_rem1.rem
 		assert rem == rem1
 		assert rem == bits.rem_64(hi, lo, y)
 	}
 }
 
 fn test_div_64_edge_cases() {
-	r_qq := bits.div_64(10, 12, 11)
-	qq := r_qq.quo
-	rr := r_qq.rem
+	r_qq :: bits.div_64(10, 12, 11)
+	qq :: r_qq.quo
+	rr :: r_qq.rem
 	assert qq == 16769767339735956015
 	assert rr == 7
-	r_q := bits.div_64(0, 23, 10000000000000000000)
-	q := r_q.quo
-	r := r_q.rem
+	r_q :: bits.div_64(0, 23, 10000000000000000000)
+	q :: r_q.quo
+	r :: r_q.rem
 	assert q == 0
 	assert r == 23
 }

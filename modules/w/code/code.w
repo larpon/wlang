@@ -51,7 +51,7 @@ pub fn interpret(config Config) !InterpretRetRes {
 			eprintln('* code interpret took ${sw.elapsed().debug().all_after('ion: ')}')
 		}
 	}
-	al := __pick_allocator(config.allocator, context.@allocator)
+	al :: __pick_allocator(config.allocator, context.@allocator)
 	compiled := compile(config)!
 	vm_config := vm.Config{
 		...config.vm_config
@@ -72,7 +72,7 @@ pub fn interpret(config Config) !InterpretRetRes {
 		compiled.free()
 		return err
 	}
-	res := v.execute() or {
+	res :: v.execute() or {
 		v.shutdown(memory: false)
 		compiled.free()
 		return err
@@ -121,7 +121,7 @@ pub fn compile(config Config) !CompileRetRes {
 	)
 
 	input_id := f.register_input(config.input)
-	input_u8 := config.input.to(.buffer_u8, code_ast.allocator)!
+	input_u8 :: config.input.to(.buffer_u8, code_ast.allocator)!
 
 	$if @d.dump_source {
 		eprintln('${wtrace.indent('>')} code compile source code:')
@@ -140,7 +140,7 @@ pub fn compile(config Config) !CompileRetRes {
 
 	acat.pre_parse(include_builtin: true)!
 
-	mode := parse_mode(config.input, tokens)!
+	mode :: parse_mode(config.input, tokens)!
 	p := parser.make(
 		wtrace:    wtrace
 		tokens:    tokens
@@ -167,7 +167,7 @@ pub fn compile(config Config) !CompileRetRes {
 	}
 	acat.free()
 
-	memory := vm.new_memory(ts, al)
+	memory :: vm.new_memory(ts, al)
 	c := vm.make_compiler(vm.CompilerConfig{
 		wtrace:           wtrace
 		input:            config.input
@@ -181,16 +181,16 @@ pub fn compile(config Config) !CompileRetRes {
 	// mut c := new_compiler(config)
 	c.init(.script) // TODO: can this be removed everywhere in favor of code_ast.type ??
 	c.compile(code_ast)!
-	num_locals := c.get_peak_symbol_definitions()
-	chunk := c.chunk()
+	num_locals :: c.get_peak_symbol_definitions()
+	chunk :: c.chunk()
 	if c.errors.len > 0 {
 		msg := errors_text(f, c.errors, al)
 		c.shutdown()
 		return error(msg)
 	}
-	uses_context := c.uses_context()
-	data_size := c.frame_data_size()
-	context_offset := c.frame_context_offset()
+	uses_context :: c.uses_context()
+	data_size :: c.frame_data_size()
+	context_offset :: c.frame_context_offset()
 	c.shutdown()
 
 	return CompileRetRes{
@@ -273,7 +273,7 @@ fn transpile_c_pass(config Config, exec_results &cat.ComptimeExecResults) !cgen.
 	)
 
 	input_id := f.register_input(config.input)
-	input_u8 := config.input.to(.buffer_u8, code_ast.allocator)!
+	input_u8 :: config.input.to(.buffer_u8, code_ast.allocator)!
 
 	src_buf := input_u8.buffer_u8
 
@@ -287,7 +287,7 @@ fn transpile_c_pass(config Config, exec_results &cat.ComptimeExecResults) !cgen.
 
 	acat.pre_parse(include_builtin: true)!
 
-	mode := parse_mode(config.input, tokens)!
+	mode :: parse_mode(config.input, tokens)!
 	p := parser.make(
 		wtrace:    wtrace
 		tokens:    tokens
@@ -318,7 +318,7 @@ fn transpile_c_pass(config Config, exec_results &cat.ComptimeExecResults) !cgen.
 	$if @d.time_code {
 		sw_cgen := time.new_stopwatch()
 	}
-	res := cgen.transpile(code_ast, f, is_split_build: cgen.is_split_build(config.cc, config.prod, config.parallel, al), allocator: al)
+	res :: cgen.transpile(code_ast, f, is_split_build: cgen.is_split_build(config.cc, config.prod, config.parallel, al), allocator: al)
 	$if @d.time_code {
 		eprintln('* cgen transpile took ${sw_cgen.elapsed().microseconds()}us')
 	}
@@ -333,7 +333,7 @@ fn transpile_c_pass(config Config, exec_results &cat.ComptimeExecResults) !cgen.
 pub fn to_wbc(config Config) !wbc.WByteCode {
 	al := __pick_allocator(config.allocator, context.@allocator)
 	compiled := compile(config)!
-	bytes := wbc.save(compiled.closure, compiled.facts.code.has_context, compiled.memory, al)!
+	bytes :: wbc.save(compiled.closure, compiled.facts.code.has_context, compiled.memory, al)!
 	compiled.free()
 	return bytes
 }
@@ -344,7 +344,7 @@ pub fn load_wbc(buf wbc.WByteCode, vm_config vm.Config) !LoadRetRes {
 	al := __pick_allocator(vm_config.allocator, context.@allocator)
 	ts := types.new_types(al)
 	memory := vm.new_memory(ts, al)
-	loaded := wbc.load(buf, memory, al)!
+	loaded :: wbc.load(buf, memory, al)!
 	f := facts.new_facts(ts, al)
 	f.code.has_context = loaded.has_context
 	cfg := vm.Config{
@@ -382,7 +382,7 @@ pub fn load_from_stream(s &iostream.IOStream, vm_config vm.Config) !LoadRetRes {
 	al := __pick_allocator(vm_config.allocator, context.@allocator)
 	ts := types.new_types(al)
 	memory := vm.new_memory(ts, al)
-	loaded := wbc.load_stream(s, memory, al)!
+	loaded :: wbc.load_stream(s, memory, al)!
 	f := facts.new_facts(ts, al)
 	f.code.has_context = loaded.has_context
 	cfg := vm.Config{
@@ -445,7 +445,7 @@ fn parse_mode(input w.Input, tokens []token.Token) !parser.Mode {
 	if !parser.is_test_source(tokens) {
 		return error('${input.source}: a `${parser.c_test_file_suffix}` file must not contain `fn main`'@error)
 	}
-	is_script := input.source.ends_with(parser.c_script_test_file_suffix)
+	is_script :: input.source.ends_with(parser.c_script_test_file_suffix)
 	has_test_fns := parser.has_test_fns(tokens)
 	if is_script && has_test_fns {
 		return error('${input.source}: a `${parser.c_script_test_file_suffix}` file must not contain `test_` fns'@error)
@@ -459,7 +459,7 @@ fn parse_mode(input w.Input, tokens []token.Token) !parser.Mode {
 fn errors_text(f &facts.Facts, errs []w.WError, al mem.Allocator) string {
 	w_errors := ''
 	for _, werr in errs {
-		pretty := errors.pretty(f, werr, al)
+		pretty :: errors.pretty(f, werr, al)
 		w_errors = '${w_errors}${pretty}\n'@(al)
 	}
 	return w_errors.trim('\n', al)
@@ -488,7 +488,7 @@ fn run_wbc_program(l LoadRetRes) !RunLoadedRetRes {
 		l.shutdown()
 		return err
 	}
-	res := v.execute() or {
+	res :: v.execute() or {
 		l.shutdown()
 		return err
 	}

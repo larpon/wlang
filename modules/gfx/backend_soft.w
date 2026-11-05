@@ -124,13 +124,13 @@ fn (c &Context) backend_discard_shader(slot &ShaderSlot) {
 
 // backend_end_pass resolves MSAA samples into the target pixels.
 fn (c &Context) backend_end_pass() {
-	slot := c.soft_target()
+	slot :: c.soft_target()
 	if slot.samples == nil {
 		return
 	}
 	sample_count :: slot.desc.sample_count
 	pixel_count :: slot.desc.width * slot.desc.height
-	samples := slot.samples
+	samples :: slot.samples
 	pixels := slot.pixels
 	for i := 0; i < pixel_count; i++ {
 		sum_r := 0
@@ -471,7 +471,7 @@ c_soft_clip_epsilon :: f32(0.000001) // near and far plane tolerance of clip in 
 // soft_element_index returns element `element` of the draw, a u16 of the applied index buffer or `base + element`.
 // `-1` marks an out of bounds index read.
 fn (c &Context) soft_element_index(base int, element int) int {
-	slot := c.buffer_slot(c.applied_index_buffer) or { return base + element }
+	slot :: c.buffer_slot(c.applied_index_buffer) or { return base + element }
 	offset :: (base + element) * 2
 	if offset < 0 || offset + 2 > slot.desc.size {
 		return -1
@@ -934,12 +934,12 @@ fn soft_store_rgba(rgba &u8, offset int, color Color) {
 }
 
 fn (c &Context) soft_applied_image() &ImageSlot {
-	slot := c.image_slot(c.applied_image) or { return nil }
+	slot :: c.image_slot(c.applied_image) or { return nil }
 	return slot
 }
 
 fn (c &Context) soft_applied_sampler() &SamplerSlot {
-	slot := c.sampler_slot(c.applied_sampler) or { return nil }
+	slot :: c.sampler_slot(c.applied_sampler) or { return nil }
 	return slot
 }
 
@@ -1001,7 +1001,7 @@ fn soft_bilerp(top_left f32, top_right f32, bottom_left f32, bottom_right f32, f
 
 fn (s &ImageSlot) texel(x int, y int) SoftTexel {
 	offset :: ((y * s.desc.width) + x) * 4
-	pixels := s.pixels
+	pixels :: s.pixels
 	return SoftTexel{
 		r: f32(pixels[offset]) / 255.0
 		g: f32(pixels[offset + 1]) / 255.0

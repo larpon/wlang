@@ -34,9 +34,9 @@ fn test_chunk_state_of_classic_for_loop() {
 	}
 	ch := cpres.chunk()
 
-	offset := context_init_offset(ch)
-	const_offset := context_init_constants_count(ch)
-	base := user_globals_offset(ch)
+	offset :: context_init_offset(ch)
+	const_offset :: context_init_constants_count(ch)
+	base :: user_globals_offset(ch)
 
 	// cpres.vm.disassemble('test_chunk_state_of_classic_for_loop ==\n== ${code}'@temp, *ch)
 
@@ -85,14 +85,14 @@ fn test_chunk_state_of_for_while_style_loop() {
 	}
 	ch := cpres.chunk()
 
-	offset := context_init_offset(ch)
-	const_offset := context_init_constants_count(ch)
+	offset :: context_init_offset(ch)
+	const_offset :: context_init_constants_count(ch)
 	// cpres.vm.disassemble('test_chunk_state_of_for_while_style_loop ==\n== ${code}'@temp, *ch)
 
 	assert ch.code.len == offset + 52
 
 	// The user globals slot index (lo byte of the u16 big-endian operand; hi byte is 0)
-	user_globals_lo := ch.code[offset + 7]
+	user_globals_lo :: ch.code[offset + 7]
 
 	assert ch.code.slice_view(offset + 0, offset + 5) == [u8(bytecode.OpCode.constant), 0, 0, 0, u8(const_offset + 0)]
 	assert ch.code.slice_view(offset + 5, offset + 8) == [u8(bytecode.OpCode.set_global), 0, user_globals_lo]
@@ -137,8 +137,8 @@ fn test_chunk_state_of_infinite_for_loop_with_break() {
 	}
 	ch := cpres.chunk()
 
-	offset := context_init_offset(ch)
-	const_offset := context_init_constants_count(ch)
+	offset :: context_init_offset(ch)
+	const_offset :: context_init_constants_count(ch)
 
 	// cpres.vm.disassemble('test_chunk_state_of_infinite_for_loop_with_break ==\n== ${code}'@temp, *ch)
 
@@ -172,8 +172,8 @@ fn test_chunk_state_of_for_loop_with_continue() {
 	}
 	ch := cpres.chunk()
 
-	offset := context_init_offset(ch)
-	const_offset := context_init_constants_count(ch)
+	offset :: context_init_offset(ch)
+	const_offset :: context_init_constants_count(ch)
 
 	// cpres.vm.disassemble('test_chunk_state_of_for_loop_with_continue ==\n== ${code}'@temp, *ch)
 

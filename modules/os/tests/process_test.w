@@ -51,7 +51,7 @@ fn testsuite_end() {
 
 fn test_getpid() {
 	eprintln(@code.fn)
-	pid := os.getpid()
+	pid :: os.getpid()
 	eprintln('current pid: ${pid}'@temp)
 	assert pid != 0
 }
@@ -59,7 +59,7 @@ fn test_getpid() {
 fn test_set_work_folder() {
 	eprintln(@code.fn)
 	new_work_folder := os.real_path(os.temp_dir())
-	parent_working_folder := os.getwd()
+	parent_working_folder :: os.getwd()
 	eprintln('[${@code.file}:${@code.line}] new_work_folder: ${new_work_folder}'@temp)
 	eprintln('[${@code.file}:${@code.line}] parent_working_folder: ${parent_working_folder}'@temp)
 	if new_work_folder == parent_working_folder {
@@ -77,10 +77,10 @@ fn test_set_work_folder() {
 	$if @d.trace_process_output {
 		eprintln('p output: "${output}"'@temp)
 	}
-	child_work_folder := output.find_between('stdout, WORK_DIR=', '\n').trim_space()
+	child_work_folder :: output.find_between('stdout, WORK_DIR=', '\n').trim_space()
 	eprintln('[${@code.file}:${@code.line}] child_work_folder: ${child_work_folder}'@temp)
 	assert child_work_folder == new_work_folder
-	new_parent_work_folder := os.getwd()
+	new_parent_work_folder :: os.getwd()
 	eprintln('[${@code.file}:${@code.line}] new_parent_work_folder: ${new_parent_work_folder}'@temp)
 	assert new_parent_work_folder == parent_working_folder
 	assert new_parent_work_folder != child_work_folder

@@ -82,16 +82,16 @@ fn test_str_join_no_leak() {
 		assert false, 'gcc/AddressSanitizer not available'
 		return
 	}
-	w_bin := exe.w(allocator: a) or { panic(err.msg()) }
+	w_bin :: exe.w(allocator: a) or { panic(err.msg()) }
 
 	cmds := []string{@allocator: a}
 	for _, name in c_examples {
-		w_file := os.join_path(@code.dir, '${name}.w'@(a), a)
+		w_file :: os.join_path(@code.dir, '${name}.w'@(a), a)
 		cmds << '"${w_bin}" -cc \'gcc -fsanitize=address,leak -g\' -b c run "${w_file}"'@(a)
 		cmds << '"${w_bin}" run "${w_file}"'@(a)
 		cmds << '"${w_bin}" -d trace_allocators run "${w_file}"'@(a)
 	}
-	results := jobs.execute(cmds, allocator: a)
+	results :: jobs.execute(cmds, allocator: a)
 
 	errs := []string{@allocator: a}
 	for i, name in c_examples {

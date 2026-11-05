@@ -6,7 +6,7 @@ fn maybe_int(ok bool) !int {
 }
 
 fn pick_if_value(ok bool, log []string) int {
-	x := if ok {
+	x :: if ok {
 		defer {
 			log << 'defer if'
 		}
@@ -19,7 +19,7 @@ fn pick_if_value(ok bool, log []string) int {
 }
 
 fn pick_or_value(ok bool, log []string) int {
-	y := maybe_int(ok) or {
+	y :: maybe_int(ok) or {
 		defer {
 			log << 'defer or'
 		}

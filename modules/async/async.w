@@ -623,7 +623,7 @@ pub fn make_once(a mem.Allocator) Once {
 // enter returns `true` on the first call only. enter returns `false` on every later call
 pub fn (o Once) enter() bool {
 	o.mu.lock()
-	first := $to.<int>(o.flag) == 0
+	first :: $to.<int>(o.flag) == 0
 	if first {
 		p := &int(o.flag)
 		*p = 1

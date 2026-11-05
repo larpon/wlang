@@ -84,8 +84,8 @@ fn (c &Context) backend_draw_line(x0 int, y0 int, x1 int, y1 int) {
 		c.geometry_2d_draw_line_aa(x0, y0, x1, y1)
 		return
 	}
-	dx := geometry_2d_abs(x1 - x0)
-	dy := -geometry_2d_abs(y1 - y0)
+	dx :: geometry_2d_abs(x1 - x0)
+	dy :: -geometry_2d_abs(y1 - y0)
 	geometry := c.make_geometry_2d((dx - dy + 1) * 6, c.allocator)
 	step_x := 1
 	if x0 >= x1 {
@@ -189,7 +189,7 @@ fn (c &Context) backend_fill_triangle(x0 int, y0 int, x1 int, y1 int, x2 int, y2
 	if area < 0 {
 		winding_sign = -1
 	}
-	target := c.image_slot(c.pass_target) or { return }
+	target :: c.image_slot(c.pass_target) or { return }
 	first_y :: geometry_2d_max(geometry_2d_min(y0, geometry_2d_min(y1, y2)), 0)
 	last_y :: geometry_2d_min(geometry_2d_max(y0, geometry_2d_max(y1, y2)), target.desc.height - 1)
 	row_span :: PixelSpan{

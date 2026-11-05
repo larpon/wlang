@@ -30,7 +30,7 @@ pub fn (f &Facts) target_arch() string {
 // register_foreign_layout adds the declared C layout (`@[size]`, `@[align]`, `0` if not declared)
 // of the `@[foreign]` struct or union `ident` in `scope_id`.
 pub fn (f &Facts) register_foreign_layout(scope_id string, ident string, size int, align int) {
-	key := '${scope_id}.${ident}'@(f.allocator)
+	key :: '${scope_id}.${ident}'@(f.allocator)
 	f.foreign_layouts[key] = target.CLayout{size: size, align: align}
 }
 
@@ -132,7 +132,7 @@ pub fn (f &Facts) imported_module_key(alias_name string, scope_id string) ?strin
 	}
 	si := -1
 	for sid != '' {
-		pos := f.scope_pos[sid]
+		pos :: f.scope_pos[sid]
 		if pos > 0 {
 			si = pos - 1
 			break
@@ -142,7 +142,7 @@ pub fn (f &Facts) imported_module_key(alias_name string, scope_id string) ?strin
 	for si >= 0 {
 		s := &f.scopes[si]
 		if s.obj_pos.len > 0 {
-			oi := s.obj_pos[alias_name] - 1
+			oi :: s.obj_pos[alias_name] - 1
 			if oi >= 0 && s.objects[oi].kind == .var_obj {
 				return none
 			}
@@ -159,7 +159,7 @@ pub fn (f &Facts) imported_module_key(alias_name string, scope_id string) ?strin
 // qualified_scope_id returns the scope id of a module, or `none`.
 pub fn (f &Facts) qualified_scope_id(scope_id string) ?string {
 	q := scope_id.index(w.c_scope_qualifier) or { return scope_id }
-	module_ast := f.module_ast_of(w.str_view(scope_id, q + 1, int(scope_id.len)), w.str_view(scope_id, 0, q)) or {
+	module_ast :: f.module_ast_of(w.str_view(scope_id, q + 1, int(scope_id.len)), w.str_view(scope_id, 0, q)) or {
 		return none
 	}
 	return module_ast.scope_id
@@ -167,9 +167,9 @@ pub fn (f &Facts) qualified_scope_id(scope_id string) ?string {
 
 // add_module_alias adds the `$import` alias `alias_name` of the module `mod_key` to the scope `scope_id`.
 pub fn (f &Facts) add_module_alias(scope_id string, alias_name string, mod_key string) {
-	si := f.scope_index(scope_id)
+	si :: f.scope_index(scope_id)
 	imports := f.scopes[si].imports
-	alias_key := f.intern_copy(alias_name)
+	alias_key :: f.intern_copy(alias_name)
 	imports[alias_key] = f.intern_copy(mod_key)
 	f.alias_names[alias_key] = true
 	f.scopes[si].imports = imports
@@ -342,7 +342,7 @@ pub fn (f &Facts) register_input(input w.Input) w.InputId {
 }
 
 pub fn (f &Facts) get_input(id w.InputId) ?w.Input {
-	i := int(id) - 1
+	i :: int(id) - 1
 	if i < 0 || i >= f.inputs.len {
 		return none
 	}
@@ -354,7 +354,7 @@ pub fn (f &Facts) code_root() string {
 	if input := f.get_input(w.InputId(u16(1))) {
 		if input.type == .file {
 			rp := os.real_path(input.source, f.allocator)
-			dir := f.intern(os.dir(rp, f.allocator))
+			dir :: f.intern(os.dir(rp, f.allocator))
 			f.allocator.free(rp.str)
 			return dir
 		}
@@ -369,7 +369,7 @@ pub fn (f &Facts) code_dir(input_id w.InputId) string {
 	if input := f.get_input(input_id) {
 		if input.type == .file {
 			rp := os.real_path(input.source, f.allocator)
-			dir := f.intern(os.dir(rp, f.allocator))
+			dir :: f.intern(os.dir(rp, f.allocator))
 			f.allocator.free(rp.str)
 			return dir
 		}
@@ -409,7 +409,7 @@ pub fn (f &Facts) find_object(ident string, scope_id string, config FindConfig) 
 	sid := scope_id
 	si := -1
 	for sid != '' {
-		pos := f.scope_pos[sid]
+		pos :: f.scope_pos[sid]
 		if pos > 0 {
 			si = pos - 1
 			break
@@ -429,7 +429,7 @@ pub fn (f &Facts) find_object(ident string, scope_id string, config FindConfig) 
 			continue
 		}
 		if s.obj_pos.len > 0 {
-			oi := s.obj_pos[ident] - 1
+			oi :: s.obj_pos[ident] - 1
 			if oi >= 0 && !(config.skip_fns && s.objects[oi].kind == .fn_obj) {
 				return ObjRef{si: si, oi: oi}
 			}
@@ -467,12 +467,12 @@ fn (f &Facts) is_fn_body_scope(si int) bool {
 		}
 	}
 	// view of last segment, no allocation
-	seg := string{
+	seg :: string{
 		str: s.name.str + last_dot + 1
 		len: s.name.len - u32(last_dot + 1)
 	}
 	p := &f.scopes[s.parent]
-	oi := p.obj_pos[seg] - 1
+	oi :: p.obj_pos[seg] - 1
 	return oi >= 0 && p.objects[oi].kind == .fn_obj
 }
 
@@ -491,7 +491,7 @@ pub fn (f &Facts) module_ast_of(alias_name string, scope_id string) ?&ast.Ast {
 
 // call_expr_fn_name returns the name of the fn the call `expr` calls.
 pub fn (f &Facts) call_expr_fn_name(code_ast &ast.Ast, expr ast.Expr) string {
-	callee := code_ast.expr(expr.data.call.left)
+	callee :: code_ast.expr(expr.data.call.left)
 	return match callee.kind {
 		.ident {
 			callee.data.ident.value
@@ -512,7 +512,7 @@ pub fn (f &Facts) find_type(ident string, scope_id string, config FindConfig) ty
 	if !r.found() {
 		return -1
 	}
-	obj := f.object_at(r.si, r.oi)
+	obj :: f.object_at(r.si, r.oi)
 	if obj.kind != .type_obj {
 		return -1
 	}
@@ -571,7 +571,7 @@ fn (f &Facts) resolve_type_at(tid types.TypeId, scope_id string, ptr bool, follo
 // resolve_tref resolves a tref/deferred `tid` to its declared type (keeping `&` depth).
 fn (f &Facts) resolve_tref(tid types.TypeId, scope_id string) types.TypeId {
 	ts := f.types_reg
-	rec := ts.get(tid)
+	rec :: ts.get(tid)
 	if rec.kind == .tref || rec.kind == .deferred {
 		if rec.data.type_name.poly_args.len > 0 {
 			// a `.<...>` instance reference resolves to its baked declaration, the template
@@ -628,7 +628,7 @@ fn (f &Facts) resolve_nested(t types.TypeId, scope_id string, ptr bool, follow_a
 	}
 	key := '${t}|${scope_id}|${ptr}|${follow_alias}'
 	if key in f.nested_resolved {
-		cached := f.nested_resolved[key]
+		cached :: f.nested_resolved[key]
 		context.@allocator.free(key.str)
 		return cached
 	}
@@ -670,7 +670,7 @@ fn (f &Facts) nested_is_resolved(t types.TypeId, visited #[types.TypeId]bool) bo
 	}
 	visited[t] = true
 	ts := f.types_reg
-	rec := ts.get(t)
+	rec :: ts.get(t)
 	match rec.kind {
 		.tref, .deferred {
 			return false
@@ -679,7 +679,7 @@ fn (f &Facts) nested_is_resolved(t types.TypeId, visited #[types.TypeId]bool) bo
 			for _, fld in rec.data.st.fields {
 				// recursive pointer fields are not walked (`resolve_field_type`)
 				if ts.is_ref(fld.tid) {
-					frec := ts.get(fld.tid)
+					frec :: ts.get(fld.tid)
 					if frec.kind == .tref || frec.kind == .deferred {
 						return false
 					}
@@ -720,14 +720,14 @@ fn (f &Facts) nested_is_resolved(t types.TypeId, visited #[types.TypeId]bool) bo
 fn (f &Facts) resolve_nested_uncached(t types.TypeId, key string, scope_id string, ptr bool, follow_alias bool, nested_depth int) types.TypeId {
 	sub := nested_depth + 1
 	ts := f.types_reg
-	rec := ts.get(t)
+	rec :: ts.get(t)
 	match rec.kind {
 		.struct_type, .union_type {
 			f.nested_resolving[key.clone(f.allocator)] = t
 			fields := []types.TypeField{cap: rec.data.st.fields.len, @allocator: f.types_reg.allocator}
 			changed := false
 			for _, fld in rec.data.st.fields {
-				ft := f.resolve_field_type(fld.tid, scope_id, ptr, follow_alias, sub)
+				ft :: f.resolve_field_type(fld.tid, scope_id, ptr, follow_alias, sub)
 				if ft != fld.tid {
 					changed = true
 				}
@@ -759,7 +759,7 @@ fn (f &Facts) resolve_nested_uncached(t types.TypeId, key string, scope_id strin
 			params := []types.ParamRec{cap: rec.data.fnt.params.len, @allocator: f.types_reg.allocator}
 			changed := false
 			for _, p in rec.data.fnt.params {
-				pt := f.resolve_type_at(p.tid, scope_id, ptr, follow_alias, true, sub)
+				pt :: f.resolve_type_at(p.tid, scope_id, ptr, follow_alias, true, sub)
 				if pt != p.tid {
 					changed = true
 				}
@@ -830,7 +830,7 @@ pub fn (f &Facts) scope_id_of(tid types.TypeId, from_scope string) string {
 	}
 	if ts.is_ref(tid) {
 		base := ts.with_refs(tid, 0)
-		brec := ts.get(base)
+		brec :: ts.get(base)
 		if brec.kind == .primitive || brec.kind == .void_type {
 			return f.intern('${w.c_global_ident}.${ts.ident(tid)}'@(f.allocator)) // `global.&<prim>`
 		}
@@ -840,7 +840,7 @@ pub fn (f &Facts) scope_id_of(tid types.TypeId, from_scope string) string {
 	if rec.kind == .tref || rec.kind == .deferred {
 		return f.intern('${rec.data.type_name.scope_id}.${rec.data.type_name.ident}'@(f.allocator))
 	}
-	builtin_ident := if rec.kind == .array {
+	builtin_ident :: if rec.kind == .array {
 		w.c_builtin_array_ident
 	} else if rec.kind == .map_type {
 		w.c_builtin_map_ident
@@ -885,7 +885,7 @@ pub fn (f &Facts) scope_id_of(tid types.TypeId, from_scope string) string {
 
 fn (f &Facts) type_has_field(tid types.TypeId, member string) bool {
 	ts := f.types_reg
-	rec := ts.get(tid)
+	rec :: ts.get(tid)
 	if rec.kind == .struct_type || rec.kind == .union_type {
 		for _, fld in rec.data.st.fields {
 			if fld.ident == member {
@@ -948,7 +948,7 @@ fn (f &Facts) try_resolve_member_at(tid types.TypeId, member string, scope_id st
 	}
 	m := f.find_in_scope(member, type_scope_id)
 	if m.found() {
-		obj := f.object_at(m.si, m.oi)
+		obj :: f.object_at(m.si, m.oi)
 		if obj.kind == .fn_obj {
 			return MemberInfo{
 				kind:            .method
@@ -984,7 +984,7 @@ pub fn (f &Facts) scope_id_of_outside_method(call_scope string, type_ident strin
 
 // intern_method_scope_id returns the interned `<candidate>.<method>` and frees the context built `candidate`.
 fn (f &Facts) intern_method_scope_id(candidate string, method string) string {
-	sid := f.intern('${candidate}.${method}'@(f.allocator))
+	sid :: f.intern('${candidate}.${method}'@(f.allocator))
 	context.@allocator.free(candidate.str)
 	return sid
 }
@@ -1039,7 +1039,7 @@ pub fn (f &Facts) find_var(ident string, scope_id string) types.TypeId {
 	if !r.found() {
 		return -1
 	}
-	obj := f.object_at(r.si, r.oi)
+	obj :: f.object_at(r.si, r.oi)
 	if obj.kind != .var_obj {
 		return -1
 	}
@@ -1052,12 +1052,12 @@ pub fn (f &Facts) find_var(ident string, scope_id string) types.TypeId {
 // object_tid returns the type of the object `r` locates as `find_object` returns it: a variable
 // whose type is a `TRef` has the type it references (`config.refs` keeps the `TRef`).
 pub fn (f &Facts) object_tid(r ObjRef, config FindConfig) types.TypeId {
-	obj := f.object_at(r.si, r.oi)
+	obj :: f.object_at(r.si, r.oi)
 	if config.refs || obj.kind != .var_obj || obj.tid <= 0 {
 		return obj.tid
 	}
 	ts := f.types_reg
-	rec := ts.get(obj.tid)
+	rec :: ts.get(obj.tid)
 	if rec.kind != .tref {
 		return obj.tid
 	}
@@ -1066,7 +1066,7 @@ pub fn (f &Facts) object_tid(r ObjRef, config FindConfig) types.TypeId {
 	if !tr.found() {
 		panic('(${@code.file}:${@code.line}) unknown find_object TRef: "${rec.data.type_name.ident}" not found from scope "${rec.data.type_name.scope_id}"')
 	}
-	t := f.object_at(tr.si, tr.oi)
+	t :: f.object_at(tr.si, tr.oi)
 	if t.kind != .var_obj {
 		return ts.with_refs(t.tid, ts.refs(t.tid) + tref_refs)
 	}
@@ -1083,7 +1083,7 @@ pub fn (f &Facts) find_fn_tid(ident string, scope_id string, config FindConfig) 
 	if !r.found() {
 		return -1
 	}
-	obj := f.object_at(r.si, r.oi)
+	obj :: f.object_at(r.si, r.oi)
 	if obj.kind != .fn_obj {
 		return -1
 	}

@@ -14,7 +14,7 @@ c_prepared_lh3 :: [8]int{2, 0x01, 0x01, 0x03, 0x06, 0x0D, 0x1F, 0x4E}
 
 fn prepared(lens &u8, np int, lh3 bool) {
 	j := if lh3 { c_prepared_lh3[0] } else { c_prepared_lh1[0] }
-	steps := if lh3 { 7 } else { 5 }
+	steps :: if lh3 { 7 } else { 5 }
 	at := 1
 	for i in 0..np {
 		for at <= steps {

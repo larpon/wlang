@@ -15,7 +15,7 @@ fn test_pushed_array_equality() {
 	b << 4
 	assert a != b
 
-	lit := [1, 2, 3]
+	lit :: [1, 2, 3]
 	assert a == lit
 
 	big1 := []int{cap: 1}

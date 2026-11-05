@@ -16,7 +16,7 @@ fn main() {
 		return
 	}
 	// Parse first argument and cast it to int
-	stop := args[1].int()
+	stop :: args[1].int()
 	// Can only calculate correctly until rank 92
 	if stop > 92 {
 		println('rank must be 92 or less')

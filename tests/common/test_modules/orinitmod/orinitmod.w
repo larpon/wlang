@@ -18,6 +18,6 @@ fn find_opt(name string) ?int {
 
 pub missing_opt := find_opt('y') or { 5 }
 pub missing_local := find_opt('y') or {
-	n := 2
+	n :: 2
 	n * 3
 }

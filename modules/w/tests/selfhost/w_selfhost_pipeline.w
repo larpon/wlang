@@ -33,7 +33,7 @@ fn run_src(src string, al mem.Allocator) string {
 	assert pr.errors.len == 0
 	ct.finalize(code_ast)
 	assert code_ast.errors.len == 0
-	memory := vm.new_memory(ts, al)
+	memory :: vm.new_memory(ts, al)
 	cp := vm.make_compiler(vm.CompilerConfig{
 		facts:     fs
 		memory:    memory

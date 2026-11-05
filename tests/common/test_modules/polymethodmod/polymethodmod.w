@@ -1,5 +1,5 @@
 pub fn (r &$T) twice() u32 {
-	v := r.next()
+	v :: r.next()
 	return v * 2
 }
 

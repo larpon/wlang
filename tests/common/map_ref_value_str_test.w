@@ -32,7 +32,7 @@ fn test_map_ref_primitive_value_str_like_array_elem() {
 	a := []&int{}
 	a << &i
 	astr := '${a}'@temp
-	addr := astr.substr(1, int(astr.len) - 1, context.temp_allocator)
+	addr :: astr.substr(1, int(astr.len) - 1, context.temp_allocator)
 	assert '${m}'@temp == "#{'i': ${addr}}"@temp
 	m.free()
 	a.free()

@@ -38,9 +38,9 @@ fn test_x11_window() {
 		assert false, 'XWayland did not start (no wayland session?)'
 		return
 	}
-	w_bin := build.w(name: 'w_for_x11_test', allocator: a) or { panic(err.msg()) }
+	w_bin :: build.w(name: 'w_for_x11_test', allocator: a) or { panic(err.msg()) }
 	root := os.real_path(os.dir(@w.modules, a), a)
-	example := os.join_path(root, 'examples', 'gfx', 'x11_window.w', a)
+	example :: os.join_path(root, 'examples', 'gfx', 'x11_window.w', a)
 	os.setenv('DISPLAY', disp, true)
 	cmd := '"${w_bin}" -d gfx_window=x11 -d auto_quit=2 run "${example}"'@(a)
 	res := os.execute(cmd, a)
@@ -54,7 +54,7 @@ fn test_x11_window() {
 
 	// placement: XWayland runs without a window manager, so the server honors the
 	// requested position exactly and both it and the move must read back
-	place := os.join_path(root, 'modules', 'gfx', 'tests', 'testdata', 'window_place.w', a)
+	place :: os.join_path(root, 'modules', 'gfx', 'tests', 'testdata', 'window_place.w', a)
 	pres := os.execute('"${w_bin}" -d gfx_window=x11 run "${place}"'@(a), a)
 	if pres.output.contains('no X server') {
 		assert false, pres.output.trim_space(a)

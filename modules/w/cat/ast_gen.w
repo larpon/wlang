@@ -131,9 +131,9 @@ fn escape_raw(value string, allocator mem.Allocator) string {
 		return value
 	}
 	buf := []u8{cap: int(value.len) + 8, @allocator: allocator}
-	hex := '0123456789abcdef'
+	hex :: '0123456789abcdef'
 	for i := u32(0); i < value.len; i++ {
-		char_code := value[i]
+		char_code :: value[i]
 		match char_code {
 			`\\` {
 				buf << `\\`
@@ -209,7 +209,7 @@ fn (c &Cat) note_addr_taken(id ast.ExprId) {
 	a := c.fn_ctx.unit.code_ast
 	cur_id := id
 	for {
-		expr := a.expr(cur_id)
+		expr :: a.expr(cur_id)
 		if expr.kind == .member {
 			cur_id = expr.data.ident.left
 		} else if expr.kind == .index {
@@ -265,10 +265,10 @@ fn (c &Cat) make_decl(name string, value ast.ExprId, tid types.TypeId, scope_id 
 	interned_name := c.facts.intern_copy(name)
 	if !c.facts.insert_owned(scope_id, facts.ObjectRec{kind: .var_obj, ident: interned_name, tid: tid}) {
 		// a variable the check already declared, like a `for .. in` value, is declared again with its type
-		ref := c.facts.find_in_scope(interned_name, scope_id)
-		existing := c.facts.object_at(ref.si, ref.oi)
+		ref :: c.facts.find_in_scope(interned_name, scope_id)
+		existing :: c.facts.object_at(ref.si, ref.oi)
 		if existing.kind != .var_obj || !c.is_same_type(existing.tid, tid) {
-			type_name := c.type_source_name(tid)
+			type_name :: c.type_source_name(tid)
 			panic('(${@code.file}:${@code.line}) `${name}` of type `${type_name}` is already declared in `${scope_id}`')
 		}
 	}

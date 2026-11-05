@@ -17,7 +17,7 @@ fn test_in_array_of_structs_dynamic() {
 	a << Node{v: 2}
 	assert Node{v: 1} in a
 	assert Node{v: 3} !in a
-	n := Node{v: 2}
+	n :: Node{v: 2}
 	assert n in a
 
 	b := []Pt{}

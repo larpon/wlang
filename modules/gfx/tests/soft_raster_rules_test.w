@@ -36,7 +36,7 @@ fn make_quad_pipeline(gfx_context &gfx.Context, z f32, color gfx.Color) !QuadPip
 		vertices.free()
 		indices.free()
 	}
-	shader := gfx_context.make_shader()!
+	shader :: gfx_context.make_shader()!
 	return QuadPipeline{
 		vertex_buffer: gfx_context.make_buffer(size: vertices.len * 4, data: vertices.data)!
 		index_buffer:  gfx_context.make_buffer(usage: .index, size: indices.len * 2, data: indices.data)!
@@ -116,7 +116,7 @@ fn test_shared_edge_is_drawn_once() {
 fn test_frag_coord_is_the_pixel_index() {
 	gfx_context := gfx.new() or { panic(err.msg()) }
 	target := gfx_context.make_image(width: c_target_size, height: c_target_size) or { panic(err.msg()) }
-	quad := make_quad_pipeline(gfx_context, 0.0, gfx.rgb(0, 0, 0)) or { panic(err.msg()) }
+	quad :: make_quad_pipeline(gfx_context, 0.0, gfx.rgb(0, 0, 0)) or { panic(err.msg()) }
 	gfx_context.destroy_pipeline(quad.pipeline)
 	shader := gfx_context.make_shader(source: 'fragment { out_color = vec4(frag_coord.x / 8.0, 0.0, 0.0, 1.0); }') or {
 		panic(err.msg())

@@ -57,7 +57,7 @@ fn test_tagged_union() {
 	assert e.data.en.val == 2
 	assert e.describe() == 'Color.red=2'
 
-	vals := [nothing, n, s, e]
+	vals :: [nothing, n, s, e]
 	joined := []string{}
 	for v in vals {
 		joined << v.describe()

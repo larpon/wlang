@@ -17,15 +17,15 @@ fn (c &Cat) rewrite_defers(body ast.StmtId) {
 	if !c.has_defer_stmt(a, body) {
 		return
 	}
-	saved_scopes := c.defer_scopes
-	saved_fn := c.fn_defers
+	saved_scopes :: c.defer_scopes
+	saved_fn :: c.fn_defers
 	c.defer_scopes = []DeferScope{cap: 8, @allocator: c.allocator}
 	c.fn_defers = []ast.StmtId{@allocator: c.allocator}
-	saved_decls := c.defer_fn_decls
+	saved_decls :: c.defer_fn_decls
 	c.defer_fn_decls = []ast.StmtId{@allocator: c.allocator}
 	c.defer_block(body, true, false)
 	if c.defer_fn_decls.len > 0 {
-		old_body := a.stmt(body).data.block.body
+		old_body :: a.stmt(body).data.block.body
 		new_body := []ast.StmtId{cap: int(old_body.len + c.defer_fn_decls.len), @allocator: a.allocator}
 		for _, sid in c.defer_fn_decls {
 			new_body << sid
@@ -70,7 +70,7 @@ fn (c &Cat) has_defer_stmt(a &ast.Ast, sid ast.StmtId) bool {
 			}
 			expr := a.expr(expr_id)
 			if expr.kind == .if_expr {
-				if_data := expr.data.if
+				if_data :: expr.data.if
 				if c.has_defer_stmt(a, if_data.body) || c.has_defer_stmt(a, if_data.else_id) {
 					return true
 				}
@@ -102,7 +102,7 @@ fn (c &Cat) defer_value_block(sid ast.StmtId) {
 
 fn (c &Cat) defer_block_label(sid ast.StmtId, is_fn_body bool, is_loop_body bool, label string, is_value_block bool) {
 	a := c.fn_ctx.unit.code_ast
-	st := a.stmt(sid)
+	st :: a.stmt(sid)
 	if st.kind != .block {
 		return
 	}
@@ -150,7 +150,7 @@ fn (c &Cat) defer_block_label(sid ast.StmtId, is_fn_body bool, is_loop_body bool
 					c.loop_vars[child.data.for.ident] = c.type_of(child.data.for.cond)
 				}
 				if child.data.for.init != ast.c_nothing && a.stmt_kind(child.data.for.init) == .decl {
-					init_decl := a.stmt(child.data.for.init).data.decl
+					init_decl :: a.stmt(child.data.for.init).data.decl
 					c.loop_vars[init_decl.ident] = init_decl.type_hint_tid
 				}
 				c.defer_block_label(child.data.for.stmt_body, false, true, child.data.for.label, false)
@@ -202,7 +202,7 @@ fn (c &Cat) defer_in_expr_blocks(sid ast.StmtId) {
 	}
 	expr := a.expr(expr_id)
 	if expr.kind == .if_expr {
-		if_data := expr.data.if
+		if_data :: expr.data.if
 		c.defer_block_label(if_data.body, false, false, '', if_data.is_expr)
 		for _, branch in if_data.elseif {
 			c.defer_block_label(branch.body, false, false, '', if_data.is_expr)
@@ -223,8 +223,8 @@ fn (c &Cat) keep_block_value(out []ast.StmtId, scope_id string) ast.StmtId {
 		return ast.c_nothing
 	}
 	a := c.fn_ctx.unit.code_ast
-	last_index := int(out.len) - 1
-	last := a.stmt(out[last_index])
+	last_index :: int(out.len) - 1
+	last :: a.stmt(out[last_index])
 	if last.kind != .expr_stmt {
 		return ast.c_nothing
 	}
@@ -285,7 +285,7 @@ fn (c &Cat) defer_return(sid ast.StmtId, st ast.Stmt, out []ast.StmtId) {
 		block_body << c.make_decl(w.c_defer_returned_err_ident, value_id, ierror_type, scope, pos)
 		c.declare_zero_returned(block_body, scope, pos)
 		c.emit_all_defers(block_body)
-		returned_err := c.make_ident(w.c_defer_returned_err_ident, scope, ierror_type, pos)
+		returned_err :: c.make_ident(w.c_defer_returned_err_ident, scope, ierror_type, pos)
 		a.stmt_ref(sid).data.es.expr = returned_err
 		block_body << sid
 		out << c.make_block(block_body, scope, true, pos)
@@ -326,7 +326,7 @@ fn (c &Cat) defer_return(sid ast.StmtId, st ast.Stmt, out []ast.StmtId) {
 	}
 	emit_reversed(c.fn_defers, body)
 	if keep_value {
-		returned := c.make_ident(w.c_defer_returned_ident, scope, return_type, pos)
+		returned :: c.make_ident(w.c_defer_returned_ident, scope, return_type, pos)
 		a.stmt_ref(sid).data.es.expr = returned
 	}
 	body << sid
@@ -334,7 +334,7 @@ fn (c &Cat) defer_return(sid ast.StmtId, st ast.Stmt, out []ast.StmtId) {
 }
 
 fn (c &Cat) make_return_scope() string {
-	scope := c.facts.intern('${c.cur_scope()}.#return${c.tmp_count}'@(c.facts.allocator))
+	scope :: c.facts.intern('${c.cur_scope()}.#return${c.tmp_count}'@(c.facts.allocator))
 	c.tmp_count++
 	return scope
 }
@@ -369,7 +369,7 @@ fn (c &Cat) defer_return_call(sid ast.StmtId, call_id ast.ExprId, call_type type
 	pos := a.stmt(sid).pos
 	scope := c.make_return_scope()
 	inner := c.type_of_option_value(call_type)
-	has_value := inner > 0 && !c.is_void(inner)
+	has_value :: inner > 0 && !c.is_void(inner)
 	// `or { }` runs the defer bodies and returns the failure
 	or_scope := c.make_or_scope(scope)
 	or_body := []ast.StmtId{cap: 8, @allocator: a.allocator}
@@ -385,7 +385,7 @@ fn (c &Cat) defer_return_call(sid ast.StmtId, call_id ast.ExprId, call_type type
 		pos:  pos
 		data: ast.StmtData{es: ast.ExprStmtData{expr: fail}}
 	})
-	or_block := c.make_block(or_body, or_scope, true, pos)
+	or_block :: c.make_block(or_body, or_scope, true, pos)
 	a.expr_ref(call_id).data.call.or_block = or_block
 	c.set_type(call_id, inner)
 	body := []ast.StmtId{cap: 8, @allocator: a.allocator}
@@ -395,7 +395,7 @@ fn (c &Cat) defer_return_call(sid ast.StmtId, call_id ast.ExprId, call_type type
 		body << c.make_expr_stmt(call_id, pos)
 	}
 	c.emit_all_defers(body)
-	value := if has_value { c.make_ident(w.c_defer_returned_ident, scope, inner, pos) } else { ast.c_nothing }
+	value :: if has_value { c.make_ident(w.c_defer_returned_ident, scope, inner, pos) } else { ast.c_nothing }
 	body << c.make_stmt(ast.Stmt{
 		kind: .return_stmt
 		pos:  pos
@@ -432,8 +432,8 @@ fn (c &Cat) defer_fn_capture(body ast.StmtId, pos w.Pos) ast.StmtId {
 			}
 		}
 	}
-	inner_scope_index := int(c.defer_scopes.len) - 1
-	capture_id := c.tmp_count
+	inner_scope_index :: int(c.defer_scopes.len) - 1
+	capture_id :: c.tmp_count
 	c.tmp_count++
 	counter := c.facts.intern('__wd${capture_id}_n'@(c.facts.allocator))
 	c.defer_fn_decls << c.make_decl(counter, c.make_int(0, .int, pos), int_type, fn_scope, pos)
@@ -465,7 +465,7 @@ fn (c &Cat) defer_fn_capture(body ast.StmtId, pos w.Pos) ast.StmtId {
 			c.defer_fn_decls << c.make_decl(index_ident, index_init, int_arr_type, fn_scope, pos)
 			store_len := c.make_member(c.make_ident(store_ident, fn_scope, arr_type, pos), 'len', fn_scope, int_type, pos)
 			index_push := c.make_expr(ast.Expr{kind: .call, pos: pos}, 0)
-			index_ref := c.addr_of_tmp(store_len, int_type, 'wd_i_', pos)
+			index_ref :: c.addr_of_tmp(store_len, int_type, 'wd_i_', pos)
 			for _, pre_sid in c.fn_ctx.pre_stmts {
 				saves << pre_sid
 			}
@@ -476,7 +476,7 @@ fn (c &Cat) defer_fn_capture(body ast.StmtId, pos w.Pos) ast.StmtId {
 		// push value at end of variable's block
 		value_saves := []ast.StmtId{cap: 4, @allocator: a.allocator}
 		push := c.make_expr(ast.Expr{kind: .call, pos: pos}, 0)
-		value_ref := c.addr_of_tmp(c.make_ident(var_ident, c.cur_scope(), var_types[i], pos), var_types[i], 'wd_v_', pos)
+		value_ref :: c.addr_of_tmp(c.make_ident(var_ident, c.cur_scope(), var_types[i], pos), var_types[i], 'wd_v_', pos)
 		for _, pre_sid in c.fn_ctx.pre_stmts {
 			value_saves << pre_sid
 		}
@@ -514,15 +514,15 @@ fn (c &Cat) defer_fn_capture(body ast.StmtId, pos w.Pos) ast.StmtId {
 	body_ids := []ast.ExprId{@allocator: c.allocator}
 	a.collect_idents_in_stmt(body, body_ids)
 	for _, id in body_ids {
-		ident := a.expr(id).data.ident.value
+		ident :: a.expr(id).data.ident.value
 		if ident in copies {
 			a.expr_ref(id).data.ident.value = copies[ident]
 		}
 	}
 	loop_body << body
-	init := c.make_decl(loop_index, c.make_infix(.dash, '-', c.make_ident(counter, fn_scope, int_type, pos), c.make_int(1, .int, pos), int_type, pos), int_type, fn_scope, pos)
-	cond := c.make_infix(.ge, '>=', c.make_ident(loop_index, fn_scope, int_type, pos), c.make_int(0, .int, pos), bool_type, pos)
-	incr := c.make_expr(ast.Expr{
+	init :: c.make_decl(loop_index, c.make_infix(.dash, '-', c.make_ident(counter, fn_scope, int_type, pos), c.make_int(1, .int, pos), int_type, pos), int_type, fn_scope, pos)
+	cond :: c.make_infix(.ge, '>=', c.make_ident(loop_index, fn_scope, int_type, pos), c.make_int(0, .int, pos), bool_type, pos)
+	incr :: c.make_expr(ast.Expr{
 		kind: .assign
 		pos:  pos
 		data: ast.ExprData{
@@ -572,12 +572,12 @@ fn (c &Cat) collect_body_idents(a &ast.Ast, sid ast.StmtId, out #[string]bool) {
 
 fn (c &Cat) defer_propagate(sid ast.StmtId) {
 	a := c.fn_ctx.unit.code_ast
-	st := a.stmt(sid)
+	st :: a.stmt(sid)
 	call_id := if st.kind == .decl { st.data.decl.value } else { st.data.es.expr }
 	if call_id == ast.c_nothing || a.expr_kind(call_id) != .call {
 		return
 	}
-	call := a.expr(call_id)
+	call :: a.expr(call_id)
 	if !call.data.call.propagate || !c.is_option_or_result(c.fn_ctx.return_tid) {
 		return
 	}
@@ -598,7 +598,7 @@ fn (c &Cat) defer_propagate(sid ast.StmtId) {
 		pos:  pos
 		data: ast.StmtData{es: ast.ExprStmtData{expr: fail}}
 	})
-	or_block := c.make_block(body, or_scope, true, pos)
+	or_block :: c.make_block(body, or_scope, true, pos)
 	call_ref := a.expr_ref(call_id)
 	call_ref.data.call.propagate = false
 	call_ref.data.call.or_block = or_block

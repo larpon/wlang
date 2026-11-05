@@ -81,7 +81,7 @@ pub fn (m &Migrator) migrate(migs []Migration, a mem.Allocator) !int {
 	for i < migs.len {
 		mg :: migs[i]
 		i = i + 1
-		done := m.applied(mg.name, alloc) or {
+		done :: m.applied(mg.name, alloc) or {
 			m.rollback_tx()
 			return err
 		}

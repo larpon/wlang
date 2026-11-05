@@ -8,11 +8,11 @@ fn takes(v u8) u8 {
 }
 
 fn test_decl_literals_keep_cast() {
-	m := #{'a': u8(200), 'b': 80}
+	m :: #{'a': u8(200), 'b': 80}
 	assert m['a'] or { 0 } == 200
 	assert m['b'] or { 0 } == 80
 
-	s := St{a: u8(200)}
+	s :: St{a: u8(200)}
 	assert s.a == 200
 	assert takes(u8(200)) == 200
 

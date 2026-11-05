@@ -9,7 +9,7 @@ fn opt_millis(n int) ?time.Duration {
 }
 
 fn test_return_module_alias_type() {
-	ch := chan int{cap: 1}
+	ch :: chan int{cap: 1}
 	ch <- 2
 	n := <-ch
 	assert i64(millis(n)) == 2000000

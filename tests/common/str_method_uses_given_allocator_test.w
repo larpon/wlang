@@ -13,8 +13,8 @@ fn test_str_method_uses_given_allocator() {
 	al := arena.allocator()
 
 	c := Cfg{name: 'x', port: 1}
-	before := arena.offset
-	s := c.str(al)
+	before :: arena.offset
+	s :: c.str(al)
 	assert arena.offset > before
 	assert s == "Cfg {\n  name: 'x'\n  port: 1\n}"
 
@@ -22,8 +22,8 @@ fn test_str_method_uses_given_allocator() {
 	defer {
 		nums.free()
 	}
-	before_array := arena.offset
-	a := nums.str(al)
+	before_array :: arena.offset
+	a :: nums.str(al)
 	assert arena.offset > before_array
 	assert a == '[1, 2]'
 
@@ -32,8 +32,8 @@ fn test_str_method_uses_given_allocator() {
 		m.free()
 	}
 	m['a'] = 1
-	before_map := arena.offset
-	ms := m.str(al)
+	before_map :: arena.offset
+	ms :: m.str(al)
 	assert arena.offset > before_map
 	assert ms == "#{'a': 1}"
 	println('ok')

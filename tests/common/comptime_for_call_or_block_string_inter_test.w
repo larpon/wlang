@@ -17,7 +17,7 @@ fn slen(s string) int {
 fn test_comptime_for_call_or_block_string_inter() {
 	count := 0
 	$for f in $typeof(Tune).fields {
-		v := parse('nan') or {
+		v :: parse('nan') or {
 			assert slen('bad ${f.name}') > 4
 			f32(0.0)
 		}

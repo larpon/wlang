@@ -77,7 +77,7 @@ fn run_cmds(v &$T) int {
 	$for m in $typeof(T).methods {
 		$if 'cmd' in m.attributes {
 			sum += v.$(m.name)()
-			g := T.$(m.name)
+			g :: T.$(m.name)
 			sum += g(v)
 		}
 	}

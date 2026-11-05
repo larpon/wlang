@@ -22,7 +22,7 @@ fn find_user(present bool) ?User {
 }
 
 fn wrap() !int {
-	n := parse_count(true)!
+	n :: parse_count(true)!
 	return n + 1
 }
 
@@ -30,13 +30,13 @@ fn main() {
 	// both errors and optionals must be handled and unwrapped
 
 	// Errors (!) are handled in `or` blocks
-	n := wrap() or {
+	n :: wrap() or {
 		eprintln(err.msg())
 		err.code
 	}
 	assert n == 43
 
-	bad := parse_count(false) or {
+	bad :: parse_count(false) or {
 		assert err.msg() == 'bad count'
 		err.code
 	}

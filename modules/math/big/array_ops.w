@@ -11,16 +11,16 @@ $import math.bits
 // digit arrays. Returns -1 if a < b, 0 if a == b and +1 if a > b. Here
 // a is operand_a and b is operand_b (for brevity).
 fn compare_digit_array(operand_a []u64, operand_b []u64) int {
-	a_len := operand_a.len
-	b_len := operand_b.len
+	a_len :: operand_a.len
+	b_len :: operand_b.len
 	if a_len != b_len {
 		return if a_len < b_len { -1 } else { 1 }
 	}
 	// They have the same number of digits now
 	// Go from the most significant digit to the least significant one
 	for index := a_len - 1; index >= 0; index-- {
-		a_digit := operand_a[index]
-		b_digit := operand_b[index]
+		a_digit :: operand_a[index]
+		b_digit :: operand_b[index]
 		if a_digit != b_digit {
 			return if a_digit < b_digit { -1 } else { 1 }
 		}
@@ -49,8 +49,8 @@ fn add_digit_array(operand_a []u64, operand_b []u64, sum []u64) {
 	}
 
 	// NOTE: W has no multiple values, V's `mut a, mut b := if ... { operand_a, operand_b } else { ... }`
-	a := if operand_a.len >= operand_b.len { operand_a } else { operand_b }
-	b := if operand_a.len >= operand_b.len { operand_b } else { operand_a }
+	a :: if operand_a.len >= operand_b.len { operand_a } else { operand_b }
+	b :: if operand_a.len >= operand_b.len { operand_b } else { operand_a }
 	carry := u64(0)
 	for index in 0..b.len {
 		partial := carry + a[index] + b[index]
@@ -59,7 +59,7 @@ fn add_digit_array(operand_a []u64, operand_b []u64, sum []u64) {
 	}
 
 	for index in b.len..a.len {
-		partial := carry + a[index]
+		partial :: carry + a[index]
 		sum[index] = partial & max_digit
 		carry = partial >> digit_bits
 	}
@@ -87,14 +87,14 @@ fn subtract_digit_array(operand_a []u64, operand_b []u64, storage []u64) {
 
 	borrow := u64(0)
 	for index in 0..operand_b.len {
-		a := operand_a[index]
-		b := operand_b[index] + borrow
+		a :: operand_a[index]
+		b :: operand_b[index] + borrow
 		diff := a - b
 		borrow = (diff >> digit_bits) & 1
 		storage[index] = diff + (borrow << digit_bits)
 	}
 	for index in operand_b.len..operand_a.len {
-		diff := operand_a[index] - borrow
+		diff :: operand_a[index] - borrow
 		borrow = (diff >> digit_bits) & 1
 		storage[index] = diff + (borrow << digit_bits)
 	}
@@ -108,7 +108,7 @@ toom3_multiplication_limit :: 360
 
 @[inline]
 fn multiply_digit_array(operand_a []u64, operand_b []u64, storage []u64) {
-	max_len := if operand_a.len >= operand_b.len {
+	max_len :: if operand_a.len >= operand_b.len {
 		operand_a.len
 	} else {
 		operand_b.len
@@ -130,7 +130,7 @@ fn simple_multiply_digit_array(operand_a []u64, operand_b []u64, storage []u64) 
 		hi := u64(0)
 		lo := u64(0)
 		for a_index in 0..operand_a.len {
-			hl := bits.mul_add_64(operand_a[a_index], operand_b[b_index], storage[a_index + b_index] + hi)
+			hl :: bits.mul_add_64(operand_a[a_index], operand_b[b_index], storage[a_index + b_index] + hi)
 			hi = hl.hi
 			lo = hl.lo
 			storage[a_index + b_index] = lo & max_digit
@@ -160,7 +160,7 @@ fn multiply_array_by_digit(operand_a []u64, value u64, storage []u64) {
 	hi := u64(0)
 	lo := u64(0)
 	for index in 0..operand_a.len {
-		hl := bits.mul_add_64(operand_a[index], value, hi)
+		hl :: bits.mul_add_64(operand_a[index], value, hi)
 		hi = hl.hi
 		lo = hl.lo
 		storage[index] = lo & max_digit
@@ -178,7 +178,7 @@ fn multiply_array_by_digit(operand_a []u64, value u64, storage []u64) {
 // because it assumes that quotient and remainder are empty zero length arrays. They can be
 // made to have appropriate capacity though
 fn divide_digit_array(operand_a []u64, operand_b []u64, quotient []u64, remainder []u64) {
-	cmp_result := compare_digit_array(operand_a, operand_b)
+	cmp_result :: compare_digit_array(operand_a, operand_b)
 	// a == b => q, r = 1, 0
 	if cmp_result == 0 {
 		quotient[0] = 1
@@ -206,8 +206,8 @@ fn divide_digit_array(operand_a []u64, operand_b []u64, quotient []u64, remainde
 fn divide_array_by_digit(operand_a []u64, divisor u64, quotient []u64, remainder []u64) {
 	if operand_a.len == 1 {
 		// 1 digit for both dividend and divisor
-		dividend := operand_a[0]
-		q := dividend / divisor
+		dividend :: operand_a[0]
+		q :: dividend / divisor
 		quotient[0] = q
 
 		rem := dividend % divisor
@@ -225,7 +225,7 @@ fn divide_array_by_digit(operand_a []u64, divisor u64, quotient []u64, remainder
 	for index := operand_a.len - 1; index >= 0; index-- {
 		hi := rem >> (64 - digit_bits)
 		lo := rem << digit_bits | operand_a[index]
-		qr := bits.div_64(hi, lo, divisor)
+		qr :: bits.div_64(hi, lo, divisor)
 		quo = qr.quo
 		rem = qr.rem
 		quotient[index] = quo & max_digit
@@ -249,7 +249,7 @@ fn shift_digits_left(original []u64, amount u32, storage []u64) {
 	leftover := u64(0)
 	offset := digit_bits - amount
 	for index in 0..original.len {
-		value := (leftover | (original[index] << amount)) & max_digit
+		value :: (leftover | (original[index] << amount)) & max_digit
 		// NOTE: W does not cast `-1` to `u64`, `~u64(0)` is V's `u64(-1)`
 		leftover = (original[index] & (~u64(0) << offset)) >> offset
 		storage[index] = value
@@ -267,7 +267,7 @@ fn shift_digits_right(original []u64, amount u32, storage []u64) {
 	mask := (u64(1) << amount) - 1
 	offset := digit_bits - amount
 	for index := original.len - 1; index >= 0; index-- {
-		value := (moveover << offset) | (original[index] >> amount)
+		value :: (moveover << offset) | (original[index] >> amount)
 		moveover = original[index] & mask
 		storage[index] = value
 	}
@@ -276,9 +276,9 @@ fn shift_digits_right(original []u64, amount u32, storage []u64) {
 
 fn bitwise_or_digit_array(operand_a []u64, operand_b []u64, storage []u64) {
 	// NOTE: W has no multiple values, V's `lower, upper, bigger := if ... { ... } else { ... }`
-	lower := if operand_a.len < operand_b.len { operand_a.len } else { operand_b.len }
-	upper := if operand_a.len < operand_b.len { operand_b.len } else { operand_a.len }
-	bigger := if operand_a.len < operand_b.len { operand_b } else { operand_a }
+	lower :: if operand_a.len < operand_b.len { operand_a.len } else { operand_b.len }
+	upper :: if operand_a.len < operand_b.len { operand_b.len } else { operand_a.len }
+	bigger :: if operand_a.len < operand_b.len { operand_b } else { operand_a }
 	for index in 0..lower {
 		storage[index] = operand_a[index] | operand_b[index]
 	}
@@ -289,7 +289,7 @@ fn bitwise_or_digit_array(operand_a []u64, operand_b []u64, storage []u64) {
 }
 
 fn bitwise_and_digit_array(operand_a []u64, operand_b []u64, storage []u64) {
-	lower := imin(operand_a.len, operand_b.len)
+	lower :: imin(operand_a.len, operand_b.len)
 	for index in 0..lower {
 		storage[index] = operand_a[index] & operand_b[index]
 	}
@@ -298,9 +298,9 @@ fn bitwise_and_digit_array(operand_a []u64, operand_b []u64, storage []u64) {
 
 fn bitwise_xor_digit_array(operand_a []u64, operand_b []u64, storage []u64) {
 	// NOTE: W has no multiple values, V's `lower, upper, bigger := if ... { ... } else { ... }`
-	lower := if operand_a.len < operand_b.len { operand_a.len } else { operand_b.len }
-	upper := if operand_a.len < operand_b.len { operand_b.len } else { operand_a.len }
-	bigger := if operand_a.len < operand_b.len { operand_b } else { operand_a }
+	lower :: if operand_a.len < operand_b.len { operand_a.len } else { operand_b.len }
+	upper :: if operand_a.len < operand_b.len { operand_b.len } else { operand_a.len }
+	bigger :: if operand_a.len < operand_b.len { operand_b } else { operand_a }
 	for index in 0..lower {
 		storage[index] = operand_a[index] ^ operand_b[index]
 	}

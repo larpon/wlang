@@ -52,8 +52,8 @@ pub fn levenshtein_distance(a string, b string) int {
 	if a == b {
 		return 0
 	}
-	a_len := int(a.len)
-	b_len := int(b.len)
+	a_len :: int(a.len)
+	b_len :: int(b.len)
 	row := []int{len: a_len + 1}
 	defer {
 		row.free()
@@ -107,13 +107,13 @@ pub fn dice_coefficient(s1 string, s2 string) f32 {
 	first_bigrams := #[string]int{@allocator: alloc}
 	for i in 0..int(a.len) - 1 {
 		bigram := a.substr(i, i + 2, alloc)
-		q := if bigram in first_bigrams { first_bigrams[bigram] + 1 } else { 1 }
+		q :: if bigram in first_bigrams { first_bigrams[bigram] + 1 } else { 1 }
 		first_bigrams[bigram] = q
 	}
 	intersection_size := 0
 	for i in 0..int(b.len) - 1 {
-		bigram := b.substr(i, i + 2, alloc)
-		count := if bigram in first_bigrams { first_bigrams[bigram] } else { 0 }
+		bigram :: b.substr(i, i + 2, alloc)
+		count :: if bigram in first_bigrams { first_bigrams[bigram] } else { 0 }
 		if count > 0 {
 			first_bigrams[bigram] = count - 1
 			intersection_size++
@@ -128,7 +128,7 @@ pub fn hamming_distance(a string, b string) int {
 	if a.len == 0 && b.len == 0 {
 		return 0
 	}
-	match_len := min2(int(a.len), int(b.len))
+	match_len :: min2(int(a.len), int(b.len))
 	diff_count := abs2(int(a.len), int(b.len))
 	for i in 0..match_len {
 		if a[i] != b[i] {
@@ -178,8 +178,8 @@ pub fn jaro_similarity(a string, b string) f64 {
 
 	// Traverse through the first string
 	for i in 0..a_len {
-		start := max2(0, i - match_distance)
-		end := min2(b_len, i + match_distance + 1)
+		start :: max2(0, i - match_distance)
+		end :: min2(b_len, i + match_distance + 1)
 		for k in start..end {
 			// If there is a match
 			if b_matches[k] {
@@ -226,7 +226,7 @@ pub fn jaro_similarity(a string, b string) f64 {
 // or prefixes are common.
 pub fn jaro_winkler_similarity(a string, b string) f64 {
 	// Maximum of 4 characters are allowed in prefix
-	lmax := min2(4, min2(int(a.len), int(b.len)))
+	lmax :: min2(4, min2(int(a.len), int(b.len)))
 	l := 0
 	for i in 0..lmax {
 		if a[i] == b[i] {
@@ -235,7 +235,7 @@ pub fn jaro_winkler_similarity(a string, b string) f64 {
 	}
 	js := jaro_similarity(a, b)
 	// select a multiplier (Winkler suggested p=0.1) for the relative importance of the prefix for the word similarity
-	p := 0.1
-	ws := js + f64(l) * p * (1 - js)
+	p :: 0.1
+	ws :: js + f64(l) * p * (1 - js)
 	return ws
 }

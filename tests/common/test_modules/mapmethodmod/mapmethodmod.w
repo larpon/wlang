@@ -18,7 +18,7 @@ pub fn (mat #[string]&Table) set_n(id string, n int, a mem.Allocator) {
 }
 
 pub fn (mat #[string]&Table) n_of(id string) int {
-	t := mat[id] or { return -1 }
+	t :: mat[id] or { return -1 }
 	return t.n
 }
 

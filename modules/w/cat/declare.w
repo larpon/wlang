@@ -47,7 +47,7 @@ fn (t &TypeTable) set(id ast.ExprId, tid types.TypeId) {
 	if int(id) >= int(t.tids.len) {
 		// grows while checked so we grow by half at once
 		new_len := int(id) + 1 + int(t.tids.len) / 2
-		grown := []types.TypeId{len: new_len, @allocator: t.tids.allocator}
+		grown :: []types.TypeId{len: new_len, @allocator: t.tids.allocator}
 		mem.memcpy(grown.data, t.tids.data, isize(t.tids.len) * isize(t.tids.elem_size))
 		t.tids.free()
 		t.tids = grown
@@ -64,7 +64,7 @@ fn (c &Cat) unit_of_scope(scope_id string) &Unit {
 	for end < int(scope_id.len) && scope_id[end] != `.` && scope_id[end] != `:` {
 		end++
 	}
-	key_segment := w.str_view(scope_id, 7, end)
+	key_segment :: w.str_view(scope_id, 7, end)
 	if key_segment == w.c_main_fn_ident {
 		return c.program
 	}
@@ -84,7 +84,7 @@ fn (c &Cat) add_sym(unit &Unit, ident string, sym Sym) bool {
 			return false
 		}
 		if sym.unit != nil && int(sym.stmt) in sym.unit.comptime_if_stmts && int(prev.stmt) !in sym.unit.comptime_if_stmts {
-			usage := if prev.kind == .variable { 'Var' } else { 'Type' }
+			usage :: if prev.kind == .variable { 'Var' } else { 'Type' }
 			c.error_details('`\$if` branch "${ident}" redeclares an existing ${usage} in the surrounding scope "${unit.scope_id}" (declared in `${c.pos_str(prev.pos)}`)'@error, sym.pos, 'remove the outer "${ident}" declaration, or rename the one inside the `\$if` branch'@(c.allocator))
 		} else if prev.kind == .type_decl && sym.kind == .type_decl {
 			c.error('cannot redefine "${ident}" in scope "${unit.scope_id}" as ${c.type_decl_kind(sym)}; already registered as ${c.type_decl_kind(prev)}'@error, sym.pos)
@@ -124,8 +124,8 @@ fn (c &Cat) type_decl_kind(sym Sym) string {
 
 // pos_str formats `pos` as `file:line:col`.
 fn (c &Cat) pos_str(pos w.Pos) string {
-	input := c.facts.get_input(pos.input_id) or { w.Input{} }
-	file := if input.type == .file { os_file_name(input.source) } else { '<memory>' }
+	input :: c.facts.get_input(pos.input_id) or { w.Input{} }
+	file :: if input.type == .file { os_file_name(input.source) } else { '<memory>' }
 	return '${file}:${pos.line}:${pos.col}'@(c.allocator)
 }
 
@@ -152,7 +152,7 @@ fn (c &Cat) register_foreign_layout(unit &Unit, struct_data &ast.StructDeclData)
 	if !struct_data.attributes.has(w.c_attr_foreign) {
 		return
 	}
-	size_attr := struct_data.attributes.get(w.c_attr_size) or { return }
+	size_attr :: struct_data.attributes.get(w.c_attr_size) or { return }
 	size_bytes := c.attr_int(unit.code_ast, size_attr.value)
 	if size_bytes <= 0 {
 		return
@@ -221,7 +221,7 @@ fn (c &Cat) declare_delayed() {
 
 // declare_delayed_value declares delayed fn or global `index` of `delayed_decls`.
 fn (c &Cat) declare_delayed_value(index int) {
-	decl := c.delayed_decls[index]
+	decl :: c.delayed_decls[index]
 	c.delayed_decls.delete(index)
 	c.declaring_decls << decl
 	c.declare_value(decl.unit, decl.sid)
@@ -249,11 +249,11 @@ fn (c &Cat) declare_delayed_ident(unit &Unit, name string) bool {
 
 // is_delayed_ident returns `true` if delayed declaration `decl` declares `name` of `unit`.
 fn (c &Cat) is_delayed_ident(decl DelayedDecl, unit &Unit, name string) bool {
-	decl_data := decl.unit.code_ast.stmt(decl.sid).data.decl
+	decl_data :: decl.unit.code_ast.stmt(decl.sid).data.decl
 	if decl_data.ident != name {
 		return false
 	}
-	decl_unit := c.unit_for_decl(decl.unit, decl_data.scope_id)
+	decl_unit :: c.unit_for_decl(decl.unit, decl_data.scope_id)
 	return decl_unit == unit || decl_unit == c.builtin
 }
 
@@ -280,7 +280,7 @@ fn (c &Cat) declare_types(unit &Unit) {
 				struct_data := a.struct_decl_data(st)
 				decl_unit := c.unit_for_decl(unit, struct_data.scope_id)
 				tid := types.TypeId(0)
-				is_poly := struct_data.poly_params.len > 0
+				is_poly :: struct_data.poly_params.len > 0
 				if !is_poly {
 					tid = c.ts.add(types.TypeRec{
 						kind: if struct_data.is_union { .union_type } else { .struct_type }
@@ -293,7 +293,7 @@ fn (c &Cat) declare_types(unit &Unit) {
 						}
 					})
 				}
-				is_added := c.add_sym(decl_unit, struct_data.ident, Sym{
+				is_added :: c.add_sym(decl_unit, struct_data.ident, Sym{
 					kind:          .type_decl
 					tid:           tid
 					unit:          decl_unit
@@ -310,7 +310,7 @@ fn (c &Cat) declare_types(unit &Unit) {
 				}
 			}
 			.enum_decl {
-				enum_data := a.enum_decl_data(st)
+				enum_data :: a.enum_decl_data(st)
 				decl_unit := c.unit_for_decl(unit, enum_data.scope_id)
 				tid := c.ts.add(types.TypeRec{
 					kind: .enum_type
@@ -336,9 +336,9 @@ fn (c &Cat) declare_types(unit &Unit) {
 				}
 			}
 			.alias_decl {
-				alias_data := st.data.alias_decl
+				alias_data :: st.data.alias_decl
 				decl_unit := c.unit_for_decl(unit, alias_data.scope_id)
-				tid := c.ts.add(types.TypeRec{
+				tid :: c.ts.add(types.TypeRec{
 					kind: .alias_type
 					data: types.TypeData{
 						al: types.AliasData{
@@ -394,7 +394,7 @@ fn (c &Cat) resolve_type_decl(unit &Unit, sid ast.StmtId) {
 			tid := decl_unit.syms[struct_data.ident].tid
 			fields := []types.TypeField{cap: int(struct_data.struct_fields.len), @allocator: c.ts.allocator}
 			for i, field in struct_data.struct_fields {
-				field_tid := c.type_resolve_in(field.tid, struct_data.scope_id, field.pos, 'type', ' for field `${field.ident}`'@(c.allocator))
+				field_tid :: c.type_resolve_in(field.tid, struct_data.scope_id, field.pos, 'type', ' for field `${field.ident}`'@(c.allocator))
 				struct_data.struct_fields[i].tid = field_tid
 				fields << types.TypeField{
 					ident:        field.ident
@@ -410,14 +410,14 @@ fn (c &Cat) resolve_type_decl(unit &Unit, sid ast.StmtId) {
 			c.ts.set(tid, rec)
 		}
 		.enum_decl {
-			enum_data := a.enum_decl_data(st)
+			enum_data :: a.enum_decl_data(st)
 			decl_unit := c.unit_for_decl(unit, enum_data.scope_id)
 			c.type_resolve_enum(decl_unit.syms[enum_data.ident].tid)
 			c.is_delayed(unit, sid)
 		}
 		.alias_decl {
-			alias_data := st.data.alias_decl
-			decl_unit := c.unit_for_decl(unit, alias_data.scope_id)
+			alias_data :: st.data.alias_decl
+			decl_unit :: c.unit_for_decl(unit, alias_data.scope_id)
 			c.resolve_alias(decl_unit.syms[alias_data.ident])
 			c.is_delayed(unit, sid)
 		}
@@ -439,7 +439,7 @@ fn (c &Cat) declare_values(unit &Unit) {
 // declare_value registers the fn, method or global of declaration `sid`.
 fn (c &Cat) declare_value(unit &Unit, sid ast.StmtId) {
 	a := unit.code_ast
-	st := a.stmt(sid)
+	st :: a.stmt(sid)
 	c.is_decl_delayed = false
 	decl := st.data.decl
 	decl_unit := c.unit_for_decl(unit, decl.scope_id)
@@ -448,7 +448,7 @@ fn (c &Cat) declare_value(unit &Unit, sid ast.StmtId) {
 		c.is_delayed(unit, sid)
 		return
 	}
-	key := c.facts.intern('${decl.scope_id}.${decl.ident}'@(c.facts.allocator))
+	key :: c.facts.intern('${decl.scope_id}.${decl.ident}'@(c.facts.allocator))
 	tid := types.TypeId(0)
 	if decl.type_hint_tid > 0 {
 		tid = c.type_resolve(decl.type_hint_tid, decl.scope_id, st.pos)
@@ -458,10 +458,10 @@ fn (c &Cat) declare_value(unit &Unit, sid ast.StmtId) {
 		a.stmt_ref(sid).data.decl.type_hint_tid = tid
 	}
 	if decl.value != ast.c_nothing && a.expr_kind(decl.value) == .comptime_expr {
-		comptime_data := a.expr(decl.value).data.ct
+		comptime_data :: a.expr(decl.value).data.ct
 		if comptime_data.ct_ident == .system_library || comptime_data.ct_ident == .library {
-			lib_name := c.comptime_string(decl_unit, decl.scope_id, comptime_data.left) or {
-				directive := if comptime_data.ct_ident == .library { '\$library' } else { '\$system_library' }
+			lib_name :: c.comptime_string(decl_unit, decl.scope_id, comptime_data.left) or {
+				directive :: if comptime_data.ct_ident == .library { '\$library' } else { '\$system_library' }
 				c.error('`${directive}` argument is not a constant string'@error, st.pos)
 				decl.ident
 			}
@@ -483,7 +483,7 @@ fn (c &Cat) declare_value(unit &Unit, sid ast.StmtId) {
 	if decl.foreign_lib != '' && tid > 0 && decl.foreign_getter {
 		c.check_foreign_getter(decl, tid, st.pos)
 	}
-	is_added := c.add_sym(decl_unit, decl.ident, Sym{
+	is_added :: c.add_sym(decl_unit, decl.ident, Sym{
 		kind:          .variable
 		tid:           tid
 		unit:          decl_unit
@@ -565,7 +565,7 @@ fn (c &Cat) has_top(unit &Unit, ident string) bool {
 // declare_fn registers the fn or method `fn_expr` declared by `sid`.
 fn (c &Cat) declare_fn(unit &Unit, sid ast.StmtId, fn_expr ast.ExprId) {
 	a := unit.code_ast
-	st := a.stmt(sid)
+	st :: a.stmt(sid)
 	fn_data := a.fn_data(a.expr(fn_expr))
 	is_poly := fn_data.poly_params.len > 0 || c.has_poly_params(fn_data)
 	tid := types.TypeId(0)
@@ -594,7 +594,7 @@ fn (c &Cat) declare_fn(unit &Unit, sid ast.StmtId, fn_expr ast.ExprId) {
 	}
 	if fn_data.is_method {
 		type_scope := facts.parent_scope_id(key)
-		mkey := c.method_key(type_scope, fn_data.value)
+		mkey :: c.method_key(type_scope, fn_data.value)
 		if mkey in c.methods && is_operator_ident(fn_data.value) {
 			c.error_details('duplicate operator method `${fn_data.value}` for `${c.type_source_name(c.ts.with_refs(fn_data.params[0].tid, 0))}`'@error, st.pos, 'value and reference receivers share one method entry, declare only one `${fn_data.value}` per type'@(c.allocator))
 			return
@@ -635,7 +635,7 @@ fn (c &Cat) is_poly_type(tid types.TypeId) bool {
 	if tid <= 0 {
 		return false
 	}
-	rec := c.ts.get(tid)
+	rec :: c.ts.get(tid)
 	match rec.kind {
 		.poly_param, .poly_value {
 			return true
@@ -673,7 +673,7 @@ fn (c &Cat) is_poly_type(tid types.TypeId) bool {
 fn (c &Cat) fn_type(unit &Unit, fn_data &ast.FnExprData, pos w.Pos) types.TypeId {
 	params := []types.ParamRec{cap: int(fn_data.params.len), @allocator: c.ts.allocator}
 	for i, param in fn_data.params {
-		param_tid := c.type_resolve(param.tid, fn_data.scope_id, param.pos)
+		param_tid :: c.type_resolve(param.tid, fn_data.scope_id, param.pos)
 		fn_data.params[i].tid = param_tid
 		params << types.ParamRec{
 			ident:       param.ident
@@ -728,11 +728,11 @@ fn (c &Cat) declare_poly_method(unit &Unit, sym Sym, fn_data &ast.FnExprData) {
 			return
 		}
 	}
-	saved := c.poly_env
+	saved :: c.poly_env
 	c.poly_env = c.new_poly_env()
 	recv := c.type_resolve(recv_tid, fn_data.scope_id, sym.pos)
 	c.poly_env = saved
-	method_key := c.method_key(c.type_scope(recv), fn_data.value)
+	method_key :: c.method_key(c.type_scope(recv), fn_data.value)
 	if method_key in c.methods {
 		c.method_redeclaration_error(fn_data.value, c.methods[method_key], sym)
 		return
@@ -759,7 +759,7 @@ fn (c &Cat) is_ffi_lib_sym(sym Sym) bool {
 		return false
 	}
 	a := sym.unit.code_ast
-	e := a.expr(sym.expr)
+	e :: a.expr(sym.expr)
 	return e.kind == .comptime_expr && (e.data.ct.ct_ident == .system_library || e.data.ct.ct_ident == .library)
 }
 
@@ -768,18 +768,18 @@ fn (c &Cat) type_resolve_enum(tid types.TypeId) {
 		return
 	}
 	c.resolved_enums[tid] = true
-	enum_type := c.ts.get(tid).data.en
+	enum_type :: c.ts.get(tid).data.en
 	decl_unit := c.unit_of_scope(enum_type.scope_id)
-	sym := c.lookup_top(decl_unit, enum_type.ident) or { return }
+	sym :: c.lookup_top(decl_unit, enum_type.ident) or { return }
 	a := sym.unit.code_ast
-	enum_decl := a.enum_decl_data(a.stmt(sym.stmt))
-	fields := []types.EnumField{cap: int(enum_decl.enum_fields.len), @allocator: c.ts.allocator}
+	enum_decl :: a.enum_decl_data(a.stmt(sym.stmt))
+	fields :: []types.EnumField{cap: int(enum_decl.enum_fields.len), @allocator: c.ts.allocator}
 	next := i64(0)
-	saved := c.cur_enum_fields
+	saved :: c.cur_enum_fields
 	c.cur_enum_fields = fields
 	for _, field in enum_decl.enum_fields {
 		if field.value_id != ast.c_nothing {
-			value := c.make_comptime_value_eval(sym.unit, enum_decl.scope_id, field.value_id, false) or {
+			value :: c.make_comptime_value_eval(sym.unit, enum_decl.scope_id, field.value_id, false) or {
 				if !c.is_decl_delayed {
 					c.error(err.msg(), field.pos)
 				}
@@ -810,12 +810,12 @@ fn (c &Cat) resolve_alias(sym Sym) {
 	}
 	c.resolved_aliases[sym.tid] = true
 	a := sym.unit.code_ast
-	st := a.stmt(sym.stmt)
+	st :: a.stmt(sym.stmt)
 	if st.kind != .alias_decl {
 		return
 	}
-	alias_data := st.data.alias_decl
-	target := c.type_resolve(alias_data.target_tid, alias_data.scope_id, st.pos)
+	alias_data :: st.data.alias_decl
+	target :: c.type_resolve(alias_data.target_tid, alias_data.scope_id, st.pos)
 	if c.is_decl_delayed {
 		c.resolved_aliases.delete(sym.tid)
 		return

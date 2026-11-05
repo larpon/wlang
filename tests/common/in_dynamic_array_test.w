@@ -23,14 +23,14 @@ fn test_in_dynamic_array() {
 	assert 200 in b
 	assert 2 !in b
 
-	s := ['aa', 'bb']
+	s :: ['aa', 'bb']
 	assert 'bb' in s
 	assert 'cc' !in s
 	assert 'b' !in s
-	needle := 'aa'
+	needle :: 'aa'
 	assert needle in s
 
-	f := [1.5, 2.5]
+	f :: [1.5, 2.5]
 	assert 2.5 in f
 	assert 3.5 !in f
 

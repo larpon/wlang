@@ -412,7 +412,7 @@ pub fn (f &FFISymbol) is_fn(ts &types.Types) bool {
 }
 
 pub fn ffi_symbol_make_fn(ts &types.Types, name string, fn_type types.TypeId) FFISymbol {
-	foreign := ts.get(fn_type).data.fnt.foreign
+	foreign :: ts.get(fn_type).data.fnt.foreign
 	if foreign.type == 0 {
 		panic('(${@code.file}:${@code.line}) FFISymbol.make_fn("${name}"): FnType has no .foreign')
 	}
@@ -997,8 +997,8 @@ pub fn (v Value) is_signed_negative() bool {
 // NOTE: NaN is reported as `0`
 pub fn (l Value) numeric_cmp(r Value) int {
 	if l.is_float() || r.is_float() {
-		lf := l.numeric_to_f64()
-		rf := r.numeric_to_f64()
+		lf :: l.numeric_to_f64()
+		rf :: r.numeric_to_f64()
 		if lf < rf {
 			return -1
 		}
@@ -1007,14 +1007,14 @@ pub fn (l Value) numeric_cmp(r Value) int {
 		}
 		return 0
 	}
-	l_neg := l.is_signed_negative()
-	r_neg := r.is_signed_negative()
+	l_neg :: l.is_signed_negative()
+	r_neg :: r.is_signed_negative()
 	if l_neg != r_neg {
 		return if l_neg { -1 } else { 1 }
 	}
 	if l_neg {
-		li := l.numeric_to_i64()
-		ri := r.numeric_to_i64()
+		li :: l.numeric_to_i64()
+		ri :: r.numeric_to_i64()
 		return if li < ri {
 			-1
 		} else if li > ri {
@@ -1023,8 +1023,8 @@ pub fn (l Value) numeric_cmp(r Value) int {
 			0
 		}
 	}
-	lu := l.numeric_to_u64()
-	ru := r.numeric_to_u64()
+	lu :: l.numeric_to_u64()
+	ru :: r.numeric_to_u64()
 	return if lu < ru {
 		-1
 	} else if lu > ru {
@@ -1103,7 +1103,7 @@ fn require_numeric(l Value, r Value, op string) {
 
 // float_value returns `x` as the float kind of `l`, or of `r` if `l` is not a float.
 pub fn float_value(l Value, r Value, x f64) Value {
-	t := if l.is_float() { l.type } else { r.type }
+	t :: if l.is_float() { l.type } else { r.type }
 	if t == .f32 {
 		return value_of(f32(x))
 	}
@@ -1211,8 +1211,8 @@ fn is_unordered(l Value, r Value) bool {
 	if !l.is_float() && !r.is_float() {
 		return false
 	}
-	lf := l.numeric_to_f64()
-	rf := r.numeric_to_f64()
+	lf :: l.numeric_to_f64()
+	rf :: r.numeric_to_f64()
 	return lf != lf || rf != rf
 }
 

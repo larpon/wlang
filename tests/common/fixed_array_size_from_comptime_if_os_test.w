@@ -6,7 +6,7 @@ fn (fs [ne]int) make_zero() [ne]int {
 
 fn test_fixed_array_size_from_comptime_if_os() {
 	a := [ne]int{}
-	b := a.make_zero()
+	b :: a.make_zero()
 	$if @os.linux {
 		assert b.len == 2
 	} $else {

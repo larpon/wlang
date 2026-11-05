@@ -7,7 +7,7 @@ fn unrelated_parallel() int {
 	for i in 0..3 {
 		ts << spawn square(i)
 	}
-	rs := ts.wait()
+	rs :: ts.wait()
 	return rs.len
 }
 

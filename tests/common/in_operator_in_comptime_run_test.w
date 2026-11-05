@@ -4,7 +4,7 @@ fn probe(s string) bool {
 	a := ['x', 'y']
 	m := #[string]int{}
 	m['q'] = 1
-	r := (s in c_names) && ('y' in a) && ('q' in m) && (s !in a)
+	r :: (s in c_names) && ('y' in a) && ('q' in m) && (s !in a)
 	a.free()
 	m.free()
 	return r

@@ -69,7 +69,7 @@ fn (c &Cat) use_decl(sym Sym) {
 }
 
 fn (c &Cat) add_use_edge(key string) {
-	from := c.fn_ctx.key
+	from :: c.fn_ctx.key
 	if from == '' || from == key {
 		return
 	}
@@ -105,7 +105,7 @@ fn (c &Cat) check_program() {
 	c.fn_ctx = c.make_fn_ctx(unit, w.c_main_fn_ident, c.program_key, 0)
 	for i := c.builtin_stmt_count; i < int(a.body.len); i++ {
 		sid := a.body[i]
-		stmt_kind := a.stmt_kind(sid)
+		stmt_kind :: a.stmt_kind(sid)
 		if stmt_kind == .decl || stmt_kind == .struct_decl || stmt_kind == .enum_decl || stmt_kind == .alias_decl {
 			continue
 		}
@@ -116,7 +116,7 @@ fn (c &Cat) check_program() {
 
 // check_project_modules checks all fns and methods of modules imported by path (`$import './mod'`), used or not.
 fn (c &Cat) check_project_modules() {
-	saved := c.fn_ctx.key
+	saved :: c.fn_ctx.key
 	c.fn_ctx.key = '<project>'
 	for _, unit in c.units {
 		if unit.is_program || unit.key !in c.import_positions || !c.import_positions[unit.key].is_file_path {
@@ -139,7 +139,7 @@ fn (c &Cat) check_project_modules() {
 
 // require_root queues `sym` as a reachability root.
 fn (c &Cat) require_root(sym Sym) {
-	saved := c.fn_ctx.key
+	saved :: c.fn_ctx.key
 	c.fn_ctx.key = ''
 	c.use_decl(sym)
 	c.fn_ctx.key = saved
@@ -148,7 +148,7 @@ fn (c &Cat) require_root(sym Sym) {
 // check_queued_decls checks queued declarations until none are left.
 fn (c &Cat) check_queued_decls() {
 	for c.check_queue.len > 0 {
-		queued := c.check_queue.pop()
+		queued :: c.check_queue.pop()
 		c.check_decl(queued.sym)
 	}
 }
@@ -183,8 +183,8 @@ fn (c &Cat) check_fn(sym Sym) {
 	if fn_data.body == ast.c_nothing {
 		return
 	}
-	saved := c.fn_ctx
-	saved_env := c.poly_env
+	saved :: c.fn_ctx
+	saved_env :: c.poly_env
 	c.poly_env = if sym.key in c.instance_envs { c.instance_envs[sym.key] } else { &PolyEnv(nil) }
 	defer {
 		c.poly_env = saved_env
@@ -245,13 +245,13 @@ fn (c &Cat) type_of_global(sym Sym) types.TypeId {
 	}
 	c.typing_globals[cur.key] = true
 	c.typing_pos[cur.key] = cur.pos
-	saved := c.fn_ctx
+	saved :: c.fn_ctx
 	c.fn_ctx = c.make_fn_ctx(unit, '', cur.key, 0)
 	a := unit.code_ast
 	decl := a.stmt(cur.stmt).data.decl
 	tid := cur.tid
 	if decl.value != ast.c_nothing && tid == 0 && a.expr_kind(decl.value) == .nil_lit {
-		hint := if decl.hints.has(.const) { ':&<type>: nil' } else { ':&<type>= nil' }
+		hint :: if decl.hints.has(.const) { ':&<type>: nil' } else { ':&<type>= nil' }
 		c.error('declaring a variable `nil` without a type is not allowed. Use `var ${hint}` instead'@error, a.stmt(cur.stmt).pos)
 	} else if decl.value != ast.c_nothing && !decl.hints.has(.const) && a.expr_kind(decl.value) == .comptime_expr
 		&& a.expr(decl.value).data.ct.ct_ident == .run {
@@ -332,7 +332,7 @@ fn (c &Cat) find_local(ident string) int {
 fn (c &Cat) check_block(sid ast.StmtId) {
 	a := c.fn_ctx.unit.code_ast
 	mark := c.fn_ctx.locals.len
-	st := a.stmt(sid)
+	st :: a.stmt(sid)
 	if st.kind == .block {
 		for _, s in st.data.block.body {
 			c.check_stmt(s)
@@ -344,7 +344,7 @@ fn (c &Cat) check_block(sid ast.StmtId) {
 }
 
 fn (c &Cat) check_stmt(sid ast.StmtId) {
-	unit := c.fn_ctx.unit
+	unit :: c.fn_ctx.unit
 	a := unit.code_ast
 	st := a.stmt(sid)
 	match st.kind {
@@ -374,7 +374,7 @@ fn (c &Cat) check_stmt(sid ast.StmtId) {
 			c.check_for_stmt(sid, st)
 		}
 		.break_stmt, .continue_stmt {
-			usage := if st.kind == .break_stmt { 'break' } else { 'continue' }
+			usage :: if st.kind == .break_stmt { 'break' } else { 'continue' }
 			if c.fn_ctx.is_in_defer && c.fn_ctx.loop_depth == 0 {
 				c.error('`${usage}` statement is not allowed in `defer` statements'@error, st.pos)
 			} else if c.fn_ctx.loop_depth == 0 {
@@ -404,13 +404,13 @@ fn (c &Cat) check_stmt(sid ast.StmtId) {
 			c.resolve_comptime_stmt(sid, st)
 		}
 		.defer_stmt {
-			saved := c.fn_ctx.is_in_defer
+			saved :: c.fn_ctx.is_in_defer
 			c.fn_ctx.is_in_defer = true
-			saved_loop_depth := c.fn_ctx.loop_depth
+			saved_loop_depth :: c.fn_ctx.loop_depth
 			c.fn_ctx.loop_depth = 0
 			mark := c.fn_ctx.locals.len
 			if st.data.defer.uses_returned {
-				returned_tid := c.type_of_returned()
+				returned_tid :: c.type_of_returned()
 				if returned_tid <= 0 {
 					c.error('`\$returned` is only allowed in `defer` blocks of functions that return a value'@error, st.pos)
 				}
@@ -452,7 +452,7 @@ fn (c &Cat) decl_kind_name(sid ast.StmtId) string {
 	st := a.stmt(sid)
 	return match st.kind {
 		.struct_decl {
-			struct_data := a.struct_decl_data(st)
+			struct_data :: a.struct_decl_data(st)
 			if struct_data.is_union {
 				'union `${struct_data.ident}`'@(c.allocator)
 			} else {
@@ -468,7 +468,7 @@ fn (c &Cat) decl_kind_name(sid ast.StmtId) string {
 fn (c &Cat) resolve_comptime_stmt(sid ast.StmtId, st ast.Stmt) {
 	unit := c.fn_ctx.unit
 	a := unit.code_ast
-	comptime_data := st.data.ct
+	comptime_data :: st.data.ct
 	match comptime_data.ct_ident {
 		.if {
 			if_id := a.stmt(comptime_data.stmt_body).data.es.expr
@@ -486,7 +486,7 @@ fn (c &Cat) resolve_comptime_stmt(sid ast.StmtId, st ast.Stmt) {
 			c.check_stmt(sid)
 		}
 		.load, .code {
-			loaded := c.load_source(unit, comptime_data.scope_id, a.stmt(comptime_data.stmt_body).data.es.expr, comptime_data.ct_ident) or {
+			loaded :: c.load_source(unit, comptime_data.scope_id, a.stmt(comptime_data.stmt_body).data.es.expr, comptime_data.ct_ident) or {
 				c.error(err.msg(), st.pos)
 				return
 			}
@@ -568,7 +568,7 @@ fn (c &Cat) check_decl_stmt(sid ast.StmtId, st ast.Stmt) {
 			}
 			value_tid = c.ts.tid_unknown()
 		}
-		value_expr := a.expr(decl.value)
+		value_expr :: a.expr(decl.value)
 		if c.is_option_or_result(value_tid) {
 			if value_expr.kind == .call && (value_expr.data.call.or_block != ast.c_nothing || value_expr.data.call.propagate) {
 				value_tid = c.type_of_option_value(value_tid)
@@ -584,9 +584,9 @@ fn (c &Cat) check_decl_stmt(sid ast.StmtId, st ast.Stmt) {
 				c.error('declaring a variable `nil` without a type is not allowed. Use `var :&<type>: nil` instead'@error, value_expr.pos)
 			}
 			if c.type_prim(value_tid) == .untyped_int {
-				value := c.make_comptime_value_eval(unit, decl.scope_id, decl.value, false) or { ComptimeValue{} }
+				value :: c.make_comptime_value_eval(unit, decl.scope_id, decl.value, false) or { ComptimeValue{} }
 				if value.kind == .int && (value.int_value > 2147483647 || value.int_value < -2147483648) {
-					lit := if value_expr.kind == .basic_lit { value_expr.data.lit.value } else { '${value.int_value}'@(c.allocator) }
+					lit :: if value_expr.kind == .basic_lit { value_expr.data.lit.value } else { '${value.int_value}'@(c.allocator) }
 					c.error_details('constant `${lit}` overflows `int`'@error, value_expr.pos, 'Use a type hint, e.g. `${decl.ident} :i64: ...` or cast the value'@(c.allocator))
 				}
 			}
@@ -622,7 +622,7 @@ fn (c &Cat) check_fn_literal_body(fn_data &ast.FnExprData) {
 		return
 	}
 	unit := c.fn_ctx.unit
-	saved := c.fn_ctx
+	saved :: c.fn_ctx
 	body_scope_id := ast.fn_scope_id(c.ts, fn_data)
 	c.fn_ctx = c.make_fn_ctx(unit, fn_data.value, saved.key, fn_data.return_tid)
 	outer := []Local{cap: int(saved.locals.len + saved.outer_locals.len), @allocator: c.allocator}
@@ -666,7 +666,7 @@ fn (c &Cat) set_program_args(body ast.StmtId) {
 	a := c.fn_ctx.unit.code_ast
 	for _, sid in a.stmt(body).data.block.body {
 		if a.stmt_kind(sid) == .return_stmt {
-			args_expr := c.make_string(args, a.stmt(sid).pos)
+			args_expr :: c.make_string(args, a.stmt(sid).pos)
 			a.stmt_ref(sid).data.es.expr = args_expr
 		}
 	}
@@ -698,7 +698,7 @@ fn (c &Cat) return_if_to_branches(sid ast.StmtId, st ast.Stmt) bool {
 fn (c &Cat) returns_in_if(if_id ast.ExprId) {
 	a := c.fn_ctx.unit.code_ast
 	a.expr_ref(if_id).data.if.is_expr = false
-	if_data := a.expr(if_id).data.if
+	if_data :: a.expr(if_id).data.if
 	c.return_last(if_data.body)
 	for _, else_if in if_data.elseif {
 		c.return_last(else_if.body)
@@ -712,17 +712,17 @@ fn (c &Cat) return_last(sid ast.StmtId) {
 	if sid == ast.c_nothing || a.stmt_kind(sid) != .block {
 		return
 	}
-	body := a.stmt(sid).data.block.body
+	body :: a.stmt(sid).data.block.body
 	if body.len == 0 {
 		return
 	}
 	last := body[body.len - 1]
-	last_stmt := a.stmt(last)
+	last_stmt :: a.stmt(last)
 	if last_stmt.kind != .expr_stmt {
 		return
 	}
 	value := last_stmt.data.es.expr
-	value_expr := a.expr(value)
+	value_expr :: a.expr(value)
 	if value_expr.kind == .if_expr
 		&& (value_expr.data.if.else_id != ast.c_nothing || value_expr.data.if.match_expr != ast.c_nothing) {
 		c.returns_in_if(value)
@@ -793,7 +793,7 @@ fn (c &Cat) check_return_stmt(st ast.Stmt) {
 
 // check_for_stmt checks a `for` statement of any loop form.
 fn (c &Cat) check_for_stmt(sid ast.StmtId, st ast.Stmt) {
-	unit := c.fn_ctx.unit
+	unit :: c.fn_ctx.unit
 	a := unit.code_ast
 	for_data := st.data.for
 	mark := c.fn_ctx.locals.len
@@ -851,11 +851,11 @@ fn (c &Cat) check_for_stmt(sid ast.StmtId, st ast.Stmt) {
 // declare_for_in_vars declares the key and value variables of `for k, v in x`.
 fn (c &Cat) declare_for_in_vars(for_data ast.ForData, iter_tid types.TypeId, scope_id string, pos w.Pos) {
 	tid := c.type_of_unaliased(c.ts.with_refs(iter_tid, 0))
-	kind := c.ts.kind_of(tid)
+	kind :: c.ts.kind_of(tid)
 	int_tid := c.ts.add_primitive(.int)
 	match kind {
 		.map_type {
-			map_rec := c.ts.get(tid)
+			map_rec :: c.ts.get(tid)
 			if for_data.key_ident == '' {
 				c.error('(${@code.file}:${@code.line}) map iteration requires both a key and a value variable: `for k, v in m {}`. Use `_` for unused ones'@error, pos)
 			}

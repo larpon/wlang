@@ -6,7 +6,7 @@ struct User {
 }
 
 fn test_struct_field_attributes() {
-	ti := $typeof(User)
+	ti :: $typeof(User)
 	assert ti.attributes.len == 1
 	assert ti.attributes[0] == 'table: users'
 

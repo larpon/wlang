@@ -8,7 +8,7 @@ fn maybe() ?Res {
 
 fn main() {
 	if r := maybe() {
-		x := r.v
+		x :: r.v
 		assert x == 1
 	}
 }

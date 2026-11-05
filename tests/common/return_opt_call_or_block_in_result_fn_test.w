@@ -14,7 +14,7 @@ fn res_value(x int) !int {
 }
 
 fn test_return_opt_call_or_block_in_result_fn() {
-	r := res(5) or {
+	r :: res(5) or {
 		assert err.msg() == 'too deep @5'
 		-1
 	}

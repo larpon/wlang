@@ -22,7 +22,7 @@ fn test_struct_pointer_recursion_deep() {
 	assert a.next.next.v == 3
 
 	bb := &BB{a: nil, vb: 7}
-	aa := &AA{b: bb, va: 3}
+	aa :: &AA{b: bb, va: 3}
 	bb.a = aa
 	assert aa.va == 3
 	assert aa.b.vb == 7

@@ -31,7 +31,7 @@ fn test_fixed_array_str_method() {
 	nested := [2][2]int{}
 	assert nested.str() == '[[0, 0], [0, 0]]'
 
-	pts := [2]Pt{Pt{x: 7}, Pt{x: 9}}
+	pts :: [2]Pt{Pt{x: 7}, Pt{x: 9}}
 	println('${pts}'@temp)
 
 	h := LabeledPts{

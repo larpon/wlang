@@ -82,7 +82,7 @@ pub fn parse(args []string, flags []Flag, config ParseConfig) !Parsed {
 			}
 			break
 		}
-		f := find(flags, arg, al) or {
+		f :: find(flags, arg, al) or {
 			if arg.starts_with('--') {
 				return error('unknown flag `${arg}`, flags start with a single `-` (`${arg.substr(1, int(arg.len), al).all_before('=', al)}`)'@error)
 			}
@@ -113,10 +113,10 @@ pub fn usage(header string, flags []Flag, a mem.Allocator) string {
 	lines := []string{@allocator: al}
 	lines << header
 	for _, f in flags {
-		names := if f.short != '' { '-${f.short}, -${f.name}'@(al) } else { '-${f.name}'@(al) }
-		value := if f.kind == .toggle { '' } else { ' <value>' }
-		head := '  ${names}${value}'@(al)
-		pad := if head.len < 34 { ' '.repeat(34 - int(head.len), al) } else { '' }
+		names :: if f.short != '' { '-${f.short}, -${f.name}'@(al) } else { '-${f.name}'@(al) }
+		value :: if f.kind == .toggle { '' } else { ' <value>' }
+		head :: '  ${names}${value}'@(al)
+		pad :: if head.len < 34 { ' '.repeat(34 - int(head.len), al) } else { '' }
 		lines << '${head}${pad}${f.help}'@(al)
 	}
 	return lines.join('\n', al)

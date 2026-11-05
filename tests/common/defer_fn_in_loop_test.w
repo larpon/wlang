@@ -42,7 +42,7 @@ fn fn_local_reads_final_value(log []string) {
 
 fn if_local(log []string, take bool) {
 	if take {
-		s := 'taken'
+		s :: 'taken'
 		defer(fn) {
 			log << s
 		}
@@ -134,7 +134,7 @@ fn inner_loop_reads_outer_local(log []string) {
 
 fn many_runs(total []int) {
 	for i in 0..100 {
-		x := i * 10
+		x :: i * 10
 		defer(fn) {
 			total[0] += x
 		}

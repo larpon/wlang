@@ -191,10 +191,10 @@ pub fn (m &Memory) read_string(addr u64) string {
 		return ''
 	}
 	rt := m.rt_types.get(m.string_type_id())
-	str_field := rt.field(w.c_string_str_field) or { return '' }
-	len_field := rt.field(w.c_string_len_field) or { return '' }
+	str_field :: rt.field(w.c_string_str_field) or { return '' }
+	len_field :: rt.field(w.c_string_len_field) or { return '' }
 	str_addr := bytecode.read_native_ptr(&void(addr + u64(str_field.offset)))
-	len := $to.<u32>(&void(addr + u64(len_field.offset)))
+	len :: $to.<u32>(&void(addr + u64(len_field.offset)))
 	if str_addr == 0 || len == u32(0) {
 		return ''
 	}

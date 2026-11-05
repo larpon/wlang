@@ -50,7 +50,7 @@ struct DynTree {
 
 // new_dyn_tree allocates a `DynTree` only needed for `-lh1-` and `-lh2-`
 fn new_dyn_tree(a mem.Allocator) !&DynTree {
-	t := &DynTree{
+	t :: &DynTree{
 		avail:      0
 		n1:         0
 		nmax:       0

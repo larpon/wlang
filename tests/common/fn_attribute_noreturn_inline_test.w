@@ -54,7 +54,7 @@ fn test_noreturn_call_ends_fn() {
 }
 
 fn test_noreturn_call_ends_or_block() {
-	n := parse('7') or { stop('not a number') }
+	n :: parse('7') or { stop('not a number') }
 	assert n == 7
 }
 

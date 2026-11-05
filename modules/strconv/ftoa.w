@@ -445,7 +445,7 @@ fn (d Dec64) __get_string_64(neg bool, i_n_digit int, i_pad_digit int, a mem.All
 }
 
 pub fn (d Dec32) get_string_32(neg bool, i_n_digit int, i_pad_digit int, a mem.Allocator) string {
-	n_digit := i_n_digit + 1
+	n_digit :: i_n_digit + 1
 	pad_digit :: i_pad_digit + 1
 	out := d.m
 	out_len := dec_digits(u64(out))

@@ -10,8 +10,8 @@ struct BoolConfig {
 
 fn test_bool_flags() ! {
 	gnu_args_bool_flags := ['--no-parallel', '--nocache', '--stay', '--nix']
-	m := flag.to_struct.<BoolConfig>(gnu_args_bool_flags, style: .long)!
-	bf := m.res
+	m :: flag.to_struct.<BoolConfig>(gnu_args_bool_flags, style: .long)!
+	bf :: m.res
 
 	assert bf.mix == false
 	assert bf.nix == true

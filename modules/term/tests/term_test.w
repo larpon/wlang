@@ -1,13 +1,13 @@
 $import term
 
 fn test_get_terminal_size() {
-	sz := term.get_terminal_size()
+	sz :: term.get_terminal_size()
 	assert sz.cols > 0
 	assert sz.rows > 0
 }
 
 fn test_h_divider() {
-	divider := term.h_divider('-')
+	divider :: term.h_divider('-')
 	assert divider.len > 0
 	assert divider.str[0] == u8(`-`)
 	assert divider.str[divider.len - 1] == u8(`-`)
@@ -21,15 +21,15 @@ fn test_h_divider_multiple_characters() {
 }
 
 fn test_header() {
-	divider := term.h_divider('-')
-	term_width := divider.len
+	divider :: term.h_divider('-')
+	term_width :: divider.len
 	assert term_width > 0
-	empty_header := term.header('', '-')
-	short_header := term.header('reasonable header', '-')
+	empty_header :: term.header('', '-')
+	short_header :: term.header('reasonable header', '-')
 	long := 'abc '.repeat(500)
-	very_long_header := term.header(long, '-')
+	very_long_header :: term.header(long, '-')
 	long_2 := 'abcd '.repeat(500)
-	very_long_header_2 := term.header(long_2, '-')
+	very_long_header_2 :: term.header(long_2, '-')
 	assert term_width == empty_header.len
 	assert term_width == short_header.len
 	assert term_width == very_long_header.len
@@ -38,7 +38,7 @@ fn test_header() {
 }
 
 fn test_strip_ansi() {
-	string_list := [
+	string_list :: [
 		'abc',
 		term.bold('abc'),
 		term.yellow('abc'),

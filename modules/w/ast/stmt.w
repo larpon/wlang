@@ -93,21 +93,21 @@ pub fn (a &Ast) stmt_lookup_ident(sid StmtId, ident string, cfg LookupIdentConfi
 		return a.expr_lookup_ident(s.data.decl.value, ident, cfg)
 	}
 	if s.kind == .for_stmt {
-		found := a.stmt_lookup_ident(s.data.for.init, ident, cfg)
+		found :: a.stmt_lookup_ident(s.data.for.init, ident, cfg)
 		if found != c_nothing {
 			return found
 		}
 		for _, pid in s.data.for.prelude {
-			pfound := a.stmt_lookup_ident(pid, ident, cfg)
+			pfound :: a.stmt_lookup_ident(pid, ident, cfg)
 			if pfound != c_nothing {
 				return pfound
 			}
 		}
-		cond_found := a.expr_lookup_ident(s.data.for.cond, ident, cfg)
+		cond_found :: a.expr_lookup_ident(s.data.for.cond, ident, cfg)
 		if cond_found != c_nothing {
 			return cond_found
 		}
-		incr_found := a.expr_lookup_ident(s.data.for.incr, ident, cfg)
+		incr_found :: a.expr_lookup_ident(s.data.for.incr, ident, cfg)
 		if incr_found != c_nothing {
 			return incr_found
 		}
@@ -128,7 +128,7 @@ pub fn (a &Ast) scope_string(ts &types.Types, al mem.Allocator) string {
 	for _, id in a.body {
 		a.write_stmt_scope_string(b, ts, id)
 	}
-	out := b.clone(al)
+	out :: b.clone(al)
 	b.free()
 	return out
 }
@@ -263,7 +263,7 @@ fn (a &Ast) write_stmt_scope_string(b strings.Builder, ts &types.Types, id StmtI
 }
 
 fn (a &Ast) write_for_scope_string(b strings.Builder, ts &types.Types, s Stmt) {
-	f := s.data.for
+	f :: s.data.for
 	match f.style {
 		.for_in_range {
 			b.write_string('for ')

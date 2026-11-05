@@ -4,14 +4,14 @@ struct Point {
 }
 
 fn test_array_init_struct() {
-	a := []Point{len: 3, init: Point{x: 1, y: 2}}
+	a :: []Point{len: 3, init: Point{x: 1, y: 2}}
 	assert a.len == 3
 	assert a[0].x == 1
 	assert a[0].y == 2
 	assert a[2].x == 1
 	assert a[2].y == 2
 
-	d := []Point{len: 2}
+	d :: []Point{len: 2}
 	assert d.len == 2
 	assert d[0].x == 0
 	assert d[1].y == 0

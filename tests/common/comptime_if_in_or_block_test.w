@@ -6,7 +6,7 @@ fn might_fail(ok bool) !int {
 }
 
 fn test_comptime_if_in_or_block() {
-	v := might_fail(false) or {
+	v :: might_fail(false) or {
 		$if @d.trace_or_block {
 			assert err.msg() == 'nope'
 		} $else {
@@ -18,7 +18,7 @@ fn test_comptime_if_in_or_block() {
 
 	m := #[string]int{}
 	m['a'] = 1
-	i := m['b'] or {
+	i :: m['b'] or {
 		$if @d.trace_or_block {
 			assert m.len == 1
 		}

@@ -6,7 +6,7 @@ struct Pt {
 }
 
 fn sum(p &void) int {
-	pt := $to.<Pt>(p)
+	pt :: $to.<Pt>(p)
 	return pt.x + pt.y
 }
 
@@ -22,7 +22,7 @@ fn test_comptime_to() {
 	fp := mem.clone(3.14, alloc)
 	pp := mem.clone(Pt{x: 1, y: 2}, alloc)
 
-	s := $to.<string>(sp)
+	s :: $to.<string>(sp)
 	assert s == 'hello'
 	assert s.len == 5
 	assert $to.<int>(np) == 42

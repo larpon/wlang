@@ -1,6 +1,6 @@
 fn make_counter() fn () int {
 	i := 0
-	count := fn [i]() int {
+	count :: fn [i]() int {
 		i = i + 1
 		println(i)
 		return i

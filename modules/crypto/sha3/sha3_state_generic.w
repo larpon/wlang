@@ -129,11 +129,11 @@ fn (s &State) kaccak_p_1600_24() {
 		c3 := s.a[3][0] ^ s.a[3][1] ^ s.a[3][2] ^ s.a[3][3] ^ s.a[3][4]
 		c4 := s.a[4][0] ^ s.a[4][1] ^ s.a[4][2] ^ s.a[4][3] ^ s.a[4][4]
 
-		d0 := c4 ^ bits.rotate_left_64(c1, 1)
-		d1 := c0 ^ bits.rotate_left_64(c2, 1)
-		d2 := c1 ^ bits.rotate_left_64(c3, 1)
-		d3 := c2 ^ bits.rotate_left_64(c4, 1)
-		d4 := c3 ^ bits.rotate_left_64(c0, 1)
+		d0 :: c4 ^ bits.rotate_left_64(c1, 1)
+		d1 :: c0 ^ bits.rotate_left_64(c2, 1)
+		d2 :: c1 ^ bits.rotate_left_64(c3, 1)
+		d3 :: c2 ^ bits.rotate_left_64(c4, 1)
+		d4 :: c3 ^ bits.rotate_left_64(c0, 1)
 
 		// w:fmt off
 		s.a[0][0] ^= d0 s.a[0][1] ^= d0 s.a[0][2] ^= d0 s.a[0][3] ^= d0 s.a[0][4] ^= d0

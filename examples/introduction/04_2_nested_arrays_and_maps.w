@@ -51,7 +51,7 @@ fn main() {
 	// Everything automatically built by W inside and outside allocates via the outer container,
 	// so freeing the arena frees it all at once.
 	arena := mem.make_arena(cap: 64 * 1024)
-	al := arena.allocator()
+	al :: arena.allocator()
 
 	scores := #[string]#[string]int{@allocator: al}
 	scores['ann']['math'] = 9 // `scores['ann']` allocates in the arena, like `scores`
@@ -65,7 +65,7 @@ fn main() {
 	assert rows[2][0] == 3
 
 	// both `items` and `counts` allocate in the arena, like the `Inventory`
-	inv := &Inventory{
+	inv :: &Inventory{
 		items:      ['rope', 'lamp']
 		counts:     #{
 			'rope': 2

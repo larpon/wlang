@@ -34,7 +34,7 @@ fn (c &Cat) typeinfo_kind(tid types.TypeId) TypeInfoKind {
 	if c.is_string(unaliased) {
 		return .string
 	}
-	rec := c.ts.get(unaliased)
+	rec :: c.ts.get(unaliased)
 	match rec.kind {
 		.primitive { return .primitive }
 		.rune_type { return .rune }
@@ -62,7 +62,7 @@ fn (c &Cat) typeinfo_name(tid types.TypeId) string {
 
 // type_of_chan_elem returns element type of channel `tid`, an instance of `sync.Chan.<T>`, or `none`.
 fn (c &Cat) type_of_chan_elem(tid types.TypeId) ?types.TypeId {
-	base := c.type_of_declaration(tid)
+	base :: c.type_of_declaration(tid)
 	if base in c.struct_instances {
 		inst := c.struct_instances[base]
 		if inst.template_key.ends_with('.Chan') && inst.env.tids.len == 1 && c.type_ref_count(tid) == 0 {
@@ -77,12 +77,12 @@ fn (c &Cat) local_typeof(unit &Unit, ident string) ?types.TypeId {
 	if c.fn_ctx.unit != unit {
 		return none
 	}
-	local_index := c.find_local(ident)
+	local_index :: c.find_local(ident)
 	if local_index < 0 || c.fn_ctx.locals[local_index].comptime_value == ast.c_nothing {
 		return none
 	}
 	value_id := c.fn_ctx.locals[local_index].comptime_value
-	value := unit.code_ast.expr(value_id)
+	value :: unit.code_ast.expr(value_id)
 	if value.kind != .comptime_expr || value.data.ct.ct_ident != .typeof {
 		return none
 	}
@@ -94,15 +94,15 @@ fn (c &Cat) type_of_typeof_operand(id ast.ExprId) types.TypeId {
 	if tid := c.type_of_operand(id) {
 		return tid
 	}
-	comptime_data := c.fn_ctx.unit.code_ast.expr(id).data.ct
+	comptime_data :: c.fn_ctx.unit.code_ast.expr(id).data.ct
 	return c.to_concrete_type(comptime_data.left, c.check_expr(comptime_data.left, 0))
 }
 
 // type_of_operand returns operand of compile time expression `id` if it is a type, or `none`.
 fn (c &Cat) type_of_operand(id ast.ExprId) ?types.TypeId {
-	unit := c.fn_ctx.unit
+	unit :: c.fn_ctx.unit
 	a := unit.code_ast
-	comptime_data := a.expr(id).data.ct
+	comptime_data :: a.expr(id).data.ct
 	if comptime_data.poly_args.len > 0 {
 		return c.type_resolve(comptime_data.poly_args[0], c.cur_scope(), a.expr(id).pos)
 	}
@@ -110,7 +110,7 @@ fn (c &Cat) type_of_operand(id ast.ExprId) ?types.TypeId {
 	for a.expr_kind(operand) == .group {
 		operand = a.expr(operand).data.group.left
 	}
-	operand_expr := a.expr(operand)
+	operand_expr :: a.expr(operand)
 	if operand_expr.kind == .ident && c.find_local(operand_expr.data.ident.value) < 0 {
 		if poly_tid := c.poly_binding(operand_expr.data.ident.value) {
 			return poly_tid
@@ -146,9 +146,9 @@ fn (c &Cat) check_typeof_expr(id ast.ExprId, e ast.Expr) types.TypeId {
 
 // parse_expr_source parses expression `src` into AST of current unit and returns its id, or `none`.
 fn (c &Cat) parse_expr_source(src string, pos w.Pos) ?ast.ExprId {
-	unit := c.fn_ctx.unit
+	unit :: c.fn_ctx.unit
 	a := unit.code_ast
-	stmts := c.parse_input(a, w.Input{source: '__comptime_value := ${src}'@(c.allocator), type: .code}, c.cur_scope()) or {
+	stmts :: c.parse_input(a, w.Input{source: '__comptime_value := ${src}'@(c.allocator), type: .code}, c.cur_scope()) or {
 		c.error('internal error: generated code does not parse: ${src}'@error, pos)
 		return none
 	}
@@ -161,15 +161,15 @@ fn (c &Cat) parse_expr_source(src string, pos w.Pos) ?ast.ExprId {
 // typeinfo_source returns `TypeInfo{...}` literal source for `tid`, with its fields if `deep`.
 fn (c &Cat) typeinfo_source(tid types.TypeId, deep bool) string {
 	allocator := c.allocator
-	kind := c.typeinfo_kind(tid)
-	size := if kind == .void || kind == .fn { 0 } else { c.type_layout_size(tid) }
-	is_signed := c.type_prim(tid).is_signed_integer() || c.type_prim(tid).is_float()
+	kind :: c.typeinfo_kind(tid)
+	size :: if kind == .void || kind == .fn { 0 } else { c.type_layout_size(tid) }
+	is_signed :: c.type_prim(tid).is_signed_integer() || c.type_prim(tid).is_float()
 	out := "TypeInfo{kind: ${kind}, name: '${c.typeinfo_name(tid)}', size: ${size}, is_signed: ${is_signed}"@(allocator)
 	unaliased := c.type_of_unaliased(tid)
 	rec := c.ts.get(c.ts.with_refs(unaliased, 0))
 	pointer_tid := if c.type_ref_count(tid) == 0 && c.type_ref_count(unaliased) > 0 { unaliased } else { tid }
 	// unused sub infos are `.void`
-	none_sub := 'SubTypeInfo{kind: .void}'
+	none_sub :: 'SubTypeInfo{kind: .void}'
 	if c.type_ref_count(pointer_tid) > 0 && c.typeinfo_self > 0
 		&& c.type_of_declaration(c.ts.with_refs(pointer_tid, 0)) == c.type_of_declaration(c.typeinfo_self) {
 		out = '${out}, elem: ${none_sub}, key: ${none_sub}, value: ${none_sub}'@(allocator)
@@ -196,7 +196,7 @@ fn (c &Cat) typeinfo_source(tid types.TypeId, deep bool) string {
 	}
 	if c.type_ref_count(tid) == 0 && (rec.kind == .struct_type || rec.kind == .union_type) {
 		if struct_decl := c.type_struct_decl(c.ts.with_refs(unaliased, 0)) {
-			attrs := c.attr_strings(struct_decl.unit, struct_decl.attributes)
+			attrs :: c.attr_strings(struct_decl.unit, struct_decl.attributes)
 			if attrs.len > 0 {
 				quoted := []string{cap: attrs.len, @allocator: allocator}
 				for _, attr in attrs {
@@ -220,10 +220,10 @@ fn (c &Cat) typeinfo_source(tid types.TypeId, deep bool) string {
 
 // subtype_source returns `SubTypeInfo{...}` literal source for `tid`.
 fn (c &Cat) subtype_source(tid types.TypeId) string {
-	kind := c.typeinfo_kind(tid)
-	size := if kind == .void || kind == .fn { 0 } else { c.type_layout_size(tid) }
-	is_signed := c.type_prim(tid).is_signed_integer() || c.type_prim(tid).is_float()
-	length := if c.type_kind(tid) == .fixed_array && c.type_ref_count(tid) == 0 { c.ts.get(c.type_of_unaliased(tid)).data.fa.len } else { 0 }
+	kind :: c.typeinfo_kind(tid)
+	size :: if kind == .void || kind == .fn { 0 } else { c.type_layout_size(tid) }
+	is_signed :: c.type_prim(tid).is_signed_integer() || c.type_prim(tid).is_float()
+	length :: if c.type_kind(tid) == .fixed_array && c.type_ref_count(tid) == 0 { c.ts.get(c.type_of_unaliased(tid)).data.fa.len } else { 0 }
 	return "SubTypeInfo{kind: ${kind}, name: '${c.typeinfo_name(tid)}', size: ${size}, is_signed: ${is_signed}, length: ${length}}"@(c.allocator)
 }
 
@@ -311,12 +311,12 @@ fn (c &Cat) make_comptime_value_member(unit &Unit, scope_id string, e ast.Expr) 
 	}
 	if left.kind == .member && a.expr_kind(left.data.ident.left) == .ident {
 		// `mod.Enum.field`
-		mod_ident := a.expr(left.data.ident.left)
+		mod_ident :: a.expr(left.data.ident.left)
 		if key := c.facts.module_key_of(mod_ident.data.ident.value, mod_ident.data.ident.scope_id) {
 			if key in c.unit_index_by_key {
-				mod_unit := c.units[c.unit_index_by_key[key]]
+				mod_unit :: c.units[c.unit_index_by_key[key]]
 				if left.data.ident.value in mod_unit.syms {
-					sym := mod_unit.syms[left.data.ident.value]
+					sym :: mod_unit.syms[left.data.ident.value]
 					if sym.kind == .type_decl && c.type_kind(sym.tid) == .enum_type {
 						c.type_resolve_enum(c.type_of_unaliased(sym.tid))
 						return ComptimeValue{
@@ -330,7 +330,7 @@ fn (c &Cat) make_comptime_value_member(unit &Unit, scope_id string, e ast.Expr) 
 	}
 	if name == 'len' {
 		// `s.len` of a constant string
-		len_left := a.expr(e.data.ident.left)
+		len_left :: a.expr(e.data.ident.left)
 		if len_left.kind == .ident {
 			if const_id := c.comptime_const_value(unit, len_left.data.ident.value) {
 				const_expr := a.expr(const_id)
@@ -351,7 +351,7 @@ fn (c &Cat) make_comptime_value_member(unit &Unit, scope_id string, e ast.Expr) 
 				}
 			}
 		}
-		value := c.make_comptime_value_eval(unit, scope_id, e.data.ident.left, false) or { ComptimeValue{} }
+		value :: c.make_comptime_value_eval(unit, scope_id, e.data.ident.left, false) or { ComptimeValue{} }
 		if value.kind == .string {
 			return ComptimeValue{
 				kind:      .int
@@ -479,7 +479,7 @@ fn (c &Cat) rewrite_for_item_member(id ast.ExprId, item ComptimeForItem, name st
 		'type' {
 			// `elem` of a field referencing its own struct is unknown
 			c.typeinfo_self = item.owner
-			source := c.typeinfo_source(item.tid, false)
+			source :: c.typeinfo_source(item.tid, false)
 			c.typeinfo_self = 0
 			literal_id := c.parse_expr_source('&${source}'@(c.allocator), pos) or { return 0 }
 			a.move_expr(literal_id, id)
@@ -511,17 +511,17 @@ fn (c &Cat) rewrite_for_item_member(id ast.ExprId, item ComptimeForItem, name st
 
 // comptime_for unrolls `$for x in $typeof(T).fields { ... }` and loops over `.variants` or `.methods`.
 fn (c &Cat) comptime_for(sid ast.StmtId, st ast.Stmt) {
-	unit := c.fn_ctx.unit
+	unit :: c.fn_ctx.unit
 	a := unit.code_ast
-	for_stmt := a.stmt(st.data.ct.stmt_body)
-	for_data := for_stmt.data.for
-	iter := a.expr(for_data.cond)
+	for_stmt :: a.stmt(st.data.ct.stmt_body)
+	for_data :: for_stmt.data.for
+	iter :: a.expr(for_data.cond)
 	if iter.kind != .member || a.expr_kind(iter.data.ident.left) != .comptime_expr {
 		c.error('`\$for` iterates `\$typeof(T).fields`, `.variants` or `.methods`'@error, st.pos)
 		return
 	}
 	tid := c.type_of_typeof_operand(iter.data.ident.left)
-	usage := iter.data.ident.value
+	usage :: iter.data.ident.value
 	items := []ComptimeForItem{@allocator: c.allocator}
 	base := c.ts.with_refs(c.type_of_unaliased(tid), 0)
 	rec := c.ts.get(base)
@@ -531,7 +531,7 @@ fn (c &Cat) comptime_for(sid ast.StmtId, st ast.Stmt) {
 				c.error('`.fields` iteration requires a struct or union type, `${c.type_source_name(tid)}` is `${c.typeinfo_kind(tid)}`'@error, st.pos)
 				return
 			}
-			attrs := c.type_field_attrs(base)
+			attrs :: c.type_field_attrs(base)
 			for i, field in rec.data.st.fields {
 				items << ComptimeForItem{
 					ident: for_data.ident
@@ -569,7 +569,7 @@ fn (c &Cat) comptime_for(sid ast.StmtId, st ast.Stmt) {
 				if method_key.starts_with(prefix) && method.unit.code_ast.expr(method.expr).kind == .fn_expr
 					&& method.key !in c.gen_str_keys && !is_operator_ident(facts.last_scope_segment(method_key))
 					&& c.is_method_visible(method) {
-					method_fn := method.unit.code_ast.fn_data(method.unit.code_ast.expr(method.expr))
+					method_fn :: method.unit.code_ast.fn_data(method.unit.code_ast.expr(method.expr))
 					items << ComptimeForItem{
 						ident:  for_data.ident
 						kind:   .method
@@ -593,7 +593,7 @@ fn (c &Cat) comptime_for(sid ast.StmtId, st ast.Stmt) {
 		if a.stmt_kind(body_copy) == .block {
 			// all unrolled bodies get own scopes so locals do not collide
 			a.stmt_ref(body_copy).data.block.is_scoped = true
-			body_scope := a.stmt(body_copy).data.block.scope_id
+			body_scope :: a.stmt(body_copy).data.block.scope_id
 			c.rescope_stmt(a, body_copy, Rescope{
 				from: body_scope
 				to:   c.facts.intern('${body_scope}#${body.len}'@(c.facts.allocator))
@@ -616,17 +616,17 @@ fn (c &Cat) comptime_for(sid ast.StmtId, st ast.Stmt) {
 // type_field_attrs returns attribute strings of all fields of struct `struct_tid`.
 fn (c &Cat) type_field_attrs(struct_tid types.TypeId) [][]string {
 	out := [][]string{@allocator: c.allocator}
-	struct_data := c.ts.get(struct_tid).data.st
-	key := c.type_identity_key(c.ts.get(struct_tid))
+	struct_data :: c.ts.get(struct_tid).data.st
+	key :: c.type_identity_key(c.ts.get(struct_tid))
 	if key == '' {
 		return out
 	}
-	sym := c.lookup_top(c.unit_of_scope(struct_data.scope_id), struct_data.ident) or { return out }
+	sym :: c.lookup_top(c.unit_of_scope(struct_data.scope_id), struct_data.ident) or { return out }
 	a := sym.unit.code_ast
 	if a.stmt_kind(sym.stmt) != .struct_decl {
 		return out
 	}
-	struct_decl := a.struct_decl_data(a.stmt(sym.stmt))
+	struct_decl :: a.struct_decl_data(a.stmt(sym.stmt))
 	for _, field in struct_decl.struct_fields {
 		out << c.attr_strings(sym.unit, field.attributes)
 	}
@@ -638,11 +638,11 @@ fn (c &Cat) type_field_offset(struct_tid types.TypeId, index int) int {
 	if c.layout.array_size == 0 {
 		c.layout = c.facts.data_layout()
 	}
-	rec := c.ts.get(c.type_of_declaration(struct_tid))
+	rec :: c.ts.get(c.type_of_declaration(struct_tid))
 	if rec.kind == .union_type {
 		return 0
 	}
-	offsets := c.layout.field_offsets(c.ts, rec.data.st.fields, c.allocator)
+	offsets :: c.layout.field_offsets(c.ts, rec.data.st.fields, c.allocator)
 	if index < int(offsets.len) {
 		return offsets[index]
 	}
@@ -651,19 +651,19 @@ fn (c &Cat) type_field_offset(struct_tid types.TypeId, index int) int {
 
 // offsetof_value returns field offset of `$offsetof(Type.field)` expression `id`.
 fn (c &Cat) offsetof_value(id ast.ExprId) !int {
-	unit := c.fn_ctx.unit
+	unit :: c.fn_ctx.unit
 	a := unit.code_ast
-	comptime_data := a.expr(id).data.ct
+	comptime_data :: a.expr(id).data.ct
 	operand := comptime_data.left
 	for a.expr_kind(operand) == .group {
 		operand = a.expr(operand).data.group.left
 	}
-	member := a.expr(operand)
+	member :: a.expr(operand)
 	if member.kind != .member {
 		return error('(${@code.file}:${@code.line}) `\$offsetof` expects `<TypeIdent>.<field>`, got ${ast.expr_type_name(member.kind)}'@error)
 	}
 	tid := types.TypeId(0)
-	left := a.expr(member.data.ident.left)
+	left :: a.expr(member.data.ident.left)
 	if left.kind == .ident {
 		if poly_tid := c.poly_binding(left.data.ident.value) {
 			tid = poly_tid
@@ -698,8 +698,8 @@ fn (c &Cat) attr_strings(unit &Unit, attrs [4]ast.Attribute) []string {
 			break
 		}
 		if attr.value != ast.c_nothing {
-			value_expr := unit.code_ast.expr(attr.value)
-			text := if value_expr.kind == .ident {
+			value_expr :: unit.code_ast.expr(attr.value)
+			text :: if value_expr.kind == .ident {
 				value_expr.data.ident.value
 			} else {
 				c.comptime_value_string(c.make_comptime_value_eval(unit, unit.scope_id, attr.value, false) or { ComptimeValue{kind: .string, string_value: ''} })

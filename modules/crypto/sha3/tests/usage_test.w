@@ -8,9 +8,9 @@ fn test_api_call() ! {
 	digest_256 := sha3.new_digest(sha3.rate_256, sha3.size_256)!
 	digest_384 := sha3.new_digest(sha3.rate_384, sha3.size_384)!
 	digest_512 := sha3.new_digest(sha3.rate_512, sha3.size_512)!
-	digest_keccak_224 := sha3.new_digest(sha3.rate_224, sha3.size_224, padding: .keccak)!
+	digest_keccak_224 :: sha3.new_digest(sha3.rate_224, sha3.size_224, padding: .keccak)!
 	digest_keccak_256 := sha3.new_digest(sha3.rate_256, sha3.size_256, padding: .keccak)!
-	digest_keccak_384 := sha3.new_digest(sha3.rate_384, sha3.size_384, padding: .keccak)!
+	digest_keccak_384 :: sha3.new_digest(sha3.rate_384, sha3.size_384, padding: .keccak)!
 	digest_keccak_512 := sha3.new_digest(sha3.rate_512, sha3.size_512, padding: .keccak)!
 
 	// Result should be same as shortened version
@@ -100,7 +100,7 @@ fn test_api_call() ! {
 	}
 	// Shoud be XOFRateError
 	{
-		should_be_error := sha3.new_xof_digest(0, sha3.size_256) or { nil }
+		should_be_error :: sha3.new_xof_digest(0, sha3.size_256) or { nil }
 		assert should_be_error == nil, 'new_xof_digest(0, sha3.size_256) should be error'
 	}
 }

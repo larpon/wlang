@@ -27,10 +27,10 @@ fn test_keyword_field_names() {
 	i.type = 8
 	assert i.type == 8
 
-	u := Raw{type: 42}
+	u :: Raw{type: 42}
 	assert u.type == 42
 
-	k := Kind.match
+	k :: Kind.match
 	assert k == .match
 	assert k != .type
 	assert int(Kind.type) == 0

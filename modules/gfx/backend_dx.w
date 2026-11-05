@@ -68,7 +68,7 @@ fn (c &Context) backend_shutdown() {
 
 // backend_make_image creates the color texture with a depth buffer, plus a multisampled color texture for MSAA images.
 fn (c &Context) backend_make_image(slot &ImageSlot) ! {
-	d3d_state := c.dx_state()
+	d3d_state :: c.dx_state()
 	texture :: dx_make_image(d3d_state.shim_context, slot.desc.width, slot.desc.height, slot.desc.sample_count)
 	if texture == nil {
 		return error('gfx: D3D12 CreateCommittedResource (image with ${slot.desc.sample_count} samples) failed'@error)
@@ -87,7 +87,7 @@ fn (c &Context) backend_begin_pass(slot &ImageSlot, pass Pass) {
 	if pass.load != .clear {
 		return
 	}
-	d3d_state := c.dx_state()
+	d3d_state :: c.dx_state()
 	dx_clear(d3d_state.shim_context, slot.dx_texture, f32(pass.clear_color.r) / 255.0, f32(pass.clear_color.g) / 255.0, f32(pass.clear_color.b) / 255.0, f32(pass.clear_color.a) / 255.0)
 }
 
@@ -99,12 +99,12 @@ fn (c &Context) backend_read_pixels(slot &ImageSlot, dst []u8) ! {
 }
 
 fn (c &Context) backend_read_region(slot &ImageSlot, x int, y int, w int, h int, dst []u8) ! {
-	d3d_state := c.dx_state()
+	d3d_state :: c.dx_state()
 	dx_read_region(d3d_state.shim_context, slot.dx_texture, x, y, w, h, dst.data)
 }
 
 fn (c &Context) backend_update_image(slot &ImageSlot, src []u8) ! {
-	d3d_state := c.dx_state()
+	d3d_state :: c.dx_state()
 	dx_update_image(d3d_state.shim_context, slot.dx_texture, slot.desc.width, slot.desc.height, src.data)
 }
 

@@ -17,7 +17,7 @@ fn plus_one(x int, log []string) !int {
 	defer {
 		log << 'defer ${$returned}'
 	}
-	half := half_of_even(x) or { return error('wrapped ${err.msg()}') }
+	half :: half_of_even(x) or { return error('wrapped ${err.msg()}') }
 	return half + 1
 }
 

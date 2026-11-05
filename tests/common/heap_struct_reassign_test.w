@@ -17,7 +17,7 @@ fn test_heap_struct_reassign() {
 	assert b.x == 2.0
 	assert b.y == 4.0
 
-	cond := true
+	cond :: true
 	if cond {
 		b = &Ball{x: 42.0, y: 99.0}
 	}

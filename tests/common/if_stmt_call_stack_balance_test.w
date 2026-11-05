@@ -10,14 +10,14 @@ fn side_effect() bool {
 }
 
 fn test_if_stmt_call_stack_balance() {
-	x := 0
+	x :: 0
 
 	// if-statement: call return value must be discarded
 	if x == 0 {
 		side_effect()
 	}
 
-	a := 1 + 2
+	a :: 1 + 2
 	assert a == 3
 
 	// Multiple if-statements with calls
@@ -28,7 +28,7 @@ fn test_if_stmt_call_stack_balance() {
 		side_effect()
 	}
 
-	b := 10 + 20
+	b :: 10 + 20
 	assert b == 30
 
 	// Nested if with call in inner block
@@ -38,7 +38,7 @@ fn test_if_stmt_call_stack_balance() {
 		}
 	}
 
-	c := 5 * 5
+	c :: 5 * 5
 	assert c == 25
 
 	// if-else with calls in both branches
@@ -48,16 +48,16 @@ fn test_if_stmt_call_stack_balance() {
 		side_effect()
 	}
 
-	d := 100
+	d :: 100
 	assert d == 100
 
 	// if-expression: value must be preserved
-	e := if true { 10 } else { 20 }
+	e :: if true { 10 } else { 20 }
 	assert e == 10
 
-	f := if false { 10 } else { 20 }
+	f :: if false { 10 } else { 20 }
 	assert f == 20
 
-	g := if x == 0 { returns_int() } else { 0 }
+	g :: if x == 0 { returns_int() } else { 0 }
 	assert g == 42
 }

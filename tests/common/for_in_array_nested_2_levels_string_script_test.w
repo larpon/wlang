@@ -1,7 +1,7 @@
 s := ''
 for x in ['a', 'b'] {
 	for y in ['1', '2'] {
-		inner := [x, y, '${x}${y}']
+		inner :: [x, y, '${x}${y}']
 		s = '${s}${inner[0]}${inner[1]}${inner[2]}'
 	}
 }

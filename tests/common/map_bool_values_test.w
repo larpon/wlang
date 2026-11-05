@@ -6,14 +6,14 @@ fn test_map_bool_values() {
 	assert !flags['off']
 	assert !flags['missing']
 
-	x := flags['on']
+	x :: flags['on']
 	assert x
 
 	ops := #[string]#[string]bool{}
 	inner := #[string]bool{}
 	inner['=='] = true
 	ops['Foo'] = inner
-	got := ops['Foo']
+	got :: ops['Foo']
 	assert got['==']
 	assert !got['!=']
 	assert ops['Foo']['==']

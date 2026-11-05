@@ -14,9 +14,9 @@ pub struct ArrayInitElemHintRetRes {
 // array_init_elem_hint returns the element type `e`s entries are checked against and `true` if
 // the first entry is the one stating that type (`[e1, e2]` infers it from `e1`).
 pub fn array_init_elem_hint(a &Ast, ts &types.Types, e Expr) ArrayInitElemHintRetRes {
-	ai := e.data.array_ini
+	ai :: e.data.array_ini
 	if ai.is_fixed {
-		rec := ts.get(ai.tid)
+		rec :: ts.get(ai.tid)
 		if rec.kind == .fixed_array {
 			return ArrayInitElemHintRetRes{
 				tid: rec.data.fa.value_type
@@ -32,7 +32,7 @@ pub fn array_init_elem_hint(a &Ast, ts &types.Types, e Expr) ArrayInitElemHintRe
 			tid: ai.tid
 		}
 	}
-	first := a.expr(ai.exprs[0])
+	first :: a.expr(ai.exprs[0])
 	if first.kind == .cast_expr {
 		return ArrayInitElemHintRetRes{
 			tid:               first.data.group.tid
@@ -64,7 +64,7 @@ pub fn enum_value_shorthand(a &Ast, ts &types.Types, id ExprId, hint types.TypeI
 	if id == c_nothing || hint <= 0 || ts.get(hint).refs > 0 {
 		return none
 	}
-	rec := ts.get(hint)
+	rec :: ts.get(hint)
 	type_ident := if rec.kind == .deferred {
 		if rec.data.type_name.poly_args.len > 0 {
 			return none
@@ -80,11 +80,11 @@ pub fn enum_value_shorthand(a &Ast, ts &types.Types, id ExprId, hint types.TypeI
 
 // array_first_enum_chain returns the `<Enum>` / `<module>.<Enum>` prefix of a short literal *first* entry, `''` otherwise.
 pub fn array_first_enum_chain(a &Ast, e Expr, al mem.Allocator) string {
-	ai := e.data.array_ini
+	ai :: e.data.array_ini
 	if ai.is_fixed || ai.exprs.len < 2 {
 		return ''
 	}
-	first := a.expr(ai.exprs[0])
+	first :: a.expr(ai.exprs[0])
 	if first.kind == .member {
 		if first.data.ident.dyn_ident != c_nothing {
 			return ''
@@ -102,12 +102,12 @@ pub fn enum_tail_shorthand(a &Ast, id ExprId, chain string, al mem.Allocator) ?s
 	if chain == '' {
 		return none
 	}
-	expr := a.expr(id)
+	expr :: a.expr(id)
 	if expr.kind == .member {
 		if expr.data.ident.dyn_ident != c_nothing {
 			return none
 		}
-		left := member_chain_ident(a, expr.data.ident.left, al) or { return none }
+		left :: member_chain_ident(a, expr.data.ident.left, al) or { return none }
 		if left == chain {
 			return '.${expr.data.ident.value}'@(al)
 		}
@@ -116,7 +116,7 @@ pub fn enum_tail_shorthand(a &Ast, id ExprId, chain string, al mem.Allocator) ?s
 }
 
 fn member_chain_ident(a &Ast, id ExprId, al mem.Allocator) ?string {
-	expr := a.expr(id)
+	expr :: a.expr(id)
 	if expr.kind == .ident {
 		return expr.data.ident.value
 	}
@@ -124,7 +124,7 @@ fn member_chain_ident(a &Ast, id ExprId, al mem.Allocator) ?string {
 		if expr.data.ident.dyn_ident != c_nothing {
 			return none
 		}
-		left := member_chain_ident(a, expr.data.ident.left, al)!
+		left :: member_chain_ident(a, expr.data.ident.left, al)!
 		return '${left}.${expr.data.ident.value}'@(al)
 	}
 	return none
@@ -132,7 +132,7 @@ fn member_chain_ident(a &Ast, id ExprId, al mem.Allocator) ?string {
 
 // cast_type_or_unknown returns the type `id` casts to, if `id` is a cast, `0` (unknown) otherwise.
 fn cast_type_or_unknown(a &Ast, id ExprId) types.TypeId {
-	expr := a.expr(id)
+	expr :: a.expr(id)
 	if expr.kind == .cast_expr {
 		return expr.data.group.tid
 	}
@@ -145,9 +145,9 @@ pub fn redundant_cast_operand(a &Ast, ts &types.Types, id ExprId, hint types.Typ
 		return none
 	}
 	target := ts.native_scalar_prim(hint) or { return none }
-	expr := a.expr(id)
+	expr :: a.expr(id)
 	if expr.kind == .cast_expr {
-		cast_target := ts.native_scalar_prim(expr.data.group.tid) or { return none }
+		cast_target :: ts.native_scalar_prim(expr.data.group.tid) or { return none }
 		if cast_target == target && literal_needs_no_cast(a, expr.data.group.left, target) {
 			return expr.data.group.left
 		}

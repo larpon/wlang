@@ -54,7 +54,7 @@ fn test_many_divisions() {
 		c := a.mul(b)
 		assert c.div(a) == b
 		assert c.div(b) == a
-		qr := a.div_mod(b)
+		qr :: a.div_mod(b)
 		q := qr.quotient
 		r := qr.remainder
 		assert (q.mul(b)).plus(r) == a
@@ -62,14 +62,14 @@ fn test_many_divisions() {
 }
 
 fn random_number(length int) Integer {
-	numbers := '0123456789'
+	numbers :: '0123456789'
 	stri := ''
 	for _ in 0..length {
-		i := rand.intn(10) or { 0 }
+		i :: rand.intn(10) or { 0 }
 		nr := numbers[i]
 		// NOTE: W has no `+` for strings
 		stri = '${stri}${nr.ascii_str()}'
 	}
-	res := integer_from_string(stri) or { panic(err.msg()) }
+	res :: integer_from_string(stri) or { panic(err.msg()) }
 	return res
 }

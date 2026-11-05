@@ -37,7 +37,7 @@ pub fn (rng &SplitMix64RNG) u8() u8 {
 	}
 	rng.buffer = rng.u64()
 	rng.bytes_left = 7
-	value := u8(rng.buffer)
+	value :: u8(rng.buffer)
 	rng.buffer >>= 8
 	return value
 }
@@ -47,7 +47,7 @@ pub fn (rng &SplitMix64RNG) u8() u8 {
 pub fn (rng &SplitMix64RNG) u16() u16 {
 	if rng.bytes_left >= 2 {
 		rng.bytes_left -= 2
-		value := u16(rng.buffer)
+		value :: u16(rng.buffer)
 		rng.buffer >>= 16
 		return value
 	}
@@ -62,7 +62,7 @@ pub fn (rng &SplitMix64RNG) u16() u16 {
 pub fn (rng &SplitMix64RNG) u32() u32 {
 	if rng.bytes_left >= 4 {
 		rng.bytes_left -= 4
-		value := u32(rng.buffer)
+		value :: u32(rng.buffer)
 		rng.buffer >>= 32
 		return value
 	}

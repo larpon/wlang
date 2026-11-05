@@ -130,7 +130,7 @@ fn (c &Context) wgpu_setup_uniform_buffer(webgpu_state &WGPUState) ! {
 		usage: c_wgpu_buffer_usage_uniform | c_wgpu_buffer_usage_copy_dst
 		size:  u64(c_wgpu_uniforms_size)
 	}
-	uniform_buffer := wgpu_device_create_buffer(webgpu_state.device, &buffer_desc)
+	uniform_buffer :: wgpu_device_create_buffer(webgpu_state.device, &buffer_desc)
 	if uniform_buffer == nil {
 		return error('gfx: wgpuDeviceCreateBuffer (uniform) failed'@error)
 	}
@@ -268,17 +268,17 @@ fn (s &WGPUState) create_pipeline(position_format VertexFormat, position_offset 
 	if module == nil {
 		return nil
 	}
-	position_attribute := WGPUVertexAttribute{
+	position_attribute :: WGPUVertexAttribute{
 		format:         wgpu_vertex_format(position_format)
 		offset:         u64(position_offset)
 		shaderLocation: u32(0)
 	}
-	color_attribute := WGPUVertexAttribute{
+	color_attribute :: WGPUVertexAttribute{
 		format:         wgpu_vertex_format(color_format)
 		offset:         u64(if color_offset >= 0 { color_offset } else { 0 })
 		shaderLocation: u32(1)
 	}
-	uv_attribute := WGPUVertexAttribute{
+	uv_attribute :: WGPUVertexAttribute{
 		format:         c_wgpu_vertex_format_float32x2
 		offset:         u64(if uv_offset >= 0 { uv_offset } else { 0 })
 		shaderLocation: u32(2)
@@ -300,7 +300,7 @@ fn (s &WGPUState) create_pipeline(position_format VertexFormat, position_offset 
 		attributeCount: usize(attribute_count)
 		attributes:     &void(&attributes[0])
 	}
-	vertex_state := WGPUVertexState{
+	vertex_state :: WGPUVertexState{
 		module:      module
 		entryPoint:  WGPUStringView{
 			data:   &char(vertex_entry_point.str)
@@ -335,12 +335,12 @@ fn (s &WGPUState) create_pipeline(position_format VertexFormat, position_offset 
 		targetCount: usize(1)
 		targets:     &void(&color_target)
 	}
-	primitive_state := WGPUPrimitiveState{
+	primitive_state :: WGPUPrimitiveState{
 		topology:  topology
 		frontFace: c_wgpu_front_face_ccw
 		cullMode:  c_wgpu_cull_mode_none
 	}
-	multisample_state := WGPUMultisampleState{
+	multisample_state :: WGPUMultisampleState{
 		count: u32(sample_count)
 		mask:  u32(0xffffffff)
 	}
@@ -352,7 +352,7 @@ fn (s &WGPUState) create_pipeline(position_format VertexFormat, position_offset 
 		multisample:  multisample_state
 		fragment:     &void(&fragment_state)
 	}
-	render_pipeline := wgpu_device_create_render_pipeline(s.device, &pipeline_desc)
+	render_pipeline :: wgpu_device_create_render_pipeline(s.device, &pipeline_desc)
 	wgpu_shader_module_release(module)
 	return render_pipeline
 }
@@ -384,7 +384,7 @@ fn (s &WGPUState) make_texture_bind_group(render_pipeline &void, view &void, sam
 		entryCount: entry_count
 		entries:    &void(&entries[0])
 	}
-	bind_group := wgpu_device_create_bind_group(s.device, &bind_group_desc)
+	bind_group :: wgpu_device_create_bind_group(s.device, &bind_group_desc)
 	wgpu_bind_group_layout_release(layout)
 	return bind_group
 }
@@ -401,7 +401,7 @@ fn wgpu_address_mode(wrap Wrap) u32 {
 
 fn (c &Context) wgpu_make_sampler(webgpu_state &WGPUState) &void {
 	sampler_desc := SamplerDesc{}
-	slot := c.sampler_slot(c.applied_sampler) or { nil }
+	slot :: c.sampler_slot(c.applied_sampler) or { nil }
 	if slot != nil {
 		sampler_desc = slot.desc
 	}
@@ -420,7 +420,7 @@ fn (c &Context) wgpu_make_sampler(webgpu_state &WGPUState) &void {
 }
 
 fn (c &Context) wgpu_applied_image() &ImageSlot {
-	slot := c.image_slot(c.applied_image) or { return nil }
+	slot :: c.image_slot(c.applied_image) or { return nil }
 	return slot
 }
 
@@ -437,13 +437,13 @@ fn (s &WGPUState) write_uniforms(mvp Mat4, tint Color) {
 }
 
 fn (c &Context) wgpu_applied_index_buffer() &BufferSlot {
-	slot := c.buffer_slot(c.applied_index_buffer) or { return nil }
+	slot :: c.buffer_slot(c.applied_index_buffer) or { return nil }
 	return slot
 }
 
 // wgpu_shader_wgsl returns the translated WGSL fragment function of `shader`, or ''
 fn (c &Context) wgpu_shader_wgsl(shader Shader) string {
-	slot := c.shader_slot(shader) or { return '' }
+	slot :: c.shader_slot(shader) or { return '' }
 	return slot.wgpu_wgsl
 }
 
@@ -451,7 +451,7 @@ fn (c &Context) backend_draw(base int, count int) {
 	c.wgpu_flush_immediate() // keeps 2D and 3D draws in order
 	webgpu_state := c.wgpu_state()
 	pipeline_slot := c.pipeline_slot(c.applied_pipeline) or { return }
-	vertex_buf := c.buffer_slot(c.applied_vertex_buffer) or { return }
+	vertex_buf :: c.buffer_slot(c.applied_vertex_buffer) or { return }
 	target := c.image_slot(c.pass_target) or { return }
 	if target.wgpu_texture_view == nil || vertex_buf.wgpu_buffer == nil {
 		return

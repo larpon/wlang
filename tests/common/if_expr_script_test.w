@@ -9,7 +9,7 @@ assert z == 2
 
 // last statement value
 a :: if true {
-	w := 10
+	w :: 10
 	w + 5
 } else { 0 }
 assert a == 15

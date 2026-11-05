@@ -3,6 +3,6 @@ fn f() !int {
 }
 
 fn main() {
-	n := f() or { panic('boom') }
+	n :: f() or { panic('boom') }
 	assert n == 1
 }

@@ -13,10 +13,10 @@ fn g(x f64, y f64) f64 {
 }
 
 fn test_generic_chan_return() {
-	ch := mk_chan.<f64>(fn() f64 {
+	ch :: mk_chan.<f64>(fn() f64 {
 		return g(3, 4)
 	})
 	ch <- 13.4
-	res := <-ch
+	res :: <-ch
 	assert res == 13.4
 }

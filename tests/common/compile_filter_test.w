@@ -14,7 +14,7 @@ c_program_path :: '${@code.dir}/comptime_run_module_reach_test.w'
 // compile_filtered compiles the finalized program of `compiled` with `filter`.
 // compile_filtered returns `true` if the program reads a module fn `filter` skipped.
 fn compile_filtered(compiled &code.CompileRetRes, filter &vm.CompileFilter, a mem.Allocator) bool {
-	memory := vm.new_memory(compiled.types_reg, a)
+	memory :: vm.new_memory(compiled.types_reg, a)
 	c := vm.make_compiler(vm.CompilerConfig{
 		wtrace:         w.make_trace(.compile_time, 1)
 		facts:          compiled.facts

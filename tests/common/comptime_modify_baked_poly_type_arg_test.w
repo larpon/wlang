@@ -6,7 +6,7 @@ struct Opts {
 }
 
 fn test_comptime_modify_baked_poly_type_arg() {
-	m := flag.to_struct.<Opts>(['--verbose', '--name', 'w'], style: .v_flag_parser) or {
+	m :: flag.to_struct.<Opts>(['--verbose', '--name', 'w'], style: .v_flag_parser) or {
 		panic(err.msg())
 	}
 	assert m.res.verbose

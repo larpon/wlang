@@ -11,8 +11,8 @@ fn f() !St {
 }
 
 fn main() {
-	d := f() or { St{v: 0} }.double()
-	n := f() or { St{v: 0} }.v
+	d :: f() or { St{v: 0} }.double()
+	n :: f() or { St{v: 0} }.v
 	assert d == 10
 	assert n == 5
 }

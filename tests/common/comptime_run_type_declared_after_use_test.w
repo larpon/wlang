@@ -9,7 +9,7 @@ struct Sx {
 xs :: $run make() // `$run` calls `make` that is defined *after* the `$run` call statement...
 
 fn make() int {
-	s := Sx{
+	s :: Sx{
 		v: 2
 	}
 	return s.v

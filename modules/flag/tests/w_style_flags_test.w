@@ -39,8 +39,8 @@ fn exe_and_w_args_with_tail() []string {
 }
 
 fn check_pure_w_style(args []string, skip u16) ! {
-	m := flag.to_struct.<Prefs>(args, skip: skip, style: .w)!
-	prefs := m.res
+	m :: flag.to_struct.<Prefs>(args, skip: skip, style: .w)!
+	prefs :: m.res
 	assert prefs.version
 	assert prefs.is_live
 	assert prefs.is_done
@@ -54,8 +54,8 @@ fn check_pure_w_style(args []string, skip u16) ! {
 }
 
 fn check_pure_w_style_with_tail(args []string, skip u16) ! {
-	m := flag.to_struct.<Prefs>(args, skip: skip, style: .w)!
-	prefs := m.res
+	m :: flag.to_struct.<Prefs>(args, skip: skip, style: .w)!
+	prefs :: m.res
 	assert prefs.version
 	assert prefs.is_live
 	assert prefs.is_done

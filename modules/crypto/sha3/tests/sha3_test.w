@@ -150,22 +150,22 @@ empty_message_keccak_512 :: [
 fn test_0_length_hash() {
 	input := []u8{}
 
-	output_224 := sha3.sum224(input)
+	output_224 :: sha3.sum224(input)
 	assert output_224 == empty_message_sha3_224
 
-	output_256 := sha3.sum256(input)
+	output_256 :: sha3.sum256(input)
 	assert output_256 == empty_message_sha3_256
 
-	output_384 := sha3.sum384(input)
+	output_384 :: sha3.sum384(input)
 	assert output_384 == empty_message_sha3_384
 
-	output_512 := sha3.sum512(input)
+	output_512 :: sha3.sum512(input)
 	assert output_512 == empty_message_sha3_512
 
-	output_keccak_256 := sha3.keccak256(input)
+	output_keccak_256 :: sha3.keccak256(input)
 	assert output_keccak_256 == empty_message_keccak_256
 
-	output_keccak_512 := sha3.keccak512(input)
+	output_keccak_512 :: sha3.keccak512(input)
 	assert output_keccak_512 == empty_message_keccak_512
 }
 
@@ -424,22 +424,22 @@ test_200_message_keccak_512 :: [
 ]
 
 fn test_200_length_hash() {
-	output_224 := sha3.sum224(input_200)
+	output_224 :: sha3.sum224(input_200)
 	assert output_224 == test_200_message_sha3_224
 
-	output_256 := sha3.sum256(input_200)
+	output_256 :: sha3.sum256(input_200)
 	assert output_256 == test_200_message_sha3_256
 
-	output_384 := sha3.sum384(input_200)
+	output_384 :: sha3.sum384(input_200)
 	assert output_384 == test_200_message_sha3_384
 
-	output_512 := sha3.sum512(input_200)
+	output_512 :: sha3.sum512(input_200)
 	assert output_512 == test_200_message_sha3_512
 
-	output_keccak_256 := sha3.keccak256(input_200)
+	output_keccak_256 :: sha3.keccak256(input_200)
 	assert output_keccak_256 == test_200_message_keccak_256
 
-	output_keccak_512 := sha3.keccak512(input_200)
+	output_keccak_512 :: sha3.keccak512(input_200)
 	assert output_keccak_512 == test_200_message_keccak_512
 }
 
@@ -964,10 +964,10 @@ empty_message_shake256 :: [
 fn test_0_length_xof() {
 	input := []u8{}
 
-	output_128 := sha3.shake128(input, 512)
+	output_128 :: sha3.shake128(input, 512)
 	assert output_128 == empty_message_shake128
 
-	output_256 := sha3.shake256(input, 512)
+	output_256 :: sha3.shake256(input, 512)
 	assert output_256 == empty_message_shake256
 }
 
@@ -1490,11 +1490,11 @@ test_200_message_shake256 :: [
 ]
 
 fn test_200_length_xof() {
-	input := []u8{}
+	input :: []u8{}
 
-	output_128 := sha3.shake128(input_200, 512)
+	output_128 :: sha3.shake128(input_200, 512)
 	assert output_128 == test_200_message_shake128
 
-	output_256 := sha3.shake256(input_200, 512)
+	output_256 :: sha3.shake256(input_200, 512)
 	assert output_256 == test_200_message_shake256
 }

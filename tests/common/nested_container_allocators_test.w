@@ -40,7 +40,7 @@ fn test_nested_container_allocators() {
 
 	mm := #[string]#[string]int{@allocator: al}
 	mm['a']['x'] = 1
-	outer_and_inner := counts.allocs
+	outer_and_inner :: counts.allocs
 	assert mm['missing'].len == 0
 	assert mm['a']['y'] == 0
 	assert counts.allocs == outer_and_inner
@@ -57,7 +57,7 @@ fn test_nested_container_allocators() {
 	ma['k'] << 5
 	ma['k'] << 6
 	assert ma['k'].len == 2
-	before_free := counts.frees
+	before_free :: counts.frees
 	for _, arr in ma {
 		arr.free()
 	}

@@ -16,13 +16,13 @@ fn test_array_decl_from_struct_field() {
 	a[0] = 42
 	assert h.arr[0] == 42
 
-	b := h.arr
+	b :: h.arr
 	h.arr = []int{cap: 1}
 	assert b.len == 2
 	assert h.arr.len == 0
 
 	h.m['k'] = 7
-	mm := h.m
+	mm :: h.m
 	h.m = #[string]int{}
 	assert mm.len == 1
 	assert h.m.len == 0

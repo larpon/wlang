@@ -12,7 +12,7 @@ fn test_array_set_inside_if() {
 	assert a[0] == 99
 
 	b := [10, 20, 30]
-	i := 2
+	i :: 2
 	if i == 0 {
 		b[0] = 100
 	} else if i == 1 {

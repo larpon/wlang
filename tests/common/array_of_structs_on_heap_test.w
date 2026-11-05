@@ -19,7 +19,7 @@ fn test_array_of_structs_on_heap() {
 	assert a.len == 3
 	assert a[2].x == 5
 
-	popped := a.pop()
+	popped :: a.pop()
 	assert a.len == 2
 	assert popped.x == 5
 	assert popped.y == 6

@@ -1,6 +1,6 @@
 fn test_fixed_array_copy_assignment() {
-	a := [5]int{10, 20, 30, 40, 50}
-	b := a
+	a :: [5]int{10, 20, 30, 40, 50}
+	b :: a
 	assert b.len == 5
 	assert b[0] == 10
 	assert b[1] == 20

@@ -9,7 +9,7 @@ struct PaddedBytes {
 }
 
 fn test_push_of_unaligned_elements() {
-	s := PaddedBytes{
+	s :: PaddedBytes{
 		pad:   1
 		bytes: [8]u8{init: 3}
 		tail:  [4]u8{init: 5}

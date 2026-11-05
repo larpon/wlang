@@ -18,30 +18,30 @@ fn first(q [4]u8) u8 {
 }
 
 fn test_array_literal_for_fixed_array() {
-	q := Quad{
+	q :: Quad{
 		octets: [127, 0, 0, 1]
 		name:   'ip'
 	}
 	assert q.octets[0] == 127
 	assert q.octets[3] == 1
 
-	short := Quad{
+	short :: Quad{
 		octets: [1, 2]
 	}
 	assert short.octets[1] == 2
 	assert short.octets[3] == 0
 
-	h := &Quad{
+	h :: &Quad{
 		octets: [8, 8, 4, 4]
 	}
 	assert h.octets[2] == 4
 
-	p := Pair{
+	p :: Pair{
 		both: [3, 4]
 	}
 	assert p.both[1] == 4
 
-	wr := Wrap{
+	wr :: Wrap{
 		t: [7, 8, 9]
 	}
 	assert wr.t[2] == 9

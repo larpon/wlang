@@ -85,7 +85,7 @@ pub fn (c &Context) gamepad_count() int {
 	if c.gamepad_state == nil {
 		return 0
 	}
-	state := &GamepadState(c.gamepad_state)
+	state :: &GamepadState(c.gamepad_state)
 	open_count := 0
 	for i := 0; i < state.gamepads.len; i++ {
 		if state.gamepads[i].is_open {
@@ -100,7 +100,7 @@ pub fn (c &Context) is_gamepad_connected(index int) bool {
 	if c.gamepad_state == nil {
 		return false
 	}
-	state := &GamepadState(c.gamepad_state)
+	state :: &GamepadState(c.gamepad_state)
 	if index < 0 || index >= state.gamepads.len {
 		return false
 	}

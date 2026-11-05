@@ -19,8 +19,8 @@ pub fn display_width(s string, ambiguous_width int) int {
 	i := 0
 	n := 0
 	for i < int(s.len) {
-		c_len := s.str[i].utf8_char_len()
-		p := east_asian_width_property_at(s, i)
+		c_len :: s.str[i].utf8_char_len()
+		p :: east_asian_width_property_at(s, i)
 		n += if p == .ambiguous {
 			ambiguous_width
 		} else if p == .full || p == .wide {
@@ -35,18 +35,18 @@ pub fn display_width(s string, ambiguous_width int) int {
 
 // width_property_at returns the East Asian Width properties at string[index]
 pub fn east_asian_width_property_at(s string, index int) EastAsianWidthProperty {
-	codepoint := get_rune(s, index)
+	codepoint :: get_rune(s, index)
 	left := 0
 	right := c_east_asian_width_data_len - 1
 	for left <= right {
-		middle := left + ((right - left) / 2)
-		entry := c_east_asian_width_data[middle]
+		middle :: left + ((right - left) / 2)
+		entry :: c_east_asian_width_data[middle]
 		if codepoint < entry.point {
 			right = middle - 1
 			continue
 		}
 
-		last := entry.point + entry.len
+		last :: entry.point + entry.len
 		if codepoint > last {
 			left = middle + 1
 			continue
