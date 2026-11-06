@@ -170,57 +170,59 @@ pub fn (f &Facts) add_module_alias(scope_id string, alias_name string, mod_key s
 
 // Facts tracks scopes and code-wide flags
 pub struct Facts {
-	inputs           []w.Input
-	modules          #[string]ModuleAst // key = alias (`builtin` for the builtin module), in import order
-	scopes           []Scope
+	inputs             []w.Input
+	modules            #[string]ModuleAst // key = alias (`builtin` for the builtin module), in import order
+	scopes             []Scope
 
-	scope_pos        #[string]int // scope name -> position in `scopes` + 1
-	env              &w.BuildEnv = nil // build configuration for current compile
-	scope_ids        []string // interned scope paths
-	scope_id_pos     #[string]int // interned scope path -> position in `scope_ids` + 1
-	key              []string // current scope segment stack
-	key_id           string // optimize help for `cur_scope_id`
-	key_dirty        bool // optimize help for `cur_scope_id`
-	code             Code
-	stats            Stats // active stats for the *current* parsed/finalized AST
-	c_flags          []CFlag
-	addr_taken       #[string]bool // `x`/`f` of `&x`, `&x.f`, `&x[i]`
-	addr_taken_known bool
-	alias_names      #[string]bool // module alias names (`y` in `$import x as y`)
-	foreign_layouts  #[string]target.CLayout // Layout declared by `@[foreign: <lib>; size: <bytes>]`, key: `<scope_id>.<ident>`
-	access_table     #[string]&AccessTable // key = the AST's scope_id
-	types_reg        &types.Types = nil
-	solver           dag.Solver
+	scope_pos          #[string]int // scope name -> position in `scopes` + 1
+	env                &w.BuildEnv = nil // build configuration for current compile
+	scope_ids          []string // interned scope paths
+	scope_id_pos       #[string]int // interned scope path -> position in `scope_ids` + 1
+	key                []string // current scope segment stack
+	key_id             string // optimize help for `cur_scope_id`
+	key_dirty          bool // optimize help for `cur_scope_id`
+	code               Code
+	stats              Stats // active stats for the *current* parsed/finalized AST
+	c_flags            []CFlag
+	addr_taken         #[string]bool // `x`/`f` of `&x`, `&x.f`, `&x[i]`
+	addr_taken_known   bool
+	alias_names        #[string]bool // module alias names (`y` in `$import x as y`)
+	recognized_defines #[string]bool // `x` of all parsed `@d.x`
+	foreign_layouts    #[string]target.CLayout // Layout declared by `@[foreign: <lib>; size: <bytes>]`, key: `<scope_id>.<ident>`
+	access_table       #[string]&AccessTable // key = the AST's scope_id
+	types_reg          &types.Types = nil
+	solver             dag.Solver
 	// key `<tid>|<scope_id>|<ptr>|<alias>`
-	nested_resolved  #[string]types.TypeId
+	nested_resolved    #[string]types.TypeId
 
-	nested_resolving #[string]types.TypeId
-	nested_cut       #[types.TypeId]bool
-	allocator        mem.Allocator
+	nested_resolving   #[string]types.TypeId
+	nested_cut         #[types.TypeId]bool
+	allocator          mem.Allocator
 }
 
 // new_facts returns a heap allocated `Facts` with the `global` scope and the builtin types pre-registered.
 pub fn new_facts(types_reg &types.Types, allocator mem.Allocator) &Facts {
 	f := &Facts{
-		types_reg:        types_reg
-		inputs:           []w.Input{cap: 4, @allocator: allocator}
-		modules:          #[string]ModuleAst{@allocator: allocator}
-		scopes:           []Scope{cap: 32, @allocator: allocator}
-		scope_pos:        #[string]int{@allocator: allocator}
-		scope_ids:        []string{cap: 32, @allocator: allocator}
-		scope_id_pos:     #[string]int{@allocator: allocator}
-		key:              []string{cap: 8, @allocator: allocator}
-		c_flags:          []CFlag{@allocator: allocator}
-		addr_taken:       #[string]bool{@allocator: allocator}
-		alias_names:      #[string]bool{@allocator: allocator}
-		foreign_layouts:  #[string]target.CLayout{@allocator: allocator}
-		access_table:     #[string]&AccessTable{@allocator: allocator}
-		solver:           dag.make(allocator)
-		nested_resolved:  #[string]types.TypeId{@allocator: allocator}
-		nested_resolving: #[string]types.TypeId{@allocator: allocator}
-		nested_cut:       #[types.TypeId]bool{@allocator: allocator}
-		allocator:        allocator
-		@allocator:       allocator
+		types_reg:          types_reg
+		inputs:             []w.Input{cap: 4, @allocator: allocator}
+		modules:            #[string]ModuleAst{@allocator: allocator}
+		scopes:             []Scope{cap: 32, @allocator: allocator}
+		scope_pos:          #[string]int{@allocator: allocator}
+		scope_ids:          []string{cap: 32, @allocator: allocator}
+		scope_id_pos:       #[string]int{@allocator: allocator}
+		key:                []string{cap: 8, @allocator: allocator}
+		c_flags:            []CFlag{@allocator: allocator}
+		addr_taken:         #[string]bool{@allocator: allocator}
+		alias_names:        #[string]bool{@allocator: allocator}
+		recognized_defines: #[string]bool{@allocator: allocator}
+		foreign_layouts:    #[string]target.CLayout{@allocator: allocator}
+		access_table:       #[string]&AccessTable{@allocator: allocator}
+		solver:             dag.make(allocator)
+		nested_resolved:    #[string]types.TypeId{@allocator: allocator}
+		nested_resolving:   #[string]types.TypeId{@allocator: allocator}
+		nested_cut:         #[types.TypeId]bool{@allocator: allocator}
+		allocator:          allocator
+		@allocator:         allocator
 	}
 
 	// the host's `c_default_key`: the program is the `main` module
@@ -291,6 +293,10 @@ pub fn (f &Facts) free() {
 	f.nested_cut.free()
 	f.addr_taken.free()
 	f.alias_names.free()
+	for k, _ in f.recognized_defines {
+		f.allocator.free(k.str)
+	}
+	f.recognized_defines.free()
 	al := f.allocator
 	al.free(f)
 }

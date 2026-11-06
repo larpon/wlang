@@ -315,6 +315,9 @@ pub fn comptime_const_expr(p &Parser) ast.ExprId {
 	}
 
 	p.facts.stats.comptime.const_expr++
+	if namespace == 'd' && ident_tok.lexeme !in p.facts.recognized_defines {
+		p.facts.recognized_defines[ident_tok.lexeme.clone(p.facts.allocator)] = true
+	}
 	return p.code_ast.make_expr(ast.Expr{
 		kind: .comptime_const
 		pos:  start_pos.extend(ident_tok.pos)

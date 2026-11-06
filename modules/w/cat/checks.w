@@ -27,6 +27,17 @@ fn (c &Cat) check_unused_imports() {
 	}
 }
 
+// check_unused_defines checks that all `-d` defines are read by an `@d.<name>` of the program or its modules.
+fn (c &Cat) check_unused_defines() {
+	for name, _ in c.build_env.defines {
+		if name.starts_with(w.c_internal_define_prefix) || name == w.c_no_bounds_checking_define
+			|| name in c.facts.recognized_defines {
+			continue
+		}
+		c.error('unused compile-time define `-d ${name}`, the program has no `@d.${name}`'@error, w.Pos{})
+	}
+}
+
 // check_foreign_flags checks that all `$library` libraries of `live` fns on the C target have a
 // `$c <lib> { ... }` block with `$flag`s to link them.
 fn (c &Cat) check_foreign_flags(live #[string]bool) {

@@ -324,6 +324,7 @@ pub fn (c &Cat) finalize(code_ast &ast.Ast, config FinalizeConfig) {
 		c.check_program()
 		if !c.has_errors {
 			c.check_unused_imports()
+			c.check_unused_defines()
 		}
 		if c.has_errors {
 			c.sort_errors()

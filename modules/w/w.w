@@ -15,6 +15,7 @@ pub c_main_fn_ident :: 'main'
 pub c_main_fn_scope :: 'global.main'
 pub c_main_fn_scope_id :: 'global.main.main'
 pub c_arguments_fn_ident :: 'arguments' // builtin fn returning the program's CLI args
+pub c_internal_define_prefix :: '__w_' // prefix of `-d` keys set by `wlang` itself
 pub c_program_args_define :: '__w_args' // `-d` key containing the program's CLI args (`\n` separated)
 pub c_target_os_define :: '__w_os' // `-d` key containing value of `-os <target>`
 pub c_target_arch_define :: '__w_arch' // `-d` key containing value of `-arch <target>`

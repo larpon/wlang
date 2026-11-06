@@ -215,6 +215,18 @@ fn test_undefined_define_error() {
 	eprintln('[OK] undefined define error')
 }
 
+fn test_unused_define_error() {
+	a := context.temp_allocator
+	w_bin := build_w(a)
+
+	res := os.execute('"${w_bin}" -d unused_flag run "println(1)"'@(a), a)
+	assert res.exit_code != 0, 'expected non-zero exit for unused define'
+	assert res.output.contains('unused compile-time define `-d unused_flag`'), 'expected error message about unused define, got: ${res.output}'
+	uncalled := os.execute('"${w_bin}" -d in_uncalled_fn run \'fn uncalled() { println(@d.in_uncalled_fn) }\nprintln(1)\''@(a), a)
+	assert uncalled.exit_code == 0, 'expected define read in an uncalled fn to be used, got: ${uncalled.output}'
+	eprintln('[OK] unused define error')
+}
+
 fn test_compile_time_if_top_level() {
 	a := context.temp_allocator
 	w_bin := build_w(a)
