@@ -15,13 +15,14 @@ c_walker_dirs :: [4]string{'tests', 'examples', 'modules/flag/tests', 'modules/g
 // NOTE: both stdout and stderr is compared
 
 // TODO: bring this list down...
-c_w_c_vs_vm_ignore_file :: [21]string{
+c_w_c_vs_vm_ignore_file :: [22]string{
 	// closure(s) in C:
 	'tests/cmd/wlang/println_fn_typed_var_call.w',
 	// Works but prints OS thread ids which differ between each run/backend
 	'examples/introduction/09_threads.w',
 	// Has `$if @backend.vm` so output differs
 	'examples/introduction/10_comptime.w',
+	'examples/sdl/sdl_demoscene.w',
 	// Works but output different memory addresses
 	'tests/common/memory_malloc.w',
 	'tests/common/memory_malloc_and_free.w',
@@ -62,8 +63,7 @@ fn c_skip(rel string) bool {
 	base := os.file_name(rel, context.temp_allocator)
 	// NOTE: `tests/c/` is C backend only (e.g. real OS threads).
 	// W's VM support the syntax but executes synchronously. See `tests/c/c_test.w`
-	// TODO: some SDL examples run and then exit automatically
-	return base.starts_with('error_') || rel.starts_with('tests/c/') || rel.contains('sdl') || rel.contains('infinite') || base.ends_with('_test.w')
+	return base.starts_with('error_') || rel.starts_with('tests/c/') || rel.contains('infinite') || base.ends_with('_test.w')
 }
 
 fn test_c_backend_matches_vm_on_suite() {
