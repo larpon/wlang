@@ -169,6 +169,11 @@ pub struct Rect {
 	h int
 }
 
+// eq returns `true` if `r` and `other` have the same position and size.
+pub fn (r &Rect) eq(other &Rect) bool {
+	return r.x == other.x && r.y == other.y && r.w == other.w && r.h == other.h
+}
+
 // DrawState is the mutable draw state, saved/restored by `push_state`/`pop_state`.
 pub struct DrawState {
 	color    Color

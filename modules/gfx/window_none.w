@@ -71,6 +71,18 @@ pub fn (c &Context) window_height(window Window) int {
 	return 0
 }
 
+fn (c &Context) display_infos() []DisplayInfo {
+	return []DisplayInfo{}
+}
+
+pub fn (c &Context) pointer_display() Display {
+	return Display{}
+}
+
+pub fn (c &Context) window_display(window Window) Display {
+	return Display{}
+}
+
 pub fn (c &Context) poll_event(event &input.Event) bool {
 	return false
 }

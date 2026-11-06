@@ -39,6 +39,9 @@ pub enum EventType {
 	touch_down // touch point `num` (id) began at (`x`, `y`) window pixels
 	touch_up // touch point `num` ended
 	touch_move // touch point `num` moved to (`x`, `y`)
+	display_added // display of id `num` connected
+	display_removed // display of id `num` disconnected
+	display_changed // bounds, usable bounds, mode, scale, primary flag or name of display of id `num` changed
 }
 
 // Key represents a *physical* keyboard key

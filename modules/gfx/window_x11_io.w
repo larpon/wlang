@@ -14,10 +14,15 @@ c_x_button_release_mask :: u32(0x00000008)
 c_x_pointer_motion_mask :: u32(0x00000040)
 c_x_exposure_mask :: u32(0x00008000)
 c_x_structure_notify_mask :: u32(0x00020000)
+c_x_property_change_mask :: u32(0x00400000)
 c_x_substructure_notify_mask :: u32(0x00080000)
 c_x_substructure_redirect_mask :: u32(0x00100000)
 
 c_x_prop_mode_replace :: u8(0)
+// RandR minor opcodes
+c_x_randr_query_version :: u8(0)
+c_x_randr_select_input :: u8(4)
+c_x_randr_get_monitors :: u8(42)
 c_x_event_size :: 32
 c_x_net_wm_moveresize_move :: 8
 
@@ -73,26 +78,252 @@ fn (c &Context) x_intern_atom(x11 &XState, name string) !u32 {
 	mem.memcpy(&u8(request.data) + 8, name.str, isize(name_len))
 	x_send_raw(x11, &u8(request.data), request_len)
 	request.free()
+	reply_len :: c.x_read_reply(x11, 'InternAtom')!
+	atom :: binary.read_le_u32_ptr(&u8(x11.receive_buffer.data), 8)
+	x_consume_bytes(x11, reply_len)
+	return atom
+}
+
+// x_read_reply reads the receive buffer and returns the byte length of the reply of last/most recent request.
+fn (c &Context) x_read_reply(x11 &XState, request_name string) !int {
 	for {
 		if !x_read_at_least(x11, c_x_event_size) {
-			return error('gfx: X server closed while interning "${name}"')
+			return error('gfx: X server closed while waiting for the ${request_name} reply'@error)
 		}
 		reply :: &u8(x11.receive_buffer.data)
 		reply_type :: reply[0]
 		if reply_type == u8(1) {
-			atom :: binary.read_le_u32_ptr(reply, 8)
-			x_consume_bytes(x11, c_x_event_size)
-			return atom
+			reply_len :: c_x_event_size + (int(binary.read_le_u32_ptr(reply, 4)) * 4)
+			if !x_read_at_least(x11, reply_len) {
+				return error('gfx: short X ${request_name} reply'@error)
+			}
+			return reply_len
 		}
 		if reply_type == u8(0) {
+			error_code :: reply[1]
 			x_consume_bytes(x11, c_x_event_size)
-			return error('gfx: X error interning atom "${name}"')
+			return error('gfx: X error ${error_code} on ${request_name}'@error)
 		}
-		// queue events that arrive before the reply
 		c.x_handle_event(x11, reply)
 		x_consume_bytes(x11, c_x_event_size)
 	}
-	return u32(0)
+	return 0
+}
+
+// x_watch_displays finds RandR 1.5 and selects the root window events of display and work area changes.
+fn (c &Context) x_watch_displays(x11 &XState) {
+	c.x_find_randr(x11) or { x11.randr_opcode = u8(0) }
+	if x11.randr_opcode != u8(0) {
+		// RRSelectInput of screen, crtc and output changes
+		request := [12]u8{}
+		request[0] = x11.randr_opcode
+		request[1] = c_x_randr_select_input
+		binary.write_le_u16_ptr(&request[0], 2, u16(3))
+		binary.write_le_u32_ptr(&request[0], 4, x11.root_window)
+		binary.write_le_u16_ptr(&request[0], 8, u16(1 | 2 | 4))
+		x_send_raw(x11, &request[0], 12)
+	}
+	// ChangeWindowAttributes of the root window event mask, `_NET_WORKAREA` changes arrive as PropertyNotify
+	request := [16]u8{}
+	request[0] = c_x_change_window_attributes
+	binary.write_le_u16_ptr(&request[0], 2, u16(4))
+	binary.write_le_u32_ptr(&request[0], 4, x11.root_window)
+	binary.write_le_u32_ptr(&request[0], 8, u32(0x00000800)) // value mask CWEventMask
+	binary.write_le_u32_ptr(&request[0], 12, c_x_property_change_mask)
+	x_send_raw(x11, &request[0], 16)
+}
+
+// x_find_randr sets `randr_opcode` and `randr_first_event` if the server has RandR 1.5.
+fn (c &Context) x_find_randr(x11 &XState) ! {
+	name :: 'RANDR'
+	request := [16]u8{}
+	request[0] = c_x_query_extension
+	binary.write_le_u16_ptr(&request[0], 2, u16(4)) // 2 fixed words + padded name
+	binary.write_le_u16_ptr(&request[0], 4, u16(name.len))
+	mem.memcpy(&request[8], name.str, isize(name.len))
+	x_send_raw(x11, &request[0], 16)
+	reply_len :: c.x_read_reply(x11, 'QueryExtension')!
+	reply :: &u8(x11.receive_buffer.data)
+	is_present :: reply[8] != u8(0)
+	opcode :: reply[9]
+	first_event :: int(reply[10])
+	x_consume_bytes(x11, reply_len)
+	if !is_present {
+		return
+	}
+	// RRQueryVersion(1, 5), a server answers with the version both support
+	version_request := [12]u8{}
+	version_request[0] = opcode
+	version_request[1] = c_x_randr_query_version
+	binary.write_le_u16_ptr(&version_request[0], 2, u16(3))
+	binary.write_le_u32_ptr(&version_request[0], 4, u32(1))
+	binary.write_le_u32_ptr(&version_request[0], 8, u32(5))
+	x_send_raw(x11, &version_request[0], 12)
+	version_reply_len :: c.x_read_reply(x11, 'RRQueryVersion')!
+	major_version :: binary.read_le_u32_ptr(&u8(x11.receive_buffer.data), 8)
+	minor_version :: binary.read_le_u32_ptr(&u8(x11.receive_buffer.data), 12)
+	x_consume_bytes(x11, version_reply_len)
+	if major_version > u32(1) || (major_version == u32(1) && minor_version >= u32(5)) {
+		x11.randr_opcode = opcode
+		x11.randr_first_event = first_event
+	}
+}
+
+// x_read_displays returns the RandR monitors with the usable bounds of `_NET_WORKAREA`. Without RandR the root
+// window is the only display.
+fn (c &Context) x_read_displays(x11 &XState) []DisplayInfo {
+	infos := []DisplayInfo{@allocator: c.allocator}
+	if x11.randr_opcode != u8(0) {
+		c.x_read_randr_monitors(x11, infos) or { infos.clear() }
+	}
+	if infos.len == 0 {
+		infos << DisplayInfo{
+			display:      Display{
+				id: u32(1)
+			}
+			bounds:       Rect{
+				w: x11.root_width
+				h: x11.root_height
+			}
+			pixel_width:  x11.root_width
+			pixel_height: x11.root_height
+			is_primary:   true
+		}
+	}
+	workarea :: c.x_read_workarea(x11) or { Rect{} }
+	for i := 0; i < infos.len; i++ {
+		usable_bounds :: rect_intersection(infos[i].bounds, workarea)
+		infos[i].usable_bounds = if usable_bounds.w > 0 && usable_bounds.h > 0 { usable_bounds } else { infos[i].bounds }
+	}
+	return infos
+}
+
+// x_update_displays reads the displays again and queues the events of their changes.
+fn (c &Context) x_update_displays(x11 &XState) {
+	x11.are_displays_stale = false
+	infos :: c.x_read_displays(x11)
+	queue_display_events(x11.events, x11.displays, infos)
+	x11.displays.free()
+	x11.displays = infos
+}
+
+// x_read_randr_monitors appends the active monitors of `RRGetMonitors` to `infos`. The id of a display is the
+// atom of its name.
+fn (c &Context) x_read_randr_monitors(x11 &XState, infos []DisplayInfo) ! {
+	request := [12]u8{}
+	request[0] = x11.randr_opcode
+	request[1] = c_x_randr_get_monitors
+	binary.write_le_u16_ptr(&request[0], 2, u16(3))
+	binary.write_le_u32_ptr(&request[0], 4, x11.root_window)
+	request[8] = u8(1) // get-active
+	x_send_raw(x11, &request[0], 12)
+	reply_len :: c.x_read_reply(x11, 'RRGetMonitors')!
+	reply :: &u8(x11.receive_buffer.data)
+	monitor_count :: int(binary.read_le_u32_ptr(reply, 12))
+	// MONITORINFO is name, primary, automatic, output count, x, y, width, height, mm sizes and the outputs
+	offset := c_x_event_size
+	for i := 0; i < monitor_count && offset + 24 <= reply_len; i++ {
+		width :: int(binary.read_le_u16_ptr(reply, offset + 12))
+		height :: int(binary.read_le_u16_ptr(reply, offset + 14))
+		infos << DisplayInfo{
+			display:      Display{
+				id: binary.read_le_u32_ptr(reply, offset)
+			}
+			bounds:       Rect{
+				x: x_read_le_i16(reply, offset + 8)
+				y: x_read_le_i16(reply, offset + 10)
+				w: width
+				h: height
+			}
+			pixel_width:  width
+			pixel_height: height
+			is_primary:   reply[offset + 4] != u8(0)
+		}
+		offset += 24 + (int(binary.read_le_u16_ptr(reply, offset + 6)) * 4)
+	}
+	x_consume_bytes(x11, reply_len)
+	for i := 0; i < infos.len; i++ {
+		c.x_read_atom_name(x11, &infos[i])!
+	}
+}
+
+// x_read_atom_name sets the name of `info` to the name of the atom of its id.
+fn (c &Context) x_read_atom_name(x11 &XState, info &DisplayInfo) ! {
+	request := [8]u8{}
+	request[0] = c_x_get_atom_name
+	binary.write_le_u16_ptr(&request[0], 2, u16(2))
+	binary.write_le_u32_ptr(&request[0], 4, info.display.id)
+	x_send_raw(x11, &request[0], 8)
+	reply_len :: c.x_read_reply(x11, 'GetAtomName')!
+	reply :: &u8(x11.receive_buffer.data)
+	name_len :: int(binary.read_le_u16_ptr(reply, 8))
+	if c_x_event_size + name_len <= reply_len {
+		info.set_name(reply + c_x_event_size, name_len)
+	}
+	x_consume_bytes(x11, reply_len)
+}
+
+// x_read_workarea returns the `_NET_WORKAREA` of the current desktop, or an empty `Rect` without a window manager.
+fn (c &Context) x_read_workarea(x11 &XState) !Rect {
+	desktop := 0
+	desktop_reply_len :: c.x_get_cardinal_property(x11, x11.net_current_desktop_atom, 0, 1)!
+	desktop_reply :: &u8(x11.receive_buffer.data)
+	if x_property_value_count(desktop_reply) >= 1 {
+		desktop = int(binary.read_le_u32_ptr(desktop_reply, c_x_event_size))
+	}
+	x_consume_bytes(x11, desktop_reply_len)
+	// `_NET_WORKAREA` is x, y, width and height of each desktop
+	reply_len :: c.x_get_cardinal_property(x11, x11.net_workarea_atom, desktop * 4, 4)!
+	reply :: &u8(x11.receive_buffer.data)
+	workarea := Rect{}
+	if x_property_value_count(reply) >= 4 {
+		workarea = Rect{
+			x: int(i32(binary.read_le_u32_ptr(reply, c_x_event_size)))
+			y: int(i32(binary.read_le_u32_ptr(reply, c_x_event_size + 4)))
+			w: int(binary.read_le_u32_ptr(reply, c_x_event_size + 8))
+			h: int(binary.read_le_u32_ptr(reply, c_x_event_size + 12))
+		}
+	}
+	x_consume_bytes(x11, reply_len)
+	return workarea
+}
+
+// x_get_cardinal_property requests `length` CARDINALs from `offset` of root window property `property` and
+// returns the byte length of the reply, read to the start of the receive buffer.
+fn (c &Context) x_get_cardinal_property(x11 &XState, property u32, offset int, length int) !int {
+	request := [24]u8{}
+	request[0] = c_x_get_property
+	request[1] = u8(0) // delete = false
+	binary.write_le_u16_ptr(&request[0], 2, u16(6))
+	binary.write_le_u32_ptr(&request[0], 4, x11.root_window)
+	binary.write_le_u32_ptr(&request[0], 8, property)
+	binary.write_le_u32_ptr(&request[0], 12, c_x_atom_cardinal)
+	binary.write_le_u32_ptr(&request[0], 16, u32(offset))
+	binary.write_le_u32_ptr(&request[0], 20, u32(length))
+	x_send_raw(x11, &request[0], 24)
+	return c.x_read_reply(x11, 'GetProperty')
+}
+
+// x_property_value_count returns the 32 bit value count of GetProperty reply `reply`, or `0` for another format.
+fn x_property_value_count(reply &u8) int {
+	if reply[1] != u8(32) {
+		return 0
+	}
+	return int(binary.read_le_u32_ptr(reply, 16))
+}
+
+// rect_intersection returns the overlap of `a` and `b`, with a width or height `<= 0` if there is none.
+fn rect_intersection(a Rect, b Rect) Rect {
+	left :: if a.x > b.x { a.x } else { b.x }
+	top :: if a.y > b.y { a.y } else { b.y }
+	right :: if a.x + a.w < b.x + b.w { a.x + a.w } else { b.x + b.w }
+	bottom :: if a.y + a.h < b.y + b.h { a.y + a.h } else { b.y + b.h }
+	return Rect{
+		x: left
+		y: top
+		w: right - left
+		h: bottom - top
+	}
 }
 
 fn x_set_title(x11 &XState, x_window_id u32, title string, allocator mem.Allocator) {
@@ -149,6 +380,24 @@ fn x_set_motif_decorations(x11 &XState, x_window_id u32, is_decorated bool) {
 	binary.write_le_u32_ptr(&request[0], 36, u32(0))
 	binary.write_le_u32_ptr(&request[0], 40, u32(0))
 	x_send_raw(x11, &request[0], 44)
+}
+
+// x_set_position_hint writes `WM_NORMAL_HINTS` with a user specified position (`x`, `y`).
+fn x_set_position_hint(x11 &XState, x_window_id u32, x int, y int) {
+	// WM_SIZE_HINTS is 18 CARD32s, flags USPosition and PPosition, then x and y
+	request := [96]u8{}
+	request[0] = c_x_change_property
+	request[1] = c_x_prop_mode_replace
+	binary.write_le_u16_ptr(&request[0], 2, u16(24)) // 6 fixed words + 18 values
+	binary.write_le_u32_ptr(&request[0], 4, x_window_id)
+	binary.write_le_u32_ptr(&request[0], 8, c_x_atom_wm_normal_hints)
+	binary.write_le_u32_ptr(&request[0], 12, c_x_atom_wm_size_hints)
+	request[16] = u8(32) // format
+	binary.write_le_u32_ptr(&request[0], 20, u32(18))
+	binary.write_le_u32_ptr(&request[0], 24, u32(1 | 4))
+	binary.write_le_u32_ptr(&request[0], 28, u32(x))
+	binary.write_le_u32_ptr(&request[0], 32, u32(y))
+	x_send_raw(x11, &request[0], 96)
 }
 
 fn x_moveresize_direction(edge ResizeEdge) int {
@@ -333,6 +582,9 @@ pub fn (c &Context) poll_event(event &input.Event) bool {
 		return false
 	}
 	c.x_flush_reads(x11)
+	if x11.are_displays_stale {
+		c.x_update_displays(x11)
+	}
 	return x11.events.poll(event)
 }
 
@@ -365,6 +617,18 @@ fn (c &Context) x_handle_event(x11 &XState, event &u8) {
 	event_code :: int(event[0]) & 0x7f
 	if event_code == 0 {
 		return // error replies are ignored
+	}
+	// RRScreenChangeNotify and RRNotify
+	if x11.randr_opcode != u8(0) && (event_code == x11.randr_first_event || event_code == x11.randr_first_event + 1) {
+		x11.are_displays_stale = true
+		return
+	}
+	if event_code == c_x_property_notify {
+		property_atom :: binary.read_le_u32_ptr(event, 8)
+		if property_atom == x11.net_workarea_atom || property_atom == x11.net_current_desktop_atom {
+			x11.are_displays_stale = true
+		}
+		return
 	}
 	if event_code == c_x_client_message {
 		x_window_id :: binary.read_le_u32_ptr(event, 4)

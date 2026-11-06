@@ -56,11 +56,45 @@ fn test_x11_window() {
 	// requested position exactly and both it and the move must read back
 	place :: os.join_path(root, 'modules', 'gfx', 'tests', 'testdata', 'window_place.w', a)
 	pres := os.execute('"${w_bin}" -d gfx_window=x11 run "${place}"'@(a), a)
-	if pres.output.contains('no X server') {
-		assert false, pres.output.trim_space(a)
-		return
-	}
 	assert pres.exit_code == 0, 'x11 window placement failed:\n${pres.output}'
 	assert pres.output.contains('x11 window place ok'), 'x11 window placement failed:\n${pres.output}'
 	eprintln('[OK] x11 window placed and moved')
+}
+
+fn test_x11_display_events() {
+	a := context.temp_allocator
+	xvfb := os.find_abs_path_of_executable('Xvfb', a) or {
+		assert false, 'Xvfb not found'
+		return
+	}
+	os.find_abs_path_of_executable('xprop', a) or {
+		assert false, 'xprop not found'
+		return
+	}
+	disp := ':98'
+	process := os.new_process(xvfb, a)
+	process.set_args([disp, '-screen', '0', '1280x800x24'])
+	process.run()
+	defer {
+		process.signal_kill()
+		process.wait()
+		process.free()
+	}
+	ready := false
+	for _ in 0..30 {
+		if os.exists('/tmp/.X11-unix/X98', a) {
+			ready = true
+			break
+		}
+		time.sleep(100 * time.millisecond)
+	}
+	assert ready, 'Xvfb did not start'
+	w_bin :: build.w(name: 'w_for_x11_test', allocator: a) or { panic(err.msg()) }
+	root := os.real_path(os.dir(@w.modules, a), a)
+	events :: os.join_path(root, 'modules', 'gfx', 'tests', 'testdata', 'display_events.w', a)
+	os.setenv('DISPLAY', disp, true)
+	res := os.execute('"${w_bin}" -d gfx_window=x11 run "${events}"'@(a), a)
+	assert res.exit_code == 0, 'x11 display events failed:\n${res.output}'
+	assert res.output.contains('x11 display events ok'), 'x11 display events failed:\n${res.output}'
+	eprintln('[OK] x11 display change events')
 }

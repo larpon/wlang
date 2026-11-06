@@ -15,7 +15,7 @@ c_walker_dirs :: [4]string{'tests', 'examples', 'modules/flag/tests', 'modules/g
 // NOTE: both stdout and stderr is compared
 
 // TODO: bring this list down...
-c_w_c_vs_vm_ignore_file :: [22]string{
+c_w_c_vs_vm_ignore_file :: [24]string{
 	// closure(s) in C:
 	'tests/cmd/wlang/println_fn_typed_var_call.w',
 	// Works but prints OS thread ids which differ between each run/backend
@@ -48,6 +48,9 @@ c_w_c_vs_vm_ignore_file :: [22]string{
 	// Gfx differences (in terminal/output)
 	'examples/gfx/term_cube.w',
 	'examples/gfx/cube_text.w',
+	// Need an X server and `-d gfx_window=x11`, see `modules/gfx/tests/window_x11_test.w`
+	'modules/gfx/tests/testdata/window_place.w',
+	'modules/gfx/tests/testdata/display_events.w',
 }
 
 fn testsuite_begin() {

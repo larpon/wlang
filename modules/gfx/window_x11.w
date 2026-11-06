@@ -38,8 +38,13 @@ c_x_configure_window :: u8(12)
 c_x_intern_atom :: u8(16)
 c_x_change_property :: u8(18)
 c_x_send_event :: u8(25)
+c_x_change_window_attributes :: u8(2)
+c_x_get_atom_name :: u8(17)
+c_x_get_property :: u8(20)
+c_x_query_pointer :: u8(38)
 c_x_create_gc :: u8(55)
 c_x_put_image :: u8(72)
+c_x_query_extension :: u8(98)
 
 // X11 event codes
 c_x_key_press :: 2
@@ -49,12 +54,16 @@ c_x_button_release :: 5
 c_x_motion_notify :: 6
 c_x_expose :: 12
 c_x_configure_notify :: 22
+c_x_property_notify :: 28
 c_x_client_message :: 33
 
 // X11 predefined atoms
 c_x_atom_atom :: u32(4)
+c_x_atom_cardinal :: u32(6)
 c_x_atom_string :: u32(31)
 c_x_atom_wm_name :: u32(39)
+c_x_atom_wm_normal_hints :: u32(40)
+c_x_atom_wm_size_hints :: u32(41)
 
 c_x_recv_buffer_size :: 262144
 
@@ -78,26 +87,34 @@ struct XWinSlot {
 // XState is the per `Context` state of the pure W X11 window backend, which uses the X11 core wire protocol
 // over the display socket without libX11/xcb.
 struct XState {
-	socket_fd              int
-	resource_id_base       u32
-	resource_id_mask       u32
-	next_resource_id       u32
-	root_window            u32
-	root_visual            u32
-	root_depth             u8
-	wm_protocols_atom      u32
-	wm_delete_window_atom  u32
-	net_wm_moveresize_atom u32
-	motif_wm_hints_atom    u32
-	pointer_root_x         int
-	pointer_root_y         int
-	receive_buffer         []u8
-	received_len           int
-	readback_scratch       []u8
-	events                 &input.Input
-	windows                []XWinSlot
-	is_dead                bool
-	dead_reason            string
+	socket_fd                int
+	resource_id_base         u32
+	resource_id_mask         u32
+	next_resource_id         u32
+	root_window              u32
+	root_visual              u32
+	root_depth               u8
+	root_width               int
+	root_height              int
+	displays                 []DisplayInfo
+	randr_opcode             u8 // major opcode of RandR 1.5, `0` if server does not have one
+	randr_first_event        int
+	net_workarea_atom        u32
+	net_current_desktop_atom u32
+	are_displays_stale       bool // a display or work area change arrived, `poll_event` reads the displays again
+	wm_protocols_atom        u32
+	wm_delete_window_atom    u32
+	net_wm_moveresize_atom   u32
+	motif_wm_hints_atom      u32
+	pointer_root_x           int
+	pointer_root_y           int
+	receive_buffer           []u8
+	received_len             int
+	readback_scratch         []u8
+	events                   &input.Input
+	windows                  []XWinSlot
+	is_dead                  bool
+	dead_reason              string
 }
 
 fn (c &Context) window_shutdown() {
@@ -119,6 +136,7 @@ fn (c &Context) window_shutdown() {
 	}
 	x11.events.free()
 	x11.windows.free()
+	x11.displays.free()
 	c.allocator.free(x11)
 	c.window_state = nil
 }
@@ -159,6 +177,7 @@ fn (c &Context) x_state() !&XState {
 		receive_buffer:   []u8{len: c_x_recv_buffer_size, @allocator: c.allocator}
 		events:           input.new(event_queue_size: c_event_queue_capacity, allocator: c.allocator)!
 		windows:          []XWinSlot{len: c_max_windows, @allocator: c.allocator}
+		displays:         []DisplayInfo{@allocator: c.allocator}
 		@allocator:       c.allocator
 	}
 	c.window_state = x11
@@ -167,6 +186,11 @@ fn (c &Context) x_state() !&XState {
 	x11.wm_delete_window_atom = c.x_intern_atom(x11, 'WM_DELETE_WINDOW')!
 	x11.motif_wm_hints_atom = c.x_intern_atom(x11, '_MOTIF_WM_HINTS')!
 	x11.net_wm_moveresize_atom = c.x_intern_atom(x11, '_NET_WM_MOVERESIZE')!
+	x11.net_workarea_atom = c.x_intern_atom(x11, '_NET_WORKAREA')!
+	x11.net_current_desktop_atom = c.x_intern_atom(x11, '_NET_CURRENT_DESKTOP')!
+	c.x_watch_displays(x11)
+	x11.displays.free()
+	x11.displays = c.x_read_displays(x11)
 	return x11
 }
 
@@ -349,6 +373,8 @@ fn (c &Context) x_handshake(x11 &XState, display_number int) ! {
 	screen_offset :: 40 + (((vendor_len + 3) / 4) * 4) + (pixmap_format_count * 8)
 	x11.root_window = binary.read_le_u32_ptr(reply, screen_offset)
 	x11.root_visual = binary.read_le_u32_ptr(reply, screen_offset + 32)
+	x11.root_width = int(binary.read_le_u16_ptr(reply, screen_offset + 20))
+	x11.root_height = int(binary.read_le_u16_ptr(reply, screen_offset + 22))
 	x11.root_depth = reply[screen_offset + 38]
 	x_consume_bytes(x11, reply_len)
 }
@@ -402,8 +428,9 @@ fn (c &Context) x_open_window(x11 &XState, slot_index int, desc WindowDesc) ! {
 	window.should_close = false
 	x_window_id :: x_new_resource_id(x11)
 	window.x_window_id = x_window_id
-	window.screen_x = if desc.x == c_window_pos_auto { 0 } else { desc.x }
-	window.screen_y = if desc.y == c_window_pos_auto { 0 } else { desc.y }
+	place_bounds :: c.window_place_bounds(desc)
+	window.screen_x = window_place_coord(desc.x, place_bounds.x, place_bounds.w, desc.width)
+	window.screen_y = window_place_coord(desc.y, place_bounds.y, place_bounds.h, desc.height)
 	event_mask :: c_x_exposure_mask | c_x_key_press_mask | c_x_key_release_mask | c_x_button_press_mask | c_x_button_release_mask | c_x_pointer_motion_mask | c_x_structure_notify_mask
 	// CreateWindow with a single CWEventMask value
 	request := [36]u8{}
@@ -424,7 +451,11 @@ fn (c &Context) x_open_window(x11 &XState, slot_index int, desc WindowDesc) ! {
 	x_send_raw(x11, &request[0], 36)
 	x_set_title(x11, x_window_id, if desc.title.len > 0 { desc.title } else { 'W gfx' }, c.allocator)
 	x_set_wm_protocols(x11, x_window_id)
-	// set the hint for borderless windows only, so a plain window keeps its window manager frame
+	// without position hint window managers place windows themselves
+	if desc.x != c_window_pos_auto || desc.y != c_window_pos_auto {
+		x_set_position_hint(x11, x_window_id, window.screen_x, window.screen_y)
+	}
+	// hint for borderless windows only
 	if !desc.is_decorated {
 		x_set_motif_decorations(x11, x_window_id, false)
 	}
@@ -552,6 +583,34 @@ pub fn (c &Context) window_x(window Window) int {
 pub fn (c &Context) window_y(window Window) int {
 	slot :: c.x_window(window) or { return 0 }
 	return slot.screen_y
+}
+
+// display_infos returns the displays, the RandR monitors. `poll_event` reads them again after a change.
+fn (c &Context) display_infos() []DisplayInfo {
+	x11 :: c.x_state() or { return []DisplayInfo{} }
+	return x11.displays
+}
+
+// pointer_display returns the display the pointer is on, or 0 `Display`.
+pub fn (c &Context) pointer_display() Display {
+	x11 := c.x_state() or { return Display{} }
+	request := [8]u8{}
+	request[0] = c_x_query_pointer
+	binary.write_le_u16_ptr(&request[0], 2, u16(2))
+	binary.write_le_u32_ptr(&request[0], 4, x11.root_window)
+	x_send_raw(x11, &request[0], 8)
+	reply_len :: c.x_read_reply(x11, 'QueryPointer') or { return Display{} }
+	reply :: &u8(x11.receive_buffer.data)
+	pointer_x :: x_read_le_i16(reply, 16)
+	pointer_y :: x_read_le_i16(reply, 18)
+	x_consume_bytes(x11, reply_len)
+	return c.display_at(pointer_x, pointer_y)
+}
+
+// window_display returns the display containing the center of `window`, or 0 `Display`.
+pub fn (c &Context) window_display(window Window) Display {
+	slot :: c.x_window(window) or { return Display{} }
+	return c.display_at(slot.screen_x + (slot.width / 2), slot.screen_y + (slot.height / 2))
 }
 
 // set_vsync turns frame pacing of `window` on or off. X11 core protocol has no retrace signal, so `present`

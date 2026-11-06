@@ -92,6 +92,26 @@ enum WaylandObjectKind {
 	keyboard
 	touch
 	decoration
+	output
+	xdg_output
+}
+
+struct WaylandOutput {
+	global_name u32
+	object      u32
+	x           int
+	y           int
+	mode_width  int
+	mode_height int
+	scale       int = 1
+	transform   int // `wl_output.transform`, odd values rotate by 90 or 270 degrees
+	xdg_output  u32 // zxdg_output_v1 object id, `0` if none
+	logical_w   int // size in screen coordinates from `zxdg_output_v1`, `0` if unknown
+	logical_h   int
+	version     u32 // bound `wl_output` version
+	has_done    bool // the first `done` arrived, all properties are known
+	name_bytes  [c_display_name_max]u8 // from `wl_output.name`
+	name_len    int
 }
 
 struct WindowSlot {
@@ -119,6 +139,7 @@ struct WindowSlot {
 	is_decorated      bool
 	is_vsync          bool // `present` waits for the frame callback
 	frame_callback    u32 // pending wl_surface.frame callback id, `0` if none
+	output            u32 // wl_output the surface entered last, `0` if none
 	is_configured     bool
 	should_close      bool
 }
@@ -134,12 +155,15 @@ struct WaylandState {
 	compositor_version             u32
 	shm_global_name                u32
 	wm_base_global_name            u32
-	decoration_manager             u32 // zxdg_decoration_manager_v1, `0` if the compositor has none
+	decoration_manager             u32 // zxdg_decoration_manager_v1, `0` if compositor does not have one
 	decoration_manager_global_name u32
 	has_decoration_manager         bool
 	plasma_shell                   u32 // org_kde_plasma_shell of KWin, places windows
 	plasma_shell_global_name       u32
 	has_plasma_shell               bool
+	xdg_output_manager             u32 // zxdg_output_manager_v1, `0` if compositor does not have one
+	xdg_output_manager_global_name u32
+	xdg_output_manager_version     u32
 	last_input_serial              u32
 	seat                           u32
 	pointer                        u32
@@ -162,6 +186,9 @@ struct WaylandState {
 	released_object_ids            []u32
 	events                         &input.Input
 	windows                        []WindowSlot
+	outputs                        []WaylandOutput
+	display_infos                  []DisplayInfo // outputs with `done`
+	are_display_events_on          bool // initial outputs are known, changes will queue display events
 	is_dead                        bool
 	dead_reason                    string
 }
@@ -188,6 +215,8 @@ fn (c &Context) window_shutdown() {
 	wayland.released_object_ids.free()
 	wayland.events.free()
 	wayland.windows.free()
+	wayland.outputs.free()
+	wayland.display_infos.free()
 	c.allocator.free(wayland)
 	c.window_state = nil
 }
@@ -233,6 +262,8 @@ fn (c &Context) wl_state() !&WaylandState {
 		receive_buffer:          []u8{len: 65536, @allocator: c.allocator}
 		events:                  input.new(event_queue_size: c_event_queue_capacity, allocator: c.allocator)!
 		windows:                 []WindowSlot{len: c_max_windows, @allocator: c.allocator}
+		outputs:                 []WaylandOutput{@allocator: c.allocator}
+		display_infos:           []DisplayInfo{@allocator: c.allocator}
 		@allocator:              c.allocator
 	}
 	wayland.kind_by_object_id[1] = u8(WaylandObjectKind.display)
@@ -266,8 +297,26 @@ fn (c &Context) wl_state() !&WaylandState {
 		wayland.plasma_shell = wayland.alloc_id(.unused, 0)
 		wayland.bind(wayland.plasma_shell_global_name, 'org_kde_plasma_shell', u32(1), wayland.plasma_shell)
 	}
+	// fractional scales make `wl_output` sizes wrong, `zxdg_output_v1` has the size in screen coordinates
+	if wayland.xdg_output_manager_global_name != u32(0) {
+		wayland.xdg_output_manager = wayland.alloc_id(.unused, 0)
+		// version 3 ends `zxdg_output_v1` changes with `wl_output.done`
+		wayland.bind(wayland.xdg_output_manager_global_name, 'zxdg_output_manager_v1', wl_min_u32(wayland.xdg_output_manager_version, u32(3)), wayland.xdg_output_manager)
+		for i := 0; i < wayland.outputs.len; i++ {
+			wayland.make_xdg_output(i)
+		}
+	}
 	c.wl_roundtrip(wayland)!
+	c.wl_update_displays(wayland)
+	wayland.are_display_events_on = true
 	return wayland
+}
+
+// make_xdg_output requests the `zxdg_output_v1` of output `index`.
+fn (s &WaylandState) make_xdg_output(index int) {
+	xdg_output :: s.alloc_id(.xdg_output, index)
+	s.request_uu(s.xdg_output_manager, 1, xdg_output, s.outputs[index].object) // get_xdg_output
+	s.outputs[index].xdg_output = xdg_output
 }
 
 // make_window opens an OS window of `desc.width` x `desc.height`, rendered through image `window_image`
@@ -308,6 +357,7 @@ fn (c &Context) wl_open_window(wayland &WaylandState, slot int, desc WindowDesc)
 	window_slot.frame_callback = u32(0)
 	window_slot.requested_x = 0
 	window_slot.requested_y = 0
+	window_slot.output = u32(0)
 	window_slot.is_configured = false
 	window_slot.should_close = false
 	// surface + xdg role
@@ -330,10 +380,11 @@ fn (c &Context) wl_open_window(wayland &WaylandState, slot int, desc WindowDesc)
 		wayland.request_u(decoration, 1, decoration_mode) // set_mode
 		window_slot.is_decorated = desc.is_decorated
 	}
-	// initial placement, if the compositor supports it
-	if desc.x != c_window_pos_auto || desc.y != c_window_pos_auto {
-		pos_x :: if desc.x == c_window_pos_auto { 0 } else { desc.x }
-		pos_y :: if desc.y == c_window_pos_auto { 0 } else { desc.y }
+	// initial placement, if the compositor supports it, compositors place a window on the output of the pointer or focus themselves
+	if desc.x != c_window_pos_auto || desc.y != c_window_pos_auto || desc.display.id != u32(0) {
+		place_bounds :: c.window_place_bounds(desc)
+		pos_x :: window_place_coord(desc.x, place_bounds.x, place_bounds.w, desc.width)
+		pos_y :: window_place_coord(desc.y, place_bounds.y, place_bounds.h, desc.height)
 		c.wl_set_position(wayland, slot, pos_x, pos_y) or {}
 	}
 	wayland.request(window_slot.surface, 6) // commit
@@ -709,6 +760,90 @@ pub fn (c &Context) window_height(window Window) int {
 	return wayland.windows[slot].height
 }
 
+// display_infos returns the displays, the `wl_output`s of the compositor. The first output is the primary display,
+// Wayland has none. Without `zxdg_output_manager_v1` sizes are the output mode divided by the integer output scale,
+// which is wrong for fractional scales. Usable bounds are the bounds, Wayland has no protocol for them.
+fn (c &Context) display_infos() []DisplayInfo {
+	wayland :: c.wl_state() or { return []DisplayInfo{} }
+	return wayland.display_infos
+}
+
+fn (c &Context) wl_update_displays(wayland &WaylandState) {
+	infos := []DisplayInfo{cap: wayland.outputs.len, @allocator: c.allocator}
+	for _, output in wayland.outputs {
+		// `wl_output` version 1 has no `done`
+		is_known :: (output.has_done || output.version < u32(2)) && (output.xdg_output == u32(0) || output.logical_w > 0)
+		if is_known {
+			infos << output.display_info(infos.len == 0)
+		}
+	}
+	if wayland.are_display_events_on {
+		queue_display_events(wayland.events, wayland.display_infos, infos)
+	}
+	wayland.display_infos.free()
+	wayland.display_infos = infos
+}
+
+// display_info returns the display info of output `o`.
+fn (o &WaylandOutput) display_info(is_primary bool) DisplayInfo {
+	is_rotated :: o.transform % 2 == 1
+	pixel_width :: if is_rotated { o.mode_height } else { o.mode_width }
+	pixel_height :: if is_rotated { o.mode_width } else { o.mode_height }
+	integer_scale :: if o.scale > 0 { o.scale } else { 1 }
+	// fractional scales are multiples of 1/120 (`wp_fractional_scale_v1`) size is rounded
+	bounds :: Rect{
+		x: o.x
+		y: o.y
+		w: if o.logical_w > 0 { o.logical_w } else { pixel_width / integer_scale }
+		h: if o.logical_h > 0 { o.logical_h } else { pixel_height / integer_scale }
+	}
+	info := DisplayInfo{
+		display:       Display{
+			id: o.global_name
+		}
+		bounds:        bounds
+		usable_bounds: bounds
+		pixel_width:   pixel_width
+		pixel_height:  pixel_height
+		scale:         if bounds.w > 0 { f32(((pixel_width * 120) + (bounds.w / 2)) / bounds.w) / 120.0 } else { f32(integer_scale) }
+		is_primary:    is_primary
+	}
+	info.set_name(&o.name_bytes[0], o.name_len)
+	return info
+}
+
+// pointer_display returns the display of the window under the pointer, or 0 `Display`.
+// Wayland has no global pointer position, so it is 0 `Display` if the pointer is outside all windows.
+pub fn (c &Context) pointer_display() Display {
+	wayland :: c.wl_state() or { return Display{} }
+	if wayland.pointer_focus_slot < 0 {
+		return Display{}
+	}
+	return wayland.output_display(wayland.windows[wayland.pointer_focus_slot].output)
+}
+
+// window_display returns the display `window` entered last, or 0 `Display`.
+pub fn (c &Context) window_display(window Window) Display {
+	slot :: c.window_index(window) or { return Display{} }
+	wayland :: &WaylandState(c.window_state)
+	return wayland.output_display(wayland.windows[slot].output)
+}
+
+// output_display returns the display of `wl_output` `object`, or 0 `Display`.
+fn (s &WaylandState) output_display(object u32) Display {
+	if object == u32(0) {
+		return Display{}
+	}
+	for _, output in s.outputs {
+		if output.object == object {
+			return Display{
+				id: output.global_name
+			}
+		}
+	}
+	return Display{}
+}
+
 // poll_event pops the next pending event into `event`, pumping the connection
 // first. Returns `false` if no event is pending.
 pub fn (c &Context) poll_event(event &input.Event) bool {
@@ -1072,6 +1207,77 @@ fn (c &Context) wl_handle_event(wayland &WaylandState, object u32, opcode int, a
 				wayland.has_plasma_shell = true
 				wayland.plasma_shell_global_name = name
 			}
+			if wl_is_interface(args, 8, interface_wire_len, 'wl_output') {
+				// version 2 has `scale` and `done`, version 4 `name`
+				output_version :: wl_min_u32(version, u32(4))
+				output_object :: wayland.alloc_id(.output, wayland.outputs.len)
+				wayland.bind(name, 'wl_output', output_version, output_object)
+				wayland.outputs << WaylandOutput{
+					global_name: name
+					object:      output_object
+					version:     output_version
+				}
+				if wayland.xdg_output_manager != u32(0) {
+					wayland.make_xdg_output(wayland.outputs.len - 1)
+				}
+			}
+			if wl_is_interface(args, 8, interface_wire_len, 'zxdg_output_manager_v1') {
+				wayland.xdg_output_manager_global_name = name
+				wayland.xdg_output_manager_version = version
+			}
+		}
+		if opcode == 1 && args_len >= 4 {
+			// global_remove(name), an unplugged output
+			if wayland.remove_output(binary.read_le_u32_ptr(args, 0)) {
+				c.wl_update_displays(wayland)
+			}
+		}
+		return false
+	}
+	if kind == .output {
+		if owner >= 0 && owner < wayland.outputs.len {
+			wayland.handle_output_event(owner, opcode, args, args_len)
+			if opcode == 2 {
+				// done()
+				wayland.outputs[owner].has_done = true
+				c.wl_update_displays(wayland)
+			}
+		}
+		return false
+	}
+	if kind == .xdg_output {
+		if opcode == 2 {
+			// done() of versions before 3
+			c.wl_update_displays(wayland)
+			return false
+		}
+		if owner >= 0 && owner < wayland.outputs.len && args_len >= 8 {
+			first :: int(i32(binary.read_le_u32_ptr(args, 0)))
+			second :: int(i32(binary.read_le_u32_ptr(args, 4)))
+			if opcode == 0 {
+				// logical_position(x, y)
+				wayland.outputs[owner].x = first
+				wayland.outputs[owner].y = second
+			}
+			if opcode == 1 {
+				// logical_size(width, height)
+				wayland.outputs[owner].logical_w = first
+				wayland.outputs[owner].logical_h = second
+			}
+		}
+		return false
+	}
+	if kind == .surface {
+		if owner >= 0 && owner < wayland.windows.len && args_len >= 4 {
+			output :: binary.read_le_u32_ptr(args, 0)
+			if opcode == 0 {
+				// enter(output)
+				wayland.windows[owner].output = output
+			}
+			if opcode == 1 && wayland.windows[owner].output == output {
+				// leave(output)
+				wayland.windows[owner].output = u32(0)
+			}
 		}
 		return false
 	}
@@ -1159,6 +1365,77 @@ fn (c &Context) wl_handle_event(wayland &WaylandState, object u32, opcode int, a
 			}
 		}
 		return false
+	}
+	return false
+}
+
+// handle_output_event handles the `geometry`, `mode`, `scale` and `name` events of output `index`.
+fn (s &WaylandState) handle_output_event(index int, opcode int, args &u8, args_len int) {
+	output := &s.outputs[index]
+	if opcode == 0 && args_len >= 28 {
+		// geometry(x, y, physical_width, physical_height, subpixel, make, model, transform)
+		output.x = int(i32(binary.read_le_u32_ptr(args, 0)))
+		output.y = int(i32(binary.read_le_u32_ptr(args, 4)))
+		make_offset :: 20
+		model_offset :: make_offset + 4 + wl_padded_len(int(binary.read_le_u32_ptr(args, make_offset)))
+		if model_offset + 4 > args_len {
+			return
+		}
+		transform_offset :: model_offset + 4 + wl_padded_len(int(binary.read_le_u32_ptr(args, model_offset)))
+		if transform_offset + 4 <= args_len {
+			output.transform = int(binary.read_le_u32_ptr(args, transform_offset))
+		}
+		return
+	}
+	if opcode == 1 && args_len >= 16 {
+		// mode(flags, width, height, refresh), flag 1 is the current mode
+		if (binary.read_le_u32_ptr(args, 0) & u32(1)) != u32(0) {
+			output.mode_width = int(binary.read_le_u32_ptr(args, 4))
+			output.mode_height = int(binary.read_le_u32_ptr(args, 8))
+		}
+		return
+	}
+	if opcode == 3 && args_len >= 4 {
+		// scale(factor)
+		output.scale = int(binary.read_le_u32_ptr(args, 0))
+		return
+	}
+	if opcode == 4 && args_len >= 4 {
+		// name(name), the wire length includes the NUL
+		name_wire_len :: int(binary.read_le_u32_ptr(args, 0))
+		if name_wire_len > 0 && 4 + name_wire_len <= args_len {
+			output.name_len = if name_wire_len - 1 < c_display_name_max { name_wire_len - 1 } else { c_display_name_max }
+			mem.memcpy(&output.name_bytes[0], args + 4, isize(output.name_len))
+		}
+	}
+}
+
+// remove_output removes the output of global `global_name` from `outputs` and returns `true`, or `false` if there
+// is none.
+fn (s &WaylandState) remove_output(global_name u32) bool {
+	for i := 0; i < s.outputs.len; i++ {
+		if s.outputs[i].global_name != global_name {
+			continue
+		}
+		object :: s.outputs[i].object
+		for slot := 0; slot < s.windows.len; slot++ {
+			if s.windows[slot].output == object {
+				s.windows[slot].output = u32(0)
+			}
+		}
+		s.forget_id(object)
+		if s.outputs[i].xdg_output != u32(0) {
+			s.request(s.outputs[i].xdg_output, 0) // zxdg_output_v1.destroy
+		}
+		s.outputs.delete(i)
+		// the owner of output objects is the output index
+		for j := i; j < s.outputs.len; j++ {
+			s.owner_slot_by_object_id[int(s.outputs[j].object)] = u16(j)
+			if s.outputs[j].xdg_output != u32(0) {
+				s.owner_slot_by_object_id[int(s.outputs[j].xdg_output)] = u16(j)
+			}
+		}
+		return true
 	}
 	return false
 }
@@ -1336,6 +1613,11 @@ fn wl_is_interface(args &u8, string_offset int, string_wire_len int, name string
 		return false
 	}
 	return mem.memcmp(args + string_offset, name.str, isize(name.len)) == 0
+}
+
+// wl_padded_len returns the wire length of a string argument of `wire_len` bytes, padded to 4 bytes.
+fn wl_padded_len(wire_len int) int {
+	return ((wire_len + 3) / 4) * 4
 }
 
 fn wl_min_u32(first u32, second u32) u32 {
