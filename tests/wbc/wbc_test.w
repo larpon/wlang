@@ -39,7 +39,7 @@ c_skip :: [26]string{
 	'tests/leak/leak_str_join_test.w', // runs slower ASan / leak tests
 	'tests/leak/vm_gc_none_leak_1_test.w', // imports/loads compiler/parts + runs W VM pipeline
 	'tests/leak/vm_gc_none_leak_2_test.w', // imports/loads compiler/parts + runs W VM pipeline
-	'tests/sdl/sdl_invaders_linux_test.w', // runs `wlang` on an SDL example (opens a window)
+	'modules/gfx/tests/compile_time_invaders_linux_test.w', // runs `wlang` on a `gfx` example (opens a window)
 	'tests/sdl/sdl_window_open_linux_test.w', // imports/loads compiler/parts + opens an SDL window
 	'tests/unused/unused_test.w', // imports/loads compiler/parts
 	'modules/gfx/tests/backend_dx_test.w', // builds `wlang` and runs the `gfx` DirectX examples

@@ -5,15 +5,12 @@
 // If clicked in time, the compile-time constant `clicked` become `true`. Runtime code then echo the result.
 // Compile `w` with `-d code_what_time` to see that code actually run at compile time
 $import gfx
-$import gfx.font
-$import os.font as system_font
+$import gfx.font.mini
 $import os.input
 $import time
 
 win_width :: 480
 win_height :: 120
-text_msg :: 'Click here in time to win!'
-text_size :: f32(14.0)
 
 deadline :: $if @d.deadline { @d.deadline } $else { 3.0 }
 
@@ -26,10 +23,6 @@ fn wait_for_click() bool {
 		return false
 	}
 	target := ctx.window_image(window) or { panic(err.msg()) }
-	font_path :: system_font.default(filter: system_font.filter_fn_is_ttf, allocator: context.temp_allocator)
-	text_font := font.load_from_file(font_path, context.@allocator) or { panic(err.msg()) }
-	text_width :: text_font.text_width(text_msg, text_size)
-	text_baseline :: 100 + int(text_font.ascent_pixels(text_size))
 
 	result := false
 	event := input.Event{}
@@ -47,13 +40,12 @@ fn wait_for_click() bool {
 		// a green rectangle centered in the window
 		ctx.set_color(gfx.rgb(0, 255, 0))
 		ctx.fill_rect(win_width / 4, 30, win_width / 2, 60)
-		text_font.draw_text(ctx, text_msg, win_width / 2 - int(text_width) / 2, text_baseline, size: text_size)
+		mini.draw_text(ctx, 'Click here in time to win!', win_width / 4 - 18, 100)
 		ctx.end_pass()
 		ctx.commit()
 		ctx.present(window) or { panic(err.msg()) }
 	}
 
-	text_font.free()
 	ctx.close_window(window)
 	ctx.free()
 	return result

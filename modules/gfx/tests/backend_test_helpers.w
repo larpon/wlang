@@ -6,10 +6,12 @@ $import w.util.jobs
 // compile time define flags for, for example, enabling a specific gfx backend...
 
 c_gfx_suite_skipped_tests :: [
-	// tests that build `wlang` themselves, also to run the gfx suite
+	// builds `wlang` + run the gfx suite
 	'backend_dx_test.w', 'backend_gl_test.w',
 	'backend_vk_test.w', 'backend_webgpu_test.w',
 	'window_x11_test.w', 'public_api_test.w',
+	// runs `wlang` on example with the default backend
+	'compile_time_invaders_linux_test.w',
 ]
 
 fn run_gfx_suite(w_bin string, w_flags string, root string, a mem.Allocator) []string {

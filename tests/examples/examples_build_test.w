@@ -14,7 +14,7 @@ struct FileError {
 }
 
 c_errors :: [1]FileError{
-	FileError{root_relative_path: 'examples/sdl/sdl_compile_time_invaders.w', expected_error: 'error: MISSION FAILED: The invaders win.'},
+	FileError{root_relative_path: 'examples/gfx/compile_time_invaders.w', expected_error: 'error: MISSION FAILED: The invaders win.'},
 }
 
 // is_built returns true if `res` is a successful build of `program` (or ends with expected `$error`).
