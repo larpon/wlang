@@ -442,7 +442,7 @@ fn (s &VkState) begin_commands() {
 
 fn (s &VkState) submit_and_wait() {
 	vk_end_command_buffer(s.command_buffer)
-	command_buffer :: s.command_buffer
+	command_buffer :: &VkCommandBuffer_T(s.command_buffer)
 	submit_info := VkSubmitInfo{
 		sType:              c_vk_structure_type_submit_info
 		commandBufferCount: u32(1)

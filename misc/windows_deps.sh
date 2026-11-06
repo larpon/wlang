@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # TODO: port this to W at some point
 #
-# Download W's bootstrap + SDL3 dependencies for Windows (C compiler, libffi, SDL3).
+# Download W's bootstrap, SDL3 and gfx dependencies for Windows (C compiler, libffi, SDL3, wgpu-native).
 #
 # Usage: ./windows_deps.sh [download dir]   (default: ./windows-deps)
 # Extra curl options can be passed via CURL_OPTS, e.g. `CURL_OPTS=--proxy... ./windows_deps.sh`
@@ -14,6 +14,7 @@ downloads=(
 	"winlibs-x86_64-posix-seh-gcc-16.2.0-mingw-w64ucrt-14.0.0-r1.zip|https://github.com/brechtsanders/winlibs_mingw/releases/download/16.2.0posix-14.0.0-ucrt-r1/winlibs-x86_64-posix-seh-gcc-16.2.0-mingw-w64ucrt-14.0.0-r1.zip|c1f52294597c0b73786b2a78eb5d176d89226d2f21875eab75e783a8b1cefcc4"
 	"libffi-3.8.0-x86-64bit-msvc-binaries.zip|https://github.com/libffi/libffi/releases/download/v3.8.0/libffi-3.8.0-x86-64bit-msvc-binaries.zip|afe0c12f7eb1b06086beab794a282601deaeab556f9ad66657e21a5d1f212425"
 	"SDL3-devel-3.4.8-mingw.tar.gz|https://github.com/libsdl-org/SDL/releases/download/release-3.4.8/SDL3-devel-3.4.8-mingw.tar.gz|5cb2fb90b285e008206a04ba5b8ec26d1beb9dd13d1d96190e6f9056451d3582"
+	"wgpu-native-29.0.1.1-windows-x86_64-gnu-release.zip|https://github.com/gfx-rs/wgpu-native/releases/download/v29.0.1.1/wgpu-windows-x86_64-gnu-release.zip|d471e3614733c1d4ddd61bfd19868356477d0d37bf531bf8c6cb64a7f579bd2a"
 )
 
 sha256_of() {

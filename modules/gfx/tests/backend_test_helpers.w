@@ -15,19 +15,29 @@ c_gfx_suite_skipped_tests :: [
 fn run_gfx_suite(w_bin string, w_flags string, root string, a mem.Allocator) []string {
 	gfx_dir := os.join_path(root, 'modules', 'gfx', a)
 	files := []string{@allocator: a}
-	for _, file in os.walk_ext(gfx_dir, '.w', allocator: a) {
+	seen_skipped_files := []string{@allocator: a}
+	for file in os.walk_ext(gfx_dir, '.w', allocator: a) {
 		name := os.file_name(file, a)
-		if name.ends_with('_test.w') && name !in c_gfx_suite_skipped_tests {
-			files << file
+		if name.ends_with('_test.w') {
+			if name !in c_gfx_suite_skipped_tests {
+				files << file
+			} else {
+				seen_skipped_files << name
+			}
 		}
 	}
 	assert files.len > 0, 'no gfx tests found in ${gfx_dir}'
+	failures := []string{@allocator: a}
+	for name in c_gfx_suite_skipped_tests {
+		if name !in seen_skipped_files {
+			failures << '${name} is in `c_gfx_suite_skipped_tests` but not encountered in ${gfx_dir} it should be removed from `c_gfx_suite_skipped_tests`'@(a)
+		}
+	}
 	cmds := []string{@allocator: a}
-	for _, file in files {
+	for file in files {
 		cmds << '"${w_bin}" -b c ${w_flags} run "${file}"'@(a)
 	}
 	results :: jobs.execute(cmds, allocator: a)
-	failures := []string{@allocator: a}
 	for i, file in files {
 		if results[i].exit_code != 0 {
 			failures << '${os.file_name(file, a)} (exit ${results[i].exit_code}):\n${results[i].output}'@(a)

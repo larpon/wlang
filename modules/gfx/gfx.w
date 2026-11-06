@@ -578,8 +578,8 @@ $load './shader_glsl.w'
 $load './pipeline.w'
 $load './term.w'
 
-// Linux windows use Wayland, or X11 with `-d gfx_window=x11`. `-d gfx_window=none`.
-// TODO: other platforms miss windows / gamepads...
+// Linux windows use Wayland, or X11 with `-d gfx_window=x11`, Windows windows Win32. `-d gfx_window=none` has no windows.
+// TODO: macOS misses windows / gamepads...
 $load './window_common.w'
 $if @os.linux && !(@d.gfx_window && @d.gfx_window == 'none') {
 	$if @d.gfx_window {
@@ -592,6 +592,9 @@ $if @os.linux && !(@d.gfx_window && @d.gfx_window == 'none') {
 		$load './window_wayland.w'
 	}
 	$load './gamepad.w'
+} $else $if @os.windows && !(@d.gfx_window && @d.gfx_window == 'none') {
+	$load './window_win32.w'
+	$load './gamepad_xinput.w'
 } $else {
 	$load './window_none.w'
 }

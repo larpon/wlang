@@ -11,8 +11,19 @@ $c libwgpu {
 	#include <libwgpu-native/webgpu.h>
 	#include <libwgpu-native/wgpu.h>
 	#endif
+	#include "backend_webgpu_shim.h"
+	$flag .c -I@code.dir
 	$flag .c @code.dir/backend_webgpu_shim.c
-	$flag .ld -lwgpu_native
+}
+
+$if @os.windows {
+	$c libwgpu {
+		$flag .ld -lwgpu_native.dll
+	}
+} $else {
+	$c libwgpu {
+		$flag .ld -lwgpu_native
+	}
 }
 
 // `@[foreign]` structs mirror all C fields in order, so layout should match WebGPU ABI

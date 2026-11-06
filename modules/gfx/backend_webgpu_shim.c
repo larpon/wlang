@@ -12,6 +12,7 @@
 #include <libwgpu-native/wgpu.h>
 #endif
 #include <string.h>
+#include "backend_webgpu_shim.h"
 
 typedef struct {
 	WGPUAdapter adapter;
@@ -92,7 +93,7 @@ static void w_on_map(WGPUMapAsyncStatus status, WGPUStringView message, void *us
 }
 
 // w_wgpu_buffer_map_read maps `buffer` for reading, polling the device until it is ready, and returns WGPUMapAsyncStatus, 1 on success.
-int w_wgpu_buffer_map_read(WGPUInstance instance, WGPUDevice device, WGPUBuffer buffer, unsigned long size) {
+int w_wgpu_buffer_map_read(WGPUInstance instance, WGPUDevice device, WGPUBuffer buffer, uint64_t size) {
 	WMapRequest request;
 	request.status = 0;
 	request.done = 0;

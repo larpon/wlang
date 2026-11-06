@@ -1,11 +1,20 @@
 // Copyright(C) 2026 Lars Pontoppidan. All rights reserved.
 // Use of this source code is governed by an MIT license file distributed with this software package
 
-libvulkan :: $system_library 'libvulkan'
+$if @os.windows {
+	libvulkan :: $system_library 'vulkan-1'
 
-$c libvulkan {
-	#include <vulkan/vulkan.h>
-	$flag .ld -lvulkan
+	$c libvulkan {
+		#include <vulkan/vulkan.h>
+		$flag .ld -lvulkan-1
+	}
+} $else {
+	libvulkan :: $system_library 'libvulkan'
+
+	$c libvulkan {
+		#include <vulkan/vulkan.h>
+		$flag .ld -lvulkan
+	}
 }
 
 // Vulkan backend for `-d gfx_backend=vulkan`. Can render headless, can only be built with C backend.
@@ -138,6 +147,10 @@ struct VkImageMemoryBarrier {
 	subresourceRange    VkImageSubresourceRange
 }
 
+// VkCommandBuffer_T is the opaque C type of a `VkCommandBuffer` handle.
+@[foreign: libvulkan]
+struct VkCommandBuffer_T {}
+
 @[foreign: libvulkan; size: 72]
 struct VkSubmitInfo {
 	sType              u32
@@ -146,7 +159,7 @@ struct VkSubmitInfo {
 	pWaitSemaphores    &void
 	pWaitDstStageMask  &void
 	commandBufferCount u32
-	pCommandBuffers    &&void
+	pCommandBuffers    &&VkCommandBuffer_T
 }
 
 @[foreign: libvulkan; size: 12]
