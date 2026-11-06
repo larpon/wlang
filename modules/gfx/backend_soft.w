@@ -715,10 +715,10 @@ fn (c &Context) soft_clip_and_draw_line(target &ImageSlot, v0 ClipVertex, v1 Cli
 
 fn soft_vertex_color(vertex SoftVertex, tint Color) Color {
 	return Color{
-		r: u8(soft_clamp01(vertex.r * (f32(tint.r) / 255.0)) * 255.0)
-		g: u8(soft_clamp01(vertex.g * (f32(tint.g) / 255.0)) * 255.0)
-		b: u8(soft_clamp01(vertex.b * (f32(tint.b) / 255.0)) * 255.0)
-		a: u8(soft_clamp01(vertex.a * (f32(tint.a) / 255.0)) * 255.0)
+		r: soft_unorm8(vertex.r * (f32(tint.r) / 255.0))
+		g: soft_unorm8(vertex.g * (f32(tint.g) / 255.0))
+		b: soft_unorm8(vertex.b * (f32(tint.b) / 255.0))
+		a: soft_unorm8(vertex.a * (f32(tint.a) / 255.0))
 	}
 }
 
@@ -853,10 +853,10 @@ fn (c &Context) soft_raster_triangle(target &ImageSlot, pipeline &PipelineSlot, 
 					a *= texel.a
 				}
 				color = Color{
-					r: u8(soft_clamp01(r) * 255.0)
-					g: u8(soft_clamp01(g) * 255.0)
-					b: u8(soft_clamp01(b) * 255.0)
-					a: u8(soft_clamp01(a) * 255.0)
+					r: soft_unorm8(r)
+					g: soft_unorm8(g)
+					b: soft_unorm8(b)
+					a: soft_unorm8(a)
 				}
 			}
 			if target.samples != nil {
@@ -1063,6 +1063,11 @@ fn soft_clamp01(v f32) f32 {
 		return 1.0
 	}
 	return v
+}
+
+// soft_unorm8 returns `v` clamped between 0.0 - 1.0 as a byte (round to nearest like a GPU unorm8 store).
+fn soft_unorm8(v f32) u8 {
+	return u8((soft_clamp01(v) * 255.0) + 0.5)
 }
 
 fn soft_edge_f(ax f32, ay f32, bx f32, by f32, px f32, py f32) f32 {
@@ -1322,10 +1327,10 @@ fn shader_run_program(program &ShaderProgram, inputs &ShaderInputs, registers []
 	}
 	out_color :: registers[program.output_reg]
 	return Color{
-		r: u8(soft_clamp01(out_color.x) * 255.0)
-		g: u8(soft_clamp01(out_color.y) * 255.0)
-		b: u8(soft_clamp01(out_color.z) * 255.0)
-		a: u8(soft_clamp01(out_color.w) * 255.0)
+		r: soft_unorm8(out_color.x)
+		g: soft_unorm8(out_color.y)
+		b: soft_unorm8(out_color.z)
+		a: soft_unorm8(out_color.w)
 	}
 }
 

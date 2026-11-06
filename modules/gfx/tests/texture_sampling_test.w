@@ -90,3 +90,54 @@ fn test_texture_sampling() {
 	texels.free()
 	gfx_context.free()
 }
+
+fn test_texture_sampling_keeps_texel_bytes_exact() {
+	gfx_context := gfx.new() or { panic(err.msg()) }
+	size :: 64
+	img := gfx_context.make_image(width: size, height: size) or { panic(err.msg()) }
+	tex := gfx_context.make_image(width: 2, height: 2, usage: .dynamic) or { panic(err.msg()) }
+	texels := [u8(18), 22, 34, 255, 146, 208, 255, 255, 58, 118, 214, 255, 244, 208, 96, 255]
+	gfx_context.update_image(tex, texels) or { panic(err.msg()) }
+	verts := [
+		f32(0.0), 0.0, 0.0, 0.0,
+		1.0, 0.0, 1.0, 0.0,
+		1.0, 1.0, 1.0, 1.0,
+		0.0, 0.0, 0.0, 0.0,
+		1.0, 1.0, 1.0, 1.0,
+		0.0, 1.0, 0.0, 1.0,
+	]
+	vbuf := gfx_context.make_buffer(size: verts.len * 4, data: verts.data) or { panic(err.msg()) }
+	shd :: gfx_context.make_shader() or { panic(err.msg()) }
+	pip := gfx_context.make_pipeline(shader: shd, layout: [gfx.pos2(), gfx.uv2()]) or { panic(err.msg()) }
+	projection :: gfx.mat4_ortho(0.0, f32(size), f32(size), 0.0, -1.0, 1.0)
+	model :: gfx.mat4_translate(gfx.vec3(3.0, 5.0, 0.0)).mul(gfx.mat4_scale(gfx.vec3(52.0, 52.0, 1.0)))
+
+	gfx_context.begin_pass(target: img, clear_color: gfx.rgb(0, 0, 0)) or { panic(err.msg()) }
+	gfx_context.apply_pipeline(pip)
+	gfx_context.apply_bindings(vertex_buffer: vbuf, image: tex)
+	gfx_context.apply_uniforms(mvp: projection.mul(model))
+	gfx_context.draw(0, 6)
+	gfx_context.end_pass()
+	buf := []u8{len: size * size * 4}
+	gfx_context.read_pixels(img, buf) or { panic(err.msg()) }
+	inexact_count := 0
+	for i := 0; i < size * size; i++ {
+		is_clear :: buf[i * 4] == 0 && buf[(i * 4) + 1] == 0 && buf[(i * 4) + 2] == 0
+		is_texel := false
+		for t := 0; t < 4; t++ {
+			if buf[i * 4] == texels[t * 4] && buf[(i * 4) + 1] == texels[(t * 4) + 1]
+				&& buf[(i * 4) + 2] == texels[(t * 4) + 2] {
+				is_texel = true
+			}
+		}
+		if !is_clear && !is_texel {
+			inexact_count++
+		}
+	}
+	assert inexact_count == 0
+
+	buf.free()
+	verts.free()
+	texels.free()
+	gfx_context.free()
+}
