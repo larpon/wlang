@@ -248,7 +248,7 @@ pub fn (f &Facts) init_builtin_types() {
 	// NOTE: builtin complex types like `context`, `array` or `string` is not pre-registered here
 	// they are defined as a builtin structs in modules/builtin/*.
 	// Type annotations are handled by the short-circuit in parser/types.v.
-	for _, prim in [15]types.Prim{.bool, .i8, .i16, .i32, .int, .i64, .u8, .u16, .u32, .u64, .f32, .f64, .isize, .usize, .char} {
+	for prim in [15]types.Prim{.bool, .i8, .i16, .i32, .int, .i64, .u8, .u16, .u32, .u64, .f32, .f64, .isize, .usize, .char} {
 		f.insert(w.c_global_ident, ObjectRec{kind: .type_obj, ident: prim.name(), tid: f.types_reg.add_primitive(prim)})
 	}
 	// `void` is special in that it should ONLY occur together with `&` for `&void` void pointers.
@@ -259,21 +259,21 @@ pub fn (f &Facts) init_builtin_types() {
 // free frees every facts owned resource, including the interned scope paths.
 // Views into them (AST scope ids, scope names) are invalid afterwards.
 pub fn (f &Facts) free() {
-	for _, s in f.scopes {
+	for s in f.scopes {
 		s.objects.free()
 		s.obj_pos.free()
 		s.imports.free()
 	}
 	f.scopes.free()
 	f.scope_pos.free()
-	for _, sid in f.scope_ids {
+	for sid in f.scope_ids {
 		f.allocator.free(sid.str)
 	}
 	f.scope_ids.free()
 	f.scope_id_pos.free()
 	f.key.free()
 	f.modules.free()
-	for _, cf in f.c_flags {
+	for cf in f.c_flags {
 		// `add_c_flag` copies the text
 		f.allocator.free(cf.text.str)
 	}
@@ -676,7 +676,7 @@ fn (f &Facts) nested_is_resolved(t types.TypeId, visited #[types.TypeId]bool) bo
 			return false
 		}
 		.struct_type, .union_type {
-			for _, fld in rec.data.st.fields {
+			for fld in rec.data.st.fields {
 				// recursive pointer fields are not walked (`resolve_field_type`)
 				if ts.is_ref(fld.tid) {
 					frec :: ts.get(fld.tid)
@@ -691,7 +691,7 @@ fn (f &Facts) nested_is_resolved(t types.TypeId, visited #[types.TypeId]bool) bo
 			}
 		}
 		.fn_type {
-			for _, p in rec.data.fnt.params {
+			for p in rec.data.fnt.params {
 				if !f.nested_is_resolved(p.tid, visited) {
 					return false
 				}
@@ -726,7 +726,7 @@ fn (f &Facts) resolve_nested_uncached(t types.TypeId, key string, scope_id strin
 			f.nested_resolving[key.clone(f.allocator)] = t
 			fields := []types.TypeField{cap: rec.data.st.fields.len, @allocator: f.types_reg.allocator}
 			changed := false
-			for _, fld in rec.data.st.fields {
+			for fld in rec.data.st.fields {
 				ft :: f.resolve_field_type(fld.tid, scope_id, ptr, follow_alias, sub)
 				if ft != fld.tid {
 					changed = true
@@ -758,7 +758,7 @@ fn (f &Facts) resolve_nested_uncached(t types.TypeId, key string, scope_id strin
 		.fn_type {
 			params := []types.ParamRec{cap: rec.data.fnt.params.len, @allocator: f.types_reg.allocator}
 			changed := false
-			for _, p in rec.data.fnt.params {
+			for p in rec.data.fnt.params {
 				pt :: f.resolve_type_at(p.tid, scope_id, ptr, follow_alias, true, sub)
 				if pt != p.tid {
 					changed = true
@@ -887,7 +887,7 @@ fn (f &Facts) type_has_field(tid types.TypeId, member string) bool {
 	ts := f.types_reg
 	rec :: ts.get(tid)
 	if rec.kind == .struct_type || rec.kind == .union_type {
-		for _, fld in rec.data.st.fields {
+		for fld in rec.data.st.fields {
 			if fld.ident == member {
 				return true
 			}
