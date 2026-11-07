@@ -30,7 +30,7 @@ fn test_chunk_state_of_context_in_fn() {
 	// NOTE: `foo`'s index in the constants pool depends on `struct context`'s field count
 	// and on other Fn constants (e.g. `mem.default_allocator`) that the context init pulls in.
 	foo := &bytecode.Fn(nil)
-	for _, c in ch.constants {
+	for c in ch.constants {
 		if c.type == .fn && c.as_fn().name == 'foo' {
 			foo = c.as_fn()
 			break

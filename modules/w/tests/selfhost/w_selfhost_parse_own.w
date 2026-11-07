@@ -28,7 +28,7 @@ fn parse_path(name string, path string, al mem.Allocator) int {
 	lx := lexer.make(buffer: src.bytes(al), input_id: 0, allocator: al)
 	toks := lx.lex_all()
 	if lx.errors.len > 0 {
-		for _, e in lx.errors {
+		for e in lx.errors {
 			eprintln('${name} lex error line ${e.pos.line}: ${e.text}')
 		}
 		return lx.errors.len
@@ -38,7 +38,7 @@ fn parse_path(name string, path string, al mem.Allocator) int {
 	fs := facts.new_facts(ts, al)
 	pr := parser.make(tokens: toks, code_ast: code_ast, types_reg: ts, facts: fs, allocator: al)
 	pr.parse()
-	for _, e in pr.errors {
+	for e in pr.errors {
 		eprintln('${name} parse error line ${e.pos.line}: ${e.text}')
 	}
 	if pr.errors.len == 0 {

@@ -15,7 +15,7 @@ fn lex(source string, a mem.Allocator) []token.Token {
 
 fn token_kinds(source string, ignore []token.Kind, a mem.Allocator) []token.Kind {
 	res := []token.Kind{@allocator: a}
-	for _, tok in lex(source, a) {
+	for tok in lex(source, a) {
 		if tok.kind !in ignore {
 			res << tok.kind
 		}
@@ -24,7 +24,7 @@ fn token_kinds(source string, ignore []token.Kind, a mem.Allocator) []token.Kind
 }
 
 fn first_lexeme(source string, ignore []token.Kind, a mem.Allocator) string {
-	for _, tok in lex(source, a) {
+	for tok in lex(source, a) {
 		if tok.kind !in ignore {
 			return tok.lexeme
 		}

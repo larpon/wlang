@@ -30,7 +30,7 @@ r := a == b'
 		stages: int(cat.FinalizeStage.prepare) | int(cat.FinalizeStage.resolve_types) | int(cat.FinalizeStage.checker)
 	)
 
-	for _, sid in code_ast.body {
+	for sid in code_ast.body {
 		st := code_ast.stmt(sid)
 		if st.kind == .decl && st.data.decl.ident == 'a' {
 			ta := code_ast.expr_type(st.data.decl.value)

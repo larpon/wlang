@@ -34,7 +34,7 @@ fn test_last_popped_values_of_if_else_stmts() {
 		arena.free()
 	}
 
-	for _, code in ['if 1 > 2 { 10 }', 'if false { 10 }', 'if false { 10 } else if false { 20 }'] {
+	for code in ['if 1 > 2 { 10 }', 'if false { 10 }', 'if false { 10 } else if false { 20 }'] {
 		arena := mem.make_arena(cap: c_arena_cap)
 		cpres := compile_program(code, arena.allocator())
 		cpres.run()

@@ -42,7 +42,7 @@ fn run_src(src string, al mem.Allocator) string {
 	})
 	cp.init(.script)
 	cp.compile(code_ast) or { panic('compile error: ${err.msg()}') }
-	for _, e in cp.errors {
+	for e in cp.errors {
 		eprintln('compile error: ${e.text}')
 	}
 	assert cp.errors.len == 0
@@ -64,7 +64,7 @@ fn run_src(src string, al mem.Allocator) string {
 	}) or {
 		panic('runtime error: ${err.msg()}')
 	}
-	for _, e in machine.errors {
+	for e in machine.errors {
 		eprintln('runtime error: ${e.text}')
 	}
 	assert machine.errors.len == 0

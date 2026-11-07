@@ -38,7 +38,7 @@ fn test_no_orphan_txt() {
 	a := arena.allocator()
 	txt_files := os.walk_ext(c_testdata_dir, '.txt', allocator: a)
 	assert txt_files.len > 0, 'no .txt files found in ${c_testdata_dir}'@(a)
-	for _, txt_file in txt_files {
+	for txt_file in txt_files {
 		w_file := '${txt_file.all_before_last('.', a)}.w'@(a)
 		assert os.is_file(w_file, a), 'orphan "${txt_file}" has no matching .w file'@(a)
 	}
@@ -52,7 +52,7 @@ fn test_fmt_files() {
 	a := arena.allocator()
 	w_files := os.walk_ext(c_testdata_dir, '.w', allocator: a)
 	assert w_files.len > 0, 'no .w input files found in ${c_testdata_dir}'@(a)
-	for _, w_file in w_files {
+	for w_file in w_files {
 		name := os.file_name(w_file, a)
 		txt_file := '${w_file.all_before_last('.', a)}.txt'@(a)
 		if !os.is_file(txt_file, a) {

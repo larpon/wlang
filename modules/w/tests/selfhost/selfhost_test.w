@@ -49,7 +49,7 @@ fn run_file(job FileJob) FileResult {
 fn check_expects(output string) string {
 	a :: context.temp_allocator
 	got := []string{@allocator: a}
-	for _, line in output.split_into_lines(a) {
+	for line in output.split_into_lines(a) {
 		if line.starts_with(c_want_marker) {
 			want :: line.all_after(c_want_marker, a)
 			have :: got.join('|', a)
@@ -89,7 +89,7 @@ fn test_selfhost() {
 
 	files := []string{@allocator: a}
 	// NOTE: `_test.w` files are test runners like this one, not selfhost programs
-	for _, file in os.walk_ext(os.real_path(@code.dir, a), '.w', allocator: a) {
+	for file in os.walk_ext(os.real_path(@code.dir, a), '.w', allocator: a) {
 		if !file.ends_with('_test.w') {
 			files << file
 		}
@@ -105,7 +105,7 @@ fn test_selfhost() {
 	for _ in 0..num_workers {
 		threads << spawn file_worker(jobs_ch, results_ch)
 	}
-	for _, file in files {
+	for file in files {
 		jobs_ch <- FileJob{
 			file: file
 			ww:   ww
@@ -123,7 +123,7 @@ fn test_selfhost() {
 	}
 	threads.wait()
 
-	for _, e in errs {
+	for e in errs {
 		eprintln(e)
 	}
 	assert errs.len == 0, '${errs.len} of ${files.len} selfhost test(s) failed (see above)'

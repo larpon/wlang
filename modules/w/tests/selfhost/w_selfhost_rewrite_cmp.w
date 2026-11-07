@@ -34,7 +34,7 @@ if q { } else if Uo{x: 5} == Uo{x: 6} { }'
 	assert code_ast.errors.len == 0
 
 	found := 0
-	for _, sid in code_ast.body {
+	for sid in code_ast.body {
 		st := code_ast.stmt(sid)
 		if st.kind != .decl {
 			continue
@@ -73,7 +73,7 @@ if q { } else if Uo{x: 5} == Uo{x: 6} { }'
 	// conditions compare through calls too
 	for_calls := 0
 	elseif_calls := 0
-	for _, sid in code_ast.body {
+	for sid in code_ast.body {
 		st :: code_ast.stmt(sid)
 		if st.kind == .for_stmt && code_ast.expr(st.data.for.cond).kind == .call {
 			for_calls++
@@ -81,7 +81,7 @@ if q { } else if Uo{x: 5} == Uo{x: 6} { }'
 		if st.kind == .expr_stmt {
 			e :: code_ast.expr(st.data.es.expr)
 			if e.kind == .if_expr {
-				for _, ei in e.data.if.elseif {
+				for ei in e.data.if.elseif {
 					if code_ast.expr(ei.cond).kind == .call {
 						elseif_calls++
 					}

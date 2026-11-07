@@ -42,7 +42,7 @@ fn pump(gfx_context &gfx.Context, ms int, events []input.Event) {
 }
 
 fn has_event(events []input.Event, event_type input.EventType) bool {
-	for _, ev in events {
+	for ev in events {
 		if ev.type == event_type {
 			return true
 		}
@@ -119,7 +119,7 @@ fn win32_window() {
 	send_key(0x1E, true)
 	pump(gfx_context, 200, events)
 	is_key_a_down := false
-	for _, ev in events {
+	for ev in events {
 		if ev.type == .key_down && ev.key == .key_a {
 			is_key_a_down = true
 		}

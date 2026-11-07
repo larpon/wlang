@@ -39,11 +39,11 @@ fn run_src_in(src string, defines []string, al mem.Allocator) string {
 	ct.pre_parse(include_builtin: true) or { panic(err.msg()) }
 	pr := parser.make(tokens: toks, code_ast: code_ast, types_reg: ts, facts: fs, allocator: al)
 	pr.parse()
-	for _, e in pr.errors {
+	for e in pr.errors {
 		eprintln('parse error: ${e.text}')
 	}
 	assert pr.errors.len == 0
-	for _, d in defines {
+	for d in defines {
 		eq := d.index_u8(`=`)
 		if eq > 0 {
 			env.defines[d.substr(0, eq, al)] = d.substr(eq + 1, int(d.len), al)
@@ -86,7 +86,7 @@ fn run_src_in(src string, defines []string, al mem.Allocator) string {
 	}) or {
 		panic('runtime error: ${err.msg()}')
 	}
-	for _, e in machine.errors {
+	for e in machine.errors {
 		eprintln('runtime error: ${e.text}')
 	}
 	assert machine.errors.len == 0
@@ -95,7 +95,7 @@ fn run_src_in(src string, defines []string, al mem.Allocator) string {
 
 fn join_parts(parts []string) string {
 	out := ''
-	for _, p in parts {
+	for p in parts {
 		out = '${out}${p}'
 	}
 	return out

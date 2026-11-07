@@ -30,7 +30,7 @@ fn run_src(src string, al mem.Allocator) string {
 	ct.pre_parse(include_builtin: true) or { panic(err.msg()) }
 	pr := parser.make(tokens: toks, code_ast: code_ast, types_reg: ts, facts: fs, allocator: al)
 	pr.parse()
-	for _, e in pr.errors {
+	for e in pr.errors {
 		eprintln('parse error: ${e.text}')
 	}
 	assert pr.errors.len == 0
@@ -45,7 +45,7 @@ fn run_src(src string, al mem.Allocator) string {
 	})
 	cp.init(.script)
 	cp.compile(code_ast) or { panic('compile error: ${err.msg()}') }
-	for _, e in cp.errors {
+	for e in cp.errors {
 		eprintln('compile error: ${e.text}')
 	}
 	assert cp.errors.len == 0
@@ -67,7 +67,7 @@ fn run_src(src string, al mem.Allocator) string {
 	}) or {
 		panic('runtime error: ${err.msg()}')
 	}
-	for _, e in machine.errors {
+	for e in machine.errors {
 		eprintln('runtime error: ${e.text}')
 	}
 	assert machine.errors.len == 0

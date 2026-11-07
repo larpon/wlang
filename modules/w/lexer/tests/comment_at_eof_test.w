@@ -7,7 +7,7 @@ c_arena_cap :: u64(16 * 1024 * 1024)
 
 fn comments(source string, a mem.Allocator) []token.Token {
 	res := []token.Token{@allocator: a}
-	for _, tok in lex(source, a) {
+	for tok in lex(source, a) {
 		if tok.kind == .comment {
 			res << tok
 		}

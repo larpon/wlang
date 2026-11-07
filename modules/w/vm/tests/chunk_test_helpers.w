@@ -40,7 +40,7 @@ fn (p &CompiledProgram) run() {
 	if res != .ok || p.vm.errors.len > 0 {
 		a := context.temp_allocator
 		msg := ''
-		for _, werr in p.vm.errors {
+		for werr in p.vm.errors {
 			pretty :: errors.pretty(p.compiled.facts, werr, a)
 			msg = '${msg}${pretty}\n'@(a)
 		}

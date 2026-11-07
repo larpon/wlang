@@ -54,7 +54,7 @@ fn do_timeout(c &Context) {
 // NOTE: V's `os.cmdline.option`
 fn option(args []string, param string, def string) string {
 	found := false
-	for _, arg in args {
+	for arg in args {
 		if found {
 			return arg
 		} else if param == arg {

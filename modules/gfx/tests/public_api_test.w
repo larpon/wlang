@@ -6,7 +6,7 @@ c_print_public_api :: '\$import gfx\nfor line in gfx.public_api(context.temp_all
 
 fn api_difference(api []string, reference []string, prefix string, a mem.Allocator) string {
 	difference := ''
-	for _, line in api {
+	for line in api {
 		if line !in reference {
 			difference = '${difference}\n  ${prefix} ${line}'@(a)
 		}
@@ -27,7 +27,7 @@ fn test_all_backends_have_same_public_api() {
 		'-d gfx_window=none',
 	]
 	cmds := []string{@allocator: a}
-	for _, flags in variants {
+	for flags in variants {
 		cmds << '"${w_bin}" -b c ${flags} -e \'${c_print_public_api}\''@(a)
 	}
 	results :: jobs.execute(cmds, allocator: a)

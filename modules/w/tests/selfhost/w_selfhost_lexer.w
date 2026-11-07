@@ -4,7 +4,7 @@ $import w.token
 
 fn count_kind(toks []token.Token, k token.Kind) int {
 	n := 0
-	for _, t in toks {
+	for t in toks {
 		if t.kind == k {
 			n = n + 1
 		}
