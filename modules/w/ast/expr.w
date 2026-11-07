@@ -137,7 +137,7 @@ pub fn (a &Ast) expr_lookup_ident(id ExprId, ident string, cfg LookupIdentConfig
 		return c_nothing
 	}
 	if e.kind == .string_inter {
-		for _, expr_id in a.sinter_data(e).exprs {
+		for expr_id in a.sinter_data(e).exprs {
 			found := a.expr_lookup_ident(expr_id, ident, cfg)
 			if found != c_nothing {
 				return found
@@ -160,7 +160,7 @@ pub fn (a &Ast) expr_lookup_ident(id ExprId, ident string, cfg LookupIdentConfig
 		if found != c_nothing {
 			return found
 		}
-		for _, arg in e.data.call.exprs {
+		for arg in e.data.call.exprs {
 			afound :: a.expr_lookup_ident(arg, ident, cfg)
 			if afound != c_nothing {
 				return afound
@@ -192,7 +192,7 @@ pub fn (a &Ast) expr_lookup_ident(id ExprId, ident string, cfg LookupIdentConfig
 		return a.stmt_lookup_ident(a.fn_data(e).body, ident, cfg)
 	}
 	if e.kind == .struct_init {
-		for _, kv in e.data.struct_ini.kvs {
+		for kv in e.data.struct_ini.kvs {
 			found := a.expr_lookup_ident(kv.value, ident, cfg)
 			if found != c_nothing {
 				return found
@@ -202,13 +202,13 @@ pub fn (a &Ast) expr_lookup_ident(id ExprId, ident string, cfg LookupIdentConfig
 	}
 	if e.kind == .array_init {
 		ai :: e.data.array_ini
-		for _, expr_id in ai.exprs {
+		for expr_id in ai.exprs {
 			found := a.expr_lookup_ident(expr_id, ident, cfg)
 			if found != c_nothing {
 				return found
 			}
 		}
-		for _, field_id in [4]ExprId{ai.len_id, ai.cap_id, ai.init_id, ai.alloc_id} {
+		for field_id in [4]ExprId{ai.len_id, ai.cap_id, ai.init_id, ai.alloc_id} {
 			ffound :: a.expr_lookup_ident(field_id, ident, cfg)
 			if ffound != c_nothing {
 				return ffound
@@ -217,7 +217,7 @@ pub fn (a &Ast) expr_lookup_ident(id ExprId, ident string, cfg LookupIdentConfig
 		return c_nothing
 	}
 	if e.kind == .map_init {
-		for _, kv in e.data.map_ini.kvs {
+		for kv in e.data.map_ini.kvs {
 			kfound :: a.expr_lookup_ident(kv.key, ident, cfg)
 			if kfound != c_nothing {
 				return kfound
@@ -238,7 +238,7 @@ pub fn (a &Ast) expr_lookup_ident(id ExprId, ident string, cfg LookupIdentConfig
 		if bfound != c_nothing {
 			return bfound
 		}
-		for _, ei in e.data.if.elseif {
+		for ei in e.data.if.elseif {
 			cfound :: a.expr_lookup_ident(ei.cond, ident, cfg)
 			if cfound != c_nothing {
 				return cfound
@@ -356,7 +356,7 @@ fn (a &Ast) write_expr_scope_string(b strings.Builder, ts &types.Types, id ExprI
 			b.write_string('(')
 			a.write_expr_scope_string(b, ts, e.data.call.left)
 			b.write_string('(')
-			for _, arg_id in e.data.call.exprs {
+			for arg_id in e.data.call.exprs {
 				b.write_string('(')
 				a.write_expr_scope_string(b, ts, arg_id)
 				b.write_string(')')
@@ -469,7 +469,7 @@ fn (a &Ast) write_expr_scope_string(b strings.Builder, ts &types.Types, id ExprI
 				b.write_string(' { ')
 				a.write_stmt_scope_string(b, ts, e.data.if.body)
 				b.write_string(' } ')
-				for _, elif in e.data.if.elseif {
+				for elif in e.data.if.elseif {
 					a.write_expr_scope_string(b, ts, elif.cond)
 					b.write_string(' { ')
 					a.write_stmt_scope_string(b, ts, elif.body)
@@ -487,7 +487,7 @@ fn (a &Ast) write_expr_scope_string(b strings.Builder, ts &types.Types, id ExprI
 				b.write_string(') { ')
 				a.write_stmt_scope_string(b, ts, e.data.if.body)
 				b.write_string(' } ')
-				for _, elif in e.data.if.elseif {
+				for elif in e.data.if.elseif {
 					b.write_string('else if (')
 					a.write_expr_scope_string(b, ts, elif.cond)
 					b.write_string(') { ')
@@ -628,7 +628,7 @@ pub struct StructInitData {
 
 // at_allocator_field returns the `@allocator:` init field if present, `none otherwise.
 pub fn (a &Ast) at_allocator_field(sie Expr) ?KeyValue {
-	for _, kv in sie.data.struct_ini.kvs {
+	for kv in sie.data.struct_ini.kvs {
 		key :: a.expr(kv.key)
 		if key.kind == .ident {
 			if key.data.ident.value == w.c_at_allocator_key {
@@ -640,7 +640,7 @@ pub fn (a &Ast) at_allocator_field(sie Expr) ?KeyValue {
 }
 
 pub fn (a &Ast) has_field(sie Expr, ident string) bool {
-	for _, field in sie.data.struct_ini.kvs {
+	for field in sie.data.struct_ini.kvs {
 		key :: a.expr(field.key)
 		if key.kind == .ident {
 			if key.data.ident.value == ident {
@@ -788,7 +788,7 @@ pub fn instance_key_ident(ts &types.Types, tid types.TypeId) string {
 // fn_expr_type returns the fn type of the fn expression `fe`.
 pub fn fn_expr_type(ts &types.Types, fd &FnExprData) types.TypeId {
 	params := []types.ParamRec{cap: fd.params.len, @allocator: ts.allocator}
-	for _, p in fd.params {
+	for p in fd.params {
 		params << types.ParamRec{
 			ident:       p.ident
 			tid:         p.tid
@@ -946,7 +946,7 @@ pub fn (a &Ast) or_block_of(expr Expr) StmtId {
 
 // is_value_param returns `true` if `name` is a value parameter like `\$N int` of `f`.
 pub fn (f &FnExprData) is_value_param(name string) bool {
-	for _, param in f.poly_params {
+	for param in f.poly_params {
 		if param.ident == name {
 			return param.is_value
 		}

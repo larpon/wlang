@@ -75,7 +75,7 @@ pub fn (a &Ast) stmt_lookup_ident(sid StmtId, ident string, cfg LookupIdentConfi
 		return a.expr_lookup_ident(s.data.print.expr, ident, cfg)
 	}
 	if s.kind == .block {
-		for _, stmt_id in s.data.block.body {
+		for stmt_id in s.data.block.body {
 			found := a.stmt_lookup_ident(stmt_id, ident, cfg)
 			if found != c_nothing {
 				return found
@@ -97,7 +97,7 @@ pub fn (a &Ast) stmt_lookup_ident(sid StmtId, ident string, cfg LookupIdentConfi
 		if found != c_nothing {
 			return found
 		}
-		for _, pid in s.data.for.prelude {
+		for pid in s.data.for.prelude {
 			pfound :: a.stmt_lookup_ident(pid, ident, cfg)
 			if pfound != c_nothing {
 				return pfound
@@ -125,7 +125,7 @@ pub fn (a &Ast) stmt_lookup_ident(sid StmtId, ident string, cfg LookupIdentConfi
 // scope_string returns the scope strings of the statements in `a.body`.
 pub fn (a &Ast) scope_string(ts &types.Types, al mem.Allocator) string {
 	b := strings.new_builder(64, al)
-	for _, id in a.body {
+	for id in a.body {
 		a.write_stmt_scope_string(b, ts, id)
 	}
 	out :: b.clone(al)
@@ -162,7 +162,7 @@ fn (a &Ast) write_stmt_scope_string(b strings.Builder, ts &types.Types, id StmtI
 			if s.data.block.is_scoped {
 				b.write_string('{ ')
 			}
-			for _, stmt_id in s.data.block.body {
+			for stmt_id in s.data.block.body {
 				a.write_stmt_scope_string(b, ts, stmt_id)
 			}
 			if s.data.block.is_scoped {
@@ -423,7 +423,7 @@ pub struct StructDeclData {
 
 pub fn struct_decl_type(ts &types.Types, sds &StructDeclData) types.TypeId {
 	fields := []types.TypeField{cap: sds.struct_fields.len, @allocator: ts.allocator}
-	for _, field in sds.struct_fields {
+	for field in sds.struct_fields {
 		fields << types.TypeField{
 			ident:        field.ident
 			tid:          field.tid

@@ -13,19 +13,19 @@ pub fn (a &Ast) child_exprs(id ExprId, al mem.Allocator) []ExprId {
 	match e.kind {
 		.error_expr, .nil_lit, .basic_lit, .ident, .context_expr, .enum_value, .comptime_const, .mark, .fn_expr {}
 		.string_inter {
-			for _, x in a.sinter_data(e).exprs {
+			for x in a.sinter_data(e).exprs {
 				ids << x
 			}
 			ids << a.sinter_data(e).at_expr
 		}
 		.struct_init {
-			for _, kv in e.data.struct_ini.kvs {
+			for kv in e.data.struct_ini.kvs {
 				ids << kv.key
 				ids << kv.value
 			}
 		}
 		.array_init {
-			for _, x in e.data.array_ini.exprs {
+			for x in e.data.array_ini.exprs {
 				ids << x
 			}
 			ids << e.data.array_ini.init_id
@@ -34,7 +34,7 @@ pub fn (a &Ast) child_exprs(id ExprId, al mem.Allocator) []ExprId {
 			ids << e.data.array_ini.alloc_id
 		}
 		.map_init {
-			for _, kv in e.data.map_ini.kvs {
+			for kv in e.data.map_ini.kvs {
 				ids << kv.key
 				ids << kv.value
 			}
@@ -49,7 +49,7 @@ pub fn (a &Ast) child_exprs(id ExprId, al mem.Allocator) []ExprId {
 		}
 		.call {
 			ids << e.data.call.left
-			for _, x in e.data.call.exprs {
+			for x in e.data.call.exprs {
 				ids << x
 			}
 		}
@@ -70,7 +70,7 @@ pub fn (a &Ast) child_exprs(id ExprId, al mem.Allocator) []ExprId {
 		.if_expr {
 			ids << e.data.if.match_expr
 			ids << e.data.if.cond
-			for _, ei in e.data.if.elseif {
+			for ei in e.data.if.elseif {
 				ids << ei.cond
 			}
 		}
@@ -78,7 +78,7 @@ pub fn (a &Ast) child_exprs(id ExprId, al mem.Allocator) []ExprId {
 			ids << e.data.chan.cap_id
 			ids << e.data.chan.left
 			ids << e.data.chan.right
-			for _, b in e.data.chan.branches {
+			for b in e.data.chan.branches {
 				ids << b.left
 				ids << b.expr
 			}
@@ -115,21 +115,21 @@ pub fn (a &Ast) stmt_exprs(id StmtId, al mem.Allocator) []ExprId {
 			ids << s.data.for.incr
 		}
 		.struct_decl {
-			for _, f in a.struct_decl_data(s).struct_fields {
+			for f in a.struct_decl_data(s).struct_fields {
 				ids << f.default_id
-				for _, attr in f.attributes {
+				for attr in f.attributes {
 					ids << attr.value
 				}
 			}
-			for _, attr in a.struct_decl_data(s).attributes {
+			for attr in a.struct_decl_data(s).attributes {
 				ids << attr.value
 			}
 		}
 		.enum_decl {
-			for _, f in a.enum_decl_data(s).enum_fields {
+			for f in a.enum_decl_data(s).enum_fields {
 				ids << f.value_id
 			}
-			for _, attr in a.enum_decl_data(s).attributes {
+			for attr in a.enum_decl_data(s).attributes {
 				ids << attr.value
 			}
 		}
@@ -159,8 +159,8 @@ pub fn (a &Ast) child_stmts(id ExprId, al mem.Allocator) []StmtId {
 		}
 		.if_expr {
 			ids << e.data.if.body
-			for _, ei in e.data.if.elseif {
-				for _, sid in ei.prelude {
+			for ei in e.data.if.elseif {
+				for sid in ei.prelude {
 					ids << sid
 				}
 				ids << ei.body
@@ -169,7 +169,7 @@ pub fn (a &Ast) child_stmts(id ExprId, al mem.Allocator) []StmtId {
 		}
 		.chan_expr {
 			ids << e.data.chan.or_block
-			for _, b in e.data.chan.branches {
+			for b in e.data.chan.branches {
 				ids << b.body
 			}
 		}
@@ -188,13 +188,13 @@ pub fn (a &Ast) stmt_stmts(id StmtId, al mem.Allocator) []StmtId {
 	match s.kind {
 		.error_stmt, .assert_stmt, .print_stmt, .expr_stmt, .decl, .break_stmt, .continue_stmt, .return_stmt, .struct_decl, .enum_decl, .alias_decl, .semicolon, .c_block, .import_stmt, .mark {}
 		.block {
-			for _, sid in s.data.block.body {
+			for sid in s.data.block.body {
 				ids << sid
 			}
 		}
 		.for_stmt {
 			ids << s.data.for.init
-			for _, sid in s.data.for.prelude {
+			for sid in s.data.for.prelude {
 				ids << sid
 			}
 			ids << s.data.for.stmt_body

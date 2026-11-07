@@ -308,7 +308,7 @@ pub fn (a &Ast) delete_comptime_if(id ExprId, taken StmtId) {
 	if if_data.body != taken {
 		a.delete_stmt(if_data.body)
 	}
-	for _, elseif in if_data.elseif {
+	for elseif in if_data.elseif {
 		a.delete_expr(elseif.cond)
 		if elseif.body != taken {
 			a.delete_stmt(elseif.body)
@@ -349,24 +349,24 @@ pub fn (a &Ast) delete_expr(id ExprId) {
 	match expr.kind {
 		.error_expr, .nil_lit, .basic_lit, .ident, .context_expr, .enum_value, .comptime_const, .mark {}
 		.string_inter {
-			for _, eid in a.sinter_data(expr).exprs {
+			for eid in a.sinter_data(expr).exprs {
 				a.delete_expr(eid)
 			}
 			a.delete_expr(a.sinter_data(expr).at_expr)
 		}
 		.struct_init {
-			for _, kv in expr.data.struct_ini.kvs {
+			for kv in expr.data.struct_ini.kvs {
 				a.delete_expr(kv.key)
 				a.delete_expr(kv.value)
 			}
 		}
 		.array_init {
-			for _, eid in expr.data.array_ini.exprs {
+			for eid in expr.data.array_ini.exprs {
 				a.delete_expr(eid)
 			}
 		}
 		.map_init {
-			for _, kv in expr.data.map_ini.kvs {
+			for kv in expr.data.map_ini.kvs {
 				a.delete_expr(kv.key)
 				a.delete_expr(kv.value)
 			}
@@ -381,7 +381,7 @@ pub fn (a &Ast) delete_expr(id ExprId) {
 		}
 		.call {
 			a.delete_expr(expr.data.call.left)
-			for _, arg_id in expr.data.call.exprs {
+			for arg_id in expr.data.call.exprs {
 				a.delete_expr(arg_id)
 			}
 			a.delete_stmt(expr.data.call.or_block)
@@ -409,8 +409,8 @@ pub fn (a &Ast) delete_expr(id ExprId) {
 			a.delete_expr(expr.data.if.match_expr)
 			a.delete_expr(expr.data.if.cond)
 			a.delete_stmt(expr.data.if.body)
-			for _, elif in expr.data.if.elseif {
-				for _, sid in elif.prelude {
+			for elif in expr.data.if.elseif {
+				for sid in elif.prelude {
 					a.delete_stmt(sid)
 				}
 				a.delete_expr(elif.cond)
@@ -423,7 +423,7 @@ pub fn (a &Ast) delete_expr(id ExprId) {
 			a.delete_expr(expr.data.chan.left)
 			a.delete_expr(expr.data.chan.right)
 			a.delete_stmt(expr.data.chan.or_block)
-			for _, b in expr.data.chan.branches {
+			for b in expr.data.chan.branches {
 				a.delete_expr(b.left)
 				a.delete_expr(b.expr)
 				a.delete_stmt(b.body)
@@ -458,7 +458,7 @@ pub fn (a &Ast) delete_stmt(id StmtId) {
 			a.delete_expr(stmt.data.es.expr)
 		}
 		.block {
-			for _, child_id in stmt.data.block.body {
+			for child_id in stmt.data.block.body {
 				a.delete_stmt(child_id)
 			}
 		}
@@ -467,7 +467,7 @@ pub fn (a &Ast) delete_stmt(id StmtId) {
 		}
 		.for_stmt {
 			a.delete_stmt(stmt.data.for.init)
-			for _, sid in stmt.data.for.prelude {
+			for sid in stmt.data.for.prelude {
 				a.delete_stmt(sid)
 			}
 			a.delete_expr(stmt.data.for.cond)
@@ -475,12 +475,12 @@ pub fn (a &Ast) delete_stmt(id StmtId) {
 			a.delete_stmt(stmt.data.for.stmt_body)
 		}
 		.struct_decl {
-			for _, field in a.struct_decl_data(stmt).struct_fields {
+			for field in a.struct_decl_data(stmt).struct_fields {
 				a.delete_expr(field.default_id)
 			}
 		}
 		.enum_decl {
-			for _, field in a.enum_decl_data(stmt).enum_fields {
+			for field in a.enum_decl_data(stmt).enum_fields {
 				a.delete_expr(field.value_id)
 			}
 		}
@@ -508,7 +508,7 @@ pub fn (a &Ast) error_at(msg string, pos w.Pos) {
 // merge returns the offset-adjusted body `StmtId`.
 pub fn (a &Ast) merge(other &Ast) []StmtId {
 	body := []StmtId{cap: other.body.len, @allocator: a.allocator}
-	for _, id in other.body {
+	for id in other.body {
 		body << a.copy_stmt_from(other, id)
 	}
 	return body
@@ -516,7 +516,7 @@ pub fn (a &Ast) merge(other &Ast) []StmtId {
 
 fn (a &Ast) copy_expr_arr_from(src &Ast, ids []ExprId) []ExprId {
 	out := []ExprId{cap: ids.len, @allocator: a.allocator}
-	for _, id in ids {
+	for id in ids {
 		out << a.copy_expr_from(src, id)
 	}
 	return out
@@ -524,7 +524,7 @@ fn (a &Ast) copy_expr_arr_from(src &Ast, ids []ExprId) []ExprId {
 
 fn (a &Ast) copy_stmt_arr_from(src &Ast, ids []StmtId) []StmtId {
 	out := []StmtId{cap: ids.len, @allocator: a.allocator}
-	for _, id in ids {
+	for id in ids {
 		out << a.copy_stmt_from(src, id)
 	}
 	return out
@@ -532,7 +532,7 @@ fn (a &Ast) copy_stmt_arr_from(src &Ast, ids []StmtId) []StmtId {
 
 fn (a &Ast) copy_kvs_from(src &Ast, kvs []KeyValue) []KeyValue {
 	out := []KeyValue{cap: kvs.len, @allocator: a.allocator}
-	for _, kv in kvs {
+	for kv in kvs {
 		out << KeyValue{
 			key:   a.copy_expr_from(src, kv.key)
 			value: a.copy_expr_from(src, kv.value)
@@ -543,7 +543,7 @@ fn (a &Ast) copy_kvs_from(src &Ast, kvs []KeyValue) []KeyValue {
 
 fn (a &Ast) copy_elseifs_from(src &Ast, arms []ElseIf) []ElseIf {
 	out := []ElseIf{cap: arms.len, @allocator: a.allocator}
-	for _, el in arms {
+	for el in arms {
 		out << ElseIf{
 			pos:     el.pos
 			cond:    a.copy_expr_from(src, el.cond)
@@ -569,7 +569,7 @@ fn (a &Ast) copy_attrs_from(src &Ast, attrs [4]Attribute) [4]Attribute {
 // copy_fields deep-copies struct fields (remapping each `default_id` + attribute exprs).
 fn (a &Ast) copy_fields_from(src &Ast, fields []StructField) []StructField {
 	out := []StructField{cap: fields.len, @allocator: a.allocator}
-	for _, f in fields {
+	for f in fields {
 		out << StructField{
 			pos:        f.pos
 			ident:      f.ident
@@ -584,7 +584,7 @@ fn (a &Ast) copy_fields_from(src &Ast, fields []StructField) []StructField {
 // copy_enum_fields deep-copies enum fields (remapping each `value_id`).
 fn (a &Ast) copy_enum_fields_from(src &Ast, fields []EnumFieldDecl) []EnumFieldDecl {
 	out := []EnumFieldDecl{cap: fields.len, @allocator: a.allocator}
-	for _, f in fields {
+	for f in fields {
 		out << EnumFieldDecl{
 			pos:      f.pos
 			ident:    f.ident
@@ -667,7 +667,7 @@ pub fn (a &Ast) copy_expr_from(src &Ast, src_id ExprId) ExprId {
 			ne.data.chan.right = a.copy_expr_from(src, e.data.chan.right)
 			ne.data.chan.or_block = a.copy_stmt_from(src, e.data.chan.or_block)
 			branches := []SelectBranch{cap: e.data.chan.branches.len, @allocator: a.allocator}
-			for _, b in e.data.chan.branches {
+			for b in e.data.chan.branches {
 				branches << SelectBranch{
 					pos:   b.pos
 					kind:  b.kind
@@ -822,12 +822,12 @@ pub fn (a &Ast) collect_idents_in_expr(id ExprId, out []ExprId) {
 		out << id
 	}
 	children := a.child_exprs(id, context.@allocator)
-	for _, child in children {
+	for child in children {
 		a.collect_idents_in_expr(child, out)
 	}
 	children.free()
 	stmts := a.child_stmts(id, context.@allocator)
-	for _, sid in stmts {
+	for sid in stmts {
 		a.collect_idents_in_stmt(sid, out)
 	}
 	stmts.free()
@@ -839,12 +839,12 @@ pub fn (a &Ast) collect_idents_in_stmt(id StmtId, out []ExprId) {
 		return
 	}
 	exprs := a.stmt_exprs(id, context.@allocator)
-	for _, eid in exprs {
+	for eid in exprs {
 		a.collect_idents_in_expr(eid, out)
 	}
 	exprs.free()
 	stmts := a.stmt_stmts(id, context.@allocator)
-	for _, sid in stmts {
+	for sid in stmts {
 		a.collect_idents_in_stmt(sid, out)
 	}
 	stmts.free()

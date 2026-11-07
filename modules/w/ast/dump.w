@@ -19,7 +19,7 @@ pub fn (a &Ast) dump(ts &types.Types) {
 	eprintln('    scope_id: \'${a.scope_id}\''@(al))
 	eprintln('    type: ${enum_name('${a.kind}'@(al))}'@(al))
 	eprintln('    body: [')
-	for _, id in a.body {
+	for id in a.body {
 		a.dump_stmt(ts, id, 2, '', al)
 	}
 	eprintln('    ]')
@@ -80,7 +80,7 @@ fn (a &Ast) dump_stmt(ts &types.Types, id StmtId, depth int, label string, al me
 		}
 		.block {
 			eprintln('${ind}${label}BlockStmt{'@(al))
-			for _, child_id in stmt.data.block.body {
+			for child_id in stmt.data.block.body {
 				a.dump_stmt(ts, child_id, depth + 1, '', al)
 			}
 			eprintln('${ind}}'@(al))
@@ -168,7 +168,7 @@ fn (a &Ast) dump_stmt(ts &types.Types, id StmtId, depth int, label string, al me
 		.struct_decl {
 			eprintln('${ind}${label}UnionOrStructDeclStmt{'@(al))
 			eprintln('${ind}    ident: \'${a.struct_decl_data(stmt).ident}\''@(al))
-			for _, field in a.struct_decl_data(stmt).struct_fields {
+			for field in a.struct_decl_data(stmt).struct_fields {
 				eprintln('${ind}    StructField{'@(al))
 				eprintln('${ind}        ident: \'${field.ident}\''@(al))
 				eprintln('${ind}        type: \'${ts.ident(field.tid)}\''@(al))
@@ -183,7 +183,7 @@ fn (a &Ast) dump_stmt(ts &types.Types, id StmtId, depth int, label string, al me
 			eprintln('${ind}${label}EnumDeclStmt{'@(al))
 			eprintln('${ind}    ident: \'${a.enum_decl_data(stmt).ident}\''@(al))
 			eprintln('${ind}    as_type: \'${(a.enum_decl_data(stmt).as_prim).name()}\''@(al))
-			for _, field in a.enum_decl_data(stmt).enum_fields {
+			for field in a.enum_decl_data(stmt).enum_fields {
 				eprintln('${ind}    EnumField{'@(al))
 				eprintln('${ind}        ident: \'${field.ident}\''@(al))
 				if field.value_id != c_nothing {
@@ -292,7 +292,7 @@ fn (a &Ast) dump_expr(ts &types.Types, id ExprId, depth int, label string, al me
 			eprintln('${ind}    type_ident: \'${expr.data.struct_ini.value}\''@(al))
 			if expr.data.struct_ini.kvs.len > 0 {
 				eprintln('${ind}    fields: ['@(al))
-				for _, kv in expr.data.struct_ini.kvs {
+				for kv in expr.data.struct_ini.kvs {
 					eprintln('${ind}        KeyValueExpr{'@(al))
 					a.dump_expr(ts, kv.key, depth + 3, 'key: ', al)
 					a.dump_expr(ts, kv.value, depth + 3, 'value: ', al)
@@ -307,7 +307,7 @@ fn (a &Ast) dump_expr(ts &types.Types, id ExprId, depth int, label string, al me
 			eprintln('${ind}${label}ArrayInitExpr{'@(al))
 			if ai.exprs.len > 0 {
 				eprintln('${ind}    exprs: ['@(al))
-				for _, elem_id in ai.exprs {
+				for elem_id in ai.exprs {
 					a.dump_expr(ts, elem_id, depth + 2, '', al)
 				}
 				eprintln('${ind}    ]'@(al))
@@ -327,7 +327,7 @@ fn (a &Ast) dump_expr(ts &types.Types, id ExprId, depth int, label string, al me
 			eprintln('${ind}${label}MapInitExpr{'@(al))
 			if expr.data.map_ini.kvs.len > 0 {
 				eprintln('${ind}    entries: ['@(al))
-				for _, kv in expr.data.map_ini.kvs {
+				for kv in expr.data.map_ini.kvs {
 					eprintln('${ind}        KeyValueExpr{'@(al))
 					a.dump_expr(ts, kv.key, depth + 3, 'key: ', al)
 					a.dump_expr(ts, kv.value, depth + 3, 'value: ', al)
@@ -368,7 +368,7 @@ fn (a &Ast) dump_expr(ts &types.Types, id ExprId, depth int, label string, al me
 			a.dump_expr(ts, expr.data.call.left, depth + 1, 'callee: ', al)
 			if expr.data.call.exprs.len > 0 {
 				eprintln('${ind}    args: ['@(al))
-				for _, arg_id in expr.data.call.exprs {
+				for arg_id in expr.data.call.exprs {
 					a.dump_expr(ts, arg_id, depth + 2, '', al)
 				}
 				eprintln('${ind}    ]'@(al))
@@ -406,7 +406,7 @@ fn (a &Ast) dump_expr(ts &types.Types, id ExprId, depth int, label string, al me
 			}
 			if f.params.len > 0 {
 				eprintln('${ind}    params: ['@(al))
-				for _, p in f.params {
+				for p in f.params {
 					eprintln('${ind}        FnParameter{'@(al))
 					eprintln('${ind}            ident: \'${p.ident}\''@(al))
 					eprintln('${ind}            type: \'${ts.ident(p.tid)}\''@(al))
