@@ -1,0 +1,4 @@
+error_modify_unknown_call.w:4:23: error: `$modify` can not evaluate this at compile time: expression is not known at compile time
+  ti := $typeof(T)
+  return ti.is_array_of('int')
+                       ~

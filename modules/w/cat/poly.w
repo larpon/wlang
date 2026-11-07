@@ -557,7 +557,10 @@ fn (c &Cat) is_modify_block_accepted(unit &Unit, sid ast.StmtId, scope_id string
 				c.modify_msg = c.comptime_string(unit, scope_id, a.stmt(comptime_data.stmt_body).data.es.expr) or { '' }
 			}
 			.return_stmt {
-				value :: c.make_comptime_value_eval(unit, scope_id, st.data.es.expr, false) or { return true }
+				value :: c.make_comptime_value_eval(unit, scope_id, st.data.es.expr, false) or {
+					c.modify_eval_error(err.msg(), a.expr(st.data.es.expr).pos)
+					return true
+				}
 				return value.kind != .bool || value.bool_value
 			}
 			.expr_stmt {
@@ -579,14 +582,26 @@ fn (c &Cat) is_modify_block_accepted(unit &Unit, sid ast.StmtId, scope_id string
 	return true
 }
 
+// modify_eval_error errors on expressions of `$modify` blocks that can not be evaluated at compile time.
+fn (c &Cat) modify_eval_error(msg string, pos w.Pos) {
+	c.error('`\$modify` can not evaluate this at compile time: ${msg}'@error, pos)
+}
+
 // modify_taken_branch returns block of taken `if` branch, or `c_nothing`.
 fn (c &Cat) modify_taken_branch(unit &Unit, if_data ast.IfExprData, scope_id string) ast.StmtId {
-	cond_value := c.make_comptime_value_eval(unit, scope_id, if_data.cond, false) or { return ast.c_nothing }
+	a := unit.code_ast
+	cond_value := c.make_comptime_value_eval(unit, scope_id, if_data.cond, false) or {
+		c.modify_eval_error(err.msg(), a.expr(if_data.cond).pos)
+		return ast.c_nothing
+	}
 	if cond_value.kind == .bool && cond_value.bool_value {
 		return if_data.body
 	}
 	for elseif in if_data.elseif {
-		elseif_value := c.make_comptime_value_eval(unit, scope_id, elseif.cond, false) or { return ast.c_nothing }
+		elseif_value := c.make_comptime_value_eval(unit, scope_id, elseif.cond, false) or {
+			c.modify_eval_error(err.msg(), a.expr(elseif.cond).pos)
+			return ast.c_nothing
+		}
 		if elseif_value.kind == .bool && elseif_value.bool_value {
 			return elseif.body
 		}
