@@ -37,7 +37,7 @@ pub struct FasterExitsParams {
 // faster_exits returns the `c_faster_exits` defines of `root_relative_path` or `''` if it has none.
 pub fn faster_exits(root_relative_path string, params FasterExitsParams) string {
 	a :: __pick_allocator(params.allocator, context.@allocator)
-	for _, fd in c_faster_exits {
+	for fd in c_faster_exits {
 		if fd.root_relative_path != root_relative_path {
 			continue
 		}
@@ -45,7 +45,7 @@ pub fn faster_exits(root_relative_path string, params FasterExitsParams) string 
 			return fd.defines
 		}
 		flags := []string{@allocator: a}
-		for _, define in fd.defines.fields(a) {
+		for define in fd.defines.fields(a) {
 			flags << '-d ${define}'@(a)
 		}
 		return flags.join(' ', a)

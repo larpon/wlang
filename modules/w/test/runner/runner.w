@@ -51,7 +51,7 @@ pub fn parse_test_file(path string, src string, a mem.Allocator) !TestFile {
 		return tf
 	}
 	attributes.check_test_block_attributes(block, a) or { return error('${path}: ${err.msg()}'@error) }
-	for _, line in block.split_into_lines(a) {
+	for line in block.split_into_lines(a) {
 		l := attributes.strip_test_block_comment(line, a).trim_space(a)
 		colon := l.index(':') or { continue }
 		key :: l.substr(0, colon, a).trim_space(a)
@@ -91,7 +91,7 @@ fn attributes_block(src string, a mem.Allocator) string {
 }
 
 pub fn list_contains(list string, name string, a mem.Allocator) bool {
-	for _, item in list.replace(',', ' ', a).fields(a) {
+	for item in list.replace(',', ' ', a).fields(a) {
 		if item == name {
 			return true
 		}
@@ -118,12 +118,12 @@ pub fn (tf &TestFile) skip_reason(a mem.Allocator) string {
 
 pub fn collect_files(paths []string, a mem.Allocator) []string {
 	files := []string{@allocator: a}
-	for _, path in paths {
+	for path in paths {
 		if !os.is_dir(path, a) {
 			files << path
 			continue
 		}
-		for _, file in os.walk_ext(path, c_test_file_suffix, allocator: a) {
+		for file in os.walk_ext(path, c_test_file_suffix, allocator: a) {
 			if file.contains('/testdata/') || file.contains('\\testdata\\') {
 				continue
 			}

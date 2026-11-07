@@ -103,7 +103,7 @@ fn display_available() bool {
 	} $else {
 		// X11 / Wayland
 		a := mem.default_allocator()
-		for _, key in [2]string{'DISPLAY', 'WAYLAND_DISPLAY'} {
+		for key in [2]string{'DISPLAY', 'WAYLAND_DISPLAY'} {
 			value :: os.getenv(key, a) or { continue }
 			is_set :: value != ''
 			a.free(value.str)
