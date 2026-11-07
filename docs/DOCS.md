@@ -1279,7 +1279,7 @@ So any inner arrays or maps needs to be freed before the outer:
 grid := [][]int{}
 grid << [1, 2]
 grid << [3]
-for _, row in grid {
+for row in grid {
   row.free()
 }
 grid.free()
