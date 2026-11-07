@@ -75,6 +75,9 @@ fn test_examples_build() {
 		cmds << '"${w_bin}" ${flags} -b c -o "${out}" "${file}"'@(a)
 	}
 	assert programs.len > 0, 'no programs found in examples/'
+	for _, fe in c_errors {
+		assert fe.root_relative_path in programs, '${fe.root_relative_path} is in `c_errors` but not encountered in examples/ it should be removed from `c_errors`'
+	}
 
 	results :: jobs.execute(cmds, allocator: a)
 	errs := []string{@allocator: a}

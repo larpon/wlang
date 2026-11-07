@@ -82,16 +82,41 @@ struct FileRuns {
 	wbc    string // command running `file` through `.wbc` bytes
 }
 
-fn is_skipped(rel string) bool {
-	if os.file_name(rel, context.temp_allocator).starts_with('error_') || rel in c_skip {
-		return true
+fn skip_entry(rel string) string {
+	if rel in c_skip {
+		return rel
 	}
 	for _, prefix in c_skip_prefixes {
 		if rel.starts_with(prefix) {
-			return true
+			return prefix
 		}
 	}
-	return false
+	return ''
+}
+
+fn dead_entries(seen_entries #[string]bool, a mem.Allocator) []string {
+	dead := []string{@allocator: a}
+	for _, entry in c_skip {
+		if entry !in seen_entries {
+			dead << '${entry} is in `c_skip` but not encountered, it should be removed from `c_skip`'@(a)
+		}
+	}
+	for _, entry in c_skip_prefixes {
+		if entry !in seen_entries {
+			dead << '${entry} is in `c_skip_prefixes` but no file starts with it, it should be removed from `c_skip_prefixes`'@(a)
+		}
+	}
+	for _, entry in c_exit_code_only {
+		if entry !in seen_entries {
+			dead << '${entry} is in `c_exit_code_only` but not encountered (or skipped), it should be removed from `c_exit_code_only`'@(a)
+		}
+	}
+	for _, entry in c_compile_only {
+		if entry !in seen_entries {
+			dead << '${entry} is in `c_compile_only` but not encountered (or skipped), it should be removed from `c_compile_only`'@(a)
+		}
+	}
+	return dead
 }
 
 fn build_wbc_run(root string, a mem.Allocator) string {
@@ -145,16 +170,27 @@ fn test_wbc_all_w_files() {
 	}
 
 	runs := []FileRuns{@allocator: a}
+	seen_entries := #[string]bool{@allocator: a}
 	for _, dir in c_dirs {
 		for _, file in os.walk_ext(os.join_path(root, dir, a), '.w', allocator: a) {
 			rel := file.substr(int(root.len) + 1, int(file.len), a)
-			if is_skipped(rel) {
+			entry := skip_entry(rel)
+			if entry != '' {
+				seen_entries[entry] = true
 				continue
+			}
+			if os.file_name(rel, a).starts_with('error_') {
+				continue
+			}
+			if rel in c_exit_code_only || rel in c_compile_only {
+				seen_entries[rel] = true
 			}
 			runs << file_runs(bin, root, rel, a)
 		}
 	}
 	assert runs.len > 0
+	dead :: dead_entries(seen_entries, a)
+	assert dead.len == 0, dead.join('\n', a)
 
 	errs :: check(runs, a)
 	for _, e in errs {

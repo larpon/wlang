@@ -49,8 +49,12 @@ fn test_cmd_error_output() {
 
 	runs := []ErrorRun{@allocator: a}
 	cmds := []string{@allocator: a}
+	seen_vm_only_files := #[string]bool{@allocator: a}
 	for _, w_file in w_files {
 		name := os.file_name(w_file, a)
+		if name in c_vm_only_files {
+			seen_vm_only_files[name] = true
+		}
 		for _, backend in w.c_supported_backends {
 			if backend == 'c' && name in c_vm_only_files {
 				continue
@@ -71,6 +75,9 @@ fn test_cmd_error_output() {
 			}
 			cmds << cmd
 		}
+	}
+	for _, name in c_vm_only_files {
+		assert name in seen_vm_only_files, '${name} is in `c_vm_only_files` but not encountered in ${c_error_tests_path} it should be removed from `c_vm_only_files`'
 	}
 	results := jobs.execute(cmds, allocator: a)
 
