@@ -630,7 +630,7 @@ fn utf8_first_rune(text string) u32 {
 	return ((first_byte & 0x07) << 18) | ((u32(text[1]) & 0x3f) << 12) | ((u32(text[2]) & 0x3f) << 6) | (u32(text[3]) & 0x3f)
 }
 
-// make_comptime_value_call evaluates calls of string methods and `TypeInfo.is_ref_to` in compile time code.
+// make_comptime_value_call evaluates calls of string methods.
 fn (c &Cat) make_comptime_value_call(unit &Unit, scope_id string, e ast.Expr, in_if bool) !ComptimeValue {
 	a := unit.code_ast
 	call :: e.data.call
@@ -641,7 +641,7 @@ fn (c &Cat) make_comptime_value_call(unit &Unit, scope_id string, e ast.Expr, in
 	method :: callee.data.ident.value
 	recv := callee.data.ident.left
 	arg :: c.make_comptime_value_eval(unit, scope_id, call.exprs[0], in_if)!
-	if method == 'is_ref_to' {
+	if method == 'is_ref_to' || method == 'has_method' {
 		recv_expr := a.expr(recv)
 		tid := if recv_expr.kind == .ident {
 			c.local_typeof(unit, recv_expr.data.ident.value) or { return error('unsupported compile time call'@error) }
@@ -649,6 +649,13 @@ fn (c &Cat) make_comptime_value_call(unit &Unit, scope_id string, e ast.Expr, in
 			c.type_of_typeof_operand(recv)
 		} else {
 			return error('unsupported compile time call'@error)
+		}
+		if arg.kind != .string {
+			return error('`TypeInfo.${method}` takes a string'@error)
+		}
+		if method == 'has_method' {
+			found :: c.find_method(tid, arg.string_value) or { return make_comptime_value_bool(false) }
+			return make_comptime_value_bool(c.is_method_visible(found))
 		}
 		return make_comptime_value_bool(c.type_ref_count(tid) > 0 && c.type_source_name(c.ts.with_refs(tid, 0)) == arg.string_value)
 	}
