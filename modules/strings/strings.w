@@ -3,6 +3,7 @@
 $import mem
 
 c_i64_digits_max :: 20 // widest decimal `i64` including sign
+pub c_builder_cap_max :: 2147483647
 
 // Builder is an u8 array byte buffer used to build W strings more effectively (e.g. without repeated allocation)
 pub alias Builder = []u8
@@ -69,6 +70,15 @@ pub fn (b Builder) write_u8(data u8) {
 @[inline]
 pub fn (b Builder) write_rune(r rune) {
 	b << u8(r)
+}
+
+// reserve reserves `b`'s capacity to fit `extra` more bytes by, at least, doubling it.
+// reserve returns `false` and leaves `b` unmodified if `extra` bytes can not be allocated.
+pub fn (b Builder) reserve(extra int) bool {
+	if extra < 0 || extra > c_builder_cap_max - b.len {
+		return false
+	}
+	return b.try_ensure_cap(b.len + extra)
 }
 
 // write_i64 writes the decimal `n`.

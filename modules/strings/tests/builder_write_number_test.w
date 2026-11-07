@@ -38,3 +38,15 @@ fn test_builder_str_view() {
 	assert b.str_view() == ''
 	b.free()
 }
+
+fn test_builder_reserve() {
+	b := strings.new_builder(4, mem.default_allocator())
+	b.write_string('ab')
+	assert !b.reserve(strings.c_builder_cap_max)
+	assert !b.reserve(-1)
+	assert b.str_view() == 'ab'
+	assert b.reserve(100)
+	assert b.cap >= 102
+	assert b.str_view() == 'ab'
+	b.free()
+}
