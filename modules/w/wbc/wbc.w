@@ -307,7 +307,7 @@ fn (out WByteCode) write_section(tag u32, payload WByteCode) {
 
 fn (buf WByteCode) append_bytes(bytes []u8) {
 	buf.ensure_cap(buf.len + bytes.len)
-	for _, b in bytes {
+	for b in bytes {
 		buf << b
 	}
 }
@@ -363,7 +363,7 @@ fn (buf WByteCode) encode_type(tid types.TypeId, ctx &SaveCtx) ! {
 			buf.write_varint(u64(ctx.intern_idnt(rec.data.st.scope_id)))
 			buf << if rec.data.st.is_foreign { u8(1) } else { u8(0) }
 			buf.write_varint(u64(rec.data.st.fields.len))
-			for _, field in rec.data.st.fields {
+			for field in rec.data.st.fields {
 				fidx := ctx.intern_idnt(field.ident)
 				buf.write_varint(u64(fidx))
 				buf.encode_type(field.tid, ctx)!
@@ -376,7 +376,7 @@ fn (buf WByteCode) encode_type(tid types.TypeId, ctx &SaveCtx) ! {
 			buf.write_varint(u64(ctx.intern_idnt(rec.data.st.scope_id)))
 			buf << if rec.data.st.is_foreign { u8(1) } else { u8(0) }
 			buf.write_varint(u64(rec.data.st.fields.len))
-			for _, field in rec.data.st.fields {
+			for field in rec.data.st.fields {
 				fidx := ctx.intern_idnt(field.ident)
 				buf.write_varint(u64(fidx))
 				buf.encode_type(field.tid, ctx)!
@@ -389,7 +389,7 @@ fn (buf WByteCode) encode_type(tid types.TypeId, ctx &SaveCtx) ! {
 			buf.write_varint(u64(ctx.intern_idnt(rec.data.en.scope_id)))
 			buf.write_varint(u64(int(rec.data.en.as_prim)))
 			buf.write_varint(u64(rec.data.en.enum_fields.len))
-			for _, field in rec.data.en.enum_fields {
+			for field in rec.data.en.enum_fields {
 				fidx := ctx.intern_idnt(field.ident)
 				buf.write_varint(u64(fidx))
 				buf.write_i64(field.value)
@@ -404,7 +404,7 @@ fn (buf WByteCode) encode_type(tid types.TypeId, ctx &SaveCtx) ! {
 		.fn_type {
 			buf << u8(Type.fn)
 			buf.write_varint(u64(rec.data.fnt.params.len))
-			for _, param in rec.data.fnt.params {
+			for param in rec.data.fnt.params {
 				pidx := ctx.intern_idnt(param.ident)
 				buf.write_varint(u64(pidx))
 				buf.encode_type(param.tid, ctx)!
@@ -521,7 +521,7 @@ fn (ctx &SaveCtx) intern_fn(f &bytecode.Fn) !int {
 			return ctx.fn_index[addr]
 		}
 	}
-	for _, cv in f.chunk.constants {
+	for cv in f.chunk.constants {
 		ctx.prewalk_value(cv)!
 	}
 	buf := new_wbytecode(ctx.allocator)
@@ -532,7 +532,7 @@ fn (ctx &SaveCtx) intern_fn(f &bytecode.Fn) !int {
 	buf.write_varint(if f.has_sret { u64(1) } else { u64(0) })
 	buf.write_varint(u64(f.context_offset))
 	buf.write_varint(u64(f.param_copies.len))
-	for _, pc in f.param_copies {
+	for pc in f.param_copies {
 		buf.write_varint(u64(pc.slot))
 		buf.write_varint(u64(pc.offset))
 		buf.write_varint(u64(pc.type_id))
@@ -542,7 +542,7 @@ fn (ctx &SaveCtx) intern_fn(f &bytecode.Fn) !int {
 	buf.write_varint(u64(f.chunk.code.len))
 	buf.append_bytes(f.chunk.code)
 	buf.write_varint(u64(f.chunk.constants.len))
-	for _, cv in f.chunk.constants {
+	for cv in f.chunk.constants {
 		buf.encode_constant(ctx, cv)!
 	}
 	ctx.fns_blobs << buf
@@ -597,7 +597,7 @@ fn (ctx &SaveCtx) prewalk_type(tid types.TypeId) {
 		.struct_type {
 			ctx.intern_idnt(rec.data.st.ident)
 			ctx.intern_idnt(rec.data.st.scope_id)
-			for _, field in rec.data.st.fields {
+			for field in rec.data.st.fields {
 				ctx.intern_idnt(field.ident)
 				ctx.prewalk_type(field.tid)
 			}
@@ -605,7 +605,7 @@ fn (ctx &SaveCtx) prewalk_type(tid types.TypeId) {
 		.union_type {
 			ctx.intern_idnt(rec.data.st.ident)
 			ctx.intern_idnt(rec.data.st.scope_id)
-			for _, field in rec.data.st.fields {
+			for field in rec.data.st.fields {
 				ctx.intern_idnt(field.ident)
 				ctx.prewalk_type(field.tid)
 			}
@@ -613,7 +613,7 @@ fn (ctx &SaveCtx) prewalk_type(tid types.TypeId) {
 		.enum_type {
 			ctx.intern_idnt(rec.data.en.ident)
 			ctx.intern_idnt(rec.data.en.scope_id)
-			for _, field in rec.data.en.enum_fields {
+			for field in rec.data.en.enum_fields {
 				ctx.intern_idnt(field.ident)
 			}
 		}
@@ -622,7 +622,7 @@ fn (ctx &SaveCtx) prewalk_type(tid types.TypeId) {
 			ctx.prewalk_type(rec.data.al.value_type)
 		}
 		.fn_type {
-			for _, param in rec.data.fnt.params {
+			for param in rec.data.fnt.params {
 				ctx.intern_idnt(param.ident)
 				ctx.prewalk_type(param.tid)
 			}
@@ -679,7 +679,7 @@ pub fn save(closure bytecode.Closure, has_context bool, memory &vm.Memory, al me
 		rtty.write_varint(u64(rt.elem))
 		rtty.write_varint(u64(rt.len))
 		rtty.write_varint(u64(rt.fields.len))
-		for _, f in rt.fields {
+		for f in rt.fields {
 			rtty.write_varint(u64(ctx.intern_idnt(f.name)))
 			rtty.write_varint(u64(f.type_id))
 			rtty.write_varint(u64(f.offset))
@@ -691,7 +691,7 @@ pub fn save(closure bytecode.Closure, has_context bool, memory &vm.Memory, al me
 	// STRT
 	strt := new_wbytecode(al)
 	strt.write_varint(u64(ctx.strt_order.len))
-	for _, s in ctx.strt_order {
+	for s in ctx.strt_order {
 		strt.write_varint(u64(s.len))
 		if int(s.len) > 0 {
 			strt.append_string(s)
@@ -702,7 +702,7 @@ pub fn save(closure bytecode.Closure, has_context bool, memory &vm.Memory, al me
 	// IDNT
 	idnt := new_wbytecode(al)
 	idnt.write_varint(u64(ctx.idnt_order.len))
-	for _, s in ctx.idnt_order {
+	for s in ctx.idnt_order {
 		idnt.write_varint(u64(s.len))
 		if int(s.len) > 0 {
 			idnt.append_string(s)
@@ -716,7 +716,7 @@ pub fn save(closure bytecode.Closure, has_context bool, memory &vm.Memory, al me
 	if ctx.lib_order.len > 0 {
 		libs := new_wbytecode(al)
 		libs.write_varint(u64(ctx.lib_order.len))
-		for _, lib in ctx.lib_order {
+		for lib in ctx.lib_order {
 			t := if lib.is_system { 0 } else { 1 }
 			libs.write_varint(u64(t))
 			if !(lib.lib in ctx.strt_index) {
@@ -732,7 +732,7 @@ pub fn save(closure bytecode.Closure, has_context bool, memory &vm.Memory, al me
 	if ctx.ffi_order.len > 0 {
 		ffis := new_wbytecode(al)
 		ffis.write_varint(u64(ctx.ffi_order.len))
-		for _, fs in ctx.ffi_order {
+		for fs in ctx.ffi_order {
 			name_idx := ctx.intern_idnt(fs.name)
 			sym_idx := ctx.intern_str(fs.foreign.symbol)
 			lib_idx := ctx.intern_lib(fs.foreign.lib, fs.foreign.is_system)
@@ -748,7 +748,7 @@ pub fn save(closure bytecode.Closure, has_context bool, memory &vm.Memory, al me
 	// FNS
 	fns := new_wbytecode(al)
 	fns.write_varint(u64(ctx.fns_blobs.len))
-	for _, blob in ctx.fns_blobs {
+	for blob in ctx.fns_blobs {
 		fns.write_varint(u64(blob.len))
 		fns.append_bytes(blob)
 	}
