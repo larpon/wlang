@@ -239,3 +239,36 @@ pub fn jaro_winkler_similarity(a string, b string) f64 {
 	ws :: js + f64(l) * p * (1 - js)
 	return ws
 }
+
+pub c_approx_pattern_max :: 64 // max bytes of `approx_index` pattern
+
+// approx_index returns the end (exclusive) of the first part of `text` that is at most `max_edits` edits
+// (inserted, left out or changed bytes) away from `pattern`, or `-1`.
+// approx_index ignores ASCII case.
+pub fn approx_index(pattern string, text string, max_edits int) int {
+	pattern_len := int(pattern.len)
+	if pattern_len > c_approx_pattern_max {
+		pattern_len = c_approx_pattern_max
+	}
+	col := [c_approx_pattern_max + 1]int{}
+	for i in 0..pattern_len + 1 {
+		col[i] = i
+	}
+	if col[pattern_len] <= max_edits {
+		return 0
+	}
+	for j in 0..int(text.len) {
+		text_byte :: text.at(j).to_lower()
+		diag := col[0] // match can start anywhere
+		for i in 1..pattern_len + 1 {
+			up :: col[i]
+			cost :: if pattern.at(i - 1).to_lower() == text_byte { 0 } else { 1 }
+			col[i] = min(diag + cost, up + 1, col[i - 1] + 1)
+			diag = up
+		}
+		if col[pattern_len] <= max_edits {
+			return j + 1
+		}
+	}
+	return -1
+}

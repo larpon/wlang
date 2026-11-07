@@ -61,3 +61,25 @@ fn test_jaro_winkler_similarity() {
 	assert strings.jaro_winkler_similarity('untill', 'huntsville') == 0.8666666666666667
 	assert strings.jaro_winkler_similarity('wich', 'wichita') == 0.9142857142857143
 }
+
+fn test_approx_index_exact() {
+	assert strings.approx_index('jam', 'Friday Jam', 0) == 10
+	assert strings.approx_index('fri', 'Friday Jam', 0) == 3
+	assert strings.approx_index('jem', 'Friday Jam', 0) == -1
+	assert strings.approx_index('', 'anything', 0) == 0
+	assert strings.approx_index('x', '', 0) == -1
+}
+
+fn test_approx_index_edits() {
+	assert strings.approx_index('jem', 'Friday Jam', 1) == 10 // changed
+	assert strings.approx_index('plutonim', 'Plutonium', 1) == 7 // 'Plutoni', one left out
+	assert strings.approx_index('plutoonium', 'Plutonium', 1) == 9 // inserted
+	assert strings.approx_index('pluotnium', 'Plutonium', 1) == -1 // swapped: two edits
+	assert strings.approx_index('pluotnium', 'Plutonium', 2) == 9
+	assert strings.approx_index('ab', 'xy', 2) == 0 // two edits from the empty part
+}
+
+fn test_approx_index_long_pattern() {
+	long :: 'a'.repeat(strings.c_approx_pattern_max + 10)
+	assert strings.approx_index(long, 'a'.repeat(strings.c_approx_pattern_max), 0) == strings.c_approx_pattern_max
+}
