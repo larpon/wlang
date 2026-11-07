@@ -76,10 +76,10 @@ fn (c &Cat) poly_value_binding(ident string) ?i64 {
 // poly_names returns type parameter names of `fn_data`, declared `.<$T>` ones first, then by first use.
 fn (c &Cat) poly_names(fn_data &ast.FnExprData) []string {
 	names := []string{cap: 2, @allocator: c.allocator}
-	for _, param in fn_data.poly_params {
+	for param in fn_data.poly_params {
 		names << param.ident
 	}
-	for _, param in fn_data.params {
+	for param in fn_data.params {
 		c.collect_poly_names(param.tid, names)
 	}
 	c.collect_poly_names(fn_data.return_tid, names)
@@ -108,13 +108,13 @@ fn (c &Cat) collect_poly_names(tid types.TypeId, names []string) {
 			c.collect_poly_names(rec.data.mp.value_type, names)
 		}
 		.fn_type {
-			for _, param in rec.data.fnt.params {
+			for param in rec.data.fnt.params {
 				c.collect_poly_names(param.tid, names)
 			}
 			c.collect_poly_names(rec.data.fnt.return_type, names)
 		}
 		.deferred, .tref {
-			for _, poly_arg in rec.data.type_name.poly_args {
+			for poly_arg in rec.data.type_name.poly_args {
 				c.collect_poly_names(poly_arg, names)
 			}
 		}
@@ -332,7 +332,7 @@ fn (c &Cat) poly_call_env(id ast.ExprId, sym Sym, env &PolyEnv, first_arg_index 
 	names :: c.poly_names(fn_data)
 	// explicit type arguments `.<T>`
 	param_index := 0
-	for _, poly_arg in call.poly_args {
+	for poly_arg in call.poly_args {
 		for param_index < int(names.len) && env.index_of(names[param_index]) >= 0 {
 			param_index++
 		}
@@ -397,7 +397,7 @@ fn (c &Cat) poly_call_env(id ast.ExprId, sym Sym, env &PolyEnv, first_arg_index 
 		}
 		c.poly_unify(env, param.tid, arg_tid, fn_data.value, arg_index + 1, e.pos)
 	}
-	for _, name in names {
+	for name in names {
 		i :: env.index_of(name)
 		if i < 0 || (!env.is_value[i] && env.tids[i] <= 0) {
 			c.error('cannot infer the type parameter `\$${name}` of "${fn_data.value}", use `${fn_data.value}.<T>(...)`'@error, e.pos)
@@ -537,7 +537,7 @@ fn (c &Cat) run_modify(unit &Unit, body ast.StmtId, scope_id string, env &PolyEn
 // is_modify_block_accepted runs statements of `$modify` block `sid`, returns `false` if one returns `false`.
 fn (c &Cat) is_modify_block_accepted(unit &Unit, sid ast.StmtId, scope_id string) bool {
 	a := unit.code_ast
-	for _, body_sid in a.stmt(sid).data.block.body {
+	for body_sid in a.stmt(sid).data.block.body {
 		st :: a.stmt(body_sid)
 		match st.kind {
 			.decl {
@@ -585,7 +585,7 @@ fn (c &Cat) modify_taken_branch(unit &Unit, if_data ast.IfExprData, scope_id str
 	if cond_value.kind == .bool && cond_value.bool_value {
 		return if_data.body
 	}
-	for _, elseif in if_data.elseif {
+	for elseif in if_data.elseif {
 		elseif_value := c.make_comptime_value_eval(unit, scope_id, elseif.cond, false) or { return ast.c_nothing }
 		if elseif_value.kind == .bool && elseif_value.bool_value {
 			return elseif.body
@@ -743,7 +743,7 @@ fn (c &Cat) instantiate_method(method Sym, env &PolyEnv, recv types.TypeId) ?Sym
 	template_ast := method.unit.code_ast
 	fn_data := template_ast.fn_data(template_ast.expr(method.expr))
 	names :: c.poly_names(fn_data)
-	for _, name in names {
+	for name in names {
 		if env.index_of(name) < 0 {
 			// method has own type parameters, they bind per call
 			poly_method := method
@@ -819,10 +819,10 @@ fn (c &Cat) rescope_stmt(a &ast.Ast, sid ast.StmtId, rescope Rescope) {
 		}
 		.error_stmt, .print_stmt, .expr_stmt, .for_stmt, .return_stmt, .struct_decl, .enum_decl, .alias_decl, .semicolon, .c_block, .import_stmt, .context_push, .defer_stmt, .mark {}
 	}
-	for _, child_id in a.stmt_exprs(sid, c.allocator) {
+	for child_id in a.stmt_exprs(sid, c.allocator) {
 		c.rescope_expr(a, child_id, rescope)
 	}
-	for _, child_sid in a.stmt_stmts(sid, c.allocator) {
+	for child_sid in a.stmt_stmts(sid, c.allocator) {
 		c.rescope_stmt(a, child_sid, rescope)
 	}
 }
@@ -852,10 +852,10 @@ fn (c &Cat) rescope_expr(a &ast.Ast, id ast.ExprId, rescope Rescope) {
 		}
 		.error_expr, .nil_lit, .basic_lit, .array_init, .map_init, .infix, .prefix, .assign, .index, .group, .comptime_expr, .context_expr, .comptime_const, .if_expr, .cast_expr, .mark, .chan_expr {}
 	}
-	for _, child_id in a.child_exprs(id, c.allocator) {
+	for child_id in a.child_exprs(id, c.allocator) {
 		c.rescope_expr(a, child_id, rescope)
 	}
-	for _, child_sid in a.child_stmts(id, c.allocator) {
+	for child_sid in a.child_stmts(id, c.allocator) {
 		c.rescope_stmt(a, child_sid, rescope)
 	}
 }

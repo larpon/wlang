@@ -31,7 +31,7 @@ fn (c &Cat) gen_str_method(tid types.TypeId) ?Sym {
 		return none
 	}
 	sym := Sym{}
-	for _, sid in stmts {
+	for sid in stmts {
 		st := a.stmt(sid)
 		if st.kind == .decl {
 			a.body << sid
@@ -103,7 +103,7 @@ fn (c &Cat) str_source(tid types.TypeId, name string) ?string {
 	match rec.kind {
 		.struct_type {
 			body := "\tb := __sb_new(a)\n\t__sb_write(&b, '${rec.data.st.ident} {\\n')\n"@(allocator)
-			for _, field in rec.data.st.fields {
+			for field in rec.data.st.fields {
 				body = "${body}\t__sb_write(&b, '  ${field.ident}: ')\n${c.str_value_write('x.${field.ident}'@(allocator), field.tid, true)}\t__sb_write(&b, '\\n')\n"@(allocator)
 			}
 			body = "${body}\t__sb_write(&b, '}')\n\ts := __sb_finish(&b, a)\n\t__sb_free(&b)\n\treturn s\n"@(allocator)
@@ -269,7 +269,7 @@ fn (c &Cat) enum_from_int_fn(enum_tid types.TypeId) ?Sym {
 	a := unit.code_ast
 	stmts :: c.parse_input(a, w.Input{source: source, type: .code}, enum_data.scope_id) or { return none }
 	decl_unit := c.unit_for_decl(unit, enum_data.scope_id)
-	for _, sid in stmts {
+	for sid in stmts {
 		st :: a.stmt(sid)
 		if st.kind == .decl {
 			a.body << sid

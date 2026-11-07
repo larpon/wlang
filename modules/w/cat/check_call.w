@@ -35,7 +35,7 @@ fn (c &Cat) check_call(id ast.ExprId, e ast.Expr, expected_type types.TypeId) ty
 		return 0
 	}
 	if callee.fn_tid <= 0 {
-		for _, arg in call.exprs {
+		for arg in call.exprs {
 			c.check_expr(arg, 0)
 		}
 		return 0
@@ -393,7 +393,7 @@ fn (c &Cat) inject_receiver(id ast.ExprId, left ast.ExprId, left_type types.Type
 	}
 	args := []ast.ExprId{cap: int(e.data.call.exprs.len) + 1, @allocator: a.allocator}
 	args << recv
-	for _, arg in e.data.call.exprs {
+	for arg in e.data.call.exprs {
 		args << arg
 	}
 	call_expr := a.expr_ref(id)
@@ -463,7 +463,7 @@ fn (c &Cat) check_call_args(id ast.ExprId, fn_data types.FnData, callee Callee) 
 				return
 			}
 			has_variadic := false
-			for _, param in params {
+			for param in params {
 				if param.is_variadic {
 					has_variadic = true
 				}
@@ -509,7 +509,7 @@ fn (c &Cat) check_call_args(id ast.ExprId, fn_data types.FnData, callee Callee) 
 		}
 		if omitted {
 			new_args := []ast.ExprId{cap: int(params.len) + arg_count, @allocator: a.allocator}
-			for _, arg in args {
+			for arg in args {
 				new_args << arg
 			}
 			for j := variadic_idx + 1; j < int(params.len); j++ {
@@ -535,7 +535,7 @@ fn (c &Cat) check_call_args(id ast.ExprId, fn_data types.FnData, callee Callee) 
 		}
 		if missing_ok {
 			new_args := []ast.ExprId{cap: int(params.len), @allocator: a.allocator}
-			for _, arg in args {
+			for arg in args {
 				new_args << arg
 			}
 			for i := arg_count; i < int(params.len); i++ {
@@ -779,13 +779,13 @@ fn (c &Cat) find_method_uncached(recv types.TypeId, name string) ?Sym {
 				}
 			}
 			ident :: ast.instance_key_ident(c.ts, base_type)
-			for _, scope in [2]string{c.fn_ctx.unit.scope_id, w.c_global_ident} {
+			for scope in [2]string{c.fn_ctx.unit.scope_id, w.c_global_ident} {
 				method_key := c.facts.intern('${scope}.${ident}.${name}'@(allocator))
 				if method_key in c.methods && !(name == w.c_str_method && c.methods[method_key].key in c.gen_str_keys) {
 					return c.methods[method_key]
 				}
 			}
-			for _, unit in c.units {
+			for unit in c.units {
 				method_key := c.facts.intern('${unit.scope_id}.${ident}.${name}'@(allocator))
 				if method_key in c.methods && !(name == w.c_str_method && c.methods[method_key].key in c.gen_str_keys) {
 					return c.methods[method_key]
@@ -802,7 +802,7 @@ fn (c &Cat) find_method_uncached(recv types.TypeId, name string) ?Sym {
 		}
 		if (rec.kind == .struct_type || rec.kind == .union_type) && rec.data.st.scope_id == w.c_global_ident {
 			// method of builtin type declared in module or program
-			for _, unit in c.units {
+			for unit in c.units {
 				unit_method_key :: c.facts.intern('${unit.scope_id}.${rec.data.st.ident}.${name}'@(allocator))
 				if unit_method_key in c.methods {
 					return c.methods[unit_method_key]
@@ -821,7 +821,7 @@ fn (c &Cat) find_method_uncached(recv types.TypeId, name string) ?Sym {
 	}
 	if c.is_integer(base_type) {
 		// integers share methods, so `55.is_digit()` calls `(c u8) is_digit()`
-		for _, int_type in [9]string{'u8', 'int', 'i64', 'u64', 'u32', 'i32', 'u16', 'i16', 'i8'} {
+		for int_type in [9]string{'u8', 'int', 'i64', 'u64', 'u32', 'i32', 'u16', 'i16', 'i8'} {
 			method_key :: c.facts.intern('global.${int_type}.${name}'@(allocator))
 			if method_key in c.methods {
 				return c.methods[method_key]
@@ -1050,7 +1050,7 @@ fn (c &Cat) check_type_member(id ast.ExprId, tid types.TypeId, name string, pos 
 	unaliased := c.type_of_unaliased(tid)
 	rec :: c.ts.get(unaliased)
 	if rec.kind == .enum_type {
-		for _, field in rec.data.en.enum_fields {
+		for field in rec.data.en.enum_fields {
 			if field.ident == name {
 				c.set_member_access(id, facts.Access{
 					kind:          .enum_value
@@ -1348,7 +1348,7 @@ fn (c &Cat) check_array_init(id ast.ExprId, e ast.Expr, expected_type types.Type
 		if int(init.exprs.len) > fixed_len && fixed_len >= 0 {
 			c.error('fixed-size array initializer has ${init.exprs.len} values but type `${c.type_source_name(fixed_type)}` expects at most ${fixed_len}'@error, e.pos)
 		}
-		for _, value_id in init.exprs {
+		for value_id in init.exprs {
 			value_type := c.check_expr(value_id, elem_type)
 			c.check_unnecessary_cast(value_id, elem_type)
 			c.check_value_type(value_id, value_type, elem_type, 'array element')
@@ -1377,7 +1377,7 @@ fn (c &Cat) check_array_init(id ast.ExprId, e ast.Expr, expected_type types.Type
 	}
 	// with element type from context, a literal with a first element of another type keeps its own type
 	is_elem_type_expected := init.tid == 0 && elem_type > 0
-	for _, value_id in init.exprs {
+	for value_id in init.exprs {
 		if c.is_heap_literal(value_id) {
 			c.error('`&Type{}` is not allowed inside array literals; declare a variable first: `p := &Type{}`, then use `[p, ...]`'@error, a.expr(value_id).pos)
 			return 0
@@ -1401,7 +1401,7 @@ fn (c &Cat) check_array_init(id ast.ExprId, e ast.Expr, expected_type types.Type
 		c.error('cannot infer the element type of an empty array literal, use `[]T{}`'@error, e.pos)
 		return 0
 	}
-	for _, value_id in [init.len_id, init.cap_id] {
+	for value_id in [init.len_id, init.cap_id] {
 		if value_id != ast.c_nothing {
 			value_type := c.check_expr(value_id, int_type)
 			c.to_concrete_type(value_id, value_type)
@@ -1677,14 +1677,14 @@ fn (c &Cat) type_of_thread(id ast.ExprId, return_type types.TypeId, pos w.Pos) t
 	}
 	c.fn_ctx.unit.code_ast.expr_ref(id).data.call.thread_tid = thread_tid
 	// thread start fns
-	for _, name in [3]string{w.c_async_thread_start_fn, w.c_async_thread_detach_fn, w.c_async_yield_fn} {
+	for name in [3]string{w.c_async_thread_start_fn, w.c_async_thread_detach_fn, w.c_async_yield_fn} {
 		if name in async_unit.syms {
 			c.use_decl(async_unit.syms[name])
 		}
 	}
 	if w.c_mem_module in c.unit_index_by_key {
 		mem_unit :: c.units[c.unit_index_by_key[w.c_mem_module]]
-		for _, name in [2]string{w.c_mem_thread_arena_fn, w.c_mem_thread_arena_end_fn} {
+		for name in [2]string{w.c_mem_thread_arena_fn, w.c_mem_thread_arena_end_fn} {
 			if name in mem_unit.syms {
 				c.use_decl(mem_unit.syms[name])
 			}

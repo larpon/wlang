@@ -172,17 +172,17 @@ fn (c &Cat) declare_all() {
 			c.trace_time('declare', sw.elapsed().nanoseconds())
 		}
 	}
-	for _, unit in c.units {
+	for unit in c.units {
 		c.declare_types(unit)
 	}
 	if c.has_errors {
 		return
 	}
-	for _, unit in c.units {
+	for unit in c.units {
 		c.resolve_type_decls(unit)
 	}
 	c.refresh_ref_copies()
-	for _, unit in c.units {
+	for unit in c.units {
 		c.declare_values(unit)
 	}
 	c.is_values_declared = true
@@ -201,7 +201,7 @@ fn (c &Cat) declare_delayed() {
 	}
 	values := []DelayedDecl{@allocator: c.allocator}
 	types_decls := []DelayedDecl{@allocator: c.allocator}
-	for _, decl in c.delayed_decls {
+	for decl in c.delayed_decls {
 		if decl.unit.code_ast.stmt_kind(decl.sid) == .decl {
 			values << decl
 		} else {
@@ -209,7 +209,7 @@ fn (c &Cat) declare_delayed() {
 		}
 	}
 	c.delayed_decls = values
-	for _, decl in types_decls {
+	for decl in types_decls {
 		c.resolve_type_decl(decl.unit, decl.sid)
 	}
 	c.refreshed_upto = 0
@@ -229,7 +229,7 @@ fn (c &Cat) declare_delayed_value(index int) {
 }
 
 fn (c &Cat) is_declaring_ident(unit &Unit, name string) bool {
-	for _, decl in c.declaring_decls {
+	for decl in c.declaring_decls {
 		if c.is_delayed_ident(decl, unit, name) {
 			return true
 		}
@@ -273,7 +273,7 @@ fn (c &Cat) is_delayed(unit &Unit, sid ast.StmtId) bool {
 // declare_types registers the struct, union, enum and alias declarations of `unit`.
 fn (c &Cat) declare_types(unit &Unit) {
 	a := unit.code_ast
-	for _, sid in a.body {
+	for sid in a.body {
 		st := a.stmt(sid)
 		match st.kind {
 			.struct_decl {
@@ -374,7 +374,7 @@ fn (c &Cat) insert_object(scope_id string, obj facts.ObjectRec) {
 }
 
 fn (c &Cat) resolve_type_decls(unit &Unit) {
-	for _, sid in unit.code_ast.body {
+	for sid in unit.code_ast.body {
 		c.resolve_type_decl(unit, sid)
 	}
 }
@@ -429,7 +429,7 @@ fn (c &Cat) resolve_type_decl(unit &Unit, sid ast.StmtId) {
 
 // declare_values registers the fns, methods and globals of `unit`.
 fn (c &Cat) declare_values(unit &Unit) {
-	for _, sid in unit.code_ast.body {
+	for sid in unit.code_ast.body {
 		if unit.code_ast.stmt_kind(sid) == .decl {
 			c.declare_value(unit, sid)
 		}
@@ -622,7 +622,7 @@ fn (c &Cat) method_key(type_scope string, name string) string {
 
 // has_poly_params returns `true` if a parameter or the return type of `fn_data` uses `$T`.
 fn (c &Cat) has_poly_params(fn_data &ast.FnExprData) bool {
-	for _, param in fn_data.params {
+	for param in fn_data.params {
 		if c.is_poly_type(param.tid) {
 			return true
 		}
@@ -650,7 +650,7 @@ fn (c &Cat) is_poly_type(tid types.TypeId) bool {
 			return c.is_poly_type(rec.data.mp.key_type) || c.is_poly_type(rec.data.mp.value_type)
 		}
 		.fn_type {
-			for _, param in rec.data.fnt.params {
+			for param in rec.data.fnt.params {
 				if c.is_poly_type(param.tid) {
 					return true
 				}
@@ -658,7 +658,7 @@ fn (c &Cat) is_poly_type(tid types.TypeId) bool {
 			return c.is_poly_type(rec.data.fnt.return_type)
 		}
 		.tref, .deferred {
-			for _, poly_arg in rec.data.type_name.poly_args {
+			for poly_arg in rec.data.type_name.poly_args {
 				if c.is_poly_type(poly_arg) {
 					return true
 				}
@@ -777,7 +777,7 @@ fn (c &Cat) type_resolve_enum(tid types.TypeId) {
 	next := i64(0)
 	saved :: c.cur_enum_fields
 	c.cur_enum_fields = fields
-	for _, field in enum_decl.enum_fields {
+	for field in enum_decl.enum_fields {
 		if field.value_id != ast.c_nothing {
 			value :: c.make_comptime_value_eval(sym.unit, enum_decl.scope_id, field.value_id, false) or {
 				if !c.is_decl_delayed {

@@ -27,10 +27,10 @@ fn (c &Cat) rewrite_defers(body ast.StmtId) {
 	if c.defer_fn_decls.len > 0 {
 		old_body :: a.stmt(body).data.block.body
 		new_body := []ast.StmtId{cap: int(old_body.len + c.defer_fn_decls.len), @allocator: a.allocator}
-		for _, sid in c.defer_fn_decls {
+		for sid in c.defer_fn_decls {
 			new_body << sid
 		}
-		for _, sid in old_body {
+		for sid in old_body {
 			new_body << sid
 		}
 		a.stmt_ref(body).data.block.body = new_body
@@ -51,7 +51,7 @@ fn (c &Cat) has_defer_stmt(a &ast.Ast, sid ast.StmtId) bool {
 			return true
 		}
 		.block {
-			for _, child_sid in st.data.block.body {
+			for child_sid in st.data.block.body {
 				if c.has_defer_stmt(a, child_sid) {
 					return true
 				}
@@ -74,7 +74,7 @@ fn (c &Cat) has_defer_stmt(a &ast.Ast, sid ast.StmtId) bool {
 				if c.has_defer_stmt(a, if_data.body) || c.has_defer_stmt(a, if_data.else_id) {
 					return true
 				}
-				for _, branch in if_data.elseif {
+				for branch in if_data.elseif {
 					if c.has_defer_stmt(a, branch.body) {
 						return true
 					}
@@ -115,7 +115,7 @@ fn (c &Cat) defer_block_label(sid ast.StmtId, is_fn_body bool, is_loop_body bool
 	c.loop_vars.clear()
 	out := []ast.StmtId{cap: int(st.data.block.body.len) + 4, @allocator: a.allocator}
 	terminated := false
-	for _, child_sid in st.data.block.body {
+	for child_sid in st.data.block.body {
 		child := a.stmt(child_sid)
 		match child.kind {
 			.defer_stmt {
@@ -204,7 +204,7 @@ fn (c &Cat) defer_in_expr_blocks(sid ast.StmtId) {
 	if expr.kind == .if_expr {
 		if_data :: expr.data.if
 		c.defer_block_label(if_data.body, false, false, '', if_data.is_expr)
-		for _, branch in if_data.elseif {
+		for branch in if_data.elseif {
 			c.defer_block_label(branch.body, false, false, '', if_data.is_expr)
 		}
 		if if_data.else_id != ast.c_nothing {
@@ -259,7 +259,7 @@ fn (c &Cat) has_active_defers() bool {
 	if c.fn_defers.len > 0 {
 		return true
 	}
-	for _, scope in c.defer_scopes {
+	for scope in c.defer_scopes {
 		if scope.defers.len > 0 {
 			return true
 		}
@@ -466,7 +466,7 @@ fn (c &Cat) defer_fn_capture(body ast.StmtId, pos w.Pos) ast.StmtId {
 			store_len := c.make_member(c.make_ident(store_ident, fn_scope, arr_type, pos), 'len', fn_scope, int_type, pos)
 			index_push := c.make_expr(ast.Expr{kind: .call, pos: pos}, 0)
 			index_ref :: c.addr_of_tmp(store_len, int_type, 'wd_i_', pos)
-			for _, pre_sid in c.fn_ctx.pre_stmts {
+			for pre_sid in c.fn_ctx.pre_stmts {
 				saves << pre_sid
 			}
 			c.fn_ctx.pre_stmts.clear()
@@ -477,14 +477,14 @@ fn (c &Cat) defer_fn_capture(body ast.StmtId, pos w.Pos) ast.StmtId {
 		value_saves := []ast.StmtId{cap: 4, @allocator: a.allocator}
 		push := c.make_expr(ast.Expr{kind: .call, pos: pos}, 0)
 		value_ref :: c.addr_of_tmp(c.make_ident(var_ident, c.cur_scope(), var_types[i], pos), var_types[i], 'wd_v_', pos)
-		for _, pre_sid in c.fn_ctx.pre_stmts {
+		for pre_sid in c.fn_ctx.pre_stmts {
 			value_saves << pre_sid
 		}
 		c.fn_ctx.pre_stmts.clear()
 		c.call_method_in_place(push, c.make_ident(store_ident, fn_scope, arr_type, pos), arr_type, '__push', [1]ast.ExprId{value_ref}, pos)
 		value_saves << c.make_expr_stmt(push, pos)
 		if var_scope_indexes[i] == inner_scope_index {
-			for _, save_sid in value_saves {
+			for save_sid in value_saves {
 				saves << save_sid
 			}
 		} else {
@@ -513,7 +513,7 @@ fn (c &Cat) defer_fn_capture(body ast.StmtId, pos w.Pos) ast.StmtId {
 	}
 	body_ids := []ast.ExprId{@allocator: c.allocator}
 	a.collect_idents_in_stmt(body, body_ids)
-	for _, id in body_ids {
+	for id in body_ids {
 		ident :: a.expr(id).data.ident.value
 		if ident in copies {
 			a.expr_ref(id).data.ident.value = copies[ident]
@@ -565,7 +565,7 @@ fn (c &Cat) defer_fn_capture(body ast.StmtId, pos w.Pos) ast.StmtId {
 fn (c &Cat) collect_body_idents(a &ast.Ast, sid ast.StmtId, out #[string]bool) {
 	ids := []ast.ExprId{@allocator: c.allocator}
 	a.collect_idents_in_stmt(sid, ids)
-	for _, id in ids {
+	for id in ids {
 		out[a.expr(id).data.ident.value] = true
 	}
 }

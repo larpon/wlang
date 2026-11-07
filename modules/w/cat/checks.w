@@ -18,7 +18,7 @@ struct FileImport {
 
 // check_unused_imports checks that all files reference the aliases of their `$import`s.
 fn (c &Cat) check_unused_imports() {
-	for _, file_import in c.file_imports {
+	for file_import in c.file_imports {
 		input :: c.facts.get_input(file_import.pos.input_id) or { continue }
 		if input.type != .file || file_import.is_referenced {
 			continue
@@ -45,11 +45,11 @@ fn (c &Cat) check_foreign_flags(live #[string]bool) {
 		return
 	}
 	with_block := #[string]bool{@allocator: c.allocator}
-	for _, c_flag in c.facts.c_flags {
+	for c_flag in c.facts.c_flags {
 		with_block[c_flag.lib] = true
 	}
 	reported := #[string]bool{@allocator: c.allocator}
-	for _, sym in c.checked_list {
+	for sym in c.checked_list {
 		if sym.kind != .function || sym.key !in live {
 			continue
 		}
@@ -97,7 +97,7 @@ fn (c &Cat) check_top_level_decls() {
 	defer {
 		c.fn_ctx = saved_ctx
 	}
-	for _, unit in c.units {
+	for unit in c.units {
 		a := unit.code_ast
 		// method lookups start at the unit being checked
 		c.fn_ctx = c.make_fn_ctx(unit, '', '', 0)
@@ -169,7 +169,7 @@ fn (c &Cat) check_top_level_decls() {
 		c.check_pub_aliases(unit, start)
 	}
 	if !c.has_errors {
-		for _, single_letter in c.single_letter_types {
+		for single_letter in c.single_letter_types {
 			c.error('${single_letter.kind} `${single_letter.ident}` must be at least two characters (single letters are not allowed)'@error, single_letter.pos)
 		}
 	}
@@ -178,7 +178,7 @@ fn (c &Cat) check_top_level_decls() {
 // check_poly_enum_defaults checks that fields of struct `struct_data` with a polymorphic enum type have a
 // default value.
 fn (c &Cat) check_poly_enum_defaults(unit &Unit, struct_data &ast.StructDeclData) {
-	for _, field in struct_data.struct_fields {
+	for field in struct_data.struct_fields {
 		if field.default_id != ast.c_nothing || field.tid <= 0 || c.type_kind(field.tid) != .enum_type
 			|| c.type_ref_count(field.tid) > 0 {
 			continue
@@ -282,7 +282,7 @@ fn (c &Cat) type_fields_size(tid types.TypeId) int {
 	}
 	if rec.kind == .union_type {
 		max_size := 0
-		for _, field in fields {
+		for field in fields {
 			size :: c.type_layout_size(field.tid)
 			if size > max_size {
 				max_size = size
@@ -327,7 +327,7 @@ fn (c &Cat) check_recursive_struct(unit &Unit, ident string, pos w.Pos) {
 	}
 	path := []types.TypeId{@allocator: c.allocator}
 	if c.has_field_by_value(sym.tid, sym.tid, path) {
-		for _, tid in path {
+		for tid in path {
 			c.recursive_structs[tid] = true
 		}
 		c.error_details('invalid recursive struct `${ident}`'@error, pos, 'Use `&${ident}` as an alternative'@(c.allocator))
@@ -340,13 +340,13 @@ fn (c &Cat) has_field_by_value(tid types.TypeId, target types.TypeId, path []typ
 	if rec.kind != .struct_type && rec.kind != .union_type {
 		return false
 	}
-	for _, path_tid in path {
+	for path_tid in path {
 		if path_tid == tid {
 			return false
 		}
 	}
 	path << tid
-	for _, field in rec.data.st.fields {
+	for field in rec.data.st.fields {
 		field_tid := field.tid
 		field_rec := c.ts.get(field_tid)
 		for field_rec.refs == 0 && field_rec.kind == .fixed_array {
@@ -536,7 +536,7 @@ fn (c &Cat) check_fn_signature(unit &Unit, st ast.Stmt, fn_data &ast.FnExprData)
 		return
 	}
 	if base_rec.kind == .struct_type || base_rec.kind == .union_type {
-		for _, field in base_rec.data.st.fields {
+		for field in base_rec.data.st.fields {
 			if field.ident == fn_data.value {
 				c.error('method `${fn_data.value}` shadows the `${base_rec.data.st.ident}.${field.ident}` field, shadowing a field with a method is not allowed'@error, st.pos.with_len(2))
 				return
@@ -549,7 +549,7 @@ fn (c &Cat) check_fn_signature(unit &Unit, st ast.Stmt, fn_data &ast.FnExprData)
 		if builtin_tid == 0 {
 			return
 		}
-		for _, field in c.ts.get(builtin_tid).data.st.fields {
+		for field in c.ts.get(builtin_tid).data.st.fields {
 			if field.ident == fn_data.value {
 				c.error_details('method "${fn_data.value}" on `${c.type_source_name(base)}` shadowing of builtin field `${builtin}.${field.ident}` is not allowed'@error, st.pos.with_len(2), '`${builtin}.${field.ident}`'@(c.allocator))
 				return
@@ -857,11 +857,11 @@ fn (c &Cat) check_exhaustive(id ast.ExprId, enum_tid types.TypeId) {
 	if_data :: a.expr(id).data.if
 	matched := #[string]bool{@allocator: c.allocator}
 	c.collect_arms(if_data.cond, matched)
-	for _, else_if in if_data.elseif {
+	for else_if in if_data.elseif {
 		c.collect_arms(else_if.cond, matched)
 	}
 	missing := ''
-	for _, field in c.ts.get(enum_tid).data.en.enum_fields {
+	for field in c.ts.get(enum_tid).data.en.enum_fields {
 		if field.ident !in matched {
 			missing = if missing == '' { '`.${field.ident}`'@(c.allocator) } else { '${missing}, `.${field.ident}`'@(c.allocator) }
 		}
@@ -976,7 +976,7 @@ fn (c &Cat) is_guaranteed_to_return(sid ast.StmtId) bool {
 			return true
 		}
 		.block {
-			for _, child in st.data.block.body {
+			for child in st.data.block.body {
 				if c.is_guaranteed_to_return(child) {
 					return true
 				}
@@ -1000,7 +1000,7 @@ fn (c &Cat) is_guaranteed_to_return(sid ast.StmtId) bool {
 				if !c.is_guaranteed_to_return(if_data.body) {
 					return false
 				}
-				for _, else_if in if_data.elseif {
+				for else_if in if_data.elseif {
 					if !c.is_guaranteed_to_return(else_if.body) {
 						return false
 					}

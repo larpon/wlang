@@ -118,7 +118,7 @@ fn (c &Cat) check_program() {
 fn (c &Cat) check_project_modules() {
 	saved :: c.fn_ctx.key
 	c.fn_ctx.key = '<project>'
-	for _, unit in c.units {
+	for unit in c.units {
 		if unit.is_program || unit.key !in c.import_positions || !c.import_positions[unit.key].is_file_path {
 			continue
 		}
@@ -206,7 +206,7 @@ fn (c &Cat) check_fn(sym Sym) {
 		c.set_program_args(fn_data.body)
 	}
 	if fn_data.value != w.c_main_fn_ident {
-		for _, cap in fn_data.captures {
+		for cap in fn_data.captures {
 			c.error('no need to capture variable `${cap}` from global scope'@error, a.expr(sym.expr).pos)
 		}
 	}
@@ -334,7 +334,7 @@ fn (c &Cat) check_block(sid ast.StmtId) {
 	mark := c.fn_ctx.locals.len
 	st :: a.stmt(sid)
 	if st.kind == .block {
-		for _, s in st.data.block.body {
+		for s in st.data.block.body {
 			c.check_stmt(s)
 		}
 	} else {
@@ -352,7 +352,7 @@ fn (c &Cat) check_stmt(sid ast.StmtId) {
 			if st.data.block.is_scoped {
 				c.check_block(sid)
 			} else {
-				for _, s in st.data.block.body {
+				for s in st.data.block.body {
 					c.check_stmt(s)
 				}
 			}
@@ -631,10 +631,10 @@ fn (c &Cat) check_fn_literal_body(fn_data &ast.FnExprData) {
 	body_scope_id := ast.fn_scope_id(c.ts, fn_data)
 	c.fn_ctx = c.make_fn_ctx(unit, fn_data.value, saved.key, fn_data.return_tid)
 	outer := []Local{cap: int(saved.locals.len + saved.outer_locals.len), @allocator: c.allocator}
-	for _, local in saved.outer_locals {
+	for local in saved.outer_locals {
 		outer << local
 	}
-	for _, local in saved.locals {
+	for local in saved.locals {
 		outer << local
 	}
 	c.fn_ctx.outer_locals = outer
@@ -642,10 +642,10 @@ fn (c &Cat) check_fn_literal_body(fn_data &ast.FnExprData) {
 		// a nested fn calls itself by its name
 		c.declare_local(fn_data.value, c.fn_type(unit, fn_data, unit.code_ast.stmt(fn_data.body).pos), body_scope_id, unit.code_ast.stmt(fn_data.body).pos, true, .capture)
 	}
-	for _, param in fn_data.params {
+	for param in fn_data.params {
 		c.declare_local(param.ident, param.tid, body_scope_id, param.pos, false, .parameter)
 	}
-	for _, cap in fn_data.captures {
+	for cap in fn_data.captures {
 		capture_index := -1
 		for j := int(saved.locals.len) - 1; j >= 0; j-- {
 			if saved.locals[j].ident == cap {
@@ -669,7 +669,7 @@ fn (c &Cat) check_fn_literal_body(fn_data &ast.FnExprData) {
 fn (c &Cat) set_program_args(body ast.StmtId) {
 	args := c.build_env.define(w.c_program_args_define) or { return }
 	a := c.fn_ctx.unit.code_ast
-	for _, sid in a.stmt(body).data.block.body {
+	for sid in a.stmt(body).data.block.body {
 		if a.stmt_kind(sid) == .return_stmt {
 			args_expr :: c.make_string(args, a.stmt(sid).pos)
 			a.stmt_ref(sid).data.es.expr = args_expr
@@ -705,7 +705,7 @@ fn (c &Cat) returns_in_if(if_id ast.ExprId) {
 	a.expr_ref(if_id).data.if.is_expr = false
 	if_data :: a.expr(if_id).data.if
 	c.return_last(if_data.body)
-	for _, else_if in if_data.elseif {
+	for else_if in if_data.elseif {
 		c.return_last(else_if.body)
 	}
 	c.return_last(if_data.else_id)
@@ -808,7 +808,7 @@ fn (c &Cat) check_for_stmt(sid ast.StmtId, st ast.Stmt) {
 			if for_data.init != ast.c_nothing {
 				c.check_stmt(for_data.init)
 			}
-			for _, prelude_sid in for_data.prelude {
+			for prelude_sid in for_data.prelude {
 				c.check_stmt(prelude_sid)
 			}
 			if for_data.cond != ast.c_nothing {
@@ -865,7 +865,7 @@ fn (c &Cat) declare_for_in_vars(for_data ast.ForData, iter_tid types.TypeId, sco
 				c.error('(${@code.file}:${@code.line}) map iteration requires both a key and a value variable: `for k, v in m {}`. Use `_` for unused ones'@error, pos)
 			}
 			a := c.fn_ctx.unit.code_ast
-			for _, ident in [2]string{for_data.key_ident, for_data.ident} {
+			for ident in [2]string{for_data.key_ident, for_data.ident} {
 				if ident != '' && ident != w.c_ignore_ident
 					&& a.stmt_lookup_ident(for_data.stmt_body, ident, ast.LookupIdentConfig{}) == ast.c_nothing {
 					c.error('(${@code.file}:${@code.line}) `${ident}` is unused in the map loop body. Use `_` instead'@error, pos)

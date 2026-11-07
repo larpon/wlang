@@ -38,7 +38,7 @@ fn (c &Cat) rewrite_pending() {
 	if c.rewrite_later.len > 0 {
 		later :: c.rewrite_later.clone(c.allocator)
 		c.rewrite_later.clear()
-		for _, sym in later {
+		for sym in later {
 			if sym.key in c.checking_keys {
 				c.rewrite_later << sym
 			} else {
@@ -164,7 +164,7 @@ fn (c &Cat) rewrite_script_defers(out []ast.StmtId) {
 		}
 	}
 	out.clear()
-	for _, sid in kept {
+	for sid in kept {
 		out << sid
 	}
 }
@@ -196,7 +196,7 @@ fn (c &Cat) rewrite_block(sid ast.StmtId) {
 		c.rewrite_stmt(sid)
 		if c.fn_ctx.pre_stmts.len > 0 {
 			body := []ast.StmtId{cap: int(c.fn_ctx.pre_stmts.len) + 1, @allocator: a.allocator}
-			for _, pre_sid in c.fn_ctx.pre_stmts {
+			for pre_sid in c.fn_ctx.pre_stmts {
 				body << pre_sid
 			}
 			body << c.make_stmt(a.stmt(sid))
@@ -212,7 +212,7 @@ fn (c &Cat) rewrite_block(sid ast.StmtId) {
 	saved_scope :: c.fn_ctx.scope_id
 	c.fn_ctx.scope_id = st.data.block.scope_id
 	out := []ast.StmtId{cap: int(st.data.block.body.len) + 4, @allocator: a.allocator}
-	for _, child_sid in st.data.block.body {
+	for child_sid in st.data.block.body {
 		c.rewrite_stmt_into(child_sid, out)
 	}
 	a.stmt_ref(sid).data.block.body = out
@@ -224,7 +224,7 @@ fn (c &Cat) rewrite_stmt_into(sid ast.StmtId, out []ast.StmtId) {
 	saved :: c.fn_ctx.pre_stmts
 	c.fn_ctx.pre_stmts = []ast.StmtId{@allocator: c.fn_ctx.unit.code_ast.allocator}
 	c.rewrite_stmt(sid)
-	for _, pre_sid in c.fn_ctx.pre_stmts {
+	for pre_sid in c.fn_ctx.pre_stmts {
 		out << pre_sid
 	}
 	kind :: c.fn_ctx.unit.code_ast.stmt_kind(sid)
@@ -245,7 +245,7 @@ fn (c &Cat) rewrite_stmt(sid ast.StmtId) {
 				c.rewrite_block(sid)
 			} else {
 				out := []ast.StmtId{cap: int(st.data.block.body.len), @allocator: a.allocator}
-				for _, child_sid in st.data.block.body {
+				for child_sid in st.data.block.body {
 					c.rewrite_stmt_into(child_sid, out)
 				}
 				a.stmt_ref(sid).data.block.body = out
@@ -440,16 +440,16 @@ fn (c &Cat) rewrite_if_else_branches(id ast.ExprId, if_data ast.IfExprData) {
 	for i, branch in if_data.elseif {
 		saved :: c.fn_ctx.pre_stmts
 		c.fn_ctx.pre_stmts = []ast.StmtId{@allocator: c.fn_ctx.unit.code_ast.allocator}
-		for _, pre_sid in branch.prelude {
+		for pre_sid in branch.prelude {
 			c.rewrite_stmt(pre_sid)
 		}
 		c.rewrite_expr(branch.cond)
 		if c.fn_ctx.pre_stmts.len > 0 {
 			prelude := []ast.StmtId{cap: int(branch.prelude.len + c.fn_ctx.pre_stmts.len), @allocator: a.allocator}
-			for _, pre_sid in branch.prelude {
+			for pre_sid in branch.prelude {
 				prelude << pre_sid
 			}
-			for _, pre_sid in c.fn_ctx.pre_stmts {
+			for pre_sid in c.fn_ctx.pre_stmts {
 				prelude << pre_sid
 			}
 			a.expr_ref(id).data.if.elseif[i].prelude = prelude
@@ -667,7 +667,7 @@ fn (c &Cat) make_module_fn_call(key string, name string, args []ast.ExprId, pos 
 // make_args returns an argument list of `exprs`.
 fn (c &Cat) make_args(exprs ...ast.ExprId) []ast.ExprId {
 	out := []ast.ExprId{cap: int(exprs.len), @allocator: c.fn_ctx.unit.code_ast.allocator}
-	for _, expr_id in exprs {
+	for expr_id in exprs {
 		out << expr_id
 	}
 	return out
@@ -878,7 +878,7 @@ fn (c &Cat) rewrite_index_or_value(id ast.ExprId, or_block ast.StmtId, missing a
 // make_stmts returns a statement list of `sids`.
 fn (c &Cat) make_stmts(sids ...ast.StmtId) []ast.StmtId {
 	out := []ast.StmtId{cap: int(sids.len), @allocator: c.fn_ctx.unit.code_ast.allocator}
-	for _, sid in sids {
+	for sid in sids {
 		out << sid
 	}
 	return out
@@ -901,7 +901,7 @@ fn (c &Cat) rewrite_in(id ast.ExprId, e ast.Expr) {
 		if a.expr_kind(needle) != .ident {
 			needle = c.make_tmp_decl('in_', needle, left_type, pos)
 		}
-		for _, elem_id in right.data.array_ini.exprs {
+		for elem_id in right.data.array_ini.exprs {
 			c.rewrite_expr(elem_id)
 			is_equal := c.make_infix(.eq, '==', c.make_ident(a.expr(needle).data.ident.value, a.expr(needle).data.ident.scope_id, left_type, pos), elem_id, bool_type, pos)
 			result = if result == ast.c_nothing { is_equal } else { c.make_infix(.or, '||', result, is_equal, bool_type, pos) }
@@ -1109,7 +1109,7 @@ fn (c &Cat) rewrite_enum_value(id ast.ExprId, e ast.Expr) {
 		pos:  e.pos
 		data: ast.ExprData{ident: ast.IdentData{value: e.data.ident.value, scope_id: e.data.ident.scope_id, left: left}}
 	})
-	for _, field in rec.enum_fields {
+	for field in rec.enum_fields {
 		if field.ident == e.data.ident.value {
 			c.set_member_access(id, facts.Access{
 				kind:          .enum_value
@@ -1129,7 +1129,7 @@ fn (c &Cat) rewrite_struct_init(id ast.ExprId, e ast.Expr) {
 	struct_type := c.type_of_struct(tid)
 	if struct_type <= 0 || c.type_prim(tid) != .unknown || c.type_ref_count(tid) > 0 {
 		only_alloc := true
-		for _, field_init in init_data.kvs {
+		for field_init in init_data.kvs {
 			if a.expr(field_init.key).data.ident.value != w.c_at_allocator_key {
 				only_alloc = false
 			}
@@ -1140,7 +1140,7 @@ fn (c &Cat) rewrite_struct_init(id ast.ExprId, e ast.Expr) {
 			a.set_expr(id, a.expr(c.type_zero_value(tid, e.pos)))
 			return
 		}
-		for _, field_init in init_data.kvs {
+		for field_init in init_data.kvs {
 			c.rewrite_expr(field_init.value)
 		}
 		return
@@ -1149,7 +1149,7 @@ fn (c &Cat) rewrite_struct_init(id ast.ExprId, e ast.Expr) {
 	is_context :: rec.ident == w.c_builtin_context_ident && rec.scope_id == w.c_global_ident
 	kvs := []ast.KeyValue{cap: int(rec.fields.len), @allocator: a.allocator}
 	spread := ast.c_nothing
-	for _, field_init in init_data.kvs {
+	for field_init in init_data.kvs {
 		key :: a.expr(field_init.key).data.ident.value
 		if key == w.c_spread_init_key {
 			spread = field_init.value
@@ -1173,7 +1173,7 @@ fn (c &Cat) rewrite_struct_init(id ast.ExprId, e ast.Expr) {
 		// NOTE: a union contains one of its fields, the others are not filled in. An empty union literal
 		// takes the first field with a default value.
 		if c.ts.kind_of(struct_type) == .union_type && kvs.len == 0 && src == ast.c_nothing {
-			for _, field in rec.fields {
+			for field in rec.fields {
 				if field.default_expr != 0 {
 					kvs << ast.gen_string_key_value_expr(a, field.ident, c.cur_scope(), c.copy_default(struct_type, field.default_expr, field.tid, e.pos))
 					break
@@ -1183,7 +1183,7 @@ fn (c &Cat) rewrite_struct_init(id ast.ExprId, e ast.Expr) {
 		a.expr_ref(id).data.struct_ini.kvs = kvs
 		return
 	}
-	for _, field in rec.fields {
+	for field in rec.fields {
 		if has_key(a, kvs, field.ident) {
 			continue
 		}
@@ -1205,7 +1205,7 @@ fn (c &Cat) rewrite_struct_init(id ast.ExprId, e ast.Expr) {
 
 // has_key returns `true` if field `ident` is set in `kvs`.
 fn has_key(a &ast.Ast, kvs []ast.KeyValue, ident string) bool {
-	for _, field_init in kvs {
+	for field_init in kvs {
 		if a.expr(field_init.key).data.ident.value == ident {
 			return true
 		}
@@ -1231,7 +1231,7 @@ fn (c &Cat) has_nonzero_zero_value(tid types.TypeId) bool {
 		if rec.is_foreign {
 			return false
 		}
-		for _, field in rec.fields {
+		for field in rec.fields {
 			if field.default_expr != 0 || c.has_nonzero_zero_value(field.tid) {
 				return true
 			}
@@ -1336,7 +1336,7 @@ fn (c &Cat) const_string_inter(inter &ast.StringInterData) ?string {
 	if inter.at_expr != ast.c_nothing || inter.exprs.len == 0 {
 		return none
 	}
-	for _, fmt in inter.fmts {
+	for fmt in inter.fmts {
 		if fmt != '' {
 			return none
 		}
@@ -1469,7 +1469,7 @@ fn (c &Cat) rewrite_assert(sid ast.StmtId, st ast.Stmt) {
 	c.fn_ctx.pre_stmts = outer_pre
 	report :: st.data.es.report
 	body_stmts := []ast.StmtId{cap: int(fail_pre.len) + 2, @allocator: a.allocator}
-	for _, fail_sid in fail_pre {
+	for fail_sid in fail_pre {
 		body_stmts << fail_sid
 	}
 	if report == .exit {
@@ -1521,16 +1521,16 @@ fn (c &Cat) rewrite_for(sid ast.StmtId, st ast.Stmt) {
 			}
 			saved :: c.fn_ctx.pre_stmts
 			c.fn_ctx.pre_stmts = []ast.StmtId{@allocator: c.fn_ctx.unit.code_ast.allocator}
-			for _, pre_sid in for_data.prelude {
+			for pre_sid in for_data.prelude {
 				c.rewrite_stmt(pre_sid)
 			}
 			c.rewrite_expr(for_data.cond)
 			if c.fn_ctx.pre_stmts.len > 0 {
 				prelude := []ast.StmtId{cap: int(for_data.prelude.len + c.fn_ctx.pre_stmts.len), @allocator: a.allocator}
-				for _, pre_sid in for_data.prelude {
+				for pre_sid in for_data.prelude {
 					prelude << pre_sid
 				}
-				for _, pre_sid in c.fn_ctx.pre_stmts {
+				for pre_sid in c.fn_ctx.pre_stmts {
 					prelude << pre_sid
 				}
 				a.stmt_ref(sid).data.for.prelude = prelude
@@ -1568,7 +1568,7 @@ fn (c &Cat) move_incr_into_prelude(sid ast.StmtId, incr_pre []ast.StmtId, pos w.
 	flag := c.tmp_name('for_next_')
 	c.fn_ctx.pre_stmts << c.make_decl(flag, c.make_bool(false, pos), bool_type, scope, pos)
 	step := []ast.StmtId{cap: int(incr_pre.len) + 1, @allocator: a.allocator}
-	for _, pre_sid in incr_pre {
+	for pre_sid in incr_pre {
 		step << pre_sid
 	}
 	step << c.make_expr_stmt(for_data.incr, pos)
@@ -1577,7 +1577,7 @@ fn (c &Cat) move_incr_into_prelude(sid ast.StmtId, incr_pre []ast.StmtId, pos w.
 	guard :: c.make_if_stmt(c.make_ident(flag, scope, bool_type, pos), c.make_block(step, scope, false, pos), c.make_block(first, scope, false, pos), pos)
 	prelude := []ast.StmtId{cap: int(for_data.prelude.len) + 1, @allocator: a.allocator}
 	prelude << guard
-	for _, pre_sid in for_data.prelude {
+	for pre_sid in for_data.prelude {
 		prelude << pre_sid
 	}
 	for_ref := a.stmt_ref(sid)
@@ -1656,10 +1656,10 @@ fn (c &Cat) rewrite_for_in(sid ast.StmtId, st ast.Stmt) {
 	c.rewrite_block(for_data.stmt_body)
 	body :: a.stmt(for_data.stmt_body).data.block.body
 	new_body := []ast.StmtId{cap: int(head.len + body.len), @allocator: a.allocator}
-	for _, child_sid in head {
+	for child_sid in head {
 		new_body << child_sid
 	}
-	for _, child_sid in body {
+	for child_sid in body {
 		new_body << child_sid
 	}
 	a.stmt_ref(for_data.stmt_body).data.block.body = new_body
@@ -1677,7 +1677,7 @@ fn (c &Cat) rewrite_array_init(id ast.ExprId, e ast.Expr) {
 	a := c.fn_ctx.unit.code_ast
 	init_data := e.data.array_ini
 	pos := e.pos
-	for _, elem_id in init_data.exprs {
+	for elem_id in init_data.exprs {
 		c.rewrite_expr(elem_id)
 	}
 	c.rewrite_expr(init_data.init_id)
@@ -1695,7 +1695,7 @@ fn (c &Cat) rewrite_array_init(id ast.ExprId, e ast.Expr) {
 		}
 		if init_data.init_id == ast.c_nothing && int(init_data.exprs.len) < fixed_data.len {
 			exprs := []ast.ExprId{cap: fixed_data.len, @allocator: a.allocator}
-			for _, elem_id in init_data.exprs {
+			for elem_id in init_data.exprs {
 				exprs << elem_id
 			}
 			for int(exprs.len) < fixed_data.len {
@@ -1743,7 +1743,7 @@ fn (c &Cat) rewrite_array_init(id ast.ExprId, e ast.Expr) {
 			value:    c.fn_ctx.target_ident
 			scope_id: c.cur_scope()
 		}
-		for _, elem_id in init_data.exprs {
+		for elem_id in init_data.exprs {
 			value_ref := c.addr_of_tmp(c.cast_if_needed(elem_id, elem_type), elem_type, 'arr_init_', pos)
 			push := c.make_expr(ast.Expr{kind: .call, pos: pos}, 0)
 			recv := c.make_ident(arr_ident.value, arr_ident.scope_id, tid, pos)
@@ -1755,7 +1755,7 @@ fn (c &Cat) rewrite_array_init(id ast.ExprId, e ast.Expr) {
 	}
 	arr := c.make_tmp_decl('arr_', call, tid, pos)
 	arr_ident :: a.expr(arr).data.ident
-	for _, elem_id in init_data.exprs {
+	for elem_id in init_data.exprs {
 		value_ref :: c.addr_of_tmp(c.cast_if_needed(elem_id, elem_type), elem_type, 'arr_init_', pos)
 		push := c.make_expr(ast.Expr{kind: .call, pos: pos}, 0)
 		recv := c.make_ident(arr_ident.value, arr_ident.scope_id, tid, pos)
@@ -1800,7 +1800,7 @@ fn (c &Cat) rewrite_map_init(id ast.ExprId, e ast.Expr) {
 		map_tmp := c.make_tmp_decl('map_', call, tid, pos)
 		map_ident = a.expr(map_tmp).data.ident
 	}
-	for _, pair in init_data.kvs {
+	for pair in init_data.kvs {
 		c.rewrite_expr(pair.key)
 		c.rewrite_expr(pair.value)
 		key_ref := c.addr_of_tmp(c.cast_if_needed(pair.key, map_data.key_type), map_data.key_type, 'mset_k_', pos)
@@ -1828,7 +1828,7 @@ fn (c &Cat) rewrite_heap_init(id ast.ExprId, e ast.Expr) {
 	tid := c.type_of(init)
 	ptr_type := c.ts.with_refs(tid, c.type_ref_count(tid) + 1)
 	allocator := ast.c_nothing
-	for _, field_init in a.expr(init).data.struct_ini.kvs {
+	for field_init in a.expr(init).data.struct_ini.kvs {
 		if a.expr(field_init.key).data.ident.value == w.c_at_allocator_key {
 			allocator = field_init.value
 		}
@@ -1930,7 +1930,7 @@ fn (c &Cat) rewrite_if_map_unwrap(id ast.ExprId, e ast.Expr) {
 	body :: a.stmt(if_data.body).data.block.body
 	new_body := []ast.StmtId{cap: int(body.len) + 1, @allocator: a.allocator}
 	new_body << c.make_decl(if_data.unwrap_ident, val, map_data.value_type, body_scope, pos)
-	for _, child_sid in body {
+	for child_sid in body {
 		new_body << child_sid
 	}
 	a.stmt_ref(if_data.body).data.block.body = new_body

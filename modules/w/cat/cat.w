@@ -352,7 +352,7 @@ pub fn (c &Cat) finalize(code_ast &ast.Ast, config FinalizeConfig) {
 	}
 
 	// hand the checked types to the backends
-	for _, unit in c.units {
+	for unit in c.units {
 		unit.code_ast.expr_types = unit.types.tids
 	}
 }
@@ -442,7 +442,7 @@ fn (c &Cat) error(msg string, pos w.Pos) {
 // e.g. nodes of unreachable code, templates and replaced subtrees.
 fn (c &Cat) sanity_check_orphaned_nodes() {
 	total := 0
-	for _, unit in c.units {
+	for unit in c.units {
 		for i := 1; i < unit.code_ast.exprs.len; i++ {
 			if !unit.rewritten_exprs.get(ast.ExprId(i)) {
 				total++

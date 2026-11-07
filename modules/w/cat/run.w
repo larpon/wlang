@@ -43,7 +43,7 @@ fn (c &Cat) has_run_const(unit &Unit, scope_id string, id ast.ExprId) bool {
 		}
 		.string_inter {
 			has_run := false
-			for _, part_id in a.sinter_data(e).exprs {
+			for part_id in a.sinter_data(e).exprs {
 				if c.has_run_const(unit, scope_id, part_id) {
 					has_run = true
 				}
@@ -206,7 +206,7 @@ fn (c &Cat) run_exec(run Run) {
 	results := c.comptime_exec_results
 	result_key :: if results != nil { c.run_result_key(e.pos) } else { '' }
 	if results != nil && results.is_reuse {
-		for _, result in results.values {
+		for result in results.values {
 			if result.key == result_key {
 				c.run_reuse(run, tid, result.value, e.pos)
 				return
@@ -235,7 +235,7 @@ fn (c &Cat) run_exec(run Run) {
 		live[live_key] = true
 	}
 	saved := []SavedBody{cap: int(c.units.len), @allocator: c.allocator}
-	for _, unit in c.units {
+	for unit in c.units {
 		saved << SavedBody{
 			unit: unit
 			body: unit.code_ast.body
@@ -277,7 +277,7 @@ fn (c &Cat) run_exec(run Run) {
 	} else if call_pre_stmts.len > 0 {
 		panic('(${@code.file}:${@code.line}) unexpected temporaries of `\$run` in module "${run_unit.key}"')
 	}
-	for _, unit in c.units {
+	for unit in c.units {
 		c.run_body(unit, live, program_pre_stmts, return_id, e.pos)
 	}
 	if name != '' && call_pre_stmts.len > 0 {
@@ -342,17 +342,17 @@ fn (c &Cat) run_literal_source(literal_fmt &ast.Fmt, a &ast.Ast, lit ast.ExprId,
 				e.data.struct_ini.origin_scope_id = ''
 				changed << id
 			}
-			for _, field_init in e.data.struct_ini.kvs {
+			for field_init in e.data.struct_ini.kvs {
 				todo << field_init.value
 			}
 		} else if e.kind == .array_init {
-			for _, elem in e.data.array_ini.exprs {
+			for elem in e.data.array_ini.exprs {
 				todo << elem
 			}
 		}
 	}
 	source :: literal_fmt.expr(a, lit)
-	for _, id in changed {
+	for id in changed {
 		a.expr_ref(id).data.struct_ini.origin_scope_id = unit_scope_id
 	}
 	return source
@@ -386,7 +386,7 @@ struct SavedBody {
 }
 
 fn restore_bodies(saved []SavedBody) {
-	for _, saved_body in saved {
+	for saved_body in saved {
 		saved_body.unit.code_ast.body.free()
 		saved_body.unit.code_ast.body = saved_body.body
 	}
@@ -426,7 +426,7 @@ fn (c &Cat) type_run_issue(tid types.TypeId) string {
 		return '(${@code.file}:${@code.line}) element type of "${c.type_source_name(tid)}": ${inner}'@(allocator)
 	}
 	if rec.kind == .struct_type && !rec.data.st.is_foreign {
-		for _, field in rec.data.st.fields {
+		for field in rec.data.st.fields {
 			inner :: c.type_run_issue(field.tid)
 			if inner != '' {
 				return '(${@code.file}:${@code.line}) field "${c.type_source_name(tid)}.${field.ident}": ${inner}'@(allocator)
@@ -454,7 +454,7 @@ fn (c &Cat) reachable_from_except(key string, skip string) #[string]bool {
 		}
 		seen[cur_key] = true
 		if cur_key in c.use_edges {
-			for _, to in c.use_edges[cur_key] {
+			for to in c.use_edges[cur_key] {
 				if to !in seen {
 					todo << to
 				}
@@ -496,10 +496,10 @@ fn (c &Cat) run_body(unit &Unit, live #[string]bool, pre_stmts []ast.StmtId, cal
 	out.free()
 	if unit.is_program {
 		c.builtin_stmt_count = builtin_end
-		for _, entry_sid in c.entry_pre {
+		for entry_sid in c.entry_pre {
 			ordered << entry_sid
 		}
-		for _, pre_sid in pre_stmts {
+		for pre_sid in pre_stmts {
 			ordered << pre_sid
 		}
 		// NOTE: a `$run` of a module runs while fn of that module is current
@@ -518,7 +518,7 @@ fn (c &Cat) add_live_decls(unit &Unit, live #[string]bool, sid ast.StmtId, out [
 	a := unit.code_ast
 	st :: a.stmt(sid)
 	if st.kind == .block && !st.data.block.is_scoped {
-		for _, inner_sid in st.data.block.body {
+		for inner_sid in st.data.block.body {
 			c.add_live_decls(unit, live, inner_sid, out)
 		}
 		return
@@ -527,13 +527,13 @@ fn (c &Cat) add_live_decls(unit &Unit, live #[string]bool, sid ast.StmtId, out [
 		return
 	}
 	if int(sid) in unit.global_init_temps {
-		for _, pre_sid in unit.global_init_temps[int(sid)] {
+		for pre_sid in unit.global_init_temps[int(sid)] {
 			out << pre_sid
 		}
 	}
 	out << sid
 	if int(sid) in unit.global_init_stmts {
-		for _, init_sid in unit.global_init_stmts[int(sid)] {
+		for init_sid in unit.global_init_stmts[int(sid)] {
 			out << init_sid
 		}
 	}
@@ -558,7 +558,7 @@ fn (c &Cat) run_program(tid types.TypeId, fn_name string, pos w.Pos) !&u8 {
 // hash of their C source and reused.
 fn (c &Cat) build_run_c(tid types.TypeId) !string {
 	allocator := c.allocator
-	for _, unit in c.units {
+	for unit in c.units {
 		unit.code_ast.expr_types = unit.types.tids
 	}
 	res := cgen.transpile(c.program.code_ast, c.facts, comptime_result: cgen.ComptimeResult{type: tid}, allocator: allocator)
@@ -692,12 +692,12 @@ fn (c &Cat) run_vm(pos w.Pos) !bytecode.Value {
 		skipped:    #[int]bool{@allocator: allocator}
 		@allocator: allocator
 	}
-	for _, unit in c.units {
+	for unit in c.units {
 		if unit.is_program {
 			continue
 		}
 		keep := []bool{len: int(unit.code_ast.stmts.len), @allocator: allocator}
-		for _, sid in unit.code_ast.body {
+		for sid in unit.code_ast.body {
 			keep[int(sid)] = true
 		}
 		filter.decls[unit.key] = keep

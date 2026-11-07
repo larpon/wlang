@@ -97,7 +97,7 @@ fn (c &Cat) type_resolve(tid types.TypeId, scope_id string, pos w.Pos) types.Typ
 		.fn_type {
 			changed := false
 			params := []types.ParamRec{cap: int(rec.data.fnt.params.len), @allocator: c.ts.allocator}
-			for _, param in rec.data.fnt.params {
+			for param in rec.data.fnt.params {
 				param_tid :: c.type_resolve(param.tid, scope_id, pos)
 				changed = changed || param_tid != param.tid
 				params << types.ParamRec{
@@ -439,7 +439,7 @@ fn (c &Cat) type_of_field(struct_tid types.TypeId, ident string) ?types.TypeId {
 	}
 	// NOTE: struct copies made before fields were known have no fields, declared type has them
 	rec :: c.ts.get(c.type_of_declaration(struct_tid))
-	for _, field in rec.data.st.fields {
+	for field in rec.data.st.fields {
 		if field.ident == ident {
 			return field.tid
 		}

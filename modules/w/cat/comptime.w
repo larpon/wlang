@@ -280,7 +280,7 @@ fn (c &Cat) make_comptime_value_eval(unit &Unit, scope_id string, id ast.ExprId,
 			return c.make_comptime_value_cast(value, c.type_resolve(e.data.group.tid, scope_id, e.pos))
 		}
 		.enum_value {
-			for _, field in c.cur_enum_fields {
+			for field in c.cur_enum_fields {
 				if field.ident == e.data.ident.value {
 					return ComptimeValue{
 						kind:      .int
@@ -300,7 +300,7 @@ fn (c &Cat) make_comptime_value_eval(unit &Unit, scope_id string, id ast.ExprId,
 		.member {
 			if a.expr_kind(e.data.ident.left) == .struct_init {
 				// `Wrap{n: 2}.n`
-				for _, key_value in a.expr(e.data.ident.left).data.struct_ini.kvs {
+				for key_value in a.expr(e.data.ident.left).data.struct_ini.kvs {
 					if a.expr(key_value.key).data.ident.value == e.data.ident.value {
 						return c.make_comptime_value_eval(unit, scope_id, key_value.value, in_if)
 					}
@@ -330,7 +330,7 @@ fn (c &Cat) make_comptime_value_eval(unit &Unit, scope_id string, id ast.ExprId,
 			}
 		}
 		.ident {
-			for _, field in c.cur_enum_fields {
+			for field in c.cur_enum_fields {
 				if field.ident == e.data.ident.value {
 					return ComptimeValue{
 						kind:      .int
@@ -422,7 +422,7 @@ fn (c &Cat) make_comptime_value_eval(unit &Unit, scope_id string, id ast.ExprId,
 				// `'x' in ['x', 'y']`
 				left := c.make_comptime_value_eval(unit, scope_id, e.data.infix.left, in_if)!
 				found := false
-				for _, elem_id in a.expr(e.data.infix.right).data.array_ini.exprs {
+				for elem_id in a.expr(e.data.infix.right).data.array_ini.exprs {
 					value := c.make_comptime_value_eval(unit, scope_id, elem_id, in_if)!
 					if left.is_same_value(value) {
 						found = true
@@ -438,7 +438,7 @@ fn (c &Cat) make_comptime_value_eval(unit &Unit, scope_id string, id ast.ExprId,
 					if item := c.comptime_for_item(a.expr(right_expr.data.ident.left).data.ident.value) {
 						left := c.make_comptime_value_eval(unit, scope_id, e.data.infix.left, in_if)!
 						found := false
-						for _, attr in item.attrs {
+						for attr in item.attrs {
 							if attr == left.string_value || attr.all_before(':', c.allocator) == left.string_value {
 								found = true
 							}
@@ -708,7 +708,7 @@ fn (c &Cat) comptime_if_branch(unit &Unit, scope_id string, id ast.ExprId) ?ast.
 	if cond.is_true() {
 		return if_data.body
 	}
-	for _, elseif in if_data.elseif {
+	for elseif in if_data.elseif {
 		elseif_value := c.make_comptime_value_if_cond(unit, scope_id, elseif.cond) or {
 			c.error(err.msg(), a.expr(elseif.cond).pos)
 			return none

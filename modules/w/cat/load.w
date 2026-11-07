@@ -103,7 +103,7 @@ fn (c &Cat) parse_input(a &ast.Ast, input w.Input, scope_id string) ![]ast.StmtI
 		c.lex_time_ns += sw_lex.elapsed().nanoseconds()
 	}
 	if token_lexer.errors.len > 0 {
-		for _, werror in token_lexer.errors {
+		for werror in token_lexer.errors {
 			c.push_error(werror)
 		}
 		tokens.free()
@@ -125,7 +125,7 @@ fn (c &Cat) parse_input(a &ast.Ast, input w.Input, scope_id string) ![]ast.StmtI
 	$if @d.time_cat || @d.time_all {
 		c.parse_time_ns += sw_parse.elapsed().nanoseconds()
 	}
-	for _, werror in file_parser.errors {
+	for werror in file_parser.errors {
 		c.push_error(werror)
 	}
 	file_parser.free()
@@ -139,7 +139,7 @@ fn (c &Cat) parse_input(a &ast.Ast, input w.Input, scope_id string) ![]ast.StmtI
 	}
 	a.body.trim(start)
 	if a.errors.len > 0 && a != c.program.code_ast {
-		for _, werror in a.errors {
+		for werror in a.errors {
 			c.push_error(werror)
 		}
 		a.errors.clear()
@@ -158,7 +158,7 @@ fn (c &Cat) push_error(werror w.WError) {
 
 fn (c &Cat) expand_top(unit &Unit, scope_id string, stmts []ast.StmtId, out []ast.StmtId) {
 	a := unit.code_ast
-	for _, sid in stmts {
+	for sid in stmts {
 		st := a.stmt(sid)
 		match st.kind {
 			.comptime_stmt {
@@ -178,7 +178,7 @@ fn (c &Cat) expand_top(unit &Unit, scope_id string, stmts []ast.StmtId, out []as
 						if taken != ast.c_nothing {
 							inner := a.stmt(taken).data.block.body.clone(c.allocator)
 							c.move_decls_to_scope(a, inner, a.stmt(taken).data.block.scope_id, scope_id)
-							for _, inner_sid in inner {
+							for inner_sid in inner {
 								unit.comptime_if_stmts[int(inner_sid)] = true
 							}
 							c.expand_top(unit, scope_id, inner, out)
@@ -242,19 +242,19 @@ fn (c &Cat) add_c_block_flags(st ast.Stmt) {
 		panic('(${@code.file}:${@code.line}) unexpected `\$test` block. Only fmt should keep this')
 	}
 	// `$T` fn instances and `$for` iterations check copies of a block
-	for _, pos in c.added_c_blocks {
+	for pos in c.added_c_blocks {
 		if pos.input_id == st.pos.input_id && pos.index == st.pos.index {
 			return
 		}
 	}
 	c.added_c_blocks << st.pos
-	for _, entry in st.data.cblock.entries {
+	for entry in st.data.cblock.entries {
 		c.facts.add_c_flag(entry.kind, st.data.cblock.lib, entry.text, st.pos)
 	}
 }
 
 fn (c &Cat) move_decls_to_scope(a &ast.Ast, stmts []ast.StmtId, from string, to string) {
-	for _, sid in stmts {
+	for sid in stmts {
 		stmt := a.stmt_ref(sid)
 		match stmt.kind {
 			.decl {

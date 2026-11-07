@@ -24,7 +24,7 @@ fn (c &Cat) reachable_decl_keys() #[string]bool {
 		}
 		seen[key] = true
 		if key in c.use_edges {
-			for _, used_key in c.use_edges[key] {
+			for used_key in c.use_edges[key] {
 				if used_key !in seen {
 					todo << used_key
 				}
@@ -48,7 +48,7 @@ fn (c &Cat) prune_unused_decls() {
 	if c.has_errors {
 		return
 	}
-	for _, unit in c.units {
+	for unit in c.units {
 		c.prune_unit(unit, live)
 	}
 	live.free()
@@ -153,7 +153,7 @@ fn (c &Cat) prepare_entry() {
 		c.mark_context_used()
 		ctx_type := c.type_of_builtin(w.c_builtin_context_ident)
 		init := c.type_zero_value(ctx_type, pos)
-		for _, pre_sid in c.fn_ctx.pre_stmts {
+		for pre_sid in c.fn_ctx.pre_stmts {
 			c.entry_pre << pre_sid
 		}
 		c.fn_ctx.pre_stmts.clear()
@@ -179,7 +179,7 @@ fn (c &Cat) prepare_entry() {
 		if w.c_mem_free_lazy_arena_fn in mem_unit.syms {
 			sym := mem_unit.syms[w.c_mem_free_lazy_arena_fn]
 			c.use_decl(sym)
-			for _, field in [2]string{w.c_temp_allocator_field, w.c_error_allocator_field} {
+			for field in [2]string{w.c_temp_allocator_field, w.c_error_allocator_field} {
 				ctx_type := c.type_of_builtin(w.c_builtin_context_ident)
 				ctx := c.make_expr(ast.Expr{kind: .context_expr, pos: pos}, ctx_type)
 				arg := c.make_member(ctx, field, unit.scope_id, c.allocator_type(), pos)
@@ -194,7 +194,7 @@ fn (c &Cat) prepare_entry() {
 // use_exported_fns returns `true` if more than zero exported functions was checked.
 fn (c &Cat) use_exported_fns() bool {
 	has_exports := false
-	for _, unit in c.units {
+	for unit in c.units {
 		for _, sym in unit.syms {
 			if sym.kind == .function && c.is_exported(sym) {
 				c.use_decl(sym)
@@ -223,7 +223,7 @@ fn (c &Cat) finish_program() {
 			c.trace_time('finish_program', sw.elapsed().nanoseconds())
 		}
 	}
-	for _, unit in c.units {
+	for unit in c.units {
 		if !unit.is_program {
 			c.add_global_inits(unit)
 		}
@@ -249,7 +249,7 @@ fn (c &Cat) finish_program() {
 		c.emit_with_inits(unit, sid, out)
 	}
 	out << c.make_mark_stmt(.builtin_end, pos)
-	for _, pre_sid in c.entry_pre {
+	for pre_sid in c.entry_pre {
 		out << pre_sid
 	}
 	// fns added by the CAT, like generated methods and instances, come first
@@ -273,7 +273,7 @@ fn (c &Cat) finish_program() {
 			}
 		}
 	}
-	for _, post_sid in c.entry_post {
+	for post_sid in c.entry_post {
 		out << post_sid
 	}
 	a.body = out
@@ -307,7 +307,7 @@ fn (c &Cat) add_global_inits(unit &Unit) {
 	builtin_end := c.builtin_stmt_count
 	for i, sid in a.body {
 		if int(sid) in unit.global_init_temps && a.stmt_kind(sid) == .decl {
-			for _, init_sid in unit.global_init_temps[int(sid)] {
+			for init_sid in unit.global_init_temps[int(sid)] {
 				out << init_sid
 				if unit.is_program && i < c.builtin_stmt_count {
 					builtin_end++
@@ -316,7 +316,7 @@ fn (c &Cat) add_global_inits(unit &Unit) {
 		}
 		out << sid
 		if int(sid) in unit.global_init_stmts && a.stmt_kind(sid) == .decl {
-			for _, init_sid in unit.global_init_stmts[int(sid)] {
+			for init_sid in unit.global_init_stmts[int(sid)] {
 				out << init_sid
 				if unit.is_program && i < c.builtin_stmt_count {
 					builtin_end++
@@ -360,7 +360,7 @@ fn (c &Cat) emit_global(a &ast.Ast, i int, keys #[string]int, done #[int]bool, o
 	done[i] = true
 	key := c.decl_key(a, sid)
 	if key in c.use_edges {
-		for _, used_key in c.use_edges[key] {
+		for used_key in c.use_edges[key] {
 			if used_key in keys {
 				c.emit_global(a, keys[used_key], keys, done, out)
 			}
@@ -398,7 +398,7 @@ fn (c &Cat) emit_dep_first(a &ast.Ast, stmts []ast.StmtId, i int, keys #[string]
 	if a.stmt_kind(sid) == .decl {
 		key := c.decl_key(a, sid)
 		if key in c.use_edges {
-			for _, used_key in c.use_edges[key] {
+			for used_key in c.use_edges[key] {
 				if used_key in keys {
 					c.emit_dep_first(a, stmts, keys[used_key], keys, done, out)
 				}
@@ -415,7 +415,7 @@ fn (c &Cat) emit_with_inits(unit &Unit, sid ast.StmtId, out []ast.StmtId) {
 	st :: a.stmt(sid)
 	if st.kind == .block && !st.data.block.is_scoped {
 		body := []ast.StmtId{cap: int(st.data.block.body.len), @allocator: a.allocator}
-		for _, child_sid in st.data.block.body {
+		for child_sid in st.data.block.body {
 			c.emit_with_inits(unit, child_sid, body)
 		}
 		a.stmt_ref(sid).data.block.body = body
@@ -423,13 +423,13 @@ fn (c &Cat) emit_with_inits(unit &Unit, sid ast.StmtId, out []ast.StmtId) {
 		return
 	}
 	if int(sid) in unit.global_init_temps {
-		for _, init_sid in unit.global_init_temps[int(sid)] {
+		for init_sid in unit.global_init_temps[int(sid)] {
 			out << init_sid
 		}
 	}
 	out << sid
 	if int(sid) in unit.global_init_stmts {
-		for _, init_sid in unit.global_init_stmts[int(sid)] {
+		for init_sid in unit.global_init_stmts[int(sid)] {
 			out << init_sid
 		}
 	}

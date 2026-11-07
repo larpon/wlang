@@ -187,7 +187,7 @@ fn (c &Cat) typeinfo_source(tid types.TypeId, deep bool) string {
 	}
 	if deep && c.type_ref_count(tid) == 0 && (rec.kind == .struct_type || rec.kind == .union_type) {
 		fields := ''
-		for _, field in rec.data.st.fields {
+		for field in rec.data.st.fields {
 			fields = "${fields}FieldInfo{name: '${field.ident}', type: &${c.typeinfo_source(field.tid, false)}}, "@(allocator)
 		}
 		if fields != '' {
@@ -199,7 +199,7 @@ fn (c &Cat) typeinfo_source(tid types.TypeId, deep bool) string {
 			attrs :: c.attr_strings(struct_decl.unit, struct_decl.attributes)
 			if attrs.len > 0 {
 				quoted := []string{cap: attrs.len, @allocator: allocator}
-				for _, attr in attrs {
+				for attr in attrs {
 					quoted << "'${escape_raw(attr, allocator)}'"@(allocator)
 				}
 				out = '${out}, attributes: [${quoted.join(', ', allocator)}]'@(allocator)
@@ -208,7 +208,7 @@ fn (c &Cat) typeinfo_source(tid types.TypeId, deep bool) string {
 	}
 	if deep && c.type_ref_count(tid) == 0 && rec.kind == .enum_type {
 		variants := ''
-		for _, field in rec.data.en.enum_fields {
+		for field in rec.data.en.enum_fields {
 			variants = "${variants}EnumVariantInfo{name: '${field.ident}', value: ${field.value}}, "@(allocator)
 		}
 		if variants != '' {
@@ -487,7 +487,7 @@ fn (c &Cat) rewrite_for_item_member(id ast.ExprId, item ComptimeForItem, name st
 		}
 		'attributes' {
 			items := ''
-			for _, attr in item.attrs {
+			for attr in item.attrs {
 				items = "${items}'${escape_raw(attr, c.allocator)}', "@(c.allocator)
 			}
 			string_tid := c.ts.tid_string()
@@ -549,7 +549,7 @@ fn (c &Cat) comptime_for(sid ast.StmtId, st ast.Stmt) {
 				c.error('`.variants` iteration requires an enum type, `${c.type_source_name(tid)}` is `${c.typeinfo_kind(tid)}`'@error, st.pos)
 				return
 			}
-			for _, field in rec.data.en.enum_fields {
+			for field in rec.data.en.enum_fields {
 				items << ComptimeForItem{
 					ident: for_data.ident
 					kind:  .variant
@@ -588,7 +588,7 @@ fn (c &Cat) comptime_for(sid ast.StmtId, st ast.Stmt) {
 		}
 	}
 	body := []ast.StmtId{cap: int(items.len), @allocator: a.allocator}
-	for _, item in items {
+	for item in items {
 		body_copy := a.copy_stmt(for_data.stmt_body)
 		if a.stmt_kind(body_copy) == .block {
 			// all unrolled bodies get own scopes so locals do not collide
@@ -627,7 +627,7 @@ fn (c &Cat) type_field_attrs(struct_tid types.TypeId) [][]string {
 		return out
 	}
 	struct_decl :: a.struct_decl_data(a.stmt(sym.stmt))
-	for _, field in struct_decl.struct_fields {
+	for field in struct_decl.struct_fields {
 		out << c.attr_strings(sym.unit, field.attributes)
 	}
 	return out
@@ -693,7 +693,7 @@ fn (c &Cat) offsetof_value(id ast.ExprId) !int {
 // attr_strings returns `attrs` as written in source, `name` or `name: value`.
 fn (c &Cat) attr_strings(unit &Unit, attrs [4]ast.Attribute) []string {
 	out := []string{cap: 4, @allocator: c.allocator}
-	for _, attr in attrs {
+	for attr in attrs {
 		if attr.ident == '' {
 			break
 		}

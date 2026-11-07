@@ -37,7 +37,7 @@ fn (c &Cat) check_expr_kind(id ast.ExprId, expected_type types.TypeId) types.Typ
 		}
 		.string_inter {
 			inter := a.sinter_data(e)
-			for _, part in inter.exprs {
+			for part in inter.exprs {
 				part_type := c.check_expr(part, 0)
 				c.to_concrete_type(part, part_type)
 				if c.is_void(part_type) {
@@ -277,7 +277,7 @@ fn (c &Cat) convert_type(id ast.ExprId, from types.TypeId, to types.TypeId) {
 		.if_expr {
 			if_data :: e.data.if
 			c.convert_branch_value(if_data.body, to)
-			for _, else_if in if_data.elseif {
+			for else_if in if_data.elseif {
 				c.convert_branch_value(else_if.body, to)
 			}
 			c.convert_branch_value(if_data.else_id, to)
@@ -375,7 +375,7 @@ fn (c &Cat) check_ident(id ast.ExprId, e ast.Expr) types.TypeId {
 		c.error('module `${name}` can not be used as a value'@error, e.pos)
 		return 0
 	}
-	for _, outer_local in c.fn_ctx.outer_locals {
+	for outer_local in c.fn_ctx.outer_locals {
 		if outer_local.ident == name {
 			c.error_details('`${name}` is a variable of an enclosing fn, the closure must capture it'@error, e.pos, 'capture it `fn [${name}](...) { ... }`'@(c.allocator))
 			return 0
@@ -431,7 +431,7 @@ fn (c &Cat) check_infix(id ast.ExprId, e ast.Expr, expected_type types.TypeId) t
 			&& a.expr(infix.right).data.array_ini.exprs.len > 0 {
 			// `x in [a, b]` is `x == a || x == b`, aggregates compare with `cmp.eq`
 			chain := ast.c_nothing
-			for _, elem in a.expr(infix.right).data.array_ini.exprs {
+			for elem in a.expr(infix.right).data.array_ini.exprs {
 				eq_expr :: c.make_expr(ast.Expr{
 					kind: .infix
 					pos:  e.pos
@@ -461,7 +461,7 @@ fn (c &Cat) check_infix(id ast.ExprId, e ast.Expr, expected_type types.TypeId) t
 		if c.fn_ctx.unit.code_ast.expr_kind(infix.right) == .array_init {
 			// literal of `x in [a, b]` gets type of `x`
 			left_type := c.to_concrete_type(infix.left, c.check_expr(infix.left, 0))
-			for _, elem in c.fn_ctx.unit.code_ast.expr(infix.right).data.array_ini.exprs {
+			for elem in c.fn_ctx.unit.code_ast.expr(infix.right).data.array_ini.exprs {
 				elem_type := c.check_expr(elem, left_type)
 				c.check_value_type(elem, elem_type, left_type, 'array element')
 			}
@@ -918,7 +918,7 @@ fn (c &Cat) check_cast(id ast.ExprId, e ast.Expr) types.TypeId {
 		c.type_resolve_enum(enum_type)
 		value :: left_expr.data.lit.value.i64()
 		found := false
-		for _, field in c.ts.get(enum_type).data.en.enum_fields {
+		for field in c.ts.get(enum_type).data.en.enum_fields {
 			if field.value == value {
 				found = true
 			}
@@ -1035,8 +1035,8 @@ fn (c &Cat) check_if_expr(id ast.ExprId, expected_type types.TypeId, is_value bo
 	if is_value && expected_type <= 0 && result > 0 && !c.is_untyped(result) {
 		expected_type = result
 	}
-	for _, else_if in if_data.elseif {
-		for _, prelude_sid in else_if.prelude {
+	for else_if in if_data.elseif {
+		for prelude_sid in else_if.prelude {
 			c.check_stmt(prelude_sid)
 		}
 		if if_data.match_expr == ast.c_nothing {
@@ -1133,7 +1133,7 @@ fn (c &Cat) check_match_conds(id ast.ExprId, subject_type types.TypeId) {
 	a := c.fn_ctx.unit.code_ast
 	if_data :: a.expr(id).data.if
 	c.check_match_cond(if_data.cond, if_data.match_expr, subject_type)
-	for _, else_if in if_data.elseif {
+	for else_if in if_data.elseif {
 		c.check_match_cond(else_if.cond, if_data.match_expr, subject_type)
 	}
 }
