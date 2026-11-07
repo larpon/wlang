@@ -206,6 +206,15 @@ fn (c &Cat) typeinfo_source(tid types.TypeId, deep bool) string {
 			}
 		}
 	}
+	if rec.kind == .struct_type || rec.kind == .union_type || rec.kind == .enum_type {
+		names := ''
+		for name in c.method_names(c.ts.with_refs(unaliased, 0)) {
+			names = "${names}'${name}', "@(allocator)
+		}
+		if names != '' {
+			out = '${out}, methods: [${names}]'@(allocator)
+		}
+	}
 	if deep && c.type_ref_count(tid) == 0 && rec.kind == .enum_type {
 		variants := ''
 		for field in rec.data.en.enum_fields {
@@ -216,6 +225,23 @@ fn (c &Cat) typeinfo_source(tid types.TypeId, deep bool) string {
 		}
 	}
 	return '${out}}'@(allocator)
+}
+
+// method_names returns names of methods of type `base` that code of the unit being checked can call.
+fn (c &Cat) method_names(base types.TypeId) []string {
+	names := []string{@allocator: c.allocator}
+	prefix := '${c.type_scope(base)}.'@(c.allocator)
+	for method_key, method in c.methods {
+		if c.is_listed_method(method_key, method, prefix) {
+			names << facts.last_scope_segment(method_key)
+		}
+	}
+	return names
+}
+
+// is_listed_method returns `true` if `method` is a W method of type scope `prefix` visible to the unit being checked.
+fn (c &Cat) is_listed_method(method_key string, method Sym, prefix string) bool {
+	return method_key.starts_with(prefix) && method.unit.code_ast.expr(method.expr).kind == .fn_expr && method.key !in c.gen_str_keys && !is_operator_ident(facts.last_scope_segment(method_key)) && c.is_method_visible(method)
 }
 
 // subtype_source returns `SubTypeInfo{...}` literal source for `tid`.
@@ -566,9 +592,7 @@ fn (c &Cat) comptime_for(sid ast.StmtId, st ast.Stmt) {
 			}
 			prefix := '${c.type_scope(base)}.'@(c.allocator)
 			for method_key, method in c.methods {
-				if method_key.starts_with(prefix) && method.unit.code_ast.expr(method.expr).kind == .fn_expr
-					&& method.key !in c.gen_str_keys && !is_operator_ident(facts.last_scope_segment(method_key))
-					&& c.is_method_visible(method) {
+				if c.is_listed_method(method_key, method, prefix) {
 					method_fn :: method.unit.code_ast.fn_data(method.unit.code_ast.expr(method.expr))
 					items << ComptimeForItem{
 						ident:  for_data.ident

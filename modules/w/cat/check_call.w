@@ -1226,9 +1226,37 @@ fn (c &Cat) check_struct_init(id ast.ExprId, e ast.Expr, expected_type types.Typ
 	}
 	struct_type := c.type_of_struct(init_type)
 	init_kind :: c.type_kind(init_type)
-	if c.type_ref_count(init_type) == 0 && (init_kind == .fixed_array || init_kind == .array || init_kind == .map_type)
-		&& init.kvs.len == 0 {
-		// `Alias{}` of a container type is its empty value
+	if c.type_ref_count(init_type) == 0 && init_kind == .map_type {
+		// `Alias{...}` of a map type is a map literal, `@allocator:` included
+		alloc_id := ast.c_nothing
+		entries := []ast.KeyValue{cap: init.kvs.len, @allocator: a.allocator}
+		for kv in init.kvs {
+			key :: a.expr(kv.key)
+			if key.kind == .ident && key.data.ident.value == w.c_at_allocator_key {
+				alloc_id = kv.value
+			} else {
+				entries << kv
+			}
+		}
+		unaliased := c.type_of_unaliased(init_type)
+		map_data :: c.ts.get(unaliased).data.mp
+		a.set_expr(id, ast.Expr{
+			kind: .map_init
+			pos:  e.pos
+			data: ast.ExprData{
+				map_ini: ast.MapInitData{
+					key_tid:   map_data.key_type
+					value_tid: map_data.value_type
+					kvs:       entries
+					alloc_id:  alloc_id
+				}
+			}
+		})
+		c.check_expr_kind(id, unaliased)
+		return init_type
+	}
+	if c.type_ref_count(init_type) == 0 && (init_kind == .fixed_array || init_kind == .array) && init.kvs.len == 0 {
+		// `Alias{}` of an array type
 		unaliased := c.type_of_unaliased(init_type)
 		if init_kind == .fixed_array {
 			a.set_expr(id, ast.Expr{
@@ -1236,18 +1264,11 @@ fn (c &Cat) check_struct_init(id ast.ExprId, e ast.Expr, expected_type types.Typ
 				pos:  e.pos
 				data: ast.ExprData{array_ini: ast.ArrayInitData{tid: unaliased, is_fixed: true}}
 			})
-		} else if init_kind == .array {
+		} else {
 			a.set_expr(id, ast.Expr{
 				kind: .array_init
 				pos:  e.pos
 				data: ast.ExprData{array_ini: ast.ArrayInitData{tid: c.type_of_elem(unaliased)}}
-			})
-		} else {
-			map_data :: c.ts.get(unaliased).data.mp
-			a.set_expr(id, ast.Expr{
-				kind: .map_init
-				pos:  e.pos
-				data: ast.ExprData{map_ini: ast.MapInitData{key_tid: map_data.key_type, value_tid: map_data.value_type}}
 			})
 		}
 		c.check_expr_kind(id, unaliased)

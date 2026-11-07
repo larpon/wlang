@@ -1,0 +1,4 @@
+error_modify_typeinfo_reject.w:19:13: error: `$modify` of polymorphic function "global.main.sum" rejected type input: sum requires `[]int`
+  println(sum([1, 2]))
+  println(sum('x'))
+             ~

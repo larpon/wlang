@@ -26,6 +26,25 @@ $modify {
 	return v.doubled()
 }
 
+fn sum_of(xs $T) int
+$modify {
+	return $typeof(T).is_array_of('int')
+} {
+	sum := 0
+	for x in xs {
+		sum += x
+	}
+	return sum
+}
+
+fn price_count(prices $T) int
+$modify {
+	ti := $typeof(T)
+	return ti.is_map_of('string', 'f64')
+} {
+	return prices.len
+}
+
 struct Node {
 	next &Node
 }
@@ -126,6 +145,14 @@ fn main() {
 	assert !has_doubled(xs)
 	assert !has_doubled(1)
 	assert check_has_doubled(p) == 2
+	assert $typeof(Point).has_method('doubled')
+	assert !$typeof(Point).has_method('tripled')
+	assert $typeof(&Point).has_method('doubled')
+	assert !$typeof(int).has_method('doubled')
+	assert sum_of(xs) == 6
+	prices := Prices{}
+	prices['a'] = 1.5
+	assert price_count(prices) == 1
 
 	// `$for` expose `f.type.elem`
 	$for f in $typeof(SubInfoFields).fields {

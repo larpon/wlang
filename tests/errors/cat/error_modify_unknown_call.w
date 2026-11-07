@@ -1,7 +1,7 @@
 fn f(v $T) bool
 $modify {
 	ti := $typeof(T)
-	return ti.is_array_of('int')
+	return ti.no_such_method('int')
 } {
 	return true
 }

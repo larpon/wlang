@@ -46,6 +46,7 @@ pub fn (si &SubTypeInfo) is_unknown() bool {
 
 // TypeInfo represents a W type, as returned by `$typeof(<T>)`
 // NOTE: `fields`/`variants` are only available at compile time (via `$for`) until *runtime* TypeInfo tables are available.
+// methods of `TypeInfo` can be called in `$if` conditions and `$modify` blocks at compile time.
 pub struct TypeInfo {
 	kind       TypeInfoKind
 	name       string
@@ -59,6 +60,12 @@ pub struct TypeInfo {
 	value      SubTypeInfo // value info of map types
 	length     int
 	attributes []string
+	methods    []string
+}
+
+// has_method returns `true` if the type `ti` has method `name`.
+pub fn (ti &TypeInfo) has_method(name string) bool {
+	return name in ti.methods
 }
 
 // is_ref_to returns `true` if the type `ti` is a reference (`&T`) of type `to_type`.
