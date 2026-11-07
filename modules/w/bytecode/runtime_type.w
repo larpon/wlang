@@ -53,7 +53,7 @@ pub struct RtType {
 
 // field returns `RtField` where `RtField.name` is `ident`, otherwise `none`.
 pub fn (t &RtType) field(ident string) ?RtField {
-	for _, f in t.fields {
+	for f in t.fields {
 		if f.name == ident {
 			return f
 		}
@@ -243,7 +243,7 @@ fn (rtt &RtTypeTable) build_rt_type(t types.TypeId, key string) RtType {
 		.union_type {
 			// C union, all fields is at offset 0...
 			fields := []RtField{cap: rec.data.st.fields.len, @allocator: rtt.allocator}
-			for _, f in rec.data.st.fields {
+			for f in rec.data.st.fields {
 				fields << RtField{
 					name:    f.ident
 					type_id: rtt.register_type(rtt.resolve_type_refs(f.tid, rec.data.st.scope_id))
@@ -263,7 +263,7 @@ fn (rtt &RtTypeTable) build_rt_type(t types.TypeId, key string) RtType {
 			backing := if rec.data.en.as_prim == .unknown { types.Prim.int } else { rec.data.en.as_prim }
 			// variants are fields, and variant value in `offset`
 			variants := []RtField{cap: rec.data.en.enum_fields.len, @allocator: rtt.allocator}
-			for _, f in rec.data.en.enum_fields {
+			for f in rec.data.en.enum_fields {
 				variants << RtField{
 					name:   f.ident
 					offset: u32(f.value)
@@ -361,7 +361,7 @@ fn (rtt &RtTypeTable) string_fields() []types.TypeField {
 fn (rtt &RtTypeTable) register_fields(fields []types.TypeField, scope_id string) []RtField {
 	ts := rtt.types_reg
 	resolved := []types.TypeField{cap: fields.len, @allocator: rtt.allocator}
-	for _, f in fields {
+	for f in fields {
 		resolved << types.TypeField{
 			ident: f.ident
 			tid:   rtt.resolve_type_refs(f.tid, scope_id)
@@ -429,7 +429,7 @@ fn (rtt &RtTypeTable) resolved_type(types_type types.TypeId, scope_id string) ty
 	rec :: ts.get(types_type)
 	if rec.kind == .struct_type || rec.kind == .union_type {
 		fields := []types.TypeField{cap: rec.data.st.fields.len, @allocator: rtt.types_reg.allocator}
-		for _, f in rec.data.st.fields {
+		for f in rec.data.st.fields {
 			fields << types.TypeField{
 				ident: f.ident
 				tid:   rtt.resolve(rtt.resolve_ctx, f.tid, scope_id)
@@ -560,7 +560,7 @@ pub fn (rtt &RtTypeTable) restore(entries []RtType, keys []string) {
 
 // free frees the table resources.
 pub fn (rtt &RtTypeTable) free() {
-	for _, rt in rtt.types {
+	for rt in rtt.types {
 		rt.fields.free()
 	}
 	rtt.types.free()
