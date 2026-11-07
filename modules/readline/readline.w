@@ -485,7 +485,7 @@ fn (r &Readline) refresh_line() {
 	cursor_prefix_width := east_asian.display_width(prefix_str, 1)
 
 	end_of_input = calculate_screen_position(last_prompt_width, 0, get_screen_columns(), current_width, end_of_input)
-	for _, ch in r.current {
+	for ch in r.current {
 		if ch == `\n` {
 			end_of_input[1]++
 		}
@@ -708,7 +708,7 @@ fn (r &Readline) complete_tab() {
 	// filtering by prefix
 	sprefix := prefix.str(al)
 	opts := []string{@allocator: al}
-	for _, it in r.completion_list {
+	for it in r.completion_list {
 		if it.starts_with(sprefix) {
 			opts << it
 		}

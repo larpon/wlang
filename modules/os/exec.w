@@ -319,7 +319,7 @@ pub fn execvp(cmdpath string, cmdargs []string, a mem.Allocator) ! {
 	cargs := []&char{cap: cmdargs.len + 2, @allocator: alloc}
 	cpath :: cmdpath.clone(alloc) // NUL terminated copy
 	cargs << &char(cpath.str)
-	for _, arg in cmdargs {
+	for arg in cmdargs {
 		carg :: arg.clone(alloc)
 		cargs << &char(carg.str)
 	}

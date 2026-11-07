@@ -120,7 +120,7 @@ pub fn (c &Context) displays(a mem.Allocator) []Display {
 	if primary.id != u32(0) {
 		displays << primary
 	}
-	for _, info in infos {
+	for info in infos {
 		if info.display.id != primary.id {
 			displays << info.display
 		}
@@ -130,7 +130,7 @@ pub fn (c &Context) displays(a mem.Allocator) []Display {
 
 // display_info returns `DisplayInfo` for `display`.
 pub fn (c &Context) display_info(display Display) !DisplayInfo {
-	for _, info in c.display_infos() {
+	for info in c.display_infos() {
 		if info.display.id == display.id {
 			return info
 		}
@@ -141,7 +141,7 @@ pub fn (c &Context) display_info(display Display) !DisplayInfo {
 // primary_display returns primary display, or 0 `Display` if no displays are available.
 pub fn (c &Context) primary_display() Display {
 	infos :: c.display_infos()
-	for _, info in infos {
+	for info in infos {
 		if info.is_primary {
 			return info.display
 		}
@@ -151,7 +151,7 @@ pub fn (c &Context) primary_display() Display {
 
 // display_at returns the display containing screen point (`x`, `y`), or 0 `Display`.
 pub fn (c &Context) display_at(x int, y int) Display {
-	for _, info in c.display_infos() {
+	for info in c.display_infos() {
 		bounds :: info.bounds
 		if x >= bounds.x && y >= bounds.y && x < bounds.x + bounds.w && y < bounds.y + bounds.h {
 			return info.display
@@ -186,7 +186,7 @@ fn window_place_coord(pos int, display_start int, display_size int, window_size 
 
 // queue_display_events queues `display_added`, `display_removed` and `display_changed` events.
 fn queue_display_events(events &input.Input, old_infos []DisplayInfo, new_infos []DisplayInfo) {
-	for _, old_info in old_infos {
+	for old_info in old_infos {
 		new_index :: display_info_index(new_infos, old_info.display)
 		if new_index < 0 {
 			events.push(input.Event{
@@ -200,7 +200,7 @@ fn queue_display_events(events &input.Input, old_infos []DisplayInfo, new_infos 
 			})
 		}
 	}
-	for _, new_info in new_infos {
+	for new_info in new_infos {
 		if display_info_index(old_infos, new_info.display) < 0 {
 			events.push(input.Event{
 				type: .display_added

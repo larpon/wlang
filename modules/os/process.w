@@ -60,7 +60,7 @@ pub fn (p &Process) set_args(pargs []string) {
 	}
 	t := p.arena.allocator()
 	p.args = []string{cap: pargs.len, @allocator: t}
-	for _, arg in pargs {
+	for arg in pargs {
 		p.args << arg.clone(t)
 	}
 	return

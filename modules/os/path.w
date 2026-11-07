@@ -1285,9 +1285,9 @@ pub fn find_abs_path_of_executable(exe_name string, a mem.Allocator) !string {
 	delim :: $if @os.windows { ';' } $else { ':' }
 	paths := path.split(delim, alloc)
 	res := ''
-	for _, suffix in c_executable_suffixes {
+	for suffix in c_executable_suffixes {
 		exe := '${exe_name}${suffix}'@(alloc)
-		for _, p in paths {
+		for p in paths {
 			found_abs_path :: join_path_single(p, exe, alloc)
 			if exists(found_abs_path, alloc) && is_executable(found_abs_path, alloc) {
 				res = found_abs_path
@@ -1300,7 +1300,7 @@ pub fn find_abs_path_of_executable(exe_name string, a mem.Allocator) !string {
 			break
 		}
 	}
-	for _, p in paths {
+	for p in paths {
 		alloc.free(p.str)
 	}
 	paths.free()
@@ -1449,7 +1449,7 @@ fn executable_fallback(a mem.Allocator) string {
 		return ''
 	}
 	exepath := args[0].clone(alloc)
-	for _, arg in args {
+	for arg in args {
 		alloc.free(arg.str)
 	}
 	args.free()
@@ -1543,12 +1543,12 @@ pub fn cp_all(src string, dst string, overwrite bool, a mem.Allocator) ! {
 	}
 	files := ls(source_path, alloc)!
 	defer {
-		for _, file in files {
+		for file in files {
 			alloc.free(file.str)
 		}
 		files.free()
 	}
-	for _, file in files {
+	for file in files {
 		sp :: join_path_single(source_path, file, alloc)
 		dp :: join_path_single(dest_path, file, alloc)
 		defer {
@@ -1707,7 +1707,7 @@ fn impl_walk_ext(path string, ext string, out []string, opts WalkParams, alloc m
 	}
 	files :: ls(path, alloc) or { return }
 	separator :: if path.ends_with(c_path_separator) { '' } else { c_path_separator }
-	for _, file in files {
+	for file in files {
 		if !opts.hidden && file.starts_with('.') {
 			continue
 		}

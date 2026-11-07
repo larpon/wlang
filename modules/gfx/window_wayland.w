@@ -770,7 +770,7 @@ fn (c &Context) display_infos() []DisplayInfo {
 
 fn (c &Context) wl_update_displays(wayland &WaylandState) {
 	infos := []DisplayInfo{cap: wayland.outputs.len, @allocator: c.allocator}
-	for _, output in wayland.outputs {
+	for output in wayland.outputs {
 		// `wl_output` version 1 has no `done`
 		is_known :: (output.has_done || output.version < u32(2)) && (output.xdg_output == u32(0) || output.logical_w > 0)
 		if is_known {
@@ -834,7 +834,7 @@ fn (s &WaylandState) output_display(object u32) Display {
 	if object == u32(0) {
 		return Display{}
 	}
-	for _, output in s.outputs {
+	for output in s.outputs {
 		if output.object == object {
 			return Display{
 				id: output.global_name

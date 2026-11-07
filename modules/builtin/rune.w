@@ -74,7 +74,7 @@ pub fn (s string) runes(a mem.Allocator) []rune {
 pub fn (runes []rune) str(a mem.Allocator) string {
 	alloc :: __pick_allocator(a, context.@allocator)
 	size := 0
-	for _, r in runes {
+	for r in runes {
 		n :: int(r.length_in_bytes())
 		if n > 0 {
 			size += n
@@ -82,7 +82,7 @@ pub fn (runes []rune) str(a mem.Allocator) string {
 	}
 	buf := alloc.alloc(u64(size + 1))
 	off := 0
-	for _, r in runes {
+	for r in runes {
 		if r.length_in_bytes() > 0 {
 			off += __utf8_encode(buf, off, u32(r))
 		}

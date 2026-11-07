@@ -189,7 +189,7 @@ fn (p &Process) win_spawn_process() int {
 	if p.env.len > 0 {
 		env_ptr := &u16(nil)
 
-		for _, e in p.env {
+		for e in p.env {
 			// e should in `ABC=123` format
 			env_ptr = e.to_wide()
 			if env_ptr == nil {
