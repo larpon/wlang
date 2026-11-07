@@ -1,6 +1,7 @@
 // Copyright(C) 2025-2026 Lars Pontoppidan. All rights reserved.
 // Use of this source code is governed by an MIT license file distributed with this software package
 $import mem
+$import strings
 
 // - ProcessState.not_started - the process has not yet started
 // - ProcessState.running - the process is currently running
@@ -90,6 +91,19 @@ pub fn (p &Process) set_environment(envs #[string]string) {
 	return
 }
 
+// set_environment_entries sets the whole environment of the new process to `entries`, each `NAME=VALUE`.
+pub fn (p &Process) set_environment_entries(entries []string) {
+	if p.status != .not_started {
+		return
+	}
+	t := p.arena.allocator()
+	p.env_is_custom = true
+	p.env = []string{cap: entries.len, @allocator: t}
+	for entry in entries {
+		p.env << entry.clone(t)
+	}
+}
+
 // The kind of the pipe file descriptor, that is used for communicating with the child process
 pub enum ChildProcessPipeKind {
 	stdin
@@ -156,6 +170,23 @@ pub fn (p &Process) wait() {
 	p._wait()
 }
 
+@[params]
+pub struct RunWithInputConfig {
+	timeout_ms int = 30000 // process is killed after this long
+	output_max int = 67108864 // process is killed if it writes more than this amount of bytes to STDOUT
+}
+
+// run_with_input runs `p` with `input` as standard input and appends its standard output to `output`.
+// run_with_input returns exit code, or `128` plus signal number, or an error if `p` can not run or exceeds limits in `config`.
+// NOTE: POSIX only. Standard error of `p` goes to the parent's.
+pub fn (p &Process) run_with_input(input []u8, output strings.Builder, config RunWithInputConfig) !int {
+	$if @os.windows || @os.wasm32_emcc {
+		return error('os: Process.run_with_input is not supported on this OS')
+	} $else {
+		return p.unix_run_with_input(input, output, config)
+	}
+}
+
 // free the OS resources associated with the process.
 // Can be called multiple times, but will free the resources just once.
 // This sets the process state to .closed, which is final.
@@ -166,9 +197,7 @@ pub fn (p &Process) close() {
 	p.status = .closed
 	$if !@os.windows {
 		for i in 0..3 {
-			if p.stdio_fd[i] != 0 {
-				fd_close(p.stdio_fd[i])
-			}
+			p.close_stdio_fd(i)
 		}
 	}
 }
@@ -199,7 +228,9 @@ fn (p &Process) _spawn() int {
 		pid = p.unix_spawn_process()
 	}
 	p.pid = pid
-	p.status = .running
+	if p.status == .not_started {
+		p.status = .running
+	}
 	return 0
 }
 
@@ -396,6 +427,14 @@ fn (p &Process) _signal_pgkill() {
 	} $else {
 		p.unix_kill_pgroup()
 	}
+}
+
+// close_stdio_fd closes the parent end of the child's standard input (`0`), output (`1`) or error (`2`).
+fn (p &Process) close_stdio_fd(i int) {
+	if p.stdio_fd[i] > 0 {
+		fd_close(p.stdio_fd[i])
+	}
+	p.stdio_fd[i] = -1
 }
 
 fn (p &Process) _wait() {

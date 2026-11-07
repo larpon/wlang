@@ -207,3 +207,93 @@ fn test_stdin_write() {
 	p.close()
 	p.free()
 }
+
+fn test_spawn_failure_is_reported() {
+	$if @os.windows {
+		return
+	}
+	p := os.new_process('/nonexistent/program')
+	p.set_redirect_stdio()
+	p.wait()
+	assert p.status == .exited
+	assert p.code == 127
+	assert p.err.contains('cannot run `/nonexistent/program`')
+	p.close()
+	p.free()
+	q := os.new_process('/bin/sh')
+	q.set_args(['-c', 'true'])
+	q.set_work_folder('/nonexistent/folder')
+	q.wait()
+	assert q.code == 127
+	assert q.err.contains('cannot change to folder')
+	q.close()
+	q.free()
+}
+
+fn test_child_inherits_no_descriptors() {
+	$if !@os.linux {
+		return
+	}
+	p := os.new_process('/bin/sh')
+	// fd 0, 1, 2 and the descriptor `ls` itself opens
+	p.set_args(['-c', 'ls /proc/self/fd | wc -l'])
+	p.set_redirect_stdio()
+	p.wait()
+	output := p.stdout_slurp().trim_space()
+	p.close()
+	p.free()
+	assert output == '4', output
+}
+
+fn test_run_with_input() {
+	$if @os.windows {
+		return
+	}
+	p := os.new_process('/bin/cat')
+	output := []u8{}
+	code := p.run_with_input('hello'.bytes(), output) or { panic(err.msg()) }
+	assert code == 0
+	assert output.bytestr() == 'hello'
+	p.close()
+	p.free()
+	// a child that never reads a large input exits normally, the parent gets no `SIGPIPE`
+	big := []u8{len: 1048576, init: `x`}
+	q := os.new_process('/bin/sh')
+	q.set_args(['-c', 'printf done'])
+	assert q.run_with_input(big, output) or { panic(err.msg()) } == 0
+	assert output.bytestr() == 'hellodone'
+	q.close()
+	q.free()
+	big.free()
+	output.free()
+}
+
+fn test_run_with_input_limits() {
+	$if @os.windows {
+		return
+	}
+	output := []u8{}
+	slow := os.new_process('/bin/sleep')
+	slow.set_args(['5'])
+	slow.run_with_input([]u8{}, output, timeout_ms: 200) or {
+		assert err.msg().contains('timed out')
+	}
+	assert slow.status == .aborted
+	slow.close()
+	slow.free()
+	chatty := os.new_process('/bin/sh')
+	chatty.set_args(['-c', 'yes'])
+	chatty.run_with_input([]u8{}, output, output_max: 1000) or {
+		assert err.msg().contains('more than 1000')
+	}
+	assert output.len == 0
+	chatty.close()
+	chatty.free()
+	missing := os.new_process('/nonexistent/program')
+	missing.run_with_input([]u8{}, output) or {
+		assert err.msg().contains('cannot run')
+	}
+	missing.close()
+	missing.free()
+	output.free()
+}
