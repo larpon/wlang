@@ -47,7 +47,7 @@ fn (g &Gen) gen_comptime_result_value(b strings.Builder, t types.TypeId, v strin
 		}
 		.struct_type {
 			g.line(b, 'fprintf(__w_ctrf, "n%d", ${rec.data.st.fields.len}); fputc(0x0a, __w_ctrf);'@(al))
-			for _, f in rec.data.st.fields {
+			for f in rec.data.st.fields {
 				g.gen_comptime_result_value(b, f.tid, '${v}.${c_field(f.ident, al)}'@(al), depth)
 			}
 		}

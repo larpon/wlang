@@ -32,15 +32,15 @@ pub struct CResult {
 // clone returns a copy of `r` allocated via `al`.
 pub fn (r CResult) clone(al mem.Allocator) CResult {
 	cflags := []string{cap: r.cflags.len, @allocator: al}
-	for _, f in r.cflags {
+	for f in r.cflags {
 		cflags << f.clone(al)
 	}
 	ldflags := []string{cap: r.ldflags.len, @allocator: al}
-	for _, f in r.ldflags {
+	for f in r.ldflags {
 		ldflags << f.clone(al)
 	}
 	parts := []string{cap: r.parts.len, @allocator: al}
-	for _, p in r.parts {
+	for p in r.parts {
 		parts << p.clone(al)
 	}
 	return CResult{
@@ -55,15 +55,15 @@ pub fn (r CResult) clone(al mem.Allocator) CResult {
 // free frees `r`, allocated via `al` (see `transpile`).
 pub fn (r CResult) free(al mem.Allocator) {
 	free_nonempty(r.source, al)
-	for _, p in r.parts {
+	for p in r.parts {
 		free_nonempty(p, al)
 	}
 	r.parts.free()
-	for _, f in r.cflags {
+	for f in r.cflags {
 		free_nonempty(f, al)
 	}
 	r.cflags.free()
-	for _, f in r.ldflags {
+	for f in r.ldflags {
 		free_nonempty(f, al)
 	}
 	r.ldflags.free()
@@ -184,7 +184,7 @@ fn (g &Gen) pop_scope() {
 }
 
 fn (g &Gen) is_declared(name string) bool {
-	for _, sc in g.declared_scopes {
+	for sc in g.declared_scopes {
 		if name in sc {
 			return true
 		}
@@ -200,7 +200,7 @@ fn (g &Gen) mark_declared(name string) {
 }
 
 fn (g &Gen) free_declared_scopes() {
-	for _, sc in g.declared_scopes {
+	for sc in g.declared_scopes {
 		sc.free()
 	}
 	g.declared_scopes.free()
@@ -325,7 +325,7 @@ fn (g &Gen) run() CResult {
 	saved_ai_1 := g.ai
 	for idx, ai in g.all_asts {
 		g.set_ai(idx)
-		for _, sid in ai.body {
+		for sid in ai.body {
 			stmt := g.a.stmt(sid)
 			if stmt.kind == .decl {
 				val := g.a.expr(stmt.data.decl.value)
@@ -356,7 +356,7 @@ fn (g &Gen) run() CResult {
 				}
 				if ed.attributes.has(w.c_attr_foreign) {
 					g.foreign_types[ed.ident] = true
-					for _, attribute in ed.attributes {
+					for attribute in ed.attributes {
 						if attribute.ident == w.c_attr_foreign && attribute.value != ast.c_nothing {
 							av := g.a.expr(attribute.value)
 							if av.kind == .ident {
@@ -384,7 +384,7 @@ fn (g &Gen) run() CResult {
 						keyword := if sd.is_union { c_kw_union } else { c_kw_struct }
 						'${keyword} ${sd.ident}'@(al)
 					}
-					for _, attribute in sd.attributes {
+					for attribute in sd.attributes {
 						if attribute.ident == w.c_attr_foreign && attribute.value != ast.c_nothing {
 							av := g.a.expr(attribute.value)
 							if av.kind == .ident {
@@ -444,7 +444,7 @@ fn (g &Gen) run() CResult {
 	saved_ai_3 := g.ai
 	for ai_idx_3, ai in g.all_asts {
 		g.set_ai(ai_idx_3)
-		for _, sid in ai.body {
+		for sid in ai.body {
 			stmt := g.a.stmt(sid)
 			if stmt.kind == .struct_decl {
 				sd := g.a.struct_decl_data(stmt)
@@ -475,7 +475,7 @@ fn (g &Gen) run() CResult {
 	saved_ai_4 := g.ai
 	for i, ai in g.all_asts {
 		g.set_ai(i)
-		for _, sid in ai.body {
+		for sid in ai.body {
 			stmt := g.a.stmt(sid)
 			match stmt.kind {
 				.struct_decl { g.emit_struct_or_union_type(stmt) }
@@ -502,7 +502,7 @@ fn (g &Gen) run() CResult {
 			g.init_b.write_bytes(g.code_init_b)
 			g.code_init_b.clear()
 		}
-		for _, sid in ai.body {
+		for sid in ai.body {
 			stmt := g.a.stmt(sid)
 			match stmt.kind {
 				.struct_decl, .enum_decl, .alias_decl, .mark, .semicolon {}
@@ -549,7 +549,7 @@ fn (g &Gen) run() CResult {
 	g.set_ai(saved_ai_5)
 
 	if g.comptime_result.type == 0 {
-		for _, nf in g.nested_fns {
+		for nf in g.nested_fns {
 			g.set_ai(nf.ai)
 			g.emit_fn(g.a.expr(nf.fe))
 		}
@@ -737,7 +737,7 @@ fn (g &Gen) emit_referenced_nested_fns(code string) EmitReferencedNestedFnsRetRe
 		return EmitReferencedNestedFnsRetRes{}
 	}
 	pending_fns := g.nested_fns.clone(al)
-	for _, fd in g.deferred_fns {
+	for fd in g.deferred_fns {
 		pending_fns << fd
 	}
 	if pending_fns.len == 0 {
@@ -756,11 +756,11 @@ fn (g &Gen) emit_referenced_nested_fns(code string) EmitReferencedNestedFnsRetRe
 	scan := code
 	for scan != '' {
 		round := strings.new_builder(4096, al)
-		for _, name in c_idents(scan, al) {
+		for name in c_idents(scan, al) {
 			if name !in by_c_name {
 				continue
 			}
-			for _, i in by_c_name[name] {
+			for i in by_c_name[name] {
 				if emitted_fns[i] {
 					continue
 				}
@@ -835,7 +835,7 @@ fn (g &Gen) collect_flags() CollectFlagsRetRes {
 	cflags := []string{@allocator: al}
 	ldflags := []string{@allocator: al}
 	cond_depth := 0 // nesting of `#if`/`#ifdef`/`#ifndef` in the `$c` lines
-	for _, f in g.facts.c_flags {
+	for f in g.facts.c_flags {
 		if f.lib !in g.used_foreign_libs {
 			continue
 		}

@@ -178,7 +178,7 @@ fn (g &Gen) spawn_target(e &ast.Expr) ?SpawnTarget {
 		}
 	}
 	param_types := []string{cap: n, @allocator: al}
-	for _, t in wtypes {
+	for t in wtypes {
 		param_types << if t == types.c_tid_nothing { '${c_ty_void}*'@(al) } else { g.c_type(t) }
 	}
 	return SpawnTarget{

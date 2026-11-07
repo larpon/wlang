@@ -133,7 +133,7 @@ pub fn cc_command(cc string, prod bool, al mem.Allocator) ![]string {
 		return argv
 	}
 	if prod {
-		for _, candidate in c_prod_compilers {
+		for candidate in c_prod_compilers {
 			exe := os.find_abs_path_of_executable(candidate, al) or { continue }
 			argv := []string{cap: 1, @allocator: al}
 			argv << exe
@@ -141,7 +141,7 @@ pub fn cc_command(cc string, prod bool, al mem.Allocator) ![]string {
 		}
 		return error('no C compiler found (looked for gcc, clang, cc)'@error)
 	}
-	for _, candidate in c_compilers {
+	for candidate in c_compilers {
 		exe :: os.find_abs_path_of_executable(candidate, al) or { continue }
 		argv := []string{cap: 1, @allocator: al}
 		argv << exe
@@ -154,8 +154,8 @@ pub fn cc_command(cc string, prod bool, al mem.Allocator) ![]string {
 pub fn (r CResult) cc_flags(cflags []string, ldflags []string, target_os string, al mem.Allocator) []string {
 	is_windows :: if target_os == '' { os.user_os() == w.c_os_windows } else { target_os == w.c_os_windows }
 	out := []string{cap: r.cflags.len + cflags.len + r.ldflags.len + ldflags.len, @allocator: al}
-	for _, group in [4][]string{r.cflags, cflags, r.ldflags, ldflags} {
-		for _, f in group {
+	for group in [4][]string{r.cflags, cflags, r.ldflags, ldflags} {
+		for f in group {
 			// Windows C runtime is always linked, no `libc` to link
 			if is_windows && f == '-lc' {
 				continue
@@ -205,7 +205,7 @@ pub fn build(res CResult, config BuildConfig) !string {
 		cmd << '-std=gnu11'
 	}
 	if config.prod {
-		for _, f in prod_cflags(cc_family, target_os, al) {
+		for f in prod_cflags(cc_family, target_os, al) {
 			cmd << f
 		}
 		cmd << '-DNDEBUG'
@@ -217,7 +217,7 @@ pub fn build(res CResult, config BuildConfig) !string {
 	if res.backtrace {
 		cmd << if cc_family == .tcc { '-bt' } else { '-rdynamic' }
 	}
-	for _, f in res.cc_flags(config.cflags, config.ldflags, target_os, al) {
+	for f in res.cc_flags(config.cflags, config.ldflags, target_os, al) {
 		cmd << f
 	}
 	cmd_b := strings.new_builder(256, al)
@@ -334,7 +334,7 @@ fn build_parts(res CResult, cmd []string, c_path string, bin_path string, dir st
 	}
 	link := []string{@allocator: al}
 	link << cmd[0]
-	for _, o in objs {
+	for o in objs {
 		link << o
 	}
 	for j := 1; j < cmd.len; j++ {
@@ -387,10 +387,10 @@ fn compile_errors(pr &os.Process, al mem.Allocator) string {
 }
 
 fn rm_files(paths []string, more_paths []string, al mem.Allocator) {
-	for _, path in paths {
+	for path in paths {
 		os.rm(path, al) or {}
 	}
-	for _, path in more_paths {
+	for path in more_paths {
 		os.rm(path, al) or {}
 	}
 }

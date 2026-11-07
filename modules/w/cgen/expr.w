@@ -522,7 +522,7 @@ fn (g &Gen) module_member(mod_ident ast.Expr, ident string) ?string {
 		if mk != mod_key {
 			continue
 		}
-		for _, sid in m.code_ast.body {
+		for sid in m.code_ast.body {
 			stmt := m.code_ast.stmt(sid)
 			if stmt.kind == .decl && stmt.data.decl.ident == ident {
 				if m.code_ast.expr(stmt.data.decl.value).kind == .fn_expr {
@@ -696,7 +696,7 @@ fn (g &Gen) find_struct_or_union_type(ident string, t types.TypeId) ?FindStructO
 	}
 	for i, ai in g.all_asts {
 		g.set_ai(i)
-		for _, sid in ai.body {
+		for sid in ai.body {
 			stmt := g.a.stmt(sid)
 			if stmt.kind == .struct_decl && g.a.struct_decl_data(stmt).ident == ident {
 				if name_clashes && g.a.struct_decl_data(stmt).scope_id != want_scope {
@@ -734,7 +734,7 @@ fn (g &Gen) gen_struct_init(e &ast.Expr) string {
 	ct :: g.init_c_name(e)
 	parts := strings.new_builder(64, al)
 	n := 0
-	for _, kv in e.data.struct_ini.kvs {
+	for kv in e.data.struct_ini.kvs {
 		key :: g.a.expr(kv.key)
 		fname := if key.kind == .ident { key.data.ident.value } else { '' }
 		if fname.starts_with('@') && e.data.struct_ini.value != w.c_builtin_context_ident {
@@ -780,7 +780,7 @@ fn (g &Gen) gen_if_expr(id ast.ExprId, e &ast.Expr) string {
 	tb := strings.new_builder(256, al)
 	g.gen_if(tb, e, tmp_name)
 	sb.write_string(' ')
-	for _, c in tb {
+	for c in tb {
 		sb.write_byte(if c == `\n` { ` ` } else { c })
 	}
 	sb.write_string(' ${tmp_name}; })')
@@ -798,7 +798,7 @@ fn (g &Gen) expr_has_or_unwrap(id ast.ExprId) bool {
 			if e.data.call.propagate || e.data.call.or_block != ast.c_nothing {
 				return true
 			}
-			for _, arg in e.data.call.exprs {
+			for arg in e.data.call.exprs {
 				if g.expr_has_or_unwrap(arg) {
 					return true
 				}
@@ -824,7 +824,7 @@ fn (g &Gen) expr_has_or_unwrap(id ast.ExprId) bool {
 			return g.expr_has_or_unwrap(e.data.ident.left)
 		}
 		.string_inter {
-			for _, x in g.a.sinter_data(e).exprs {
+			for x in g.a.sinter_data(e).exprs {
 				if g.expr_has_or_unwrap(x) {
 					return true
 				}
@@ -867,7 +867,7 @@ fn (g &Gen) infer_if_result(e &ast.Expr) types.TypeId {
 	if t := g.branch_result_type(e.data.if.body) {
 		return t
 	}
-	for _, elif in e.data.if.elseif {
+	for elif in e.data.if.elseif {
 		if t := g.branch_result_type(elif.body) {
 			return t
 		}
@@ -944,7 +944,7 @@ fn (g &Gen) gen_call_raw(e &ast.Expr) string {
 			}
 		}
 	} else {
-		for _, arg in e.data.call.exprs {
+		for arg in e.data.call.exprs {
 			args.write_string(', ')
 			args.write_string(g.gen_expr(arg))
 		}

@@ -318,7 +318,7 @@ fn (g &Gen) global_c_name(ident string, scope_id_in string) ?string {
 }
 
 fn (g &Gen) foreign_lib_has_include(lib string) bool {
-	for _, f in g.facts.c_flags {
+	for f in g.facts.c_flags {
 		if f.kind == .line && f.lib == lib && f.text.trim_space(g.allocator).starts_with('#include') {
 			return true
 		}
@@ -496,7 +496,7 @@ fn (g &Gen) emit_fn(fe ast.Expr) {
 	saved_scopes :: g.declared_scopes
 	g.declared_scopes = []#[string]bool{cap: 16, @allocator: al}
 	g.declared_scopes << #[string]bool{@allocator: al}
-	for _, p in f.params {
+	for p in f.params {
 		g.mark_declared(g.mangled_var(p.ident))
 	}
 	saved_owns_ctx :: g.owns_ctx
@@ -504,7 +504,7 @@ fn (g &Gen) emit_fn(fe ast.Expr) {
 	body_b := strings.new_builder(256, al)
 	body :: g.a.stmt(f.body)
 	if body.kind == .block {
-		for _, sid in body.data.block.body {
+		for sid in body.data.block.body {
 			g.gen_stmt(body_b, sid)
 		}
 	}
@@ -666,7 +666,7 @@ fn (g &Gen) gen_stmt(b strings.Builder, id ast.StmtId) {
 				g.indent++
 				g.push_scope()
 			}
-			for _, sid in stmt.data.block.body {
+			for sid in stmt.data.block.body {
 				g.gen_stmt(b, sid)
 			}
 			if stmt.data.block.is_scoped {
@@ -856,7 +856,7 @@ fn (g &Gen) gen_if(b strings.Builder, e &ast.Expr, assign_to string) {
 		} else if elif.prelude.len > 0 {
 			g.line(b, '} else {')
 			g.indent++
-			for _, sid in elif.prelude {
+			for sid in elif.prelude {
 				g.gen_stmt(b, sid)
 			}
 			cond_elif_s :: g.gen_expr(elif.cond)
@@ -1073,7 +1073,7 @@ fn (g &Gen) gen_for_loop(b strings.Builder, st ast.Stmt, c_label string) {
 }
 
 fn (g &Gen) gen_for_prelude_and_cond(b strings.Builder, s ast.ForData, cond string) {
-	for _, sid in s.prelude {
+	for sid in s.prelude {
 		g.gen_stmt(b, sid)
 	}
 	if cond != '' {
@@ -1089,7 +1089,7 @@ fn (g &Gen) gen_for_body(b strings.Builder, body_id ast.StmtId, c_label string) 
 	}
 	body :: g.a.stmt(body_id)
 	if body.kind == .block {
-		for _, sid in body.data.block.body {
+		for sid in body.data.block.body {
 			g.gen_stmt(b, sid)
 		}
 	} else {

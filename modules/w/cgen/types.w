@@ -80,7 +80,7 @@ fn (g &Gen) collect_clashing_type_names() {
 	saved_ai_7 := g.ai
 	for ai_idx_7, ai in g.all_asts {
 		g.set_ai(ai_idx_7)
-		for _, sid in ai.body {
+		for sid in ai.body {
 			stmt := g.a.stmt(sid)
 			ident := match stmt.kind {
 				.struct_decl { g.a.struct_decl_data(stmt).ident }
@@ -120,7 +120,7 @@ fn (g &Gen) collect_clashing_type_names() {
 	saved_ai_8 := g.ai
 	for ai_idx_8, ai in g.all_asts {
 		g.set_ai(ai_idx_8)
-		for _, sid in ai.body {
+		for sid in ai.body {
 			stmt := g.a.stmt(sid)
 			if stmt.kind == .struct_decl {
 				sd := g.a.struct_decl_data(stmt)
@@ -211,7 +211,7 @@ fn (g &Gen) enum_decl_in(ident string, scope_id string) ?&ast.EnumDeclData {
 	}
 	for ai_idx_9, ai in g.all_asts {
 		g.set_ai(ai_idx_9)
-		for _, sid in ai.body {
+		for sid in ai.body {
 			stmt := g.a.stmt(sid)
 			if stmt.kind == .enum_decl && g.a.enum_decl_data(stmt).ident == ident
 				&& g.a.enum_decl_data(stmt).scope_id == scope_id {
@@ -284,7 +284,7 @@ fn mangle_op_segments(s string, al mem.Allocator) string {
 		}
 		out.write_string(word)
 	}
-	for _, part in parts {
+	for part in parts {
 		al.free(part.str)
 	}
 	parts.free()
@@ -464,7 +464,7 @@ fn (g &Gen) fnptr_type(ft types.TypeId, name string) string {
 	// implicit `context` is first param
 	params := strings.new_builder(64, al)
 	params.write_string('${c_ty_context}*')
-	for _, p in rec.data.fnt.params {
+	for p in rec.data.fnt.params {
 		// NOTE: Should match `effective_param_type` value `array`/`map` params are (C) pointers
 		pt := if p.is_variadic { p.tid } else { g.promote_ref_param_type(p.tid) }
 		params.write_string(', ')
@@ -544,14 +544,14 @@ fn (g &Gen) emit_enum(s ast.Stmt) {
 		resolved := g.facts.resolve_type(type_obj, ed.scope_id, ptr: false, alias: true)
 		rrec :: g.types_reg.get(resolved)
 		if rrec.kind == .enum_type {
-			for _, f in rrec.data.en.enum_fields {
+			for f in rrec.data.en.enum_fields {
 				g.types_b.writeln('#define ${prefix}_${f.ident} ((${name})${f.value})')
 			}
 			return
 		}
 	}
 	next := i64(0)
-	for _, f in ed.enum_fields {
+	for f in ed.enum_fields {
 		val := next
 		if f.value_id != ast.c_nothing {
 			ve := g.a.expr(f.value_id)
@@ -585,7 +585,7 @@ fn (g &Gen) emit_struct_or_union_type(s ast.Stmt) {
 	}
 	g.emitted[name] = true
 	g.struct_depth++
-	for _, f in sd.struct_fields {
+	for f in sd.struct_fields {
 		g.ensure_field_type_emitted(f.tid)
 	}
 	keyword := if sd.is_union { c_kw_union } else { c_kw_struct }
@@ -593,7 +593,7 @@ fn (g &Gen) emit_struct_or_union_type(s ast.Stmt) {
 	if sd.struct_fields.len == 0 {
 		g.types_b.writeln('\tchar __empty;') // C forbids empty structs
 	}
-	for _, f in sd.struct_fields {
+	for f in sd.struct_fields {
 		decl :: g.c_decl(f.tid, c_field(f.ident, g.allocator))
 		g.types_b.writeln('\t${decl};')
 	}
@@ -636,7 +636,7 @@ fn (g &Gen) emit_layout_asserts(s ast.Stmt, keyword string, name string) {
 	}
 	al := g.allocator
 	fields := []types.TypeField{cap: sd.struct_fields.len, @allocator: g.types_reg.allocator}
-	for _, f in sd.struct_fields {
+	for f in sd.struct_fields {
 		ft := g.facts.resolve_type(f.tid, w.c_global_ident, ptr: false, alias: true, nested: true)
 		if g.types_reg.is_unknown(ft) || g.types_reg.has_deferred(ft) {
 			return
@@ -689,7 +689,7 @@ fn (g &Gen) emit_foreign_layout_asserts(s ast.Stmt) {
 		return
 	}
 	fields := []types.TypeField{cap: sd.struct_fields.len, @allocator: g.types_reg.allocator}
-	for _, f in sd.struct_fields {
+	for f in sd.struct_fields {
 		ft := g.facts.resolve_type(f.tid, w.c_global_ident, ptr: false, alias: true, nested: true)
 		if g.types_reg.is_unknown(ft) || g.types_reg.has_deferred(ft) {
 			return
@@ -732,7 +732,7 @@ fn (g &Gen) ensure_type_emitted(t_in types.TypeId) {
 					g.result_type_name(g.types_reg.unwrap_option_result(resolved_rt))
 				}
 			}
-			for _, p in rec.data.fnt.params {
+			for p in rec.data.fnt.params {
 				g.ensure_type_emitted(p.tid)
 			}
 		}
