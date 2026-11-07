@@ -438,7 +438,7 @@ fn (ts &Types) own_rec_strings(rec TypeRec) TypeRec {
 pub fn (ts &Types) free() {
 	ts.recs.free()
 	ts.ref_tids.free()
-	for _, t in ts.interned {
+	for t in ts.interned {
 		ts.base_allocator.free(t.str)
 	}
 	ts.interned.free()
@@ -826,7 +826,7 @@ pub fn (ts &Types) has_deferred(id TypeId, config HasDeferredConfig) bool {
 			if rec.data.fnt.return_type != c_tid_nothing && ts.has_deferred(rec.data.fnt.return_type, config) {
 				return true
 			}
-			for _, p in rec.data.fnt.params {
+			for p in rec.data.fnt.params {
 				if ts.has_deferred(p.tid, config) {
 					return true
 				}
@@ -865,7 +865,7 @@ pub fn (ts &Types) native_scalar_prim(id TypeId) ?Prim {
 pub fn (ts &Types) has_field(id TypeId, ident string) bool {
 	rec :: ts.get(id)
 	if rec.kind == .struct_type || rec.kind == .union_type {
-		for _, f in rec.data.st.fields {
+		for f in rec.data.st.fields {
 			if f.ident == ident {
 				return true
 			}
@@ -873,7 +873,7 @@ pub fn (ts &Types) has_field(id TypeId, ident string) bool {
 		return false
 	}
 	if rec.kind == .enum_type {
-		for _, f in rec.data.en.enum_fields {
+		for f in rec.data.en.enum_fields {
 			if f.ident == ident {
 				return true
 			}
@@ -885,7 +885,7 @@ pub fn (ts &Types) has_field(id TypeId, ident string) bool {
 // field_type returns the TypeId of struct/union field `ident`, or an err type.
 pub fn (ts &Types) field_type(id TypeId, ident string) TypeId {
 	rec :: ts.get(id)
-	for _, f in rec.data.st.fields {
+	for f in rec.data.st.fields {
 		if f.ident == ident {
 			return f.tid
 		}
@@ -896,7 +896,7 @@ pub fn (ts &Types) field_type(id TypeId, ident string) TypeId {
 // enum_field_value returns the value of enum field `ident` (see `has_field` first).
 pub fn (ts &Types) enum_field_value(id TypeId, ident string) i64 {
 	rec :: ts.get(id)
-	for _, f in rec.data.en.enum_fields {
+	for f in rec.data.en.enum_fields {
 		if f.ident == ident {
 			return f.value
 		}
