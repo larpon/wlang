@@ -24,7 +24,7 @@ fn test_build_playground() {
 	build_w :: os.join_path_single(web_dir, 'build.w', a)
 	res :: os.execute('EMCC="${emcc}" DIST="${dist}" "${w_bin}" -b c run "${build_w}"'@(a), a)
 	assert res.exit_code == 0, res.output
-	for _, name in [2]string{'assets.js', 'index.html'} {
+	for name in [2]string{'assets.js', 'index.html'} {
 		assert os.is_file(os.join_path_single(dist, name, a), a), '`${name}` is missing in ${dist}'
 	}
 	assert os.is_file(os.join_path_single(web_dir, 'build/wlang.wasm', a), a)
