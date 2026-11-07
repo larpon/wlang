@@ -187,7 +187,7 @@ pub fn (d &DataLayout) size_of(ts &types.Types, tid types.TypeId) int {
 				return cl.size
 			}
 			max := 0
-			for _, f in rec.data.st.fields {
+			for f in rec.data.st.fields {
 				s :: d.size_of(ts, f.tid)
 				if s > max {
 					max = s
@@ -270,7 +270,7 @@ pub fn (d &DataLayout) align_of(ts &types.Types, tid types.TypeId) int {
 // fields_align returns the most strict alignment of `fields`.
 fn (d &DataLayout) fields_align(ts &types.Types, fields []types.TypeField) int {
 	max := 1
-	for _, f in fields {
+	for f in fields {
 		a :: d.align_of(ts, f.tid)
 		if a > max {
 			max = a
@@ -291,7 +291,7 @@ fn (d &DataLayout) builtin_size(size int, ident string) int {
 pub fn (d &DataLayout) field_offsets(ts &types.Types, fields []types.TypeField, allocator mem.Allocator) []int {
 	offsets := []int{cap: fields.len, @allocator: allocator}
 	offset := 0
-	for _, f in fields {
+	for f in fields {
 		a := d.align_of(ts, f.tid)
 		offset = round_up(offset, a)
 		offsets << offset
@@ -304,7 +304,7 @@ pub fn (d &DataLayout) field_offsets(ts &types.Types, fields []types.TypeField, 
 pub fn (d &DataLayout) struct_size(ts &types.Types, fields []types.TypeField) int {
 	offset := 0
 	max_align := 1
-	for _, f in fields {
+	for f in fields {
 		a := d.align_of(ts, f.tid)
 		if a > max_align {
 			max_align = a
