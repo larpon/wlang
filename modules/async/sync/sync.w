@@ -3,9 +3,10 @@
 //
 // Parts ported from V's module see examples/ports/v/LICENSE
 
-// The `async.sync` module provides channels (`chan T`, `<-`, `select`), `Semaphore`, `SpinLock` and
-// atomics. A program that uses `chan`, `<-` or `select` imports it implicitly.
+// The `async.sync` module provides channels (`chan T`, `<-`, `select`), `Semaphore` and `SpinLock`, atomics are in `async.atomic`.
+// A program that uses `chan`, `<-` or `select` imports it implicitly.
 $import time
+$import async.atomic
 
 libc :: $system_library 'libc'
 $c libc {
@@ -165,7 +166,7 @@ pub fn new_spin_lock() &SpinLock {
 	}
 
 	// Ensure initialization visibility across threads
-	atomic_thread_fence(memory_order_release)
+	atomic.thread_fence(atomic.c_memory_order_release)
 	$if @d.valgrind {
 		c_ANNOTATE_RWLOCK_CREATE(&the_lock.locked)
 	}
@@ -188,13 +189,13 @@ pub fn (s &SpinLock) lock() {
 		// Attempt atomic compare-and-swap:
 		// Succeeds if current value matches expected (0),
 		// then swaps to locked (1)
-		if atomic_compare_exchange_weak_byte(&s.locked, &expected, 1) {
+		if atomic.compare_exchange_weak_byte(&s.locked, &expected, 1) {
 			$if @d.valgrind {
 				c_ANNOTATE_RWLOCK_ACQUIRED(&s.locked, 1) // 1 = write lock
 			}
 
 			// Prevent critical section reordering
-			atomic_thread_fence(memory_order_acquire)
+			atomic.thread_fence(atomic.c_memory_order_acquire)
 			return
 		}
 
@@ -207,7 +208,7 @@ pub fn (s &SpinLock) lock() {
 			time.sleep(delay * time.nanosecond)
 		} else {
 			// Reduce power/bus contention during spinning
-			cpu_relax()
+			atomic.cpu_relax()
 		}
 
 		expected = 0
@@ -221,13 +222,13 @@ pub fn (s &SpinLock) try_lock() bool {
 	// First do a relaxed load to check if lock is free in order to prevent
 	// unnecessary cache misses if someone does while(!try_lock())
 	// TODO: make a `relaxed` load
-	if atomic_load_byte(&s.locked) == 0 {
+	if atomic.load_byte(&s.locked) == 0 {
 		expected := u8(0)
-		if atomic_compare_exchange_weak_byte(&s.locked, &expected, 1) {
+		if atomic.compare_exchange_weak_byte(&s.locked, &expected, 1) {
 			$if @d.valgrind {
 				c_ANNOTATE_RWLOCK_ACQUIRED(&s.locked, 1)
 			}
-			atomic_thread_fence(memory_order_acquire)
+			atomic.thread_fence(atomic.c_memory_order_acquire)
 			return true
 		}
 	}
@@ -243,10 +244,10 @@ pub fn (s &SpinLock) unlock() {
 	}
 
 	// Ensure critical section completes before release
-	atomic_thread_fence(memory_order_release)
+	atomic.thread_fence(atomic.c_memory_order_release)
 
 	// Atomically reset to unlocked state
-	atomic_store_byte(&s.locked, 0)
+	atomic.store_byte(&s.locked, 0)
 }
 
 // destroy frees the resources associated with the spin lock instance.
@@ -299,7 +300,7 @@ pub fn new_semaphore_init(n u32) &Semaphore {
 @[inline]
 pub fn (sem &Semaphore) init(n u32) {
 	$if @os.macos {
-		atomic_store_u32(&sem.count, n)
+		atomic.store_u32(&sem.count, n)
 		should_be_zero(c_pthread_mutex_init(&sem.mtx, nil))
 		attr := CondAttr{}
 		should_be_zero(c_pthread_condattr_init(&attr.attr))
@@ -307,7 +308,7 @@ pub fn (sem &Semaphore) init(n u32) {
 		c_pthread_cond_init(&sem.cond, &attr.attr)
 		c_pthread_condattr_destroy(&attr.attr)
 	} $else $if @os.windows {
-		atomic_store_u32(&sem.count, n)
+		atomic.store_u32(&sem.count, n)
 		c_InitializeSRWLock(&sem.mtx)
 		c_InitializeConditionVariable(&sem.cond)
 	} $else {
@@ -322,28 +323,28 @@ pub fn (sem &Semaphore) init(n u32) {
 @[inline]
 pub fn (sem &Semaphore) post() {
 	$if @os.macos {
-		c := atomic_load_u32(&sem.count)
+		c := atomic.load_u32(&sem.count)
 		for c > 1 {
-			if atomic_compare_exchange_weak_u32(&sem.count, &c, c + 1) {
+			if atomic.compare_exchange_weak_u32(&sem.count, &c, c + 1) {
 				return
 			}
 		}
 
 		c_pthread_mutex_lock(&sem.mtx)
-		c = atomic_fetch_add_u32(&sem.count, 1)
+		c = atomic.fetch_add_u32(&sem.count, 1)
 		if c == 0 {
 			c_pthread_cond_signal(&sem.cond)
 		}
 		c_pthread_mutex_unlock(&sem.mtx)
 	} $else $if @os.windows {
-		c := atomic_load_u32(&sem.count)
+		c := atomic.load_u32(&sem.count)
 		for c > 1 {
-			if atomic_compare_exchange_weak_u32(&sem.count, &c, c + 1) {
+			if atomic.compare_exchange_weak_u32(&sem.count, &c, c + 1) {
 				return
 			}
 		}
 		c_AcquireSRWLockExclusive(&sem.mtx)
-		c = atomic_fetch_add_u32(&sem.count, 1)
+		c = atomic.fetch_add_u32(&sem.count, 1)
 		if c == 0 {
 			c_WakeConditionVariable(&sem.cond)
 		}
@@ -360,22 +361,22 @@ pub fn (sem &Semaphore) post() {
 // See also .post().
 pub fn (sem &Semaphore) wait() {
 	$if @os.macos {
-		c := atomic_load_u32(&sem.count)
+		c := atomic.load_u32(&sem.count)
 		for c > 0 {
-			if atomic_compare_exchange_weak_u32(&sem.count, &c, c - 1) {
+			if atomic.compare_exchange_weak_u32(&sem.count, &c, c - 1) {
 				return
 			}
 		}
 
 		c_pthread_mutex_lock(&sem.mtx)
-		c = atomic_load_u32(&sem.count)
+		c = atomic.load_u32(&sem.count)
 		outer: for {
 			if c == 0 {
 				c_pthread_cond_wait(&sem.cond, &sem.mtx)
-				c = atomic_load_u32(&sem.count)
+				c = atomic.load_u32(&sem.count)
 			}
 			for c > 0 {
-				if atomic_compare_exchange_weak_u32(&sem.count, &c, c - 1) {
+				if atomic.compare_exchange_weak_u32(&sem.count, &c, c - 1) {
 					if c > 1 {
 						c_pthread_cond_signal(&sem.cond)
 					}
@@ -385,21 +386,21 @@ pub fn (sem &Semaphore) wait() {
 		}
 		c_pthread_mutex_unlock(&sem.mtx)
 	} $else $if @os.windows {
-		c := atomic_load_u32(&sem.count)
+		c := atomic.load_u32(&sem.count)
 		for c > 0 {
-			if atomic_compare_exchange_weak_u32(&sem.count, &c, c - 1) {
+			if atomic.compare_exchange_weak_u32(&sem.count, &c, c - 1) {
 				return
 			}
 		}
 		c_AcquireSRWLockExclusive(&sem.mtx)
-		c = atomic_load_u32(&sem.count)
+		c = atomic.load_u32(&sem.count)
 		outer: for {
 			if c == 0 {
 				c_SleepConditionVariableSRW(&sem.cond, &sem.mtx, c_wait_infinite, 0)
-				c = atomic_load_u32(&sem.count)
+				c = atomic.load_u32(&sem.count)
 			}
 			for c > 0 {
-				if atomic_compare_exchange_weak_u32(&sem.count, &c, c - 1) {
+				if atomic.compare_exchange_weak_u32(&sem.count, &c, c - 1) {
 					if c > 1 {
 						c_WakeConditionVariable(&sem.cond)
 					}
@@ -432,9 +433,9 @@ pub fn (sem &Semaphore) wait() {
 // done when debugging.
 pub fn (sem &Semaphore) try_wait() bool {
 	$if @os.macos || @os.windows {
-		c := atomic_load_u32(&sem.count)
+		c := atomic.load_u32(&sem.count)
 		for c > 0 {
-			if atomic_compare_exchange_weak_u32(&sem.count, &c, c - 1) {
+			if atomic.compare_exchange_weak_u32(&sem.count, &c, c - 1) {
 				return true
 			}
 		}
@@ -463,26 +464,26 @@ pub fn (sem &Semaphore) try_wait() bool {
 // thus it can return false early, if the timeout passed before the semaphore was posted.
 pub fn (sem &Semaphore) timed_wait(timeout time.Duration) bool {
 	$if @os.macos {
-		c := atomic_load_u32(&sem.count)
+		c := atomic.load_u32(&sem.count)
 		for c > 0 {
-			if atomic_compare_exchange_weak_u32(&sem.count, &c, c - 1) {
+			if atomic.compare_exchange_weak_u32(&sem.count, &c, c - 1) {
 				return true
 			}
 		}
 		c_pthread_mutex_lock(&sem.mtx)
 		t_spec := timeout.timespec()
 		res := 0
-		c = atomic_load_u32(&sem.count)
+		c = atomic.load_u32(&sem.count)
 		outer: for {
 			if c == 0 {
 				res = c_pthread_cond_timedwait(&sem.cond, &sem.mtx, &t_spec)
 				if res == c_etimedout {
 					break outer
 				}
-				c = atomic_load_u32(&sem.count)
+				c = atomic.load_u32(&sem.count)
 			}
 			for c > 0 {
-				if atomic_compare_exchange_weak_u32(&sem.count, &c, c - 1) {
+				if atomic.compare_exchange_weak_u32(&sem.count, &c, c - 1) {
 					if c > 1 {
 						c_pthread_cond_signal(&sem.cond)
 					}
@@ -493,9 +494,9 @@ pub fn (sem &Semaphore) timed_wait(timeout time.Duration) bool {
 		c_pthread_mutex_unlock(&sem.mtx)
 		return res == 0
 	} $else $if @os.windows {
-		c := atomic_load_u32(&sem.count)
+		c := atomic.load_u32(&sem.count)
 		for c > 0 {
-			if atomic_compare_exchange_weak_u32(&sem.count, &c, c - 1) {
+			if atomic.compare_exchange_weak_u32(&sem.count, &c, c - 1) {
 				return true
 			}
 		}
@@ -505,17 +506,17 @@ pub fn (sem &Semaphore) timed_wait(timeout time.Duration) bool {
 		t_ms := u32(timeout.sys_milliseconds())
 		c_AcquireSRWLockExclusive(&sem.mtx)
 		res := i32(0)
-		c = atomic_load_u32(&sem.count)
+		c = atomic.load_u32(&sem.count)
 		outer: for {
 			if c == 0 {
 				res = c_SleepConditionVariableSRW(&sem.cond, &sem.mtx, t_ms, 0)
 				if res == 0 {
 					break outer
 				}
-				c = atomic_load_u32(&sem.count)
+				c = atomic.load_u32(&sem.count)
 			}
 			for c > 0 {
-				if atomic_compare_exchange_weak_u32(&sem.count, &c, c - 1) {
+				if atomic.compare_exchange_weak_u32(&sem.count, &c, c - 1) {
 					if c > 1 {
 						c_WakeConditionVariable(&sem.cond)
 					}
@@ -567,5 +568,4 @@ pub fn (sem &Semaphore) destroy() {
 	}
 }
 
-$load './stdatomic.w'
 $load './channels.w'

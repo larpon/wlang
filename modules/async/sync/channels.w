@@ -3,6 +3,7 @@
 //
 // Parts ported from V's module originally contributed by Uwe Krûger see examples/ports/v/LICENSE
 
+$import async.atomic
 $import mem
 $import rand
 $import time
@@ -85,11 +86,11 @@ fn new_channel_st(n u32, st u32) &Channel {
 
 pub fn (ch &Channel) close() {
 	open_val := u16(0)
-	if !atomic_compare_exchange_strong_u16(&ch.closed_, &open_val, 1) {
+	if !atomic.compare_exchange_strong_u16(&ch.closed_, &open_val, 1) {
 		return
 	}
 	nulladr := &void(nil)
-	for !atomic_compare_exchange_weak_ptr(&ch.adr_written, &nulladr, isize(-1)) {
+	for !atomic.compare_exchange_weak_ptr(&ch.adr_written, &nulladr, isize(-1)) {
 		nulladr = nil
 	}
 	ch.readsem_im.post()
@@ -106,7 +107,7 @@ pub fn (ch &Channel) close() {
 	ch.write_sub_mtx.unlock()
 	ch.writesem.post()
 	if ch.cap == 0 {
-		atomic_store_ptr(&ch.read_adr, nil)
+		atomic.store_ptr(&ch.read_adr, nil)
 	}
 	ch.writesem_im.post()
 
@@ -117,12 +118,12 @@ pub fn (ch &Channel) close() {
 
 @[inline]
 pub fn (ch &Channel) len() int {
-	return int(atomic_load_u32(&ch.read_avail))
+	return int(atomic.load_u32(&ch.read_avail))
 }
 
 @[inline]
 pub fn (ch &Channel) closed() bool {
-	return atomic_load_u16(&ch.closed_) != 0
+	return atomic.load_u16(&ch.closed_) != 0
 }
 
 @[inline]
@@ -138,7 +139,7 @@ pub fn (ch &Channel) try_push(src &void) ChanState {
 }
 
 fn (ch &Channel) try_push_priv(src &void, no_block bool) ChanState {
-	if atomic_load_u16(&ch.closed_) != 0 {
+	if atomic.load_u16(&ch.closed_) != 0 {
 		return .closed
 	}
 	spinloops_sem_ :: if no_block { u32(1) } else { spinloops }
@@ -146,13 +147,13 @@ fn (ch &Channel) try_push_priv(src &void, no_block bool) ChanState {
 	have_swapped := false
 	for {
 		got_sem := false
-		wradr := atomic_load_ptr(&ch.write_adr)
+		wradr := atomic.load_ptr(&ch.write_adr)
 		for wradr != nil {
-			if atomic_compare_exchange_strong_ptr(&ch.write_adr, &wradr, isize(0)) {
+			if atomic.compare_exchange_strong_ptr(&ch.write_adr, &wradr, isize(0)) {
 				// there is a reader waiting for us
 				mem.memcpy(wradr, src, isize(ch.objsize))
 				nulladr := &void(nil)
-				for !atomic_compare_exchange_weak_ptr(&ch.adr_written, &nulladr, isize(wradr)) {
+				for !atomic.compare_exchange_weak_ptr(&ch.adr_written, &nulladr, isize(wradr)) {
 					nulladr = nil
 				}
 				ch.readsem_im.post()
@@ -175,18 +176,18 @@ fn (ch &Channel) try_push_priv(src &void, no_block bool) ChanState {
 			}
 			ch.writesem.wait()
 		}
-		if atomic_load_u16(&ch.closed_) != 0 {
+		if atomic.load_u16(&ch.closed_) != 0 {
 			ch.writesem.post()
 			return .closed
 		}
 		if ch.cap == 0 {
 			// try to advertise current object as readable
 			read_in_progress := false
-			atomic_store_ptr(&ch.read_adr, src)
-			wradr = atomic_load_ptr(&ch.write_adr)
+			atomic.store_ptr(&ch.read_adr, src)
+			wradr = atomic.load_ptr(&ch.write_adr)
 			if wradr != nil {
 				src2 := src
-				if atomic_compare_exchange_strong_ptr(&ch.read_adr, &src2, isize(0)) {
+				if atomic.compare_exchange_strong_ptr(&ch.read_adr, &src2, isize(0)) {
 					ch.writesem.post()
 					continue
 				} else {
@@ -202,7 +203,7 @@ fn (ch &Channel) try_push_priv(src &void, no_block bool) ChanState {
 			}
 			src2 := src
 			for sp := u32(0); sp < spinloops_ || read_in_progress; sp++ {
-				if atomic_compare_exchange_strong_ptr(&ch.adr_read, &src2, isize(0)) {
+				if atomic.compare_exchange_strong_ptr(&ch.adr_read, &src2, isize(0)) {
 					have_swapped = true
 					read_in_progress = true
 					break
@@ -222,15 +223,15 @@ fn (ch &Channel) try_push_priv(src &void, no_block bool) ChanState {
 				} else {
 					ch.writesem_im.wait()
 				}
-				if atomic_load_u16(&ch.closed_) != 0 {
-					if have_swapped || atomic_compare_exchange_strong_ptr(&ch.adr_read, &src2, isize(0)) {
+				if atomic.load_u16(&ch.closed_) != 0 {
+					if have_swapped || atomic.compare_exchange_strong_ptr(&ch.adr_read, &src2, isize(0)) {
 						ch.writesem.post()
 						return .success
 					} else {
 						return .closed
 					}
 				}
-				if have_swapped || atomic_compare_exchange_strong_ptr(&ch.adr_read, &src2, isize(0)) {
+				if have_swapped || atomic.compare_exchange_strong_ptr(&ch.adr_read, &src2, isize(0)) {
 					ch.writesem.post()
 					break
 				} else {
@@ -247,21 +248,21 @@ fn (ch &Channel) try_push_priv(src &void, no_block bool) ChanState {
 		} else {
 			// buffered channel
 			space_in_queue := false
-			wr_free := atomic_load_u32(&ch.write_free)
+			wr_free := atomic.load_u32(&ch.write_free)
 			for wr_free > 0 {
-				space_in_queue = atomic_compare_exchange_weak_u32(&ch.write_free, &wr_free, wr_free - 1)
+				space_in_queue = atomic.compare_exchange_weak_u32(&ch.write_free, &wr_free, wr_free - 1)
 				if space_in_queue {
 					break
 				}
 			}
 			if space_in_queue {
-				wr_idx := atomic_load_u32(&ch.buf_elem_write_idx)
+				wr_idx := atomic.load_u32(&ch.buf_elem_write_idx)
 				for {
 					new_wr_idx := wr_idx + 1
 					for new_wr_idx >= ch.cap {
 						new_wr_idx -= ch.cap
 					}
-					if atomic_compare_exchange_strong_u32(&ch.buf_elem_write_idx, &wr_idx, new_wr_idx) {
+					if atomic.compare_exchange_strong_u32(&ch.buf_elem_write_idx, &wr_idx, new_wr_idx) {
 						break
 					}
 				}
@@ -270,12 +271,12 @@ fn (ch &Channel) try_push_priv(src &void, no_block bool) ChanState {
 				wr_ptr += (wr_idx * ch.objsize)
 				status_adr += wr_idx * u32($sizeof(u16))
 				expected_status := u16(BufferElemStat.unused)
-				for !atomic_compare_exchange_weak_u16(status_adr, &expected_status, u16(BufferElemStat.writing)) {
+				for !atomic.compare_exchange_weak_u16(status_adr, &expected_status, u16(BufferElemStat.writing)) {
 					expected_status = u16(BufferElemStat.unused)
 				}
 				mem.memcpy(wr_ptr, src, isize(ch.objsize))
-				atomic_store_u16(&u16(status_adr), u16(BufferElemStat.written))
-				atomic_fetch_add_u32(&ch.read_avail, 1)
+				atomic.store_u16(&u16(status_adr), u16(BufferElemStat.written))
+				atomic.fetch_add_u32(&ch.read_avail, 1)
 				ch.readsem.post()
 				ch.read_sub_mtx.lock()
 				if ch.read_subscriber != nil {
@@ -314,13 +315,13 @@ fn (ch &Channel) try_pop_priv(dest &void, no_block bool) ChanState {
 		got_sem := false
 		if ch.cap == 0 {
 			// unbuffered channel - first see if a `push()` has adversized
-			rdadr := atomic_load_ptr(&ch.read_adr)
+			rdadr := atomic.load_ptr(&ch.read_adr)
 			for rdadr != nil {
-				if atomic_compare_exchange_strong_ptr(&ch.read_adr, &rdadr, isize(0)) {
+				if atomic.compare_exchange_strong_ptr(&ch.read_adr, &rdadr, isize(0)) {
 					// there is a writer waiting for us
 					mem.memcpy(dest, rdadr, isize(ch.objsize))
 					nulladr := &void(nil)
-					for !atomic_compare_exchange_weak_ptr(&ch.adr_read, &nulladr, isize(rdadr)) {
+					for !atomic.compare_exchange_weak_ptr(&ch.adr_read, &nulladr, isize(rdadr)) {
 						nulladr = nil
 					}
 					ch.writesem_im.post()
@@ -328,7 +329,7 @@ fn (ch &Channel) try_pop_priv(dest &void, no_block bool) ChanState {
 				}
 			}
 			if no_block {
-				if atomic_load_u16(&ch.closed_) == 0 {
+				if atomic.load_u16(&ch.closed_) == 0 {
 					return .not_ready
 				} else {
 					return .closed
@@ -344,7 +345,7 @@ fn (ch &Channel) try_pop_priv(dest &void, no_block bool) ChanState {
 		}
 		if !got_sem {
 			if no_block {
-				if atomic_load_u16(&ch.closed_) == 0 {
+				if atomic.load_u16(&ch.closed_) == 0 {
 					return .not_ready
 				} else {
 					return .closed
@@ -355,21 +356,21 @@ fn (ch &Channel) try_pop_priv(dest &void, no_block bool) ChanState {
 		if ch.cap > 0 {
 			// try to get buffer token
 			obj_in_queue := false
-			rd_avail := atomic_load_u32(&ch.read_avail)
+			rd_avail := atomic.load_u32(&ch.read_avail)
 			for rd_avail > 0 {
-				obj_in_queue = atomic_compare_exchange_weak_u32(&ch.read_avail, &rd_avail, rd_avail - 1)
+				obj_in_queue = atomic.compare_exchange_weak_u32(&ch.read_avail, &rd_avail, rd_avail - 1)
 				if obj_in_queue {
 					break
 				}
 			}
 			if obj_in_queue {
-				rd_idx := atomic_load_u32(&ch.buf_elem_read_idx)
+				rd_idx := atomic.load_u32(&ch.buf_elem_read_idx)
 				for {
 					new_rd_idx := rd_idx + 1
 					for new_rd_idx >= ch.cap {
 						new_rd_idx -= ch.cap
 					}
-					if atomic_compare_exchange_weak_u32(&ch.buf_elem_read_idx, &rd_idx, new_rd_idx) {
+					if atomic.compare_exchange_weak_u32(&ch.buf_elem_read_idx, &rd_idx, new_rd_idx) {
 						break
 					}
 				}
@@ -378,12 +379,12 @@ fn (ch &Channel) try_pop_priv(dest &void, no_block bool) ChanState {
 				rd_ptr += rd_idx * ch.objsize
 				status_adr += rd_idx * u32($sizeof(u16))
 				expected_status := u16(BufferElemStat.written)
-				for !atomic_compare_exchange_weak_u16(status_adr, &expected_status, u16(BufferElemStat.reading)) {
+				for !atomic.compare_exchange_weak_u16(status_adr, &expected_status, u16(BufferElemStat.reading)) {
 					expected_status = u16(BufferElemStat.written)
 				}
 				mem.memcpy(dest, rd_ptr, isize(ch.objsize))
-				atomic_store_u16(&u16(status_adr), u16(BufferElemStat.unused))
-				atomic_fetch_add_u32(&ch.write_free, 1)
+				atomic.store_u16(&u16(status_adr), u16(BufferElemStat.unused))
+				atomic.fetch_add_u32(&ch.write_free, 1)
 				ch.writesem.post()
 				ch.write_sub_mtx.lock()
 				if ch.write_subscriber != nil {
@@ -394,12 +395,12 @@ fn (ch &Channel) try_pop_priv(dest &void, no_block bool) ChanState {
 			}
 		}
 		// try to advertise `dest` as writable
-		atomic_store_ptr(&ch.write_adr, dest)
+		atomic.store_ptr(&ch.write_adr, dest)
 		if ch.cap == 0 {
-			rdadr :: atomic_load_ptr(&ch.read_adr)
+			rdadr :: atomic.load_ptr(&ch.read_adr)
 			if rdadr != nil {
 				dest2 := dest
-				if atomic_compare_exchange_strong_ptr(&ch.write_adr, &dest2, isize(0)) {
+				if atomic.compare_exchange_strong_ptr(&ch.write_adr, &dest2, isize(0)) {
 					ch.readsem.post()
 					continue
 				} else {
@@ -416,7 +417,7 @@ fn (ch &Channel) try_pop_priv(dest &void, no_block bool) ChanState {
 		}
 		dest2 := dest
 		for sp := u32(0); sp < spinloops_ || write_in_progress; sp++ {
-			if atomic_compare_exchange_strong_ptr(&ch.adr_written, &dest2, isize(0)) {
+			if atomic.compare_exchange_strong_ptr(&ch.adr_written, &dest2, isize(0)) {
 				have_swapped = true
 				break
 			} else if dest2 == &void(isize(-1)) {
@@ -438,7 +439,7 @@ fn (ch &Channel) try_pop_priv(dest &void, no_block bool) ChanState {
 			} else {
 				ch.readsem_im.wait()
 			}
-			if have_swapped || atomic_compare_exchange_strong_ptr(&ch.adr_written, &dest2, isize(0)) {
+			if have_swapped || atomic.compare_exchange_strong_ptr(&ch.adr_written, &dest2, isize(0)) {
 				ch.readsem.post()
 				break
 			} else {
@@ -477,7 +478,7 @@ pub fn channel_select(channels []&Channel, dir []Direction, objrefs []&void, tim
 		subscriber := if dir[i] == .push { &ch.write_subscriber } else { &ch.read_subscriber }
 		sub_mtx.lock()
 		subscr[i].prev = subscriber
-		subscr[i].nxt = &Subscription(atomic_exchange_ptr(subscriber, &subscr[i]))
+		subscr[i].nxt = &Subscription(atomic.exchange_ptr(subscriber, &subscr[i]))
 		if subscr[i].nxt != nil {
 			subscr[i].nxt.prev = &subscr[i].nxt
 		}

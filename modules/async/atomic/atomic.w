@@ -3,8 +3,10 @@
 //
 // Parts ported from V's module see examples/ports/v/LICENSE
 
-// The C backend uses the C11 `<stdatomic.h>` macros declared in the `$c libc` block below.
-// The bytecode VM runs single threaded, so it reads and writes the memory directly.
+libc :: $system_library 'libc'
+
+// NOTE: all operations are (or should be) sequence consistent C11 atomics on the C backend using `<stdatomic.h>` macros declared below.
+// W's bytecode VM runs single threaded so it does normal memory read and write...
 
 $c libc {
 	#include <stdatomic.h>
@@ -61,12 +63,12 @@ $c libc {
 	#endif // cpu_relax
 }
 
-memory_order_relaxed :: 0
-memory_order_consume :: 1
-memory_order_acquire :: 2
-memory_order_release :: 3
-memory_order_acq_rel :: 4
-memory_order_seq_cst :: 5
+pub c_memory_order_relaxed :: 0 // C `memory_order_relaxed`
+pub c_memory_order_consume :: 1 // C `memory_order_consume`
+pub c_memory_order_acquire :: 2 // C `memory_order_acquire`
+pub c_memory_order_release :: 3 // C `memory_order_release`
+pub c_memory_order_acq_rel :: 4 // C `memory_order_acq_rel`
+pub c_memory_order_seq_cst :: 5 // C `memory_order_seq_cst`
 
 // The following functions are actually generic in C
 
@@ -78,7 +80,8 @@ fn c_atomic_exchange_ptr(x &void, y &void) &void $foreign libc 'atomic_exchange_
 fn c_atomic_fetch_add_ptr(x &void, y &void) &void $foreign libc 'atomic_fetch_add_ptr'
 fn c_atomic_fetch_sub_ptr(x &void, y &void) &void $foreign libc 'atomic_fetch_sub_ptr'
 
-fn atomic_load_ptr(x &void) &void {
+// load_ptr returns the value at `x`.
+pub fn load_ptr(x &void) &void {
 	$if @backend.c {
 		return c_atomic_load_ptr(x)
 	} $else {
@@ -86,7 +89,8 @@ fn atomic_load_ptr(x &void) &void {
 	}
 }
 
-fn atomic_store_ptr(x &void, y &void) {
+// store_ptr writes `y` to `x`.
+pub fn store_ptr(x &void, y &void) {
 	$if @backend.c {
 		c_atomic_store_ptr(x, y)
 	} $else {
@@ -95,7 +99,8 @@ fn atomic_store_ptr(x &void, y &void) {
 	}
 }
 
-fn atomic_compare_exchange_weak_ptr(x &void, expected &void, y isize) bool {
+// compare_exchange_weak_ptr writes `y` to `x` if it equals the value at `expected`, else copies it to `expected` and returns `true`.
+pub fn compare_exchange_weak_ptr(x &void, expected &void, y isize) bool {
 	$if @backend.c {
 		return c_atomic_compare_exchange_weak_ptr(x, expected, y)
 	} $else {
@@ -110,7 +115,8 @@ fn atomic_compare_exchange_weak_ptr(x &void, expected &void, y isize) bool {
 	}
 }
 
-fn atomic_compare_exchange_strong_ptr(x &void, expected &void, y isize) bool {
+// compare_exchange_strong_ptr writes `y` to `x` if it equals the value at `expected`, else copies it to `expected`.
+pub fn compare_exchange_strong_ptr(x &void, expected &void, y isize) bool {
 	$if @backend.c {
 		return c_atomic_compare_exchange_strong_ptr(x, expected, y)
 	} $else {
@@ -125,7 +131,8 @@ fn atomic_compare_exchange_strong_ptr(x &void, expected &void, y isize) bool {
 	}
 }
 
-fn atomic_exchange_ptr(x &void, y &void) &void {
+// exchange_ptr writes `y` to `x` and returns the previous value.
+pub fn exchange_ptr(x &void, y &void) &void {
 	$if @backend.c {
 		return c_atomic_exchange_ptr(x, y)
 	} $else {
@@ -136,7 +143,8 @@ fn atomic_exchange_ptr(x &void, y &void) &void {
 	}
 }
 
-fn atomic_fetch_add_ptr(x &void, y &void) &void {
+// fetch_add_ptr adds `y` to the value at `x` and returns the previous value.
+pub fn fetch_add_ptr(x &void, y &void) &void {
 	$if @backend.c {
 		return c_atomic_fetch_add_ptr(x, y)
 	} $else {
@@ -147,7 +155,8 @@ fn atomic_fetch_add_ptr(x &void, y &void) &void {
 	}
 }
 
-fn atomic_fetch_sub_ptr(x &void, y &void) &void {
+// fetch_sub_ptr subtracts `y` from the value at `x` and returns the previous value.
+pub fn fetch_sub_ptr(x &void, y &void) &void {
 	$if @backend.c {
 		return c_atomic_fetch_sub_ptr(x, y)
 	} $else {
@@ -166,7 +175,8 @@ fn c_atomic_exchange_byte(x &void, y u8) u8 $foreign libc 'atomic_exchange_byte'
 fn c_atomic_fetch_add_byte(x &void, y u8) u8 $foreign libc 'atomic_fetch_add_byte'
 fn c_atomic_fetch_sub_byte(x &void, y u8) u8 $foreign libc 'atomic_fetch_sub_byte'
 
-fn atomic_load_byte(x &void) u8 {
+// load_byte returns the value at `x`.
+pub fn load_byte(x &void) u8 {
 	$if @backend.c {
 		return c_atomic_load_byte(x)
 	} $else {
@@ -174,7 +184,8 @@ fn atomic_load_byte(x &void) u8 {
 	}
 }
 
-fn atomic_store_byte(x &void, y u8) {
+// store_byte writes `y` to `x`.
+pub fn store_byte(x &void, y u8) {
 	$if @backend.c {
 		c_atomic_store_byte(x, y)
 	} $else {
@@ -183,7 +194,8 @@ fn atomic_store_byte(x &void, y u8) {
 	}
 }
 
-fn atomic_compare_exchange_weak_byte(x &void, expected &void, y u8) bool {
+// compare_exchange_weak_byte writes `y` to `x` if it equals the value at `expected`, else copies it to `expected`.
+pub fn compare_exchange_weak_byte(x &void, expected &void, y u8) bool {
 	$if @backend.c {
 		return c_atomic_compare_exchange_weak_byte(x, expected, y)
 	} $else {
@@ -198,7 +210,8 @@ fn atomic_compare_exchange_weak_byte(x &void, expected &void, y u8) bool {
 	}
 }
 
-fn atomic_compare_exchange_strong_byte(x &void, expected &void, y u8) bool {
+// compare_exchange_strong_byte writes `y` to `x` if it equals the value at `expected`, else copies it to `expected`.
+pub fn compare_exchange_strong_byte(x &void, expected &void, y u8) bool {
 	$if @backend.c {
 		return c_atomic_compare_exchange_strong_byte(x, expected, y)
 	} $else {
@@ -213,7 +226,8 @@ fn atomic_compare_exchange_strong_byte(x &void, expected &void, y u8) bool {
 	}
 }
 
-fn atomic_exchange_byte(x &void, y u8) u8 {
+// exchange_byte writes `y` to `x` and returns the previous value.
+pub fn exchange_byte(x &void, y u8) u8 {
 	$if @backend.c {
 		return c_atomic_exchange_byte(x, y)
 	} $else {
@@ -224,7 +238,8 @@ fn atomic_exchange_byte(x &void, y u8) u8 {
 	}
 }
 
-fn atomic_fetch_add_byte(x &void, y u8) u8 {
+// fetch_add_byte adds `y` to the value at `x` and returns the previous value.
+pub fn fetch_add_byte(x &void, y u8) u8 {
 	$if @backend.c {
 		return c_atomic_fetch_add_byte(x, y)
 	} $else {
@@ -235,7 +250,8 @@ fn atomic_fetch_add_byte(x &void, y u8) u8 {
 	}
 }
 
-fn atomic_fetch_sub_byte(x &void, y u8) u8 {
+// fetch_sub_byte subtracts `y` from the value at `x` and returns the previous value.
+pub fn fetch_sub_byte(x &void, y u8) u8 {
 	$if @backend.c {
 		return c_atomic_fetch_sub_byte(x, y)
 	} $else {
@@ -254,7 +270,8 @@ fn c_atomic_exchange_u16(x &void, y u16) u16 $foreign libc 'atomic_exchange_u16'
 fn c_atomic_fetch_add_u16(x &void, y u16) u16 $foreign libc 'atomic_fetch_add_u16'
 fn c_atomic_fetch_sub_u16(x &void, y u16) u16 $foreign libc 'atomic_fetch_sub_u16'
 
-fn atomic_load_u16(x &void) u16 {
+// load_u16 returns the value at `x`.
+pub fn load_u16(x &void) u16 {
 	$if @backend.c {
 		return c_atomic_load_u16(x)
 	} $else {
@@ -262,7 +279,8 @@ fn atomic_load_u16(x &void) u16 {
 	}
 }
 
-fn atomic_store_u16(x &void, y u16) {
+// store_u16 writes `y` to `x`.
+pub fn store_u16(x &void, y u16) {
 	$if @backend.c {
 		c_atomic_store_u16(x, y)
 	} $else {
@@ -271,7 +289,8 @@ fn atomic_store_u16(x &void, y u16) {
 	}
 }
 
-fn atomic_compare_exchange_weak_u16(x &void, expected &void, y u16) bool {
+// compare_exchange_weak_u16 writes `y` to `x` if it equals the value at `expected`, else copies it to `expected`.
+pub fn compare_exchange_weak_u16(x &void, expected &void, y u16) bool {
 	$if @backend.c {
 		return c_atomic_compare_exchange_weak_u16(x, expected, y)
 	} $else {
@@ -286,7 +305,8 @@ fn atomic_compare_exchange_weak_u16(x &void, expected &void, y u16) bool {
 	}
 }
 
-fn atomic_compare_exchange_strong_u16(x &void, expected &void, y u16) bool {
+// compare_exchange_strong_u16 writes `y` to `x` if it equals the value at `expected`, else copies it to `expected`.
+pub fn compare_exchange_strong_u16(x &void, expected &void, y u16) bool {
 	$if @backend.c {
 		return c_atomic_compare_exchange_strong_u16(x, expected, y)
 	} $else {
@@ -301,7 +321,8 @@ fn atomic_compare_exchange_strong_u16(x &void, expected &void, y u16) bool {
 	}
 }
 
-fn atomic_exchange_u16(x &void, y u16) u16 {
+// exchange_u16 writes `y` to `x` and returns the previous value.
+pub fn exchange_u16(x &void, y u16) u16 {
 	$if @backend.c {
 		return c_atomic_exchange_u16(x, y)
 	} $else {
@@ -312,7 +333,8 @@ fn atomic_exchange_u16(x &void, y u16) u16 {
 	}
 }
 
-fn atomic_fetch_add_u16(x &void, y u16) u16 {
+// fetch_add_u16 adds `y` to the value at `x` and returns the previous value.
+pub fn fetch_add_u16(x &void, y u16) u16 {
 	$if @backend.c {
 		return c_atomic_fetch_add_u16(x, y)
 	} $else {
@@ -323,7 +345,8 @@ fn atomic_fetch_add_u16(x &void, y u16) u16 {
 	}
 }
 
-fn atomic_fetch_sub_u16(x &void, y u16) u16 {
+// fetch_sub_u16 subtracts `y` from the value at `x` and returns the previous value.
+pub fn fetch_sub_u16(x &void, y u16) u16 {
 	$if @backend.c {
 		return c_atomic_fetch_sub_u16(x, y)
 	} $else {
@@ -342,7 +365,8 @@ fn c_atomic_exchange_u32(x &void, y u32) u32 $foreign libc 'atomic_exchange_u32'
 fn c_atomic_fetch_add_u32(x &void, y u32) u32 $foreign libc 'atomic_fetch_add_u32'
 fn c_atomic_fetch_sub_u32(x &void, y u32) u32 $foreign libc 'atomic_fetch_sub_u32'
 
-fn atomic_load_u32(x &void) u32 {
+// load_u32 returns the value at `x`.
+pub fn load_u32(x &void) u32 {
 	$if @backend.c {
 		return c_atomic_load_u32(x)
 	} $else {
@@ -350,7 +374,8 @@ fn atomic_load_u32(x &void) u32 {
 	}
 }
 
-fn atomic_store_u32(x &void, y u32) {
+// store_u32 writes `y` to `x`.
+pub fn store_u32(x &void, y u32) {
 	$if @backend.c {
 		c_atomic_store_u32(x, y)
 	} $else {
@@ -359,7 +384,8 @@ fn atomic_store_u32(x &void, y u32) {
 	}
 }
 
-fn atomic_compare_exchange_weak_u32(x &void, expected &void, y u32) bool {
+// compare_exchange_weak_u32 writes `y` to `x` if it equals the value at `expected`, else copies it to `expected`.
+pub fn compare_exchange_weak_u32(x &void, expected &void, y u32) bool {
 	$if @backend.c {
 		return c_atomic_compare_exchange_weak_u32(x, expected, y)
 	} $else {
@@ -374,7 +400,8 @@ fn atomic_compare_exchange_weak_u32(x &void, expected &void, y u32) bool {
 	}
 }
 
-fn atomic_compare_exchange_strong_u32(x &void, expected &void, y u32) bool {
+// compare_exchange_strong_u32 writes `y` to `x` if it equals the value at `expected`, else copies it to `expected`.
+pub fn compare_exchange_strong_u32(x &void, expected &void, y u32) bool {
 	$if @backend.c {
 		return c_atomic_compare_exchange_strong_u32(x, expected, y)
 	} $else {
@@ -389,7 +416,8 @@ fn atomic_compare_exchange_strong_u32(x &void, expected &void, y u32) bool {
 	}
 }
 
-fn atomic_exchange_u32(x &void, y u32) u32 {
+// exchange_u32 writes `y` to `x` and returns the previous value.
+pub fn exchange_u32(x &void, y u32) u32 {
 	$if @backend.c {
 		return c_atomic_exchange_u32(x, y)
 	} $else {
@@ -400,7 +428,8 @@ fn atomic_exchange_u32(x &void, y u32) u32 {
 	}
 }
 
-fn atomic_fetch_add_u32(x &void, y u32) u32 {
+// fetch_add_u32 adds `y` to the value at `x` and returns the previous value.
+pub fn fetch_add_u32(x &void, y u32) u32 {
 	$if @backend.c {
 		return c_atomic_fetch_add_u32(x, y)
 	} $else {
@@ -411,7 +440,8 @@ fn atomic_fetch_add_u32(x &void, y u32) u32 {
 	}
 }
 
-fn atomic_fetch_sub_u32(x &void, y u32) u32 {
+// fetch_sub_u32 subtracts `y` from the value at `x` and returns the previous value.
+pub fn fetch_sub_u32(x &void, y u32) u32 {
 	$if @backend.c {
 		return c_atomic_fetch_sub_u32(x, y)
 	} $else {
@@ -430,7 +460,8 @@ fn c_atomic_exchange_u64(x &void, y u64) u64 $foreign libc 'atomic_exchange_u64'
 fn c_atomic_fetch_add_u64(x &void, y u64) u64 $foreign libc 'atomic_fetch_add_u64'
 fn c_atomic_fetch_sub_u64(x &void, y u64) u64 $foreign libc 'atomic_fetch_sub_u64'
 
-fn atomic_load_u64(x &void) u64 {
+// load_u64 returns the value at `x`.
+pub fn load_u64(x &void) u64 {
 	$if @backend.c {
 		return c_atomic_load_u64(x)
 	} $else {
@@ -438,7 +469,8 @@ fn atomic_load_u64(x &void) u64 {
 	}
 }
 
-fn atomic_store_u64(x &void, y u64) {
+// store_u64 writes `y` to `x`.
+pub fn store_u64(x &void, y u64) {
 	$if @backend.c {
 		c_atomic_store_u64(x, y)
 	} $else {
@@ -447,7 +479,8 @@ fn atomic_store_u64(x &void, y u64) {
 	}
 }
 
-fn atomic_compare_exchange_weak_u64(x &void, expected &void, y u64) bool {
+// compare_exchange_weak_u64 writes `y` to `x` if it equals the value at `expected`, else copies it to `expected`.
+pub fn compare_exchange_weak_u64(x &void, expected &void, y u64) bool {
 	$if @backend.c {
 		return c_atomic_compare_exchange_weak_u64(x, expected, y)
 	} $else {
@@ -462,7 +495,8 @@ fn atomic_compare_exchange_weak_u64(x &void, expected &void, y u64) bool {
 	}
 }
 
-fn atomic_compare_exchange_strong_u64(x &void, expected &void, y u64) bool {
+// compare_exchange_strong_u64 writes `y` to `x` if it equals the value at `expected`, else copies it to `expected`.
+pub fn compare_exchange_strong_u64(x &void, expected &void, y u64) bool {
 	$if @backend.c {
 		return c_atomic_compare_exchange_strong_u64(x, expected, y)
 	} $else {
@@ -477,7 +511,8 @@ fn atomic_compare_exchange_strong_u64(x &void, expected &void, y u64) bool {
 	}
 }
 
-fn atomic_exchange_u64(x &void, y u64) u64 {
+// exchange_u64 writes `y` to `x` and returns the previous value.
+pub fn exchange_u64(x &void, y u64) u64 {
 	$if @backend.c {
 		return c_atomic_exchange_u64(x, y)
 	} $else {
@@ -488,7 +523,8 @@ fn atomic_exchange_u64(x &void, y u64) u64 {
 	}
 }
 
-fn atomic_fetch_add_u64(x &void, y u64) u64 {
+// fetch_add_u64 adds `y` to the value at `x` and returns the previous value.
+pub fn fetch_add_u64(x &void, y u64) u64 {
 	$if @backend.c {
 		return c_atomic_fetch_add_u64(x, y)
 	} $else {
@@ -499,7 +535,8 @@ fn atomic_fetch_add_u64(x &void, y u64) u64 {
 	}
 }
 
-fn atomic_fetch_sub_u64(x &void, y u64) u64 {
+// fetch_sub_u64 subtracts `y` from the value at `x` and returns the previous value.
+pub fn fetch_sub_u64(x &void, y u64) u64 {
 	$if @backend.c {
 		return c_atomic_fetch_sub_u64(x, y)
 	} $else {
@@ -514,14 +551,37 @@ fn c_atomic_thread_fence(order int) $foreign libc 'atomic_thread_fence'
 
 fn c_cpu_relax() $foreign libc 'cpu_relax'
 
-fn atomic_thread_fence(order int) {
+// thread_fence fences memory accesses of the thread with memory order `order`.
+pub fn thread_fence(order int) {
 	$if @backend.c {
 		c_atomic_thread_fence(order)
 	}
 }
 
-fn cpu_relax() {
+// cpu_relax relaxes the CPU while the thread waits in a spin loop.
+pub fn cpu_relax() {
 	$if @backend.c {
 		c_cpu_relax()
 	}
+}
+
+// load_i64 returns the value at `x`.
+pub fn load_i64(x &i64) i64 {
+	return i64(load_u64(x))
+}
+
+// store_i64 writes `value` to `x`.
+pub fn store_i64(x &i64, value i64) {
+	store_u64(x, u64(value))
+}
+
+// fetch_add_i64 adds `delta` to the value at `x` and returns the previous value.
+pub fn fetch_add_i64(x &i64, delta i64) i64 {
+	return i64(fetch_add_u64(x, u64(delta)))
+}
+
+// compare_exchange_i64 writes `desired` to `x` if it equals `expected`.
+pub fn compare_exchange_i64(x &i64, expected i64, desired i64) bool {
+	want := u64(expected)
+	return compare_exchange_strong_u64(x, &want, u64(desired))
 }
