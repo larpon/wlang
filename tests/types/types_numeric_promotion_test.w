@@ -33,12 +33,12 @@ fn test_numeric_promotion_matches_v() {
 	defer {
 		ts.free()
 	}
-	for _, target in c_kinds {
+	for target in c_kinds {
 		accepted :: c_promotion_matrix[target] or {
 			assert false, 'no matrix row for `${target}`'
 			continue
 		}
-		for _, source in c_kinds {
+		for source in c_kinds {
 			expected := source in accepted
 			actual :: ts.can_be_promoted_to(scalar(ts, source), scalar(ts, target))
 			assert actual == expected, '`${source}` -> `${target}`: expected ${expected}, got ${actual}'
@@ -51,7 +51,7 @@ fn test_untyped_int_fills_any_numeric_slot() {
 	defer {
 		ts.free()
 	}
-	for _, target in c_kinds {
+	for target in c_kinds {
 		assert ts.can_be_promoted_to(scalar(ts, .untyped_int), scalar(ts, target)), 'untyped int -> `${target}`'
 	}
 }
@@ -61,7 +61,7 @@ fn test_untyped_float_only_fills_float_slots() {
 	defer {
 		ts.free()
 	}
-	for _, target in c_kinds {
+	for target in c_kinds {
 		expected := target in [.f32, .f64]
 		actual :: ts.can_be_promoted_to(scalar(ts, .untyped_float), scalar(ts, target))
 		assert actual == expected, 'untyped float -> `${target}`: expected ${expected}, got ${actual}'
@@ -73,11 +73,11 @@ fn test_bool_does_not_promote_either_way() {
 	defer {
 		ts.free()
 	}
-	for _, kind in c_kinds {
+	for kind in c_kinds {
 		assert !ts.can_be_promoted_to(scalar(ts, .bool), scalar(ts, kind)), '`bool` -> `${kind}`'
 		assert !ts.can_be_promoted_to(scalar(ts, kind), scalar(ts, .bool)), '`${kind}` -> `bool`'
 	}
-	for _, kind in [types.Prim.untyped_int, .untyped_float, .untyped_rune, .untyped_bool, .bool] {
+	for kind in [types.Prim.untyped_int, .untyped_float, .untyped_rune, .untyped_bool, .bool] {
 		assert !ts.can_be_promoted_to(scalar(ts, kind), scalar(ts, .bool)), '`${kind}` -> `bool`'
 		assert !ts.can_be_promoted_to(scalar(ts, .bool), scalar(ts, kind)), '`bool` -> `${kind}`'
 	}
@@ -89,7 +89,7 @@ fn test_untyped_rune_promotes_to_nothing() {
 	defer {
 		ts.free()
 	}
-	for _, kind in c_kinds {
+	for kind in c_kinds {
 		assert !ts.can_be_promoted_to(scalar(ts, .untyped_rune), scalar(ts, kind)), 'untyped rune -> `${kind}`'
 	}
 }

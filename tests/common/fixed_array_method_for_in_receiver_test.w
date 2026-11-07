@@ -3,7 +3,7 @@ struct Attribute {
 }
 
 fn (a [4]Attribute) has(ident string) bool {
-	for _, attribute in a {
+	for attribute in a {
 		if attribute.ident == ident {
 			return true
 		}

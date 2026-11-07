@@ -13,7 +13,7 @@ fn test_cmd_errors_backtrace_output() {
 
 	pass_at := f32(95.0)
 	errs := []string{@allocator: a}
-	for _, w_file in w_files {
+	for w_file in w_files {
 		expected_file := '${w_file.trim_right('.w', a)}.txt'@(a)
 		if !os.is_file(expected_file, a) {
 			panic('${os.file_name(w_file, a)}: missing .txt file')
@@ -38,7 +38,7 @@ fn test_cmd_errors_backtrace_output() {
 	}
 
 	if errs.len > 0 {
-		for _, e in errs {
+		for e in errs {
 			eprintln('[ERROR] ${e}'@(a))
 		}
 		assert false, '${errs.len} test(s) failed'

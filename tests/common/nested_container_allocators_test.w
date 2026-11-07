@@ -69,7 +69,7 @@ fn test_nested_container_allocators() {
 	aa[0] << 1
 	aa[1] << 2
 	assert aa[0][0] == 1 && aa[1][0] == 2
-	for _, arr in aa {
+	for arr in aa {
 		arr.free()
 	}
 	aa.free()

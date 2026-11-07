@@ -3,7 +3,7 @@ struct In.<$T> {
 }
 
 fn emit(s In.<$T>, ar []$T) {
-	for _, i in ar {
+	for i in ar {
 		s.source <- i
 	}
 }

@@ -41,7 +41,7 @@ fn run_lexer(file string, a mem.Allocator) ![]w.WError {
 		return error('expected errors, but lexing succeeded for "${file}"'@error)
 	}
 	w_errors := []w.WError{@allocator: a}
-	for _, werr in l.errors {
+	for werr in l.errors {
 		w_errors << w.WError{
 			...werr
 			text: errors.pretty(f, werr, a)
@@ -71,7 +71,7 @@ fn run_parser(file string, a mem.Allocator) ![]w.WError {
 	tokens := l.lex_all()
 	if l.errors.len > 0 {
 		w_errors := ''
-		for _, werr in l.errors {
+		for werr in l.errors {
 			w_errors = '${w_errors}${errors.pretty(f, werr, a)}\n'@(a)
 		}
 		return error(w_errors.trim('\n', a))
@@ -94,10 +94,10 @@ fn run_parser(file string, a mem.Allocator) ![]w.WError {
 	}
 
 	parse_errors := []w.WError{@allocator: a}
-	for _, werr in p.errors {
+	for werr in p.errors {
 		parse_errors << werr
 	}
-	for _, werr in code_ast.errors {
+	for werr in code_ast.errors {
 		parse_errors << werr
 	}
 	if parse_errors.len == 0 {
@@ -105,7 +105,7 @@ fn run_parser(file string, a mem.Allocator) ![]w.WError {
 	}
 
 	w_errors := []w.WError{@allocator: a}
-	for _, werr in parse_errors {
+	for werr in parse_errors {
 		w_errors << w.WError{
 			...werr
 			text: errors.pretty(f, werr, a)
@@ -143,7 +143,7 @@ fn run_cat(file string, a mem.Allocator) ![]w.WError {
 	tokens := l.lex_all()
 	if l.errors.len > 0 {
 		w_errors := ''
-		for _, werr in l.errors {
+		for werr in l.errors {
 			w_errors = '${w_errors}${errors.pretty(f, werr, a)}\n'@(a)
 		}
 		return error(w_errors.trim('\n', a))
@@ -169,7 +169,7 @@ fn run_cat(file string, a mem.Allocator) ![]w.WError {
 	}
 	if p.errors.len > 0 {
 		w_errors := ''
-		for _, werr in p.errors {
+		for werr in p.errors {
 			w_errors = '${w_errors}${errors.pretty(f, werr, a)}\n'@(a)
 		}
 		return error(w_errors.trim('\n', a))
@@ -186,7 +186,7 @@ fn run_cat(file string, a mem.Allocator) ![]w.WError {
 		return error('expected errors, but lexing, parsing and cat succeeded for "${file}"'@error)
 	}
 	w_errors := []w.WError{@allocator: a}
-	for _, werr in code_ast.errors {
+	for werr in code_ast.errors {
 		w_errors << w.WError{
 			...werr
 			text: errors.pretty(f, werr, a)
@@ -206,7 +206,7 @@ fn run_panic(w_bin string, file string, a mem.Allocator) ![]PanicRun {
 	backends := []string{@allocator: a}
 	backends << 'vm'
 	backends << 'c'
-	for _, backend in backends {
+	for backend in backends {
 		res := os.execute('"${w_bin}" -b ${backend} run "${file}"'@(a), a)
 		if res.exit_code == 0 {
 			return error('expected `panic` for "${file}" on the ${backend} backend, but program exited with code 0'@error)
@@ -222,7 +222,7 @@ fn run_panic(w_bin string, file string, a mem.Allocator) ![]PanicRun {
 // error_texts returns the `text` of each of `errs`.
 fn error_texts(errs []w.WError, a mem.Allocator) []string {
 	texts := []string{@allocator: a}
-	for _, werr in errs {
+	for werr in errs {
 		texts << werr.text
 	}
 	return texts
@@ -235,7 +235,7 @@ fn run_files(files []string, w_bin_for_testing_w_panics string) int {
 	pass_at := 95 // TODO: make these 100% when done with w.WError/w.Pos file index system
 	last_match_percent := f32(0.0)
 	passes := 0
-	for _, file in files {
+	for file in files {
 		arena := mem.make_arena(grow: true)
 		defer {
 			arena.free()
@@ -254,7 +254,7 @@ fn run_files(files []string, w_bin_for_testing_w_panics string) int {
 				panic('[ERROR] expected panic: ${err.msg()}')
 			}
 			backends := []string{@allocator: a}
-			for _, run in panic_runs {
+			for run in panic_runs {
 				match_percent := strings.levenshtein_distance_percentage(run.output, expected_error)
 				last_match_percent = match_percent
 				if match_percent < pass_at {
@@ -267,7 +267,7 @@ fn run_files(files []string, w_bin_for_testing_w_panics string) int {
 		} else if relative_path.starts_with('cat') {
 			cat_errors := run_cat(file, a) or { panic('[ERROR] expected error: ${err.msg()}') }
 			error_was_present := false
-			for _, cat_error in cat_errors {
+			for cat_error in cat_errors {
 				error_text := cat_error.text
 				match_percent := strings.levenshtein_distance_percentage(error_text, expected_error)
 				last_match_percent = match_percent
@@ -285,7 +285,7 @@ fn run_files(files []string, w_bin_for_testing_w_panics string) int {
 		} else if relative_path.starts_with('parser') {
 			parse_errors := run_parser(file, a) or { panic('[ERROR] expected error: ${err.msg()}') }
 			error_was_present := false
-			for _, parse_error in parse_errors {
+			for parse_error in parse_errors {
 				error_text := parse_error.text
 				match_percent := strings.levenshtein_distance_percentage(error_text, expected_error)
 				last_match_percent = match_percent
@@ -303,7 +303,7 @@ fn run_files(files []string, w_bin_for_testing_w_panics string) int {
 		} else if relative_path.starts_with('lexer') {
 			lexer_errors := run_lexer(file, a) or { panic('[ERROR] expected error: ${err.msg()}') }
 			error_was_present := false
-			for _, lexer_error in lexer_errors {
+			for lexer_error in lexer_errors {
 				error_text := lexer_error.text
 				match_percent := strings.levenshtein_distance_percentage(error_text, expected_error)
 				last_match_percent = match_percent
@@ -331,7 +331,7 @@ fn test_errors() ! {
 
 	w_bin := build.w(name: 'w_for_errors_panic_tests', allocator: context.temp_allocator)!
 	expected := 0
-	for _, file in files {
+	for file in files {
 		if os.file_name(file, context.temp_allocator).starts_with('error_') {
 			expected++
 		}
@@ -344,7 +344,7 @@ fn test_errors() ! {
 		threads << spawn run_files(files.slice_view(i, end), w_bin)
 	}
 	passes := 0
-	for _, p in threads.wait() {
+	for p in threads.wait() {
 		passes += p
 	}
 	assert passes == expected

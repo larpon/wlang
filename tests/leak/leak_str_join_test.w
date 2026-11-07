@@ -53,7 +53,7 @@ fn vm_errors(name string, vm os.Result, traced os.Result, a mem.Allocator) []str
 	}
 	allocs := 0
 	frees := 0
-	for _, line in traced.output.split_into_lines(a) {
+	for line in traced.output.split_into_lines(a) {
 		if !line.starts_with('${c_default_allocator_label} '@(a)) {
 			continue
 		}
@@ -85,7 +85,7 @@ fn test_str_join_no_leak() {
 	w_bin :: exe.w(allocator: a) or { panic(err.msg()) }
 
 	cmds := []string{@allocator: a}
-	for _, name in c_examples {
+	for name in c_examples {
 		w_file :: os.join_path(@code.dir, '${name}.w'@(a), a)
 		cmds << '"${w_bin}" -cc \'gcc -fsanitize=address,leak -g\' -b c run "${w_file}"'@(a)
 		cmds << '"${w_bin}" run "${w_file}"'@(a)
@@ -95,16 +95,16 @@ fn test_str_join_no_leak() {
 
 	errs := []string{@allocator: a}
 	for i, name in c_examples {
-		for _, e in asan_errors(name, results[i * 3], a) {
+		for e in asan_errors(name, results[i * 3], a) {
 			errs << e
 		}
-		for _, e in vm_errors(name, results[i * 3 + 1], results[i * 3 + 2], a) {
+		for e in vm_errors(name, results[i * 3 + 1], results[i * 3 + 2], a) {
 			errs << e
 		}
 	}
 
 	if errs.len > 0 {
-		for _, e in errs {
+		for e in errs {
 			eprintln('[ERROR] ${e}'@(a))
 		}
 		assert false, '${errs.len} leak test(s) failed'

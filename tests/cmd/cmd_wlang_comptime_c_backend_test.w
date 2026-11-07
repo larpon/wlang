@@ -70,7 +70,7 @@ fn test_comptime_c_backend_no_vm_fallback() {
 	w_bin := build.w(name: 'w_for_comptime_c_backend_test', allocator: a) or { panic(err.msg()) }
 	tests_path := os.real_path(os.join_path(os.dir(@w.modules, a), 'tests', a), a)
 	errs := []string{@allocator: a}
-	for _, file in c_no_fallback_files {
+	for file in c_no_fallback_files {
 		path := os.join_path(tests_path, file, a)
 		assert os.is_file(path, a), '${file} is missing'
 		res := os.execute('"${w_bin}" -b c run "${path}" 2>&1'@(a), a)

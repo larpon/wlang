@@ -1,6 +1,6 @@
 fn sum(xs []int) int {
 	total := 0
-	for _, x in xs {
+	for x in xs {
 		total += x
 	}
 	return total

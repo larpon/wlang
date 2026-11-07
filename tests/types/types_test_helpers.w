@@ -55,7 +55,7 @@ fn type_desc_at(ts &types.Types, id types.TypeId, is_nested bool) string {
 	if rec.kind == .struct_type || rec.kind == .union_type {
 		keyword :: if rec.kind == .struct_type { 'struct' } else { 'union' }
 		fields := ''
-		for _, f in rec.data.st.fields {
+		for f in rec.data.st.fields {
 			fields = '${fields} ${f.ident} ${type_desc_at(ts, f.tid, true)}'@temp
 		}
 		return '${refs}${keyword} ${rec.data.st.scope_id}.${rec.data.st.ident} {${fields} }'@temp
@@ -89,7 +89,7 @@ fn expect_types(source string, checks []TypeCheck) {
 		compiled.free()
 	}
 	f := compiled.facts
-	for _, check in checks {
+	for check in checks {
 		ref := f.find_object(check.ident, check.scope_id)
 		assert ref.found(), '`${check.ident}` not found from `${check.scope_id}` in `${source}`'
 		assert f.scopes[ref.si].name == check.expected_decl_scope_id, '`${check.ident}` in `${source}`'

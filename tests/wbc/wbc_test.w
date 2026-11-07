@@ -86,7 +86,7 @@ fn skip_entry(rel string) string {
 	if rel in c_skip {
 		return rel
 	}
-	for _, prefix in c_skip_prefixes {
+	for prefix in c_skip_prefixes {
 		if rel.starts_with(prefix) {
 			return prefix
 		}
@@ -96,22 +96,22 @@ fn skip_entry(rel string) string {
 
 fn dead_entries(seen_entries #[string]bool, a mem.Allocator) []string {
 	dead := []string{@allocator: a}
-	for _, entry in c_skip {
+	for entry in c_skip {
 		if entry !in seen_entries {
 			dead << '${entry} is in `c_skip` but not encountered, it should be removed from `c_skip`'@(a)
 		}
 	}
-	for _, entry in c_skip_prefixes {
+	for entry in c_skip_prefixes {
 		if entry !in seen_entries {
 			dead << '${entry} is in `c_skip_prefixes` but no file starts with it, it should be removed from `c_skip_prefixes`'@(a)
 		}
 	}
-	for _, entry in c_exit_code_only {
+	for entry in c_exit_code_only {
 		if entry !in seen_entries {
 			dead << '${entry} is in `c_exit_code_only` but not encountered (or skipped), it should be removed from `c_exit_code_only`'@(a)
 		}
 	}
-	for _, entry in c_compile_only {
+	for entry in c_compile_only {
 		if entry !in seen_entries {
 			dead << '${entry} is in `c_compile_only` but not encountered (or skipped), it should be removed from `c_compile_only`'@(a)
 		}
@@ -145,7 +145,7 @@ fn file_runs(bin string, root string, rel string, a mem.Allocator) FileRuns {
 // check returns the differences between the direct and `.wbc` results of `runs`.
 fn check(runs []FileRuns, a mem.Allocator) []string {
 	cmds := []string{@allocator: a}
-	for _, t in runs {
+	for t in runs {
 		cmds << t.direct
 		cmds << t.wbc
 	}
@@ -171,8 +171,8 @@ fn test_wbc_all_w_files() {
 
 	runs := []FileRuns{@allocator: a}
 	seen_entries := #[string]bool{@allocator: a}
-	for _, dir in c_dirs {
-		for _, file in os.walk_ext(os.join_path(root, dir, a), '.w', allocator: a) {
+	for dir in c_dirs {
+		for file in os.walk_ext(os.join_path(root, dir, a), '.w', allocator: a) {
 			rel := file.substr(int(root.len) + 1, int(file.len), a)
 			entry := skip_entry(rel)
 			if entry != '' {
@@ -193,7 +193,7 @@ fn test_wbc_all_w_files() {
 	assert dead.len == 0, dead.join('\n', a)
 
 	errs :: check(runs, a)
-	for _, e in errs {
+	for e in errs {
 		eprintln('[ERROR] ${e}'@(a))
 	}
 	assert errs.len == 0, '${errs.len} of ${runs.len} file(s) differ between direct and `.wbc` runs'

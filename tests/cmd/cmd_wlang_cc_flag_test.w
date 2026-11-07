@@ -4,7 +4,7 @@ $import os
 $import w.build
 
 fn available_cc() string {
-	for _, cc in ['tcc', 'cc', 'gcc', 'clang'] {
+	for cc in ['tcc', 'cc', 'gcc', 'clang'] {
 		os.find_abs_path_of_executable(cc, context.temp_allocator) or { continue }
 		return cc
 	}

@@ -40,7 +40,7 @@ fn test_for_in_string_byte_is_u8() {
 fn test_for_in_string_field_and_ref() {
 	nm := Person{name: 'hi'}
 	n := 0
-	for _, c in nm.name {
+	for c in nm.name {
 		n += int(c)
 	}
 	assert n == 209

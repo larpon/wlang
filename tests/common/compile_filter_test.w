@@ -64,7 +64,7 @@ fn test_compile_filter_detects_a_skipped_fn_the_program_loads() {
 	}
 	for mod_alias, mod in compiled.facts.modules {
 		kept := []bool{@allocator: a}
-		for _, sid in mod.code_ast.body {
+		for sid in mod.code_ast.body {
 			for kept.len <= int(sid) {
 				kept << false
 			}

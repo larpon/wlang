@@ -17,7 +17,7 @@ fn test_no_stray_w_files_in_cmd_root() {
 	cmd_dir := c_tests_cmd_path
 	entries := os.ls(cmd_dir, a) or { panic(err.msg()) }
 	stray := []string{@allocator: a}
-	for _, entry in entries {
+	for entry in entries {
 		// `_test.w` files are assumed test runners not stray programs
 		if entry.ends_with('.w') && !entry.ends_with('_test.w') && os.is_file(os.join_path(cmd_dir, entry, a), a) {
 			stray << entry
@@ -52,7 +52,7 @@ fn test_cmd_output() {
 	// `defines/` tests need specific `-d` flags to run, see `cmd_wlang_defines_test.w`.
 	defines_path := os.join_path(c_tests_path, 'defines', a)
 	w_files := []string{@allocator: a}
-	for _, f in os.walk_ext(c_tests_path, '.w', allocator: a) {
+	for f in os.walk_ext(c_tests_path, '.w', allocator: a) {
 		if !f.starts_with(errors_path) && !f.starts_with(errors_backtrace_path) && !f.starts_with(defines_path) {
 			w_files << f
 		}
@@ -62,12 +62,12 @@ fn test_cmd_output() {
 	runs := []OutputRun{@allocator: a}
 	cmds := []string{@allocator: a}
 	seen_vm_only_files := #[string]bool{@allocator: a}
-	for _, w_file in w_files {
+	for w_file in w_files {
 		name := os.file_name(w_file, a)
 		if name in c_vm_only_files {
 			seen_vm_only_files[name] = true
 		}
-		for _, backend in w.c_supported_backends {
+		for backend in w.c_supported_backends {
 			if backend == 'c' && name in c_vm_only_files {
 				continue
 			}
@@ -88,7 +88,7 @@ fn test_cmd_output() {
 			cmds << cmd
 		}
 	}
-	for _, name in c_vm_only_files {
+	for name in c_vm_only_files {
 		assert name in seen_vm_only_files, '${name} is in `c_vm_only_files` but not encountered in ${c_tests_path} it should be removed from `c_vm_only_files`'
 	}
 	results := jobs.execute(cmds, allocator: a)
@@ -107,7 +107,7 @@ fn test_cmd_output() {
 	}
 
 	if errs.len > 0 {
-		for _, e in errs {
+		for e in errs {
 			eprintln('[ERROR] ${e}'@(a))
 		}
 		assert false, '${errs.len} test(s) failed'

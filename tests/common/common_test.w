@@ -49,11 +49,11 @@ fn test_common() {
 		wlang:   exe.w(allocator: a) or { panic(err.msg()) }
 		w_flags: os.getenv('W_TEST_WFLAGS', a) or { ''.clone(a) }
 	}
-	for _, file in os.walk_ext(@code.dir, '.w', allocator: a) {
+	for file in os.walk_ext(@code.dir, '.w', allocator: a) {
 		if file.ends_with(runner.c_test_file_suffix) {
 			continue
 		}
-		for _, backend in w.c_supported_backends {
+		for backend in w.c_supported_backends {
 			s.jobs << Job{
 				tf:      runner.TestFile{
 					// TODO: `wlang fmt` is odd with `tf:       ...` above??
@@ -80,7 +80,7 @@ fn test_common() {
 	}
 
 	failed := 0
-	for _, r in s.results {
+	for r in s.results {
 		if r.ok {
 			println('[OK] ${r.cmd}:\n${r.output}'@(a))
 		} else {

@@ -11,7 +11,7 @@ fn spawn_doubles(count int) int {
 	ts.wait()
 	ts.free()
 	sum := 0
-	for _, r in results {
+	for r in results {
 		sum += r
 	}
 	results.free()

@@ -52,7 +52,7 @@ fn fn_fqn(r &code.CompileRetRes, st ast.Stmt, fe ast.Expr, kind DeclKind) ?strin
 // body_has_decl returns `true` if the program body declares the fn or method `fqn`.
 fn body_has_decl(r &code.CompileRetRes, fqn string, kind DeclKind) bool {
 	in_body := false
-	for _, sid in r.code_ast.body {
+	for sid in r.code_ast.body {
 		st := r.code_ast.stmt(sid)
 		if st.kind != .decl || st.data.decl.value == ast.c_nothing {
 			continue
@@ -79,7 +79,7 @@ fn body_has_decl(r &code.CompileRetRes, fqn string, kind DeclKind) bool {
 // module_has_struct returns `true` if an imported module declares the struct `ident`.
 fn module_has_struct(r &code.CompileRetRes, ident string) bool {
 	for _, mod in r.facts.modules {
-		for _, sid in mod.code_ast.body {
+		for sid in mod.code_ast.body {
 			st := mod.code_ast.stmt(sid)
 			if st.kind == .struct_decl && mod.code_ast.struct_decl_data(st).ident == ident {
 				return true
@@ -93,12 +93,12 @@ fn module_has_struct(r &code.CompileRetRes, ident string) bool {
 fn count_nodes(r &code.CompileRetRes) ExpectedCount {
 	fn_expr := u32(0)
 	decl_stmt := u32(0)
-	for _, expr in r.code_ast.exprs {
+	for expr in r.code_ast.exprs {
 		if expr.kind == .fn_expr {
 			fn_expr++
 		}
 	}
-	for _, st in r.code_ast.stmts {
+	for st in r.code_ast.stmts {
 		if st.kind == .decl {
 			decl_stmt++
 		}
@@ -117,12 +117,12 @@ fn run_group(group string, cases []UnusedTestCase) ! {
 	dir := os.join_path(@code.dir, group, a)
 	entries :: os.ls(dir, a)!
 	seen := #[string]bool{@allocator: a}
-	for _, entry in entries {
+	for entry in entries {
 		if !entry.ends_with('.w') {
 			continue
 		}
 		matched := false
-		for _, case in cases {
+		for case in cases {
 			if case.file == entry {
 				path := os.join_path(dir, entry, a)
 				src := os.read_file(path, a)!
@@ -148,7 +148,7 @@ fn run_group(group string, cases []UnusedTestCase) ! {
 		}
 		assert matched, 'no UnusedTestCase for `${group}/${entry}` - add one to the cases list'
 	}
-	for _, case in cases {
+	for case in cases {
 		assert case.file in seen, 'UnusedTestCase `${case.file}` has no matching `${group}/${case.file}` file'
 	}
 }
@@ -187,7 +187,7 @@ fn test_unused_simple() {
 		assert !body_has_decl(r, 'global.array.insert', .method)
 	}},
 		UnusedTestCase{file: 'drop_all_builtin_array_methods_when_unused.w', expect: ExpectedCount{exprs: 426, stmts: 157, fn_expr: 18, decl_stmt: 34}, asserts: fn(r &code.CompileRetRes) {
-		for _, method in [5]string{'__push', 'pop', 'insert', 'delete', '__set'} {
+		for method in [5]string{'__push', 'pop', 'insert', 'delete', '__set'} {
 			assert !body_has_decl(r, 'global.array.${method}'@temp, .method)
 		}
 	}},

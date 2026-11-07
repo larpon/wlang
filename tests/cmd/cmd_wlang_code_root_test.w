@@ -28,7 +28,7 @@ fn test_code_root_resolves_per_input_dir() {
 
 	errs := []string{@allocator: a}
 	seen_roots := []string{@allocator: a}
-	for _, subdir in c_code_root_subdirs {
+	for subdir in c_code_root_subdirs {
 		dir := os.norm_path(os.join_path(base, subdir, a), a)
 		os.mkdir_all(dir, allocator: a) or { panic(err.msg()) }
 		prog := os.join_path(dir, 'prog.w', a)
@@ -57,7 +57,7 @@ fn test_code_root_resolves_per_input_dir() {
 	}
 
 	uniq := #[string]bool{@allocator: a}
-	for _, r in seen_roots {
+	for r in seen_roots {
 		uniq[r] = true
 	}
 	if uniq.len != seen_roots.len {
@@ -65,7 +65,7 @@ fn test_code_root_resolves_per_input_dir() {
 	}
 
 	if errs.len > 0 {
-		for _, e in errs {
+		for e in errs {
 			eprintln('[ERROR] ${e}'@(a))
 		}
 		assert false, '${errs.len} @code.root test(s) failed'

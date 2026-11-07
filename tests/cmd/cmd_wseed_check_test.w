@@ -88,7 +88,7 @@ fn test_check_fails_if_seed_compiler_can_not_build_for_a_target() {
 		os.rmdir_all(dir, a) or {}
 	}
 	marker := ''
-	for _, file in os.ls(seed_dir, a) or { panic(err.msg()) } {
+	for file in os.ls(seed_dir, a) or { panic(err.msg()) } {
 		if file.starts_with('wlang_') && file.ends_with('.c') {
 			src := os.read_file(os.join_path(seed_dir, file, a), a) or { panic(err.msg()) }
 			start := src.last_index('wg_g_main_version_info = W_STR(') or { panic('${file} has no version_info') }

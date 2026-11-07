@@ -21,7 +21,7 @@ fn test_fixed_array_of_alias_elements() {
 	assert sum([2]u32{5, 6}) == 11
 
 	total := u32(0)
-	for _, v in [3]Id{a, a, a} {
+	for v in [3]Id{a, a, a} {
 		total += v
 	}
 	assert total == 3

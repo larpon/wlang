@@ -9,7 +9,7 @@ $import w.exe
 
 // strict_cc returns the first strict C compiler (gcc/clang) found, or `''`.
 fn strict_cc() string {
-	for _, cc in [2]string{'gcc', 'clang'} {
+	for cc in [2]string{'gcc', 'clang'} {
 		os.find_abs_path_of_executable(cc, context.temp_allocator) or { continue }
 		return cc
 	}
@@ -41,7 +41,7 @@ fn test_c_backend_only_programs() {
 	}
 
 	failures := []string{@allocator: a}
-	for _, file in files {
+	for file in files {
 		if file.ends_with('_test.w') {
 			continue
 		}
@@ -52,7 +52,7 @@ fn test_c_backend_only_programs() {
 		}
 	}
 
-	for _, failure in failures {
+	for failure in failures {
 		eprintln('[ERROR] ${failure}')
 	}
 	assert failures.len == 0, '${failures.len} C backend program(s) failed (see above)'

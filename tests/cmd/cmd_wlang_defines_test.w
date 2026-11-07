@@ -65,9 +65,9 @@ fn main() { a := [@d.fixed_size_array]int{init: 1}; println(a.len); println(a.su
 
 fn run_cases(w_bin string, cases []DefineCase, use_e_flag bool, a mem.Allocator) {
 	cmds := []string{cap: cases.len, @allocator: a}
-	for _, case in cases {
+	for case in cases {
 		args := ['"${w_bin}"'@(a)]
-		for _, d in case.defines {
+		for d in case.defines {
 			args << '"${d}"'@(a)
 		}
 		args << if use_e_flag { "-e '${case.code}'"@(a) } else { "run '${case.code}'"@(a) }
@@ -90,7 +90,7 @@ fn run_cases(w_bin string, cases []DefineCase, use_e_flag bool, a mem.Allocator)
 	}
 
 	if errs.len > 0 {
-		for _, e in errs {
+		for e in errs {
 			eprintln('[ERROR] ${e}'@(a))
 		}
 		assert false, '${errs.len} define test(s) failed'
@@ -131,7 +131,7 @@ fn test_wflags_env() {
 	}
 
 	if errs.len > 0 {
-		for _, e in errs {
+		for e in errs {
 			eprintln('[ERROR] ${e}'@(a))
 		}
 		assert false, '${errs.len} W_FLAGS test(s) failed'
@@ -160,13 +160,13 @@ fn test_defines_output() {
 	defines_dir := os.real_path(os.join_path(project_root(a), 'tests', 'cmd', 'wlang', 'defines', a), a)
 
 	cased_files := []string{@allocator: a}
-	for _, case in c_define_output_cases {
+	for case in c_define_output_cases {
 		cased_files << case.file
 	}
 	w_files := os.walk_ext(defines_dir, '.w', allocator: a)
 	assert w_files.len > 0, 'no .w test files found in ${defines_dir}'
 	uncased := []string{@allocator: a}
-	for _, w_file in w_files {
+	for w_file in w_files {
 		if os.file_name(w_file, a) !in cased_files {
 			uncased << os.file_name(w_file, a)
 		}
@@ -174,13 +174,13 @@ fn test_defines_output() {
 	assert uncased.len == 0, 'defines/ .w file(s) without a DefineOutputCase: ${uncased.join(', ', a)}'
 
 	errs := []string{@allocator: a}
-	for _, case in c_define_output_cases {
+	for case in c_define_output_cases {
 		w_file := os.join_path(defines_dir, case.file, a)
 		expected := os.read_file('${w_file.trim_right('.w', a)}.txt'@(a), a) or {
 			panic('${case.file}: failed to read .txt file: ${err.msg()}')
 		}
 		args := ['"${w_bin}"'@(a)]
-		for _, d in case.defines {
+		for d in case.defines {
 			args << '"${d}"'@(a)
 		}
 		args << 'run'
@@ -198,7 +198,7 @@ fn test_defines_output() {
 	}
 
 	if errs.len > 0 {
-		for _, e in errs {
+		for e in errs {
 			eprintln('[ERROR] ${e}'@(a))
 		}
 		assert false, '${errs.len} defines output test(s) failed'
@@ -245,9 +245,9 @@ fn test_compile_time_if_top_level() {
 	]
 
 	cmds := []string{cap: cases.len, @allocator: a}
-	for _, case in cases {
+	for case in cases {
 		args := ['"${w_bin}"'@(a)]
-		for _, d in case.defines {
+		for d in case.defines {
 			args << '"${d}"'@(a)
 		}
 		args << 'run'
@@ -269,7 +269,7 @@ fn test_compile_time_if_top_level() {
 		eprintln('[OK] ${case.name}'@(a))
 	}
 	if errs.len > 0 {
-		for _, e in errs {
+		for e in errs {
 			eprintln('[ERROR] ${e}'@(a))
 		}
 		assert false, '${errs.len} compile_time_if_top_level case(s) failed'
@@ -311,10 +311,10 @@ fn test_compile_time_if_nested_decls() {
 	w_bin := build_w(a)
 
 	cmds := []string{cap: c_nested_if_decl_cases.len, @allocator: a}
-	for _, case in c_nested_if_decl_cases {
+	for case in c_nested_if_decl_cases {
 		w_file := os.real_path(os.join_path(project_root(a), 'tests', 'common', case.file, a), a)
 		args := ['"${w_bin}"'@(a)]
-		for _, d in case.defines {
+		for d in case.defines {
 			args << '"${d}"'@(a)
 		}
 		args << 'run'
@@ -337,7 +337,7 @@ fn test_compile_time_if_nested_decls() {
 		eprintln('[OK] nested $if decls: ${case.name}'@(a))
 	}
 	if errs.len > 0 {
-		for _, e in errs {
+		for e in errs {
 			eprintln('[ERROR] ${e}'@(a))
 		}
 		assert false, '${errs.len} nested $if decl case(s) failed'

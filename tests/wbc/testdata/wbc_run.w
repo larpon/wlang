@@ -74,7 +74,7 @@ fn main() {
 
 // report prints the runtime errors of `v` and the `[result] top of stack` line `wlang -dump` prints.
 fn report(v &vm.VM, result vm.RunResult) {
-	for _, e in v.errors {
+	for e in v.errors {
 		eprintln(e.text)
 	}
 	eprintln('[${result}] ${v.format_value(v.stack_last_popped())}')

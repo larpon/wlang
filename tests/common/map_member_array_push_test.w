@@ -8,7 +8,7 @@ fn (g &Graph) add(id string, deps []string) {
 	if id !in g.edges {
 		g.edges[id] = []string{@allocator: mem.default_allocator()}
 	}
-	for _, dep in deps {
+	for dep in deps {
 		g.edges[id] << dep
 	}
 }
@@ -22,16 +22,16 @@ fn test_map_member_array_push() {
 	for i := 0; i < 100; i++ {
 		keys << 'k${i}'@(al)
 	}
-	for _, k in keys {
+	for k in keys {
 		g.add(k, ['a', 'b'])
 	}
 	total := 0
-	for _, k in keys {
+	for k in keys {
 		total += g.edges[k].len
 	}
 	println(g.edges.len)
 	println(total)
-	for _, k in keys {
+	for k in keys {
 		g.edges[k].free()
 		al.free(k.str)
 	}

@@ -100,7 +100,7 @@ fn leak_check(t LeakTest) string {
 
 fn test_vm_pipeline_leak_thresholds() {
 	errs := []string{@allocator: context.temp_allocator}
-	for _, t in c_tests {
+	for t in c_tests {
 		e :: leak_check(t)
 		if e != '' {
 			errs << e
@@ -108,7 +108,7 @@ fn test_vm_pipeline_leak_thresholds() {
 	}
 
 	if errs.len > 0 {
-		for _, e in errs {
+		for e in errs {
 			eprintln('[ERROR] ${e}'@temp)
 		}
 		assert false, '${errs.len} W VM pipeline leak test(s) failed'

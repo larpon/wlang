@@ -93,7 +93,7 @@ fn main() { assert os.getenv("W_UNSET_FOR_TEST") == "set"; println("ok") }'
 	}
 
 	cmds := []string{@allocator: a}
-	for _, c in cases {
+	for c in cases {
 		cmds << '"${w_bin}" ${c.flags} -e \'${c.code}\''@(a)
 	}
 	results := jobs.execute(cmds, allocator: a)
@@ -113,7 +113,7 @@ fn main() { assert os.getenv("W_UNSET_FOR_TEST") == "set"; println("ok") }'
 	}
 
 	if errs.len > 0 {
-		for _, e in errs {
+		for e in errs {
 			eprintln('[ERROR] ${e}'@(a))
 		}
 		assert false, '${errs.len} flag test(s) failed'

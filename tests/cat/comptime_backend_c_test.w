@@ -27,7 +27,7 @@ fn build_comptime_backend_run(a mem.Allocator) string {
 
 fn comptime_run_files(a mem.Allocator) []string {
 	files := []string{@allocator: a}
-	for _, file in os.walk_ext(c_common_tests_path, '.w', allocator: a) {
+	for file in os.walk_ext(c_common_tests_path, '.w', allocator: a) {
 		name := os.file_name(file, a)
 		if name.starts_with('error_') || name.contains('_infinite_') {
 			continue
@@ -92,7 +92,7 @@ fn test_comptime_backends_agree() {
 		}
 	}
 	if errs.len > 0 {
-		for _, e in errs {
+		for e in errs {
 			eprintln(e)
 		}
 		panic('[ERROR] ${errs.len} of ${files.len} `\$run` test file(s) differ between comptime backends')
@@ -106,7 +106,7 @@ fn test_comptime_run_rejects_non_value_results() {
 		'struct Row {\n\tcells [2][]int\n}\n\nfn make() Row {\n\treturn Row{}\n}\n\nx :: \$run make()\n\nfn main() {\n\tprintln(x.cells.len)\n}\n': '"[]int" is not a primitive, `string`, struct or fixed-size array'
 	}
 	for source, reason in sources {
-		for _, backend in [w.Backend.vm, .c] {
+		for backend in [w.Backend.vm, .c] {
 			code.transpile_c(
 				input:                w.Input{
 					source: source

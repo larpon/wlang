@@ -27,7 +27,7 @@ fn test_debug_execution_bitwise_output() {
 	}
 
 	errs := []string{@allocator: a}
-	for _, case in c_debug_cases {
+	for case in c_debug_cases {
 		res := os.execute('"${w_bin}" run \'${case.code}\''@(a), a)
 		if res.exit_code != 0 {
 			errs << '${case.name}: exit code ${res.exit_code}\n${res.output}'@(a)
@@ -35,7 +35,7 @@ fn test_debug_execution_bitwise_output() {
 		}
 
 		missing := []string{@allocator: a}
-		for _, expected in case.expected_lines {
+		for expected in case.expected_lines {
 			if !res.output.contains(expected) {
 				missing << expected
 			}
@@ -49,7 +49,7 @@ fn test_debug_execution_bitwise_output() {
 	}
 
 	if errs.len > 0 {
-		for _, e in errs {
+		for e in errs {
 			eprintln('[ERROR] ${e}'@(a))
 		}
 		assert false, '${errs.len} debug_execution test(s) failed'

@@ -22,7 +22,7 @@ fn give(n int, al mem.Allocator) !Bb {
 
 fn (b Bb) sum() int {
 	s := 0
-	for _, x in b {
+	for x in b {
 		s += int(x)
 	}
 	return s
@@ -46,7 +46,7 @@ fn test_alias_of_array() {
 	h.blobs << b
 	println(h.blobs.len)
 	println(h.blobs[0].len)
-	for _, blob in xs {
+	for blob in xs {
 		println(blob.sum())
 	}
 	arena.free()

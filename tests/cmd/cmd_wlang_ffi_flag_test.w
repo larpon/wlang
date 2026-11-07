@@ -167,7 +167,7 @@ fn test_ffi_flag_errors() {
 		os.rmdir_all(dir, a) or {}
 	}
 	cmds := []string{@allocator: a}
-	for _, c in cases {
+	for c in cases {
 		prog := os.join_path(dir, c.file, a)
 		os.write_file(prog, c.code, a) or { panic(err.msg()) }
 		if c.load_file != '' {
@@ -196,7 +196,7 @@ fn test_ffi_flag_errors() {
 	}
 
 	if errs.len > 0 {
-		for _, e in errs {
+		for e in errs {
 			eprintln('[ERROR] ${e}'@(a))
 		}
 		assert false, '${errs.len} ffi flag test(s) failed'

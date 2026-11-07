@@ -19,7 +19,7 @@ fn first_or_zero(ch chan int) int {
 
 pub fn sum(values []int) int {
 	ch := chan int{cap: values.len}
-	for _, v in values {
+	for v in values {
 		ch <- v
 	}
 	ch.close()
@@ -28,7 +28,7 @@ pub fn sum(values []int) int {
 
 pub fn first(values []int) int {
 	ch := chan int{cap: values.len + 1}
-	for _, v in values {
+	for v in values {
 		ch <- v
 	}
 	ch.close()

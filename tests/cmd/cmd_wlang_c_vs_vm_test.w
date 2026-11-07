@@ -87,8 +87,8 @@ fn test_c_backend_matches_vm_on_suite() {
 	os.mkdir_all(tmp, allocator: a) or {}
 
 	files := []string{@allocator: a}
-	for _, dir in c_walker_dirs {
-		for _, file in os.walk_ext(os.join_path(root, dir, a), '.w', allocator: a) {
+	for dir in c_walker_dirs {
+		for file in os.walk_ext(os.join_path(root, dir, a), '.w', allocator: a) {
 			files << file
 		}
 	}
@@ -98,7 +98,7 @@ fn test_c_backend_matches_vm_on_suite() {
 	rels := []string{@allocator: a}
 	known_seen := #[string]bool{@allocator: a}
 	skipped := 0
-	for _, file in files {
+	for file in files {
 		rel := file.substr(int(root.len) + 1, int(file.len), a)
 		if c_skip(rel) {
 			skipped++
@@ -112,7 +112,7 @@ fn test_c_backend_matches_vm_on_suite() {
 	}
 
 	cmds := []string{@allocator: a}
-	for _, rel in rels {
+	for rel in rels {
 		file := os.join_path(root, rel, a)
 		flags := defines.faster_exits(rel, as_d_flags: true, allocator: a)
 		cmds << '"${w_bin}" ${flags} run "${file}"'@(a)
@@ -140,7 +140,7 @@ fn test_c_backend_matches_vm_on_suite() {
 
 	if failures.len > 0 {
 		eprintln('--- VM vs C mismatches (add to c_w_c_vs_vm_ignore_file if it is known bug) ---')
-		for _, f in failures {
+		for f in failures {
 			eprintln(f)
 		}
 		eprintln('the VM and C outputs are in ${tmp}'@(a))
@@ -150,7 +150,7 @@ fn test_c_backend_matches_vm_on_suite() {
 	assert failures.len == 0, '${failures.len} program(s) differ between VM and C (see above)'
 	// Keep the exclusion list complete every listed file must still exist in collected list
 	stale := []string{@allocator: a}
-	for _, rel in c_w_c_vs_vm_ignore_file {
+	for rel in c_w_c_vs_vm_ignore_file {
 		if rel !in known_seen {
 			stale << rel
 		}

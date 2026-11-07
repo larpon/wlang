@@ -22,7 +22,7 @@ fn is_built(program string, res os.Result) bool {
 	if res.exit_code == 0 {
 		return true
 	}
-	for _, fe in c_errors {
+	for fe in c_errors {
 		if fe.root_relative_path == program {
 			return res.output.contains(fe.expected_error)
 		}
@@ -33,9 +33,9 @@ fn is_built(program string, res os.Result) bool {
 // comptime_loaded_w_files returns absolute paths of files `$load`ed by `files` (some/most are program parts).
 fn comptime_loaded_w_files(files []string, a mem.Allocator) []string {
 	loaded := []string{@allocator: a}
-	for _, file in files {
+	for file in files {
 		lines :: os.read_lines(file, a) or { panic('${file}: ${err.msg()}') }
-		for _, line in lines {
+		for line in lines {
 			if !line.starts_with(c_load_prefix) {
 				continue
 			}
@@ -63,7 +63,7 @@ fn test_examples_build() {
 
 	programs := []string{@allocator: a}
 	cmds := []string{@allocator: a}
-	for _, file in files {
+	for file in files {
 		if os.real_path(file, a) in loaded {
 			continue
 		}
@@ -75,7 +75,7 @@ fn test_examples_build() {
 		cmds << '"${w_bin}" ${flags} -b c -o "${out}" "${file}"'@(a)
 	}
 	assert programs.len > 0, 'no programs found in examples/'
-	for _, fe in c_errors {
+	for fe in c_errors {
 		assert fe.root_relative_path in programs, '${fe.root_relative_path} is in `c_errors` but not encountered in examples/ it should be removed from `c_errors`'
 	}
 
@@ -98,7 +98,7 @@ fn test_examples_build() {
 	}
 
 	if errs.len > 0 {
-		for _, e in errs {
+		for e in errs {
 			eprintln('[ERROR] ${e}'@(a))
 		}
 		assert false, '${errs.len} build(s) of ${programs.len} example program(s) failed'

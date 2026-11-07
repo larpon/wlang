@@ -16,7 +16,7 @@ fn test_parser() {
 	a := arena.allocator()
 	files :: os.walk_ext(c_testdata_dir, '.w', allocator: a)
 	assert files.len > 0
-	for _, file in files {
+	for file in files {
 		if file.ends_with('_test.w') {
 			continue
 		}

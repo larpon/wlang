@@ -14,7 +14,7 @@ fn test_commands_in_cmd_dir_build_and_run() {
 
 	tmp_dir := os.w_tmp_dir(a)
 	backend := $if @backend.c { 'c' } $else { 'vm' }
-	for _, cmd_name in c_commands_tested {
+	for cmd_name in c_commands_tested {
 		w_file := os.join_path(cmd_root_path, '${cmd_name}.w'@(a), a)
 		// NOTE: PID and backend to keep parallel runs separate
 		cmd := os.join_path(tmp_dir, 'w_cmd_build_test_${cmd_name}_${backend}_${os.getpid()}'@(a), a)
@@ -35,7 +35,7 @@ fn test_tools_in_cmd_tools_dir_build() {
 
 	tmp_dir := os.w_tmp_dir(a)
 	backend := $if @backend.c { 'c' } $else { 'vm' }
-	for _, tool_name in c_tools_tested {
+	for tool_name in c_tools_tested {
 		w_file := os.join_path(tools_path, '${tool_name}.w'@(a), a)
 		// NOTE: PID and backend to keep parallel runs separate
 		tool := os.join_path(tmp_dir, 'w_cmd_build_test_${tool_name}_${backend}_${os.getpid()}'@(a), a)

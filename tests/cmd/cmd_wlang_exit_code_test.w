@@ -38,7 +38,7 @@ fn test_cmd_exit_codes() {
 	}
 
 	cmds := []string{@allocator: a}
-	for _, t in tests {
+	for t in tests {
 		w_file := os.join_path(c_exit_tests_path, t.file, a)
 		cmds << '"${w_bin}" run "${w_file}"'@(a)
 	}
@@ -60,7 +60,7 @@ fn test_cmd_exit_codes() {
 	}
 
 	if errs.len > 0 {
-		for _, e in errs {
+		for e in errs {
 			eprintln('[ERROR] ${e}'@(a))
 		}
 		assert false, '${errs.len} exit code test(s) failed'

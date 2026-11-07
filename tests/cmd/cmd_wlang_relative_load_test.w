@@ -63,7 +63,7 @@ fn test_relative_load_resolves_against_the_loading_file() {
 	os.write_file(os.join_path(base, 'proj', 'mod', 'mod.w', a), c_rel_load_mod, a) or { panic(err.msg()) }
 
 	errs := []string{@allocator: a}
-	for _, load_case in c_rel_load_cases {
+	for load_case in c_rel_load_cases {
 		dir := os.norm_path(os.join_path(base, load_case.cwd, a), a)
 		input := if load_case.input == '' { os.real_path(prog, a) } else { load_case.input }
 		cmd := 'cd "${dir}" && "${w_bin}" run "${input}"'@(a)
@@ -80,7 +80,7 @@ fn test_relative_load_resolves_against_the_loading_file() {
 	}
 
 	if errs.len > 0 {
-		for _, e in errs {
+		for e in errs {
 			eprintln('[ERROR] ${e}'@(a))
 		}
 		assert false, '${errs.len} relative `\$load` test(s) failed'

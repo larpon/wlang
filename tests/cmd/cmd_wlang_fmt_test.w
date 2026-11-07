@@ -18,7 +18,7 @@ $import w.util.jobs
 // }
 
 // fn is_ignored_file(rel string) bool {
-// 	for _, ignore_file in c_w_fmt_ignore_file {
+// 	for ignore_file in c_w_fmt_ignore_file {
 // 		if rel == ignore_file {
 // 			return true
 // 		}
@@ -44,7 +44,7 @@ fn test_repo_w_files_format_clean() {
 	rels := []string{@allocator: a}
 	contents := []string{@allocator: a}
 	cmds := []string{@allocator: a}
-	for _, f in w_files {
+	for f in w_files {
 		rel := f.substr(int(repo_root.len) + 1, int(f.len), a)
 		content := os.read_file(f, a) or { panic('${f}: ${err.msg()}') }
 		// NOTE: a plain `.w` name, so every file is formatted the same way regardless of its name
@@ -74,13 +74,13 @@ fn test_repo_w_files_format_clean() {
 
 	if unexpected.len > 0 {
 		eprintln('${unexpected.len} file(s) changed by `wlang fmt` but missing from `c_w_fmt_ignore_file`:'@(a))
-		for _, r in unexpected {
+		for r in unexpected {
 			eprintln('  ${r}'@(a))
 		}
 	}
 	// if stale.len > 0 {
 	// 	eprintln('${stale.len} `c_w_fmt_ignore_file` entry(ies) now format clean, they should be removed:'@(a))
-	// 	for _, r in stale {
+	// 	for r in stale {
 	// 		eprintln('  ${r}'@(a))
 	// 	}
 	// }

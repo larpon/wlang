@@ -4,6 +4,6 @@ for i, sfx in arr {
 }
 
 nums :: [3]int{1, 2, 3}
-for _, n in nums {
+for n in nums {
 	println('n${n}'@temp)
 }

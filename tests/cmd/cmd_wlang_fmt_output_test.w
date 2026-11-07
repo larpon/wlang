@@ -30,7 +30,7 @@ fn test_cmd_wlang_fmt_output() {
 	assert w_files.len > 0, 'no .w test files found in ${c_fmt_tests_path}'
 
 	errs := []string{@allocator: a}
-	for _, w_file in w_files {
+	for w_file in w_files {
 		txt_file := '${w_file.all_before_last('.', a)}.txt'@(a)
 		if !os.is_file(txt_file, a) {
 			panic('${os.file_name(w_file, a)}: missing matching .txt file')
@@ -93,7 +93,7 @@ fn test_cmd_wlang_fmt_output() {
 	}
 
 	if errs.len > 0 {
-		for _, e in errs {
+		for e in errs {
 			eprintln('[ERROR] ${e}'@(a))
 		}
 		assert false, '${errs.len} test file(s) failed'
