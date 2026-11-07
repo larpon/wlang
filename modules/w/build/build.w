@@ -30,7 +30,7 @@ fn sources_key(root string, a mem.Allocator) u64 {
 	files := os.walk_ext(os.join_path(root, 'modules', a), '.w', allocator: a)
 	files << os.join_path(root, 'cmd', 'wlang.w', a)
 	key := u64(0)
-	for _, file in files {
+	for file in files {
 		// NOTE: sums are not depended on order
 		key += fnv1a.sum64_string('${file}${os.file_last_mod_unix(file, a)}'@(a))
 	}
@@ -42,7 +42,7 @@ fn remove_outdated(dir string, flags_hash string, keep string, a mem.Allocator) 
 	prefix := 'w_build_${flags_hash}_'@(a)
 	now :: time.now().unix()
 	entries :: os.ls(dir, a) or { return }
-	for _, entry in entries {
+	for entry in entries {
 		// NOTE: `keep` is to prevent removal of ongoing builds from the same process
 		if entry.starts_with(prefix) && !entry.starts_with(keep) {
 			path := os.join_path(dir, entry, a)
@@ -120,7 +120,7 @@ pub fn w(config Config) !string {
 fn build_w_bin(wexe string, wflags []string, root string, w_bin string, a mem.Allocator) ! {
 	parts := []string{@allocator: a}
 	parts << os.quoted_path(wexe, a)
-	for _, f in wflags {
+	for f in wflags {
 		parts << os.quoted_path(f, a)
 	}
 	src := os.join_path(root, 'cmd', 'wlang.w', a)
