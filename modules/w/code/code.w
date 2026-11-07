@@ -458,7 +458,7 @@ fn parse_mode(input w.Input, tokens []token.Token) !parser.Mode {
 
 fn errors_text(f &facts.Facts, errs []w.WError, al mem.Allocator) string {
 	w_errors := ''
-	for _, werr in errs {
+	for werr in errs {
 		pretty :: errors.pretty(f, werr, al)
 		w_errors = '${w_errors}${pretty}\n'@(al)
 	}
