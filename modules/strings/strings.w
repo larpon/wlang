@@ -2,6 +2,8 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 $import mem
 
+c_i64_digits_max :: 20 // widest decimal `i64` including sign
+
 // Builder is an u8 array byte buffer used to build W strings more effectively (e.g. without repeated allocation)
 pub alias Builder = []u8
 
@@ -67,6 +69,60 @@ pub fn (b Builder) write_u8(data u8) {
 @[inline]
 pub fn (b Builder) write_rune(r rune) {
 	b << u8(r)
+}
+
+// write_i64 writes the decimal `n`.
+pub fn (b Builder) write_i64(n i64) {
+	digits := [c_i64_digits_max]u8{}
+	i := c_i64_digits_max
+	// magnitude is `u64` since `-N` overflow min `i64` value
+	magnitude := if n < 0 { u64(0) - u64(n) } else { u64(n) }
+	for {
+		i--
+		digits[i] = u8(`0`) + u8(magnitude % 10)
+		magnitude = magnitude / 10
+		if magnitude == 0 {
+			break
+		}
+	}
+	if n < 0 {
+		i--
+		digits[i] = u8(`-`)
+	}
+	b.write_ptr(&digits[i], c_i64_digits_max - i)
+}
+
+// write_int writes the decimal `n`.
+@[inline]
+pub fn (b Builder) write_int(n int) {
+	b.write_i64(i64(n))
+}
+
+// write_hex_u64 writes the lower case hexadecimal `v`.
+pub fn (b Builder) write_hex_u64(v u64) {
+	hex_digits :: '0123456789abcdef'
+	digits := [16]u8{}
+	i := 16
+	rest := v
+	for {
+		i--
+		digits[i] = hex_digits.at(int(rest & 15))
+		rest = rest >> 4
+		if rest == 0 {
+			break
+		}
+	}
+	b.write_ptr(&digits[i], 16 - i)
+}
+
+// str_view returns the bytes of `b` as `string` (borrowing memory).
+// NOTE: returned `string` is NOT NUL terminated and is only valid until `b` is written to, cleared or freed
+@[inline]
+pub fn (b Builder) str_view() string {
+	return string{
+		str: &u8(b.data)
+		len: u32(b.len)
+	}
 }
 
 // clear resets the builder length to zero, keeping its capacity for reuse.
