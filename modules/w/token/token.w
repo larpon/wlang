@@ -349,7 +349,7 @@ pub fn make(kind Kind, lexeme string, pos w.Pos) Token {
 pub fn free_lexemes(tokens []Token, buf []u8, al mem.Allocator) {
 	lo :: u64(buf.data)
 	hi :: lo + u64(buf.len)
-	for _, t in tokens {
+	for t in tokens {
 		if t.kind == .string && t.lexeme.len > 0 {
 			at :: u64(t.lexeme.str)
 			if at < lo || at >= hi {
