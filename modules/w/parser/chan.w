@@ -84,7 +84,7 @@ fn (p &Parser) chan_call(left ast.ExprId, method string, args []ast.ExprId, suff
 // chan_args returns `args` as a parser allocated array.
 fn (p &Parser) chan_args(args ...ast.ExprId) []ast.ExprId {
 	out := []ast.ExprId{cap: args.len, @allocator: p.code_ast.allocator}
-	for _, a in args {
+	for a in args {
 		out << a
 	}
 	return out
@@ -449,7 +449,7 @@ fn (p &Parser) desugar_select(pos w.Pos, branches []ast.SelectBranch) ast.ExprId
 	obj_idents := []string{cap: branches.len, @allocator: p.allocator}
 	timeout := ast.c_nothing
 	has_else := false
-	for _, branch in branches {
+	for branch in branches {
 		if branch.kind == .else {
 			has_else = true
 			obj_idents << ''
@@ -531,7 +531,7 @@ fn (p &Parser) desugar_select(pos w.Pos, branches []ast.SelectBranch) ast.ExprId
 		}
 	})
 	prelude << p.chan_decl(idx_tmp, select_call, scope_id, pos)
-	for _, tmp in [3]string{objs_tmp, dirs_tmp, chs_tmp} {
+	for tmp in [3]string{objs_tmp, dirs_tmp, chs_tmp} {
 		prelude << p.chan_expr_stmt(p.chan_call(p.chan_ident(tmp, pos), w.c_array_free_method, []ast.ExprId{@allocator: p.code_ast.allocator}, no_suffix, pos), pos)
 	}
 	// `if __select_N_idx == <i> { ... } else if ...`
@@ -579,7 +579,7 @@ fn (p &Parser) desugar_select(pos w.Pos, branches []ast.SelectBranch) ast.ExprId
 			}
 		}), pos)
 	}
-	for _, sid in prelude {
+	for sid in prelude {
 		p.state.prelude << sid
 	}
 	value := p.code_ast.make_expr(ast.Expr{
@@ -665,7 +665,7 @@ fn (p &Parser) chan_branch_body(branch ast.SelectBranch, obj_tmp string) ast.Stm
 	}
 	body := []ast.StmtId{cap: b.data.block.body.len + 1, @allocator: p.code_ast.allocator}
 	body << assign
-	for _, sid in b.data.block.body {
+	for sid in b.data.block.body {
 		body << sid
 	}
 	b.data.block.body = body
@@ -722,13 +722,13 @@ fn (p &Parser) select_for_stmt(pos w.Pos, prelude []ast.StmtId, value ast.ExprId
 		}
 	}), pos)
 	body := []ast.StmtId{cap: prelude.len + 1, @allocator: p.code_ast.allocator}
-	for _, sid in prelude {
+	for sid in prelude {
 		body << sid
 	}
 	body << exit_if
 	b := p.code_ast.stmt(body_id)
 	if b.kind == .block {
-		for _, sid in b.data.block.body {
+		for sid in b.data.block.body {
 			body << sid
 		}
 		b.data.block.body = body

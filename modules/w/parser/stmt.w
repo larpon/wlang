@@ -240,7 +240,7 @@ fn (p &Parser) is_type_ident(ident string) bool {
 	if w.is_type_ident(ident) {
 		return true
 	}
-	for _, t in p.declared_type_idents {
+	for t in p.declared_type_idents {
 		if t == ident {
 			return true
 		}
@@ -250,7 +250,7 @@ fn (p &Parser) is_type_ident(ident string) bool {
 
 // is_foreign_type returns `true` if `ident` was declared `@[foreign: <lib>]` or `@[typedef]`.
 fn (p &Parser) is_foreign_type(ident string) bool {
-	for _, t in p.foreign_type_names {
+	for t in p.foreign_type_names {
 		if t == ident {
 			return true
 		}
@@ -282,7 +282,7 @@ fn (p &Parser) register_declared_type(ident string) {
 		// `is_type_ident` knows it without the list
 		return
 	}
-	for _, t in p.declared_type_idents {
+	for t in p.declared_type_idents {
 		if t == ident {
 			return
 		}
@@ -291,7 +291,7 @@ fn (p &Parser) register_declared_type(ident string) {
 }
 
 pub fn (p &Parser) is_import(name string) bool {
-	for _, imp in p.imports {
+	for imp in p.imports {
 		if imp == name {
 			return true
 		}
@@ -1772,7 +1772,7 @@ fn (p &Parser) c_block_stmt(start_pos w.Pos) ast.StmtId {
 	p.state.depth--
 	if p.mode == .fmt {
 		lines := []string{@allocator: p.code_ast.allocator}
-		for _, raw in body_tok.lexeme.split('\n', p.code_ast.allocator) {
+		for raw in body_tok.lexeme.split('\n', p.code_ast.allocator) {
 			line :: raw.trim_space(p.code_ast.allocator)
 			if line != '' {
 				lines << line

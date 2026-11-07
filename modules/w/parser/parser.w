@@ -148,7 +148,7 @@ pub fn (p &Parser) free() {
 // register_used_imports registers `ImportStmt` as `is_referenced` if the alias is referenced in the parsed file.
 // This helps CAT report unused imports once comptime (`$if`) resolution decides which branch is used.
 fn (p &Parser) register_used_imports() {
-	for _, stmt_id in p.import_stmt_ids {
+	for stmt_id in p.import_stmt_ids {
 		st :: p.code_ast.stmt(stmt_id)
 		if st.kind == .import_stmt {
 			if st.data.import.alias_name in p.dotted_idents {

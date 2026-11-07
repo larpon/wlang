@@ -117,7 +117,7 @@ fn (p &Parser) test_main() {
 		return
 	}
 	has_errors := false
-	for _, f in p.test_file.fns {
+	for f in p.test_file.fns {
 		if f.has_params {
 			p.record_error('(${@code.file}:${@code.line}) test fn `${f.name}` must not take parameters'@error,
 				pos: f.pos
@@ -134,7 +134,7 @@ fn (p &Parser) test_main() {
 	if p.test_file.testsuite_begin {
 		lines << '\ttestsuite_begin()'
 	}
-	for _, f in p.test_file.fns {
+	for f in p.test_file.fns {
 		lines << '\tif ${m}.fn_start(${test_quote(f.name, al)}) {'@(al)
 		if f.is_result {
 			lines << '\t\t${f.name}() or { ${m}.fn_error(${f.pos.line}, err.msg()) }'@(al)
@@ -149,7 +149,7 @@ fn (p &Parser) test_main() {
 	}
 	lines << '\t${m}.finish()'@(al)
 	lines << '}'
-	for _, sid in p.parse_source_stmts(lines.join('\n', al), pos) {
+	for sid in p.parse_source_stmts(lines.join('\n', al), pos) {
 		p.code_ast.body << sid
 	}
 }
@@ -163,7 +163,7 @@ fn (p &Parser) parse_source_stmts(source string, pos w.Pos) []ast.StmtId {
 	)
 	sub_tokens :: l.lex_all()
 	tokens := []token.Token{cap: int(sub_tokens.len), @allocator: p.allocator}
-	for _, t in sub_tokens {
+	for t in sub_tokens {
 		tokens << token.make(t.kind, t.lexeme, w.Pos{
 			...pos
 			line: pos.line + t.pos.line - 1
