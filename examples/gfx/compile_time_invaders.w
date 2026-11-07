@@ -208,7 +208,7 @@ fn compile_time_invaders() int {
 		ctx.set_color(gfx.rgb(40, 40, 160))
 		ctx.fill_rect(0, win_height - 3, int(time_left * f64(win_width) / f64(game_timeout)), 3)
 
-		mini.draw_text(ctx, hint_controls, 120, win_height - 16, color: gfx.rgb(100, 100, 100))
+		mini.draw_text(ctx, hint_controls, 90, win_height - 16, color: gfx.rgb(100, 100, 100))
 
 		ctx.end_pass()
 		ctx.commit()
