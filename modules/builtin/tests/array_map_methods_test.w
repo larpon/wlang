@@ -105,3 +105,15 @@ fn test_map_clone() {
 	assert d.len == 100
 	assert d[42] == 'v42'
 }
+
+fn test_array_try_ensure_cap() {
+	a := []u8{}
+	a << u8(7)
+	assert a.try_ensure_cap(100)
+	assert a.cap >= 100
+	assert a.len == 1
+	assert a[0] == u8(7)
+	grown :: a.cap
+	assert a.try_ensure_cap(4)
+	assert a.cap == grown
+}

@@ -129,28 +129,52 @@ fn __array_exists(a &array, pelem &void, elem_kind int) bool {
 	return false
 }
 
-fn __array_ensure_cap(a &array, required int) {
+// __array_try_ensure_cap grows `a` to at least `required` elements, at least doubling its `cap`.
+// __array_try_ensure_cap returns `false` and leaves `a` as is if the allocator returns no memory.
+fn __array_try_ensure_cap(a &array, required int) bool {
 	if required <= a.cap {
-		return
+		return true
 	}
 	new_cap := if a.cap > 0 { a.cap } else { 2 }
 	for required > new_cap {
+		if new_cap > 0x3FFF_FFFF {
+			new_cap = required // doubling would overflow `int`
+			break
+		}
 		new_cap = new_cap * 2
 	}
 	// Grow using the allocator that produced `a.data`.
 	new_data := a.allocator.alloc(u64(new_cap) * u64(a.elem_size))
+	if new_data == nil {
+		return false
+	}
 	if a.data != nil {
 		mem.memcpy(new_data, a.data, isize(a.len) * isize(a.elem_size))
 		a.allocator.free(a.data)
 	}
 	a.data = new_data
 	a.cap = new_cap
+	return true
+}
+
+fn __array_ensure_cap(a &array, required int) {
+	if !__array_try_ensure_cap(a, required) {
+		panic('array: out of memory')
+	}
 }
 
 // ensure_cap increases the `cap` of the array to `required`, if needed.
+// ensure_cap panics if the allocator returns no memory.
 @[inline]
 pub fn (a &array) ensure_cap(required int) {
 	__array_ensure_cap(a, required)
+}
+
+// try_ensure_cap increases the `cap` of the array to `required`, if needed.
+// try_ensure_cap returns `false` and leaves the array as is if the allocator returns no memory.
+@[inline]
+pub fn (a &array) try_ensure_cap(required int) bool {
+	return __array_try_ensure_cap(a, required)
 }
 
 // __push appends a value to the end of the array.
