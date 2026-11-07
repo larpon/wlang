@@ -23,7 +23,7 @@ pub fn make(allocator mem.Allocator) Solver {
 // free frees the solver's graph, its dependency lists and the resolve state.
 pub fn (s &Solver) free() {
 	for id, deps in s.graph {
-		for _, dep in deps {
+		for dep in deps {
 			s.allocator.free(dep.str)
 		}
 		deps.free()
@@ -45,7 +45,7 @@ pub fn (s &Solver) add_once(id string, dependencies []string) {
 	if id !in s.graph {
 		s.graph[id.clone(s.allocator)] = []string{@allocator: s.allocator}
 	}
-	for _, dependency in dependencies {
+	for dependency in dependencies {
 		cur :: s.graph[id]
 		if dependency !in cur {
 			s.graph[id] << dependency.clone(s.allocator)
@@ -58,7 +58,7 @@ pub fn (s &Solver) add_to(id string, dependencies []string) {
 	if id !in s.graph {
 		s.graph[id.clone(s.allocator)] = []string{@allocator: s.allocator}
 	}
-	for _, dependency in dependencies {
+	for dependency in dependencies {
 		s.graph[id] << dependency.clone(s.allocator)
 	}
 }
@@ -85,7 +85,7 @@ pub fn (s &Solver) in_cycle(id string) bool {
 		}
 		seen[node] = true
 		if node in s.graph {
-			for _, dep in s.graph[node] {
+			for dep in s.graph[node] {
 				stack << dep
 			}
 		}
@@ -102,7 +102,7 @@ pub struct ResolveConfig {
 // resolve calculates the order of ids.
 // resolve errors on graph cycles, unless `allow_cyclic` is set.
 pub fn (s &Solver) resolve(config ResolveConfig) ![]string {
-	for _, node in config.visit_first {
+	for node in config.visit_first {
 		if node in s.graph {
 			s.visit_node(node, config.allow_cyclic)!
 		}
@@ -127,7 +127,7 @@ fn (s &Solver) visit_node(node string, allow_cyclic bool) ! {
 	s.state[node] = u8(1)
 
 	deps :: s.graph[node]
-	for _, dep in deps {
+	for dep in deps {
 		s.visit_node(dep, allow_cyclic)!
 	}
 
