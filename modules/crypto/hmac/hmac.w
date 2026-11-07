@@ -7,7 +7,7 @@ $import mem
 pub fn hmac(h $T, key []u8, msg []u8, out []u8, a mem.Allocator)
 $modify {
 	ti :: $typeof(T)
-	if ti.kind != TypeInfoKind.struct {
+	if ti.kind != .struct {
 		$error('hmac.hmac: `h` must be a hasher struct passed by value, like `sha3.make_hasher256()`')
 		return false
 	}

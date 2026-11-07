@@ -706,6 +706,15 @@ pub fn infix_expr(p &Parser, left ast.ExprId) ast.ExprId {
 	})
 }
 
+fn (p &Parser) is_type_param_ident(id ast.ExprId) bool {
+	e :: p.code_ast.expr(id)
+	if e.kind != .ident || e.data.ident.value.len != 1 {
+		return false
+	}
+	letter :: e.data.ident.value[0]
+	return letter >= `A` && letter <= `Z`
+}
+
 // if_prefix_expr parses `if` in expression position (e.g. `x :: if cond { 1 } else { 2 }`)
 pub fn if_prefix_expr(p &Parser) ast.ExprId {
 	return p.if_expr(true)
@@ -835,6 +844,33 @@ pub fn assignment_expr(p &Parser, left ast.ExprId) ast.ExprId {
 		})
 	}
 	p.next()
+	if tok_operator.kind == .assign && p.state.in_modify && p.is_type_param_ident(left) {
+		// `T = <type>` binds type parameter `T` of the instance to `<type>`
+		type_arg := []types.TypeId{cap: 1, @allocator: p.code_ast.allocator}
+		type_arg << p.type()
+		type_expr :: p.code_ast.make_expr(ast.Expr{
+			kind: .comptime_expr
+			pos:  tok_operator.pos
+			data: ast.ExprData{
+				ct: ast.ComptimeExprData{
+					ct_ident:  .type_arg
+					poly_args: type_arg
+				}
+			}
+		})
+		return p.code_ast.make_expr(ast.Expr{
+			kind: .assign
+			pos:  tok_operator.pos
+			data: ast.ExprData{
+				infix: ast.InfixData{
+					left:     left
+					right:    type_expr
+					operator: tok_operator
+					src_op:   tok_operator
+				}
+			}
+		})
+	}
 	right :: p.expr(tok_operator.precedence())
 
 	// Map compound assignment operator to its binary operator for de-sugaring.
@@ -1468,7 +1504,10 @@ pub fn fn_expr(p &Parser) ast.ExprId {
 	if p.at_combined_ident(.dollar, 'modify') {
 		p.next() // consume `$`
 		p.next() // consume `modify`
+		saved_in_modify :: p.state.in_modify
+		p.state.in_modify = true
 		modify_body = p.block_stmt()
+		p.state.in_modify = saved_in_modify
 	}
 
 	// Check for trailing `$foreign <ident>`.

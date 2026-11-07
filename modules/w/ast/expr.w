@@ -536,6 +536,7 @@ pub fn ct_ident_name(k CompileTimeIdent) string {
 		.typeof { 'typeof' }
 		.for { 'for' }
 		.to { 'to' }
+		.type_arg { 'type_arg' }
 	}
 }
 
@@ -870,6 +871,7 @@ pub enum CompileTimeIdent {
 	typeof
 	for
 	to
+	type_arg // `<type>` in `T = <type>`
 }
 
 // $<ident> <expr>

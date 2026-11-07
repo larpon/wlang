@@ -1,4 +1,4 @@
-error_poly_fn_modify_typeof_ref.w:19:15: error: `$modify` of polymorphic function "global.main.probe" rejected type input: probe: `T` must not be a reference type
+error_poly_fn_modify_typeof_ref.w:17:15: error: `$modify` of polymorphic function "global.main.probe" rejected type input: probe: `T` must not be a reference type
   px := &x
   println(probe(px))
-              ~
+               ~

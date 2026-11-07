@@ -8,7 +8,7 @@ $import crypto.hmac
 pub fn key(h $T, password []u8, salt []u8, rounds int, out []u8, a mem.Allocator) !
 $modify {
 	ti :: $typeof(T)
-	if ti.kind != TypeInfoKind.struct {
+	if ti.kind != .struct {
 		$error('pbkdf2.key: `h` must be a hasher struct passed by value, like `sha3.make_hasher256()`')
 		return false
 	}

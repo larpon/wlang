@@ -384,10 +384,10 @@ fn (c &Cat) make_comptime_value_eval(unit &Unit, scope_id string, id ast.ExprId,
 			}
 		}
 		.call {
-			if a.expr_kind(e.data.call.left) == .ident {
-				return c.make_comptime_value_run_call(unit, id)
+			if !in_if {
+				return error('a call is not a constant'@error)
 			}
-			return c.make_comptime_value_call(unit, scope_id, e, in_if)
+			return c.make_comptime_value_run_call(unit, id)
 		}
 		.prefix {
 			value := c.make_comptime_value_eval(unit, scope_id, e.data.prefix.right, in_if)!
@@ -628,76 +628,6 @@ fn utf8_first_rune(text string) u32 {
 		return ((first_byte & 0x0f) << 12) | ((u32(text[1]) & 0x3f) << 6) | (u32(text[2]) & 0x3f)
 	}
 	return ((first_byte & 0x07) << 18) | ((u32(text[1]) & 0x3f) << 12) | ((u32(text[2]) & 0x3f) << 6) | (u32(text[3]) & 0x3f)
-}
-
-// make_comptime_value_call evaluates calls of `TypeInfo` and string methods.
-fn (c &Cat) make_comptime_value_call(unit &Unit, scope_id string, e ast.Expr, in_if bool) !ComptimeValue {
-	a := unit.code_ast
-	call :: e.data.call
-	callee :: a.expr(call.left)
-	if callee.kind != .member {
-		return error('unsupported compile time call'@error)
-	}
-	method :: callee.data.ident.value
-	recv := callee.data.ident.left
-	if tid := c.typeinfo_operand_type(unit, recv) {
-		return c.make_comptime_value_typeinfo_call(unit, scope_id, tid, method, call.exprs, e.pos, in_if)
-	}
-	if call.exprs.len != 1 {
-		return error('unsupported compile time call'@error)
-	}
-	arg :: c.make_comptime_value_eval(unit, scope_id, call.exprs[0], in_if)!
-	recv_value := c.make_comptime_value_eval(unit, scope_id, recv, in_if)!
-	if recv_value.kind != .string || arg.kind != .string {
-		return error('unsupported compile time call'@error)
-	}
-	// TODO: support the other `string` methods
-	match method {
-		'starts_with' { return make_comptime_value_bool(recv_value.string_value.starts_with(arg.string_value)) }
-		'ends_with' { return make_comptime_value_bool(recv_value.string_value.ends_with(arg.string_value)) }
-		'contains' { return make_comptime_value_bool(recv_value.string_value.contains(arg.string_value)) }
-		else { return error('unsupported compile time call'@error) }
-	}
-}
-
-// typeinfo_operand_type returns type of `TypeInfo` expression `id`, a `$typeof(...)`, or `none`.
-fn (c &Cat) typeinfo_operand_type(unit &Unit, id ast.ExprId) ?types.TypeId {
-	e :: unit.code_ast.expr(id)
-	if e.kind == .ident {
-		return c.local_typeof(unit, e.data.ident.value)
-	}
-	if e.kind == .comptime_expr && e.data.ct.ct_ident == .typeof {
-		return c.type_of_typeof_operand(id)
-	}
-	return none
-}
-
-// make_comptime_value_typeinfo_call runs W method `method` of `TypeInfo` of `tid` with `args` at compile time.
-// make_comptime_value_typeinfo_call returns the method's result.
-fn (c &Cat) make_comptime_value_typeinfo_call(unit &Unit, scope_id string, tid types.TypeId, method string, args []ast.ExprId, pos w.Pos, in_if bool) !ComptimeValue {
-	if 'global.TypeInfo.${method}' !in c.methods {
-		return error('`TypeInfo` has no method `${method}`'@error)
-	}
-	arg_sources := []string{cap: args.len, @allocator: c.allocator}
-	for arg_id in args {
-		arg :: c.make_comptime_value_eval(unit, scope_id, arg_id, in_if)!
-		arg_sources << match arg.kind {
-			.string { "'${escape_raw(arg.string_value, c.allocator)}'"@(c.allocator) }
-			.int { '${arg.int_value}'@(c.allocator) }
-			.bool { '${arg.bool_value}'@(c.allocator) }
-			else { return error('`TypeInfo.${method}` takes only string, int and bool values at compile time'@error) }
-		}
-	}
-	// new expression for all calls since `$modify` blocks has to run again for other types
-	source :: '${c.typeinfo_source(tid, false)}.${method}(${arg_sources.join(', ', c.allocator)})'@(c.allocator)
-	// the call runs in program scope - currently `$run` in modules can not have temporaries. Methods visible to `unit` should be in `source`.
-	saved_ctx :: c.fn_ctx
-	c.fn_ctx = c.make_fn_ctx(c.program, '', saved_ctx.key, 0)
-	defer {
-		c.fn_ctx = saved_ctx
-	}
-	call_id :: c.parse_expr_source(source, pos) or { return error('unsupported compile time call'@error) }
-	return c.make_comptime_value_run_call(c.program, call_id)
 }
 
 // sizeof_unsized_error reports `$sizeof` of a `@[foreign]` struct without `@[size]`.

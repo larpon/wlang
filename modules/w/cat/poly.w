@@ -457,8 +457,12 @@ fn (c &Cat) instantiate_fn_or_method(sym Sym, env &PolyEnv, pos w.Pos, mangle_me
 	a := unit.code_ast
 	template_fn :: a.fn_data(a.expr(sym.expr))
 	if template_fn.modify_body != ast.c_nothing {
-		if msg := c.run_modify(unit, template_fn.modify_body, template_fn.scope_id, env) {
+		if msg := c.run_modify(unit, sym.key, ast.fn_scope_id(c.ts, template_fn), template_fn.modify_body, env, pos) {
 			c.error('`\$modify` of polymorphic function "${sym.key}" rejected type input: ${msg}'@error, pos)
+			return none
+		}
+		if c.has_errors {
+			// the block itself failed to compile or run
 			return none
 		}
 	}
@@ -517,96 +521,214 @@ fn (c &Cat) instantiate_fn_or_method(sym Sym, env &PolyEnv, pos w.Pos, mangle_me
 	return inst
 }
 
-// run_modify runs `$modify` block `body` of fn template for bindings in `env`.
-// It returns `$error` message if block rejects them, or `none`.
-fn (c &Cat) run_modify(unit &Unit, body ast.StmtId, scope_id string, env &PolyEnv) ?string {
+// run_modify runs `$modify` block of template fn `template_key` in scope `template_scope_id` for bindings in `env`.
+// run_modify returns `$error` message if block rejects them, or `none`.
+fn (c &Cat) run_modify(unit &Unit, template_key string, template_scope_id string, modify_body ast.StmtId, env &PolyEnv, pos w.Pos) ?string {
 	saved_ctx :: c.fn_ctx
-	saved_env :: c.poly_env
 	c.fn_ctx = c.make_fn_ctx(unit, '', saved_ctx.key, 0)
-	c.poly_env = env
-	c.modify_msg = ''
-	is_accepted :: c.is_modify_block_accepted(unit, body, scope_id)
-	c.fn_ctx = saved_ctx
-	c.poly_env = saved_env
-	if is_accepted {
+	defer {
+		c.fn_ctx = saved_ctx
+	}
+	n := c.modify_fn_numbers[template_key] or {
+		number :: c.declare_modify_fn(unit, modify_body, template_scope_id, env, pos) or { return none }
+		c.modify_fn_numbers[template_key] = number
+		number
+	}
+
+	// `__w_modify_<n>.<T, ...>()` runs the block as W code with the types of `env`
+	callee :: c.make_ident('__w_modify_${n}'@(c.allocator), unit.scope_id, 0, pos)
+	call_id :: c.make_call(callee, []ast.ExprId{}, 0, pos)
+	call := unit.code_ast.expr_ref(call_id)
+	call.data.call.poly_args = env.tids.clone(unit.code_ast.allocator)
+	value := c.make_comptime_value_run_call(unit, call_id) or { return none }
+	if value.kind != .string || value.string_value.len == 0 {
+		panic('(${@code.file}:${@code.line}) unexpected `\$modify` result')
+	}
+	if value.string_value[0] == `-` {
+		return value.string_value.substr(1, int(value.string_value.len))
+	}
+
+	binds :: c.modify_binds[n] or { []ModifyBind{} }
+	for index_text in value.string_value.substr(1, int(value.string_value.len)).split(' ', c.allocator) {
+		if index_text == '' {
+			continue
+		}
+		bind :: binds[index_text.int()]
+		saved_env :: c.poly_env
+		c.poly_env = env
+		bound_tid :: c.type_resolve(bind.tid, template_scope_id, bind.pos)
+		c.poly_env = saved_env
+		if bound_tid <= 0 {
+			return none
+		}
+		env.tids[env.index_of(bind.name)] = bound_tid
+	}
+	return none
+}
+
+// `T = <type>` statement
+struct ModifyBind {
+	name string
+	tid  types.TypeId
+	pos  w.Pos
+}
+
+// declare_modify_fn declares `$modify` block `modify_body` of template fn scope `template_scope_id` as template fn
+// `__w_modify_<n>` of `unit`, with the type parameters of `env` and its helpers. declare_modify_fn returns `n`.
+fn (c &Cat) declare_modify_fn(unit &Unit, modify_body ast.StmtId, template_scope_id string, env &PolyEnv, pos w.Pos) ?int {
+	a := unit.code_ast
+	c.modify_fn_count++
+	n :: c.modify_fn_count
+	params := []string{cap: env.names.len, @allocator: c.allocator}
+	for i, name in env.names {
+		params << if env.is_value[i] { '\$${name} int'@(c.allocator) } else { '\$${name}'@(c.allocator) }
+	}
+	type_params :: params.join(', ', c.allocator)
+	source_lines := []string{cap: 13, @allocator: c.allocator}
+	source_lines << "__w_modify_msg_${n} :string= ''"@(c.allocator)
+	source_lines << "__w_modify_binds_${n} :string= ''"@(c.allocator)
+	source_lines << 'fn __w_modify_bind_${n}(index int) {'@(c.allocator)
+	source_lines << '\t__w_modify_binds_${n} = \'\${__w_modify_binds_${n}} \${index}\''@(c.allocator)
+	source_lines << '}'
+	source_lines << 'fn __w_modify_reject_${n}(msg string) {'@(c.allocator)
+	source_lines << '\t__w_modify_msg_${n} = msg'@(c.allocator)
+	source_lines << '}'
+	source_lines << 'fn __w_modify_result_${n}(is_accepted bool) string {'@(c.allocator)
+	source_lines << '\tif is_accepted {'
+	source_lines << '\t\treturn \'+\${__w_modify_binds_${n}}\''@(c.allocator)
+	source_lines << '\t}'
+	source_lines << "\treturn '-\${__w_modify_msg_${n}}'"@(c.allocator)
+	source_lines << '}'
+	source_lines << 'fn __w_modify_${n}.<${type_params}>() string {'@(c.allocator)
+	source_lines << '\treturn __w_modify_result_${n}(true)'@(c.allocator)
+	source_lines << '}'
+	stmts :: c.parse_input(a, w.Input{source: source_lines.join('\n', c.allocator), type: .code}, unit.scope_id) or {
+		c.error('internal error: `\$modify` code does not parse: ${err.msg()}'@error, pos)
 		return none
 	}
-	return c.modify_msg
+	stub :: a.fn_data(a.expr(a.stmt(stmts[stmts.len - 1]).data.decl.value))
+	stub_scope :: ast.fn_scope_id(c.ts, stub)
+	// the block's statements becomes body of the stub with source positions
+	block_copy := a.copy_stmt(modify_body)
+	c.rescope_stmt(a, block_copy, Rescope{
+		from: template_scope_id
+		to:   stub_scope
+	})
+	c.rewrite_modify_stmt(a, block_copy, n, stub_scope, env)
+	copied :: a.stmt(block_copy).data.block
+	accept_sid :: a.stmt(stub.body).data.block.body[0]
+	c.rescope_stmt(a, accept_sid, Rescope{
+		from: a.stmt(stub.body).data.block.scope_id
+		to:   copied.scope_id
+	})
+	body := []ast.StmtId{cap: copied.body.len + 1, @allocator: a.allocator}
+	for sid in copied.body {
+		body << sid
+	}
+	if body.len == 0 || a.stmt_kind(body[body.len - 1]) != .return_stmt {
+		body << accept_sid
+	}
+	stub_body := a.stmt_ref(stub.body)
+	stub_body.data.block.scope_id = copied.scope_id
+	stub_body.data.block.body = body
+	for sid in stmts {
+		c.declare_value(unit, sid)
+		a.body << sid
+	}
+	return n
 }
 
-// is_modify_block_accepted runs statements of `$modify` block `sid`, returns `false` if one returns `false`.
-fn (c &Cat) is_modify_block_accepted(unit &Unit, sid ast.StmtId, scope_id string) bool {
-	a := unit.code_ast
-	for body_sid in a.stmt(sid).data.block.body {
-		st :: a.stmt(body_sid)
-		match st.kind {
-			.decl {
-				decl :: st.data.decl
-				c.fn_ctx.locals << Local{
-					ident:          decl.ident
-					comptime_value: decl.value
-					pos:            st.pos
-				}
+// rewrite_modify_stmt rewrites `return x` to `return __w_modify_result_<n>(x)` and `$error(msg)` to
+// `__w_modify_reject_<n>(msg)` in statement `sid` of a `$modify` block copy.
+fn (c &Cat) rewrite_modify_stmt(a &ast.Ast, sid ast.StmtId, n int, scope_id string, env &PolyEnv) {
+	st := a.stmt_ref(sid)
+	match st.kind {
+		.block {
+			for inner_sid in st.data.block.body {
+				c.rewrite_modify_stmt(a, inner_sid, n, scope_id, env)
 			}
-			.comptime_stmt {
-				comptime_data :: st.data.ct
-				if comptime_data.ct_ident != .error {
-					// only `$error` runs, others accept bindings
-					return true
-				}
-				c.modify_msg = c.comptime_string(unit, scope_id, a.stmt(comptime_data.stmt_body).data.es.expr) or { '' }
-			}
-			.return_stmt {
-				value :: c.make_comptime_value_eval(unit, scope_id, st.data.es.expr, false) or {
-					c.modify_eval_error(err.msg(), a.expr(st.data.es.expr).pos)
-					return true
-				}
-				return value.kind != .bool || value.bool_value
-			}
-			.expr_stmt {
-				expr :: a.expr(st.data.es.expr)
-				if expr.kind == .if_expr {
-					if_data := expr.data.if
-					branch := c.modify_taken_branch(unit, if_data, scope_id)
-					if branch != ast.c_nothing && !c.is_modify_block_accepted(unit, branch, scope_id) {
-						return false
+		}
+		.return_stmt {
+			st.data.es.expr = c.make_modify_helper_call(a, 'result', n, st.data.es.expr, scope_id, st.pos)
+		}
+		.comptime_stmt {
+			if st.data.ct.ct_ident == .error {
+				msg :: a.stmt(st.data.ct.stmt_body).data.es.expr
+				call :: c.make_modify_helper_call(a, 'reject', n, msg, scope_id, st.pos)
+				st.kind = .expr_stmt
+				st.data = ast.StmtData{
+					es: ast.ExprStmtData{
+						expr: call
 					}
 				}
-			}
-			else {
-				c.error('`\$modify` supports declarations, `if`, `return` and `\$error`, not `${st.kind}`'@error, st.pos)
-				return true
+			} else if st.data.ct.stmt_body != ast.c_nothing {
+				c.rewrite_modify_stmt(a, st.data.ct.stmt_body, n, scope_id, env)
 			}
 		}
+		.expr_stmt {
+			e :: a.expr(st.data.es.expr)
+			if e.kind == .assign && a.expr_kind(e.data.infix.right) == .comptime_expr
+				&& a.expr(e.data.infix.right).data.ct.ct_ident == .type_arg {
+				name :: a.expr(e.data.infix.left).data.ident.value
+				i :: env.index_of(name)
+				if i < 0 || env.is_value[i] {
+					c.error('`${name}` is not a type parameter of the function, `${name} = <type>` can not bind it'@error, e.pos)
+					a.delete_stmt(sid)
+					return
+				}
+				binds := c.modify_binds[n] or { []ModifyBind{@allocator: c.allocator} }
+				binds << ModifyBind{
+					name: name
+					tid:  a.expr(e.data.infix.right).data.ct.poly_args[0]
+					pos:  e.pos
+				}
+				c.modify_binds[n] = binds
+				index :: c.make_int(i64(binds.len - 1), .int, e.pos)
+				st.data.es.expr = c.make_modify_helper_call(a, 'bind', n, index, scope_id, st.pos)
+				return
+			}
+			if e.kind == .if_expr {
+				c.rewrite_modify_stmt(a, e.data.if.body, n, scope_id, env)
+				for elseif in e.data.if.elseif {
+					c.rewrite_modify_stmt(a, elseif.body, n, scope_id, env)
+				}
+				if e.data.if.else_id != ast.c_nothing {
+					c.rewrite_modify_stmt(a, e.data.if.else_id, n, scope_id, env)
+				}
+			}
+		}
+		.for_stmt {
+			c.rewrite_modify_stmt(a, st.data.for.stmt_body, n, scope_id, env)
+		}
+		else {}
 	}
-	return true
 }
 
-// modify_eval_error errors on expressions of `$modify` blocks that can not be evaluated at compile time.
-fn (c &Cat) modify_eval_error(msg string, pos w.Pos) {
-	c.error('`\$modify` can not evaluate this at compile time: ${msg}'@error, pos)
-}
-
-// modify_taken_branch returns block of taken `if` branch, or `c_nothing`.
-fn (c &Cat) modify_taken_branch(unit &Unit, if_data ast.IfExprData, scope_id string) ast.StmtId {
-	a := unit.code_ast
-	cond_value := c.make_comptime_value_eval(unit, scope_id, if_data.cond, false) or {
-		c.modify_eval_error(err.msg(), a.expr(if_data.cond).pos)
-		return ast.c_nothing
-	}
-	if cond_value.kind == .bool && cond_value.bool_value {
-		return if_data.body
-	}
-	for elseif in if_data.elseif {
-		elseif_value := c.make_comptime_value_eval(unit, scope_id, elseif.cond, false) or {
-			c.modify_eval_error(err.msg(), a.expr(elseif.cond).pos)
-			return ast.c_nothing
+// make_modify_helper_call returns call `__w_modify_<helper>_<n>(arg)` in scope `scope_id`, made in `a`.
+fn (c &Cat) make_modify_helper_call(a &ast.Ast, helper string, n int, arg ast.ExprId, scope_id string, pos w.Pos) ast.ExprId {
+	callee :: a.make_expr(ast.Expr{
+		kind: .ident
+		pos:  pos
+		data: ast.ExprData{
+			ident: ast.IdentData{
+				value:    c.facts.intern('__w_modify_${helper}_${n}'@(c.facts.allocator))
+				scope_id: scope_id
+			}
 		}
-		if elseif_value.kind == .bool && elseif_value.bool_value {
-			return elseif.body
+	})
+	args := []ast.ExprId{cap: 1, @allocator: a.allocator}
+	args << arg
+	return a.make_expr(ast.Expr{
+		kind: .call
+		pos:  pos
+		data: ast.ExprData{
+			call: ast.CallData{
+				left:     callee
+				exprs:    args
+				scope_id: scope_id
+			}
 		}
-	}
-	return if_data.else_id
+	})
 }
 
 // poly_type_instance returns struct type baked from template `sym` for type arguments of `type_data`, or 0.

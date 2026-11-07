@@ -109,7 +109,9 @@ pub struct Cat {
 	array_literal_depth   int // nesting depth of array literals being checked
 	is_ptr_elem_target    bool // target of the assignment being checked is a pointer element
 	template_instances    #[string]int // fn template key -> instance count
-	modify_msg            string // `$error` message of the `$modify` block being run
+	modify_fn_numbers     #[string]int // `n` of `__w_modify_<n>` of template fn keys, see `declare_modify_fn`
+	modify_fn_count       int
+	modify_binds          #[int][]ModifyBind // `T = <type>` statements of `__w_modify_<n>`
 	heap_init_literal     ast.ExprId // struct literal of the `&T{...}` being checked
 	is_cycle_reported     bool // a dependency cycle of globals has an error, one is enough
 	file_imports          []FileImport

@@ -1513,6 +1513,9 @@ pub fn (f &Fmt) expr(a &Ast, id ExprId) string {
 			if ct.ct_ident == .sizeof && ct.poly_args.len == 1 {
 				return '\$sizeof(${f.type(a, ct.poly_args[0])})'@(al)
 			}
+			if ct.ct_ident == .type_arg {
+				return f.type(a, ct.poly_args[0])
+			}
 			if ct.ct_ident == .typeof && ct.poly_args.len == 1 {
 				return '\$typeof(${f.type(a, ct.poly_args[0])})'@(al)
 			}

@@ -72,7 +72,7 @@ fn (c &Cat) type_of_chan_elem(tid types.TypeId) ?types.TypeId {
 	return none
 }
 
-// local_typeof returns type of `ident := \$typeof(...)` declared in a `\$modify` block, or `none`.
+// local_typeof returns type of local `ident :: \$typeof(...)`, or `none`.
 fn (c &Cat) local_typeof(unit &Unit, ident string) ?types.TypeId {
 	if c.fn_ctx.unit != unit {
 		return none

@@ -5,7 +5,7 @@ struct Opt {
 fn make() $T
 $modify {
 	ti :: $typeof(T)
-	return ti.kind == TypeInfoKind.struct
+	return ti.kind == .struct
 } {
 	return T{}
 }

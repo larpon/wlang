@@ -1,4 +1,0 @@
-error_modify_unsupported_stmt.w:3:2: error: `$modify` supports declarations, `if`, `return` and `$error`, not `.for_stmt`
-$modify {
-  for {
-  ~~~

@@ -1617,6 +1617,10 @@ fn (c &Cat) resolve_comptime_expr(id ast.ExprId, e ast.Expr, expected_type types
 				data: types.TypeData{ffi: types.FFIData{ffi_user: comptime.ct_ident == .library}}
 			})
 		}
+		.type_arg {
+			c.error('a type is a value only in `T = <type>` of a `\$modify` block'@error, e.pos)
+			return 0
+		}
 		else {
 			c.error('unsupported compile time expression `\$${ast.ct_ident_name(comptime.ct_ident)}`'@error, e.pos)
 			return 0

@@ -256,7 +256,7 @@ fn make_mapper(input []string, config ParseConfig) FlagMapper.<$T> {
 pub fn to_struct(input []string, config ParseConfig) !Mapped.<$T>
 $modify {
 	ti :: $typeof(T)
-	if ti.kind != TypeInfoKind.struct {
+	if ti.kind != .struct {
 		$error('flag.to_struct: `T` must be a struct')
 		return false
 	}
@@ -279,7 +279,7 @@ $modify {
 pub fn using(defaults $T, input []string, config ParseConfig) !Mapped.<$T>
 $modify {
 	ti :: $typeof(T)
-	if ti.kind != TypeInfoKind.struct {
+	if ti.kind != .struct {
 		$error('flag.using: `T` must be a struct')
 		return false
 	}
@@ -299,7 +299,7 @@ $modify {
 pub fn to_doc(of $T, dc DocConfig) !string
 $modify {
 	ti :: $typeof(T)
-	if ti.kind != TypeInfoKind.struct {
+	if ti.kind != .struct {
 		$error('flag.to_doc: `T` must be a struct')
 		return false
 	}

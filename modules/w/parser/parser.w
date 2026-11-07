@@ -93,6 +93,7 @@ pub struct State {
 	attributes          [4]ast.Attribute
 	is_pub              bool // `true` if `pub` is encountered
 	in_field_default    bool // `true` if parsing a struct/union field default value
+	in_modify           bool // `true` if parsing a `$modify` block
 	// `select`
 	in_select_head      bool
 	selects             int

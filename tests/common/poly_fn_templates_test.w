@@ -24,8 +24,7 @@ $modify {
 
 fn pick_first(a $T, b $T) $T
 $modify {
-	T = int
-	return true
+	return $typeof(T).kind == .primitive
 } {
 	return a
 }

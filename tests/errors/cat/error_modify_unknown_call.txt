@@ -1,4 +1,4 @@
-error_modify_unknown_call.w:4:26: error: `$modify` can not evaluate this at compile time: `TypeInfo` has no method `no_such_method`
+error_modify_unknown_call.w:4:12: error: type `TypeInfo` has no field or method `no_such_method`
   ti := $typeof(T)
   return ti.no_such_method('int')
-                          ~
+            ~

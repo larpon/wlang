@@ -1,0 +1,4 @@
+error_comptime_if_runtime_local.w:3:22: error: `name` is not known at compile time, declare it with `::`
+  name := 'w'
+  $if name.starts_with('w') {
+                      ~

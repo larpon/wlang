@@ -103,6 +103,10 @@ fn (c &Cat) make_comptime_value_run_call(unit &Unit, id ast.ExprId) !ComptimeVal
 		return error('unsupported compile time call'@error)
 	}
 	a := unit.code_ast
+
+	for child_id in a.child_exprs(id, c.allocator) {
+		c.inline_comptime_locals(a, child_id)!
+	}
 	e := a.expr(id)
 	call :: a.make_expr(e)
 	a.set_expr(id, ast.Expr{
@@ -111,6 +115,7 @@ fn (c &Cat) make_comptime_value_run_call(unit &Unit, id ast.ExprId) !ComptimeVal
 		data: ast.ExprData{ct: ast.ComptimeExprData{ct_ident: .run, left: call}}
 	})
 	saved :: c.fn_ctx
+	first_run :: int(c.comptime_runs.len)
 	tid :: c.check_expr(id, 0)
 	if tid <= 0 || c.has_errors {
 		return error('unsupported compile time call'@error)
@@ -122,12 +127,39 @@ fn (c &Cat) make_comptime_value_run_call(unit &Unit, id ast.ExprId) !ComptimeVal
 	c.check_queued_decls()
 	c.rewrite_pending()
 	c.fn_ctx = saved
-	c.run_comptime()
+	// only `$run`s of this call (others might still be checked). Currently the VM run them without building and starting a program
+	saved_backend :: c.comptime_backend
+	c.comptime_backend = .vm
+	for run_index := first_run; run_index < int(c.comptime_runs.len) && !c.has_errors; run_index++ {
+		c.run_in_order(run_index)
+	}
+	c.comptime_backend = saved_backend
 	c.fn_ctx = saved
 	if c.has_errors {
 		return error('compile time call failed'@error)
 	}
 	return c.make_comptime_value_eval(unit, unit.scope_id, id, true)
+}
+
+// inline_comptime_locals replaces locals in expression `id` with copies of their compile time values.
+fn (c &Cat) inline_comptime_locals(a &ast.Ast, id ast.ExprId) ! {
+	e :: a.expr(id)
+	if e.kind == .ident {
+		local_index :: c.find_local(e.data.ident.value)
+		if local_index < 0 {
+			return
+		}
+		value_id :: c.fn_ctx.locals[local_index].comptime_value
+		if value_id == ast.c_nothing {
+			return error('`${e.data.ident.value}` is not known at compile time, declare it with `::`'@error)
+		}
+		a.set_expr(id, a.expr(a.copy_expr(value_id)))
+		c.inline_comptime_locals(a, id)!
+		return
+	}
+	for child_id in a.child_exprs(id, c.allocator) {
+		c.inline_comptime_locals(a, child_id)!
+	}
 }
 
 // run_comptime executes all `$run` calls not executed yet.
@@ -253,6 +285,47 @@ fn (c &Cat) run_exec(run Run) {
 			}
 		}
 	}
+	hidden_body := []ast.StmtId{}
+	if name == '' && !run_unit.is_program {
+		name = '__w_run_${int(run.expr)}'@(c.allocator)
+		key :: c.facts.intern('${run_unit.scope_id}.${name}'@(c.facts.allocator))
+		hidden_sid := a.make_stmt(ast.Stmt{
+			kind: .decl
+			pos:  e.pos
+			data: ast.StmtData{
+				decl: ast.DeclData{
+					ident:    name
+					scope_id: run_unit.scope_id
+					value:    run.expr
+				}
+			}
+		})
+		run_unit.syms[name] = Sym{
+			kind:          .variable
+			tid:           tid
+			unit:          run_unit
+			stmt:          hidden_sid
+			expr:          run.expr
+			decl_scope_id: run_unit.scope_id
+			key:           key
+			pos:           e.pos
+		}
+		run_unit.comptime_consts[name] = run.expr
+		c.insert_object(run_unit.scope_id, facts.ObjectRec{kind: .var_obj, ident: name, tid: tid})
+		hidden_body = []ast.StmtId{cap: a.body.len + 1, @allocator: c.allocator}
+		for sid in a.body {
+			hidden_body << sid
+		}
+		hidden_body << hidden_sid
+		a.body = hidden_body
+	}
+	defer(fn) {
+		if hidden_body.len > 0 {
+			run_unit.syms.delete(name)
+			run_unit.comptime_consts.delete(name)
+			c.facts.remove_from_scope(run_unit.scope_id, name)
+		}
+	}
 	if name != '' {
 		live[run_unit.syms[name].key] = true
 		a.set_expr(run.expr, a.expr(call))
@@ -274,8 +347,6 @@ fn (c &Cat) run_exec(run Run) {
 		}
 	} else if run_unit.is_program {
 		program_pre_stmts = call_pre_stmts
-	} else if call_pre_stmts.len > 0 {
-		panic('(${@code.file}:${@code.line}) unexpected temporaries of `\$run` in module "${run_unit.key}"')
 	}
 	for unit in c.units {
 		c.run_body(unit, live, program_pre_stmts, return_id, e.pos)

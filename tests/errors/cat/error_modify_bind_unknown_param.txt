@@ -1,0 +1,4 @@
+error_modify_bind_unknown_param.w:3:4: error: `U` is not a type parameter of the function, `U = <type>` can not bind it
+$modify {
+  U = int
+    ~
