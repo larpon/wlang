@@ -94,7 +94,7 @@ pub fn (c &Infer) resolve_type(tid types.TypeId, from_scope string) types.TypeId
 		}
 		.fn_type {
 			params := []types.ParamRec{cap: rec.data.fnt.params.len, @allocator: c.ts.allocator}
-			for _, p in rec.data.fnt.params {
+			for p in rec.data.fnt.params {
 				params << types.ParamRec{ident: p.ident, tid: c.resolve_type(p.tid, from_scope), is_variadic: p.is_variadic}
 			}
 			ret := if rec.data.fnt.return_type != types.c_tid_nothing { c.resolve_type(rec.data.fnt.return_type, from_scope) } else { rec.data.fnt.return_type }
@@ -270,7 +270,7 @@ pub fn (c &Infer) infer_type_of_expr(code_ast &ast.Ast, scope_id string, expr as
 	}
 	if expr.kind == .fn_expr {
 		params := []types.ParamRec{cap: code_ast.fn_data(expr).params.len, @allocator: c.ts.allocator}
-		for _, prm in code_ast.fn_data(expr).params {
+		for prm in code_ast.fn_data(expr).params {
 			params << types.ParamRec{ident: prm.ident, tid: prm.tid, is_variadic: prm.is_variadic}
 		}
 		return c.ts.add_fn(params, code_ast.fn_data(expr).return_tid, 0)
@@ -298,14 +298,14 @@ pub fn (c &Infer) infer_type_of_expr(code_ast &ast.Ast, scope_id string, expr as
 			if inner.kind == .if_expr {
 				branches := []ast.StmtId{cap: inner.data.if.elseif.len + 2, @allocator: c.ts.allocator}
 				branches << inner.data.if.body
-				for _, ei in inner.data.if.elseif {
+				for ei in inner.data.if.elseif {
 					branches << ei.body
 				}
 				if inner.data.if.else_id != ast.c_nothing {
 					branches << inner.data.if.else_id
 				}
 				t := types.TypeId(0)
-				for _, branch in branches {
+				for branch in branches {
 					bt := c.infer_branch_result_type(code_ast, scope_id, branch) or { continue }
 					if t == 0 {
 						t = bt
@@ -326,7 +326,7 @@ pub fn (c &Infer) infer_type_of_expr(code_ast &ast.Ast, scope_id string, expr as
 		if t := c.infer_branch_result_type(code_ast, scope_id, expr.data.if.body) {
 			return t
 		}
-		for _, ei in expr.data.if.elseif {
+		for ei in expr.data.if.elseif {
 			if t := c.infer_branch_result_type(code_ast, scope_id, ei.body) {
 				return t
 			}
@@ -511,7 +511,7 @@ fn (c &Infer) infer_member(code_ast &ast.Ast, scope_id string, expr ast.Expr) !t
 	resolved := c.facts.resolve_type(left_type, scope_id, alias: true)
 	rec :: c.ts.get(resolved)
 	if rec.kind == .struct_type || rec.kind == .union_type {
-		for _, fld in rec.data.st.fields {
+		for fld in rec.data.st.fields {
 			if fld.ident == ident {
 				return fld.tid
 			}
@@ -545,7 +545,7 @@ fn (c &Infer) builtin_field_type(type_ident string, ident string) ?types.TypeId 
 	if rec.kind != .struct_type {
 		return none
 	}
-	for _, fld in rec.data.st.fields {
+	for fld in rec.data.st.fields {
 		if fld.ident == ident {
 			return fld.tid
 		}
@@ -853,7 +853,7 @@ pub fn (c &Infer) infer_branch_result_type(code_ast &ast.Ast, scope_id string, b
 		if t := c.infer_branch_result_type(code_ast, scope_id, inner_expr.data.if.body) {
 			return t
 		}
-		for _, ei in inner_expr.data.if.elseif {
+		for ei in inner_expr.data.if.elseif {
 			if t := c.infer_branch_result_type(code_ast, scope_id, ei.body) {
 				return t
 			}
@@ -961,7 +961,7 @@ pub fn (c &Infer) resolve_method_fn_type(code_ast &ast.Ast, scope_id string, cal
 	prec := c.ts.get(c.ts.with_refs(resolved, 0))
 	if prec.kind == .primitive
 		&& (prec.data.prim.prim.is_integer() || prec.data.prim.prim == .untyped_int || prec.data.prim.prim == .untyped_rune) {
-		for _, owner in [2]string{'global.u8', 'global.int'} {
+		for owner in [2]string{'global.u8', 'global.int'} {
 			ft :: c.method_fn_tid(callee.data.ident.value, owner)
 			if ft > 0 {
 				return ft
@@ -1020,7 +1020,7 @@ pub fn (c &Infer) is_fn_ptr_field(tid types.TypeId, ident string, scope_id strin
 	if rec.kind != .struct_type && rec.kind != .union_type {
 		return false
 	}
-	for _, f in rec.data.st.fields {
+	for f in rec.data.st.fields {
 		if f.ident == ident {
 			ft := c.facts.resolve_type(f.tid, rec.data.st.scope_id, ptr: false, alias: true)
 			return c.ts.kind_of(ft) == .fn_type
