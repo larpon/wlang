@@ -1,0 +1,4 @@
+error_hmac_hasher_methods.w:11:11: error: `$modify` of polymorphic function "global.hmac.hmac" rejected type input: hmac.hmac: `T` must have methods `write`, `sum`, `size` and `block_size`, like `sha3.Hasher`
+  out := []u8{len: 32}
+  hmac.hmac(NotAHasher{}, [u8(1)], [u8(2)], out)
+           ~

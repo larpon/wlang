@@ -1,0 +1,4 @@
+error_hmac_hasher_ref.w:7:11: error: `$modify` of polymorphic function "global.hmac.hmac" rejected type input: hmac.hmac: `h` must be a hasher struct passed by value, like `sha3.make_hasher256()`
+  out := []u8{len: 32}
+  hmac.hmac(&h, [u8(1)], [u8(2)], out)
+           ~
