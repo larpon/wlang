@@ -37,7 +37,7 @@ fn main() {
 
 	all_changed_wfiles :: changed.output.trim_space().split_into_lines()
 	wfiles := []string{}
-	for _, file in all_changed_wfiles {
+	for file in all_changed_wfiles {
 		if file != '' {
 			wfiles << file
 		}
@@ -48,7 +48,7 @@ fn main() {
 	}
 	wexe :: wlang()
 	quoted := []string{}
-	for _, wfile in wfiles {
+	for wfile in wfiles {
 		quoted << os.quoted_path(wfile)
 	}
 	all_wfiles_on_a_line :: quoted.join(' ')
@@ -61,7 +61,7 @@ fn main() {
 		exit(verify_result.exit_code)
 	} else {
 		eprintln('The W pre commit hook will format ${wfiles.len} W file(s):')
-		for _, wfile in wfiles {
+		for wfile in wfiles {
 			eprintln('    ${term.bold(wfile)}')
 		}
 		os.system('${wexe} fmt -w ${all_wfiles_on_a_line}')

@@ -36,7 +36,7 @@ c_flags :: [8]cli.Flag{
 // flag_table returns `c_flags` as an array for `cli`.
 fn flag_table(a mem.Allocator) []cli.Flag {
 	out := []cli.Flag{cap: c_flags.len, @allocator: a}
-	for _, f in c_flags {
+	for f in c_flags {
 		out << f
 	}
 	return out
@@ -48,7 +48,7 @@ fn parse_options(args []string, a mem.Allocator) !Options {
 	opt := Options{
 		paths: p.rest
 	}
-	for _, v in p.values {
+	for v in p.values {
 		if v.name == 'verbose' {
 			opt.verbose = true
 		} else if v.name == 'silent' {
@@ -214,14 +214,14 @@ fn first_difference(vm_out string, c_out string, a mem.Allocator) string {
 
 fn indent(s string, prefix string, a mem.Allocator) string {
 	out := []string{@allocator: a}
-	for _, line in s.trim_space(a).split_into_lines(a) {
+	for line in s.trim_space(a).split_into_lines(a) {
 		out << '${prefix}${line}'@(a)
 	}
 	return out.join('\n', a)
 }
 
 fn matches_any(path string, globs string, a mem.Allocator) bool {
-	for _, glob in globs.split(',', a) {
+	for glob in globs.split(',', a) {
 		g := glob.trim_space(a)
 		if g != '' && (path.match_glob(g) || path.match_glob('*${g}'@(a))) {
 			return true
@@ -269,7 +269,7 @@ fn main() {
 		wlang:   wlang
 		w_flags: w_flags
 	}
-	for _, path in runner.collect_files(opt.paths, a) {
+	for path in runner.collect_files(opt.paths, a) {
 		if only != '' && !matches_any(path, only, a) {
 			continue
 		}
@@ -391,7 +391,7 @@ fn main() {
 		}
 		if !ok || !opt.silent {
 			println('${status}${progress(n, s.files.len, a)} ${cell('vm', &vm_r, ran[0], a)}${cell('c', &c_r, ran[1], a)}${tf.kind()} ${tf.path}'@(a))
-			for _, d in details {
+			for d in details {
 				println(d)
 			}
 		}

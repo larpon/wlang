@@ -96,7 +96,7 @@ fn main() {
 		if opt.target_os != '' || opt.arch != '' {
 			fail('`-all` regenerates every seed C source in `${opt.out}/`, it can not be combined with `-os`/`-arch`', 64)
 		}
-		for _, file in os.ls(opt.out) or { fail(err.msg(), 1) } {
+		for file in os.ls(opt.out) or { fail(err.msg(), 1) } {
 			if file.starts_with('wlang_') && file.ends_with('.c') {
 				targets << seed_target(file)
 			}
@@ -126,7 +126,7 @@ fn main() {
 	w2 :: os.join_path(tmp, 'w2')
 	run('${wlang} -b c -o ${w1} cmd/wlang.w')
 	run('${w1} -b c -o ${w2} cmd/wlang.w')
-	for _, t in targets {
+	for t in targets {
 		target_os :: t.target_os
 		arch := t.arch
 		seed := os.join_path(opt.out, 'wlang_${target_os}_${arch}.c')
@@ -175,7 +175,7 @@ fn check(dir string) {
 	out_flag :: if dir == 'seed' { '' } else { ' -o ${dir}' }
 	refresh :: 'refresh the seed C sources with `cmd/wlang run cmd/tools/${c_name}.w -all${out_flag}`'
 	seeds := []string{}
-	for _, file in os.ls(dir) or { fail(err.msg(), 1) } {
+	for file in os.ls(dir) or { fail(err.msg(), 1) } {
 		if file.starts_with('wlang_') && file.ends_with('.c') {
 			seeds << file
 		}
@@ -185,11 +185,11 @@ fn check(dir string) {
 	}
 	seeds.sort()
 	commits := []string{}
-	for _, file in seeds {
+	for file in seeds {
 		commits << seed_commit(os.join_path(dir, file)) or { fail(err.msg(), 1) }
 	}
 	commit := commits[0]
-	for _, c in commits {
+	for c in commits {
 		if c != commit {
 			lines := []string{}
 			for i, f in seeds {
@@ -242,7 +242,7 @@ fn check(dir string) {
 	// *all* seed C sources are currently generated from the same compiler (and commit) so `w0` *should* build current
 	// sources for *other* targets like they themselves would do - only with platform specifics (e.g. in `$if @os.windows {}`)
 	// that host / bootstrap can/does not compile
-	for _, file in seeds {
+	for file in seeds {
 		t := seed_target(file)
 		if t.target_os == os.user_os() && t.arch == target.host_arch() {
 			continue

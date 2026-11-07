@@ -94,7 +94,7 @@ fn parse_embed_spec(spec string, kind EmbedKind, al mem.Allocator) Embed {
 
 fn parse_defines(raw []string, al mem.Allocator) #[string]string {
 	defines := #[string]string{@allocator: al}
-	for _, d in raw {
+	for d in raw {
 		eq := d.index_u8(`=`)
 		if eq > 0 {
 			defines[d.substr(0, eq, al)] = d.substr(eq + 1, int(d.len), al)
@@ -248,7 +248,7 @@ fn gen_w_wrapper(embeds []Embed, work_dir string, al mem.Allocator) string {
 	b.writeln('\t}')
 	b.writeln('\tv := &ran.loaded.vm')
 	b.writeln('\tif v.errors.len > 0 {')
-	b.writeln('\t\tfor _, e in v.errors {')
+	b.writeln('\t\tfor e in v.errors {')
 	b.writeln('\t\t\teprintln(e.text)')
 	b.writeln('\t\t}')
 	b.writeln('\t\texit(1)')
@@ -272,7 +272,7 @@ fn print_usage(al mem.Allocator) {
 
 // prepare_embeds copies each embed into `work_dir/<name>` for V's `$embed_file`.
 fn prepare_embeds(embeds []Embed, work_dir string, verbose bool, al mem.Allocator) ! {
-	for _, e in embeds {
+	for e in embeds {
 		if !os.is_file(e.src, al) {
 			return error('embed not found: "${e.src}"'@error)
 		}
@@ -318,13 +318,13 @@ fn main() {
 	defines :: parse_defines(opt.define, al)
 
 	embeds := []Embed{@allocator: al}
-	for _, spec in opt.embed_lib {
+	for spec in opt.embed_lib {
 		embeds << parse_embed_spec(spec, .lib, al)
 	}
-	for _, spec in opt.embed_payload {
+	for spec in opt.embed_payload {
 		embeds << parse_embed_spec(spec, .payload, al)
 	}
-	for _, spec in opt.embed_payload_lib {
+	for spec in opt.embed_payload_lib {
 		embeds << parse_embed_spec(spec, .payload_lib, al)
 	}
 
@@ -413,7 +413,7 @@ fn main() {
 
 // embeds_any returns `true` if an embed in `embeds` is of `kind`.
 fn embeds_any(embeds []Embed, kind EmbedKind) bool {
-	for _, e in embeds {
+	for e in embeds {
 		if e.kind == kind {
 			return true
 		}
