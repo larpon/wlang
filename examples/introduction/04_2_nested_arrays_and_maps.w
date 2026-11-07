@@ -31,7 +31,7 @@ fn main() {
 	grid[1] << 6
 	assert grid[1].len == 3
 	// Outer `free()` only free the outer buffer, so we free the rows first
-	for _, row in grid {
+	for row in grid {
 		row.free()
 	}
 	grid.free()
