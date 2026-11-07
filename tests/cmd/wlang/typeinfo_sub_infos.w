@@ -6,6 +6,26 @@ struct Point {
 	x int
 }
 
+fn (p &Point) doubled() int {
+	return p.x * 2
+}
+
+// has_doubled returns `true` if `T` has method `doubled`.
+fn has_doubled(v $T) bool {
+	$if $typeof(T).has_method('doubled') {
+		return true
+	} $else {
+		return false
+	}
+}
+
+fn check_has_doubled(v $T) int
+$modify {
+	return $typeof(T).has_method('doubled')
+} {
+	return v.doubled()
+}
+
 struct Node {
 	next &Node
 }
@@ -99,6 +119,13 @@ fn main() {
 	assert pointee_name(p) == ''
 	assert elem_name(xs) == 'int'
 	assert wants_point_ref(rp)
+
+	// poly `$T` methods checked/evaluated at compile time
+	assert has_doubled(p)
+	assert has_doubled(rp)
+	assert !has_doubled(xs)
+	assert !has_doubled(1)
+	assert check_has_doubled(p) == 2
 
 	// `$for` expose `f.type.elem`
 	$for f in $typeof(SubInfoFields).fields {
