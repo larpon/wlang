@@ -100,12 +100,12 @@ fn (f &FFI) ensure_lib_access(foreign types.Foreign) ! {
 	if foreign.is_system {
 		paths := system_lib_candidates(lib, f.allocator)
 		defer {
-			for _, cand in paths {
+			for cand in paths {
 				f.allocator.free(cand.str)
 			}
 			paths.free()
 		}
-		for _, p in paths {
+		for p in paths {
 			h := dl.open(p, dl.c_rtld_lazy)
 			if h != nil {
 				f.system_libs[lib] = u64(h)
@@ -125,12 +125,12 @@ fn (f &FFI) open_user_lib(foreign types.Foreign) ! {
 	}
 	paths := user_lib_paths(lib, f.allocator)
 	defer {
-		for _, p in paths {
+		for p in paths {
 			f.allocator.free(p.str)
 		}
 		paths.free()
 	}
-	for _, p in paths {
+	for p in paths {
 		h := dl.open(p, dl.c_rtld_lazy)
 		if h != nil {
 			f.user_libs[lib] = u64(h)
@@ -268,7 +268,7 @@ fn (f &FFI) struct_ffi_desc(m &Memory, tid types.TypeId) !FFIStructTypeDesc {
 
 	// Build a NULL-terminated elements array
 	count := 0
-	for _, field in rec.data.st.fields {
+	for field in rec.data.st.fields {
 		frec := ts.get(ts.unwrap_alias(field.tid))
 		if frec.kind == .fixed_array && frec.refs == 0 {
 			count += frec.data.fa.len
@@ -279,7 +279,7 @@ fn (f &FFI) struct_ffi_desc(m &Memory, tid types.TypeId) !FFIStructTypeDesc {
 	elements := &void(m.alloc((count + 1) * c_ptr_size))
 	ep := &usize(elements)
 	i := 0
-	for _, field in rec.data.st.fields {
+	for field in rec.data.st.fields {
 		frec :: ts.get(ts.unwrap_alias(field.tid))
 		if frec.refs > 0 {
 			ep[i] = usize(pointer_ffi_type_ref()!)

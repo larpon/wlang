@@ -135,14 +135,14 @@ pub fn (c &Compiler) compile(node &ast.Ast) ! {
 	// TODO: Urgh. All this is a bit yuk-sauce. We are doing fortune telling. Declare, then define kind of stuff.
 	slot := c.num_defs
 	for module_name, m in mfacts.modules {
-		for _, stmt_id in m.code_ast.body {
+		for stmt_id in m.code_ast.body {
 			if c.stmt_allocates_global(module_name, m.code_ast, stmt_id) && !c.decl_value_is_fn(m.code_ast, stmt_id) {
 				slot++
 			}
 		}
 	}
 	for module_name, m in mfacts.modules {
-		for _, stmt_id in m.code_ast.body {
+		for stmt_id in m.code_ast.body {
 			if c.stmt_allocates_global(module_name, m.code_ast, stmt_id) && c.decl_value_is_fn(m.code_ast, stmt_id) {
 				c.preregister_fn_slot(m.code_ast, stmt_id, slot)
 				if !c.decl_kept(module_name, stmt_id) {
@@ -152,7 +152,7 @@ pub fn (c &Compiler) compile(node &ast.Ast) ! {
 			}
 		}
 	}
-	for _, stmt_id in node.body {
+	for stmt_id in node.body {
 		if c.stmt_allocates_global('', node, stmt_id) {
 			c.preregister_fn_slot(node, stmt_id, slot)
 			slot++
@@ -169,7 +169,7 @@ pub fn (c &Compiler) compile(node &ast.Ast) ! {
 		for module_name, m in mfacts.modules {
 			c.compile_module_decls(module_name, m.code_ast, fns: true)
 		}
-		for _, stmt_id in node.body {
+		for stmt_id in node.body {
 			c.stmt(stmt_id)
 		}
 	} else {
@@ -198,7 +198,7 @@ pub fn (c &Compiler) compile(node &ast.Ast) ! {
 		c.patch_jump(to_program, c.code_end())
 
 		program_fn_defs := []u8{@allocator: c.config.allocator}
-		for _, stmt_id in node.body {
+		for stmt_id in node.body {
 			start := c.code_end()
 			c.stmt(stmt_id)
 			if c.is_global_fn_decl(node, stmt_id) {
@@ -209,7 +209,7 @@ pub fn (c &Compiler) compile(node &ast.Ast) ! {
 			c.emit_op(.return)
 		}
 		c.patch_jump(to_program_fns, c.code_end())
-		for _, b in program_fn_defs {
+		for b in program_fn_defs {
 			c.emit_byte(b)
 		}
 		program_fn_defs.free()
@@ -548,7 +548,7 @@ fn (c &Compiler) try_emit_user_map_method(scope_id string, map_ident string, met
 // module_inits_run_code returns `true` if a module global initializer may call a fn (`x :: f()`).
 fn (c &Compiler) module_inits_run_code(mfacts &facts.Facts) bool {
 	for module_name, m in mfacts.modules {
-		for _, stmt_id in m.code_ast.body {
+		for stmt_id in m.code_ast.body {
 			if !c.stmt_allocates_global(module_name, m.code_ast, stmt_id) || c.decl_value_is_fn(m.code_ast, stmt_id) {
 				continue
 			}
@@ -681,7 +681,7 @@ enum ModuleInits {
 fn (c &Compiler) compile_module_decls(module_name string, module_ast &ast.Ast, pass ModuleCompilePass) {
 	saved_ast :: c.ast
 	c.ast = module_ast
-	for _, stmt_id in module_ast.body {
+	for stmt_id in module_ast.body {
 		stmt := module_ast.stmt(stmt_id)
 		allocates :: c.stmt_allocates_global(module_name, module_ast, stmt_id)
 		if pass.fns {

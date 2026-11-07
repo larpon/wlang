@@ -113,7 +113,7 @@ pub fn (c &Compiler) block_stmt(stmt ast.Stmt) {
 	if stmt.data.block.is_scoped {
 		prev_num_defs := c.num_defs
 
-		for _, stm in stmt.data.block.body {
+		for stm in stmt.data.block.body {
 			c.stmt(stm)
 		}
 
@@ -121,7 +121,7 @@ pub fn (c &Compiler) block_stmt(stmt ast.Stmt) {
 		c.delete_anon_local_symbols(prev_num_defs)
 		c.restore_num_defs(prev_num_defs)
 	} else {
-		for _, stm in stmt.data.block.body {
+		for stm in stmt.data.block.body {
 			c.stmt(stm)
 		}
 	}
@@ -319,7 +319,7 @@ fn (c &Compiler) for_stmt_in_range(stmt ast.Stmt) {
 
 	loop_start_pos := c.code_end()
 
-	for _, prelude_stmt in stmt.data.for.prelude {
+	for prelude_stmt in stmt.data.for.prelude {
 		c.stmt(prelude_stmt)
 	}
 
@@ -356,7 +356,7 @@ fn (c &Compiler) for_stmt_in_range(stmt ast.Stmt) {
 fn (c &Compiler) for_stmt_while(stmt ast.Stmt) {
 	loop_start_pos := c.code_end()
 
-	for _, prelude_stmt in stmt.data.for.prelude {
+	for prelude_stmt in stmt.data.for.prelude {
 		c.stmt(prelude_stmt)
 	}
 
@@ -393,7 +393,7 @@ fn (c &Compiler) for_stmt_classic(stmt ast.Stmt) {
 
 	loop_start_pos := c.code_end()
 
-	for _, prelude_stmt in stmt.data.for.prelude {
+	for prelude_stmt in stmt.data.for.prelude {
 		c.stmt(prelude_stmt)
 	}
 

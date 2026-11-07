@@ -656,7 +656,7 @@ fn resolve_type_ref(f &facts.Facts, t types.TypeId, scope_id string) types.TypeI
 		return resolved
 	}
 	deferred := ts.get(bare).data.type_name
-	for _, scope in [deferred.scope_id, key, w.c_global_ident] {
+	for scope in [deferred.scope_id, key, w.c_global_ident] {
 		if scope == '' {
 			continue
 		}
@@ -674,7 +674,7 @@ fn resolve_type_ref(f &facts.Facts, t types.TypeId, scope_id string) types.TypeI
 fn (c &Compiler) fn_param_types(fn_tid types.TypeId) []types.TypeId {
 	params :: c.types_reg().get(fn_tid).data.fnt.params
 	out := []types.TypeId{cap: params.len, @allocator: c.config.allocator}
-	for _, param in params {
+	for param in params {
 		out << c.variadic_param_type(param)
 	}
 	return out

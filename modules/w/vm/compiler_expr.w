@@ -388,7 +388,7 @@ fn (c &Compiler) compile_module_fn_ref(ident string) bool {
 	mfacts :: c.facts()
 	for _, m in mfacts.modules {
 		module_ast := m.code_ast
-		for _, stmt_id in module_ast.body {
+		for stmt_id in module_ast.body {
 			stmt := module_ast.stmt(stmt_id)
 			if stmt.kind == .decl && stmt.data.decl.ident == ident {
 				value_expr := module_ast.expr(stmt.data.decl.value)
@@ -605,7 +605,7 @@ pub fn (c &Compiler) fn_expr(expr ast.Expr) {
 	fn_scope_id := ast.fn_scope_id(ts, c.ast.fn_data(expr))
 	self_ident := if fe.is_method { fn_scope_id } else { fe.value }
 	nc.define_var(self_ident, scope: .function, has_scope: true, is_const: true)
-	for _, param in fe.params {
+	for param in fe.params {
 		// eprintln('compiler (${ptr_str(c)}) transferring ${expr.captures.len} params')
 		declared := nc.define_var(param.ident, is_const: true)
 		param_type := nc.variadic_param_type(types.ParamRec{
@@ -640,7 +640,7 @@ pub fn (c &Compiler) fn_expr(expr ast.Expr) {
 	}
 
 	// eprintln('compiler (${ptr_str(c)}) transferring ${expr.captures.len} captures')
-	for _, capture in fe.captures {
+	for capture in fe.captures {
 		v :: c.resolve_var(capture) or {
 			c.error('(${@code.file}:${@code.line}) resolving of "${capture}" failed: ${err.msg()}'@error,
 				pos: expr.pos
@@ -658,7 +658,7 @@ pub fn (c &Compiler) fn_expr(expr ast.Expr) {
 
 	// TODO: should be a CAT check error...
 	if capture_errors.len > 0 {
-		for _, capture_error in capture_errors {
+		for capture_error in capture_errors {
 			c.error(capture_error, pos: expr.pos)
 		}
 		nc.fun.chunk.free()
@@ -666,7 +666,7 @@ pub fn (c &Compiler) fn_expr(expr ast.Expr) {
 		return
 	}
 
-	for _, symbol in nc.free_symbols {
+	for symbol in nc.free_symbols {
 		// eprintln('compiler (${ptr_str(c)}) loading free (captured) symbol "${symbol.ident}"')
 		c.load_symbol(symbol)
 	}
@@ -678,7 +678,7 @@ pub fn (c &Compiler) fn_expr(expr ast.Expr) {
 
 	// transfer errors
 	if nc.errors.len > 0 {
-		for _, e in nc.errors {
+		for e in nc.errors {
 			c.errors << e
 		}
 	}
@@ -731,7 +731,7 @@ pub fn (c &Compiler) call_expr(expr ast.Expr) {
 		if callee_left.kind == .ident {
 			ident_left := callee_left.data.ident.value
 			if module_ast := c.facts().module_ast_of(ident_left, callee.data.ident.scope_id) {
-				for _, stmt_id in module_ast.body {
+				for stmt_id in module_ast.body {
 					stmt :: module_ast.stmt(stmt_id)
 					if stmt.kind == .decl {
 						if stmt.data.decl.ident == callee.data.ident.value {
@@ -755,7 +755,7 @@ pub fn (c &Compiler) call_expr(expr ast.Expr) {
 										if ts.get(ident_type).data.fnt.foreign.type != 0 {
 											resolved_fn := c.facts().resolve_type(ident_type, call.scope_id, ptr: false, alias: true, nested: true)
 											ffi_fn := bytecode.ffi_symbol_make_fn(ts, module_ast.fn_data(stmt_value).value, resolved_fn)
-											for _, arg_expr in call.exprs {
+											for arg_expr in call.exprs {
 												c.expr(arg_expr)
 											}
 											c.emit_call_ffi(ffi_fn, arg_count)
@@ -811,7 +811,7 @@ fn (c &Compiler) spawn_expr(expr ast.Expr, arg_count int) {
 	}
 
 	c.compile_callee(expr)
-	for _, arg_expr in expr.data.call.exprs {
+	for arg_expr in expr.data.call.exprs {
 		c.expr(arg_expr)
 	}
 	c.emit_spawn(c.types_reg().with_refs(thread_type, 0), expr.data.call.scope_id, arg_count)
@@ -983,12 +983,12 @@ fn (c &Compiler) if_expr_as(expr ast.Expr, as_value bool) {
 	if has_elseif {
 		c.patch_jump(if_false_jump_pos, c.code_end()) // if top `if` expr is `false` it should go here
 		c.emit_op(.pop) // eat if condition left on the stack
-		for _, expr_elif in ie.elseif {
+		for expr_elif in ie.elseif {
 			if elseif_false_jump_pos > -1 {
 				c.patch_jump(elseif_false_jump_pos, c.code_end()) // if prev `elseif` expr is `false` it should go here
 				c.emit_op(.pop) // eat elseif condition left on the stack
 			}
-			for _, prelude_stmt in expr_elif.prelude {
+			for prelude_stmt in expr_elif.prelude {
 				c.stmt(prelude_stmt)
 			}
 			c.expr(expr_elif.cond)
@@ -1047,7 +1047,7 @@ fn (c &Compiler) const_enum_cast_value(expr ast.Expr) ?ConstEnumCastValueRetRes 
 		return none
 	}
 	value :: inner.data.lit.value.i64()
-	for _, field in ts.get(resolved).data.en.enum_fields {
+	for field in ts.get(resolved).data.en.enum_fields {
 		if field.value == value {
 			return ConstEnumCastValueRetRes{
 				enum_type: resolved
@@ -1235,7 +1235,7 @@ fn (c &Compiler) ident_expr(expr ast.Expr) {
 		}
 	}
 	symbol := c.resolve_module_var(var_ident) or {
-		for _, stmt_id in c.ast.body {
+		for stmt_id in c.ast.body {
 			stmt :: c.ast.stmt(stmt_id)
 			if stmt.kind == .decl {
 				if stmt.data.decl.ident == var_ident {
@@ -1359,7 +1359,7 @@ fn (c &Compiler) assign_expr(expr ast.Expr) {
 	// }
 	// dump(ident)
 
-	// for _, sym in c.symbols {
+	// for sym in c.symbols {
 	// 	if sym.index == global_index && sym.is_const == true {
 	// 		c.error('can not assign to const value "${ident}". Use `:=` to declare a variable mutable',
 	// 			pos: expr.operator.pos()
@@ -1418,7 +1418,7 @@ fn (c &Compiler) union_or_struct_init_expr(expr ast.Expr) {
 	}
 
 	c.emit_aggregate_storage(type_id)
-	for _, kv_pair in sie.kvs {
+	for kv_pair in sie.kvs {
 		key_ident := c.ast.expr(kv_pair.key).data.ident.value
 		c.emit_op(.dup)
 		field_tid := c.emit_field_addr(type_id, key_ident, expr.pos)
@@ -1669,7 +1669,7 @@ fn (c &Compiler) member_expr(expr ast.Expr, id ast.ExprId) {
 				m_obj := c.facts().find_object(ident, module_id)
 				if m_obj.found() {
 					found := false
-					for _, mod_stmt_id in module_ast.body {
+					for mod_stmt_id in module_ast.body {
 						mod_stmt :: module_ast.stmt(mod_stmt_id)
 						if mod_stmt.kind == .decl {
 							if mod_stmt.data.decl.ident == ident {
@@ -1927,7 +1927,7 @@ fn (c &Compiler) call_ident_expr(expr ast.Expr, callee ast.Expr) {
 		if ts.get(fn_type).data.fnt.foreign.type != 0 {
 			resolved_fn := c.facts().resolve_type(fn_type, call.scope_id, ptr: false, alias: true, nested: true)
 			ffi_fn := bytecode.ffi_symbol_make_fn(ts, ident, resolved_fn)
-			for _, arg_expr in call.exprs {
+			for arg_expr in call.exprs {
 				c.expr(arg_expr)
 			}
 			c.emit_call_ffi(ffi_fn, arg_count)

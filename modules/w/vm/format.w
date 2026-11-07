@@ -44,7 +44,7 @@ fn (v &VM) format_value_depth(value bytecode.Value, depth int) string {
 
 fn (v &VM) format_enum(rt bytecode.RtType, value bytecode.Value) string {
 	number := value.numeric_to_i64()
-	for _, f in rt.fields {
+	for f in rt.fields {
 		if i64(f.offset) == number {
 			return '.${f.name}'
 		}
@@ -75,7 +75,7 @@ fn (v &VM) format_aggregate(value bytecode.Value, depth int) string {
 			bld := strings.new_builder(32, v.config.allocator)
 			bld.write_string(rt_ident)
 			bld.write_string(' {')
-			for _, f in fields {
+			for f in fields {
 				bld.write_string('\n')
 				for j := 0; j <= depth; j++ {
 					bld.write_string('  ')
@@ -225,7 +225,7 @@ pub fn (v &VM) aggregates_equal(a_addr u64, b_addr u64, type_id u16, depth int) 
 			return v.strings_equal(a_addr, b_addr)
 		}
 		.struct {
-			for _, f in rt.fields {
+			for f in rt.fields {
 				if !v.members_equal(a_addr + u64(f.offset), b_addr + u64(f.offset), f.type_id, depth) {
 					return false
 				}

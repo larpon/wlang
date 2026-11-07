@@ -444,7 +444,7 @@ pub fn (v &VM) call(callee &bytecode.Closure, arg_count int) ! {
 		v.disassemble('fn ${callee.fun.name}()'@temp, callee.fun.chunk)
 	}
 	frame := v.new_frame(callee, v.stack_ip - arg_count)!
-	for _, pc in callee.fun.param_copies {
+	for pc in callee.fun.param_copies {
 		si :: frame.bp + int(pc.slot)
 		if si >= v.stack_ip {
 			continue

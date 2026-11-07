@@ -33,7 +33,7 @@ pub fn (m &Memory) alloc(size int) &void {
 // shutdown frees everything the VM has allocated.
 pub fn (m &Memory) shutdown() {
 	freed := #[u64]bool{@allocator: m.allocator}
-	for _, ref in m.fn_refs {
+	for ref in m.fn_refs {
 		fun := &bytecode.Fn(ref)
 		key := u64(fun.chunk.code.data)
 		if key != 0 && key in freed {
@@ -45,7 +45,7 @@ pub fn (m &Memory) shutdown() {
 	}
 	freed.free()
 	m.fn_refs.free()
-	for _, p in m.blocks {
+	for p in m.blocks {
 		mem.free(p)
 	}
 	m.blocks.free()
