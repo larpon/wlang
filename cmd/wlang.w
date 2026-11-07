@@ -173,7 +173,7 @@ struct CLI {
 // flag_table returns `c_flags` as an array for `cli`.
 fn flag_table(al mem.Allocator) []cli.Flag {
 	out := []cli.Flag{cap: c_flags.len, @allocator: al}
-	for _, f in c_flags {
+	for f in c_flags {
 		out << f
 	}
 	return out
@@ -203,7 +203,7 @@ fn parse_cli(args []string, al mem.Allocator) !CLI {
 		sub_command: p.sub_command
 		rest:        p.rest
 	}
-	for _, v in p.values {
+	for v in p.values {
 		c.opts.set(v.name, v.value)
 	}
 	if c.sub_command == '' {
@@ -233,7 +233,7 @@ fn run_test_sub_command(cl &CLI, al mem.Allocator) ! {
 	root := exe.root(allocator: al) or { os.getwd(al) }
 	cmd_dirs :: [os.dir(wlang, al), os.join_path(os.getwd(al), 'cmd', al), os.join_path(root, 'cmd', al)]
 	cmd_dir := ''
-	for _, d in cmd_dirs {
+	for d in cmd_dirs {
 		if os.is_file(os.join_path(d, 'wtest.w', al), al) {
 			cmd_dir = d
 			break
@@ -249,7 +249,7 @@ fn run_test_sub_command(cl &CLI, al mem.Allocator) ! {
 	sources << wtest_src
 	wtest_mod :: if os.exists(wtest, al) { os.file_last_mod_unix(wtest, al) } else { i64(0) }
 	outdated := false
-	for _, src in sources {
+	for src in sources {
 		if os.file_last_mod_unix(src, al) > wtest_mod {
 			outdated = true
 		}
@@ -260,10 +260,10 @@ fn run_test_sub_command(cl &CLI, al mem.Allocator) ! {
 		if cl.opts.cc != '' {
 			build << '-cc ${os.quoted_path(cl.opts.cc, al)}'@(al)
 		}
-		for _, f in cl.opts.cflags {
+		for f in cl.opts.cflags {
 			build << '-cflags ${os.quoted_path(f, al)}'@(al)
 		}
-		for _, f in cl.opts.ldflags {
+		for f in cl.opts.ldflags {
 			build << '-ldflags ${os.quoted_path(f, al)}'@(al)
 		}
 		res :: os.execute('${os.quoted_path(wlang, al)} ${build.join(' ', al)} -b c -o ${os.quoted_path(wtest, al)} ${os.quoted_path(wtest_src, al)}'@(al), al)
@@ -272,7 +272,7 @@ fn run_test_sub_command(cl &CLI, al mem.Allocator) ! {
 		}
 	}
 	quoted := []string{cap: cl.flags.len, @allocator: al}
-	for _, f in cl.flags {
+	for f in cl.flags {
 		quoted << os.quoted_path(f, al)
 	}
 	os.setenv('W_TEST_WFLAGS', quoted.join(' ', al), true)
@@ -313,7 +313,7 @@ fn move_file(src string, dst string, al mem.Allocator) ! {
 
 fn parse_defines(raw []string, al mem.Allocator) #[string]string {
 	defines := #[string]string{@allocator: al}
-	for _, d in raw {
+	for d in raw {
 		eq := d.index_u8(`=`)
 		if eq > 0 {
 			defines[d.substr(0, eq, al)] = d.substr(eq + 1, int(d.len), al)
@@ -430,7 +430,7 @@ fn main() {
 	}
 	if opt.os != '' {
 		names := []string{cap: cgen.target_oses.len, @allocator: al}
-		for _, name in cgen.target_oses {
+		for name in cgen.target_oses {
 			names << name
 		}
 		if opt.os !in names {
@@ -445,7 +445,7 @@ fn main() {
 	}
 	if opt.arch != '' {
 		arch_names := []string{cap: target.arches.len, @allocator: al}
-		for _, name in target.arches {
+		for name in target.arches {
 			arch_names << name
 		}
 		if opt.arch !in arch_names {
@@ -526,7 +526,7 @@ fn main() {
 	}
 	if !opt.interpret && os.is_file(file_path_or_code, al) {
 		arg_list := [file_path_or_code]
-		for _, a in program_args {
+		for a in program_args {
 			arg_list << a
 		}
 		defines['__w_args'] = arg_list.join('\n', al)
@@ -624,7 +624,7 @@ fn main() {
 			exit(1)
 		}
 		arg_list := [exe.name(al)]
-		for _, a in program_args {
+		for a in program_args {
 			arg_list << a
 		}
 		defines['__w_args'] = arg_list.join('\n', al)
@@ -730,7 +730,7 @@ fn run(input w.Input, config VMConfig) ! {
 	)!
 	if i.vm.errors.len > 0 {
 		w_errors := ''
-		for _, werr in i.vm.errors {
+		for werr in i.vm.errors {
 			pretty :: errors.pretty(i.facts, werr, al)
 			w_errors = '${w_errors}${pretty}\n'@(al)
 		}
@@ -754,7 +754,7 @@ fn build_c(input w.Input, config CConfig) !string {
 	if config.bake_args {
 		prog_name :: if input.type == .file { input.source } else { exe.name(al) }
 		arg_list := [prog_name]
-		for _, a in config.program_args {
+		for a in config.program_args {
 			arg_list << a
 		}
 		defs['__w_args'] = arg_list.join('\n', al)
@@ -799,7 +799,7 @@ fn run_c(input w.Input, config CConfig) ! {
 	al := config.allocator
 	bin_path := build_c(input, config)!
 	run_argv := [bin_path]
-	for _, a in config.program_args {
+	for a in config.program_args {
 		run_argv << a
 	}
 	code_ret := os.system(run_argv.join(' ', al), al)
@@ -898,7 +898,7 @@ fn build_to_output(input w.Input, config OutputConfig) ! {
 		}
 		if config.is_run {
 			run_argv := [os.real_path(out, al)]
-			for _, a in config.program_args {
+			for a in config.program_args {
 				run_argv << a
 			}
 			code_ret := os.system(run_argv.join(' ', al), al)
@@ -993,7 +993,7 @@ fn load_bc(in_uri string, config VMConfig) ! {
 	v := &ran.loaded.vm
 	if v.errors.len > 0 {
 		emsg := ''
-		for _, e in v.errors {
+		for e in v.errors {
 			emsg = '${emsg}${e.text}\n'@(al)
 		}
 		return error(emsg)
@@ -1009,7 +1009,7 @@ fn run_repl(opt Options, al mem.Allocator) ! {
 		allocator: al
 	}
 	source := []string{@allocator: al}
-	for _, file_to_load in opt.load {
+	for file_to_load in opt.load {
 		if !os.is_file(file_to_load, al) {
 			return error('expected "${file_to_load}" to be a file'@error)
 		}
@@ -1017,7 +1017,7 @@ fn run_repl(opt Options, al mem.Allocator) ! {
 			return error('failed to load file "${file_to_load}": ${err.msg()}'@error)
 		}
 		source << '// contents of file "${file_to_load}" follows:'@(al)
-		for _, l in source_code.split_into_lines(al) {
+		for l in source_code.split_into_lines(al) {
 			source << l
 		}
 		source << '// end of file "${file_to_load}"'@(al)
@@ -1055,7 +1055,7 @@ fn run_fmt_sub_command(args []string, al mem.Allocator) ! {
 	in_place := false
 	is_verify := false // exit(1) if input(s) is not formatted
 	paths := []string{@allocator: al}
-	for _, arg in args {
+	for arg in args {
 		if arg == '-w' {
 			in_place = true
 		} else if arg == '-verify' {
@@ -1071,9 +1071,9 @@ fn run_fmt_sub_command(args []string, al mem.Allocator) ! {
 		return error('no input paths given. Usage: ${exe.name(al)} fmt [-w | -verify] <file.w | dir | . | ..> ...')
 	}
 	files := []string{@allocator: al}
-	for _, path in paths {
+	for path in paths {
 		if os.is_dir(path, al) {
-			for _, f in os.walk_ext(path, '.w', allocator: al) {
+			for f in os.walk_ext(path, '.w', allocator: al) {
 				files << f
 			}
 		} else if os.is_file(path, al) {
@@ -1086,7 +1086,7 @@ fn run_fmt_sub_command(args []string, al mem.Allocator) ! {
 		return error('no `.w` files found in the given path(s)')
 	}
 	not_formatted := 0
-	for _, file in files {
+	for file in files {
 		formatted := format_w_file(file, al)!
 		if is_verify {
 			if formatted != os.read_file(file, al)! {
@@ -1124,7 +1124,7 @@ fn format_w_file(path string, al mem.Allocator) !string {
 	tokens :: l.lex_all()
 	if l.errors.len > 0 {
 		w_errors := ''
-		for _, werr in l.errors {
+		for werr in l.errors {
 			w_errors = '${w_errors}${errors.pretty(f, werr, al)}\n'@(al)
 		}
 		return error(w_errors.trim('\n', al))
@@ -1141,7 +1141,7 @@ fn format_w_file(path string, al mem.Allocator) !string {
 	p.parse()
 	if p.errors.len > 0 {
 		w_errors := ''
-		for _, werr in p.errors {
+		for werr in p.errors {
 			w_errors = '${w_errors}${errors.pretty(f, werr, al)}\n'@(al)
 		}
 		return error(w_errors.trim('\n', al))
