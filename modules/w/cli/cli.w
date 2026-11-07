@@ -42,7 +42,7 @@ pub fn find(flags []Flag, arg string, a mem.Allocator) ?Flag {
 	defer {
 		a.free(name.str)
 	}
-	for _, f in flags {
+	for f in flags {
 		if name == f.name || (f.short != '' && name == f.short) {
 			return f
 		}
@@ -56,11 +56,11 @@ pub fn parse(args []string, flags []Flag, config ParseConfig) !Parsed {
 	all := []string{@allocator: al}
 	if config.env != '' {
 		env := os.getenv(config.env, al) or { ''.clone(al) }
-		for _, f in env.fields(al) {
+		for f in env.fields(al) {
 			all << f
 		}
 	}
-	for _, arg in args {
+	for arg in args {
 		all << arg
 	}
 	p := Parsed{
@@ -112,7 +112,7 @@ pub fn usage(header string, flags []Flag, a mem.Allocator) string {
 	al := __pick_allocator(a, context.@allocator)
 	lines := []string{@allocator: al}
 	lines << header
-	for _, f in flags {
+	for f in flags {
 		names :: if f.short != '' { '-${f.short}, -${f.name}'@(al) } else { '-${f.name}'@(al) }
 		value :: if f.kind == .toggle { '' } else { ' <value>' }
 		head :: '  ${names}${value}'@(al)
