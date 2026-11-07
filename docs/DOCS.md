@@ -1450,6 +1450,19 @@ assert $sizeof(Point) == 16
 assert $offsetof(Point.y) == 8
 ```
 
+`has_eq` and `has_method('<name>')` are only known at compile time, in `$if` conditions and `$modify`
+blocks. `has_method` is `true` if the type has a method that can be called with the name given:
+
+```w
+fn describe(v $T) string {
+	$if $typeof(T).has_method('str') {
+		return v.str()
+	} $else {
+		return $typeof(T).name
+	}
+}
+```
+
 ### Reading back a value from an (untyped) pointer (`&void`)
 
 `$to.<T>(<ptr>)` reads the `T` value a pointer points to. It is shorthand for `*&T(<ptr>)`.
