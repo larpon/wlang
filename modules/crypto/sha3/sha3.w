@@ -12,6 +12,7 @@
 $import mem
 
 $load './sha3_state_generic.w'
+$load './hasher.w'
 
 // size_224 is the size, in bytes, of a sha3 sum224 checksum.
 pub size_224 :: 28
