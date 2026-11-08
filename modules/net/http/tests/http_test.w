@@ -373,3 +373,32 @@ fn test_status_and_methods() {
 	x :: 'BREW'
 	assert http.parse_method(x.str, int(x.len)) == .unknown
 }
+
+fn test_version_of() {
+	assert http.version_of('HTTP/1.0') or { .http_1_1 } == .http_1_0
+	assert http.version_of('HTTP/1.1') or { .http_1_0 } == .http_1_1
+	if _ := http.version_of('HTTP/2.0') {
+		assert false
+	}
+}
+
+fn test_forms() {
+	la := leak.make_allocator()
+	a :: la.allocator()
+	form := http.parse_form('a=1&b=x+y%21&&c&a=2&bad=%zz', a)
+	assert form.len == 3
+	assert form['a'] == '2'
+	assert form['b'] == 'x y!'
+	assert form['c'] == ''
+	for key, value in form {
+		a.free(key.str)
+		a.free(value.str)
+	}
+	form.free()
+	data := #{'name': 'W lang', 'q': 'a&b'}
+	encoded :: http.url_encode_form_data(data, a)
+	assert encoded == 'name=W%20lang&q=a%26b'
+	a.free(encoded.str)
+	data.free()
+	assert la.ok(), la.summary(context.temp_allocator)
+}

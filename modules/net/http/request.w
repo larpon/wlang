@@ -322,6 +322,15 @@ fn parse_version(buf &u8, s Slice, out &Version) bool {
 	return false
 }
 
+// version_of returns the `Version` part of `text` like `HTTP/1.1`, or `none`.
+pub fn version_of(text string) ?Version {
+	v := Version.http_1_1
+	if !parse_version(text.str, Slice{off: 0, len: int(text.len)}, &v) {
+		return none
+	}
+	return v
+}
+
 // is_http_version returns `true` if `s` is an `HTTP/x.y` version.
 fn is_http_version(buf &u8, s Slice) bool {
 	if s.len != 8 || !slice_eq(buf, Slice{off: s.off, len: 5}, 'HTTP/') {

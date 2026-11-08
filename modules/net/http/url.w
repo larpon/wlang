@@ -294,3 +294,86 @@ pub fn join_path(dst &u8, dst_cap int, base string, path &u8, n int) int {
 	dst[total] = 0
 	return total
 }
+
+// next_param sets `name` and `value` to next `name=value` pair of a query or form `q` of `buf` at or after `pos`.
+// next_param returns `false` if no pairs are left. A pair without `=` has an empty value.
+pub fn next_param(buf &u8, q Slice, pos &int, name &Slice, value &Slice) bool {
+	end :: q.off + q.len
+	if *pos < q.off {
+		*pos = q.off
+	}
+	for *pos < end {
+		start :: *pos
+		i := start
+		for i < end && buf[i] != u8(`&`) {
+			i++
+		}
+		*pos = i + 1
+		if i == start {
+			continue
+		}
+		eq := start
+		for eq < i && buf[eq] != u8(`=`) {
+			eq++
+		}
+		*name = Slice{off: start, len: eq - start}
+		*value = if eq < i { Slice{off: eq + 1, len: i - eq - 1} } else { Slice{off: i, len: 0} }
+		return true
+	}
+	return false
+}
+
+// parse_form returns decoded fields of URL encoded form `text`, allocated via `a`.
+// NOTE: fields that repeat keep last known value and fields that does not decode is ignored.
+pub fn parse_form(text string, a mem.Allocator) #[string]string {
+	alloc :: __pick_allocator(a, context.@allocator)
+	form := #[string]string{@allocator: alloc}
+	q :: Slice{off: 0, len: int(text.len)}
+	pos := 0
+	name := Slice{}
+	value := Slice{}
+	for next_param(text.str, q, &pos, &name, &value) {
+		key :: decode_form_part(text.str, name, alloc) or { continue }
+		val :: decode_form_part(text.str, value, alloc) or {
+			alloc.free(key.str)
+			continue
+		}
+		if old := form[key] {
+			form[key] = val
+			// the map keeps its own key
+			alloc.free(old.str)
+			alloc.free(key.str)
+			continue
+		}
+		form[key] = val
+	}
+	return form
+}
+
+fn decode_form_part(buf &u8, s Slice, a mem.Allocator) ?string {
+	p := &u8(a.alloc(u64(s.len + 1)))
+	n :: decode_component(buf, s, p, s.len)
+	if n < 0 {
+		a.free(p)
+		return none
+	}
+	p[n] = 0
+	return raw_str(p, n)
+}
+
+// url_encode_form_data returns `data` as a URL encoded form, allocated via `a`.
+pub fn url_encode_form_data(data #[string]string, a mem.Allocator) string {
+	alloc :: __pick_allocator(a, context.@allocator)
+	b := strings.new_builder(64, alloc)
+	for key, value in data {
+		if b.len > 0 {
+			b.write_u8(u8(`&`))
+		}
+		encode_component(b, key.str, int(key.len))
+		b.write_u8(u8(`=`))
+		encode_component(b, value.str, int(value.len))
+	}
+	out :: b.clone(alloc)
+	b.free()
+	return out
+}
