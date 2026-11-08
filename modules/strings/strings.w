@@ -65,11 +65,24 @@ pub fn (b Builder) write_u8(data u8) {
 	b << data
 }
 
-// write_rune writes the `rune` `r` to the string/bytes that is getting built.
-// TODO: UTF-8 support, only ASCII range is currently supported.
-@[inline]
+// write_rune writes the `rune` `r` UTF-8 encoded to the string/bytes that is getting built.
 pub fn (b Builder) write_rune(r rune) {
-	b << u8(r)
+	cp := u32(r)
+	if cp < 0x80 {
+		b << u8(cp)
+	} else if cp < 0x800 {
+		b << u8(u32(0xC0) | (cp >> 6))
+		b << u8(u32(0x80) | (cp & 0x3F))
+	} else if cp < 0x10000 {
+		b << u8(u32(0xE0) | (cp >> 12))
+		b << u8(u32(0x80) | ((cp >> 6) & 0x3F))
+		b << u8(u32(0x80) | (cp & 0x3F))
+	} else {
+		b << u8(u32(0xF0) | (cp >> 18))
+		b << u8(u32(0x80) | ((cp >> 12) & 0x3F))
+		b << u8(u32(0x80) | ((cp >> 6) & 0x3F))
+		b << u8(u32(0x80) | (cp & 0x3F))
+	}
 }
 
 // reserve reserves `b`'s capacity to fit `extra` more bytes by, at least, doubling it.
