@@ -9,6 +9,8 @@ $import w.lexer
 $import w.parser
 $import w.token
 
+c_test_module_alias :: 'test' // alias of `w.test` in a test file
+
 $if @d.time_cat || @d.time_all {
 	$import time
 }
@@ -53,7 +55,7 @@ fn (c &Cat) load_program() ! {
 	}
 	c.builtin_stmt_count = out.len
 	if c.facts.code.is_test {
-		c.import_module(c.program.scope_id, ast.ImportData{path: 'w.test', alias_name: 'test'}, w.Pos{})
+		c.import_module(c.program.scope_id, ast.ImportData{path: 'w.test', alias_name: c_test_module_alias}, w.Pos{})
 	}
 	c.expand_top(c.program, c.program.scope_id, user_stmts, out)
 	// implicit imports of code the parser desugared

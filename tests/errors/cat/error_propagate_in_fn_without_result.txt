@@ -1,0 +1,6 @@
+error_propagate_in_fn_without_result.w:6:12: error: cannot propagate this result (`!`) with `!`: the enclosing function does not return a result (`!T`)
+fn run() {
+  n := fails()!
+            ~
+details:
+handle the call with `or { }`, or declare the enclosing function to return `!T`

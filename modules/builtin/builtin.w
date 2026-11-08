@@ -136,6 +136,20 @@ pub fn eprintln(s string) {
 	write(2, nl.str, usize(1))
 }
 
+// __panic_result_not_set panics with `err` of a `!` in `main`, which can not return it.
+// NOTE: internal compiler use only
+@[noreturn]
+fn __panic_result_not_set(err IError) {
+	panic('result not set (${err.msg()})')
+}
+
+// __panic_option_not_set panics with the `none` of a `!` in `main`, which can not return it.
+// NOTE: internal compiler use only
+@[noreturn]
+fn __panic_option_not_set() {
+	panic('option not set (none)')
+}
+
 @[noreturn]
 pub fn panic(msg string) {
 	eprintln('--- W panic ---')

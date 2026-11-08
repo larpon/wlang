@@ -81,12 +81,14 @@ fn (c &Cat) check_call(id ast.ExprId, e ast.Expr, expected_type types.TypeId) ty
 			return return_type
 		}
 		fn_return_type := c.fn_ctx.return_tid
-		if c.ts.kind_of(return_type) == .result && (fn_return_type <= 0 || c.ts.kind_of(fn_return_type) != .result) {
-			if c.fn_ctx.fn_name != w.c_main_fn_ident && fn_return_type > 0 {
+		is_result :: c.ts.kind_of(return_type) == .result
+		can_return :: fn_return_type > 0 && (if is_result { c.ts.kind_of(fn_return_type) == .result } else { c.is_option_or_result(fn_return_type) })
+		if !can_return {
+			if c.fn_ctx.fn_name == w.c_main_fn_ident || c.fn_ctx.is_test {
+				c.propagate_to_failure(id, is_result, e.pos)
+			} else if is_result {
 				c.error_details('cannot propagate this result (`!`) with `!`: the enclosing function does not return a result (`!T`)'@error, e.pos, 'handle the call with `or { }`, or declare the enclosing function to return `!T`')
-			}
-		} else if c.ts.kind_of(return_type) == .option && (fn_return_type <= 0 || !c.is_option_or_result(fn_return_type)) {
-			if c.fn_ctx.fn_name != w.c_main_fn_ident && fn_return_type > 0 {
+			} else {
 				c.error_details('cannot propagate this option (`?`) with `!`: the enclosing function does not return an option (`?T`)'@error, e.pos, 'handle the call with `or { }`, or declare the enclosing function to return `?T`')
 			}
 		}
@@ -94,6 +96,45 @@ fn (c &Cat) check_call(id ast.ExprId, e ast.Expr, expected_type types.TypeId) ty
 		return if c.is_void(inner) { types.TypeId(0) } else { inner }
 	}
 	return return_type
+}
+
+// propagate_to_failure rewrites `call!` in `main` or a `test_` fn because they have no one to propagate failure/none to, into:
+// `call or { <panic> }` for `main` and `call or { <fail the test> return }` for `test_` fn.
+fn (c &Cat) propagate_to_failure(call_id ast.ExprId, is_result bool, pos w.Pos) {
+	a := c.fn_ctx.unit.code_ast
+	or_scope := c.make_or_scope(c.cur_scope())
+	ierror_type :: c.type_of_builtin(w.c_builtin_ierror_ident)
+	body := []ast.StmtId{cap: 2, @allocator: a.allocator}
+	if c.fn_ctx.is_test {
+		msg := c.make_string('none', pos)
+		if is_result {
+			err_ident :: c.make_ident(w.c_or_err_ident, or_scope, ierror_type, pos)
+			msg = c.make_call(c.make_member(err_ident, 'msg', or_scope, 0, pos), []ast.ExprId{}, 0, pos)
+		}
+		args := []ast.ExprId{cap: 2, @allocator: a.allocator}
+		args << c.make_int(i64(pos.line), .int, pos)
+		args << msg
+		test_ident :: c.make_ident(c_test_module_alias, c.cur_scope(), 0, pos)
+		fail := c.make_call(c.make_member(test_ident, 'fn_error', c.cur_scope(), 0, pos), args, 0, pos)
+		body << c.make_expr_stmt(fail, pos)
+		body << c.make_stmt(ast.Stmt{
+			kind: .return_stmt
+			pos:  pos
+		})
+	} else {
+		args := []ast.ExprId{cap: 1, @allocator: a.allocator}
+		if is_result {
+			args << c.make_ident(w.c_or_err_ident, or_scope, ierror_type, pos)
+		}
+		body << c.make_expr_stmt(c.make_builtin_call(if is_result { '__panic_result_not_set' } else { '__panic_option_not_set' }, args, pos), pos)
+	}
+	or_block :: c.make_block(body, or_scope, true, pos)
+	call_ref := a.expr_ref(call_id)
+	call_ref.data.call.propagate = false
+	call_ref.data.call.or_block = or_block
+	if c.fn_ctx.is_test {
+		c.check_or_block(or_block, 0, is_result)
+	}
 }
 
 // check_or_block checks `or { }` block `sid` of a call or index, its last expression is a fallback of

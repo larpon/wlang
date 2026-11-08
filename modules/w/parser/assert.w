@@ -5,7 +5,7 @@ $import w.token
 
 pub struct FnFrame {
 	name    string
-	is_test bool // a top level `test_` fn of a test file
+	is_test bool // top level `test_` fn of _test.w file
 }
 
 fn (p &Parser) assert_info(expr ast.ExprId, message ast.ExprId, src string) ast.ExprStmtData {

@@ -1,0 +1,2 @@
+--- W panic ---
+result not set (boom)

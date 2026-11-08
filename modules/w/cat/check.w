@@ -36,6 +36,7 @@ pub struct FnCtx {
 	unit         &Unit = nil
 	is_in_const  bool
 	fn_name      string
+	is_test      bool // top level `test_` fn of _test.w file
 	key          string // key of declaration being checked
 	return_tid   types.TypeId
 	locals       []Local
@@ -190,6 +191,7 @@ fn (c &Cat) check_fn(sym Sym) {
 		c.poly_env = saved_env
 	}
 	c.fn_ctx = c.make_fn_ctx(unit, fn_data.value, sym.key, fn_data.return_tid)
+	c.fn_ctx.is_test = unit.is_program && c.facts.code.is_test && !fn_data.is_method && fn_data.value.starts_with('test_')
 	// a fn declared in a top-level `$if` keeps the scope of its body there
 	body_scope := a.stmt(fn_data.body).data.block.scope_id
 	if body_scope == '' {

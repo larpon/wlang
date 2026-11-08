@@ -66,6 +66,29 @@ fn test_wlang_test_reports_failures() {
 	assert res.output.contains('1 failed, 0 passed, 0 skipped, 1 total')
 }
 
+fn test_wlang_test_reports_propagation_failures() {
+	a := context.temp_allocator
+	w_bin := wlang_bin(a)
+	tmp := tmp_dir('wtest_propagation', a)
+	os.mkdir_all(tmp, allocator: a) or { panic(err.msg()) }
+	defer {
+		os.rmdir_all(tmp, a) or {}
+	}
+	file := os.join_path(tmp, 'propagation_test.w', a)
+	os.write_file(file, "fn fails() !int {\n\treturn error('boom')\n}\n\nfn maybe() ?int {\n\treturn none\n}\n\nfn test_result() {\n\tn := fails()!\n\tassert n == 1\n}\n\nfn test_option() {\n\tm := maybe()!\n\tassert m == 1\n}\n\nfn test_ok() {\n\tassert true\n}\n", a) or {
+		panic(err.msg())
+	}
+	res := run_w(w_bin, 'test ${os.quoted_path(file, a)}'@(a), a)
+	assert res.exit_code == 1
+	assert res.output.contains('${file}:10: ✗ fn test_result'@(a))
+	assert res.output.contains('> failed propagation with error: boom')
+	assert res.output.contains('${file}:15: ✗ fn test_option'@(a))
+	assert res.output.contains('> failed propagation with error: none')
+	// test ends at failed propagation and the following `assert` should not run
+	assert !res.output.contains('> assert')
+	assert res.output.contains('2 of 3 test fns failed')
+}
+
 fn test_wlang_test_reports_script_failures() {
 	a := context.temp_allocator
 	w_bin := wlang_bin(a)
