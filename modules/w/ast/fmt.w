@@ -1330,7 +1330,8 @@ fn (f &Fmt) wrap_cond(a &Ast, cond_id ExprId, start_col int) string {
 		return inline
 	}
 	// `+ 2` for trailing ` {`
-	if cond.data.infix.operator.precedence() != .cond || start_col + int(inline.len) + 2 <= c_max_line_width {
+	prec :: cond.data.infix.operator.precedence()
+	if (prec != .cond_or && prec != .cond_and) || start_col + int(inline.len) + 2 <= c_max_line_width {
 		return inline
 	}
 	sl :: f.split_logical(a, cond)

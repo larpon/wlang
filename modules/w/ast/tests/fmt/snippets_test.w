@@ -37,6 +37,11 @@ fn test_if_cond_wrapping() {
 	expect_formatted(#{
 		'if aa || bb || cc || dd || ee || ff || gg || hh || ii || jj || kk || ll || mm || nn || oo || pp || qq || rr || ss || tt {\nx:=1\n}': 'if aa || bb || cc || dd || ee || ff || gg || hh || ii || jj || kk || ll || mm || nn || oo || pp || qq || rr || ss\n\t|| tt {\n\tx := 1\n}'
 	})
+
+	// `&&` binds tighter than `||`
+	expect_formatted(#{
+		'if aa && bb && cc && dd && ee && ff && gg && hh && ii && jj && kk && ll && mm && nn && oo && pp && qq && rr && ss && tt {\nx:=1\n}': 'if aa && bb && cc && dd && ee && ff && gg && hh && ii && jj && kk && ll && mm && nn && oo && pp && qq && rr && ss\n\t&& tt {\n\tx := 1\n}'
+	})
 	expect_formatted(#{
 		'if nn == 1 || nn == 2 || nn == 3 || nn == 4 || nn == 5 || nn == 6 || nn == 7 || nn == 8 || nn == 9 || nn == 10 || nn == 11 {\nx:=1\n}': 'if nn == 1 || nn == 2 || nn == 3 || nn == 4 || nn == 5 || nn == 6 || nn == 7 || nn == 8 || nn == 9 || nn == 10\n\t|| nn == 11 {\n\tx := 1\n}'
 	})

@@ -375,7 +375,8 @@ pub fn unknown() Token {
 pub enum Precedence {
 	lowest
 	assign // = += -= *= /=
-	cond // || &&
+	cond_or // ||
+	cond_and // &&
 	in_as // in !in
 	eq // == !=
 	ltgt // > < >= <=
@@ -422,8 +423,11 @@ pub fn (k Kind) precedence() Precedence {
 	if k == .key_in || k == .not_in {
 		return .in_as
 	}
-	if k == .and || k == .or {
-		return .cond
+	if k == .and {
+		return .cond_and
+	}
+	if k == .or {
+		return .cond_or
 	}
 	return .lowest
 }
