@@ -1636,7 +1636,7 @@ fn (c &Cat) rewrite_for_in(sid ast.StmtId, st ast.Stmt) {
 	} else if c.ts.kind_of(base) == .fixed_array {
 		len_expr = c.make_int(c.ts.get(base).data.fa.len, .int, pos)
 	} else {
-		len_expr = c.make_member(c.make_ident(arr_ident.value, arr_ident.scope_id, arr_type, pos), w.c_array_len_field, scope, int_type, pos)
+		len_expr = c.make_member(c.make_ident(arr_ident.value, arr_ident.scope_id, arr_type, pos), w.c_array_len_field, arr_ident.scope_id, int_type, pos)
 		if c.ts.kind_of(base) != .array {
 			len_expr = c.make_cast(len_expr, int_type, pos)
 		}
