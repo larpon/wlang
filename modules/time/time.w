@@ -3,6 +3,7 @@
 $import mem
 
 $load './calendar.w'
+$load './parse.w'
 
 libc :: $system_library 'libc'
 $c libc {
