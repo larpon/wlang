@@ -702,7 +702,7 @@ fn (g &Gen) gen_stmt(b strings.Builder, id ast.StmtId) {
 			if stmt.data.es.expr == ast.c_nothing {
 				g.line(b, 'return;')
 			} else {
-				s :: g.gen_expr(stmt.data.es.expr)
+				s :: g.gen_expr_as(stmt.data.es.expr, g.cur_ret)
 				g.flush_pending(b)
 				g.line(b, 'return ${s};')
 			}
@@ -816,7 +816,7 @@ fn (g &Gen) gen_decl_stmt(b strings.Builder, st ast.Stmt) {
 		}
 		return
 	}
-	val_s :: g.gen_expr(s.value)
+	val_s :: g.gen_expr_as(s.value, t)
 	g.flush_pending(b)
 	if already {
 		g.line(b, '${name} = ${val_s};')

@@ -48,7 +48,7 @@ fn (g &Gen) gen_expr(id ast.ExprId) string {
 			g.gen_index(e)
 		}
 		.struct_init {
-			g.gen_struct_init(e)
+			g.gen_struct_init(id, e)
 		}
 		.if_expr {
 			g.gen_if_expr(id, e)
@@ -90,7 +90,12 @@ fn (g &Gen) gen_assign_expr(e &ast.Expr) string {
 	if g.is_from_context(e.data.infix.left) {
 		g.owns_ctx = true
 	}
-	return '(${g.gen_expr(e.data.infix.left)} ${e.data.infix.operator.lexeme} ${g.gen_expr(e.data.infix.right)})'@(g.allocator)
+	right := if e.data.infix.operator.kind == .assign {
+		g.gen_expr_as(e.data.infix.right, g.infer(e.data.infix.left))
+	} else {
+		g.gen_expr(e.data.infix.right)
+	}
+	return '(${g.gen_expr(e.data.infix.left)} ${e.data.infix.operator.lexeme} ${right})'@(g.allocator)
 }
 
 // gen_comptime_expr emits a C form of a compile-time expression.
@@ -730,7 +735,7 @@ fn (g &Gen) init_c_name(e &ast.Expr) string {
 	return g.type_c_name(si.value)
 }
 
-fn (g &Gen) gen_struct_init(e &ast.Expr) string {
+fn (g &Gen) gen_struct_init(id ast.ExprId, e &ast.Expr) string {
 	al := g.allocator
 	prim := types.prim_from_ident(e.data.struct_ini.value)
 	if prim != .unknown && e.data.struct_ini.kvs.len == 0 {
@@ -749,7 +754,8 @@ fn (g &Gen) gen_struct_init(e &ast.Expr) string {
 		if n > 0 {
 			parts.write_string(', ')
 		}
-		parts.write_string('.${c_field(fname, al)} = ${g.gen_expr(kv.value)}')
+		field_type :: g.types_reg.field_type(g.types_reg.with_refs(g.unalias_type(g.infer(id)), 0), fname)
+		parts.write_string('.${c_field(fname, al)} = ${g.gen_expr_as(kv.value, field_type)}')
 		n++
 	}
 	if n == 0 {
@@ -1050,6 +1056,24 @@ fn (g &Gen) coerce_arg(arg ast.ExprId, ptype types.TypeId) string {
 		return '(*(${s}))'@(al)
 	}
 	return s
+}
+
+// gen_expr_as returns C code of `value` for a target of type `target`.
+// TODO: fix this horrible array or map ref value once and for all (see also `Cat.can_assign`).
+fn (g &Gen) gen_expr_as(value ast.ExprId, target types.TypeId) string {
+	ts := g.types_reg
+	if target <= 0 {
+		return g.gen_expr(value)
+	}
+	target_type :: g.unalias_type(g.resolve_type(target))
+	value_type :: g.unalias_type(g.infer(value))
+	if ts.get(target_type).refs == 1 && ts.get(value_type).refs == 0 {
+		kind :: ts.kind_of(value_type)
+		if (kind == .array || kind == .map_type) && ts.kind_of(ts.with_refs(target_type, 0)) == kind {
+			return g.coerce_arg(value, target)
+		}
+	}
+	return g.gen_expr(value)
 }
 
 fn (g &Gen) is_addressable_arg(arg ast.ExprId) bool {
