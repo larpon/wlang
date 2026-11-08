@@ -1111,19 +1111,19 @@ pub fn (ts &Types) fqi(id TypeId) ?string {
 			return ts.fqi_of(rec.data.en.scope_id, rec.data.en.ident)
 		}
 		.array {
-			inner := ts.fqi(rec.data.wrap.value_type)!
+			inner := ts.fqi(rec.data.wrap.value_type)?
 			return ts.intern('[]${inner}'@(ts.base_allocator))
 		}
 		.fixed_array {
-			inner := ts.fqi(rec.data.fa.value_type)!
+			inner := ts.fqi(rec.data.fa.value_type)?
 			return ts.intern('[${rec.data.fa.len}]${inner}'@(ts.base_allocator))
 		}
 		.option {
-			inner := ts.fqi(rec.data.wrap.value_type)!
+			inner := ts.fqi(rec.data.wrap.value_type)?
 			return ts.intern('?${inner}'@(ts.base_allocator))
 		}
 		.result {
-			inner :: ts.fqi(rec.data.wrap.value_type)!
+			inner :: ts.fqi(rec.data.wrap.value_type)?
 			return ts.intern('!${inner}'@(ts.base_allocator))
 		}
 		.map_type {

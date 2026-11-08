@@ -75,7 +75,7 @@ fn test_wlang_test_reports_propagation_failures() {
 		os.rmdir_all(tmp, a) or {}
 	}
 	file := os.join_path(tmp, 'propagation_test.w', a)
-	os.write_file(file, "fn fails() !int {\n\treturn error('boom')\n}\n\nfn maybe() ?int {\n\treturn none\n}\n\nfn test_result() {\n\tn := fails()!\n\tassert n == 1\n}\n\nfn test_option() {\n\tm := maybe()!\n\tassert m == 1\n}\n\nfn test_ok() {\n\tassert true\n}\n", a) or {
+	os.write_file(file, "fn fails() !int {\n\treturn error('boom')\n}\n\nfn maybe() ?int {\n\treturn none\n}\n\nfn test_result() {\n\tn := fails()!\n\tassert n == 1\n}\n\nfn test_option() {\n\tm := maybe()?\n\tassert m == 1\n}\n\nfn test_ok() {\n\tassert true\n}\n", a) or {
 		panic(err.msg())
 	}
 	res := run_w(w_bin, 'test ${os.quoted_path(file, a)}'@(a), a)

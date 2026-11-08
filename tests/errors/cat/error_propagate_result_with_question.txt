@@ -1,0 +1,6 @@
+error_propagate_result_with_question.w:6:14: error: `?` can not propagate `fails`, it returns `!int`
+fn wrap() !int {
+  return fails()? + 1
+              ~
+details:
+propagate it with `!`

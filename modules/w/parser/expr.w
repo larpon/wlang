@@ -202,7 +202,7 @@ pub fn spawn_expr(p &Parser) ast.ExprId {
 			}
 		)
 	}
-	if call.data.call.or_block != ast.c_nothing || call.data.call.propagate {
+	if call.data.call.or_block != ast.c_nothing || call.data.call.propagate != .none {
 		return p.error_expr('(${@code.file}:${@code.line}) a `spawn`ed call cannot use `or { }` or `!`'@error,
 			pos:     start_pos
 			details: w.Details{
@@ -1056,13 +1056,13 @@ fn finish_call(p &Parser, start_pos w.Pos, callee ast.ExprId) ast.ExprId {
 
 	// `or { }` block
 	or_block := ast.c_nothing
-	propagate := false
+	propagate := ast.Propagate.none
 	if p.cur_kind() == .key_or {
 		p.next() // consume `or`
 		or_block = p.block_stmt()
 	} else if p.cur_kind() in [2]token.Kind{.not, .question} {
+		propagate = if p.cur_kind() == .question { .option } else { .error }
 		p.next() // consume `!` / `?`
-		propagate = true
 	}
 
 	return p.code_ast.make_expr(ast.Expr{

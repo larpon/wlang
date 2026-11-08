@@ -108,7 +108,7 @@ fn main() {
 	a15 := ast.new_ast(al)
 	pc :: a15.expr(parse_expr('parse(x)!', a15, al))
 	assert pc.kind == .call
-	assert pc.data.call.propagate
+	assert pc.data.call.propagate == .error
 
 	// in / !in
 	a16 := ast.new_ast(al)

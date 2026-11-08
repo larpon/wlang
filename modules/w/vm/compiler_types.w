@@ -116,7 +116,7 @@ fn (c &Compiler) emit_call(expr ast.Expr, arg_count int) {
 		size = rt.size
 		align = rt.align
 	}
-	if expr.data.call.propagate || expr.data.call.or_block != ast.c_nothing {
+	if expr.data.call.propagate != .none || expr.data.call.or_block != ast.c_nothing {
 		// A call can fail and an `IError` returned, so there has to be room ...
 		if err_tid := c.type_id_of_ident(w.c_builtin_ierror_ident, w.c_global_ident) {
 			err_rt :: c.rt_types().get(err_tid)

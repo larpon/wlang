@@ -75,21 +75,27 @@ fn (c &Cat) check_call(id ast.ExprId, e ast.Expr, expected_type types.TypeId) ty
 		c.check_or_block(call.or_block, if c.is_void(inner) { types.TypeId(0) } else { inner }, has_err)
 		return if c.is_void(inner) { types.TypeId(0) } else { inner }
 	}
-	if call.propagate {
+	if call.propagate != .none {
 		if !c.is_option_or_result(return_type) {
 			c.error('`!` is used for calls that returns a result (`!T`). `${c.expr_source_snippet(call.left)}` returns `${if return_type == 0 { 'void' } else { c.type_source_name(return_type) }}`'@error, e.pos)
 			return return_type
 		}
 		fn_return_type := c.fn_ctx.return_tid
 		is_result :: c.ts.kind_of(return_type) == .result
-		can_return :: fn_return_type > 0 && (if is_result { c.ts.kind_of(fn_return_type) == .result } else { c.is_option_or_result(fn_return_type) })
+		if is_result == (call.propagate == .option) {
+			// `!` propagates a result, `?` an option
+			used :: if is_result { '?' } else { '!' }
+			want :: if is_result { '!' } else { '?' }
+			c.error_details('`${used}` can not propagate `${c.expr_source_snippet(call.left)}`, it returns `${c.type_source_name(return_type)}`'@error, e.pos, 'propagate it with `${want}`'@(c.allocator))
+		}
+		can_return :: fn_return_type > 0 && c.ts.kind_of(fn_return_type) == c.ts.kind_of(return_type)
 		if !can_return {
 			if c.fn_ctx.fn_name == w.c_main_fn_ident || c.fn_ctx.is_test {
 				c.propagate_to_failure(id, is_result, e.pos)
 			} else if is_result {
 				c.error_details('cannot propagate this result (`!`) with `!`: the enclosing function does not return a result (`!T`)'@error, e.pos, 'handle the call with `or { }`, or declare the enclosing function to return `!T`')
 			} else {
-				c.error_details('cannot propagate this option (`?`) with `!`: the enclosing function does not return an option (`?T`)'@error, e.pos, 'handle the call with `or { }`, or declare the enclosing function to return `?T`')
+				c.error_details('cannot propagate this option (`?`) with `?`: the enclosing function does not return an option (`?T`)'@error, e.pos, 'handle the call with `or { }`, or declare the enclosing function to return `?T`')
 			}
 		}
 		inner := c.type_of_option_value(return_type)
@@ -130,7 +136,7 @@ fn (c &Cat) propagate_to_failure(call_id ast.ExprId, is_result bool, pos w.Pos) 
 	}
 	or_block :: c.make_block(body, or_scope, true, pos)
 	call_ref := a.expr_ref(call_id)
-	call_ref.data.call.propagate = false
+	call_ref.data.call.propagate = .none
 	call_ref.data.call.or_block = or_block
 	if c.fn_ctx.is_test {
 		c.check_or_block(or_block, 0, is_result)

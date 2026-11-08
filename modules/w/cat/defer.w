@@ -294,7 +294,7 @@ fn (c &Cat) defer_return(sid ast.StmtId, st ast.Stmt, out []ast.StmtId) {
 	if value_id != ast.c_nothing && a.expr_kind(value_id) == .call && c.is_option_or_result(c.fn_ctx.return_tid) {
 		value_expr := a.expr(value_id)
 		value_type := c.type_of(value_id)
-		if value_expr.data.call.or_block == ast.c_nothing && !value_expr.data.call.propagate
+		if value_expr.data.call.or_block == ast.c_nothing && value_expr.data.call.propagate == .none
 			&& c.is_option_or_result(value_type) {
 			c.defer_return_call(sid, value_id, value_type, out)
 			return
@@ -578,7 +578,7 @@ fn (c &Cat) defer_propagate(sid ast.StmtId) {
 		return
 	}
 	call :: a.expr(call_id)
-	if !call.data.call.propagate || !c.is_option_or_result(c.fn_ctx.return_tid) {
+	if call.data.call.propagate == .none || !c.is_option_or_result(c.fn_ctx.return_tid) {
 		return
 	}
 	pos := call.pos
@@ -600,6 +600,6 @@ fn (c &Cat) defer_propagate(sid ast.StmtId) {
 	})
 	or_block :: c.make_block(body, or_scope, true, pos)
 	call_ref := a.expr_ref(call_id)
-	call_ref.data.call.propagate = false
+	call_ref.data.call.propagate = .none
 	call_ref.data.call.or_block = or_block
 }

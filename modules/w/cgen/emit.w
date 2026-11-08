@@ -173,7 +173,7 @@ fn (g &Gen) infer(id ast.ExprId) types.TypeId {
 			}
 			if rt != 0 {
 				resolved := g.resolve_type(rt)
-				if e.data.call.propagate || e.data.call.or_block != ast.c_nothing {
+				if e.data.call.propagate != .none || e.data.call.or_block != ast.c_nothing {
 					// `call()!` / `call() or {...}`
 					return ts.unwrap_option_result(resolved)
 				}

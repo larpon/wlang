@@ -806,13 +806,19 @@ pub struct FnParam {
 	is_variadic bool // `true` for `ident ...Type` (var arg)
 }
 
+pub enum Propagate {
+	none // does not propagate. Neither `!` or `?`
+	error // `f()!` result error
+	option // `f()?` option `none`
+}
+
 // <callee>(<args>)
 pub struct CallData {
 	left                 ExprId
 	exprs                []ExprId
 	scope_id             string // the scope id of the call *itself* e.g. `global.main` (if called in script with no main()) or `global.main.main` (if called inside a function called `main`)
 	or_block             StmtId // `or { ... }`
-	propagate            bool // `f()!` / `f()?` bubble error/none up
+	propagate            Propagate // `f()!` / `f()?`
 	poly_args            []types.TypeId // `.<T, ...>` arguments
 	is_spawn             bool // `true` if `spawn <call>` is used
 	thread_tid           types.TypeId // (`async`) `thread` type that the `spawn`ed call return, 0 = unresolved
@@ -928,7 +934,7 @@ pub struct ChanData {
 	left      ExprId // `.push` channel
 	right     ExprId // `.pop` channel, `.push` value
 	or_block  StmtId
-	propagate bool
+	propagate Propagate
 	branches  []SelectBranch // `.select`
 }
 

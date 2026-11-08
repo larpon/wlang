@@ -1,0 +1,6 @@
+error_propagate_option_with_bang.w:6:14: error: `!` can not propagate `maybe`, it returns `?int`
+fn wrap() ?int {
+  return maybe()! + 1
+              ~
+details:
+propagate it with `?`

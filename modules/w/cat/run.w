@@ -925,7 +925,7 @@ fn (c &Cat) make_mem_literal(ptr &u8, tid types.TypeId, pos w.Pos) ?ast.ExprId {
 		stride := c.type_layout_size(elem_tid)
 		exprs := []ast.ExprId{cap: rec.data.fa.len, @allocator: a.allocator}
 		for i := 0; i < rec.data.fa.len; i++ {
-			exprs << c.make_mem_literal(ptr + i * stride, elem_tid, pos)!
+			exprs << c.make_mem_literal(ptr + i * stride, elem_tid, pos)?
 		}
 		return c.make_expr(ast.Expr{
 			kind: .array_init
@@ -944,7 +944,7 @@ fn (c &Cat) make_mem_literal(ptr &u8, tid types.TypeId, pos w.Pos) ?ast.ExprId {
 		offsets :: c.layout.field_offsets(c.ts, rec.data.st.fields, c.allocator)
 		key_values := []ast.KeyValue{cap: int(rec.data.st.fields.len), @allocator: a.allocator}
 		for i, field in rec.data.st.fields {
-			field_id := c.make_mem_literal(ptr + offsets[i], field.tid, pos)!
+			field_id := c.make_mem_literal(ptr + offsets[i], field.tid, pos)?
 			key_values << ast.gen_string_key_value_expr(a, field.ident, c.cur_scope(), field_id)
 		}
 		return c.make_expr(ast.Expr{

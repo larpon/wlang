@@ -151,9 +151,9 @@ fn (v &VM) elem_stride(type_id u16) u32 {
 // array_type returns `(data, len, elem_size)` of the builtin `array` type at `addr`.
 fn (v &VM) array_type(addr u64, type_id u16) ?ArrayTypeRetRes {
 	rt := v.memory().rt_types.get(type_id)
-	data_field :: rt.field(w.c_array_data_field)!
-	len_field :: rt.field(w.c_array_len_field)!
-	elem_size_field :: rt.field(w.c_array_elem_size_field)!
+	data_field :: rt.field(w.c_array_data_field)?
+	len_field :: rt.field(w.c_array_len_field)?
+	elem_size_field :: rt.field(w.c_array_elem_size_field)?
 	return ArrayTypeRetRes{
 		data:      bytecode.read_native_ptr(&void(addr + u64(data_field.offset)))
 		len:       int($to.<i32>(&void(addr + u64(len_field.offset))))

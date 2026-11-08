@@ -105,7 +105,7 @@ fn (g &Gen) try_unwrap_decl(b strings.Builder, st ast.Stmt) bool {
 	if call.kind != .call {
 		return false
 	}
-	if !call.data.call.propagate && call.data.call.or_block == ast.c_nothing {
+	if call.data.call.propagate == .none && call.data.call.or_block == ast.c_nothing {
 		return false
 	}
 	crt := g.call_return_type(&call) or { return false }
@@ -126,7 +126,7 @@ fn (g &Gen) try_unwrap_decl(b strings.Builder, st ast.Stmt) bool {
 	} else {
 		name = '(void)0'
 	}
-	if call.data.call.propagate {
+	if call.data.call.propagate != .none {
 		g.emit_propagate(b, tmp_name)
 		if !is_ignore {
 			g.line(b, '${name} = ${tmp_name}.${c_res_val};')
@@ -155,7 +155,7 @@ fn (g &Gen) try_discarded_or_call(b strings.Builder, call ast.Expr) bool {
 	if call.kind != .call {
 		return false
 	}
-	if call.data.call.propagate || call.data.call.or_block == ast.c_nothing {
+	if call.data.call.propagate != .none || call.data.call.or_block == ast.c_nothing {
 		return false
 	}
 	crt := g.call_return_type(&call) or { return false }
@@ -205,7 +205,7 @@ fn (g &Gen) unwrap_call_into_temp(call ast.Expr, crt types.TypeId) string {
 	if !is_void {
 		g.line(pb, '${g.c_decl(inner, val)};')
 	}
-	if call.data.call.propagate {
+	if call.data.call.propagate != .none {
 		g.emit_propagate(pb, tmp_name)
 		if !is_void {
 			g.line(pb, '${val} = ${tmp_name}.${c_res_val};')

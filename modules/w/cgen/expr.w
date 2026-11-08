@@ -806,7 +806,7 @@ fn (g &Gen) expr_has_or_unwrap(id ast.ExprId) bool {
 	e := g.a.expr(id)
 	match e.kind {
 		.call {
-			if e.data.call.propagate || e.data.call.or_block != ast.c_nothing {
+			if e.data.call.propagate != .none || e.data.call.or_block != ast.c_nothing {
 				return true
 			}
 			for arg in e.data.call.exprs {
@@ -906,7 +906,7 @@ fn (g &Gen) gen_call(e &ast.Expr) string {
 	if e.data.call.is_spawn {
 		return g.gen_spawn(e)
 	}
-	if e.data.call.propagate || e.data.call.or_block != ast.c_nothing {
+	if e.data.call.propagate != .none || e.data.call.or_block != ast.c_nothing {
 		if crt := g.call_return_type(e) {
 			if is_opt_res(g.types_reg, crt) {
 				return g.unwrap_call_into_temp(*e, crt)
@@ -914,7 +914,7 @@ fn (g &Gen) gen_call(e &ast.Expr) string {
 		}
 	}
 	raw :: g.gen_call_raw(e)
-	if !e.data.call.propagate && e.data.call.or_block == ast.c_nothing {
+	if e.data.call.propagate == .none && e.data.call.or_block == ast.c_nothing {
 		if crt := g.call_return_type(e) {
 			if is_opt_res(g.types_reg, crt) {
 				return '(${raw}).${c_res_val}'@(g.allocator)

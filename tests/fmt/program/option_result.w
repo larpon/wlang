@@ -23,6 +23,14 @@ return error('negative')
 }
 return Box{v: x}
 }
+fn propagated_option() ?int {
+v := option(1)?
+return v
+}
+fn propagated_result() !int {
+r := result(1)!
+return r.v
+}
 fn main() {
 b := Box{v: 21}
 println(b.doubled())

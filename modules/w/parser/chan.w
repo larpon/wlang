@@ -8,7 +8,7 @@ $import w.types
 // ChanOrSuffix is the optional `or { ... }`, `!` or `?` after a channel transaction.
 struct ChanOrSuffix {
 	or_block  ast.StmtId
-	propagate bool
+	propagate ast.Propagate
 }
 
 // chan_mark_used marks `chan`, `<-` or `select` as used, which then implicitly `$import`s `async`.
@@ -157,9 +157,10 @@ fn (p &Parser) chan_or_suffix(or_block ast.StmtId) ChanOrSuffix {
 		}
 	}
 	if p.cur_kind() in [2]token.Kind{.not, .question} && p.cur().pos.line == p.prev().pos.line {
+		propagate :: if p.cur_kind() == .question { ast.Propagate.option } else { .error }
 		p.next() // consume `!` / `?`
 		return ChanOrSuffix{
-			propagate: true
+			propagate: propagate
 		}
 	}
 	return ChanOrSuffix{}
@@ -268,7 +269,7 @@ pub fn arrow_prefix_expr(p &Parser) ast.ExprId {
 			}
 		})
 	}
-	method := if suffix.or_block != ast.c_nothing || suffix.propagate {
+	method := if suffix.or_block != ast.c_nothing || suffix.propagate != .none {
 		w.c_chan_option_popval_method
 	} else {
 		w.c_chan_popval_method
@@ -298,7 +299,7 @@ pub fn arrow_infix_expr(p &Parser, left ast.ExprId) ast.ExprId {
 			}
 		})
 	}
-	method := if suffix.or_block != ast.c_nothing || suffix.propagate {
+	method := if suffix.or_block != ast.c_nothing || suffix.propagate != .none {
 		w.c_chan_option_pushval_method
 	} else {
 		w.c_chan_pushval_method

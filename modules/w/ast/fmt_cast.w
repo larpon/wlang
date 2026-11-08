@@ -124,7 +124,7 @@ fn member_chain_ident(a &Ast, id ExprId, al mem.Allocator) ?string {
 		if expr.data.ident.dyn_ident != c_nothing {
 			return none
 		}
-		left :: member_chain_ident(a, expr.data.ident.left, al)!
+		left :: member_chain_ident(a, expr.data.ident.left, al)?
 		return '${left}.${expr.data.ident.value}'@(al)
 	}
 	return none

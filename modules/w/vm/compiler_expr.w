@@ -830,7 +830,7 @@ fn (c &Compiler) emit_set_var(symbol Symbol) {
 
 // emit_call_option_result_handling emit byte code for option/result call's `or { }` or `!`/`?` propagation.
 fn (c &Compiler) emit_call_option_result_handling(expr ast.Expr) {
-	if expr.data.call.propagate {
+	if expr.data.call.propagate != .none {
 		no_opt_res := c.emit_jump(.jump_if_no_opt_res) // ok: skip the bubble, value stays on the stack
 		c.emit_op(.return_propagate) // error/none: bubble the error up to the enclosing function
 		c.patch_jump(no_opt_res, c.code_end())

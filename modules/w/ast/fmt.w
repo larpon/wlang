@@ -1577,7 +1577,9 @@ fn (f &Fmt) chan_expr(a &Ast, e Expr) string {
 	ce :: e.data.chan
 	or_str :: if ce.or_block != c_nothing {
 		f.or_str(a, ce.or_block)
-	} else if ce.propagate {
+	} else if ce.propagate == .option {
+		'?'
+	} else if ce.propagate == .error {
 		'!'
 	} else {
 		''
@@ -1866,7 +1868,9 @@ fn (f &Fmt) call_expr(a &Ast, e Expr) string {
 	}
 	or_str :: if ce.or_block != c_nothing {
 		f.or_str(a, ce.or_block)
-	} else if ce.propagate {
+	} else if ce.propagate == .option {
+		'?'
+	} else if ce.propagate == .error {
 		'!'
 	} else {
 		''

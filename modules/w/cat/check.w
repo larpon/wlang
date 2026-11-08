@@ -533,7 +533,8 @@ fn (c &Cat) check_expr_stmt(st ast.Stmt) {
 		return
 	}
 	tid := c.check_expr(id, 0)
-	if e.kind == .call && c.is_option_or_result(tid) && e.data.call.or_block == ast.c_nothing && !e.data.call.propagate {
+	if e.kind == .call && c.is_option_or_result(tid) && e.data.call.or_block == ast.c_nothing
+		&& e.data.call.propagate == .none {
 		c.unhandled_option_error(tid, e.pos)
 	}
 }
@@ -577,7 +578,8 @@ fn (c &Cat) check_decl_stmt(sid ast.StmtId, st ast.Stmt) {
 		}
 		value_expr :: a.expr(decl.value)
 		if c.is_option_or_result(value_tid) {
-			if value_expr.kind == .call && (value_expr.data.call.or_block != ast.c_nothing || value_expr.data.call.propagate) {
+			if value_expr.kind == .call
+				&& (value_expr.data.call.or_block != ast.c_nothing || value_expr.data.call.propagate != .none) {
 				value_tid = c.type_of_option_value(value_tid)
 			} else if value_expr.kind == .call {
 				c.unhandled_option_error(value_tid, value_expr.pos)
@@ -778,7 +780,8 @@ fn (c &Cat) check_return_stmt(st ast.Stmt) {
 		return
 	}
 	tid := c.check_expr(id, expected_type)
-	if c.is_option_or_result(tid) && e.kind == .call && e.data.call.or_block == ast.c_nothing && !e.data.call.propagate {
+	if c.is_option_or_result(tid) && e.kind == .call && e.data.call.or_block == ast.c_nothing
+		&& e.data.call.propagate == .none {
 		// `return f()` forwards the option/result of `f`
 		if return_tid <= 0 || c.ts.kind_of(return_tid) != c.ts.kind_of(tid) {
 			c.unhandled_option_error(tid, e.pos)
