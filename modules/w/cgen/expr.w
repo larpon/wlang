@@ -595,6 +595,11 @@ fn (g &Gen) gen_index(e &ast.Expr) string {
 		return '((${c_ty_u8}*)(${left}))[${idx}]'@(al)
 	}
 
+	refs :: ts.get(ts.unwrap_alias(left_t)).refs
+	if refs > 0 && !(refs == 1 && (brec.kind == .array || brec.kind == .fixed_array || brec.kind == .map_type)) {
+		return '(${left})[${idx}]'@(al)
+	}
+
 	if brec.kind == .array {
 		et :: g.c_ptr_type(brec.data.wrap.value_type)
 		arr_p := ''
