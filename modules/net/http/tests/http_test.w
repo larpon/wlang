@@ -354,3 +354,19 @@ fn test_teapot() {
 	assert http.Status.im_a_teapot.reason() == "I'm a teapot"
 	assert http.status_of(418) or { .ok } == .im_a_teapot
 }
+
+fn test_status_and_methods() {
+	assert http.status_of(451) or { .ok } == .unavailable_for_legal_reasons
+	assert http.Status.early_hints.reason() == 'Early Hints'
+	assert http.Status.created.is_success() && !http.Status.created.is_error()
+	assert http.Status.found.is_redirect()
+	assert http.Status.bad_gateway.is_error()
+	m :: 'PROPFIND'
+	assert http.parse_method(m.str, int(m.len)) == .propfind
+	v :: 'VERSION-CONTROL'
+	assert http.parse_method(v.str, int(v.len)) == .version_control
+	assert http.Method.mkcol.name() == 'MKCOL'
+	assert http.Method.propfind.is_safe()
+	x :: 'BREW'
+	assert http.parse_method(x.str, int(x.len)) == .unknown
+}
