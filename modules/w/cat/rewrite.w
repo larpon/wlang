@@ -316,6 +316,36 @@ fn (c &Cat) rewrite_discarded_expr(id ast.ExprId) {
 	c.rewrite_expr(id)
 }
 
+// rewrite_infix_chain rewrites nested infix operator `id`.
+fn (c &Cat) rewrite_infix_chain(id ast.ExprId) {
+	unit := c.fn_ctx.unit
+	a := unit.code_ast
+	chain := []ast.ExprId{@allocator: c.allocator}
+	chain << id
+	node := a.expr(id).data.infix.left
+	for a.expr_kind(node) == .infix && !unit.rewritten_exprs.get(node) {
+		kind :: a.expr(node).data.infix.operator.kind
+		if kind == .key_in || kind == .not_in {
+			break
+		}
+		unit.rewritten_exprs.set(node)
+		chain << node
+		node = a.expr(node).data.infix.left
+	}
+	c.rewrite_expr(node)
+	// NOTE: use loop to avoid stack overflows on long chains
+	for i := chain.len - 1; i >= 0; i-- {
+		e := a.expr(chain[i])
+		kind :: e.data.infix.operator.kind
+		if kind == .and || kind == .or {
+			c.rewrite_lazy_right(chain[i], e)
+		} else {
+			c.rewrite_expr(e.data.infix.right)
+		}
+	}
+	chain.free()
+}
+
 // rewrite_expr rewrites expression `id` in place.
 fn (c &Cat) rewrite_expr(id ast.ExprId) {
 	if id == ast.c_nothing {
@@ -358,12 +388,7 @@ fn (c &Cat) rewrite_expr(id ast.ExprId) {
 				c.rewrite_in(id, e)
 				return
 			}
-			c.rewrite_expr(e.data.infix.left)
-			if op_kind == .and || op_kind == .or {
-				c.rewrite_lazy_right(id, e)
-				return
-			}
-			c.rewrite_expr(e.data.infix.right)
+			c.rewrite_infix_chain(id)
 		}
 		.prefix {
 			if e.data.prefix.operator.kind == .amp && a.expr_kind(e.data.prefix.right) == .struct_init {

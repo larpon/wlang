@@ -2,6 +2,7 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 $import w
 $import w.ast
+$import w.token
 $import w.types
 
 @[inline]
@@ -406,6 +407,38 @@ fn (c &Cat) sym_value_type(sym Sym, pos w.Pos) types.TypeId {
 	}
 }
 
+// check_logical_chain checks the `&&`/`||` operator `id` and the ones nested in its left operands.
+fn (c &Cat) check_logical_chain(id ast.ExprId) types.TypeId {
+	a := c.fn_ctx.unit.code_ast
+	bool_type := c.ts.add_primitive(.bool)
+	chain := []ast.ExprId{@allocator: c.allocator}
+	node := id
+	for a.expr_kind(node) == .infix {
+		kind :: a.expr(node).data.infix.operator.kind
+		if kind != .and && kind != .or {
+			break
+		}
+		chain << node
+		node = a.expr(node).data.infix.left
+	}
+	left_type := c.check_expr(node, bool_type)
+	// NOTE: use loop to avoid stack overflows on long chains
+	for i := chain.len - 1; i >= 0; i-- {
+		e :: a.expr(chain[i])
+		right_type := c.check_expr(e.data.infix.right, bool_type)
+		if !c.is_bool(left_type) || !c.is_bool(right_type) {
+			bad_type := if !c.is_bool(left_type) { left_type } else { right_type }
+			c.error('the operands of `${e.data.infix.operator.lexeme}` must be `bool`, not `${c.type_source_name(bad_type)}`'@error, e.pos)
+		}
+		left_type = if c.is_untyped(left_type) && c.is_untyped(right_type) { c.ts.add_primitive(.untyped_bool) } else { bool_type }
+		if i > 0 {
+			c.set_type(chain[i], left_type)
+		}
+	}
+	chain.free()
+	return left_type
+}
+
 // check_infix checks binary operation `e` and returns its type.
 fn (c &Cat) check_infix(id ast.ExprId, e ast.Expr, expected_type types.TypeId) types.TypeId {
 	a := c.fn_ctx.unit.code_ast
@@ -413,16 +446,7 @@ fn (c &Cat) check_infix(id ast.ExprId, e ast.Expr, expected_type types.TypeId) t
 	operator := infix.operator.kind
 	bool_type := c.ts.add_primitive(.bool)
 	if operator == .and || operator == .or {
-		left_type := c.check_expr(infix.left, bool_type)
-		right_type := c.check_expr(infix.right, bool_type)
-		if !c.is_bool(left_type) || !c.is_bool(right_type) {
-			bad_type := if !c.is_bool(left_type) { left_type } else { right_type }
-			c.error('the operands of `${infix.operator.lexeme}` must be `bool`, not `${c.type_source_name(bad_type)}`'@error, e.pos)
-		}
-		if c.is_untyped(left_type) && c.is_untyped(right_type) {
-			return c.ts.add_primitive(.untyped_bool)
-		}
-		return bool_type
+		return c.check_logical_chain(id)
 	}
 	if operator == .key_in || operator == .not_in {
 		left_kind :: a.expr_kind(infix.left)
@@ -535,8 +559,45 @@ fn (c &Cat) check_infix(id ast.ExprId, e ast.Expr, expected_type types.TypeId) t
 		}
 		return bool_type
 	}
+	return c.check_arith_chain(id, expected_type)
+}
+
+// is_arith_operator returns `true` for the operators `check_arith` checks.
+fn is_arith_operator(kind token.Kind) bool {
+	return kind != .and && kind != .or && kind != .key_in && kind != .not_in && !kind.is_cmp_operator()
+}
+
+// check_arith_chain checks nested arithmetic, bitwise or shift operator `id`.
+fn (c &Cat) check_arith_chain(id ast.ExprId, expected_type types.TypeId) types.TypeId {
+	a := c.fn_ctx.unit.code_ast
+	chain := []ast.ExprId{@allocator: c.allocator}
+	node := id
+	for a.expr_kind(node) == .infix && is_arith_operator(a.expr(node).data.infix.operator.kind) {
+		chain << node
+		node = a.expr(node).data.infix.left
+	}
+	// an operator checks its left operand expecting the number type it is expected to be, or nothing
+	inner_expected := if c.is_number(expected_type) { expected_type } else { types.TypeId(0) }
+	left_type := types.TypeId(0)
+	// NOTE: use loop to avoid stack overflows on long chains
+	for i := chain.len - 1; i >= 0; i-- {
+		left_type = c.check_arith(chain[i], if i == 0 { expected_type } else { inner_expected }, i == chain.len - 1, left_type)
+		if i > 0 {
+			c.set_type(chain[i], left_type)
+		}
+	}
+	chain.free()
+	return left_type
+}
+
+// check_arith checks the arithmetic, bitwise or shift operator `id`.
+fn (c &Cat) check_arith(id ast.ExprId, expected_type types.TypeId, checks_left bool, checked_left_type types.TypeId) types.TypeId {
+	a := c.fn_ctx.unit.code_ast
+	e := a.expr(id)
+	infix :: e.data.infix
+	operator := infix.operator.kind
 	if (operator == .plus || operator == .dash || operator == .star || operator == .slash) && c.is_float_literal_expr(id) {
-		// a constant expression of float literals is exact, it is rounded once to the type it gets
+		// constant expression of float literals is exact and should be rounded to the type
 		value := c.make_comptime_value_eval(c.fn_ctx.unit, c.cur_scope(), id, false) or { ComptimeValue{} }
 		// NaN and infinities have no literal
 		if value.kind == .float && value.float_value == value.float_value && value.float_value - value.float_value == 0.0 {
@@ -549,7 +610,7 @@ fn (c &Cat) check_infix(id ast.ExprId, e ast.Expr, expected_type types.TypeId) t
 		c.error('cannot modify `attributes` in `\$for`, it is read-only'@error, e.pos)
 		return 0
 	}
-	left_type := c.check_expr(infix.left, expected_number)
+	left_type := if checks_left { c.check_expr(infix.left, expected_number) } else { checked_left_type }
 	if operator == .left_shift && c.ts.kind_of(c.type_of_unaliased(c.ts.with_refs(left_type, 0))) == .fixed_array {
 		c.error('cannot `<<` (push) to fixed-size array of type `${c.type_source_name(left_type)}`'@error, e.pos)
 		return 0

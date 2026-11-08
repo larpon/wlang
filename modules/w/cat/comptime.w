@@ -228,6 +228,44 @@ fn (c &Cat) make_comptime_value_code_const(scope_id string, value string, pos w.
 	return error('unknown compile time constant `@code.${value}`'@error)
 }
 
+// make_comptime_value_eval_chain returns value of nested infix operator `id`.
+fn (c &Cat) make_comptime_value_eval_chain(unit &Unit, scope_id string, id ast.ExprId, in_if bool) !ComptimeValue {
+	a := unit.code_ast
+	chain := []ast.ExprId{@allocator: c.allocator}
+	defer {
+		chain.free()
+	}
+	chain << id
+	node := a.expr(id).data.infix.left
+	for a.expr_kind(node) == .infix {
+		kind :: a.expr(node).data.infix.operator.kind
+		if kind == .key_in || kind == .not_in {
+			break
+		}
+		chain << node
+		node = a.expr(node).data.infix.left
+	}
+	value := c.make_comptime_value_eval(unit, scope_id, node, in_if)!
+	// NOTE: use loop to avoid stack overflows on long chains
+	for i := chain.len - 1; i >= 0; i-- {
+		e :: a.expr(chain[i])
+		op :: e.data.infix.operator.kind
+		if op == .and || op == .or {
+			// the right operand decides only if the left one is `true` for `&&`, `false` for `||`
+			if value.is_true() == (op == .and) {
+				right := c.make_comptime_value_eval(unit, scope_id, e.data.infix.right, in_if)!
+				value = make_comptime_value_bool(right.is_true())
+			} else {
+				value = make_comptime_value_bool(op == .or)
+			}
+		} else {
+			right := c.make_comptime_value_eval(unit, scope_id, e.data.infix.right, in_if)!
+			value = value.make_comptime_value_binary_op(op, right, e.pos)!
+		}
+	}
+	return value
+}
+
 // make_comptime_value_eval evaluates `id` at compile time and returns its value.
 // `in_if` is `true` for `$if` conditions, where undefined `@d.*` defines are `false`.
 fn (c &Cat) make_comptime_value_eval(unit &Unit, scope_id string, id ast.ExprId, in_if bool) !ComptimeValue {
@@ -447,21 +485,7 @@ fn (c &Cat) make_comptime_value_eval(unit &Unit, scope_id string, id ast.ExprId,
 					}
 				}
 			}
-			left := c.make_comptime_value_eval(unit, scope_id, e.data.infix.left, in_if)!
-			if op == .and {
-				if !left.is_true() {
-					return make_comptime_value_bool(false)
-				}
-				return make_comptime_value_bool(c.make_comptime_value_eval(unit, scope_id, e.data.infix.right, in_if)!.is_true())
-			}
-			if op == .or {
-				if left.is_true() {
-					return make_comptime_value_bool(true)
-				}
-				return make_comptime_value_bool(c.make_comptime_value_eval(unit, scope_id, e.data.infix.right, in_if)!.is_true())
-			}
-			right := c.make_comptime_value_eval(unit, scope_id, e.data.infix.right, in_if)!
-			return left.make_comptime_value_binary_op(op, right, e.pos)
+			return c.make_comptime_value_eval_chain(unit, scope_id, id, in_if)
 		}
 		else {}
 	}

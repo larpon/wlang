@@ -182,14 +182,36 @@ fn (g &Gen) gen_ident(e &ast.Expr) string {
 	return g.mangled_var(value)
 }
 
+// gen_infix emits C style infix operator `e`.
 fn (g &Gen) gen_infix(e &ast.Expr) string {
 	if e.data.infix.operator.kind == .and || e.data.infix.operator.kind == .or {
 		return g.gen_logical_chain(e)
 	}
+	chain := []ast.Expr{@allocator: g.allocator}
+	chain << *e
+	node := e.data.infix.left
+	// NOTE: use loop to avoid stack overflows on long chains
+	for g.a.expr_kind(node) == .infix {
+		inner :: g.a.expr(node)
+		if inner.data.infix.operator.kind == .and || inner.data.infix.operator.kind == .or {
+			break
+		}
+		chain << inner
+		node = inner.data.infix.left
+	}
+	left := g.gen_expr(node)
+	for i := chain.len - 1; i >= 0; i-- {
+		left = g.gen_binary(&chain[i], left)
+	}
+	chain.free()
+	return left
+}
+
+// gen_binary emits C style non-logical infix operator `e`.
+fn (g &Gen) gen_binary(e &ast.Expr, left string) string {
 	al := g.allocator
 	ts := g.types_reg
 	op := c_binop(e.data.infix.operator.lexeme)
-	left := g.gen_expr(e.data.infix.left)
 	right := g.gen_expr(e.data.infix.right)
 	// NOTE: string comparison cannot use C `==`/`!=` on the struct...
 	lt := g.infer(e.data.infix.left)
