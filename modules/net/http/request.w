@@ -347,16 +347,16 @@ pub fn (r &Request) parse(buf &u8, len int, max_target int) ParseResult {
 	if r.scan_from > len {
 		r.scan_from = 0
 	}
-	head :: find_head(buf, len, r.scan_from)
-	if head < 0 {
+	head_end :: find_head(buf, len, r.scan_from)
+	if head_end < 0 {
 		r.scan_from = resume_offset(len)
 		return .incomplete
 	}
 	r.reset()
 	r.buf = buf
-	r.head_len = head
+	r.head_len = head_end
 
-	first_eol :: line_end(buf, 0, head)
+	first_eol :: line_end(buf, 0, head_end)
 	line_stop :: crlf_line_stop(buf, 0, first_eol)
 	if line_stop < 0 {
 		return .bad_request
@@ -414,7 +414,7 @@ pub fn (r &Request) parse(buf &u8, len int, max_target int) ParseResult {
 		return .bad_request
 	}
 
-	header_result :: parse_header_lines(buf, first_eol + 1, head, &r.headers[0], &r.nheaders)
+	header_result :: parse_header_lines(buf, first_eol + 1, head_end, &r.headers[0], &r.nheaders)
 	if header_result != .ok {
 		return header_result
 	}
@@ -467,10 +467,10 @@ fn (r &Request) finish_head(buf &u8) ParseResult {
 	return .ok
 }
 
-fn parse_header_lines(buf &u8, from int, head int, fields &HeaderField, count &int) ParseResult {
+fn parse_header_lines(buf &u8, from int, head_end int, fields &HeaderField, count &int) ParseResult {
 	pos := from
-	for pos < head {
-		eol :: line_end(buf, pos, head)
+	for pos < head_end {
+		eol :: line_end(buf, pos, head_end)
 		end :: crlf_line_stop(buf, pos, eol)
 		if end < 0 {
 			return .bad_request // bare LF line end
@@ -591,17 +591,17 @@ pub fn (h &ResponseHead) parse(buf &u8, len int, is_head_request bool) ParseResu
 	if h.scan_from > len {
 		h.scan_from = 0
 	}
-	head :: find_head(buf, len, h.scan_from)
-	if head < 0 {
+	head_end :: find_head(buf, len, h.scan_from)
+	if head_end < 0 {
 		h.scan_from = resume_offset(len)
 		return .incomplete
 	}
 	h.reset()
 	h.buf = buf
-	h.head_len = head
+	h.head_len = head_end
 
 	// status line is version SP 3DIGIT SP [reason] CRLF
-	first_eol :: line_end(buf, 0, head)
+	first_eol :: line_end(buf, 0, head_end)
 	line_stop :: crlf_line_stop(buf, 0, first_eol)
 	if line_stop < 0 {
 		return .bad_request
@@ -641,7 +641,7 @@ pub fn (h &ResponseHead) parse(buf &u8, len int, is_head_request bool) ParseResu
 	reason_start :: if code_end < line_stop { code_end + 1 } else { line_stop }
 	h.reason = Slice{off: reason_start, len: line_stop - reason_start}
 
-	header_result :: parse_header_lines(buf, first_eol + 1, head, &h.headers[0], &h.nheaders)
+	header_result :: parse_header_lines(buf, first_eol + 1, head_end, &h.headers[0], &h.nheaders)
 	if header_result != .ok {
 		return header_result
 	}

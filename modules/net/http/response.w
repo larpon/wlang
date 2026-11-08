@@ -55,7 +55,7 @@ pub fn end_head(b strings.Builder) {
 
 @[params]
 pub struct ResponseOpts {
-	status       Status = Status.ok
+	status       Status = .ok
 	content_type string = 'text/plain; charset=utf-8'
 	date         string // `Date` value, left out if empty
 	server       string // `Server` value, left out if empty
