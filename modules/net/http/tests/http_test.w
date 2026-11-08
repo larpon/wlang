@@ -2,6 +2,7 @@ $import mem
 $import mem.leak
 $import strings
 $import net.http
+$import net.http.mime
 
 fn parse_of(text string, r &http.Request) http.ParseResult {
 	r.reset()
@@ -160,13 +161,15 @@ fn test_decode_path() {
 	out.free()
 }
 
-fn test_mime_and_ext() {
-	assert http.mime_of('html') == 'text/html; charset=utf-8'
-	assert http.mime_of('zzz') == http.c_default_mime
+fn test_content_type_of_path() {
 	p :: '/dir/file.PNG'
-	assert http.mime_of_path(p.str, int(p.len)) == 'image/png'
+	assert http.content_type_of_path(p.str, int(p.len)) == 'image/png'
 	q :: '/dir/noext'
-	assert http.mime_of_path(q.str, int(q.len)) == http.c_default_mime
+	assert http.content_type_of_path(q.str, int(q.len)) == mime.c_default_type
+	r :: '/a/b.WebManifest'
+	assert http.content_type_of_path(r.str, int(r.len)) == 'application/manifest+json; charset=utf-8'
+	u :: '/a/b.unknown'
+	assert http.content_type_of_path(u.str, int(u.len)) == mime.c_default_type
 }
 
 fn test_date() {

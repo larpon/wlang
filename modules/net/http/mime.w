@@ -1,40 +1,6 @@
 // Copyright(C) 2026 Lars Pontoppidan. All rights reserved.
 // Use of this source code is governed by an MIT license file distributed with this software package
-
-pub c_default_mime :: 'application/octet-stream' // content type of a file with an unknown extension
-
-// mime_of returns the content type for lower case file name extension `ext` (dot excluded)
-pub fn mime_of(ext string) string {
-	return match ext {
-		'html', 'htm' { 'text/html; charset=utf-8' }
-		'css' { 'text/css; charset=utf-8' }
-		'js', 'mjs' { 'text/javascript; charset=utf-8' }
-		'json' { 'application/json' }
-		'xml' { 'application/xml' }
-		'txt', 'md' { 'text/plain; charset=utf-8' }
-		'csv' { 'text/csv; charset=utf-8' }
-		'svg' { 'image/svg+xml' }
-		'png' { 'image/png' }
-		'jpg', 'jpeg' { 'image/jpeg' }
-		'gif' { 'image/gif' }
-		'webp' { 'image/webp' }
-		'avif' { 'image/avif' }
-		'ico' { 'image/vnd.microsoft.icon' }
-		'woff' { 'font/woff' }
-		'woff2' { 'font/woff2' }
-		'ttf' { 'font/ttf' }
-		'otf' { 'font/otf' }
-		'pdf' { 'application/pdf' }
-		'zip' { 'application/zip' }
-		'gz' { 'application/gzip' }
-		'wasm' { 'application/wasm' }
-		'mp3' { 'audio/mpeg' }
-		'mp4' { 'video/mp4' }
-		'webm' { 'video/webm' }
-		'wav' { 'audio/wav' }
-		else { c_default_mime }
-	}
-}
+$import net.http.mime
 
 fn has_upper(p &u8, n int) bool {
 	for i in 0..n {
@@ -46,19 +12,21 @@ fn has_upper(p &u8, n int) bool {
 	return false
 }
 
-// mime_of_path returns the content type for path in the first `n` bytes at `p` by extension.
-pub fn mime_of_path(p &u8, n int) string {
+// content_type_of_path returns the `Content-Type` value for path in the first `n` bytes at `p` by extension, or `mime.c_default_type`.
+pub fn content_type_of_path(p &u8, n int) string {
 	e :: ext_of(p, n)
-	if e.len == 0 || e.len > 5 {
-		return c_default_mime
+	if e.len == 0 || e.len > mime.c_ext_len_max {
+		return mime.c_default_type
 	}
 	ext_ptr :: p + e.off
-	if !has_upper(ext_ptr, e.len) {
-		return mime_of(raw_str(ext_ptr, e.len))
+	ext := raw_str(ext_ptr, e.len)
+	lowered := [mime.c_ext_len_max]u8{}
+	if has_upper(ext_ptr, e.len) {
+		for i in 0..e.len {
+			lowered[i] = ext_ptr[i].to_lower()
+		}
+		ext = raw_str(&u8(&lowered), e.len)
 	}
-	lowered := [5]u8{}
-	for i in 0..e.len {
-		lowered[i] = ext_ptr[i].to_lower()
-	}
-	return mime_of(raw_str(&u8(&lowered), e.len))
+	content_type :: mime.content_type_of(mime.type_of(ext))
+	return if content_type.len == 0 { mime.c_default_type } else { content_type }
 }
