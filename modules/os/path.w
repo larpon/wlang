@@ -22,6 +22,8 @@ fn c_stat(path &char, buf &void) int $foreign libc 'stat'
 
 fn c_lstat(path &char, buf &void) int $foreign libc 'lstat'
 
+fn c_symlink(origin &char, link_path &char) int $foreign libc 'symlink'
+
 // c_syscall_path_buf is `syscall(nr, path, buf)`, used for `stat64`/`lstat64` on 32-bit Linux. Old glibc (< 2.33)
 // exports no `stat` symbol for the VM, and the C backend's `_FILE_OFFSET_BITS` (`os.w`) layout must match the VM's.
 fn c_syscall_path_buf(nr isize, path &char, buf &void) isize $foreign libc 'syscall'
@@ -131,7 +133,12 @@ $if @os.windows {
 	fn FindNextFileW(handle &void, data &void) int $foreign kernel32
 
 	fn FindClose(handle &void) int $foreign kernel32
+
+	fn CreateSymbolicLinkW(link_path &u16, origin &u16, flags u32) u8 $foreign kernel32
 }
+
+c_symbolic_link_flag_directory :: u32(0x1) // `SYMBOLIC_LINK_FLAG_DIRECTORY`
+c_symbolic_link_flag_allow_unprivileged_create :: u32(0x2) // `SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE`
 
 // `access` mode test only for the existence of a path (C `F_OK`)
 c_f_ok :: 0
@@ -200,10 +207,37 @@ c_win32_find_data_size :: 640
 c_win32_find_name_offset :: 44 // dwFileAttributes (u32) + 3 FILETIME (u64) + 4 DWORD (u32)
 
 // TODO: needs a C header parser:
-// C `<sys/stat.h>` filetype mask and bits (`S_IFMT`, `S_IFDIR`, `S_IFLNK`)
+// C `<sys/stat.h>` filetype mask and bits (`S_IFMT`, `S_IFDIR`, ...) seemingly the same on all supported OSes
 c_s_ifmt :: 0xf000
+c_s_ififo :: 0x1000
+c_s_ifchr :: 0x2000
 c_s_ifdir :: 0x4000
+c_s_ifblk :: 0x6000
+c_s_ifreg :: 0x8000
 c_s_iflnk :: 0xa000
+c_s_ifsock :: 0xc000
+
+pub enum FileKind {
+	regular
+	directory
+	symlink
+	fifo // named pipe
+	socket
+	char_device
+	block_device
+}
+
+fn (k FileKind) mode_bits() u16 {
+	return match k {
+		.regular { u16(c_s_ifreg) }
+		.directory { u16(c_s_ifdir) }
+		.symlink { u16(c_s_iflnk) }
+		.fifo { u16(c_s_ififo) }
+		.socket { u16(c_s_ifsock) }
+		.char_device { u16(c_s_ifchr) }
+		.block_device { u16(c_s_ifblk) }
+	}
+}
 
 // Path (byte) constants
 c_slash :: u8(47) // '/'
@@ -354,12 +388,18 @@ pub fn file_size(path string, a mem.Allocator) u64 {
 	return size
 }
 
-// is_dir returns `true` if `path` is a directory.
-pub fn is_dir(path string, a mem.Allocator) bool {
-	mode :: __stat_mode(path, true, a) or {
+// is_fs_kind returns `true` if `path` is a file system entry type `kind`.
+// NOTE: Symbolic links are followed *except* when `kind` is `.symlink`
+pub fn is_fs_kind(path string, kind FileKind, a mem.Allocator) bool {
+	mode :: __stat_mode(path, kind != .symlink, a) or {
 		return false
 	}
-	return (mode & u16(c_s_ifmt)) == u16(c_s_ifdir)
+	return (mode & u16(c_s_ifmt)) == kind.mode_bits()
+}
+
+// is_dir returns `true` if `path` is a directory.
+pub fn is_dir(path string, a mem.Allocator) bool {
+	return is_fs_kind(path, .directory, a)
 }
 
 // is_file returns a `bool` indicating whether the given `path` is a file.
@@ -369,10 +409,7 @@ pub fn is_file(path string, a mem.Allocator) bool {
 
 // is_link returns `true` if `path` is a symbolic link.
 pub fn is_link(path string, a mem.Allocator) bool {
-	mode :: __stat_mode(path, false, a) or {
-		return false
-	}
-	return (mode & u16(c_s_ifmt)) == u16(c_s_iflnk)
+	return is_fs_kind(path, .symlink, a)
 }
 
 // is_readable returns `true` if `path` is readable.
@@ -775,6 +812,25 @@ pub fn rm(path string, a mem.Allocator) ! {
 	} $else {
 		if c_remove(&char(path.str)) != 0 {
 			return error(posix_get_error_msg(errno_ptr()[0], alloc))
+		}
+	}
+}
+
+// symlink creates a symbolic link at `link_path` that points to `origin`.
+// symlink returns an error if link can not be created
+pub fn symlink(origin string, link_path string, a mem.Allocator) ! {
+	alloc :: __pick_allocator(a, context.@allocator)
+	$if @os.windows {
+		flags := c_symbolic_link_flag_allow_unprivileged_create
+		if is_dir(origin, alloc) {
+			flags |= c_symbolic_link_flag_directory
+		}
+		if CreateSymbolicLinkW(link_path.to_wide(allocator: alloc), origin.to_wide(allocator: alloc), flags) == 0 {
+			return error('symlink failed for "${link_path}"'@error)
+		}
+	} $else {
+		if c_symlink(&char(origin.str), &char(link_path.str)) != 0 {
+			return error(posix_get_error_msg(errno_ptr()[0], context.error_allocator))
 		}
 	}
 }
