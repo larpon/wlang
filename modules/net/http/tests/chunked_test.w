@@ -50,3 +50,19 @@ fn test_malformed_bodies_fail() {
 		assert cs.has_failed()
 	}
 }
+
+fn test_decode_chunked() {
+	body := '4\r\nWiki\r\n6;ext=1\r\npedia \r\nE\r\nin \r\n\r\nchunks.\r\n0\r\nX-Trailer: t\r\n\r\nNEXT'.clone()
+	n :: http.decode_chunked(body.str, int(body.len))
+	assert http.raw_str(body.str, n) == 'Wikipedia in \r\n\r\nchunks.'
+	empty := '0\r\n\r\n'.clone()
+	assert http.decode_chunked(empty.str, int(empty.len)) == 0
+	cut := '4\r\nWi'.clone()
+	assert http.decode_chunked(cut.str, int(cut.len)) == -1
+	bad := 'z\r\n\r\n'.clone()
+	assert http.decode_chunked(bad.str, int(bad.len)) == -1
+	context.@allocator.free(body.str)
+	context.@allocator.free(empty.str)
+	context.@allocator.free(cut.str)
+	context.@allocator.free(bad.str)
+}

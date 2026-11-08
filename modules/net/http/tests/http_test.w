@@ -67,7 +67,8 @@ fn test_incomplete_and_bad() {
 	assert parse_of('GET / HTTP/1.1\r\nHost : h\r\n\r\n', &r) == .bad_request
 
 	assert parse_of('GET / HTTP/1.1\r\nHost: h\r\n  more\r\n\r\n', &r) == .bad_request
-	assert parse_of('GET / HTTP/1.1\r\nHost: h\r\nTransfer-Encoding: chunked\r\n\r\n', &r) == .not_implemented
+	assert parse_of('POST / HTTP/1.1\r\nHost: h\r\nTransfer-Encoding: chunked\r\n\r\n', &r) == .ok
+	assert r.chunked && r.content_length == i64(-1)
 	assert parse_of('GET / HTTP/1.1\r\nHost: h\r\nTransfer-Encoding: gzip, chunked\r\n\r\n', &r) == .not_implemented
 	assert parse_of('GET / HTTP/1.1\r\nHost: h\r\nTransfer-Encoding: xchunked\r\n\r\n', &r) == .bad_request
 	assert parse_of('GET / HTTP/1.1\r\nHost: h\r\nTransfer-Encoding: chunked, gzip\r\n\r\n', &r) == .bad_request

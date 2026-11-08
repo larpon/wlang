@@ -1,5 +1,6 @@
 // Copyright(C) 2026 Lars Pontoppidan. All rights reserved.
 // Use of this source code is governed by an MIT license file distributed with this software package
+$import mem
 
 c_max_chunk_size_digits :: 15 // hex digits of a chunk size
 
@@ -157,4 +158,33 @@ pub fn (cs &ChunkedScanner) feed(p &u8, n int) int {
 		i++
 	}
 	return i
+}
+
+// decode_chunked decodes chunked body at `n` bytes from `p`. decode_chunked returns length of the decoded data, or `-1`.
+pub fn decode_chunked(p &u8, n int) int {
+	cs := ChunkedScanner{}
+	cs.feed(p, n)
+	if !cs.is_done() {
+		return -1
+	}
+	read := 0
+	written := 0
+	for {
+		size := 0
+		for hex_val(p[read]) >= 0 {
+			size = size * 16 + hex_val(p[read])
+			read++
+		}
+		for p[read] != u8(10) {
+			read++
+		}
+		read++
+		if size == 0 {
+			return written
+		}
+		mem.memmove(p + written, p + read, isize(size))
+		written += size
+		read += size + 2
+	}
+	return written
 }

@@ -53,7 +53,7 @@ pub struct Request {
 	query           Slice
 	version         Version
 	head_len        int
-	content_length  i64 // `-1` == no body
+	content_length  i64 // `-1` == no body or a chunked one
 	body            Slice // request body. Empty until fully received
 	keep_alive      bool
 	chunked         bool
@@ -452,10 +452,7 @@ fn (r &Request) finish_head(buf &u8) ParseResult {
 		r.expect_continue = true
 	}
 
-	if r.chunked {
-		return .not_implemented // TODO: chunked request bodies
-	}
-	if r.method.has_body() && length < i64(0) {
+	if !r.chunked && r.method.has_body() && length < i64(0) {
 		return .length_required
 	}
 	return .ok
