@@ -1,6 +1,6 @@
 $import net
 
-fn test_poller_nonblocking_round_trip() {
+fn test_poller_nonblocking_to_from() {
 	listener := net.tcp_listen(net.addr_loopback(0), 4) or { panic('listen failed: ${err.msg()}') }
 	defer {
 		listener.close()

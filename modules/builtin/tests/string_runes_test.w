@@ -1,6 +1,6 @@
 $import mem
 
-fn test_runes_round_trip() {
+fn test_runes_to_from() {
 	arena := mem.make_arena(cap: 64 * 1024)
 	a :: arena.allocator()
 	for s in ['', 'abc', 'æøå', 'ひらがな 🐈'] {
