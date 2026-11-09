@@ -183,6 +183,9 @@ fn (c &Cat) declare_all() {
 	}
 	c.refresh_ref_copies()
 	for unit in c.units {
+		c.declare_ffi_libs(unit)
+	}
+	for unit in c.units {
 		c.declare_values(unit)
 	}
 	c.is_values_declared = true
@@ -427,13 +430,35 @@ fn (c &Cat) resolve_type_decl(unit &Unit, sid ast.StmtId) {
 	}
 }
 
-// declare_values registers the fns, methods and globals of `unit`.
-fn (c &Cat) declare_values(unit &Unit) {
+// declare_ffi_libs registers `$system_library`/`$library` globals of `unit`.
+fn (c &Cat) declare_ffi_libs(unit &Unit) {
 	for sid in unit.code_ast.body {
-		if unit.code_ast.stmt_kind(sid) == .decl {
+		if is_ffi_lib_decl(unit.code_ast, sid) {
 			c.declare_value(unit, sid)
 		}
 	}
+}
+
+// declare_values registers the fns, methods and globals of `unit`.
+fn (c &Cat) declare_values(unit &Unit) {
+	for sid in unit.code_ast.body {
+		if unit.code_ast.stmt_kind(sid) == .decl && !is_ffi_lib_decl(unit.code_ast, sid) {
+			c.declare_value(unit, sid)
+		}
+	}
+}
+
+// is_ffi_lib_decl returns `true` if `sid` in `a` is a `$system_library`/`$library` global declaration.
+fn is_ffi_lib_decl(a &ast.Ast, sid ast.StmtId) bool {
+	if a.stmt_kind(sid) != .decl {
+		return false
+	}
+	value :: a.stmt(sid).data.decl.value
+	if value == ast.c_nothing || a.expr_kind(value) != .comptime_expr {
+		return false
+	}
+	ct_ident :: a.expr(value).data.ct.ct_ident
+	return ct_ident == .system_library || ct_ident == .library
 }
 
 // declare_value registers the fn, method or global of declaration `sid`.
