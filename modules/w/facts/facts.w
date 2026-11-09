@@ -195,7 +195,7 @@ pub struct Facts {
 	// key `<tid>|<scope_id>|<ptr>|<alias>`
 	nested_resolved    #[string]types.TypeId
 
-	nested_resolving   #[string]types.TypeId
+	nested_resolving   []string // keys of `nested` resolves in progress, innermost last
 	nested_cut         #[types.TypeId]bool
 	allocator          mem.Allocator
 }
@@ -219,7 +219,7 @@ pub fn new_facts(types_reg &types.Types, allocator mem.Allocator) &Facts {
 		access_table:       #[string]&AccessTable{@allocator: allocator}
 		solver:             dag.make(allocator)
 		nested_resolved:    #[string]types.TypeId{@allocator: allocator}
-		nested_resolving:   #[string]types.TypeId{@allocator: allocator}
+		nested_resolving:   []string{cap: c_resolve_nested_max_depth, @allocator: allocator}
 		nested_cut:         #[types.TypeId]bool{@allocator: allocator}
 		allocator:          allocator
 		@allocator:         allocator
@@ -286,7 +286,7 @@ pub fn (f &Facts) free() {
 		f.allocator.free(k.str)
 	}
 	f.nested_resolved.free()
-	for k, _ in f.nested_resolving {
+	for k in f.nested_resolving {
 		f.allocator.free(k.str)
 	}
 	f.nested_resolving.free()
@@ -652,12 +652,13 @@ fn (f &Facts) resolve_nested(t types.TypeId, scope_id string, ptr bool, follow_a
 	return resolved
 }
 
-// nested_resolving_done drops `key` from the records a `nested` resolve is building.
+// nested_resolving_done drops `key` from keys of `nested` resolves in progress.
+// This optimize/lowers iterations needed for all next nested resolves.
 fn (f &Facts) nested_resolving_done(key string) {
-	for k, _ in f.nested_resolving {
-		if k == key {
-			f.nested_resolving.delete(k)
-			f.allocator.free(k.str)
+	for i := f.nested_resolving.len - 1; i >= 0; i-- {
+		if f.nested_resolving[i] == key {
+			f.allocator.free(f.nested_resolving[i].str)
+			f.nested_resolving.delete(i)
 			return
 		}
 	}
@@ -723,7 +724,7 @@ fn (f &Facts) resolve_nested_uncached(t types.TypeId, key string, scope_id strin
 	rec :: ts.get(t)
 	match rec.kind {
 		.struct_type, .union_type {
-			f.nested_resolving[key.clone(f.allocator)] = t
+			f.nested_resolving << key.clone(f.allocator)
 			fields := []types.TypeField{cap: rec.data.st.fields.len, @allocator: f.types_reg.allocator}
 			changed := false
 			for fld in rec.data.st.fields {
