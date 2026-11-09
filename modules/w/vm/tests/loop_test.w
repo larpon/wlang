@@ -47,7 +47,7 @@ fn test_chunk_state_of_classic_for_loop() {
 	assert ch.code.slice_view(offset + 8, offset + 11) == [u8(bytecode.OpCode.get_global), 0, base]
 	assert ch.code.slice_view(offset + 11, offset + 16) == [u8(bytecode.OpCode.constant), 0, 0, 0, u8(const_offset + 1)]
 	assert ch.code.slice_view(offset + 16, offset + 17) == [u8(bytecode.OpCode.lt)]
-	assert ch.code.slice_view(offset + 17, offset + 18) == [u8(bytecode.OpCode.jump_if_false)] //, X, X, X, X]
+	assert ch.code.slice_view(offset + 17, offset + 18) == [u8(bytecode.OpCode.jump_if_false)] // , X, X, X, X]
 	assert ch.code.slice_view(offset + 22, offset + 23) == [u8(bytecode.OpCode.pop)]
 	assert ch.code.slice_view(offset + 23, offset + 26) == [u8(bytecode.OpCode.get_global), 0, base]
 	assert ch.code.slice_view(offset + 26, offset + 31) == [u8(bytecode.OpCode.constant), 0, 0, 0, u8(const_offset + 2)]
@@ -57,7 +57,7 @@ fn test_chunk_state_of_classic_for_loop() {
 	assert ch.code.slice_view(offset + 36, offset + 41) == [u8(bytecode.OpCode.constant), 0, 0, 0, u8(const_offset + 3)]
 	assert ch.code.slice_view(offset + 41, offset + 42) == [u8(bytecode.OpCode.add)]
 	assert ch.code.slice_view(offset + 42, offset + 45) == [u8(bytecode.OpCode.set_global), 0, base]
-	assert ch.code.slice_view(offset + 45, offset + 46) == [u8(bytecode.OpCode.loop)] //, X, X, X, X]
+	assert ch.code.slice_view(offset + 45, offset + 46) == [u8(bytecode.OpCode.loop)] // , X, X, X, X]
 	assert ch.code.slice_view(offset + 50, offset + 51) == [u8(bytecode.OpCode.pop)]
 	assert ch.code.slice_view(offset + 51, offset + 52) == [u8(bytecode.OpCode.return)]
 
@@ -99,7 +99,7 @@ fn test_chunk_state_of_for_while_style_loop() {
 	assert ch.code.slice_view(offset + 8, offset + 11) == [u8(bytecode.OpCode.get_global), 0, user_globals_lo]
 	assert ch.code.slice_view(offset + 11, offset + 16) == [u8(bytecode.OpCode.constant), 0, 0, 0, u8(const_offset + 1)]
 	assert ch.code.slice_view(offset + 16, offset + 17) == [u8(bytecode.OpCode.lt)]
-	assert ch.code.slice_view(offset + 17, offset + 18) == [u8(bytecode.OpCode.jump_if_false)] //, X, X, X, X]
+	assert ch.code.slice_view(offset + 17, offset + 18) == [u8(bytecode.OpCode.jump_if_false)] // , X, X, X, X]
 	assert ch.code.slice_view(offset + 22, offset + 23) == [u8(bytecode.OpCode.pop)]
 	assert ch.code.slice_view(offset + 23, offset + 26) == [u8(bytecode.OpCode.get_global), 0, user_globals_lo]
 	assert ch.code.slice_view(offset + 26, offset + 31) == [u8(bytecode.OpCode.constant), 0, 0, 0, u8(const_offset + 2)]
@@ -109,7 +109,7 @@ fn test_chunk_state_of_for_while_style_loop() {
 	assert ch.code.slice_view(offset + 36, offset + 41) == [u8(bytecode.OpCode.constant), 0, 0, 0, u8(const_offset + 3)]
 	assert ch.code.slice_view(offset + 41, offset + 42) == [u8(bytecode.OpCode.add)]
 	assert ch.code.slice_view(offset + 42, offset + 45) == [u8(bytecode.OpCode.set_global), 0, user_globals_lo]
-	assert ch.code.slice_view(offset + 45, offset + 46) == [u8(bytecode.OpCode.loop)] //, X, X, X, X]
+	assert ch.code.slice_view(offset + 45, offset + 46) == [u8(bytecode.OpCode.loop)] // , X, X, X, X]
 	assert ch.code.slice_view(offset + 50, offset + 51) == [u8(bytecode.OpCode.pop)]
 	assert ch.code.slice_view(offset + 51, offset + 52) == [u8(bytecode.OpCode.return)]
 
@@ -145,10 +145,10 @@ fn test_chunk_state_of_infinite_for_loop_with_break() {
 	assert ch.code.len == offset + 19
 
 	assert ch.code.slice_view(offset + 0, offset + 1) == [u8(bytecode.OpCode.true)]
-	assert ch.code.slice_view(offset + 1, offset + 2) == [u8(bytecode.OpCode.jump_if_false)] //, X, X, X, X]
+	assert ch.code.slice_view(offset + 1, offset + 2) == [u8(bytecode.OpCode.jump_if_false)] // , X, X, X, X]
 	assert ch.code.slice_view(offset + 6, offset + 7) == [u8(bytecode.OpCode.pop)]
-	assert ch.code.slice_view(offset + 7, offset + 8) == [u8(bytecode.OpCode.jump)] //, X, X, X, X]
-	assert ch.code.slice_view(offset + 12, offset + 13) == [u8(bytecode.OpCode.loop)] //, X, X, X, X]
+	assert ch.code.slice_view(offset + 7, offset + 8) == [u8(bytecode.OpCode.jump)] // , X, X, X, X]
+	assert ch.code.slice_view(offset + 12, offset + 13) == [u8(bytecode.OpCode.loop)] // , X, X, X, X]
 	assert ch.code.slice_view(offset + 17, offset + 18) == [u8(bytecode.OpCode.pop)]
 	assert ch.code.slice_view(offset + 18, offset + 19) == [u8(bytecode.OpCode.return)]
 
@@ -180,10 +180,10 @@ fn test_chunk_state_of_for_loop_with_continue() {
 	assert ch.code.len == offset + 19
 
 	assert ch.code.slice_view(offset + 0, offset + 1) == [u8(bytecode.OpCode.true)]
-	assert ch.code.slice_view(offset + 1, offset + 2) == [u8(bytecode.OpCode.jump_if_false)] //, X, X, X, X]
+	assert ch.code.slice_view(offset + 1, offset + 2) == [u8(bytecode.OpCode.jump_if_false)] // , X, X, X, X]
 	assert ch.code.slice_view(offset + 6, offset + 7) == [u8(bytecode.OpCode.pop)]
-	assert ch.code.slice_view(offset + 7, offset + 8) == [u8(bytecode.OpCode.jump)] //, X, X, X, X]
-	assert ch.code.slice_view(offset + 12, offset + 13) == [u8(bytecode.OpCode.loop)] //, X, X, X, X]
+	assert ch.code.slice_view(offset + 7, offset + 8) == [u8(bytecode.OpCode.jump)] // , X, X, X, X]
+	assert ch.code.slice_view(offset + 12, offset + 13) == [u8(bytecode.OpCode.loop)] // , X, X, X, X]
 	assert ch.code.slice_view(offset + 17, offset + 18) == [u8(bytecode.OpCode.pop)]
 	assert ch.code.slice_view(offset + 18, offset + 19) == [u8(bytecode.OpCode.return)]
 

@@ -115,7 +115,12 @@ fn (f &Fmt) comment_text(c Comment) string {
 	if c.is_block {
 		return c.text
 	}
-	return c.text.trim_right(' \t', f.allocator)
+	text := c.text.trim_right(' \t', f.allocator)
+	// `//comment` -> `// comment`, `////` separators and `//\t` stay as is
+	if text.len > 2 && text[2] != ` ` && text[2] != `\t` && text[2] != `/` {
+		return '// ${text.substr(2, int(text.len), f.allocator)}'@(f.allocator)
+	}
+	return text
 }
 
 // leading_comments writes any "pending" comments positioned before source `index`, one per line at `indents`.

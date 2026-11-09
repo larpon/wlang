@@ -29,7 +29,7 @@ fn test_chunk_state_of_logical_or_expression_1() {
 	assert ch.code.len == offset + 10
 
 	assert ch.code.slice_view(offset + 0, offset + 1) == [u8(bytecode.OpCode.false)]
-	assert ch.code.slice_view(offset + 1, offset + 2) == [u8(bytecode.OpCode.jump_if_true)] //, X, X]
+	assert ch.code.slice_view(offset + 1, offset + 2) == [u8(bytecode.OpCode.jump_if_true)] // , X, X]
 	assert ch.code.slice_view(offset + 6, offset + 7) == [u8(bytecode.OpCode.pop)]
 	assert ch.code.slice_view(offset + 7, offset + 8) == [u8(bytecode.OpCode.true)]
 	assert ch.code.slice_view(offset + 8, offset + 9) == [u8(bytecode.OpCode.pop)]
@@ -63,7 +63,7 @@ fn test_chunk_state_of_logical_or_expression_2() {
 	assert ch.code.len == offset + 10
 
 	assert ch.code.slice_view(offset + 0, offset + 1) == [u8(bytecode.OpCode.true)]
-	assert ch.code.slice_view(offset + 1, offset + 2) == [u8(bytecode.OpCode.jump_if_true)] //, X, X]
+	assert ch.code.slice_view(offset + 1, offset + 2) == [u8(bytecode.OpCode.jump_if_true)] // , X, X]
 	assert ch.code.slice_view(offset + 6, offset + 7) == [u8(bytecode.OpCode.pop)]
 	assert ch.code.slice_view(offset + 7, offset + 8) == [u8(bytecode.OpCode.true)]
 	assert ch.code.slice_view(offset + 8, offset + 9) == [u8(bytecode.OpCode.pop)]
@@ -97,7 +97,7 @@ fn test_chunk_state_of_logical_or_expression_3() {
 	assert ch.code.len == offset + 10
 
 	assert ch.code.slice_view(offset + 0, offset + 1) == [u8(bytecode.OpCode.false)]
-	assert ch.code.slice_view(offset + 1, offset + 2) == [u8(bytecode.OpCode.jump_if_true)] //, X, X]
+	assert ch.code.slice_view(offset + 1, offset + 2) == [u8(bytecode.OpCode.jump_if_true)] // , X, X]
 	assert ch.code.slice_view(offset + 6, offset + 7) == [u8(bytecode.OpCode.pop)]
 	assert ch.code.slice_view(offset + 7, offset + 8) == [u8(bytecode.OpCode.false)]
 	assert ch.code.slice_view(offset + 8, offset + 9) == [u8(bytecode.OpCode.pop)]
@@ -131,7 +131,7 @@ fn test_chunk_state_of_logical_and_expression_1() {
 	assert ch.code.len == offset + 10
 
 	assert ch.code.slice_view(offset + 0, offset + 1) == [u8(bytecode.OpCode.false)]
-	assert ch.code.slice_view(offset + 1, offset + 2) == [u8(bytecode.OpCode.jump_if_false)] //, X, X]
+	assert ch.code.slice_view(offset + 1, offset + 2) == [u8(bytecode.OpCode.jump_if_false)] // , X, X]
 	assert ch.code.slice_view(offset + 6, offset + 7) == [u8(bytecode.OpCode.pop)]
 	assert ch.code.slice_view(offset + 7, offset + 8) == [u8(bytecode.OpCode.true)]
 	assert ch.code.slice_view(offset + 8, offset + 9) == [u8(bytecode.OpCode.pop)]
@@ -165,7 +165,7 @@ fn test_chunk_state_of_logical_and_expression_2() {
 	assert ch.code.len == offset + 10
 
 	assert ch.code.slice_view(offset + 0, offset + 1) == [u8(bytecode.OpCode.true)]
-	assert ch.code.slice_view(offset + 1, offset + 2) == [u8(bytecode.OpCode.jump_if_false)] //, X, X]
+	assert ch.code.slice_view(offset + 1, offset + 2) == [u8(bytecode.OpCode.jump_if_false)] // , X, X]
 	assert ch.code.slice_view(offset + 6, offset + 7) == [u8(bytecode.OpCode.pop)]
 	assert ch.code.slice_view(offset + 7, offset + 8) == [u8(bytecode.OpCode.true)]
 	assert ch.code.slice_view(offset + 8, offset + 9) == [u8(bytecode.OpCode.pop)]
@@ -199,7 +199,7 @@ fn test_chunk_state_of_logical_and_expression_3() {
 	assert ch.code.len == offset + 10
 
 	assert ch.code.slice_view(offset + 0, offset + 1) == [u8(bytecode.OpCode.false)]
-	assert ch.code.slice_view(offset + 1, offset + 2) == [u8(bytecode.OpCode.jump_if_false)] //, X, X]
+	assert ch.code.slice_view(offset + 1, offset + 2) == [u8(bytecode.OpCode.jump_if_false)] // , X, X]
 	assert ch.code.slice_view(offset + 6, offset + 7) == [u8(bytecode.OpCode.pop)]
 	assert ch.code.slice_view(offset + 7, offset + 8) == [u8(bytecode.OpCode.false)]
 	assert ch.code.slice_view(offset + 8, offset + 9) == [u8(bytecode.OpCode.pop)]

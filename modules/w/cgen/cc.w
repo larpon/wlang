@@ -232,7 +232,7 @@ pub fn build(res CResult, config BuildConfig) !string {
 		eprintln('cc: ${cmd_s}')
 	}
 	if res.parts.len > 1 && cc_family == .tcc && !config.prod {
-		//compile parts in parallel, then link
+		// compile parts in parallel, then link
 		build_parts(res, cmd, c_path, bin_path, pid_dir, config.show_cc, al)!
 	} else {
 		if config.show_cc {
