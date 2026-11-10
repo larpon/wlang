@@ -24,14 +24,15 @@ struct Block {
 }
 
 pub struct Allocator {
-	parent     mem.Allocator
-	head       &Block = nil
-	live       u64
-	live_bytes u64
-	peak_bytes u64
-	allocs     u64
-	frees      u64
-	bad_frees  u64
+	parent      mem.Allocator
+	head        &Block = nil
+	live        u64
+	live_bytes  u64
+	peak_bytes  u64
+	allocs      u64
+	frees       u64
+	bad_frees   u64
+	bad_resizes u64
 }
 
 @[params]
@@ -51,14 +52,14 @@ pub fn (la &Allocator) allocator() mem.Allocator {
 	return mem.make_allocator(on_alloc: allocator_proc, user_data: la, label: 'w-leak')
 }
 
-// ok returns `true` if all blocks are freed and no double frees happened.
+// ok returns `true` if all blocks are freed, no double frees happened and all resizes got the right old size.
 pub fn (la &Allocator) ok() bool {
-	return la.live == 0 && la.bad_frees == 0
+	return la.live == 0 && la.bad_frees == 0 && la.bad_resizes == 0
 }
 
 // summary returns a messaeg with counters of `la` as text (useful for failing `assert`s).
 pub fn (la &Allocator) summary(a mem.Allocator) string {
-	return '${la.live} block(s) of ${la.live_bytes} byte(s) not freed, ${la.bad_frees} bad free(s), ${la.allocs} allocation(s), ${la.frees} free(s), peak ${la.peak_bytes} byte(s)'@(a)
+	return '${la.live} block(s) of ${la.live_bytes} byte(s) not freed, ${la.bad_frees} bad free(s), ${la.bad_resizes} bad resize(s), ${la.allocs} allocation(s), ${la.frees} free(s), peak ${la.peak_bytes} byte(s)'@(a)
 }
 
 // free_leaks frees blocks not yet freed. This is useful to keep tests, that test leaks, from not leaking themselves.
@@ -119,7 +120,7 @@ fn (la &Allocator) alloc_block(size u64) &void {
 	return la.link(b, size)
 }
 
-fn allocator_proc(user_data &void, mode mem.AllocatorMode, size u64, ptr &void) &void {
+fn allocator_proc(user_data &void, mode mem.AllocatorMode, size u64, old_size u64, ptr &void) &void {
 	la := &Allocator(user_data)
 	if mode == .alloc {
 		return la.alloc_block(size)
@@ -141,7 +142,10 @@ fn allocator_proc(user_data &void, mode mem.AllocatorMode, size u64, ptr &void) 
 		la.parent.free(&void(b))
 		return nil
 	}
-	nb := &Block(la.parent.resize(&void(b), size + c_header_size))
+	if old_size != b.size {
+		la.bad_resizes++
+	}
+	nb := &Block(la.parent.resize(&void(b), b.size + c_header_size, size + c_header_size))
 	if nb == nil {
 		la.link(b, b.size)
 		return nil

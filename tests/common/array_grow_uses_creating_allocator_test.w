@@ -1,6 +1,6 @@
 $import mem
 
-fn tracker_proc(user_data &void, mode mem.AllocatorMode, size u64, ptr &void) &void {
+fn tracker_proc(user_data &void, mode mem.AllocatorMode, size u64, old_size u64, ptr &void) &void {
 	cnt := &u8(user_data)
 	if cnt != nil {
 		cnt[0] = cnt[0] + 1

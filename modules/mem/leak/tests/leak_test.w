@@ -50,16 +50,30 @@ fn test_resize_keeps_contents_and_tracking() {
 	p := &u8(a.alloc(4))
 	p[0] = 7
 	p[3] = 9
-	q := &u8(a.resize(p, 4096))
+	q := &u8(a.resize(p, 4, 4096))
 	assert q[0] == 7
 	assert q[3] == 9
 	assert la.live == 1
 	assert la.live_bytes == 4096
 	a.free(q)
-	r :: a.resize(nil, 12)
+	r :: a.resize(nil, 0, 12)
 	assert la.live_bytes == 12
 	a.free(r)
 	assert la.ok()
+}
+
+fn test_resize_with_a_wrong_old_size() {
+	la := leak.make_allocator()
+	a :: la.allocator()
+	p := &u8(a.alloc(16))
+	p[15] = 3
+	q := &u8(a.resize(p, 8, 32))
+	assert q[15] == 3
+	assert la.bad_resizes == 1
+	a.free(q)
+	assert la.live == 0
+	assert !la.ok()
+	assert la.summary(context.temp_allocator).contains('1 bad resize(s)')
 }
 
 fn test_strings_through_the_leak_allocator() {

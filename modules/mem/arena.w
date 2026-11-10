@@ -43,39 +43,17 @@ fn __arena_alloc(ar &Arena, size u64) &void {
 	return p
 }
 
-fn __arena_old_size(ar &Arena, ptr &void, lazy bool) u64 {
-	if ptr == nil || ar.base == nil {
-		return 0
-	}
-	at := usize(ptr)
-	end :: usize(ar.base) + usize(ar.offset)
-	if at >= usize(ar.base) && at < end {
-		return u64(end - at)
-	}
-	if !lazy {
-		return 0
-	}
-	block := &void(usize(*(&u64(ar.base))))
-	for block != nil {
-		block_end :: usize(block) + usize(*(&u64(block + 8)))
-		if at >= usize(block) && at < block_end {
-			return u64(block_end - at)
-		}
-		block = &void(usize(*(&u64(block))))
-	}
-	return 0
-}
-
 // __arena_copy copies contents of `ptr` (at most `old_size` bytes) to new block `np`.
 fn __arena_copy(np &void, ptr &void, old_size u64, size u64) {
-	if np == nil || old_size == 0 {
+	if np == nil || ptr == nil || old_size == 0 {
 		return
 	}
 	n := if old_size < size { old_size } else { size }
 	memcpy(np, ptr, isize(n))
 }
 
-fn __arena_resize(ar &Arena, ptr &void, size u64, lazy bool) &void {
+// __arena_resize grows or shrinks the most recent allocation.
+fn __arena_resize(ar &Arena, ptr &void, old_size u64, size u64) &void {
 	aligned := __align_up(size, c_arena_alignment)
 	if aligned == 0 {
 		aligned = c_arena_alignment
@@ -87,7 +65,6 @@ fn __arena_resize(ar &Arena, ptr &void, size u64, lazy bool) &void {
 		ar.offset = ar.last_off + aligned
 		return ptr
 	}
-	old_size := __arena_old_size(ar, ptr, lazy)
 	np :: __arena_alloc(ar, size)
 	__arena_copy(np, ptr, old_size, size)
 	return np
@@ -110,22 +87,22 @@ fn __arena_alloc_or_panic(ar &Arena, size u64) &void {
 	return p
 }
 
-fn __arena_resize_or_panic(ar &Arena, ptr &void, size u64) &void {
-	p :: __arena_resize(ar, ptr, size, false)
+fn __arena_resize_or_panic(ar &Arena, ptr &void, old_size u64, size u64) &void {
+	p :: __arena_resize(ar, ptr, old_size, size)
 	if p == nil {
 		__arena_oom(ar, size)
 	}
 	return p
 }
 
-fn __arena_proc(user_data &void, mode AllocatorMode, size u64, ptr &void) &void {
+fn __arena_proc(user_data &void, mode AllocatorMode, size u64, old_size u64, ptr &void) &void {
 	ar := &Arena(user_data)
 	return match mode {
 		.alloc {
 			__arena_alloc_or_panic(ar, size)
 		}
 		.resize {
-			__arena_resize_or_panic(ar, ptr, size)
+			__arena_resize_or_panic(ar, ptr, old_size, size)
 		}
 		.free {
 			// Individual frees are no-ops. Reclaim via `reset` or `free`
@@ -309,7 +286,7 @@ fn __lazy_arena_free_chain(ar &Arena) {
 	}
 }
 
-fn __lazy_arena_proc(user_data &void, mode AllocatorMode, size u64, ptr &void) &void {
+fn __lazy_arena_proc(user_data &void, mode AllocatorMode, size u64, old_size u64, ptr &void) &void {
 	ar := &Arena(user_data)
 	match mode {
 		.alloc {
@@ -323,11 +300,10 @@ fn __lazy_arena_proc(user_data &void, mode AllocatorMode, size u64, ptr &void) &
 		}
 		.resize {
 			__lazy_arena_ensure(ar)
-			p :: __arena_resize(ar, ptr, size, true)
+			p :: __arena_resize(ar, ptr, old_size, size)
 			if p != nil {
 				return p
 			}
-			old_size := __arena_old_size(ar, ptr, true)
 			__lazy_arena_grow(ar, size)
 			np :: __arena_alloc(ar, size)
 			__arena_copy(np, ptr, old_size, size)

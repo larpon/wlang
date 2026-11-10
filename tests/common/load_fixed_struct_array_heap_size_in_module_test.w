@@ -5,7 +5,7 @@ struct AllocSizes {
 	last u64
 }
 
-fn record_alloc_size(user_data &void, mode mem.AllocatorMode, size u64, ptr &void) &void {
+fn record_alloc_size(user_data &void, mode mem.AllocatorMode, size u64, old_size u64, ptr &void) &void {
 	s := &AllocSizes(user_data)
 	return match mode {
 		.alloc {

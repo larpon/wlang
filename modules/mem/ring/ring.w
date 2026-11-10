@@ -126,9 +126,8 @@ fn __ring_alloc(r &Ring, size u64) &void {
 	return &void(p)
 }
 
-// __ring_resize grows most recent allocation if needed.
-// NOTE: contents are only valid if `ptr` is the most recent allocation. same as `mem.Arena`.
-fn __ring_resize(r &Ring, ptr &void, size u64) &void {
+// __ring_resize grows or shrinks the most recent allocation.
+fn __ring_resize(r &Ring, ptr &void, old_size u64, size u64) &void {
 	aligned := align_up(size, c_ring_alignment)
 	if aligned == u64(0) {
 		aligned = c_ring_alignment
@@ -137,17 +136,22 @@ fn __ring_resize(r &Ring, ptr &void, size u64) &void {
 		r.offset = r.last_off + aligned
 		return ptr
 	}
-	return __ring_alloc(r, size)
+	np :: __ring_alloc(r, size)
+	if np != nil && ptr != nil {
+		// a wrapped `np` can overlap `ptr`
+		mem.memmove(np, ptr, isize(if old_size < size { old_size } else { size }))
+	}
+	return np
 }
 
-fn __ring_proc(user_data &void, mode mem.AllocatorMode, size u64, ptr &void) &void {
+fn __ring_proc(user_data &void, mode mem.AllocatorMode, size u64, old_size u64, ptr &void) &void {
 	r :: &Ring(user_data)
 	return match mode {
 		.alloc {
 			__ring_alloc(r, size)
 		}
 		.resize {
-			__ring_resize(r, ptr, size)
+			__ring_resize(r, ptr, old_size, size)
 		}
 		.free {
 			nil

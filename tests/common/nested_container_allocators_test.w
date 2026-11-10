@@ -10,7 +10,7 @@ struct Bag {
 	names #[string]int
 }
 
-fn counting_proc(user_data &void, mode mem.AllocatorMode, size u64, ptr &void) &void {
+fn counting_proc(user_data &void, mode mem.AllocatorMode, size u64, old_size u64, ptr &void) &void {
 	counts := &AllocCounts(user_data)
 	if mode == .alloc {
 		counts.allocs++

@@ -4,7 +4,7 @@ $import './../../ring' as ring
 alloc_calls := 0
 free_calls := 0
 
-fn counting_proc(user_data &void, mode mem.AllocatorMode, size u64, ptr &void) &void {
+fn counting_proc(user_data &void, mode mem.AllocatorMode, size u64, old_size u64, ptr &void) &void {
 	if mode == .alloc {
 		alloc_calls = alloc_calls + 1
 		return mem.malloc(usize(size))
@@ -144,12 +144,12 @@ fn test_resize() {
 	a :: r.allocator()
 	p := &u8(a.alloc(u64(32)))
 	p[0] = u8(7)
-	q :: a.resize(&void(p), u64(64))
+	q :: a.resize(&void(p), u64(32), u64(64))
 	assert q == &void(p)
 	assert p[0] == u8(7)
 	assert r.used() == u64(64)
 	// shrinking recent value give bytes back
-	assert a.resize(q, u64(16)) == q
+	assert a.resize(q, u64(64), u64(16)) == q
 	assert r.used() == u64(16)
 	r.free()
 }
@@ -157,11 +157,15 @@ fn test_resize() {
 fn test_resize_of_an_older_value_moves_it() {
 	r := ring.make_ring(u64(4096))
 	a :: r.allocator()
-	p :: a.alloc(u64(32))
+	p := &u8(a.alloc(u64(32)))
+	p[0] = u8(7)
+	p[31] = u8(9)
 	other :: a.alloc(u64(32))
-	moved :: a.resize(p, u64(128))
+	moved :: &u8(a.resize(&void(p), u64(32), u64(128)))
 	assert moved != p
-	assert moved != other
+	assert &void(moved) != other
+	assert moved[0] == u8(7)
+	assert moved[31] == u8(9)
 	assert r.used() == u64(192)
 	r.free()
 }
@@ -170,11 +174,13 @@ fn test_resize_past_the_end_wraps() {
 	r := ring.make_ring(u64(1024))
 	a :: r.allocator()
 	a.alloc(u64(960))
-	last :: a.alloc(u64(32))
+	last := &u8(a.alloc(u64(32)))
+	last[0] = u8(5)
 	assert r.used() == u64(992)
 	// recent value can not grow past the end
-	moved :: a.resize(last, u64(128))
+	moved :: &u8(a.resize(&void(last), u64(32), u64(128)))
 	assert moved != last
+	assert moved[0] == u8(5)
 	assert r.wrap_count() == u64(1)
 	assert r.used() == u64(128)
 	r.free()
@@ -183,7 +189,7 @@ fn test_resize_past_the_end_wraps() {
 fn test_resize_of_nil_allocates() {
 	r := ring.make_ring(u64(1024))
 	a :: r.allocator()
-	p :: a.resize(nil, u64(32))
+	p :: a.resize(nil, u64(0), u64(32))
 	assert p != nil
 	assert r.used() == u64(32)
 	r.free()

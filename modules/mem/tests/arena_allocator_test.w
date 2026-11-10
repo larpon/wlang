@@ -20,7 +20,7 @@ fn test_arena_allocator() {
 	a.free(raw2)
 	assert arena.offset == 32
 
-	grown :: a.resize(raw2, 40)
+	grown :: a.resize(raw2, 4, 40)
 	assert grown == raw2
 	assert arena.offset == 64
 

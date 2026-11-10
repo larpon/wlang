@@ -3,7 +3,7 @@ $import mem
 alloc_calls := 0
 free_calls := 0
 
-fn counting_proc(user_data &void, mode mem.AllocatorMode, size u64, ptr &void) &void {
+fn counting_proc(user_data &void, mode mem.AllocatorMode, size u64, old_size u64, ptr &void) &void {
 	if mode == .alloc {
 		alloc_calls = alloc_calls + 1
 		return mem.malloc(usize(size))

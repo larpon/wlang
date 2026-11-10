@@ -4,7 +4,7 @@ fn test_member_chain_context_allocator_method() {
 	context.@allocator.free(p)
 
 	p2 := context.@allocator.alloc(8)
-	resized := context.@allocator.resize(p2, 32)
+	resized := context.@allocator.resize(p2, 8, 32)
 	assert resized != nil
 	context.@allocator.free(resized)
 }

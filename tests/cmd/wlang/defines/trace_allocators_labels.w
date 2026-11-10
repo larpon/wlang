@@ -2,7 +2,7 @@
 // TODO: run as a `_test.w` with `$test { w_flags: ... }`?
 $import mem
 
-fn pool_proc(ud &void, mode mem.AllocatorMode, size u64, ptr &void) &void {
+fn pool_proc(ud &void, mode mem.AllocatorMode, size u64, old_size u64, ptr &void) &void {
 	if mode == .alloc {
 		return mem.malloc(usize(size))
 	}

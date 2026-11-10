@@ -107,12 +107,13 @@ pub enum AllocatorMode {
 //
 // `mode`  .alloc, .free, .resize
 // `size`  allocation size. Ignored for .free
+// `old_size` the size `ptr` was allocated or last resized with. Only for .resize, ignored if `ptr` is `nil`
 // `ptr`   pointer being freed/resized. Ignored for .alloc
 // `user_data` is the (optional) `&void` supplied via `mem.make_allocator(...)`
 //
 // TODO: FIX THIS. IMPORTANT: an AllocatorFn must NOT call `context.@allocator.alloc/free/resize` inside its own body.
 // (Will cause a stack overflow). Use `mem.malloc/mem.free/mem.realloc`
-pub alias AllocatorFn = fn (user_data &void, mode AllocatorMode, size u64, ptr &void) &void
+pub alias AllocatorFn = fn (user_data &void, mode AllocatorMode, size u64, old_size u64, ptr &void) &void
 
 $if @d.trace_allocators {
 	@[params]
@@ -129,7 +130,7 @@ $if @d.trace_allocators {
 	}
 }
 
-fn __default_allocator_proc(user_data &void, mode AllocatorMode, size u64, ptr &void) &void {
+fn __default_allocator_proc(user_data &void, mode AllocatorMode, size u64, old_size u64, ptr &void) &void {
 	return match mode {
 		.alloc {
 			c_malloc(usize(size))
@@ -203,7 +204,7 @@ pub fn (a Allocator) alloc(size u64) &void {
 		eprint(a.label)
 		eprintln(' alloc use on_alloc')
 	}
-	return a.on_alloc(a.user_data, .alloc, size, nil)
+	return a.on_alloc(a.user_data, .alloc, size, 0, nil)
 }
 
 // free releases `ptr` via `a`.
@@ -221,12 +222,13 @@ pub fn (a Allocator) free(ptr &void) {
 		eprint(a.label)
 		eprintln(' free use on_alloc')
 	}
-	a.on_alloc(a.user_data, .free, 0, ptr)
+	a.on_alloc(a.user_data, .free, 0, 0, ptr)
 }
 
-// resize re-sizes `ptr` to `size` bytes via `a`.
+// resize re-sizes `ptr`, allocated or last resized with `old_size` bytes, to `size` bytes via `a`.
+// resize keeps the contents up to the smaller of the two sizes, a `nil` `ptr` allocates `size` bytes.
 @[w_allocator]
-pub fn (a Allocator) resize(ptr &void, size u64) &void {
+pub fn (a Allocator) resize(ptr &void, old_size u64, size u64) &void {
 	if a.on_alloc == nil {
 		$if @d.trace_allocators {
 			eprint(a.label)
@@ -238,7 +240,7 @@ pub fn (a Allocator) resize(ptr &void, size u64) &void {
 		eprint(a.label)
 		eprintln(' resize use on_alloc')
 	}
-	return a.on_alloc(a.user_data, .resize, size, ptr)
+	return a.on_alloc(a.user_data, .resize, size, old_size, ptr)
 }
 
 pub fn (a Allocator) reset() {
@@ -253,7 +255,7 @@ pub fn (a Allocator) reset() {
 		eprint(a.label)
 		eprintln(' reset use on_alloc')
 	}
-	a.on_alloc(a.user_data, .reset, 0, nil)
+	a.on_alloc(a.user_data, .reset, 0, 0, nil)
 }
 
 // new heap allocates `T` (via `a` or `context.@allocator`) and returns the pointer to it.

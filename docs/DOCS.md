@@ -1212,8 +1212,8 @@ The standard way to get memory is through an allocator. The implicit and default
 
 ```w
 p := context.@allocator.alloc(64) // 64 bytes
-context.@allocator.free(p)
-q := context.@allocator.resize(p, 128)
+q := context.@allocator.resize(p, 64, 128) // the old size (64) and the new size (128)
+context.@allocator.free(q)
 ```
 
 ### The allocator convention
