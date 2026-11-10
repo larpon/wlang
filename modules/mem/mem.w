@@ -286,3 +286,4 @@ $modify {
 }
 
 $load './arena.w'
+$load './map.w'

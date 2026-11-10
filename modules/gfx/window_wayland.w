@@ -56,15 +56,11 @@ fn wl_sendmsg(fd int, msg &msghdr, flags int) isize $foreign libc_wl 'sendmsg'
 fn wl_close(fd int) int $foreign libc_wl 'close'
 fn wl_memfd_create(name &char, flags u32) int $foreign libc_wl 'memfd_create'
 fn wl_ftruncate(fd int, length i64) int $foreign libc_wl 'ftruncate'
-fn wl_mmap(addr &void, length usize, prot int, flags int, fd int, offset i64) &void $foreign libc_wl 'mmap'
-fn wl_munmap(addr &void, length usize) int $foreign libc_wl 'munmap'
 fn wl_poll(fds &pollfd, nfds u64, timeout int) int $foreign libc_wl 'poll'
 
 c_af_unix :: 1
 c_sock_stream :: 1
 c_msg_dontwait :: 0x40
-c_prot_read_write :: 3 // PROT_READ | PROT_WRITE
-c_map_shared :: 1
 c_sol_socket :: 1
 c_scm_rights :: 1
 
@@ -414,8 +410,8 @@ fn (c &Context) wl_make_buffers(wayland &WaylandState, slot int) ! {
 	if wl_ftruncate(shm_fd, i64(pool_size)) != 0 {
 		return error('gfx: sizing the window buffers to ${pool_size} bytes failed'@error)
 	}
-	shm_data :: &u8(wl_mmap(nil, usize(pool_size), c_prot_read_write, c_map_shared, shm_fd, i64(0)))
-	if isize(shm_data) == isize(-1) || shm_data == nil {
+	shm_data :: &u8(mem.map_pages(usize(pool_size), mem.c_map_read | mem.c_map_write, mem.c_map_shared, shm_fd, i64(0)))
+	if shm_data == nil {
 		return error('gfx: mapping the ${pool_size} byte window buffers failed'@error)
 	}
 	window_slot.shm_data = shm_data
@@ -447,7 +443,7 @@ fn (s &WaylandState) drop_buffers(slot int) {
 		window_slot.shm_pool = u32(0)
 	}
 	if window_slot.shm_data != nil {
-		wl_munmap(window_slot.shm_data, usize(window_slot.shm_size))
+		mem.unmap_pages(window_slot.shm_data, usize(window_slot.shm_size))
 		window_slot.shm_data = nil
 	}
 	if window_slot.shm_fd >= 0 {
