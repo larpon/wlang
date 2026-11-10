@@ -1627,11 +1627,16 @@ fn (c &Cat) rewrite_for_in(sid ast.StmtId, st ast.Stmt) {
 	arr := for_data.cond
 	arr_type := iter_type
 	is_tmp_arr :: a.expr_kind(arr) != .ident
-	if is_tmp_arr {
+	is_map :: c.ts.kind_of(base) == .map_type
+	if is_tmp_arr && is_map {
+		// fix so we do not use a copy of the map "header" so calling e.g. `.delete` on the map works
+		arr = c.map_ref(arr)
+		arr_type = c.type_of(arr)
+		arr = c.make_tmp_decl('for_map_', arr, arr_type, pos)
+	} else if is_tmp_arr {
 		arr = c.make_tmp_decl('for_arr_', arr, iter_type, pos)
 	}
 	arr_ident :: a.expr(arr).data.ident
-	is_map :: c.ts.kind_of(base) == .map_type
 	len_expr := ast.c_nothing
 	if is_map {
 		len_expr = c.make_builtin_call('__map_kv_len', c.make_args(c.map_ref(c.make_ident(arr_ident.value, arr_ident.scope_id, arr_type, pos))), pos)
