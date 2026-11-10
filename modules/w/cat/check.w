@@ -213,6 +213,8 @@ fn (c &Cat) check_fn(sym Sym) {
 		}
 	}
 	c.check_block(fn_data.body)
+	// poly instances of the body adds fn data to the AST so that can move `fn_data`...
+	fn_data = a.fn_data(a.expr(sym.expr))
 	if c.fn_ctx.is_noreturn {
 		c.check_noreturn_end(fn_data.body)
 	} else if fn_data.foreign_lib == '' && fn_data.return_tid > 0

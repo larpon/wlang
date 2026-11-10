@@ -577,9 +577,10 @@ m[3] = 30           // insert / assign
 println(m[1].str()) // 10
 println(m.len.str())
 m.delete(2)        // remove a key
-
+m.compact()        // free memory of deleted keys. TODO: currently NOT safe to call in loops over `m` :(
 assert 1 in m      // key test
 assert 5 !in m
+m.clear()          // clear the map. TODO: currently NOT safe to call in loops over `m` :(
 ```
 
 An explicit empty map init `#[Key]Value{}` accepts an optional `@allocator` key that controls what

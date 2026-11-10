@@ -91,7 +91,7 @@ pub struct map {
 
 // __new_map_alloc builds an empty map that allocates via `allocator`.
 // empty maps does not allocate anything until the first `__map_set` (`__map_ensure_buffers`).
-// NOTE: declared before `__new_map` (which calls it) so script mode declaration order works.
+// NOTE: declared before `__new_map` so script mode declaration order works.
 fn __new_map_alloc(key_bytes int, value_bytes int, key_kind int, allocator mem.Allocator) map {
 	init_capacity :: u32(32)
 	return map{
@@ -259,6 +259,7 @@ fn __map_meta_greater(m &map, index0 u32, meta0 u32, kvi u32) {
 fn __map_kv_expand(m &map) int {
 	if m.key_values.cap == m.key_values.len {
 		old_cap :: m.key_values.cap
+		// NOTE: __map_kv_expand does `cap` * 2 when it grows, where V's implementation grow by 1/8 with `realloc` ...
 		m.key_values.cap = m.key_values.cap * 2
 		// Grow via alloc+copy+free (arena-safe, like `array.__array_ensure_cap`).
 		new_keys :: m.key_values.allocator.alloc(u64(m.key_values.key_bytes * m.key_values.cap))
@@ -292,6 +293,38 @@ fn __map_kv_delete_at(m &map, i int) {
 	}
 	m.key_values.deletes = m.key_values.deletes + u32(1)
 	*(m.key_values.all_deleted + isize(i)) = u8(1)
+}
+
+// __map_kv_compact compacts valid (not deleted) key values so they are in order at the front of `key_values` then it cut/shrink `key_values` to fit.
+// NOTE: this function NOT safe to call in loops that mutate the map via set, delete etc. and must be called *outside* any loops *after* map modification
+// a user facing function `map.compact` is exposed for needed map control purposes - but currently it looks impossible to be able to solve this auto-magically in e.g. the CAT? ... :(
+fn __map_kv_compact(m &map) {
+	count := 0
+	i := 0
+	for i < m.key_values.len {
+		if __map_kv_has_index(m, i) {
+			if count != i {
+				mem.memcpy(__map_kv_key(m, count), __map_kv_key(m, i), isize(m.key_values.key_bytes))
+				mem.memcpy(__map_kv_value(m, count), __map_kv_value(m, i), isize(m.key_values.value_bytes))
+			}
+			count = count + 1
+		}
+		i = i + 1
+	}
+	m.key_values.deletes = u32(0)
+	m.key_values.allocator.free(m.key_values.all_deleted)
+	m.key_values.all_deleted = nil
+	m.key_values.len = count
+	m.key_values.cap = if count < 8 { 8 } else { count }
+	// shrink via alloc+copy+free (arena-safe, like `__map_kv_expand`)
+	new_keys :: m.key_values.allocator.alloc(u64(m.key_values.key_bytes * m.key_values.cap))
+	mem.memcpy(new_keys, m.key_values.keys, isize(m.key_values.key_bytes * count))
+	m.key_values.allocator.free(m.key_values.keys)
+	m.key_values.keys = new_keys
+	new_values :: m.key_values.allocator.alloc(u64(m.key_values.value_bytes * m.key_values.cap))
+	mem.memcpy(new_values, m.key_values.values, isize(m.key_values.value_bytes * count))
+	m.key_values.allocator.free(m.key_values.values)
+	m.key_values.values = new_values
 }
 
 fn __map_rehash(m &map) {
@@ -533,7 +566,19 @@ pub fn (m &map) clone(al mem.Allocator) map {
 	}
 }
 
+// compact frees the memory of deleted keys and values.
+// NOTE: this function NOT safe to call in loops that mutate the map via set, delete etc. and must be called *outside* any loops *after* map modification
+// compact is exposed for needed map control purposes - but currently it looks impossible to be able to solve this auto-magically in e.g. the CAT? ... :(
+pub fn (m &map) compact() {
+	if m.metas == nil || m.key_values.deletes == u32(0) {
+		return
+	}
+	__map_kv_compact(m)
+	__map_rehash(m)
+}
+
 // clear clears the map without deallocating the allocated data.
+// NOTE: this function NOT safe to call in loops that mutate the map via set, delete etc. and must be called *outside* any loops *after* map modification
 pub fn (m &map) clear() {
 	if m.metas == nil {
 		return

@@ -74,9 +74,11 @@ fn (c &Cat) rewrite_decl(sym Sym) {
 		decl_fn :: a.fn_data(a.expr(sym.expr))
 		c.fn_ctx = c.make_fn_ctx(unit, decl_fn.value, sym.key, decl_fn.return_tid)
 		c.fn_ctx.scope_id = sym.key
-		if decl_fn.body != ast.c_nothing {
-			c.rewrite_block(decl_fn.body)
-			c.rewrite_defers(decl_fn.body)
+		// rewriting the body can add fn data to the AST (like generated `str` methods) they can move `decl_fn`...
+		body :: decl_fn.body
+		if body != ast.c_nothing {
+			c.rewrite_block(body)
+			c.rewrite_defers(body)
 		}
 	} else if sym.kind == .variable && sym.expr != ast.c_nothing {
 		c.fn_ctx = c.make_fn_ctx(unit, '', sym.key, 0)
