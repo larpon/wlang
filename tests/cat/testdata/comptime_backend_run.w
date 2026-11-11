@@ -2,22 +2,26 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 
 // comptime_backend_run is a small helper application for transpiling a W program file to C using a certain comptime (`$run`) backend.
-// wlang has two backends for running code at *compile time* so this helper makes it a bit easier to run tests in
+// wlang has three backends for running code at *compile time* so this helper makes it a bit easier to run tests in
 // parallel using the OS. See, for example, `tests/cat/comptime_backend_c_test.w`
 $import os
 $import w
 $import w.cgen
 $import w.code
 
-c_usage :: 'usage: comptime_backend_run <vm|c> <file.w> <out_file>'
+c_usage :: 'usage: comptime_backend_run <vm|c|jit> <file.w> <out_file>'
 
 fn main() {
 	args := arguments()
-	if args.len != 4 || (args[1] != 'vm' && args[1] != 'c') {
+	if args.len != 4 || (args[1] != 'vm' && args[1] != 'c' && args[1] != 'jit') {
 		eprintln(c_usage)
 		exit(2)
 	}
-	comptime_backend :: if args[1] == 'vm' { w.Backend.vm } else { .c }
+	comptime_backend :: match args[1] {
+		'vm' { w.Backend.vm }
+		'jit' { .jit }
+		else { .c }
+	}
 	file := args[2]
 	defines := #[string]string{}
 	defines[w.c_program_args_define] = file

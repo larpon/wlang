@@ -92,8 +92,8 @@ fn (c &Cat) target_os() string {
 }
 
 fn (c &Cat) target_arch() string {
-	if c.build_env.target_os() == w.c_os_wasm32_emcc {
-		return 'wasm32'
+	if c.build_env.target_os() == w.c_os_wasm32_emcc || c.build_env.target_os() == w.c_os_wasi {
+		return w.c_arch_wasm32
 	}
 	arch :: c.build_env.target_arch()
 	if arch != '' {
@@ -112,7 +112,7 @@ fn (c &Cat) make_comptime_value_const(unit &Unit, scope_id string, const_data as
 			return make_comptime_value_bool(const_data.value == c.target_arch())
 		}
 		'backend' {
-			return make_comptime_value_bool((const_data.value == 'c' && c.build_env.backend == .c) || (const_data.value == 'vm' && c.build_env.backend == .vm))
+			return make_comptime_value_bool((const_data.value == 'c' && c.build_env.backend == .c) || (const_data.value == 'vm' && c.build_env.backend == .vm) || (const_data.value == 'jit' && c.build_env.backend == .jit) || (const_data.value == 'wasm' && c.build_env.backend == .wasm))
 		}
 		'build' {
 			if const_data.value != 'prod' {

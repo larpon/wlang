@@ -87,7 +87,7 @@ fn test_comptime_c_backend_no_vm_fallback() {
 	assert errs.len == 0, errs.join('\n', a)
 }
 
-c_comptime_backend_choice_source :: '\$import os\n\nfirst_pid :: \$run os.getpid()\nsecond_pid :: \$run os.getpid()\n\nfn main() {\n\tprintln(if first_pid == second_pid { \'vm\' } else { \'c\' })\n}\n'
+c_comptime_backend_choice_source :: '\$import os\n\nfirst_pid :: \$run os.getpid()\nsecond_pid :: \$run os.getpid()\n\nfn main() {\n\tprintln(if first_pid == second_pid { \'in process\' } else { \'own process\' })\n}\n'
 
 fn test_comptime_backend_choice() {
 	a := context.temp_allocator
@@ -97,13 +97,20 @@ fn test_comptime_backend_choice() {
 	defer {
 		os.rm(src, a) or {}
 	}
+
+	// the C comptime backend runs each `$run` as its own program. The VM and the `jit` backend run them in process.
 	expected := #{
-		'-b c': 'c'
-		'-b c -comptime-backend c': 'c'
-		'-b c -comptime-backend vm': 'vm'
-		'-b vm': 'vm'
-		'-b vm -comptime-backend c': 'c'
-		'-b vm -comptime-backend vm': 'vm'
+		'-b c': 'own process'
+		'-b c -comptime-backend c': 'own process'
+		'-b c -comptime-backend vm': 'in process'
+		'-b c -comptime-backend jit': 'in process'
+		'-b vm': 'in process'
+		'-b vm -comptime-backend c': 'own process'
+		'-b vm -comptime-backend vm': 'in process'
+		'-b vm -comptime-backend jit': 'in process'
+		'-b jit': 'in process'
+		'-b jit -comptime-backend c': 'own process'
+		'-b jit -comptime-backend vm': 'in process'
 	}
 	for flags, backend in expected {
 		res := os.execute('"${w_bin}" ${flags} run "${src}" 2>&1'@(a), a)

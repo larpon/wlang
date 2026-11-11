@@ -118,7 +118,7 @@ pub fn host() DataLayout {
 
 // for_target returns the data layout of the `-os`/`-arch` target, empty values are the host's.
 pub fn for_target(target_os string, target_arch string) DataLayout {
-	if target_os == w.c_os_wasm32_emcc {
+	if target_os == w.c_os_wasm32_emcc || target_os == w.c_os_wasi {
 		return ilp32()
 	}
 	if target_arch == '' {

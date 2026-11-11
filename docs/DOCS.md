@@ -5,8 +5,9 @@
 W is still WIP (work in progress).
 
 W is a fairly small programming language inspired by Monkey, Go, V and Jai. W programs can be run
-via a bytecode virtual machine or a C (C99) backend (transpiles W to C, then that C is compiled by
-a C compiler).
+via a bytecode virtual machine, a C (C99) backend (transpiles W to C, then that C is compiled by
+a C compiler), the `jit` backend (compiles W to amd64 or arm32 machine code in memory and runs it) or the `wasm`
+backend (writes a WebAssembly module of WASI preview1).
 
 W is manually memory managed. There is no garbage collector, which means *you* decide when memory
 is freed. To make this easy, every function has access to an implicit `context` that carries a
@@ -91,7 +92,26 @@ cmd/wlang -cflags -I/opt/include -ldflags -lm -b c run path/to/file.w
 
 # Print the C compiler commands of the C build
 cmd/wlang -show-cc -o path/to/binary path/to/file.w
+
+# Run file via machine code compiled in memory (amd64 Linux, macOS and Windows, 32-bit ARM Linux)
+cmd/wlang -b jit run path/to/file.w
 ```
+
+The `jit` backend compiles to native machine code so no C compiler is needed.
+NOTE: artifacts passed to `-o` builds with the C backend, except `.wasm`.
+
+```bash
+# Write a WebAssembly module (WASI preview1) `-o x.wasm` implicitly choose `wasm` backend
+cmd/wlang -o path/to/file.wasm path/to/file.w
+
+# Run it. (`run` uses `node`)
+cmd/wlang -b wasm run path/to/file.w
+wasmtime path/to/file.wasm
+```
+
+The WASM module imports `wasi_snapshot_preview1` and exports `memory` and `_start`.
+Currently WASM modules has no thread (`spawn`) support, no C callbacks, and no other C libraries.
+Compile time code runs on the host (like it does with cross builds).
 
 ## Comments
 
@@ -1408,10 +1428,13 @@ celestials :: $run planets() // constant `[2]Planet`, nothing to `free`
 The comptime backend used is the runtime backend unless `-comptime-backend` is passed.
 
 If the C comptime backend fails, `$run` will fall back to using the VM.
+The `jit` comptime backend compiles and runs `$run` code in the compiler's own process.
 
 ```sh
 wlang -b c run program.w                            # `$run` code compiled with the C backend
 wlang -b c -comptime-backend vm run program.w      # `$run` code interpreted by the VM
+wlang -b jit run program.w                          # `$run` code compiled to machine code
+wlang -b c -comptime-backend jit run program.w     # `$run` code compiled to machine code, the program to C
 ```
 
 ### Printing and errors at compile time
@@ -1748,9 +1771,11 @@ Pass `-backtrace` to `wlang` to print the call stack (also for `panic`s).
 `-prod` removes `assert` statements, except in `_test.w` files.
 
 `_test.w` files should contain one or more `test_` functions and no `fn main`.
-Running `wlang test <dirs and files>` will then execute each `fn test_` functions *on both backends*.
+Running `wlang test <dirs and files>` will then execute each `fn test_` functions on all backends.
+`wlang test -backend <backends>` selects the backends: `vm`, `c`, `jit`, `wasm`, `all` (default, `vm`, `c` and
+`jit`) or a comma separated list like `vm,c`. The output of a file run on more than one backend must be the same on all of them.
 Use one `$test { ... }` block per `_test.w` file to control various options.
-(`backends: c`, `os: linux`, `w_flags: -d x`, `retry: 2`, `skip: <reason>`, `compare: false`).
+(`backends: c, jit`, `os: linux`, `w_flags: -d x`, `retry: 2`, `skip: <reason>`, `compare: false`).
 
 ## Concurrency
 
@@ -1762,13 +1787,15 @@ W's backends currently differ a bit in the thread implementation.
 
 - **C backend** call OS functionality, so `spawn` work and runs in parallel on as many cores as possible.
 - **bytecode VM** currently has no threads at all so `spawn` runs in sequence/call order.
+- **`jit` backend** runs `spawn`ed calls one at a time in spawn order like the VM.
 
-VM thread support may, or may not, come at a later point.
+VM and `jit` thread support may, or may not, come at a later point.
 
 ### `spawn`
 
 `spawn func()` runs a function (or method) in a new OS thread and returns a `thread` handle
-(the bytecode VM runs the call at the `spawn` instead, see [Backends](#backends)):
+(the bytecode VM and the `jit` backend run the call at the `spawn` instead, see
+[Backend differences](#backend-differences)):
 
 ```w
 fn add(a int, b int) int {
@@ -1982,7 +2009,7 @@ for select {
 Channels are implemented in the `async.sync` module (`sync.Chan.<T>`), with `sync.Semaphore` and
 `sync.SpinLock`. A program that only uses `spawn` does not import it.
 
-NOTE: The bytecode VM currently does not support threads, so on the VM a channel transfer that has to
+NOTE: The bytecode VM and the `jit` backend currently do not support threads, so on them a channel transfer that has to
 wait for another thread waits forever.
 
 ## What W does not have
@@ -1990,8 +2017,8 @@ wait for another thread waits forever.
 To set expectations, some things common in other languages are not in W:
 
 - Multiple return values / tuples
-- `spawn` / `thread` is only OS threads in the C backend, W's VM executes single threaded / synchronously
-  (channel transfers that wait for another thread never finish on the VM!)
+- `spawn` / `thread` is only OS threads in the C backend, W's VM and `jit` backend execute single threaded /
+  synchronously (channel transfers that wait for another thread never finish on them!)
 
 ## Appendix: keywords
 

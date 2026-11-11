@@ -61,7 +61,7 @@ c_dl_open_issue_msg :: 'could not open dynamic library'
 
 // user_lib_paths returns a list of paths to places `<lib>` in `$library <lib>` could be found.
 // Paths are allocated via `allocator`.
-fn user_lib_paths(lib string, allocator mem.Allocator) []string {
+pub fn user_lib_paths(lib string, allocator mem.Allocator) []string {
 	paths := []string{cap: 3, @allocator: allocator}
 	if os.is_abs_path(lib) {
 		paths << lib.clone(allocator)
@@ -592,7 +592,7 @@ pub fn make_ffi(allocator mem.Allocator, user_lib_resolver FFIUserLibResolver) F
 	}
 }
 
-fn system_lib_candidates(lib string, allocator mem.Allocator) []string {
+pub fn system_lib_candidates(lib string, allocator mem.Allocator) []string {
 	paths := []string{cap: 6, @allocator: allocator}
 	if lib == 'libc' {
 		paths << '/usr/lib/libc.so.6'.clone(allocator)

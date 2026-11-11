@@ -11,6 +11,8 @@ $import w.errors
 $import w.wbc
 $import w.iostream
 $import w.cgen
+$import w.jit
+$import w.wasm
 $import mem
 $import w.ast
 $import w.token
@@ -327,6 +329,135 @@ fn transpile_c_pass(config Config, exec_results &cat.ComptimeExecResults) !cgen.
 	f.free()
 	ts.free()
 	return res
+}
+
+// run_jit compiles `config.input` to native machine code with the `jit` backend and runs it.
+// Checked is a program that the CAT checked for the `jit` and `wasm` backends. `facts.env` points to `env`.
+struct Checked {
+	code_ast &ast.Ast = nil
+	facts    &facts.Facts = nil
+	env      &w.BuildEnv = nil
+}
+
+fn (c &Checked) free() {
+	if c.env != nil {
+		c.env.defines.free()
+	}
+}
+
+// check lexes, parses and checks `config.input` for `backend`. `exec_results` records or replays compile time results if set.
+fn check(config Config, backend w.Backend, exec_results &cat.ComptimeExecResults) !Checked {
+	al := __pick_allocator(config.allocator, context.@allocator)
+	wtrace := w.make_trace(.compile_time, 1)
+	code_ast := ast.new_ast(al)
+	ts := types.new_types(al)
+	f := facts.new_facts(ts, al)
+	env := &w.BuildEnv{
+		backend: backend
+		prod:    config.prod
+		defines: config.defines.clone(al)
+	}
+	f.env = env
+	acat := cat.make(
+		wtrace:                wtrace
+		comptime_backend:      if config.has_comptime_backend {
+			config.comptime_backend
+		} else if backend == .jit {
+			w.Backend.jit
+		} else {
+			w.Backend.vm
+		}
+		comptime_cc:           config.cc
+		comptime_exec_results: exec_results
+		types_reg:             ts
+		facts:                 f
+		allocator:             al
+	)
+	input_id := f.register_input(config.input)
+	input_u8 :: config.input.to(.buffer_u8, code_ast.allocator)!
+	src_buf := input_u8.buffer_u8
+	keep_ignored := config.input.type == .file && parser.is_test_file(config.input.source)
+	l := lexer.make(input_id: input_id, buffer: src_buf, wtrace: wtrace, keep_ignored: keep_ignored, allocator: al)
+	tokens := l.lex_all()
+	if l.errors.len > 0 {
+		return error(errors_text(f, l.errors, al))
+	}
+	l.free()
+	acat.pre_parse(include_builtin: true)!
+	mode :: parse_mode(config.input, tokens)!
+	p := parser.make(
+		wtrace:    wtrace
+		tokens:    tokens
+		code_ast:  code_ast
+		types_reg: ts
+		facts:     f
+		mode:      mode
+		allocator: al
+	)
+	p.parse()
+	if p.errors.len > 0 {
+		return error(errors_text(f, p.errors, al))
+	}
+	if code_ast.errors.len > 0 {
+		return error(errors_text(f, code_ast.errors, al))
+	}
+	p.free()
+	token.free_lexemes(tokens, src_buf, al)
+	tokens.free()
+	acat.finalize(code_ast, config.to_finalize_config())
+	if code_ast.errors.len > 0 {
+		return error(errors_text(f, code_ast.errors, al))
+	}
+	acat.free()
+	return Checked{
+		code_ast: code_ast
+		facts:    f
+		env:      env
+	}
+}
+
+pub fn run_jit(config Config) ! {
+	al := __pick_allocator(config.allocator, context.@allocator)
+	c := check(config, .jit, nil)!
+	defer {
+		c.free()
+	}
+	jit.run(c.code_ast, c.facts, allocator: al)!
+}
+
+// compile_wasm compiles `config.input` to a WASI preview1 module. It returns bytes of module.
+pub fn compile_wasm(config Config) ![]u8 {
+	al := __pick_allocator(config.allocator, context.@allocator)
+	// like a cross build (see `transpile_c`), the compile time code runs on the host in a first pass
+	exec_results := cat.new_comptime_exec_results(al)
+	defer {
+		exec_results.free()
+	}
+	host_defines := config.defines.clone(al)
+	host_defines.delete(w.c_target_os_define)
+	host_defines.delete(w.c_target_arch_define)
+	host_arena := mem.make_arena(grow: true, label: 'w-host-pass-arena')
+	host := check(Config{
+		...config
+		defines:   host_defines
+		allocator: host_arena.allocator()
+	}, .wasm, exec_results) or { Checked{} }
+	host.free()
+	host_arena.free()
+	host_defines.free()
+	exec_results.start_reuse()
+	defines := config.defines.clone(al)
+	defines[w.c_target_os_define] = w.c_os_wasi
+	defines[w.c_target_arch_define] = w.c_arch_wasm32
+	c := check(Config{
+		...config
+		defines: defines
+	}, .wasm, exec_results)!
+	defer {
+		c.free()
+		defines.free()
+	}
+	return wasm.compile(c.code_ast, c.facts, allocator: al)
 }
 
 // to_wbc compiles `config.input` and returns the program serialized as `.wbc` bytes.

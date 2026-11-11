@@ -1,7 +1,7 @@
 // Copyright(C) 2025-2026 Lars Pontoppidan. All rights reserved.
 // Use of this source code is governed by an MIT license file distributed with this software package
 $test {
-	backends: c // TODO: too slow for the VM
+	backends: c // TODO: too slow for the VM and for the `jit` backend, which runs the parallel jobs of `spawn` one at a time
 }
 
 $import os

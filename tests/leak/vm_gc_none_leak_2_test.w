@@ -1,6 +1,6 @@
 $test {
 	os: linux
-	backends: c // TODO: running the whole W pipeline is too slow for the VM
+	backends: c, jit // TODO: running the whole W pipeline is too slow for the VM
 }
 
 $import mem.leak

@@ -2,7 +2,7 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 $test {
 	os: linux
-	backends: c // TODO: too slow for the VM
+	backends: c, jit // TODO: too slow for the VM
 }
 
 $import w

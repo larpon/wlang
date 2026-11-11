@@ -15,7 +15,7 @@ struct Options {
 	silent     bool
 	fail_fast  bool
 	run_only   string
-	backend    string = 'both'
+	backend    string = 'all'
 	jobs       int
 	no_compare bool
 	help       bool
@@ -27,9 +27,9 @@ c_flags :: [8]cli.Flag{
 	cli.Flag{name: 'silent', kind: .toggle, help: 'only show failures'},
 	cli.Flag{name: 'fail-fast', kind: .toggle, help: 'stop at the first failure'},
 	cli.Flag{name: 'run-only', kind: .value, help: 'comma separated globs, only test files matching one of them run'},
-	cli.Flag{name: 'backend', kind: .value, help: 'vm, c or both (default)'},
+	cli.Flag{name: 'backend', kind: .value, help: 'vm, c, jit, wasm, all (default, vm, c and jit) or a comma separated list like vm,jit'},
 	cli.Flag{name: 'jobs', kind: .value, help: 'parallel jobs (default: W_JOBS or the number of CPUs - 1)'},
-	cli.Flag{name: 'no-compare', kind: .toggle, help: 'do not compare the VM and C output of a file that runs on both backends'},
+	cli.Flag{name: 'no-compare', kind: .toggle, help: 'do not compare the outputs of a file that runs on more than one backend'},
 	cli.Flag{name: 'help', short: 'h', kind: .toggle, help: 'show this help'},
 }
 
@@ -198,18 +198,41 @@ fn cell(backend string, r &runner.JobResult, ran bool, a mem.Allocator) string {
 	return pad('${backend}: ${r.ms:8.1f} ms'@(a), 18, a)
 }
 
-fn first_difference(vm_out string, c_out string, a mem.Allocator) string {
-	vm_lines :: vm_out.split_into_lines(a)
-	c_lines :: c_out.split_into_lines(a)
-	n :: if vm_lines.len > c_lines.len { vm_lines.len } else { c_lines.len }
+fn first_difference(first string, first_out string, other string, other_out string, a mem.Allocator) string {
+	first_lines :: first_out.split_into_lines(a)
+	other_lines :: other_out.split_into_lines(a)
+	n :: if first_lines.len > other_lines.len { first_lines.len } else { other_lines.len }
 	for i in 0..n {
-		l1 :: if i < vm_lines.len { vm_lines[i] } else { '<no line>' }
-		l2 :: if i < c_lines.len { c_lines[i] } else { '<no line>' }
+		l1 :: if i < first_lines.len { first_lines[i] } else { '<no line>' }
+		l2 :: if i < other_lines.len { other_lines[i] } else { '<no line>' }
 		if l1 != l2 {
-			return '   output line ${i + 1} differs:\n     vm: ${l1}\n      c: ${l2}'@(a)
+			return '   output line ${i + 1} differs:\n     ${first}: ${l1}\n     ${other}: ${l2}'@(a)
 		}
 	}
 	return ''
+}
+
+fn selected_backends(value string, a mem.Allocator) ?[]string {
+	out := []string{@allocator: a}
+	names := value.split(',', a)
+	if value == 'all' {
+		names = []string{@allocator: a}
+		for name in w.c_supported_backends {
+			names << name
+		}
+	}
+	for name in names {
+		if name !in w.c_backends {
+			return none
+		}
+		if name !in out {
+			out << name
+		}
+	}
+	if out.len == 0 {
+		return none
+	}
+	return out
 }
 
 fn indent(s string, prefix string, a mem.Allocator) string {
@@ -244,16 +267,10 @@ fn main() {
 		println(cli.usage('Usage: ${exe_name} [${exe_name} flags] test [flags] <dirs or files>\n\nFlags:'@(a), flag_table(a), a))
 		exit(if opt.help { 0 } else { 64 })
 	}
-	backends := []string{@allocator: a}
-	if opt.backend == 'both' || opt.backend == 'vm' {
-		backends << 'vm'
-	}
-	if opt.backend == 'both' || opt.backend == 'c' {
-		backends << 'c'
-	}
-	if backends.len == 0 {
-		eprintln('unknown -backend "${opt.backend}", use vm, c or both'@(a))
+	backends :: selected_backends(opt.backend, a) or {
+		eprintln('unknown -backend "${opt.backend}", use vm, c, jit, all or a comma separated list like vm,jit'@(a))
 		exit(64)
+		return
 	}
 	wlang :: exe.w(allocator: a) or {
 		eprintln(err.msg())
@@ -281,7 +298,8 @@ fn main() {
 		s.files << tf
 	}
 
-	file_jobs := []int{len: s.files.len * 2, init: -1, @allocator: a}
+	nb :: w.c_backends.len
+	file_jobs := []int{len: s.files.len * nb, init: -1, @allocator: a}
 	pending := []int{len: s.files.len, @allocator: a}
 	skips := []string{len: s.files.len, @allocator: a}
 	for fi, tf in s.files {
@@ -289,9 +307,9 @@ fn main() {
 		if skips[fi] != '' {
 			continue
 		}
-		for bi, backend in w.c_supported_backends {
+		for bi, backend in w.c_backends {
 			if backend in backends && tf.runs_on(backend, a) {
-				file_jobs[fi * 2 + bi] = s.jobs.len
+				file_jobs[fi * nb + bi] = s.jobs.len
 				s.jobs << Job{
 					file:    fi
 					backend: backend
@@ -353,10 +371,10 @@ fn main() {
 		n++
 		tf := s.files[fi]
 		ok := true
-		ran := []bool{len: 2, @allocator: a}
+		ran := []bool{len: nb, @allocator: a}
 		details := []string{@allocator: a}
-		for bi, backend in w.c_supported_backends {
-			j :: file_jobs[fi * 2 + bi]
+		for bi, backend in w.c_backends {
+			j :: file_jobs[fi * nb + bi]
 			if j < 0 {
 				continue
 			}
@@ -373,16 +391,35 @@ fn main() {
 				}
 			}
 		}
-		vm_j := file_jobs[fi * 2]
-		c_j := file_jobs[fi * 2 + 1]
-		if ok && !opt.no_compare && tf.compare && vm_j >= 0 && c_j >= 0 && s.results[vm_j].output != s.results[c_j].output {
-			ok = false
-			details << first_difference(s.results[vm_j].output, s.results[c_j].output, a)
-			reproduce << s.results[c_j].cmd
+		// compare output of all other backends to the output of the *first* backend that ran ¯\_(ツ)_/¯
+		first_j := -1
+		first_bi := -1
+		for bi in 0..nb {
+			j :: file_jobs[fi * nb + bi]
+			if j < 0 {
+				continue
+			}
+			if first_j < 0 {
+				first_j = j
+				first_bi = bi
+				continue
+			}
+			if ok && !opt.no_compare && tf.compare && s.results[first_j].output != s.results[j].output {
+				ok = false
+				details << first_difference(w.c_backends[first_bi], s.results[first_j].output, w.c_backends[bi], s.results[j].output, a)
+				reproduce << s.results[j].cmd
+			}
 		}
 		empty :: runner.JobResult{}
-		vm_r := if vm_j >= 0 { s.results[vm_j] } else { empty }
-		c_r := if c_j >= 0 { s.results[c_j] } else { empty }
+		cells := ''
+		for bi, backend in w.c_backends {
+			if backend !in backends {
+				continue
+			}
+			j :: file_jobs[fi * nb + bi]
+			r := if j >= 0 { s.results[j] } else { empty }
+			cells = '${cells}${cell(backend, &r, ran[bi], a)}'@(a)
+		}
 		status :: if ok { term.colorize(term.green, ' OK   ', a) } else { term.failed(' FAIL ', a) }
 		if ok {
 			passed++
@@ -390,7 +427,7 @@ fn main() {
 			failed++
 		}
 		if !ok || !opt.silent {
-			println('${status}${progress(n, s.files.len, a)} ${cell('vm', &vm_r, ran[0], a)}${cell('c', &c_r, ran[1], a)}${tf.kind()} ${tf.path}'@(a))
+			println('${status}${progress(n, s.files.len, a)} ${cells}${tf.kind()} ${tf.path}'@(a))
 			for d in details {
 				println(d)
 			}

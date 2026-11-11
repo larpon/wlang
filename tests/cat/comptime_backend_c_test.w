@@ -70,13 +70,15 @@ fn test_comptime_backends_agree() {
 	for i, file in files {
 		cmds << '"${bin}" vm "${file}" "${os.join_path(out_dir, '${i}_vm.txt'@(a), a)}"'@(a)
 		cmds << '"${bin}" c "${file}" "${os.join_path(out_dir, '${i}_c.txt'@(a), a)}"'@(a)
+		cmds << '"${bin}" jit "${file}" "${os.join_path(out_dir, '${i}_jit.txt'@(a), a)}"'@(a)
 	}
 	results :: jobs.execute(cmds, allocator: a)
 
 	errs := []string{@allocator: a}
 	for i, file in files {
-		vm_res :: results[i * 2]
-		c_res :: results[i * 2 + 1]
+		vm_res :: results[i * 3]
+		c_res :: results[i * 3 + 1]
+		jit_res :: results[i * 3 + 2]
 		if vm_res.exit_code != 0 {
 			errs << '[ERROR] ${file}:\ncomptime VM: ${vm_res.output}'@(a)
 			continue
@@ -85,10 +87,18 @@ fn test_comptime_backends_agree() {
 			errs << '[ERROR] ${file}:\ncomptime C: ${c_res.output}'@(a)
 			continue
 		}
+		if jit_res.exit_code != 0 {
+			errs << '[ERROR] ${file}:\ncomptime jit: ${jit_res.output}'@(a)
+			continue
+		}
 		vm_out :: os.read_file(os.join_path(out_dir, '${i}_vm.txt'@(a), a), a) or { panic(err.msg()) }
 		c_out :: os.read_file(os.join_path(out_dir, '${i}_c.txt'@(a), a), a) or { panic(err.msg()) }
 		if vm_out != c_out {
 			errs << '[ERROR] ${file}:\nstdout differs:\n--- comptime VM ---\n${vm_out}\n--- comptime C ---\n${c_out}'@(a)
+		}
+		jit_out :: os.read_file(os.join_path(out_dir, '${i}_jit.txt'@(a), a), a) or { panic(err.msg()) }
+		if vm_out != jit_out {
+			errs << '[ERROR] ${file}:\nstdout differs:\n--- comptime VM ---\n${vm_out}\n--- comptime jit ---\n${jit_out}'@(a)
 		}
 	}
 	if errs.len > 0 {
@@ -106,7 +116,7 @@ fn test_comptime_run_rejects_non_value_results() {
 		'struct Row {\n\tcells [2][]int\n}\n\nfn make() Row {\n\treturn Row{}\n}\n\nx :: \$run make()\n\nfn main() {\n\tprintln(x.cells.len)\n}\n': '"[]int" is not a primitive, `string`, struct or fixed-size array'
 	}
 	for source, reason in sources {
-		for backend in [w.Backend.vm, .c] {
+		for backend in [w.Backend.vm, .c, .jit] {
 			code.transpile_c(
 				input:                w.Input{
 					source: source

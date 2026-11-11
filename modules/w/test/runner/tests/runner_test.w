@@ -45,7 +45,7 @@ fn invalid_attributes_error(src string) string {
 }
 
 fn test_invalid_attributes_error() {
-	assert invalid_attributes_error('\x24test {\n\tbackends: cc\n}\n') == 'a_test.w: unknown backend `cc` in `\x24test {}` key `backends`, use `vm`, `c` or both'
+	assert invalid_attributes_error('\x24test {\n\tbackends: cc\n}\n') == 'a_test.w: unknown backend `cc` in `\x24test {}` key `backends`, use `vm`, `c` and/or `jit`'
 }
 
 fn test_command_keeps_quoted_flags() {

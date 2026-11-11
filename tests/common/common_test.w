@@ -1,5 +1,6 @@
 $test {
-	backends: c // TODO: too slow for the VM
+	backends: c, jit // TODO: too slow for the VM
+	compare: false // output has addresses
 }
 
 $import os

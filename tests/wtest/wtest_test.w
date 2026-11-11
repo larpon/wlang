@@ -160,10 +160,10 @@ fn test_wlang_test_checks_test_attributes() {
 	os.write_file(file, '$test {\n\tbackends: cc\n}\n\nfn test_x() {}\n', a) or { panic(err.msg()) }
 	res := run_w(w_bin, 'test ${os.quoted_path(file, a)}'@(a), a)
 	assert res.exit_code == 1
-	assert res.output.contains('${file}: unknown backend `cc` in `$test {}` key `backends`, use `vm`, `c` or both'@(a))
+	assert res.output.contains('${file}: unknown backend `cc` in `$test {}` key `backends`, use `vm`, `c` and/or `jit`'@(a))
 	res_run := run_w(w_bin, 'run ${os.quoted_path(file, a)}'@(a), a)
 	assert res_run.exit_code == 1
-	assert res_run.output.contains('unknown backend `cc` in `$test {}` key `backends`, use `vm`, `c` or both')
+	assert res_run.output.contains('unknown backend `cc` in `$test {}` key `backends`, use `vm`, `c` and/or `jit`')
 
 	os.write_file(file, '$test {\n\tretry: 1\n\tretry: 2\n}\n\nfn test_x() {}\n', a) or { panic(err.msg()) }
 	res_dup_key := run_w(w_bin, 'run ${os.quoted_path(file, a)}'@(a), a)

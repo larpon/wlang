@@ -107,6 +107,7 @@ $load './fmt.w'
 $load './typeinfo.w'
 $load './any.w'
 $load './chan.w'
+$load './wasi.w'
 
 fn write(fd int, buf &void, count usize) isize $foreign libc
 
@@ -164,7 +165,10 @@ pub fn panic(msg string) {
 pub fn arguments(a mem.Allocator) []string {
 	alloc :: __pick_allocator(a, context.@allocator)
 	res := []string{@allocator: alloc}
-	raw :: __program_args()
+	raw := __program_args()
+	$if @backend.wasm {
+		raw = __wasi_args()
+	}
 	if raw.len > 0 {
 		start := 0
 		i := 0

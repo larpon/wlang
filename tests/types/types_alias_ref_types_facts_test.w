@@ -1,5 +1,5 @@
 $test {
-	backends: c // TODO: too slow for the VM
+	backends: c, jit // TODO: too slow for the VM
 }
 
 $load './types_test_helpers.w'

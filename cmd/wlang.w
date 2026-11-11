@@ -93,7 +93,7 @@ c_flags :: [21]cli.Flag{
 	cli.Flag{name: 'help', short: 'h', kind: .toggle, help: 'show this help'},
 	cli.Flag{name: 'version', short: 'v', kind: .toggle, help: 'show the version'},
 	cli.Flag{name: 'interpret', short: 'e', kind: .toggle, help: 'the input is W code, not a file'},
-	cli.Flag{name: 'backend', short: 'b', kind: .value, help: '`vm` (default) or `c`'},
+	cli.Flag{name: 'backend', short: 'b', kind: .value, help: '`vm` (default), `c`, `jit` or `wasm` (also selected by `-o x.wasm`)'},
 	cli.Flag{name: 'output', short: 'o', kind: .value, help: 'write an executable, C source (`.c`) or bytecode (`.wbc`) to the path'},
 	cli.Flag{name: 'define', short: 'd', kind: .list, help: 'compile time define `name` or `name=value`'},
 	cli.Flag{name: 'load', short: 'l', kind: .list, help: 'load a file into the REPL'},
@@ -103,7 +103,7 @@ c_flags :: [21]cli.Flag{
 	cli.Flag{name: 'show-cc', short: '', kind: .toggle, help: 'print the C compiler commands'},
 	cli.Flag{name: 'os', short: '', kind: .value, help: 'target OS of a `-o` build (defines `@os.<os>`)'},
 	cli.Flag{name: 'arch', short: '', kind: .value, help: 'target architecture of a `-o` build (defines `@arch.<arch>`)'},
-	cli.Flag{name: 'comptime-backend', short: '', kind: .value, help: 'backend running `\$run` code, `vm` or `c`'},
+	cli.Flag{name: 'comptime-backend', short: '', kind: .value, help: 'backend running `\$run` code, `vm`, `c` or `jit`'},
 	cli.Flag{name: 'prod', short: '', kind: .toggle, help: 'optimized build without asserts'},
 	cli.Flag{name: 'backtrace', short: '', kind: .toggle, help: 'print a backtrace on panics and failed asserts'},
 	cli.Flag{name: 'no-bounds-checking', short: '', kind: .toggle, help: 'build without array, fixed array and other bounds checks'},
@@ -332,6 +332,12 @@ fn backend_from(name string) ?w.Backend {
 	if name == 'c' {
 		return .c
 	}
+	if name == 'jit' {
+		return .jit
+	}
+	if name == 'wasm' {
+		return .wasm
+	}
 	return none
 }
 
@@ -509,18 +515,25 @@ fn main() {
 		file_path_or_code = opt.paths[0]
 		program_args = opt.paths.slice_clone(1, opt.paths.len, al)
 	}
-	backend :: backend_from(opt.backend) or {
-		eprintln('unknown backend "${opt.backend}" (use `vm` or `c`)')
+	backend := backend_from(opt.backend) or {
+		eprintln('unknown backend "${opt.backend}" (use `vm`, `c`, `jit` or `wasm`)')
 		exit(exit_code_cli_usage_error)
 		return
+	}
+	if opt.output.ends_with('.wasm') {
+		backend = .wasm
 	}
 	comptime_backend := w.Backend.vm
 	has_comptime_backend := false
 	if opt.comptime_backend != '' {
 		comptime_backend = backend_from(opt.comptime_backend) or {
-			eprintln('unknown comptime backend "${opt.comptime_backend}" (use `vm` or `c`)')
+			eprintln('unknown comptime backend "${opt.comptime_backend}" (use `vm`, `c` or `jit`)')
 			exit(exit_code_cli_usage_error)
 			return
+		}
+		if comptime_backend == .wasm {
+			eprintln('the `wasm` backend can not run compile time code (use `vm`, `c` or `jit`)')
+			exit(exit_code_cli_usage_error)
 		}
 		has_comptime_backend = true
 	}
@@ -576,6 +589,35 @@ fn main() {
 					cflags:               opt.cflags
 					ldflags:              opt.ldflags
 					show_cc:              opt.show_cc
+					prod:                 opt.prod
+					comptime_backend:     comptime_backend
+					has_comptime_backend: has_comptime_backend
+					allocator:            al
+				) or {
+					eprintln('${w.c_compilation_failed}\n${err.msg()}')
+					exit(1)
+				}
+				return
+			}
+			.jit {
+				run_jit(w_in,
+					backtrace:            opt.backtrace
+					no_parallel:          opt.no_parallel
+					defines:              defines
+					prod:                 opt.prod
+					comptime_backend:     comptime_backend
+					has_comptime_backend: has_comptime_backend
+					allocator:            al
+				) or {
+					eprintln('${w.c_compilation_failed}\n${err.msg()}')
+					exit(1)
+				}
+				return
+			}
+			.wasm {
+				run_wasm(w_in, file_path_or_code, program_args,
+					no_parallel:          opt.no_parallel
+					defines:              defines
 					prod:                 opt.prod
 					comptime_backend:     comptime_backend
 					has_comptime_backend: has_comptime_backend
@@ -678,6 +720,35 @@ fn main() {
 				}
 				return
 			}
+			.jit {
+				run_jit(w_in,
+					backtrace:            opt.backtrace
+					no_parallel:          opt.no_parallel
+					defines:              defines
+					prod:                 opt.prod
+					comptime_backend:     comptime_backend
+					has_comptime_backend: has_comptime_backend
+					allocator:            al
+				) or {
+					eprintln('${w.c_compilation_failed}\n${err.msg()}')
+					exit(1)
+				}
+				return
+			}
+			.wasm {
+				run_wasm(w_in, exe.name(al), program_args,
+					no_parallel:          opt.no_parallel
+					defines:              defines
+					prod:                 opt.prod
+					comptime_backend:     comptime_backend
+					has_comptime_backend: has_comptime_backend
+					allocator:            al
+				) or {
+					eprintln('${w.c_compilation_failed}\n${err.msg()}')
+					exit(1)
+				}
+				return
+			}
 			.vm { // fall through to the bytecode VM below
 			}
 		}
@@ -713,6 +784,62 @@ fn main() {
 	}
 }
 
+fn run_jit(input w.Input, config VMConfig) ! {
+	code.run_jit(
+		input:                input
+		defines:              config.defines
+		parallel:             !config.no_parallel
+		prod:                 config.prod
+		comptime_backend:     config.comptime_backend
+		has_comptime_backend: config.has_comptime_backend
+		allocator:            config.allocator
+	)!
+}
+
+fn compile_wasm(input w.Input, config VMConfig) ![]u8 {
+	return code.compile_wasm(
+		input:                input
+		defines:              config.defines
+		parallel:             !config.no_parallel
+		prod:                 config.prod
+		comptime_backend:     config.comptime_backend
+		has_comptime_backend: config.has_comptime_backend
+		allocator:            config.allocator
+	)
+}
+
+fn run_wasm(input w.Input, arg0 string, args []string, config VMConfig) ! {
+	al := config.allocator
+	path := os.join_path(os.w_tmp_dir(al), 'w_wasm_${os.getpid()}.wasm'@(al), al)
+	os.write_file_array(path, compile_wasm(input, config)!, al)!
+	status := run_wasm_file(path, arg0, args, al) or {
+		os.rm(path, al) or {}
+		return err
+	}
+	os.rm(path, al) or {}
+	exit(status)
+}
+
+fn run_wasm_file(path string, arg0 string, args []string, al mem.Allocator) !int {
+	node := os.find_abs_path_of_executable('node', al) or {
+		return error('running a `wasm` module needs `node` in `PATH`'@error)
+	}
+	script := 'const{WASI}=require("node:wasi");const w=new WASI({version:"preview1",args:process.argv.slice(2),env:process.env,returnOnExit:true});WebAssembly.instantiate(require("fs").readFileSync(process.argv[1]),w.getImportObject()).then(r=>{process.exitCode=w.start(r.instance)}).catch(e=>{console.error(e.message);process.exitCode=1})'
+	cmd := [
+		os.quoted_path(node, al),
+		'--no-warnings',
+		'--stack-size=8192',
+		'-e',
+		os.quoted_path(script, al),
+		os.quoted_path(path, al),
+		os.quoted_path(arg0, al),
+	]
+	for a in args {
+		cmd << os.quoted_path(a, al)
+	}
+	return os.system(cmd.join(' ', al), al)
+}
+
 fn run(input w.Input, config VMConfig) ! {
 	al := config.allocator
 	i := code.interpret(
@@ -746,7 +873,7 @@ fn build_c(input w.Input, config CConfig) !string {
 	al := config.allocator
 	match config.runtime_backend {
 		.c {}
-		.vm {
+		.vm, .jit, .wasm {
 			return error('unsupported target backend "${config.runtime_backend}" (only `.c` is supported here)'@error)
 		}
 	}
@@ -844,6 +971,22 @@ fn build_to_output(input w.Input, config OutputConfig) ! {
 			'w_program'
 		}
 		out = os.join_path(out.trim_string_right(os.c_path_separator, al), base, al)
+	}
+	if out.ends_with('.wasm') {
+		vm_config := VMConfig{
+			no_parallel:          config.no_parallel
+			defines:              config.defines
+			prod:                 config.prod
+			comptime_backend:     config.comptime_backend
+			has_comptime_backend: config.has_comptime_backend
+			allocator:            al
+		}
+		os.write_file_array(out, compile_wasm(input, vm_config)!, al)!
+		if config.is_run {
+			arg0 := if input.type == .file { input.source } else { exe.name(al) }
+			exit(run_wasm_file(out, arg0, config.program_args, al)!)
+		}
+		return
 	}
 	if out.ends_with('.c') {
 		if config.is_run {

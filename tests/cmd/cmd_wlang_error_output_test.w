@@ -56,7 +56,7 @@ fn test_cmd_error_output() {
 			seen_vm_only_files[name] = true
 		}
 		for backend in w.c_supported_backends {
-			if backend == 'c' && name in c_vm_only_files {
+			if backend != 'vm' && name in c_vm_only_files {
 				continue
 			}
 			expected_file := resolve_match_file(w_file, backend, a)

@@ -30,10 +30,12 @@ pub c_os_freebsd :: 'freebsd' // `@os.freebsd`, `-os freebsd`
 pub c_os_openbsd :: 'openbsd' // `@os.openbsd`, `-os openbsd`
 pub c_os_android :: 'android' // `@os.android`, `-os android`
 pub c_os_wasm32_emcc :: 'wasm32_emcc' // `@os.wasm32_emcc`, `-os wasm32_emcc`: Emscripten (`emcc`) builds only, an ILP32 target
+pub c_os_wasi :: 'wasi' // `@os.wasi`, WASI preview1 modules of `wasm` backend, an ILP32 target
 pub c_arch_amd64 :: 'amd64' // `@arch.amd64`, `-arch amd64`
 pub c_arch_arm64 :: 'arm64' // `@arch.arm64`, `-arch arm64`
 pub c_arch_arm32 :: 'arm32' // `@arch.arm32`, `-arch arm32` ILP32 target
 pub c_arch_i386 :: 'i386' // `@arch.i386`, `-arch i386` ILP32 target
+pub c_arch_wasm32 :: 'wasm32' // `@arch.wasm32`, WebAssembly with 32-bit memory addresses
 pub c_ignore_ident :: '_'
 pub c_builtin_ierror_ident :: 'IError' // builtin error struct type for `err` in `or { }` blocks
 pub c_deferred_struct_type_ident :: '<deferred>' // struct init "type" placeholder for named arguments
@@ -309,9 +311,12 @@ pub fn (h Hints) clear(flag Hints) Hints {
 pub enum Backend {
 	vm // software bytecode VM (default)
 	c // C99 transpiler (cgen)
+	jit // amd64 or arm32 machine code that `w.jit` compiles and runs in process
+	wasm // WASI preview1 module that `w.wasm` generates, `-o x.wasm`
 }
 
-pub c_supported_backends :[2]string: ['vm', 'c']
+pub c_supported_backends :[3]string: ['vm', 'c', 'jit'] // the backends of `wtest -backend all`
+pub c_backends :[4]string: ['vm', 'c', 'jit', 'wasm'] // all backend names
 
 pub c_compilation_failed :: 'compilation failed:'
 

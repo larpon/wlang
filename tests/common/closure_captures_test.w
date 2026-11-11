@@ -1,5 +1,5 @@
 $test {
-	backends: vm // the C backend has no capturing closures
+	backends: vm, jit // the C backend has no capturing closures
 }
 
 fn mk1(a int) fn (int) int {

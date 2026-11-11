@@ -31,11 +31,11 @@ fn check_test_block_attribute(key string, value string, al mem.Allocator) ! {
 	if key == 'backends' {
 		names :: value.replace(',', ' ', al).fields(al)
 		if names.len == 0 {
-			return error('`$test {}` key `backends` expects `vm`, `c` or both'@error)
+			return error('`$test {}` key `backends` expects `vm`, `c` and/or `jit`'@error)
 		}
 		for name in names {
-			if name !in w.c_supported_backends {
-				return error('unknown backend `${name}` in `$test {}` key `backends`, use `vm`, `c` or both'@error)
+			if name !in w.c_backends {
+				return error('unknown backend `${name}` in `$test {}` key `backends`, use `vm`, `c` and/or `jit`'@error)
 			}
 		}
 	} else if key == 'retry' {

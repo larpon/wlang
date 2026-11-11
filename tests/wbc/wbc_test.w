@@ -6,7 +6,7 @@
 //
 // To avoid exhausting process memory we use a helper `testdata/wbc_run.w` so we can spawn multiple OS processes.
 $test {
-	backends: c // TODO: too slow for the VM
+	backends: c // TODO: too slow for the VM and for the `jit` backend, which runs the parallel jobs of `spawn` one at a time
 }
 
 $import mem

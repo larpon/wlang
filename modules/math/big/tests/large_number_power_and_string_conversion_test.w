@@ -2,7 +2,8 @@ $import time
 $import math.big
 
 $test {
-	backends: c // TODO: too slow for the VM
+	backends: c, jit // TODO: too slow for the VM
+	compare: false // output has timings
 }
 
 t :: time.new_stopwatch()

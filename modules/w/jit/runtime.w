@@ -1,0 +1,314 @@
+// Copyright(C) 2025-2026 Lars Pontoppidan. All rights reserved.
+// Use of this source code is governed by an MIT license file distributed with this software package
+$import dl
+$import mem
+$import os
+$import strings
+$import w.types
+$import w.vm
+$import w.ir
+
+$c libc {
+	#define w_jit_call0(code) (((void (*)(void))(code))())
+}
+
+$if @backend.c {
+	fn c_jit_call0(code &void) $foreign libc 'w_jit_call0'
+} $else $if !@backend.jit {
+	$import ffi
+}
+
+// JitEntryFn is the entry of a program on a `jit` host. The entry ignores the `context` of a W fn call.
+alias JitEntryFn = fn ()
+
+c_stub_memory_size :: 4194304 // size in bytes of the memory for the code stubs
+
+$if @arch.arm32 {
+	fn syscall(n int, a usize, b usize, flags int) int $foreign libc
+}
+
+$if @os.windows {
+	fn VirtualAlloc(addr &void, size usize, kind u32, protection u32) &void $foreign kernel32
+
+	fn VirtualProtect(addr &void, size usize, protection u32, old &u32) int $foreign kernel32
+}
+
+c_win_mem_commit_reserve :: u32(0x3000) // `MEM_COMMIT | MEM_RESERVE`
+c_win_page_readwrite :: u32(0x04) // `PAGE_READWRITE`
+c_win_page_execute_read :: u32(0x20) // `PAGE_EXECUTE_READ`
+c_win_page_execute_readwrite :: u32(0x40) // `PAGE_EXECUTE_READWRITE`
+
+// alloc_code returns new memory of `size` bytes. The memory is writable, and executable too if `is_exec`.
+fn alloc_code(size usize, is_exec bool) &void {
+	$if @os.windows {
+		return VirtualAlloc(nil, size, c_win_mem_commit_reserve, if is_exec {
+			c_win_page_execute_readwrite
+		} else {
+			c_win_page_readwrite
+		})
+	} $else {
+		protection := if is_exec { mem.c_map_read | mem.c_map_write | mem.c_map_exec } else { mem.c_map_read | mem.c_map_write }
+		return mem.map_pages(size, protection, mem.c_map_private | mem.c_map_anonymous, -1, i64(0))
+	}
+}
+
+// protect_code makes the `size` bytes of memory at `p` executable and read only. It returns `false` on failure.
+fn protect_code(p &void, size usize) bool {
+	$if @os.windows {
+		old := u32(0)
+		return VirtualProtect(p, size, c_win_page_execute_read, &old) != 0
+	} $else {
+		return mem.protect_pages(p, size, mem.c_map_read | mem.c_map_exec)
+	}
+}
+
+// flush_code makes the instruction cache see the `size` bytes of new machine code at `p`.
+fn flush_code(p &void, size usize) {
+	$if @arch.arm32 {
+		syscall(c_arm_cacheflush, usize(p), usize(p) + size, 0)
+	}
+}
+
+// Program is a program compiled to machine code.
+struct Program {
+	code        &u8 = nil
+	code_size   usize
+	entry       &void = nil
+	globals     &u8 = nil
+	data        &u8 = nil
+	result_off  int // offset of the result of a compile time program in the globals
+	result_size int
+}
+
+fn compile(g &ir.IRGen) !Program {
+	entry := g.lower_program()!
+	al := g.al
+	globals := &u8(g.rt_al.alloc(u64(g.globals_size + 16)))
+	mem.memset(globals, 0, isize(g.globals_size + 16))
+	data := &u8(g.rt_al.alloc(u64(g.data.len + 16)))
+	mem.memcpy(data, g.data.data, isize(g.data.len))
+	$if @arch.arm32 {
+		$if @d.jit_dump {
+			for fe in g.fns {
+				if fe.func != nil {
+					eprintln(fe.func.dump())
+				}
+			}
+		}
+		ag := gen_arm32(g, data, globals)!
+		return load_code(g, ag.out.code, ag.fn_offsets, entry, globals, data)
+	}
+	cg := CodeGen{
+		out:          new_asm(al)
+		fn_offsets:   []int{len: g.fns.len, init: -1, @allocator: al}
+		fixups:       []Fixup{@allocator: al}
+		data_base:    u64(data)
+		globals_base: u64(globals)
+		allocator:    al
+	}
+	for i, fe in g.fns {
+		if fe.func != nil {
+			$if @d.jit_dump {
+				eprintln(fe.func.dump())
+			}
+			cg.gen(fe.func, i)
+		}
+	}
+	for fx in cg.fixups {
+		to := cg.fn_offsets[fx.fn_index]
+		if to < 0 {
+			return error('jit: fn `${g.fns[fx.fn_index].key}` was not compiled'@error)
+		}
+		cg.out.patch_rel32(fx.at, to)
+	}
+	return load_code(g, cg.out.code, cg.fn_offsets, entry, globals, data)
+}
+
+fn load_code(g &ir.IRGen, code_bytes []u8, fn_offsets []int, entry int, globals &u8, data &u8) !Program {
+	size := usize((code_bytes.len + 4095) & ~4095)
+	code := alloc_code(size, false)
+	if code == nil {
+		return error('jit: no memory for the machine code'@error)
+	}
+	mem.memcpy(code, code_bytes.data, isize(code_bytes.len))
+	flush_code(code, size)
+	if !protect_code(code, size) {
+		return error('jit: the machine code can not be made executable'@error)
+	}
+	$if @d.jit_perf_map {
+		write_perf_map(g, u64(code), fn_offsets, code_bytes.len)
+	}
+	$if @d.jit_dump {
+		os.write_file('/tmp/w_jit_code.bin', string{
+			str: code_bytes.data
+			len: u32(code_bytes.len)
+		}, g.al) or {}
+		for i, fe in g.fns {
+			if fn_offsets[i] >= 0 {
+				eprintln('jit fn 0x${(u64(code) + u64(fn_offsets[i])).hex()} ${fe.key}')
+			}
+		}
+	}
+	stubs := alloc_code(usize(c_stub_memory_size), true)
+	if stubs == nil {
+		return error('jit: no memory for the code stubs'@error)
+	}
+	*&usize(&void(u64(globals) + u64(stub_next_off(g)))) = usize(stubs)
+	return Program{
+		code:      &u8(code)
+		code_size: size
+		entry:     &void(u64(code) + u64(fn_offsets[entry]))
+		globals:   globals
+		data:      data
+	}
+}
+
+fn (p &Program) call_entry() ! {
+	$if @backend.c {
+		c_jit_call0(p.entry)
+	} $else $if @backend.jit {
+		entry := $to.<JitEntryFn>(&p.entry)
+		entry()
+	} $else {
+		// a VM host calls the machine code through libffi
+		void_t := ffi.type_ref('ffi_type_void')
+		cif := [ffi.c_cif_size]u8{}
+		if void_t == nil || ffi.prep_cif(&cif[0], ffi.c_default_abi, u32(0), void_t, nil) != ffi.c_ok {
+			return error('the `jit` backend can not call machine code via libffi'@error)
+		}
+		ffi.call(&cif[0], p.entry, nil, nil)
+	}
+}
+
+// write_perf_map appends the address, size and name of all fns at `code` to `/tmp/perf-<pid>.map`.
+// `perf` uses the file to name the machine code. It is for `-d jit_perf_map`.
+fn write_perf_map(g &ir.IRGen, code u64, offsets []int, code_len int) {
+	b := strings.new_builder(4096, g.al)
+	for i, fe in g.fns {
+		start := offsets[i]
+		if start < 0 {
+			continue
+		}
+		end := code_len
+		for o in offsets {
+			if o > start && o < end {
+				end = o
+			}
+		}
+		b.writeln('${(code + u64(start)).hex()} ${(end - start).hex()} jit:${fe.key}')
+	}
+	path := '/tmp/perf-${os.getpid()}.map'@(g.al)
+	prev := os.read_file(path, g.al) or { '' }
+	os.write_file(path, '${prev}${b.clone(g.al)}'@(g.al), g.al) or {}
+}
+
+c_stub_size :: 24 // size in bytes of a code stub of a closure or a callback
+
+// rtld_default returns the `dlsym` handle that searches all loaded libraries.
+fn rtld_default() &void {
+	$if @os.macos {
+		return &void(isize(-2))
+	}
+	return nil
+}
+
+// resolve_extern returns the address of the C symbol `sym` in the loaded libraries or the library of `foreign`.
+// See also: `ir.ExternResolver`.
+fn resolve_extern(g &ir.IRGen, sym string, foreign types.Foreign) u64 {
+	// `dlsym` needs a name that ends in `0`, and an AST string can be a view
+	csym := sym.clone(g.al)
+	$if @os.windows {
+		// Windows has no handle of all libraries. Like the VM, the code finds a symbol in its library or in libc,
+		// also with a `_` prefix.
+		libs := [2]types.Foreign{foreign, types.Foreign{lib: 'libc', is_system: true}}
+		for lib in libs {
+			if lib.lib == '' {
+				continue
+			}
+			handle := open_lib(g, lib) or { continue }
+			for name in [2]string{csym, '_${sym}'@(g.al)} {
+				q := dl.sym(handle, name)
+				if q != nil {
+					return u64(q)
+				}
+			}
+		}
+		if foreign.lib != '' && g.lib_handles[foreign.lib] == nil {
+			return g.missing_symbol(sym, lib_not_found(g, sym, foreign))
+		}
+		return g.missing_symbol(sym, 'jit: C symbol `${sym}` not found'@(g.al))
+	}
+	p := dl.sym(rtld_default(), csym)
+	if p == nil && foreign.lib != '' {
+		if handle := open_lib(g, foreign) {
+			p = dl.sym(handle, csym)
+		} else {
+			return g.missing_symbol(sym, lib_not_found(g, sym, foreign))
+		}
+	}
+	if p == nil {
+		return g.missing_symbol(sym, 'jit: C symbol `${sym}` not found'@(g.al))
+	}
+	return u64(p)
+}
+
+fn lib_not_found(g &ir.IRGen, sym string, foreign types.Foreign) string {
+	paths := lib_paths(g, foreign)
+	return 'jit: could not load "${sym}" from ${foreign.lib}: could not open dynamic library.\nUsually this is because the library could not be found. The following list of locations was searched: ${paths}'@(g.al)
+}
+
+// lib_paths returns the paths to search the library of `foreign` at, like the VM does.
+fn lib_paths(g &ir.IRGen, foreign types.Foreign) []string {
+	if foreign.is_system {
+		return vm.system_lib_candidates(foreign.lib, g.al)
+	}
+	return vm.user_lib_paths(foreign.lib, g.al)
+}
+
+fn open_lib(g &ir.IRGen, foreign types.Foreign) ?&void {
+	if h := g.lib_handles[foreign.lib] {
+		return h
+	}
+	for c in lib_paths(g, foreign) {
+		h := dl.open(c.clone(g.al), dl.c_rtld_now | dl.c_rtld_global)
+		if h != nil {
+			g.lib_handles[foreign.lib] = h
+			return h
+		}
+	}
+	return none
+}
+
+// stub_next_off returns the offset of the global with the address of the next free code stub.
+fn stub_next_off(g &ir.IRGen) int {
+	return g.global_offset('__jit_stub_next', g.ts.with_refs(g.ts.tid_void(), 1))
+}
+
+// new_stub returns a new code stub in the stub memory, see `ir.StubMaker`. On amd64 the stub is `mov r11, env`,
+// `mov rax, code`, `jmp rax`. On arm32 it is `ldr ip, env` and `ldr pc, code`.
+fn new_stub(g &ir.IRGen, env int, code int) int {
+	f := g.f
+	next := f.new_reg(.gp)
+	f.emit(ir.Inst{
+		op:  .global_addr
+		dst: next
+		imm: stub_next_off(g)
+	})
+	p := f.load(.gp, next, 0, g.ptr_size(), false)
+	f.store(next, 0, f.binop(.add, p, f.iconst(c_stub_size)), g.ptr_size())
+	$if @arch.arm32 {
+		f.store(p, 0, f.iconst(0xe59fc000), 4) // ldr ip, [pc]
+		f.store(p, 4, f.iconst(0xe59ff000), 4) // ldr pc, [pc]
+		f.store(p, 8, env, 4)
+		f.store(p, 12, code, 4)
+		// the instruction cache does not see the new stub before the flush
+		g.extern_call('syscall', [f.iconst(c_arm_cacheflush), p, f.binop(.add, p, f.iconst(16)), f.iconst(0)], .gp)
+		return p
+	}
+	f.store(p, 0, f.iconst(0xbb49), 2) // mov r11, imm64
+	f.store(p, 2, env, 8)
+	f.store(p, 10, f.iconst(0xb848), 2) // mov rax, imm64
+	f.store(p, 12, code, 8)
+	f.store(p, 20, f.iconst(0xe0ff), 2) // jmp rax
+	return p
+}

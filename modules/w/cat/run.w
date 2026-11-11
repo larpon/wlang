@@ -8,6 +8,7 @@ $import w.ast
 $import w.bytecode
 $import w.cgen
 $import w.facts
+$import w.jit
 $import w.target
 $import w.types
 $import w.vm
@@ -130,7 +131,7 @@ fn (c &Cat) make_comptime_value_run_call(unit &Unit, id ast.ExprId) !ComptimeVal
 	c.fn_ctx = saved
 	// only `$run`s of this call (others might still be checked). Currently the VM run them without building and starting a program
 	saved_backend :: c.comptime_backend
-	c.comptime_backend = .vm
+	c.comptime_backend = if saved_backend == .jit { .jit } else { .vm }
 	for run_index := first_run; run_index < int(c.comptime_runs.len) && !c.has_errors; run_index++ {
 		c.run_in_order(run_index)
 	}
@@ -614,6 +615,9 @@ fn (c &Cat) add_live_decls(unit &Unit, live #[string]bool, sid ast.StmtId, out [
 // run_program runs program with `$run` bodies on comptime backend and return result of type `tid` in native layout.
 // NOTE: failed C runs fall back to the VM!
 fn (c &Cat) run_program(tid types.TypeId, fn_name string, pos w.Pos) !&u8 {
+	if c.comptime_backend == .jit {
+		return c.run_jit_result(tid)
+	}
 	if c.comptime_backend == .c {
 		bin := c.build_run_c(tid) or {
 			eprintln('note: compile time `\$run` of "${fn_name}" is not built with C, falling back to VM comptime backend: ${err.msg()}')
@@ -738,7 +742,20 @@ fn (c &Cat) read_run_result(reader &RunResultReader, ptr &u8, tid types.TypeId) 
 	return error('compile time program result of "${c.type_source_name(tid)}" has ${count} items'@error)
 }
 
-// run_vm_result runs program with `$run` bodies on the VM and returns its result of type `tid` in native layout.
+// run_jit_result runs the program with `$run` bodies via `jit` backend. It returns the result of type `tid` in *native* layout.
+fn (c &Cat) run_jit_result(tid types.TypeId) !&u8 {
+	for unit in c.units {
+		unit.code_ast.expr_types = unit.types.tids
+	}
+	saved_backend :: c.build_env.backend
+	c.build_env.backend = .jit
+	defer {
+		c.build_env.backend = saved_backend
+	}
+	return jit.run_comptime(c.program.code_ast, c.facts, tid, allocator: c.allocator)
+}
+
+// run_vm_result runs program with `$run` bodies on the VM and returns its result of type `tid` in *native* layout.
 fn (c &Cat) run_vm_result(tid types.TypeId, pos w.Pos) !&u8 {
 	value := c.run_vm(pos)!
 	prim := c.type_prim(tid)

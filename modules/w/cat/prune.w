@@ -190,11 +190,12 @@ fn (c &Cat) prepare_entry() {
 	}
 }
 
-// use_exported_fns queues all `@[export]` functions and methods of *all* units for checking.
+// use_exported_fns queues all `@[export]` functions and methods of *all* units and the builtin prelude for checking.
 // use_exported_fns returns `true` if more than zero exported functions was checked.
 fn (c &Cat) use_exported_fns() bool {
 	has_exports := false
-	for unit in c.units {
+	for k in 0..c.units.len + 1 {
+		unit := if k < c.units.len { c.units[k] } else { c.builtin }
 		for _, sym in unit.syms {
 			if sym.kind == .function && c.is_exported(sym) {
 				c.use_decl(sym)

@@ -2,7 +2,7 @@ $import math
 $import rand
 
 $test {
-	backends: c // TODO: too slow for the VM
+	backends: c, jit // TODO: too slow for the VM
 }
 
 // The sample size to be used
