@@ -26,7 +26,8 @@ c_min_cap :: u64(1024)
 
 // Ring represents a fixed size "ring" allocator (allocator that recycles it's own addresses).
 pub struct Ring {
-	base     &u8
+	base     &u8 // `c_ring_alignment` aligned start of `raw`
+	raw      &u8 // memory of `owner`
 	cap      u64
 	offset   u64
 	last_off u64
@@ -48,8 +49,11 @@ pub fn make_ring(cap u64, a mem.Allocator) Ring {
 	if c < c_min_cap {
 		c = c_min_cap
 	}
+	// `malloc` of 32-bit target 8 byte aligned
+	raw := &u8(alloc.alloc(c + c_ring_alignment - 1))
 	return Ring{
-		base:     &u8(alloc.alloc(c))
+		base:     if raw == nil { raw } else { &u8(usize(align_up(u64(usize(raw)), c_ring_alignment))) }
+		raw:      raw
 		cap:      c
 		offset:   u64(0)
 		last_off: u64(0)
@@ -76,8 +80,9 @@ pub fn free_ring(r &Ring, a mem.Allocator) {
 
 // free releases `r`'s *internals*.
 pub fn (r &Ring) free() {
-	if r.base != nil {
-		r.owner.free(&void(r.base))
+	if r.raw != nil {
+		r.owner.free(&void(r.raw))
+		r.raw = nil
 		r.base = nil
 	}
 	r.cap = u64(0)
