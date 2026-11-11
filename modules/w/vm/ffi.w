@@ -160,6 +160,17 @@ fn (f &FFI) resolve_sym(ffi_sym &bytecode.FFISymbol) !&void {
 			// the Windows C runtime exports the POSIX names with a leading `_` (`_write`)
 			ff_sym = dl.sym(&void(usize(handle)), '_${ffi_sym.foreign.symbol}'@temp)
 		}
+		if ff_sym == nil && lib != 'libc' {
+			for path in system_lib_candidates('libc', f.allocator) {
+				libc_handle := dl.open(path, dl.c_rtld_now)
+				if libc_handle != nil {
+					ff_sym = dl.sym(libc_handle, ffi_sym.foreign.symbol)
+					if ff_sym != nil {
+						break
+					}
+				}
+			}
+		}
 	}
 	if ff_sym == nil {
 		return error('(${@code.file}:${@code.line}) FFI loader could not resolve symbol "${ffi_sym.foreign.symbol}" from ${lib}: ${dl.dlerror(f.allocator)}'@error)
