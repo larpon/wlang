@@ -86,6 +86,7 @@ c_etimedout :: $if @os.macos || @os.freebsd || @os.openbsd {
 
 // c_pthread_process_private is the macOS `PTHREAD_PROCESS_PRIVATE`.
 c_pthread_process_private :: 2
+c_wait_infinite :: u32(0xFFFFFFFF) // Win32 `INFINITE` timeout
 
 fn c_sem_init(sem &void, pshared int, value u32) int $foreign libpthread 'sem_init'
 
