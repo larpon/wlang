@@ -9,7 +9,7 @@ c_scope_search_woo :: '${w.c_main_fn_scope}.woo'
 c_loaded_code_path :: '${@code.dir}/../parser/loaded.w'
 
 c_test_code_1 :: '
-\$load \'${c_loaded_code_path}\'
+\$load r\'${c_loaded_code_path}\'
 
 fn main() {
   msg :: loaded()
@@ -18,17 +18,17 @@ fn main() {
 
 c_test_code_2 :: '
 fn main() {
-  \$load \'${c_loaded_code_path}\'
+  \$load r\'${c_loaded_code_path}\'
   msg :: loaded()
 }'
 
 c_test_code_3 :: '
-\$load \'${c_loaded_code_path}\'
+\$load r\'${c_loaded_code_path}\'
 msg :: loaded()'
 
 c_test_code_4 :: '
 fn woo() string {
-  \$load \'${c_loaded_code_path}\'
+  \$load r\'${c_loaded_code_path}\'
   return loaded()
 }
 

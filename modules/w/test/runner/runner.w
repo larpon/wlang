@@ -135,6 +135,9 @@ pub fn collect_files(paths []string, a mem.Allocator) []string {
 }
 
 pub fn quote(s string, a mem.Allocator) string {
+	$if @os.windows {
+		return os.quoted_path(s, a)
+	}
 	escaped :: s.replace("'", "'\\''", a)
 	return "'${escaped}'"@(a)
 }
