@@ -16,7 +16,7 @@ pub c_map_private :: 0x2 // `MAP_PRIVATE`
 pub c_map_anonymous :: $if @os.linux { 0x20 } $else { 0x1000 } // `MAP_ANONYMOUS`
 
 $if !@os.windows {
-	fn c_mmap(addr &void, size usize, protection int, flags int, fd int, offset i64) &void $foreign libc_map 'mmap'
+	fn c_mmap(addr &void, size usize, protection int, flags int, fd int, offset isize) &void $foreign libc_map 'mmap' // `off_t` is a C `long`
 
 	fn c_mprotect(addr &void, size usize, protection int) int $foreign libc_map 'mprotect'
 
@@ -29,8 +29,8 @@ pub fn map_pages(size usize, protection int, flags int, fd int, offset i64) &voi
 	$if @os.windows {
 		$error('`mem.map_pages`, `mem.protect_pages` and `mem.unmap_pages` are not supported on Windows')
 	} $else {
-		pages := c_mmap(nil, size, protection, flags, fd, offset)
-		if u64(pages) == ~u64(0) {
+		pages := c_mmap(nil, size, protection, flags, fd, isize(offset))
+		if usize(pages) == ~usize(0) {
 			return nil
 		}
 		return pages
