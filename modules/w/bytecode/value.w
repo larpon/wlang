@@ -1,5 +1,6 @@
 // Copyright(C) 2025-2026 Lars Pontoppidan. All rights reserved.
 // Use of this source code is governed by an MIT license file distributed with this software package
+$import mem
 $import w
 $import w.types
 
@@ -513,12 +514,28 @@ pub fn read_native_primitive(ptr &void, t types.Prim) Value {
 		.u8, .char { return value_of($to.<u8>(ptr)) }
 		.u16 { return value_of($to.<u16>(ptr)) }
 		.u32 { return value_of($to.<u32>(ptr)) }
-		.i64 { return value_of($to.<i64>(ptr)) }
+		.i64 {
+			x := i64(0)
+			mem.memcpy(&x, ptr, 8) // ARMv7 `ldrd` or VFP load ???
+			return value_of(x)
+		}
 		.isize { return value_of($to.<isize>(ptr)) }
-		.u64 { return value_of($to.<u64>(ptr)) }
+		.u64 {
+			x := u64(0)
+			mem.memcpy(&x, ptr, 8) // ARMv7 `ldrd` or VFP load ???
+			return value_of(x)
+		}
 		.usize { return value_of($to.<usize>(ptr)) }
-		.f32 { return value_of($to.<f32>(ptr)) }
-		.f64 { return value_of($to.<f64>(ptr)) }
+		.f32 {
+			x := f32(0)
+			mem.memcpy(&x, ptr, 4) // ARMv7 `ldrd` or VFP load ???
+			return value_of(x)
+		}
+		.f64 {
+			x := f64(0)
+			mem.memcpy(&x, ptr, 8) // ARMv7 `ldrd` or VFP load ???
+			return value_of(x)
+		}
 		.bool { return value_of($to.<u8>(ptr) != 0) }
 		else { panic('(${@code.file}:${@code.line}) unexpected "${t}" type in read_native_primitive') }
 	}
@@ -553,28 +570,28 @@ pub fn write_native_primitive(ptr &void, t types.Prim, v Value) {
 			*p = u32(v.numeric_to_u64())
 		}
 		.i64 {
-			p := &i64(ptr)
-			*p = v.numeric_to_i64()
+			x := v.numeric_to_i64()
+			mem.memcpy(ptr, &x, 8)
 		}
 		.isize {
 			p := &isize(ptr)
 			*p = isize(v.numeric_to_i64())
 		}
 		.u64 {
-			p := &u64(ptr)
-			*p = v.numeric_to_u64()
+			x := v.numeric_to_u64()
+			mem.memcpy(ptr, &x, 8)
 		}
 		.usize {
 			p := &usize(ptr)
 			*p = usize(v.numeric_to_u64())
 		}
 		.f32 {
-			p := &f32(ptr)
-			*p = f32(v.numeric_to_f64())
+			x := f32(v.numeric_to_f64())
+			mem.memcpy(ptr, &x, 4)
 		}
 		.f64 {
-			p := &f64(ptr)
-			*p = v.numeric_to_f64()
+			x := v.numeric_to_f64()
+			mem.memcpy(ptr, &x, 8)
 		}
 		.bool {
 			p := &u8(ptr)
