@@ -1601,9 +1601,10 @@ fn (c &Cat) resolve_comptime_expr(id ast.ExprId, e ast.Expr, expected_type types
 			c.fn_ctx.key = saved_key
 			c.add_use_edge(run_key)
 			c.comptime_runs << Run{
-				unit: unit
-				expr: id
-				key:  run_key
+				unit:     unit
+				expr:     id
+				key:      run_key
+				decl_key: saved_key
 			}
 			return c.to_concrete_type(comptime.left, expr_type)
 		}

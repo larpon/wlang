@@ -18,9 +18,10 @@ $if @d.time_cat || @d.time_all {
 
 // Run is a `$run` expression waiting to be executed.
 pub struct Run {
-	unit &Unit = nil
-	expr ast.ExprId
-	key  string // declaration key of `$run` call in reachability graph
+	unit     &Unit = nil
+	expr     ast.ExprId
+	key      string // declaration key of `$run` call
+	decl_key string // key of declaration containing `$run` poly fn instance has own
 }
 
 // has_run_const returns `true` if `id` uses a `::` constant set by `$run`.
@@ -236,7 +237,7 @@ fn (c &Cat) run_exec(run Run) {
 		return
 	}
 	results := c.comptime_exec_results
-	result_key :: if results != nil { c.run_result_key(e.pos) } else { '' }
+	result_key :: if results != nil { c.run_result_key(e.pos, run.decl_key) } else { '' }
 	if results != nil && results.is_reuse {
 		for result in results.values {
 			if result.key == result_key {
@@ -394,10 +395,10 @@ fn (c &Cat) run_exec(run Run) {
 	c.fn_ctx = saved_ctx
 }
 
-// run_result_key returns the `ComptimeExecResults` key of the `$run` at `pos`: its file and position.
-fn (c &Cat) run_result_key(pos w.Pos) string {
+// run_result_key returns the `ComptimeExecResults` key of the `$run` at `pos` in the declaration `decl_key`.
+fn (c &Cat) run_result_key(pos w.Pos, decl_key string) string {
 	path :: if input := c.facts.get_input(pos.input_id) { input.source } else { '' }
-	return '${path}:${pos.line}:${pos.col}'@(c.comptime_exec_results.allocator)
+	return '${path}:${pos.line}:${pos.col}:${decl_key}'@(c.comptime_exec_results.allocator)
 }
 
 // run_literal_source returns the source of the `$run` result literal `lit`. Structs declared in `unit_scope_id`
