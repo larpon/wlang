@@ -8,8 +8,6 @@ W is a fairly small programming language inspired by Monkey, Go, V and Jai. W pr
 via a bytecode virtual machine or a C (C99) backend (transpiles W to C, then that C is compiled by
 a C compiler).
 
-Currently the VM is a bit more mature than the C transpiler approach.
-
 W is manually memory managed. There is no garbage collector, which means *you* decide when memory
 is freed. To make this easy, every function has access to an implicit `context` that carries a
 default allocator (see [Memory management](#memory-management)).
