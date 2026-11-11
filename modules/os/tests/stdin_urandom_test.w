@@ -17,8 +17,8 @@ fn test_read_stdin() {
 	a :: context.@allocator
 	tmp :: os.w_tmp_dir(a)
 	backend :: $if @backend.c { 'c' } $else { 'vm' }
-	in_path :: os.join_path(tmp, 'w_os_stdin_urandom_test_${backend}_in.bin', a)
-	out_path :: os.join_path(tmp, 'w_os_stdin_urandom_test_${backend}_out.bin', a)
+	in_path :: os.join_path(tmp, 'w_os_stdin_urandom_test_${backend}_${os.getpid()}_in.bin', a)
+	out_path :: os.join_path(tmp, 'w_os_stdin_urandom_test_${backend}_${os.getpid()}_out.bin', a)
 
 	gen :: os.execute("{ head -c 3145728 /dev/urandom; printf '\\000\\032\\r\\n'; } > ${in_path}", a)
 	assert gen.exit_code == 0
