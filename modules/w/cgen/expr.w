@@ -395,12 +395,12 @@ fn (g &Gen) stringify(id ast.ExprId) string {
 	return g.gen_expr(id)
 }
 
-struct AmpDepthRetRes {
+pub struct AmpDepthRetRes {
 	depth int
 	inner ast.ExprId
 }
 
-fn (g &Gen) amp_depth(e &ast.Expr) AmpDepthRetRes {
+pub fn (g &Gen) amp_depth(e &ast.Expr) AmpDepthRetRes {
 	depth := 1
 	cur_id := e.data.prefix.right
 	for {
@@ -418,7 +418,7 @@ fn (g &Gen) amp_depth(e &ast.Expr) AmpDepthRetRes {
 	}
 }
 
-fn (g &Gen) is_from_context(id ast.ExprId) bool {
+pub fn (g &Gen) is_from_context(id ast.ExprId) bool {
 	e :: g.a.expr(id)
 	match e.kind {
 		.context_expr {
@@ -538,7 +538,7 @@ fn (g &Gen) gen_member(e &ast.Expr) string {
 	return '${g.member_prefix(g.gen_expr(e.data.ident.left), left_t)}${c_field(ident, al)}'@(al)
 }
 
-fn (g &Gen) module_member(mod_ident ast.Expr, ident string) ?string {
+pub fn (g &Gen) module_member(mod_ident ast.Expr, ident string) ?string {
 	mod_key :: g.facts.module_key_of(mod_ident.data.ident.value, mod_ident.data.ident.scope_id) or { return none }
 	module_scope := g.facts.modules[mod_key].code_ast.scope_id
 	obj := g.facts.find_object(ident, module_scope)
@@ -670,7 +670,7 @@ fn (g &Gen) gen_index(e &ast.Expr) string {
 	return '(${left})[${idx}]'@(al)
 }
 
-fn (g &Gen) fixed_array_type(e &ast.Expr) types.TypeId {
+pub fn (g &Gen) fixed_array_type(e &ast.Expr) types.TypeId {
 	ts := g.types_reg
 	ai :: e.data.array_ini
 	if ts.kind_of(ai.tid) == .fixed_array {
@@ -896,7 +896,7 @@ fn (g &Gen) last_block_expr(body_id ast.StmtId) ?ast.ExprId {
 	return none
 }
 
-fn (g &Gen) infer_if_result(e &ast.Expr) types.TypeId {
+pub fn (g &Gen) infer_if_result(e &ast.Expr) types.TypeId {
 	if t := g.branch_result_type(e.data.if.body) {
 		return t
 	}
@@ -1098,7 +1098,7 @@ fn (g &Gen) gen_expr_as(value ast.ExprId, target types.TypeId) string {
 	return g.gen_expr(value)
 }
 
-fn (g &Gen) is_addressable_arg(arg ast.ExprId) bool {
+pub fn (g &Gen) is_addressable_arg(arg ast.ExprId) bool {
 	ts := g.types_reg
 	e :: g.a.expr(arg)
 	match e.kind {
@@ -1133,7 +1133,7 @@ fn (g &Gen) foreign_symbol(ident string, scope_id string) ?string {
 	return if fe.foreign_symbol != '' { fe.foreign_symbol } else { fe.value }
 }
 
-fn (g &Gen) member_call_key(id ast.ExprId, e &ast.Expr) ?string {
+pub fn (g &Gen) member_call_key(id ast.ExprId, e &ast.Expr) ?string {
 	if access := g.facts.access_table.access_of(g.a.scope_id, id) {
 		if access.method_scope_id != '' && g.fn_keys[access.method_scope_id] {
 			return access.method_scope_id
@@ -1160,7 +1160,7 @@ fn (g &Gen) member_call_key(id ast.ExprId, e &ast.Expr) ?string {
 	return none
 }
 
-fn (g &Gen) method_key_for(t types.TypeId, method string) ?string {
+pub fn (g &Gen) method_key_for(t types.TypeId, method string) ?string {
 	ts := g.types_reg
 	tsi :: g.type_scope_ident(t) or { return none }
 	type_scope :: tsi.scope
@@ -1307,7 +1307,7 @@ fn (g &Gen) find_type_scope(ident string) string {
 }
 
 // find_fn_data returns the data of fn `key`, from the AST that declared it.
-fn (g &Gen) find_fn_data(key string) ?&ast.FnExprData {
+pub fn (g &Gen) find_fn_data(key string) ?&ast.FnExprData {
 	if fd := g.fn_defs[key] {
 		a := g.all_asts[fd.ai]
 		return a.fn_data(a.expr(fd.fe))

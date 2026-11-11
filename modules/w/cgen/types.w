@@ -6,7 +6,7 @@ $import w
 $import w.ast
 $import w.types
 
-fn (g &Gen) resolve_type(t types.TypeId) types.TypeId {
+pub fn (g &Gen) resolve_type(t types.TypeId) types.TypeId {
 	rec :: g.types_reg.rec_ref(t)
 	match rec.kind {
 		.deferred, .tref {
@@ -24,7 +24,7 @@ fn (g &Gen) resolve_type(t types.TypeId) types.TypeId {
 	}
 }
 
-fn (g &Gen) unalias_type(t types.TypeId) types.TypeId {
+pub fn (g &Gen) unalias_type(t types.TypeId) types.TypeId {
 	resolved := g.resolve_type(t)
 	rec :: g.types_reg.get(resolved)
 	if rec.kind == .alias_type {

@@ -50,7 +50,7 @@ fn (g &Gen) cur_result_name() ?string {
 }
 
 // is_ierror returns `true` if `t` is builtin `IError`.
-fn (g &Gen) is_ierror(t types.TypeId) bool {
+pub fn (g &Gen) is_ierror(t types.TypeId) bool {
 	return g.unalias_type(t) == g.unalias_type(g.facts.find_type(w.c_builtin_ierror_ident, w.c_global_ident))
 }
 

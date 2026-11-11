@@ -89,7 +89,7 @@ pub struct TranspileConfig {
 }
 
 @[inline]
-fn (g &Gen) set_ai(i int) {
+pub fn (g &Gen) set_ai(i int) {
 	g.ai = i
 	g.a = g.all_asts[i]
 }
@@ -215,7 +215,7 @@ struct ForeignVar {
 }
 
 // FnDef records where a function is defined.
-struct FnDef {
+pub struct FnDef {
 	ai int // index into `all_asts`
 	fe ast.ExprId
 }
@@ -242,10 +242,16 @@ pub fn transpile(code_ast &ast.Ast, code_facts &facts.Facts, config TranspileCon
 }
 
 fn transpile_with(code_ast &ast.Ast, code_facts &facts.Facts, config TranspileConfig, al mem.Allocator) CResult {
+	g := new_gen(code_ast, code_facts, al)
+	g.comptime_result = config.comptime_result
+	g.is_split_build = config.is_split_build
+	return g.run()
+}
+
+// new_gen returns a new heapo allocated generator for the program `code_ast`, allocated via `al`.
+pub fn new_gen(code_ast &ast.Ast, code_facts &facts.Facts, al mem.Allocator) &Gen {
 	g := &Gen{
 		a:                   code_ast
-		comptime_result:     config.comptime_result
-		is_split_build:      config.is_split_build
 		facts:               code_facts
 		types_reg:           code_facts.types_reg
 		inferrer:            infer.make_infer(code_facts, code_facts.types_reg)
@@ -296,7 +302,7 @@ fn transpile_with(code_ast &ast.Ast, code_facts &facts.Facts, config TranspileCo
 		@allocator:          al
 	}
 	g.layout = code_facts.data_layout()
-	return g.run()
+	return g
 }
 
 fn (g &Gen) run() CResult {
@@ -313,132 +319,8 @@ fn (g &Gen) run() CResult {
 	if g.facts.env.has_define(w.c_backtrace_define) {
 		g.prologue.writeln(c_print_backtrace_c)
 	}
-	for _, mod in g.facts.modules {
-		if mod.code_ast.body.len > 0 {
-			g.all_asts << mod.code_ast
-		}
-	}
-	g.all_asts << g.a
-	main_ai := g.all_asts.len - 1
-	g.main_ai = main_ai
-
-	saved_ai_1 := g.ai
-	for idx, ai in g.all_asts {
-		g.set_ai(idx)
-		for sid in ai.body {
-			stmt := g.a.stmt(sid)
-			if stmt.kind == .decl {
-				val := g.a.expr(stmt.data.decl.value)
-				if val.kind != .fn_expr && stmt.data.decl.foreign_lib == '' {
-					g.add_global_c_name('${stmt.data.decl.scope_id}.${stmt.data.decl.ident}'@(al))
-				}
-				if val.kind == .fn_expr {
-					key := ast.fn_scope_id(g.types_reg, g.a.fn_data(val))
-					g.fn_keys[key] = true
-					g.fn_names[facts.last_scope_segment(key)] = true
-					g.fn_defs[key] = FnDef{
-						ai: idx
-						fe: stmt.data.decl.value
-					}
-				}
-			} else if stmt.kind == .alias_decl {
-				if stmt.data.alias_decl.ident !in g.alias_decls {
-					g.alias_decls[stmt.data.alias_decl.ident] = TypeDeclAt{
-						ai:  idx
-						sid: sid
-					}
-				}
-			} else if stmt.kind == .enum_decl {
-				ed := g.a.enum_decl_data(stmt)
-				g.add_type_decl(g.enum_decls, ed.ident, ed.scope_id, TypeDeclAt{ai: idx, sid: sid})
-				if ed.ident !in g.type_scopes {
-					g.type_scopes[ed.ident] = ed.scope_id
-				}
-				if ed.attributes.has(w.c_attr_foreign) {
-					g.foreign_types[ed.ident] = true
-					for attribute in ed.attributes {
-						if attribute.ident == w.c_attr_foreign && attribute.value != ast.c_nothing {
-							av := g.a.expr(attribute.value)
-							if av.kind == .ident {
-								g.foreign_type_libs[ed.ident] = av.data.ident.value
-							} else {
-								if lib := ast.expr_literal_string(av) {
-									g.foreign_type_libs[ed.ident] = lib
-								}
-							}
-							break
-						}
-					}
-				}
-			} else if stmt.kind == .struct_decl {
-				sd := g.a.struct_decl_data(stmt)
-				g.add_type_decl(g.struct_decls, sd.ident, sd.scope_id, TypeDeclAt{ai: idx, sid: sid})
-				if sd.ident !in g.type_scopes {
-					g.type_scopes[sd.ident] = sd.scope_id
-				}
-				if sd.attributes.has('foreign') {
-					g.foreign_types[sd.ident] = true
-					g.foreign_c_names[sd.ident] = if sd.attributes.has(w.c_attr_typedef) {
-						sd.ident
-					} else {
-						keyword := if sd.is_union { c_kw_union } else { c_kw_struct }
-						'${keyword} ${sd.ident}'@(al)
-					}
-					for attribute in sd.attributes {
-						if attribute.ident == w.c_attr_foreign && attribute.value != ast.c_nothing {
-							av := g.a.expr(attribute.value)
-							if av.kind == .ident {
-								g.foreign_type_libs[sd.ident] = av.data.ident.value
-							} else {
-								if lib := ast.expr_literal_string(av) {
-									g.foreign_type_libs[sd.ident] = lib
-								}
-							}
-							break
-						}
-					}
-				} else if sd.attributes.has('typedef') {
-					g.typedef_types[sd.ident] = true
-				}
-			}
-		}
-	}
-	g.set_ai(saved_ai_1)
-
-	saved_ai_2 := g.ai
-	for idx, ai in g.all_asts {
-		g.set_ai(idx)
-		for eid := ast.ExprId(1); eid < ai.exprs.len; eid++ {
-			if ai.expr_kind(eid) != .fn_expr {
-				continue
-			}
-			fd := ai.fn_data(ai.expr(eid))
-			if fd.is_method {
-				continue
-			}
-			if fd.is_anonymous && fd.value == '' {
-				fd.value = '_anon_${eid}'@(ai.allocator)
-			}
-			key := ast.fn_scope_id(g.types_reg, fd)
-			if key in g.fn_keys {
-				continue
-			}
-			g.fn_keys[key] = true
-			g.fn_names[facts.last_scope_segment(key)] = true
-			g.fn_defs[key] = FnDef{
-				ai: idx
-				fe: eid
-			}
-			g.nested_fns << FnDef{
-				ai: idx
-				fe: eid
-			}
-		}
-	}
-	g.set_ai(saved_ai_2)
-	g.index_suffix_keys()
-
-	g.collect_clashing_type_names()
+	g.prepare()
+	main_ai := g.main_ai
 
 	fwd := #[string]bool{@allocator: al}
 	saved_ai_3 := g.ai
@@ -915,4 +797,134 @@ fn is_declaration_or_mark(kind ast.StmtKind) bool {
 		.decl, .struct_decl, .enum_decl, .alias_decl, .mark { true }
 		else { false }
 	}
+}
+
+// prepare prepares the program and its modules before generation.
+pub fn (g &Gen) prepare() {
+	al := g.allocator
+	for _, mod in g.facts.modules {
+		if mod.code_ast.body.len > 0 {
+			g.all_asts << mod.code_ast
+		}
+	}
+	g.all_asts << g.a
+	g.main_ai = g.all_asts.len - 1
+
+	saved_ai_1 := g.ai
+	for idx, ai in g.all_asts {
+		g.set_ai(idx)
+		for sid in ai.body {
+			stmt := g.a.stmt(sid)
+			if stmt.kind == .decl {
+				val := g.a.expr(stmt.data.decl.value)
+				if val.kind != .fn_expr && stmt.data.decl.foreign_lib == '' {
+					g.add_global_c_name('${stmt.data.decl.scope_id}.${stmt.data.decl.ident}'@(al))
+				}
+				if val.kind == .fn_expr {
+					key := ast.fn_scope_id(g.types_reg, g.a.fn_data(val))
+					g.fn_keys[key] = true
+					g.fn_names[facts.last_scope_segment(key)] = true
+					g.fn_defs[key] = FnDef{
+						ai: idx
+						fe: stmt.data.decl.value
+					}
+				}
+			} else if stmt.kind == .alias_decl {
+				if stmt.data.alias_decl.ident !in g.alias_decls {
+					g.alias_decls[stmt.data.alias_decl.ident] = TypeDeclAt{
+						ai:  idx
+						sid: sid
+					}
+				}
+			} else if stmt.kind == .enum_decl {
+				ed := g.a.enum_decl_data(stmt)
+				g.add_type_decl(g.enum_decls, ed.ident, ed.scope_id, TypeDeclAt{ai: idx, sid: sid})
+				if ed.ident !in g.type_scopes {
+					g.type_scopes[ed.ident] = ed.scope_id
+				}
+				if ed.attributes.has(w.c_attr_foreign) {
+					g.foreign_types[ed.ident] = true
+					for attribute in ed.attributes {
+						if attribute.ident == w.c_attr_foreign && attribute.value != ast.c_nothing {
+							av := g.a.expr(attribute.value)
+							if av.kind == .ident {
+								g.foreign_type_libs[ed.ident] = av.data.ident.value
+							} else {
+								if lib := ast.expr_literal_string(av) {
+									g.foreign_type_libs[ed.ident] = lib
+								}
+							}
+							break
+						}
+					}
+				}
+			} else if stmt.kind == .struct_decl {
+				sd := g.a.struct_decl_data(stmt)
+				g.add_type_decl(g.struct_decls, sd.ident, sd.scope_id, TypeDeclAt{ai: idx, sid: sid})
+				if sd.ident !in g.type_scopes {
+					g.type_scopes[sd.ident] = sd.scope_id
+				}
+				if sd.attributes.has('foreign') {
+					g.foreign_types[sd.ident] = true
+					g.foreign_c_names[sd.ident] = if sd.attributes.has(w.c_attr_typedef) {
+						sd.ident
+					} else {
+						keyword := if sd.is_union { c_kw_union } else { c_kw_struct }
+						'${keyword} ${sd.ident}'@(al)
+					}
+					for attribute in sd.attributes {
+						if attribute.ident == w.c_attr_foreign && attribute.value != ast.c_nothing {
+							av := g.a.expr(attribute.value)
+							if av.kind == .ident {
+								g.foreign_type_libs[sd.ident] = av.data.ident.value
+							} else {
+								if lib := ast.expr_literal_string(av) {
+									g.foreign_type_libs[sd.ident] = lib
+								}
+							}
+							break
+						}
+					}
+				} else if sd.attributes.has('typedef') {
+					g.typedef_types[sd.ident] = true
+				}
+			}
+		}
+	}
+	g.set_ai(saved_ai_1)
+
+	saved_ai_2 := g.ai
+	for idx, ai in g.all_asts {
+		g.set_ai(idx)
+		for eid := ast.ExprId(1); eid < ai.exprs.len; eid++ {
+			if ai.expr_kind(eid) != .fn_expr {
+				continue
+			}
+			fd := ai.fn_data(ai.expr(eid))
+			if fd.is_method {
+				continue
+			}
+			if fd.is_anonymous && fd.value == '' {
+				fd.value = '_anon_${eid}'@(ai.allocator)
+			}
+			key := ast.fn_scope_id(g.types_reg, fd)
+			if key in g.fn_keys {
+				continue
+			}
+			g.fn_keys[key] = true
+			g.fn_names[facts.last_scope_segment(key)] = true
+			g.fn_defs[key] = FnDef{
+				ai: idx
+				fe: eid
+			}
+			g.nested_fns << FnDef{
+				ai: idx
+				fe: eid
+			}
+		}
+	}
+	g.set_ai(saved_ai_2)
+	g.index_suffix_keys()
+
+	g.collect_clashing_type_names()
 }

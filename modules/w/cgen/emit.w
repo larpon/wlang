@@ -18,7 +18,7 @@ fn (g &Gen) new_tmp() string {
 	return '__t${g.tmp}'@(g.allocator)
 }
 
-fn (g &Gen) infer(id ast.ExprId) types.TypeId {
+pub fn (g &Gen) infer(id ast.ExprId) types.TypeId {
 	ts := g.types_reg
 	ct := g.a.expr_type(id)
 	if ct > 0 && !ts.is_untyped(ct) && !ts.is_unresolved(ct) && ts.kind_of(ct) != .poly_param {
@@ -190,12 +190,12 @@ fn (g &Gen) infer(id ast.ExprId) types.TypeId {
 }
 
 // module_scope_id returns the scope id of the module the identifier `ident` refers to, or `none`.
-fn (g &Gen) module_scope_id(ident ast.Expr) ?string {
+pub fn (g &Gen) module_scope_id(ident ast.Expr) ?string {
 	module_ast :: g.facts.module_ast_of(ident.data.ident.value, ident.data.ident.scope_id) or { return none }
 	return module_ast.scope_id
 }
 
-fn (g &Gen) call_return_type(e &ast.Expr) ?types.TypeId {
+pub fn (g &Gen) call_return_type(e &ast.Expr) ?types.TypeId {
 	ts := g.types_reg
 	if e.data.call.is_spawn {
 		// `spawn f()` is a `thread` and not what `f` returns
@@ -250,7 +250,7 @@ fn (g &Gen) call_return_type(e &ast.Expr) ?types.TypeId {
 	return fe.return_tid
 }
 
-fn (g &Gen) effective_param_type(fd &ast.FnExprData, i int) types.TypeId {
+pub fn (g &Gen) effective_param_type(fd &ast.FnExprData, i int) types.TypeId {
 	p :: fd.params[i]
 	if fd.foreign_lib != '' || p.is_variadic {
 		return p.tid
@@ -259,21 +259,21 @@ fn (g &Gen) effective_param_type(fd &ast.FnExprData, i int) types.TypeId {
 }
 
 // passes_by_ref returns `true` if a parameter of type `t` is passed by reference, a value `array`/`map`.
-fn (g &Gen) passes_by_ref(t types.TypeId) bool {
+pub fn (g &Gen) passes_by_ref(t types.TypeId) bool {
 	ts := g.types_reg
 	rt := g.resolve_type(t)
 	base :: ts.get(ts.unwrap_alias(rt))
 	return !ts.is_ref(rt) && (base.kind == .map_type || base.kind == .array)
 }
 
-fn (g &Gen) promote_ref_param_type(t types.TypeId) types.TypeId {
+pub fn (g &Gen) promote_ref_param_type(t types.TypeId) types.TypeId {
 	if g.passes_by_ref(t) {
 		return g.types_reg.ref_up(g.resolve_type(t))
 	}
 	return t
 }
 
-fn (g &Gen) resolve_fn_key(ident string, scope_id string) ?string {
+pub fn (g &Gen) resolve_fn_key(ident string, scope_id string) ?string {
 	if ident !in g.fn_names {
 		return none
 	}
@@ -296,7 +296,7 @@ fn (g &Gen) resolve_fn_key(ident string, scope_id string) ?string {
 	return none
 }
 
-fn (g &Gen) global_c_name(ident string, scope_id_in string) ?string {
+pub fn (g &Gen) global_c_name(ident string, scope_id_in string) ?string {
 	if ident !in g.global_idents || ident in g.local_types {
 		return none
 	}
@@ -748,7 +748,7 @@ fn (g &Gen) gen_stmt(b strings.Builder, id ast.StmtId) {
 	}
 }
 
-fn (g &Gen) decl_type(st ast.Stmt) types.TypeId {
+pub fn (g &Gen) decl_type(st ast.Stmt) types.TypeId {
 	ts := g.types_reg
 	s :: st.data.decl
 	if !ts.is_unknown(s.type_hint_tid) {
@@ -827,7 +827,7 @@ fn (g &Gen) gen_decl_stmt(b strings.Builder, st ast.Stmt) {
 }
 
 // is_exhaustive_enum_match returns `true` if `e` is a `match` on an enum *without* an `else` branch.
-fn (g &Gen) is_exhaustive_enum_match(e &ast.Expr) bool {
+pub fn (g &Gen) is_exhaustive_enum_match(e &ast.Expr) bool {
 	if e.data.if.match_expr == ast.c_nothing || e.data.if.else_id != ast.c_nothing {
 		return false
 	}
@@ -912,7 +912,7 @@ fn (g &Gen) gen_branch_body(b strings.Builder, body_id ast.StmtId, assign_to str
 }
 
 // is_call_to_no_return returns `true` if `id` is a call to a resolved function with no return / void (e.g. `panic(...)`/`exit(...)`)
-fn (g &Gen) is_call_to_no_return(id ast.ExprId) bool {
+pub fn (g &Gen) is_call_to_no_return(id ast.ExprId) bool {
 	ts := g.types_reg
 	e :: g.a.expr(id)
 	if e.kind != .call {
