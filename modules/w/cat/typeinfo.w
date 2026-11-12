@@ -30,6 +30,9 @@ fn (c &Cat) typeinfo_kind(tid types.TypeId) TypeInfoKind {
 	if c.unaliased_ref_count(tid) > 0 {
 		return .pointer
 	}
+	if c.is_rune_alias(tid) {
+		return .rune
+	}
 	unaliased := c.type_of_unaliased(tid)
 	if c.is_string(unaliased) {
 		return .string
@@ -47,6 +50,19 @@ fn (c &Cat) typeinfo_kind(tid types.TypeId) TypeInfoKind {
 		.fn_type { return .fn }
 		else { return .void }
 	}
+}
+
+// is_rune_alias returns `true` if `tid` is the builtin `rune` alias, or an alias of it.
+fn (c &Cat) is_rune_alias(tid types.TypeId) bool {
+	current := tid
+	for c.ts.kind_of(current) == .alias_type {
+		rec :: c.ts.get(current)
+		if rec.data.al.ident == w.c_builtin_rune_ident {
+			return true
+		}
+		current = rec.data.al.value_type
+	}
+	return false
 }
 
 fn (c &Cat) typeinfo_name(tid types.TypeId) string {

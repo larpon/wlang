@@ -1333,7 +1333,8 @@ fn (c &Cat) check_struct_init(id ast.ExprId, e ast.Expr, expected_type types.Typ
 		return init_type
 	}
 	if struct_type <= 0 {
-		if c.type_kind(init_type) == .enum_type || c.type_kind(init_type) == .primitive {
+		if c.type_kind(init_type) == .enum_type || c.type_kind(init_type) == .primitive
+			|| c.type_kind(init_type) == .rune_type {
 			return init_type
 		}
 		c.error('unknown type `${init.value}` in struct/union literal'@error, e.pos)
