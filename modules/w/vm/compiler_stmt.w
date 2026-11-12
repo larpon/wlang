@@ -227,8 +227,13 @@ pub fn (c &Compiler) print_stmt(stmt ast.Stmt) {
 	c.emit_op_byte(.print, u8(stmt.data.print.print_kind))
 }
 
-// is_ierror_var returns `true` if `expr` is a variable of builtin type `IError`.
-fn (c &Compiler) is_ierror_var(expr ast.Expr) bool {
+// is_ierror_expr returns `true` if expression `id` is of builtin type `IError`.
+fn (c &Compiler) is_ierror_expr(id ast.ExprId) bool {
+	cat_t := c.ast.expr_type(id)
+	if cat_t > 0 {
+		return c.types_reg().unwrap_alias(cat_t) == c.find_type(w.c_builtin_ierror_ident, w.c_global_ident)
+	}
+	expr := c.ast.expr(id)
 	if expr.kind != .ident {
 		return false
 	}
@@ -256,7 +261,7 @@ pub fn (c &Compiler) return_stmt(stmt ast.Stmt) {
 		return
 	}
 
-	if ret_kind == .result && c.is_ierror_var(expr) {
+	if ret_kind == .result && c.is_ierror_expr(stmt.data.es.expr) {
 		c.expr(stmt.data.es.expr)
 		c.emit_op(.return_err)
 		return
