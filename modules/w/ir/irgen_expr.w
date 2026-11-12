@@ -386,10 +386,11 @@ fn rune_literal_value(s string) u32 {
 fn (g &IRGen) local_addr(loc Local) int {
 	if loc.env_off >= 0 {
 		env := g.f.load(.gp, g.f.slot_addr(g.f.env_slot), 0, g.ptr_size(), false)
-		if loc.env_off == 0 {
-			return env
+		addr := if loc.env_off == 0 { env } else { g.f.binop(.add, env, g.f.iconst(loc.env_off)) }
+		if loc.by_ref {
+			return g.f.load(.gp, addr, 0, g.ptr_size(), false)
 		}
-		return g.f.binop(.add, env, g.f.iconst(loc.env_off))
+		return addr
 	}
 	p := g.f.slot_addr(loc.slot)
 	if loc.by_ref {

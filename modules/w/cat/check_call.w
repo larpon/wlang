@@ -331,6 +331,17 @@ fn (c &Cat) find_callee(id ast.ExprId, e ast.Expr) ?Callee {
 				name:         name
 			}
 		}
+		if name == w.c_fn_free_method && call.exprs.len == 0 && c.ts.refs(left_type) == 0
+			&& c.ts.kind_of(c.ts.unwrap_alias(left_type)) == .fn_type {
+			// default magic `f.free()` method of a fn value (`__closure_free(f)`)
+			a.set_expr(id, a.expr(c.make_builtin_call(w.c_builtin_closure_free_fn, c.make_args(left), e.pos)))
+			freed := c.builtin.syms[w.c_builtin_closure_freed_fn] or {
+				c.error('internal error: the builtin prelude has no `${w.c_builtin_closure_freed_fn}`'@error, e.pos)
+				return none
+			}
+			c.use_decl(freed)
+			return none
+		}
 		// a field of fn type
 		struct_type := c.type_of_struct(left_type)
 		if field_type := c.type_of_field(struct_type, name) {

@@ -1261,7 +1261,7 @@ pub fn fn_expr(p &Parser) ast.ExprId {
 		p.state.in_defer = saved_in_defer
 	}
 
-	captures := []string{@allocator: p.code_ast.allocator}
+	captures := []ast.FnCapture{@allocator: p.code_ast.allocator}
 	parameters := []ast.FnParam{@allocator: p.code_ast.allocator}
 	is_method := false
 	receiver_ident := token.make(.error, '', start_pos)
@@ -1314,13 +1314,17 @@ pub fn fn_expr(p &Parser) ast.ExprId {
 		// Captured variables
 		if p.match(.lsbr) {
 			for !p.done() {
+				by_ref := p.match(.amp)
 				capture_ident :: p.cur()
 				p.expect(.ident) or {
 					return p.error_expr('(${@code.file}:${@code.line}) no identifier found in capture list for function declaration statement ${err.msg()}'@error,
 						pos: p.cur().pos
 					)
 				}
-				captures << capture_ident.lexeme
+				captures << ast.FnCapture{
+					ident:  capture_ident.lexeme
+					by_ref: by_ref
+				}
 				if p.match(.comma) {
 					continue
 				}

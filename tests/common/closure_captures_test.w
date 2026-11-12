@@ -1,7 +1,3 @@
-$test {
-	backends: vm, jit // the C backend has no capturing closures
-}
-
 fn mk1(a int) fn (int) int {
 	return fn [a](m int) int {
 		return a + m

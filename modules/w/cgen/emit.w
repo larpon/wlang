@@ -465,6 +465,12 @@ fn (g &Gen) emit_fn(fe ast.Expr) {
 			g.ref_params[p.ident] = true
 		}
 	}
+	env_load :: if f.captures.len > 0 { g.closure_env_load(cname) } else { '' }
+	g.cur_captures.clear()
+	for i, capture in f.captures {
+		g.local_types[capture.ident] = g.closure_envs[cname][i]
+		g.cur_captures[capture.ident] = capture.by_ref
+	}
 	pstr :: params.clone(al)
 	sig := '${ret} ${cname}(${pstr})'@(al)
 	if f.return_tid != types.c_tid_nothing {
@@ -499,6 +505,9 @@ fn (g &Gen) emit_fn(fe ast.Expr) {
 	for p in f.params {
 		g.mark_declared(g.mangled_var(p.ident))
 	}
+	for capture in f.captures {
+		g.mark_declared(g.mangled_var(capture.ident))
+	}
 	saved_owns_ctx :: g.owns_ctx
 	g.owns_ctx = false
 	body_b := strings.new_builder(256, al)
@@ -520,6 +529,7 @@ fn (g &Gen) emit_fn(fe ast.Expr) {
 	}
 	g.free_declared_scopes()
 	g.declared_scopes = saved_scopes
+	g.cur_captures.clear()
 	g.indent = 0
 	g.cur_ret = saved_ret
 	g.cur_scope = saved_scope
@@ -533,10 +543,12 @@ fn (g &Gen) emit_fn(fe ast.Expr) {
 		in_param := '${c_ty_context}* ${c_ctx_in_var}'@(al)
 		def_sig :: sig.replace(ctx_param, in_param, al)
 		g.fns.writeln('${def_prefix}${def_sig} {')
+		g.fns.write_string(env_load)
 		g.fns.writeln('\t${c_ty_context} ${c_ctx_own_var} = *${c_ctx_in_var};')
 		g.fns.writeln('\t${c_ty_context}* ${c_ctx_var} = &${c_ctx_own_var};')
 	} else {
 		g.fns.writeln('${def_prefix}${sig} {')
+		g.fns.write_string(env_load)
 	}
 	g.fns.writeln('\t(void)${c_ctx_var};')
 	g.fns.write_bytes(body_b)
@@ -789,7 +801,7 @@ fn (g &Gen) gen_decl_stmt(b strings.Builder, st ast.Stmt) {
 	}
 
 	val := g.a.expr(s.value)
-	if val.kind == .fn_expr && !g.a.fn_data(val).is_anonymous {
+	if val.kind == .fn_expr && !g.a.fn_data(val).is_anonymous && g.a.fn_data(val).captures.len == 0 {
 		return
 	}
 	if g.try_unwrap_decl(b, st) {
@@ -948,6 +960,7 @@ fn (g &Gen) gen_if_unwrap(b strings.Builder, e &ast.Expr, assign_to string) {
 	g.line(b, 'if (${tmp_name}.${c_res_state} == ${c_res_state_ok}) {')
 	g.indent++
 	if e.data.if.unwrap_ident != '_' {
+		g.local_types[e.data.if.unwrap_ident] = inner
 		g.line(b, '${g.c_decl(inner, g.mangled_var(e.data.if.unwrap_ident))} = ${tmp_name}.${c_res_val};')
 	}
 	g.gen_branch_body(b, e.data.if.body, assign_to)
@@ -1054,6 +1067,9 @@ fn (g &Gen) gen_for_loop(b strings.Builder, st ast.Stmt, c_label string) {
 			}
 			start_t := g.infer(s.cond)
 			ct :: g.c_type(start_t)
+			if s.ident != w.c_ignore_ident {
+				g.local_types[s.ident] = start_t
+			}
 			if s.prelude.len > 0 {
 				g.line(b, 'for (${ct} ${ident} = ${g.gen_expr(s.cond)}; ; ${ident}++) {')
 				g.indent++

@@ -595,6 +595,7 @@ pub fn (c &Compiler) fn_expr(expr ast.Expr) {
 	nc.ast = c.ast
 	nc.init(.function)
 	nc.cur_return_type = fe.return_tid
+	nc.captures = fe.captures
 	nc.addr_taken.free()
 	nc.addr_taken = c.addr_taken.clone(c.config.allocator)
 	if c.facts().code.has_context {
@@ -641,8 +642,8 @@ pub fn (c &Compiler) fn_expr(expr ast.Expr) {
 
 	// eprintln('compiler (${ptr_str(c)}) transferring ${expr.captures.len} captures')
 	for capture in fe.captures {
-		v :: c.resolve_var(capture) or {
-			c.error('(${@code.file}:${@code.line}) resolving of "${capture}" failed: ${err.msg()}'@error,
+		v :: c.resolve_var(capture.ident) or {
+			c.error('(${@code.file}:${@code.line}) resolving of "${capture.ident}" failed: ${err.msg()}'@error,
 				pos: expr.pos
 			)
 			nc.fun.chunk.free()
@@ -650,9 +651,9 @@ pub fn (c &Compiler) fn_expr(expr ast.Expr) {
 			return
 		}
 
-		// eprintln('compiler (${ptr_str(c)}) transferred capture "${capture}" as "${v.scope}"')
+		// eprintln('compiler (${ptr_str(c)}) transferred capture "${capture.ident}" as "${v.scope}"')
 		if v.scope == .global {
-			capture_errors << '(${@code.file}:${@code.line}) no need to capture variable "${capture}" from global scope'@error
+			capture_errors << '(${@code.file}:${@code.line}) no need to capture variable "${capture.ident}" from global scope'@error
 		}
 	}
 
@@ -668,7 +669,11 @@ pub fn (c &Compiler) fn_expr(expr ast.Expr) {
 
 	for symbol in nc.free_symbols {
 		// eprintln('compiler (${ptr_str(c)}) loading free (captured) symbol "${symbol.ident}"')
-		c.load_symbol(symbol)
+		if ast.captured_by_ref(fe.captures, symbol.ident) {
+			c.emit_addr_of_symbol(symbol, expr.pos)
+		} else {
+			c.load_symbol(symbol)
+		}
 	}
 
 	num_locals :: nc.get_peak_symbol_definitions()
@@ -726,6 +731,12 @@ pub fn (c &Compiler) call_expr(expr ast.Expr) {
 	}
 
 	callee := c.ast.expr(call.left)
+	if ast.is_closure_free_call(callee) {
+		c.expr(call.exprs[0])
+		c.emit_op(.closure_free)
+		c.emit_op(.nil) // value of call
+		return
+	}
 	if callee.kind == .member {
 		callee_left :: c.ast.expr(callee.data.ident.left)
 		if callee_left.kind == .ident {
@@ -1336,6 +1347,14 @@ fn (c &Compiler) assign_expr(expr ast.Expr) {
 		c.remove_last_op()
 		c.expr(expr.data.infix.right)
 		c.emit_op_u32(.write_ffi_var, const_idx)
+		return
+	}
+
+	if op_code == .get_free {
+		free_index := c.fun.chunk.code[c.i_last_op + 1]
+		c.remove_last_op()
+		c.expr(expr.data.infix.right)
+		c.emit_op_byte(.set_free, free_index)
 		return
 	}
 

@@ -27,6 +27,8 @@ pub struct Local {
 	tid            types.TypeId
 	is_const       bool
 	is_variadic    bool // `...T` parameter
+	kind           LocalKind
+	is_ref_capture bool // `fn [&x] () {}`
 	pos            w.Pos
 	comptime_value ast.ExprId // value of `::` constant
 }
@@ -209,7 +211,7 @@ fn (c &Cat) check_fn(sym Sym) {
 	}
 	if fn_data.value != w.c_main_fn_ident {
 		for cap in fn_data.captures {
-			c.error('no need to capture variable `${cap}` from global scope'@error, a.expr(sym.expr).pos)
+			c.error('no need to capture variable `${cap.ident}` from global scope'@error, a.expr(sym.expr).pos)
 		}
 	}
 	c.check_block(fn_data.body)
@@ -312,6 +314,7 @@ fn (c &Cat) declare_local_hinted(ident string, tid types.TypeId, scope_id string
 		decl_scope_id: scope_id
 		tid:           tid
 		is_const:      is_const
+		kind:          kind
 		pos:           pos
 	}
 
@@ -651,7 +654,8 @@ fn (c &Cat) check_fn_literal_body(fn_data &ast.FnExprData) {
 	for param in fn_data.params {
 		c.declare_local(param.ident, param.tid, body_scope_id, param.pos, false, .parameter)
 	}
-	for cap in fn_data.captures {
+	for capture in fn_data.captures {
+		cap := capture.ident
 		capture_index := -1
 		for j := int(saved.locals.len) - 1; j >= 0; j-- {
 			if saved.locals[j].ident == cap {
@@ -663,7 +667,19 @@ fn (c &Cat) check_fn_literal_body(fn_data &ast.FnExprData) {
 			c.error('no need to capture variable `${cap}` from global scope'@error, unit.code_ast.stmt(fn_data.body).pos)
 			continue
 		}
+		if capture.by_ref {
+			c.facts.addr_taken[cap] = true
+			outer_local := saved.locals[capture_index]
+			if outer_local.is_const {
+				c.error('constant `${cap}` can not be captured by reference'@error, unit.code_ast.stmt(fn_data.body).pos)
+			} else if outer_local.kind == .capture && !outer_local.is_ref_capture {
+				c.error_details('`${cap}` is captured by value in the enclosing closure and can not be captured by reference'@error, unit.code_ast.stmt(fn_data.body).pos, 'capture it by reference in the enclosing closure too `fn [&${cap}](...) { ... }`'@(c.allocator))
+			}
+		}
 		c.declare_local(cap, saved.locals[capture_index].tid, body_scope_id, saved.locals[capture_index].pos, false, .capture)
+		if capture.by_ref {
+			c.fn_ctx.locals[c.fn_ctx.locals.len - 1].is_ref_capture = true
+		}
 	}
 	c.check_block(fn_data.body)
 	c.fn_ctx.locals.free()

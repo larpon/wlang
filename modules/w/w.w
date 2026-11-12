@@ -211,6 +211,9 @@ pub c_spread_init_key :: '...' // `T{...src, f: v}` struct init spread
 
 pub c_builtin_heap_alloc_fn :: '__heap_alloc' // builtin for allocating a type on the heap (`&T{...}`)
 pub c_builtin_fixed_index_fn :: '__fixed_index' // builtin checking a fixed array index (`cat/fixed_array.w`)
+pub c_fn_free_method :: 'free' // magic `f.free()` of a fn value `f` for freeing captured variables of a closure
+pub c_builtin_closure_free_fn :: '__closure_free' // builtin of `f.free()`, implemented by each backend
+pub c_builtin_closure_freed_fn :: '__closure_freed' // builtin a freed closure calls
 
 pub c_array_init_key :: 'init'
 pub c_array_cap_field :: 'cap'

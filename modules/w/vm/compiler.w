@@ -90,6 +90,7 @@ pub struct Compiler {
 	addr_of_num_defs    int
 	init_temp_slot      int // global slot for module global init temps (0 == none)
 	free_symbols        []Symbol
+	captures            []ast.FnCapture // captures of the fn being compiled
 	// frame layout of the function being compiled
 	data_size           u32 // bytes of frame data this function needs
 	param_copies        []bytecode.ParamCopy
@@ -480,7 +481,7 @@ pub fn (c &Compiler) resolve_var(ident string, config ResolveVarConfig) !Symbol 
 			...symbol
 			index:   c.free_symbols.len - 1
 			scope:   .free
-			in_data: false // closures captures values outside the frame data
+			in_data: ast.captured_by_ref(c.captures, ident)
 		}
 		symbol = c.symbols[ident]
 		return symbol

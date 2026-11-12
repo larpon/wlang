@@ -211,7 +211,7 @@ fn (f &Func) new_slot(size int, align int) int {
 	return f.slots.len - 1
 }
 
-fn (f &Func) new_label() int {
+pub fn (f &Func) new_label() int {
 	f.label_n++
 	return f.label_n
 }
@@ -251,7 +251,7 @@ fn (f &Func) unop(op Op, a int) int {
 	return r
 }
 
-fn (f &Func) setcc(cond Cond, a int, b int) int {
+pub fn (f &Func) setcc(cond Cond, a int, b int) int {
 	r := f.new_reg(.gp)
 	f.emit(Inst{
 		op:  if f.classes[a] == .gp { .setcc } else { .fsetcc }
@@ -319,21 +319,21 @@ fn (f &Func) memzero(dst int, size int) {
 	})
 }
 
-fn (f &Func) label(l int) {
+pub fn (f &Func) label(l int) {
 	f.emit(Inst{
 		op:  .label
 		aux: l
 	})
 }
 
-fn (f &Func) jmp(l int) {
+pub fn (f &Func) jmp(l int) {
 	f.emit(Inst{
 		op:  .jmp
 		aux: l
 	})
 }
 
-fn (f &Func) jz(a int, l int) {
+pub fn (f &Func) jz(a int, l int) {
 	f.emit(Inst{
 		op:  .jz
 		a:   a

@@ -8,6 +8,10 @@ pub alias ExternResolver = fn (g &IRGen, sym string, foreign types.Foreign) u64
 
 pub alias StubMaker = fn (g &IRGen, env int, code int) int
 
+// StubFreer frees the env of the closure stub of fn value `f` and makes calls of `f` call the fn value `trap`.
+// NOTE: StubFreer should never touch ordinary functions or methods
+pub alias StubFreer = fn (g &IRGen, f int, trap int)
+
 // ForeignVar is an `x :T: $foreign <lib> '<sym>'` C variable.
 struct ForeignVar {
 	addr      u64

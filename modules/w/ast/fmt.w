@@ -1921,7 +1921,10 @@ fn (f &Fmt) fn_expr(a &Ast, e Expr) string {
 			if i > 0 {
 				cb.write_string(', ')
 			}
-			cb.write_string(c)
+			if c.by_ref {
+				cb.write_string('&')
+			}
+			cb.write_string(c.ident)
 		}
 		cb.write_string(']')
 		captures = cb.clone(al)

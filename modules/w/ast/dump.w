@@ -41,6 +41,17 @@ fn dump_strs(strs []string, al mem.Allocator) string {
 	return b.clone(al)
 }
 
+fn dump_captures(captures []FnCapture, al mem.Allocator) string {
+	b := strings.new_builder(32, al)
+	for i, c in captures {
+		if i > 0 {
+			b.write_string(', ')
+		}
+		b.write_string(if c.by_ref { '\'&${c.ident}\''@(al) } else { '\'${c.ident}\''@(al) })
+	}
+	return b.clone(al)
+}
+
 fn dump_ids(ids []ExprId, al mem.Allocator) string {
 	b := strings.new_builder(32, al)
 	b.write_string('[')
@@ -421,7 +432,7 @@ fn (a &Ast) dump_expr(ts &types.Types, id ExprId, depth int, label string, al me
 				eprintln('${ind}    return_type: \'${ts.ident(f.return_tid)}\''@(al))
 			}
 			if f.captures.len > 0 {
-				eprintln('${ind}    captures: [${dump_strs(f.captures, al)}]'@(al))
+				eprintln('${ind}    captures: [${dump_captures(f.captures, al)}]'@(al))
 			}
 			if f.foreign_lib != '' {
 				eprintln('${ind}    foreign_lib: \'${f.foreign_lib}\''@(al))

@@ -360,6 +360,12 @@ fn (c &Compiler) scan_addr_taken_in(code_ast &ast.Ast) {
 					}
 				}
 			}
+		} else if expr.kind == .fn_expr {
+			for capture in code_ast.fn_data(expr).captures {
+				if capture.by_ref {
+					c.addr_taken[capture.ident] = true
+				}
+			}
 		}
 	}
 }
@@ -576,6 +582,10 @@ fn (c &Compiler) emit_addr_of_symbol(symbol Symbol, pos w.Pos) {
 		}
 		.global {
 			c.emit_op_u32(.global_addr, symbol.data_offset)
+		}
+		.free {
+			// capture by-reference
+			c.emit_op_byte(.get_free, u8(symbol.index))
 		}
 		else {
 			c.error('address-of "&" not supported for ${symbol.scope} variables'@error, pos: pos)

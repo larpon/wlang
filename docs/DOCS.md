@@ -215,6 +215,49 @@ five :: fn() int { return 5 }
 println(twice(five).str()) // 10
 ```
 
+
+### Closures
+
+**IMPORTANT**: Closures are *experimental* in W. They are not fully supported and may be removed from the language in
+the future.
+They have limitations on certain archs and targets.
+
+A closure captures variables via `[...]` syntax. Captured variables are by-value *unless* passed as by-reference `&`:
+
+```w
+fn new_adder(n int) fn (int) int {
+  // `n` is captured by-value
+  return fn [n](x int) int {
+    return x + n
+  }
+}
+
+add_2 :: new_adder(2)
+println(add_2(3).str()) // 5
+```
+
+```w
+total := 0
+add := fn [&total](n int) {
+  // `total` is captured by-reference
+  total += n
+}
+add(2)
+add(3)
+println(total.str()) // 5
+```
+
+Closures are not freed automatically in W. Use `f.free()` to free associated closure data.
+**Pitfall** calling `f` after a `f.free()` and calling `f.free()` > 1 will panic the program.
+
+Calling `free()` of a normal function or method (that does not capture) does nothing...
+
+```w
+add_2 := new_adder(2)
+println(add_2(3).str()) // 5
+add_2.free()
+```
+
 ### Variadic functions
 
 A parameter written as `<name> ...<type>` is *variadic*.

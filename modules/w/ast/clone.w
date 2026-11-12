@@ -113,7 +113,7 @@ fn (a &Ast) own_fn_strings(d &FnExprData) {
 		d.params[i].ident = a.own_copy(d.params[i].ident)
 	}
 	for i := 0; i < d.captures.len; i++ {
-		d.captures[i] = a.own_copy(d.captures[i])
+		d.captures[i].ident = a.own_copy(d.captures[i].ident)
 	}
 	a.own_poly_params_strings(d.poly_params)
 	d.attributes = a.own_attrs(d.attributes)

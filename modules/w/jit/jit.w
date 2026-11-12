@@ -57,8 +57,10 @@ fn compile_on_host(code_ast &ast.Ast, code_facts &facts.Facts, comptime_tid type
 		g.backend = 'jit'
 		g.resolve_extern = resolve_extern
 		g.make_stub = new_stub
-		// the stubs need their global before the size of the globals is known
+		g.free_stub = free_stub
+		// the stubs need their globals before the size of the globals is known
 		stub_next_off(g)
+		stub_base_off(g)
 		if comptime_tid > 0 {
 			g.is_comptime = true
 			g.comptime_tid = g.resolver.resolve_type(comptime_tid)

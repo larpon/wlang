@@ -154,6 +154,7 @@ fn load_code(g &ir.IRGen, code_bytes []u8, fn_offsets []int, entry int, globals 
 		return error('jit: no memory for the code stubs'@error)
 	}
 	*&usize(&void(u64(globals) + u64(stub_next_off(g)))) = usize(stubs)
+	*&usize(&void(u64(globals) + u64(stub_base_off(g)))) = usize(stubs)
 	return Program{
 		code:      &u8(code)
 		code_size: size
@@ -282,6 +283,40 @@ fn open_lib(g &ir.IRGen, foreign types.Foreign) ?&void {
 // stub_next_off returns the offset of the global with the address of the next free code stub.
 fn stub_next_off(g &ir.IRGen) int {
 	return g.global_offset('__jit_stub_next', g.ts.with_refs(g.ts.tid_void(), 1))
+}
+
+// stub_base_off returns the offset of the global with the address of the stub memory.
+fn stub_base_off(g &ir.IRGen) int {
+	return g.global_offset('__jit_stub_base', g.ts.with_refs(g.ts.tid_void(), 1))
+}
+
+// free_stub frees the env of the code stub `p` and makes the stub jump to `trap`, see `ir.StubFreer`. A freed stub
+// is not reused, so a call of a freed closure always panics. `p` is not in the stub memory for a fn without captures.
+fn free_stub(g &ir.IRGen, p int, trap int) {
+	f := g.f
+	env_at := 2 // see `new_stub`
+	$if @arch.arm32 {
+		env_at = 8
+	}
+	code_at :: 12
+	base := f.new_reg(.gp)
+	f.emit(ir.Inst{
+		op:  .global_addr
+		dst: base
+		imm: stub_base_off(g)
+	})
+	done := f.new_label()
+	f.jz(f.setcc(.ult, f.binop(.sub, p, f.load(.gp, base, 0, g.ptr_size(), false)), f.iconst(c_stub_memory_size)), done)
+	env := f.load(.gp, p, env_at, g.ptr_size(), false)
+	freed := f.new_label()
+	f.jz(env, freed)
+	g.extern_call('free', [env], .none)
+	f.store(p, env_at, f.iconst(0), g.ptr_size())
+	f.store(p, code_at, trap, g.ptr_size())
+	f.jmp(done)
+	f.label(freed)
+	g.panic_msg('closure freed twice')
+	f.label(done)
 }
 
 // new_stub returns a new code stub in the stub memory, see `ir.StubMaker`. On amd64 the stub is `mov r11, env`,

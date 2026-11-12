@@ -122,6 +122,7 @@ fn (g &Gen) try_unwrap_decl(b strings.Builder, st ast.Stmt) bool {
 	is_ignore :: s.ident == '_'
 	if !is_ignore {
 		g.mark_declared(name)
+		g.local_types[s.ident] = inner
 		g.line(b, '${g.c_decl(inner, name)};')
 	} else {
 		name = '(void)0'

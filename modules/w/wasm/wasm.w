@@ -1124,6 +1124,7 @@ pub fn compile(code_ast &ast.Ast, code_facts &facts.Facts, config CompileConfig)
 		g.backend = 'wasm'
 		g.resolve_extern = resolve_extern
 		g.make_stub = new_stub
+		g.free_stub = free_stub
 		g.shim_prefix = '__wasi_'
 		g.can_spawn = false
 		g.can_callback = false
@@ -1146,6 +1147,17 @@ fn resolve_extern(g &ir.IRGen, sym string, foreign types.Foreign) u64 {
 		return 1
 	}
 	return g.missing_symbol(sym, 'wasm: C symbol `${sym}` is not available with the `wasm` backend'@(g.al))
+}
+
+fn free_stub(g &ir.IRGen, p int, trap int) {
+	f := g.f
+	env := f.load(.gp, p, 4, 4, false)
+	done := f.new_label()
+	f.jz(env, done)
+	g.extern_call('free', [env], .none)
+	f.store(p, 4, f.iconst(0), 4)
+	f.store(p, 0, f.load(.gp, trap, 0, 4, false), 4)
+	f.label(done)
 }
 
 // new_stub returns a new fn value cell with table index of `code` and environment `env`, see `ir.StubMaker`.

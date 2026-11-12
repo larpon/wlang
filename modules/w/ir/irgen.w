@@ -81,6 +81,7 @@ pub struct IRGen {
 	backend        string // name of backend in errors
 	resolve_extern ExternResolver = nil
 	make_stub      StubMaker = nil
+	free_stub      StubFreer = nil
 	shim_prefix    string // W fn `<shim_prefix><s>` implements C fn `s` if it exists, see `shim`
 	can_spawn      bool = true
 	can_callback   bool = true // `true` if C can call a W fn
@@ -587,14 +588,16 @@ fn (g &IRGen) gen_fn(idx int) {
 		f.env_slot = f.new_slot(8, 8)
 		off := 0
 		for cap in fd.captures {
-			t := g.capture_type(cap, idx)
-			off = align_up(off, g.align_of(t))
-			g.declare(cap, Local{
+			t := g.capture_type(cap.ident, idx)
+			field_t := if cap.by_ref { g.ts.ref_up(t) } else { t }
+			off = align_up(off, g.align_of(field_t))
+			g.declare(cap.ident, Local{
 				tid:     t
 				env_off: off
+				by_ref:  cap.by_ref
 			})
-			g.resolver.local_types[cap] = t
-			off += g.size_of(t)
+			g.resolver.local_types[cap.ident] = t
+			off += g.size_of(field_t)
 		}
 	}
 	for i, p in fd.params {
@@ -725,7 +728,7 @@ fn (g &IRGen) decl_stmt(st ast.Stmt) {
 	}
 	if s.value != ast.c_nothing {
 		val := g.a().expr(s.value)
-		if val.kind == .fn_expr && !g.a().fn_data(val).is_anonymous {
+		if val.kind == .fn_expr && !g.a().fn_data(val).is_anonymous && g.a().fn_data(val).captures.len == 0 {
 			return
 		}
 	}

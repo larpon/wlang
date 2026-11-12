@@ -1,0 +1,5 @@
+compilation failed:
+closure_ref_capture_of_constant.w:3:21: error: constant `x` can not be captured by reference
+  x :: 1
+  f := fn [&x]() int {
+                     ~

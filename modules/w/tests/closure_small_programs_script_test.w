@@ -1,7 +1,3 @@
-$test {
-	backends: vm, jit // TODO: C backend has no capturing closures
-}
-
 // GOAL 1
 new_adder_1 :: fn(a int) fn (int) int {
 	adder :: fn [a](b int) int {

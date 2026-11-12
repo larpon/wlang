@@ -398,7 +398,10 @@ fn (a &Ast) write_expr_scope_string(b strings.Builder, ts &types.Types, id ExprI
 					if i > 0 {
 						b.write_string(', ')
 					}
-					b.write_string(capture)
+					if capture.by_ref {
+						b.write_string('&')
+					}
+					b.write_string(capture.ident)
 				}
 				b.write_string(']')
 			}
@@ -720,13 +723,34 @@ pub struct PrefixData {
 	right    ExprId
 }
 
+// FnCapture is a variable captured by a closure. `x` and `&y` in `fn [x, &y] () {}`.
+pub struct FnCapture {
+	ident  string
+	by_ref bool // `&x`, the closure reads and writes directly instead of to a copy
+}
+
+// is_closure_free_call returns `true` if `callee` is the callee of `f.free()` of a fn value `f`.
+pub fn is_closure_free_call(callee Expr) bool {
+	return callee.kind == .ident && callee.data.ident.value == w.c_builtin_closure_free_fn && callee.data.ident.scope_id == w.c_global_ident
+}
+
+// captured_by_ref returns `true` if `ident` is captured by reference.
+pub fn captured_by_ref(captures []FnCapture, ident string) bool {
+	for c in captures {
+		if c.ident == ident {
+			return c.by_ref
+		}
+	}
+	return false
+}
+
 // fn<ident>([<captures>])(<params>) <type> <{<body>}>
 pub struct FnExprData {
 	value          string
 	body           StmtId
 	scope_id       string
 	params         []FnParam
-	captures       []string
+	captures       []FnCapture
 	is_method      bool // if `true`, the first `FnParam` will be the receiver
 	is_anonymous   bool // `true` for `fn() ... { ... }`)
 	is_pub         bool // `true` if declared `pub`

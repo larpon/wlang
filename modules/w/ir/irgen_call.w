@@ -38,6 +38,10 @@ fn (g &IRGen) call_expr(id ast.ExprId, e &ast.Expr) Val {
 fn (g &IRGen) call_raw(e &ast.Expr) CallRes {
 	ts := g.ts
 	callee := g.a().expr(e.data.call.left)
+	if ast.is_closure_free_call(callee) {
+		g.closure_free(e.data.call.exprs[0])
+		return CallRes{}
+	}
 	if callee.kind == .ident && callee.data.ident.value !in g.resolver.local_types {
 		if loc := g.lookup(callee.data.ident.value) {
 			_ := loc
@@ -633,6 +637,15 @@ fn (g &IRGen) if_unwrap(e &ast.Expr, dst Val) {
 // runtime
 //
 
+// panic_msg emits a W panic with the message `msg`.
+pub fn (g &IRGen) panic_msg(msg string) {
+	g.write_string(2, g.string_const('--- W panic ---\n${msg}\n'@(g.al)).reg)
+	g.extern_call('exit', [g.f.iconst(1)], .none)
+	g.f.emit(Inst{
+		op: .trap
+	})
+}
+
 fn (g &IRGen) panic_index(i int, n int) {
 	g.write_string(2, g.string_const('--- W panic ---\narray index ').reg)
 	g.write_int(2, i)
@@ -658,19 +671,27 @@ fn (g &IRGen) closure(key string, fd &ast.FnExprData, t types.TypeId) Val {
 	offs := []int{@allocator: g.al}
 	vals := []Val{@allocator: g.al}
 	for cap in fd.captures {
-		loc := g.lookup(cap) or {
-			g.error('jit: captured variable `${cap}` is not a local'@(g.al))
+		loc := g.lookup(cap.ident) or {
+			g.error('jit: captured variable `${cap.ident}` is not a local'@(g.al))
 			continue
 		}
 		ct := loc.tid
-		caps[cap] = ct
-		size = align_up(size, g.align_of(ct))
+		caps[cap.ident] = ct
+		field_t := if cap.by_ref { g.ts.ref_up(ct) } else { ct }
+		size = align_up(size, g.align_of(field_t))
 		offs << size
-		size += g.size_of(ct)
-		if g.align_of(ct) > align {
-			align = g.align_of(ct)
+		size += g.size_of(field_t)
+		if g.align_of(field_t) > align {
+			align = g.align_of(field_t)
 		}
-		vals << g.load_val(g.local_addr(loc), 0, ct)
+		if cap.by_ref {
+			vals << Val{
+				reg: g.local_addr(loc)
+				tid: field_t
+			}
+		} else {
+			vals << g.load_val(g.local_addr(loc), 0, ct)
+		}
 	}
 	g.capture_types[key] = caps
 	idx := g.fn_entry(key)
@@ -689,6 +710,26 @@ fn (g &IRGen) closure(key string, fd &ast.FnExprData, t types.TypeId) Val {
 		reg: stub
 		tid: t
 	}
+}
+
+// closure_free frees the closure `f` of `f.free()`, see `StubFreer`.
+fn (g &IRGen) closure_free(f ast.ExprId) {
+	val := g.expr(f)
+	if g.free_stub == nil {
+		g.error('${g.backend}: closures can not be freed'@(g.al))
+		return
+	}
+	key := g.resolver.resolve_fn_key(w.c_builtin_closure_freed_fn, w.c_global_ident) or {
+		g.error('${g.backend}: no fn `${w.c_builtin_closure_freed_fn}`'@(g.al))
+		return
+	}
+	trap := g.f.new_reg(.gp)
+	g.f.emit(Inst{
+		op:  .fn_addr
+		dst: trap
+		aux: g.fn_entry(key)
+	})
+	g.free_stub(g, val.reg, trap)
 }
 
 fn (g &IRGen) new_stub(env int, code int) int {

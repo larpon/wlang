@@ -200,11 +200,25 @@ pub fn (v &VM) init() {
 	v.ensure_globals_data(v.memory().globals_data_size)
 }
 
+// free_closure_values frees the copies of the captured aggregates in `free_pool[index]` (see `.closure`).
+fn (v &VM) free_closure_values(index int) {
+	for i := 0; i < bytecode.c_closure_max_free; i++ {
+		val :: v.free_pool[index].values[i]
+		if val.type == .agg {
+			mem.free(&void(val.addr()))
+		}
+		v.free_pool[index].values[i] = bytecode.c_nil_value
+	}
+}
+
 pub fn (v &VM) reset() {
 	v.stack_ip = 0
 	// NOTE: cached frames stay allocated (they come from `config.allocator`); V frees them here
 	v.frames_index = 0
 	v.data_ip = u32(0)
+	for i := 0; i < int(v.free_pool.len); i++ {
+		v.free_closure_values(i)
+	}
 	v.free_pool.clear()
 	v.last_pop = bytecode.c_nil_value
 }
@@ -231,6 +245,9 @@ pub fn (v &VM) shutdown(config ShutdownConfig) {
 	if v.globals_data != nil {
 		mem.free(v.globals_data)
 		v.globals_data = nil
+	}
+	for i := 0; i < int(v.free_pool.len); i++ {
+		v.free_closure_values(i)
 	}
 	v.free_pool.free()
 
@@ -437,6 +454,9 @@ fn (v &VM) stack_trace() string {
 }
 
 pub fn (v &VM) call(callee &bytecode.Closure, arg_count int) ! {
+	if callee.free_index == i32(bytecode.c_closure_freed) {
+		v.w_panic('closure called after it was freed')
+	}
 	if arg_count != callee.fun.arity {
 		return error('(${@code.file}:${@code.line}) call expected ${callee.fun.arity} arguments but got ${arg_count} calling "${callee.fun.name}"'@error)
 	}
@@ -700,7 +720,15 @@ pub fn (v &VM) execute() !RunResult {
 					slot := bytecode.FreeSlot{}
 					for i := 0; i < int(num_free); i++ {
 						si :: v.stack_ip - int(num_free) + i
-						slot.values[i] = v.stack[si]
+						val := v.stack[si]
+						if val.type == .agg {
+							// closure stuff ... *sigh*
+							size := v.memory().rt_types.size_of(val.type_id)
+							copy := u64(mem.malloc(u64(if size > 0 { size } else { 1 })))
+							copy_aggregate(copy, val.addr(), size)
+							val = bytecode.aggregate_value(copy, val.type_id)
+						}
+						slot.values[i] = val
 					}
 					idx :: i32(v.free_pool.len)
 					v.free_pool << slot
@@ -1200,6 +1228,37 @@ pub fn (v &VM) execute() !RunResult {
 				}
 				v.stack_push(val)
 			}
+			.set_free {
+				free_index := frame.read_byte()
+				cl :: frame.closure
+				if int(free_index) >= int(cl.free_count) || cl.free_index < i32(0) {
+					panic('could not set free value at index ${int(free_index)} (count: ${int(cl.free_count)})')
+				}
+				val := v.stack_pop()
+				old :: v.free_pool[cl.free_index].values[free_index]
+				if old.type == .agg {
+					// closure owns memory of captured aggregate (see `.closure`)
+					copy_aggregate(old.addr(), val.addr(), v.memory().rt_types.size_of(old.type_id))
+				} else {
+					v.free_pool[cl.free_index].values[free_index] = val
+				}
+				$if @d.debug_execution {
+					eprintln('${v.instruction_header(frame, instruction)} free[${int(free_index)}] = ${val}'@temp)
+				}
+			}
+			.closure_free {
+				val := v.stack_pop()
+				if val.type == .closure {
+					cl := val.as_closure()
+					if cl.free_index == i32(bytecode.c_closure_freed) {
+						v.w_panic('closure freed twice')
+					}
+					if cl.free_index >= i32(0) {
+						v.free_closure_values(int(cl.free_index))
+						cl.free_index = i32(bytecode.c_closure_freed)
+					}
+				}
+			}
 			.current_closure {
 				cur :: v.current_frame()
 				value := v.closure_value(cur.closure)
@@ -1436,7 +1495,7 @@ pub fn disassemble_instruction(chunk &bytecode.Chunk, offset int) int {
 			save_offset :: chunk.read_u32_from(offset + 1)
 			eprintln('${offset:04} ${line_info} ${iss} (${int(code):02}).${instruction} save:${save_offset}')
 		}
-		.get_free {
+		.get_free, .set_free {
 			index := chunk.code[offset + 1]
 			eprintln('${offset:04} ${line_info} ${iss} (${int(code):02}).${instruction}:${int(index)}')
 		}
@@ -1481,7 +1540,7 @@ pub fn disassemble_instruction(chunk &bytecode.Chunk, offset int) int {
 			target :: types.Prim(chunk.code[offset + 1])
 			eprintln('${offset:04} ${line_info} ${iss} (${int(code):02}).${instruction} -> ${target}')
 		}
-		.nil, .eq, .gt, .lt, .le, .ge, .add, .subtract, .multiply, .divide, .bit_and, .bit_or, .bit_xor, .bit_not, .shl, .shr, .ushr, .mod, .not, .negate, .true, .false, .pop, .current_closure {
+		.nil, .eq, .gt, .lt, .le, .ge, .add, .subtract, .multiply, .divide, .bit_and, .bit_or, .bit_xor, .bit_not, .shl, .shr, .ushr, .mod, .not, .negate, .true, .false, .pop, .current_closure, .closure_free {
 			eprintln('${offset:04} ${line_info} ${iss} (${int(code):02}).${instruction}')
 			// return offset + 1
 		}

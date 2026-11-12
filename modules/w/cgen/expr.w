@@ -57,7 +57,7 @@ fn (g &Gen) gen_expr(id ast.ExprId) string {
 			g.gen_fixed_array_init(e)
 		}
 		.fn_expr {
-			g.unique_fn_c_name(ast.fn_scope_id(g.types_reg, g.a.fn_data(*e)))
+			g.gen_fn_value(e)
 		}
 		.comptime_expr {
 			g.gen_comptime_expr(e)
@@ -155,6 +155,9 @@ fn (g &Gen) gen_ident(e &ast.Expr) string {
 	value := e.data.ident.value
 	if value == 'nil' {
 		return '((void*)0)'
+	}
+	if value in g.cur_captures {
+		return g.capture_access(value)
 	}
 	if fv := g.foreign_vars[value] {
 		if fv.symbol != '' {
@@ -950,10 +953,15 @@ fn (g &Gen) gen_call_raw(e &ast.Expr) string {
 	al := g.allocator
 	ts := g.types_reg
 	callee := g.a.expr(e.data.call.left)
+	if ast.is_closure_free_call(callee) {
+		return g.gen_closure_free(e.data.call.exprs[0])
+	}
 	// Named function or method?
 	if callee.kind == .ident {
 		if key := g.resolve_fn_key(callee.data.ident.value, callee.data.ident.scope_id) {
-			return g.emit_resolved_call(key, e.data.call.exprs)
+			if g.unique_fn_c_name(key) !in g.closure_envs {
+				return g.emit_resolved_call(key, e.data.call.exprs)
+			}
 		}
 	} else if callee.kind == .member {
 		if key := g.member_call_key(e.data.call.left, &callee) {

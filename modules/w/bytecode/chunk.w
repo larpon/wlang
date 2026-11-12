@@ -75,6 +75,8 @@ pub enum OpCode as u8 {
 	zero // operands: u32 offset + u32 size. Zero all frame data
 	dup // duplicate the top of the stack
 	c_callback // operands: u32 constant index C signature (`c_callback_sig`). closure -> C fn pointer
+	set_free // operands: u8 index. Stores the top of the stack in a captured value of the running closure
+	closure_free // closure -> (). Frees the captured values of a closure (`f.free()`)
 }
 
 pub c_callback_ptr :: u8(0xff)
@@ -185,10 +187,10 @@ pub fn instruction_size(op_code OpCode) int {
 
 pub fn instruction_operands(op_code OpCode) int {
 	return match op_code {
-		.nil, .return, .return_value, .return_err, .return_none, .return_propagate, .clear_opt_res, .eq, .gt, .lt, .le, .ge, .add, .subtract, .multiply, .divide, .bit_and, .bit_or, .bit_xor, .bit_not, .shl, .shr, .ushr, .mod, .not, .negate, .true, .false, .pop, .current_closure, .get_context, .context_init_end, .builtin_end, .sret_addr, .dup {
+		.nil, .return, .return_value, .return_err, .return_none, .return_propagate, .clear_opt_res, .eq, .gt, .lt, .le, .ge, .add, .subtract, .multiply, .divide, .bit_and, .bit_or, .bit_xor, .bit_not, .shl, .shr, .ushr, .mod, .not, .negate, .true, .false, .pop, .current_closure, .get_context, .context_init_end, .builtin_end, .sret_addr, .dup, .closure_free {
 			0
 		}
-		.get_free, .print, .reinterpret {
+		.get_free, .set_free, .print, .reinterpret {
 			1
 		}
 		.cast, .get_local, .set_local, .get_global, .set_global, .array_index, .load, .store, .copy {

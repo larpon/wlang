@@ -95,6 +95,14 @@ fn __heap_alloc(size int, a mem.Allocator) &void {
 	return alloc.alloc(u64(size))
 }
 
+// __closure_free is `f.free()` of a fn value it frees captured variables of a closure.
+// __closure_free is implemented by each backend at compile time.
+fn __closure_free(f &void) {}
+
+fn __closure_freed() {
+	panic('closure called after it was freed')
+}
+
 $load './bool.w'
 $load './int.w'
 

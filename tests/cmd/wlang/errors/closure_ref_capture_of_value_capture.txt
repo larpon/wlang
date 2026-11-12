@@ -1,0 +1,7 @@
+compilation failed:
+closure_ref_capture_of_value_capture.w:4:18: error: `x` is captured by value in the enclosing closure and can not be captured by reference
+  f := fn [x]() int {
+    g := fn [&x]() {
+                   ~
+details:
+capture it by reference in the enclosing closure too `fn [&x](...) { ... }`

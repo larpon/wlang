@@ -152,7 +152,8 @@ pub fn (c &Compiler) decl_stmt(stmt ast.Stmt) {
 	declared := c.define_var(symbol_ident, is_const: stmt.data.decl.hints.has(.const))
 
 	decl_tid := u16(bytecode.c_rt_none)
-	if value_expr.kind != .fn_expr {
+	// anonymous functions are values and declaration address could be saved?? (`arr << fn () {}` pushes `&tmp`)
+	if value_expr.kind != .fn_expr || (c.ast.fn_data(value_expr).is_anonymous && stmt.data.decl.type_hint_tid > 0) {
 		if stmt.data.decl.type_hint_tid > 0 {
 			decl_tid = c.rt_type_id(stmt.data.decl.type_hint_tid, stmt.data.decl.scope_id)
 		}

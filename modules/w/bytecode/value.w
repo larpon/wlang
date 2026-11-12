@@ -446,10 +446,12 @@ pub fn ffi_symbol_make_var(ts &types.Types, name string, type types.TypeId, fore
 	}
 }
 
+pub c_closure_freed :: -2 // `Closure.free_index` of a freed closure
+
 pub struct Closure {
 	fun        Fn
 
-	free_index i32 = -1 // position in `VM.free_pool` of this closure's `FreeSlot`
+	free_index i32 = -1 // position in `VM.free_pool` of this closure's `FreeSlot`, `c_closure_freed` after `f.free()`
 	free_count u8 // NOTE: Not strictly needed but nice to guard against bugs
 }
 
