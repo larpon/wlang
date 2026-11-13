@@ -68,11 +68,17 @@ c_all_processor_groups :: u16(0xFFFF)
 
 fn c_pthread_create(thread &usize, attr &void, start &void, arg &void) int $foreign libpthread 'pthread_create'
 
-fn c_pthread_join(thread usize, retval &ValueOut) int $foreign libpthread 'pthread_join'
+$if @os.macos || @os.freebsd || @os.openbsd || @os.netbsd || @os.dragonfly {
+	alias PthreadT = &void
+} $else {
+	alias PthreadT = usize
+}
 
-fn c_pthread_detach(thread usize) int $foreign libpthread 'pthread_detach'
+fn c_pthread_join(thread PthreadT, retval &ValueOut) int $foreign libpthread 'pthread_join'
 
-fn c_pthread_self() usize $foreign libpthread 'pthread_self'
+fn c_pthread_detach(thread PthreadT) int $foreign libpthread 'pthread_detach'
+
+fn c_pthread_self() PthreadT $foreign libpthread 'pthread_self'
 
 fn c_pthread_mutex_init(m &void, attr &void) int $foreign libpthread 'pthread_mutex_init'
 
@@ -186,7 +192,7 @@ pub fn __thread_join(h Handle) &void {
 		return nil
 	} $else {
 		out := ValueOut{}
-		if c_pthread_join(h.h, &out) != 0 {
+		if c_pthread_join(PthreadT(h.h), &out) != 0 {
 			return nil
 		}
 		return out.p
@@ -203,7 +209,7 @@ pub fn __thread_detach(h Handle) {
 	$if @os.windows {
 		c_CloseHandle(&void(h.h))
 	} $else {
-		c_pthread_detach(h.h)
+		c_pthread_detach(PthreadT(h.h))
 	}
 }
 
@@ -212,7 +218,7 @@ pub fn thread_id() ThreadId {
 	$if @os.windows {
 		return ThreadId(c_GetCurrentThreadId())
 	} $else {
-		return ThreadId(u64(c_pthread_self()))
+		return ThreadId(u64(usize(c_pthread_self())))
 	}
 }
 
