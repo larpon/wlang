@@ -3,7 +3,6 @@
 $import mem
 $import strings
 
-// AnyKind is the kind of value an `Any` contains.
 pub enum AnyKind {
 	null
 	string
@@ -20,8 +19,7 @@ pub enum AnyKind {
 	map
 }
 
-// Any is any TOML value: the builtin types `json2.Any` has in V, plus `DateTime`, `Date` and `Time`.
-// `text` contains the value of `.string`, `.date`, `.time` and `.date_time` kinds.
+// Any is a struct for representing any TOML value
 pub struct Any {
 	kind        AnyKind
 	text        string

@@ -39,12 +39,10 @@ struct Point {
 	y int
 }
 
-// to_json returns the point as the JSON string `"x,y"`.
 fn (p &Point) to_json() string {
 	return '"${p.x},${p.y}"'@temp
 }
 
-// from_json sets the point from a JSON string written by `to_json`.
 fn (p &Point) from_json(any json.Any) {
 	text := any.string(context.temp_allocator)
 	p.x = text.all_before(',', context.temp_allocator).int()
