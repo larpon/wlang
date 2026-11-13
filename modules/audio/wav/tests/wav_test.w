@@ -1,9 +1,10 @@
 $import audio.wav
+$import io
 
-fn make_file(format wav.Format, channels int, bits int, frames int) []u8 {
-	n :: int(wav.file_len(format, channels, bits, i64(frames)))
+fn make_file(format wav.Format, channels int, bits int, pcm_frames int) []u8 {
+	n :: int(wav.file_len(format, channels, bits, i64(pcm_frames)))
 	b := []u8{len: n}
-	wav.write_header(b.data, format, channels, 44100, bits, i64(frames)) or { panic(err.msg()) }
+	wav.write_header(b.data, format, channels, 44100, bits, i64(pcm_frames)) or { panic(err.msg()) }
 	return b
 }
 
@@ -16,7 +17,7 @@ fn test_header_to_from_pcm16() {
 	assert info.bits == 16
 	assert info.block_align == 4
 	assert info.data_off == i64(44)
-	assert info.frames == i64(10)
+	assert info.pcm_frames == i64(10)
 	b.free()
 }
 
@@ -26,7 +27,7 @@ fn test_header_to_from_float() {
 	assert info.format == .float
 	assert info.channels == 1
 	assert info.data_off == i64(58)
-	assert info.frames == i64(7)
+	assert info.pcm_frames == i64(7)
 	b.free()
 }
 
@@ -77,7 +78,7 @@ fn test_many_channels() {
 		assert info.channels == 6
 		assert info.block_align == 24
 		assert info.data_off == i64(wav.header_len(format, 6))
-		assert info.frames == i64(3)
+		assert info.pcm_frames == i64(3)
 		wav.put_sample(b.data + isize(info.data_off + 5 * 4), format, 32, f32(0.25))
 		d :: wav.sample_at(b.data, info, i64(0), 5) - f32(0.25)
 		assert d < 0.000001 && d > -0.000001
@@ -87,20 +88,20 @@ fn test_many_channels() {
 	assert wav.header_len(.float, 6) == 80
 }
 
-fn header_error(format wav.Format, channels int, bits int, frames i64) string {
+fn header_error(format wav.Format, channels int, bits int, pcm_frames i64) string {
 	b := []u8{len: 128}
 	defer {
 		b.free()
 	}
-	wav.write_header(b.data, format, channels, 44100, bits, frames) or { return err.msg() }
+	wav.write_header(b.data, format, channels, 44100, bits, pcm_frames) or { return err.msg() }
 	return ''
 }
 
 fn test_write_header_rejects() {
 	// 4 GB limit - data does not fit 32 bit RIFF
-	max_frames :: (i64(0xFFFFFFFF) - 36) / 4
-	assert header_error(.pcm, 2, 16, max_frames) == ''
-	assert header_error(.pcm, 2, 16, max_frames + 1) == '${max_frames + 1} frames do not fit a WAV file'
+	max_pcm_frames :: (i64(0xFFFFFFFF) - 36) / 4
+	assert header_error(.pcm, 2, 16, max_pcm_frames) == ''
+	assert header_error(.pcm, 2, 16, max_pcm_frames + 1) == '${max_pcm_frames + 1} frames do not fit a WAV file'
 	assert header_error(.pcm, 2, 12, 1) == 'unsupported PCM sample size 12'
 	assert header_error(.float, 2, 16, 1) == 'unsupported float sample size 16'
 	assert header_error(.pcm, 0, 16, 1) == '0 channels'
@@ -111,7 +112,7 @@ fn test_clamps_a_cut_off_recording() {
 	b := make_file(.pcm, 2, 16, 100)
 	// check interuption. Header says 100 frames but file only contains 10 and a half
 	info :: wav.parse(b.data, b.len, i64(44 + 42)) or { panic(err.msg()) }
-	assert info.frames == i64(10)
+	assert info.pcm_frames == i64(10)
 	assert info.data_len == i64(40)
 	b.free()
 }
@@ -161,4 +162,31 @@ fn test_any_positive_sample_rate() {
 		return
 	}
 	assert false
+}
+
+fn test_stream_encode_decode() {
+	m := io.new_writer_to_memory(u64(0)) or { panic(err.msg()) }
+	e := wav.new_encoder(m, channels: 2, sample_rate: 22050, bits: 24) or { panic(err.msg()) }
+	src := []f32{len: 200}
+	for i in 0..200 {
+		src[i] = f32(i - 100) / f32(128.0)
+	}
+	e.write_f32(src.data, 60) or { panic(err.msg()) }
+	e.write_f32(&src[120], 40) or { panic(err.msg()) }
+	e.finish() or { panic(err.msg()) }
+	e.free()
+	assert wav.is_wav(m.bytes().data, m.bytes().len)
+	mr := io.new_reader_from_bytes(m.bytes()) or { panic(err.msg()) }
+	d := wav.new_decoder(mr) or { panic(err.msg()) }
+	assert d.info().pcm_frames == i64(100) && d.info().sample_rate == 22050 && d.info().bits == 24
+	dst := []f32{len: 200}
+	assert d.read_f32(dst.data, 100) == 100
+	assert d.read_f32(dst.data, 10) == 0
+	d.seek(i64(5)) or { panic(err.msg()) }
+	assert d.read_f32(dst.data, 1) == 1
+	assert dst[0] == src[10] && dst[1] == src[11]
+	d.free()
+	src.free()
+	dst.free()
+	m.free()
 }

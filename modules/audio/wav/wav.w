@@ -35,7 +35,7 @@ pub struct Info {
 	block_align int // bytes per frame
 	data_off    i64
 	data_len    i64
-	frames      i64
+	pcm_frames  i64
 }
 
 union F32Bits {
@@ -104,12 +104,12 @@ pub fn parse(p &u8, n int, total i64) !Info {
 			if data_len > total - data_off {
 				data_len = total - data_off
 			}
-			frames :: data_len / i64(align)
+			pcm_frames :: data_len / i64(align)
 			return Info{
 				...info
-				data_off: data_off
-				data_len: frames * i64(align)
-				frames:   frames
+				data_off:   data_off
+				data_len:   pcm_frames * i64(align)
+				pcm_frames: pcm_frames
 			}
 		}
 		// pad chunks to even size
@@ -147,10 +147,10 @@ fn check_fmt(format Format, channels int, rate int, bits int, align int) !Info {
 	}
 }
 
-// sample_at returns sample `ch` of frame `frame` as a value in -1.0..1.0.
+// sample_at returns sample `ch` of frame `pcm_frame` as a value in -1.0..1.0.
 // `p` is a pointer to the start of the file.
-pub fn sample_at(p &u8, info Info, frame i64, ch int) f32 {
-	q :: p + isize(info.data_off + frame * i64(info.block_align) + i64(ch * info.bits / 8))
+pub fn sample_at(p &u8, info Info, pcm_frame i64, ch int) f32 {
+	q :: p + isize(info.data_off + pcm_frame * i64(info.block_align) + i64(ch * info.bits / 8))
 	return decode_at(q, info.format, info.bits)
 }
 
@@ -182,27 +182,27 @@ pub fn header_len(format Format, channels int) int {
 	return if format == .float { c_float_header_len } else { c_header_len }
 }
 
-// file_len returns the size of a file of `frames` frames.
-pub fn file_len(format Format, channels int, bits int, frames i64) i64 {
-	return i64(header_len(format, channels)) + frames * i64(channels * bits / 8)
+// file_len returns the size of a file of `pcm_frames` frames.
+pub fn file_len(format Format, channels int, bits int, pcm_frames i64) i64 {
+	return i64(header_len(format, channels)) + pcm_frames * i64(channels * bits / 8)
 }
 
-// write_header writes the header of a file of `frames` frames to `dst`, at least `header_len(format, channels)` bytes long.
-pub fn write_header(dst &u8, format Format, channels int, rate int, bits int, frames i64) ! {
+// write_header writes the header of a file of `pcm_frames` frames to `dst`, at least `header_len(format, channels)` bytes long.
+pub fn write_header(dst &u8, format Format, channels int, rate int, bits int, pcm_frames i64) ! {
 	if channels > 65535 || i64(channels) * i64(bits) / 8 > 65535 {
 		return error('${channels} channels of ${bits} bits do not fit a WAV frame'@error)
 	}
 	align :: channels * bits / 8
 	check_fmt(format, channels, rate, bits, align)!
 	header_size :: header_len(format, channels)
-	if frames < 0 || frames > (c_max_data - i64(header_size) + 8) / i64(align) {
-		return error('${frames} frames do not fit a WAV file'@error)
+	if pcm_frames < 0 || pcm_frames > (c_max_data - i64(header_size) + 8) / i64(align) {
+		return error('${pcm_frames} frames do not fit a WAV file'@error)
 	}
 	byte_rate :: i64(rate) * i64(align)
 	if byte_rate > c_max_data {
 		return error('byte rate ${byte_rate} does not fit a WAV file'@error)
 	}
-	data :: u32(frames * i64(align))
+	data :: u32(pcm_frames * i64(align))
 	extensible :: channels > 2
 	tag :: if format == .float { u16(3) } else { u16(1) }
 	write_tag(dst, 0, 'RIFF')
@@ -234,7 +234,7 @@ pub fn write_header(dst &u8, format Format, channels int, rate int, bits int, fr
 		// non PCM fmt chunk should be followed by `fact` chunk
 		write_tag(dst, off, 'fact')
 		binary.write_le_u32_ptr(dst, off + 4, u32(4))
-		binary.write_le_u32_ptr(dst, off + 8, u32(frames))
+		binary.write_le_u32_ptr(dst, off + 8, u32(pcm_frames))
 		off += 12
 	}
 	write_tag(dst, off, 'data')
@@ -298,3 +298,5 @@ fn scale_sample(v f32, full_scale i64) i64 {
 fn round_half(x f64) i64 {
 	return if x < 0.0 { i64(x - 0.5) } else { i64(x + 0.5) }
 }
+
+$load './stream.w'
