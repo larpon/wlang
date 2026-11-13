@@ -84,3 +84,99 @@ fn c_ceil(x f64) f64 $foreign libm 'ceil'
 pub fn ceil(x f64) f64 {
 	return c_ceil(x)
 }
+
+fn c_tan(x f64) f64 $foreign libm 'tan'
+
+// tan returns the tangent of the radian argument `x`.
+@[inline]
+pub fn tan(x f64) f64 {
+	return c_tan(x)
+}
+
+fn c_exp(x f64) f64 $foreign libm 'exp'
+
+// exp returns e raised to the power of `x`.
+@[inline]
+pub fn exp(x f64) f64 {
+	return c_exp(x)
+}
+
+fn c_atan(x f64) f64 $foreign libm 'atan'
+
+// atan returns the arc tangent of `x` in radians.
+@[inline]
+pub fn atan(x f64) f64 {
+	return c_atan(x)
+}
+
+fn c_asin(x f64) f64 $foreign libm 'asin'
+
+// asin returns the arc sine of `x` in radians.
+@[inline]
+pub fn asin(x f64) f64 {
+	return c_asin(x)
+}
+
+fn c_acos(x f64) f64 $foreign libm 'acos'
+
+// acos returns the arc cosine of `x` in radians.
+@[inline]
+pub fn acos(x f64) f64 {
+	return c_acos(x)
+}
+
+fn c_tanh(x f64) f64 $foreign libm 'tanh'
+
+// tanh returns the hyperbolic tangent of `x`.
+@[inline]
+pub fn tanh(x f64) f64 {
+	return c_tanh(x)
+}
+
+fn c_log10(x f64) f64 $foreign libm 'log10'
+
+// log10 returns the base 10 logarithm of `x`.
+@[inline]
+pub fn log10(x f64) f64 {
+	return c_log10(x)
+}
+
+fn c_log2(x f64) f64 $foreign libm 'log2'
+
+// log2 returns the base 2 logarithm of `x`.
+@[inline]
+pub fn log2(x f64) f64 {
+	return c_log2(x)
+}
+
+fn c_round(x f64) f64 $foreign libm 'round'
+
+// round returns `x` rounded half away from zero to the nearest integer value.
+@[inline]
+pub fn round(x f64) f64 {
+	return c_round(x)
+}
+
+fn c_trunc(x f64) f64 $foreign libm 'trunc'
+
+// trunc returns the integer value of `x` rounded toward zero.
+@[inline]
+pub fn trunc(x f64) f64 {
+	return c_trunc(x)
+}
+
+fn c_atan2(y f64, x f64) f64 $foreign libm 'atan2'
+
+// atan2 returns the angle in radians from the positive x axis to the point `x`,`y`.
+@[inline]
+pub fn atan2(y f64, x f64) f64 {
+	return c_atan2(y, x)
+}
+
+fn c_fmod(x f64, y f64) f64 $foreign libm 'fmod'
+
+// fmod returns the remainder of `x` / `y` with the sign of `x`.
+@[inline]
+pub fn fmod(x f64, y f64) f64 {
+	return c_fmod(x, y)
+}
