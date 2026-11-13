@@ -10,3 +10,7 @@ modules/encoding/toml/tests/testdata/toml_lang/
 modules/encoding/toml/tests/testdata/iarna/
 modules/encoding/toml/tests/testdata/toml_rs/
 modules/encoding/toml/tests/testdata/large_toml_file/
+
+# external JSON test suites, see `cmd/tools/download_json_test_suites.w`
+modules/encoding/json/tests/testdata/json_schema_test_suite/
+modules/encoding/json/tests/testdata/json_test_suite/
