@@ -1376,10 +1376,8 @@ fn print_cast(t types.Prim) string {
 		.u64 { '(unsigned long long)' }
 		.usize { '(unsigned long)' }
 		.f32, .f64 { '(double)' }
-		.char { '(int)' }
+		.char { '(int)' } // %c takes int
 		.u8, .u16, .u32 { '(unsigned)' }
 		else { '(int)' }
 	}
-
-	// %c takes int
 }

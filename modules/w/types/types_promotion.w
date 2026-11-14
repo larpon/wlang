@@ -23,9 +23,6 @@ pub fn v_promotion_rank(kind Prim) int {
 		.untyped_int { 28 }
 		else { 0 }
 	}
-
-	// V's `float_literal`
-	// V's `int_literal`
 }
 
 // is_float_kind returns `true` if `p` is a typed or untyped float (host `w.is_float_kind`).

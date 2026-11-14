@@ -507,6 +507,17 @@ fn (f &Fmt) branch_body(a &Ast, block StmtId, allow_inline bool) string {
 	return f.walk(a, block).trim_left(' \t', f.allocator).trim_right('\n', f.allocator)
 }
 
+fn (f &Fmt) match_branch_body(a &Ast, block StmtId, close_line int) string {
+	body :: f.branch_body(a, block, true)
+	pos :: a.stmt(block).pos
+	end_line :: f.line_at(pos.index + pos.len - 1)
+	f.last_emitted_line = end_line
+	if end_line == close_line {
+		return body
+	}
+	return '${body}${f.trailing_comments(end_line)}'@(f.allocator)
+}
+
 // gcd returns the Greatest Common Divisor of `a` and `b` (`gcd(0, n) == n`).
 fn gcd(a int, b int) int {
 	return if b == 0 { a } else { gcd(b, a % b) }
@@ -2014,12 +2025,16 @@ fn (f &Fmt) if_expr(a &Ast, e Expr) string {
 		sb.write_string('match ${f.expr(a, ie.match_expr)} {\n'@(al))
 		f.indent++
 		inner_indents :: f.indents()
-		sb.write_string('${inner_indents}${f.match_case_value(a, ie.match_expr, ie.cond)} ${f.branch_body(a, ie.body, true)}\n'@(al))
+		close_line :: f.line_at(e.pos.index + e.pos.len - 1)
+		sb.write_string(f.leading_comments(a.stmt(ie.body).pos.index, inner_indents))
+		sb.write_string('${inner_indents}${f.match_case_value(a, ie.match_expr, ie.cond)} ${f.match_branch_body(a, ie.body, close_line)}\n'@(al))
 		for el in ie.elseif {
-			sb.write_string('${inner_indents}${f.match_case_value(a, ie.match_expr, el.cond)} ${f.branch_body(a, el.body, true)}\n'@(al))
+			sb.write_string(f.leading_comments(a.stmt(el.body).pos.index, inner_indents))
+			sb.write_string('${inner_indents}${f.match_case_value(a, ie.match_expr, el.cond)} ${f.match_branch_body(a, el.body, close_line)}\n'@(al))
 		}
 		if ie.else_id != c_nothing {
-			sb.write_string('${inner_indents}else ${f.branch_body(a, ie.else_id, true)}\n'@(al))
+			sb.write_string(f.leading_comments(a.stmt(ie.else_id).pos.index, inner_indents))
+			sb.write_string('${inner_indents}else ${f.match_branch_body(a, ie.else_id, close_line)}\n'@(al))
 		}
 		f.indent--
 		sb.write_string('${indents}}'@(al))

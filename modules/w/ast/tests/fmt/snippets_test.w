@@ -167,3 +167,10 @@ fn test_poly_value_arg_is_echoed_as_written() {
 		'z := ValueBuf.<size * 2, int>{}': 'z := ValueBuf.<size * 2, int>{}'
 	})
 }
+
+fn test_match_branch_comments() {
+	expect_formatted(#{
+		'fn f(x int) int {\n\treturn match x {\n\t\t1 { 2 } // one\n\t\t// own line\n\t\t3 { 4 }\n\t\telse { 0 } // else\n\t}\n}': 'fn f(x int) int {\n\treturn match x {\n\t\t1 { 2 } // one\n\t\t// own line\n\t\t3 { 4 }\n\t\telse { 0 } // else\n\t}\n}'
+		'fn f(x int) int {\n\treturn match x { 1 { 2 } else { 0 } } // after\n}': 'fn f(x int) int {\n\treturn match x {\n\t\t1 { 2 }\n\t\telse { 0 }\n\t} // after\n}'
+	})
+}

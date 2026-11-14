@@ -16,12 +16,11 @@ pub fn promote_slots(f &Func) {
 	for p in f.params {
 		match p.kind {
 			.mem, .none { uses[p.slot].ok = false }
+			// parameter is placed in a fitting register...
 			.gp { mark_slot_use(&uses[p.slot], true, 8, .gp) }
 			.f32 { mark_slot_use(&uses[p.slot], true, 4, .f32) }
 			.f64 { mark_slot_use(&uses[p.slot], true, 8, .f64) }
 		}
-
-		// parameter is placed in a fitting register...
 	}
 	for inst in f.insts {
 		if inst.op == .slot_addr {

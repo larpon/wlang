@@ -221,10 +221,8 @@ fn int_fits(s string, type_name string) bool {
 		'int', 'i32' { v >= -2147483648 && v <= 2147483647 }
 		'u32' { v >= 0 && v <= 4294967295 }
 		'u64' { v >= 0 }
-		else { true }
+		else { true } // `i64` fits any integer literal W can parse
 	}
-
-	// `i64` fits any integer literal W can parse
 }
 
 fn check_int(raw string, type_name string, flag_raw string, struct_name string, field_name string) ! {
