@@ -75,7 +75,7 @@ pub fn decode.<$T>(toml_txt string, a mem.Allocator) !T {
 	return error('toml.decode: expected struct, found ${$typeof(T).name}'@error)
 }
 
-// set_enum sets the enum `dst` to the value `value`.
+// set_enum sets enum `dst` to the value `value`.
 fn set_enum(dst &$E, value int) {
 	*dst = E(value)
 }

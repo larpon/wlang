@@ -113,7 +113,7 @@ c_flags :: [21]cli.Flag{
 	cli.Flag{name: 'load-bc', short: '', kind: .value, help: 'run bytecode saved with `-save-bc`'},
 }
 
-// set sets the option of the flag named `name` (a `c_flags` name) to `value`.
+// set sets option of the flag named `name` (a `c_flags` name) to `value`.
 fn (o &Options) set(name string, value string) {
 	if name == 'help' {
 		o.help = true
