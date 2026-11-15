@@ -3,6 +3,8 @@
 
 $import math
 
+// TODO: move/use VecX types via math.vec
+
 // Vec2 is a 2 component `f32` vector.
 pub struct Vec2 {
 	x f32

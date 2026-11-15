@@ -74,6 +74,8 @@ fn frange(lo f32, hi f32) f32 {
 	return lo + (hi - lo) * frand()
 }
 
+// TODO: move/use VecX types via math.vec
+
 struct Vec2 {
 	x f32
 	y f32
