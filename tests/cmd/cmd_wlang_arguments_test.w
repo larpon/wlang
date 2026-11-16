@@ -41,7 +41,7 @@ fn test_arguments_file() {
 	defer {
 		os.rm(w_file, a) or {}
 	}
-	res := os.execute('"${w_bin}" run "${w_file}" one two'@(a), a)
+	res := os.execute('"${w_bin}" -b vm run "${w_file}" one two'@(a), a)
 	assert res.exit_code == 0, res.output
 	assert res.output == 'one\ntwo\n', res.output
 }
@@ -68,11 +68,11 @@ fn test_flags_after_run_error() {
 		os.rm(w_file, a) or {}
 	}
 
-	r1 := os.execute('"${w_bin}" run -e \'println(1)\''@(a), a)
+	r1 := os.execute('"${w_bin}" -b vm run -e \'println(1)\''@(a), a)
 	assert r1.exit_code != 0, 'expected non-zero exit for `run -e`, got:\n${r1.output}'
 	assert r1.output.contains('flags must appear before `run`'), r1.output
 
-	r2 := os.execute('"${w_bin}" run -dump "${w_file}"'@(a), a)
+	r2 := os.execute('"${w_bin}" -b vm run -dump "${w_file}"'@(a), a)
 	assert r2.exit_code != 0, 'expected non-zero exit for `run -dump`, got:\n${r2.output}'
 	assert r2.output.contains('flags must appear before `run`'), r2.output
 }
@@ -81,7 +81,15 @@ fn test_dash_program_args_after_input_pass_through() {
 	a := context.temp_allocator
 	w_bin := build_w(a)
 	code := 'fn main() { for a in arguments() { println(a) } }'
-	res := os.execute('"${w_bin}" run \'${code}\' --verbose -x foo'@(a), a)
+	res := os.execute('"${w_bin}" -b vm run \'${code}\' --verbose -x foo'@(a), a)
 	assert res.exit_code == 0, res.output
 	assert res.output == '${exe.name(a)}\n--verbose\n-x\nfoo\n'@(a), res.output
+}
+
+fn test_run_without_backend_errors() {
+	a := context.temp_allocator
+	w_bin := build_w(a)
+	res := os.execute('"${w_bin}" run \'println(1)\''@(a), a)
+	assert res.exit_code != 0, 'expected non-zero exit for `run` without `-b`, got:\n${res.output}'
+	assert res.output.contains('`${exe.name(a)} run` requires a backend'@(a)), res.output
 }

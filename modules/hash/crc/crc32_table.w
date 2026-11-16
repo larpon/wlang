@@ -2,7 +2,7 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 //
 // NOTE: generated data - do not edit by hand. Regenerate with
-// `./cmd/wlang run cmd/tools/gen_crc_tables.w`, then `./cmd/wlang fmt -w`
+// `wlang run cmd/tools/gen_crc_tables.w`, then `wlang fmt -w`
 
 // c_crc32_t0 is the CRC-32 table for input byte 0 of an eight byte group.
 c_crc32_t0 :: [256]u32{

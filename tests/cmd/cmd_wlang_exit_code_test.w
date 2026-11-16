@@ -40,7 +40,7 @@ fn test_cmd_exit_codes() {
 	cmds := []string{@allocator: a}
 	for t in tests {
 		w_file := os.join_path(c_exit_tests_path, t.file, a)
-		cmds << '"${w_bin}" run "${w_file}"'@(a)
+		cmds << '"${w_bin}" -b vm run "${w_file}"'@(a)
 	}
 	results := jobs.execute(cmds, allocator: a)
 

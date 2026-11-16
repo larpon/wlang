@@ -35,7 +35,7 @@ fn test_o_c_source_implies_c_backend() {
 	source := os.read_file(out, a) or { panic(err.msg()) }
 	assert source.contains('#include'), 'expected C source, got:\n${source}'
 
-	res_run := os.execute('"${w_bin}" -o "${out}" run "${prog}"'@(a), a)
+	res_run := os.execute('"${w_bin}" -b vm -o "${out}" run "${prog}"'@(a), a)
 	assert res_run.exit_code != 0, 'expected failure for -o *.c together with run'
 }
 
@@ -80,7 +80,7 @@ fn test_o_vm_backend_bytecode() {
 	assert load_res.output.contains('hi from -o'), 'unexpected output:\n${load_res.output}'
 
 	out_run := os.join_path(work_dir(a), 'bc_run.wbc', a)
-	res_run := os.execute('"${w_bin}" -o "${out_run}" run "${prog}"'@(a), a)
+	res_run := os.execute('"${w_bin}" -b vm -o "${out_run}" run "${prog}"'@(a), a)
 	assert res_run.exit_code == 0, 'expected success, got:\n${res_run.output}'
 	assert res_run.output.contains('hi from -o'), 'unexpected output:\n${res_run.output}'
 	assert os.is_file(out_run, a), 'expected bytecode to be kept at ${out_run}'

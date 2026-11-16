@@ -70,7 +70,7 @@ fn run_cases(w_bin string, cases []DefineCase, use_e_flag bool, a mem.Allocator)
 		for d in case.defines {
 			args << '"${d}"'@(a)
 		}
-		args << if use_e_flag { "-e '${case.code}'"@(a) } else { "run '${case.code}'"@(a) }
+		args << if use_e_flag { "-e '${case.code}'"@(a) } else { "-b vm run '${case.code}'"@(a) }
 		cmds << args.join(' ', a)
 	}
 	results := jobs.execute(cmds, allocator: a)
@@ -183,6 +183,7 @@ fn test_defines_output() {
 		for d in case.defines {
 			args << '"${d}"'@(a)
 		}
+		args << '-b vm'
 		args << 'run'
 		args << '"${w_file}"'@(a)
 		res := os.execute(args.join(' ', a), a)
@@ -209,7 +210,7 @@ fn test_undefined_define_error() {
 	a := context.temp_allocator
 	w_bin := build_w(a)
 
-	res := os.execute('"${w_bin}" run "println(@d.missing)"'@(a), a)
+	res := os.execute('"${w_bin}" -b vm run "println(@d.missing)"'@(a), a)
 	assert res.exit_code != 0, 'expected non-zero exit for undefined define'
 	assert res.output.contains('undefined compile-time define `@d.missing`'), 'expected error message about undefined define, got: ${res.output}'
 	eprintln('[OK] undefined define error')
@@ -219,10 +220,10 @@ fn test_unused_define_error() {
 	a := context.temp_allocator
 	w_bin := build_w(a)
 
-	res := os.execute('"${w_bin}" -d unused_flag run "println(1)"'@(a), a)
+	res := os.execute('"${w_bin}" -d unused_flag -b vm run "println(1)"'@(a), a)
 	assert res.exit_code != 0, 'expected non-zero exit for unused define'
 	assert res.output.contains('unused compile-time define `-d unused_flag`'), 'expected error message about unused define, got: ${res.output}'
-	uncalled := os.execute('"${w_bin}" -d in_uncalled_fn run \'fn uncalled() { println(@d.in_uncalled_fn) }\nprintln(1)\''@(a), a)
+	uncalled := os.execute('"${w_bin}" -d in_uncalled_fn -b vm run \'fn uncalled() { println(@d.in_uncalled_fn) }\nprintln(1)\''@(a), a)
 	assert uncalled.exit_code == 0, 'expected define read in an uncalled fn to be used, got: ${uncalled.output}'
 	eprintln('[OK] unused define error')
 }
@@ -250,6 +251,7 @@ fn test_compile_time_if_top_level() {
 		for d in case.defines {
 			args << '"${d}"'@(a)
 		}
+		args << '-b vm'
 		args << 'run'
 		args << '"${test_file}"'@(a)
 		cmds << args.join(' ', a)
@@ -317,6 +319,7 @@ fn test_compile_time_if_nested_decls() {
 		for d in case.defines {
 			args << '"${d}"'@(a)
 		}
+		args << '-b vm'
 		args << 'run'
 		args << '"${w_file}"'@(a)
 		cmds << args.join(' ', a)

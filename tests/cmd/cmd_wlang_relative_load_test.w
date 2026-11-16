@@ -66,7 +66,7 @@ fn test_relative_load_resolves_against_the_loading_file() {
 	for load_case in c_rel_load_cases {
 		dir := os.norm_path(os.join_path(base, load_case.cwd, a), a)
 		input := if load_case.input == '' { os.real_path(prog, a) } else { load_case.input }
-		cmd := 'cd "${dir}" && "${w_bin}" run "${input}"'@(a)
+		cmd := 'cd "${dir}" && "${w_bin}" -b vm run "${input}"'@(a)
 		res := os.execute(cmd, a)
 		if res.exit_code != 0 {
 			errs << 'command `${cmd}`: exit code ${res.exit_code}\n${res.output}'@(a)

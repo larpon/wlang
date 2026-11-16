@@ -2,7 +2,7 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 //
 // NOTE: generated data - do not edit by hand. Regenerate with
-// `./cmd/wlang run cmd/tools/gen_zip_tables.w`, then `./cmd/wlang fmt -w`
+// `wlang run cmd/tools/gen_zip_tables.w`, then `wlang fmt -w`
 
 c_length_code :: [259]u8{
 	0, 0, 0, 0, 1, 2, 3,

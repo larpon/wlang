@@ -54,7 +54,7 @@ fn test_gen_w_output_runs() {
 	backend := $if @backend.c { 'c' } $else { 'vm' }
 	// NOTE: PID and backend to keep parallel runs separate
 	out := os.join_path(os.w_tmp_dir(a), 'w_cmd_build_test_gen_w_output_${backend}_${os.getpid()}.w'@(a), a)
-	gen_res := os.execute('"${w_exe}" run "${gen_w}" --out="${out}"'@(a), a)
+	gen_res := os.execute('"${w_exe}" -b vm run "${gen_w}" --out="${out}"'@(a), a)
 	assert gen_res.exit_code == 0, 'running ${gen_w} failed:\n${gen_res.output}'
 	run_res := os.execute('"${w_exe}" -b c run "${out}"'@(a), a)
 	assert run_res.exit_code == 0, 'the generated ${out} failed:\n${run_res.output}'

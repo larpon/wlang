@@ -34,7 +34,7 @@ fn test_code_root_resolves_per_input_dir() {
 		prog := os.join_path(dir, 'prog.w', a)
 		os.write_file(prog, c_code_root_prog, a) or { panic(err.msg()) }
 
-		res := os.execute('"${w_bin}" run "${prog}"'@(a), a)
+		res := os.execute('"${w_bin}" -b vm run "${prog}"'@(a), a)
 		if res.exit_code != 0 {
 			errs << '${subdir}: exit code ${res.exit_code}\n${res.output}'@(a)
 			continue

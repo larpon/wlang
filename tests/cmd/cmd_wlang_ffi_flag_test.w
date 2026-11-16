@@ -58,12 +58,14 @@ fn test_ffi_flag_errors() {
 	cases << FFIFlagCase{
 		name:         'vm: a missing `\$flag` is a C target only error'
 		file:         'w_ffi_missing_flag_vm.w'
+		flags:        '-b vm'
 		code:         c_missing_flag_code
 		not_contains: 'no C `\$flag` is set for it'
 	}
 	cases << FFIFlagCase{
 		name:        'vm: `\$flag` outside a `\$c` block errors'
 		file:        'w_just_single_flag.w'
+		flags:       '-b vm'
 		code:        '\$flag .c-ld libm #flag -lm\nfn main() {\n\tprintln(1)\n}\n'
 		expect_fail: true
 		contains:    'only valid inside a `\$c <lib> { ... }` block'
@@ -71,6 +73,7 @@ fn test_ffi_flag_errors() {
 	cases << FFIFlagCase{
 		name:        'vm: a bad entry in a `\$c` block errors'
 		file:        'w_bad_c_block.w'
+		flags:       '-b vm'
 		code:        "libm :: \$system_library 'libm'\n\$c libm {\n\tgarbage\n}\nfn main() {\n\tprintln(1)\n}\n"
 		expect_fail: true
 		contains:    'unexpected entry in `\$c libm` block'

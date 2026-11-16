@@ -22,7 +22,7 @@ fn test_cmd_errors_backtrace_output() {
 			panic('${os.file_name(w_file, a)}: failed to read .txt file: ${err.msg()}')
 		}
 
-		cmd := '"${w_bin}" -backtrace run "${w_file}"'@(a)
+		cmd := '"${w_bin}" -backtrace -b vm run "${w_file}"'@(a)
 		res := os.execute(cmd, a)
 		if res.exit_code == 0 {
 			panic('${os.file_name(w_file, a)}: expected non-zero exit code but got 0\n${res.output}')

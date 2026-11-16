@@ -11,7 +11,7 @@ fn wseed_check(seed_dir string) os.Result {
 	a := context.temp_allocator
 	w_exe := exe.w(allocator: a) or { panic(err.msg()) }
 	root := os.dir(@w.modules, a)
-	return os.execute('cd "${root}" && "${w_exe}" run cmd/tools/wseed.w -check -o "${seed_dir}"'@(a), a)
+	return os.execute('cd "${root}" && "${w_exe}" -b vm run cmd/tools/wseed.w -check -o "${seed_dir}"'@(a), a)
 }
 
 // test_seeds_bootstrap_current_source fails if seed C sources in `seed/` must/should be refreshed.

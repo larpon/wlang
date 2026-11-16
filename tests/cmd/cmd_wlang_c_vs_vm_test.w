@@ -115,7 +115,7 @@ fn test_c_backend_matches_vm_on_suite() {
 	for rel in rels {
 		file := os.join_path(root, rel, a)
 		flags := defines.faster_exits(rel, as_d_flags: true, allocator: a)
-		cmds << '"${w_bin}" ${flags} run "${file}"'@(a)
+		cmds << '"${w_bin}" ${flags} -b vm run "${file}"'@(a)
 		cmds << '"${w_bin}" ${flags} -b c run "${file}"'@(a)
 	}
 	results := jobs.execute(cmds, allocator: a)

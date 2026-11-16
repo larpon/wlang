@@ -88,8 +88,8 @@ fn test_str_join_no_leak() {
 	for name in c_examples {
 		w_file :: os.join_path(@code.dir, '${name}.w'@(a), a)
 		cmds << '"${w_bin}" -cc \'gcc -fsanitize=address,leak -g\' -b c run "${w_file}"'@(a)
-		cmds << '"${w_bin}" run "${w_file}"'@(a)
-		cmds << '"${w_bin}" -d trace_allocators run "${w_file}"'@(a)
+		cmds << '"${w_bin}" -b vm run "${w_file}"'@(a)
+		cmds << '"${w_bin}" -d trace_allocators -b vm run "${w_file}"'@(a)
 	}
 	results :: jobs.execute(cmds, allocator: a)
 

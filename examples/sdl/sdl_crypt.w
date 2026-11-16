@@ -19,7 +19,7 @@
 //   wlang -b c run crypt.w
 //   wlang -b c -d seed=7 run crypt.w       // seed dungeon generator
 //   wlang -b c -d auto_quit=5 run crypt.w  // exit after N seconds
-//   wlang run crypt.w                      // bytecode VM can run it but it is very slow currently
+//   wlang -b vm run crypt.w                // bytecode VM can run it but it is very slow currently
 $import math
 $import sdl
 $import os.input

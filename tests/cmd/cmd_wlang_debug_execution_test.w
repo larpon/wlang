@@ -28,7 +28,7 @@ fn test_debug_execution_bitwise_output() {
 
 	errs := []string{@allocator: a}
 	for case in c_debug_cases {
-		res := os.execute('"${w_bin}" run \'${case.code}\''@(a), a)
+		res := os.execute('"${w_bin}" -b vm run \'${case.code}\''@(a), a)
 		if res.exit_code != 0 {
 			errs << '${case.name}: exit code ${res.exit_code}\n${res.output}'@(a)
 			continue

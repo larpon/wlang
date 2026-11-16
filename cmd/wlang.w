@@ -22,6 +22,7 @@ $import w.types
 version :: '0.1.0'
 version_info :: $run w_version_string()
 exit_code_cli_usage_error :: 64 // "Command-line usage error"
+c_default_backend :: w.Backend.c // backend used if `-b` is not passed explicitly
 
 fn w_version_string() string {
 	os.find_abs_path_of_executable('git') or { return 'wlang v${version}' }
@@ -76,7 +77,7 @@ struct Options {
 	save_bc          string
 	load_bc          string
 	output           string
-	backend          string = 'vm' // 'vm' = bytecode VM (default), 'c'/'C' = transpile to C99
+	backend          string // 'vm' = bytecode VM, 'c'/'C' = transpile to C99, `c_default_backend` if empty
 	cc               string
 	cflags           []string
 	ldflags          []string
@@ -93,7 +94,7 @@ c_flags :: [21]cli.Flag{
 	cli.Flag{name: 'help', short: 'h', kind: .toggle, help: 'show this help'},
 	cli.Flag{name: 'version', short: 'v', kind: .toggle, help: 'show the version'},
 	cli.Flag{name: 'interpret', short: 'e', kind: .toggle, help: 'the input is W code, not a file'},
-	cli.Flag{name: 'backend', short: 'b', kind: .value, help: '`vm` (default), `c`, `jit` or `wasm` (also selected by `-o x.wasm`)'},
+	cli.Flag{name: 'backend', short: 'b', kind: .value, help: '`vm`, `c`, `jit` or `wasm` (`wasm`/`vm` implicit via `-o x.wasm`/`-o x.wbc`)'},
 	cli.Flag{name: 'output', short: 'o', kind: .value, help: 'write an executable, C source (`.c`) or bytecode (`.wbc`) to the path'},
 	cli.Flag{name: 'define', short: 'd', kind: .list, help: 'compile time define `name` or `name=value`'},
 	cli.Flag{name: 'load', short: 'l', kind: .list, help: 'load a file into the REPL'},
@@ -496,6 +497,11 @@ fn main() {
 			exit(exit_code_cli_usage_error)
 		}
 		program_args = cl.rest.slice_clone(1, cl.rest.len, al)
+		if opt.backend == '' {
+			exe_name :: exe.name(al)
+			eprintln('`${exe_name} run` requires a backend. Usage: ${exe_name} -b <vm|c|jit|wasm> <flags> run <file.w> [args]'@(al))
+			exit(exit_code_cli_usage_error)
+		}
 	} else {
 		if opt.paths.len == 0 {
 			if opt.output != '' {
@@ -515,10 +521,15 @@ fn main() {
 		file_path_or_code = opt.paths[0]
 		program_args = opt.paths.slice_clone(1, opt.paths.len, al)
 	}
-	backend := backend_from(opt.backend) or {
-		eprintln('unknown backend "${opt.backend}" (use `vm`, `c`, `jit` or `wasm`)')
-		exit(exit_code_cli_usage_error)
-		return
+	backend := c_default_backend
+	if opt.backend != '' {
+		backend = backend_from(opt.backend) or {
+			eprintln('unknown backend "${opt.backend}" (use `vm`, `c`, `jit` or `wasm`)')
+			exit(exit_code_cli_usage_error)
+			return
+		}
+	} else if opt.output.ends_with('.wbc') {
+		backend = .vm
 	}
 	if opt.output.ends_with('.wasm') {
 		backend = .wasm
