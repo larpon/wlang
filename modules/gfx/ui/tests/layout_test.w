@@ -88,3 +88,39 @@ fn test_ui_layout() {
 	}
 	panic('unbalanced open must fail `end`')
 }
+
+fn slider_frame(layout &ui.UI) {
+	layout.begin(200, 100)
+	layout.open(id: 'root', width: ui.grow(), height: ui.grow(), padding: ui.pad_all(10.0))
+	layout.open(id: 'slider', width: ui.fixed(100.0), height: ui.fixed(20.0))
+	layout.close()
+	layout.close()
+	layout.end() or { panic(err.msg()) }
+}
+
+fn test_ui_drag() {
+	layout := ui.new() or { panic(err.msg()) }
+	layout.set_pointer(35.0, 15.0, false)
+	slider_frame(layout)
+	assert !layout.is_active('slider')
+	// press slider
+	layout.set_pointer(35.0, 15.0, true)
+	slider_frame(layout)
+	assert layout.is_active('slider')
+	assert feq(layout.pointer_relative_x('slider'), 0.25)
+	// drag outside
+	layout.set_pointer(500.0, 90.0, true)
+	slider_frame(layout)
+	assert layout.is_active('slider')
+	assert feq(layout.pointer_relative_x('slider'), 1.0)
+	assert feq(layout.pointer_relative_y('slider'), 1.0)
+	// release
+	layout.set_pointer(500.0, 90.0, false)
+	slider_frame(layout)
+	assert !layout.is_active('slider')
+	// press outside does not activate
+	layout.set_pointer(150.0, 80.0, true)
+	slider_frame(layout)
+	assert !layout.is_active('slider')
+	layout.free()
+}

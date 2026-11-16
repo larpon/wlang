@@ -177,6 +177,7 @@ pub struct UI {
 	pointer_y        f32
 	is_pointer_down  bool
 	was_pointer_down bool
+	active_id        string
 }
 
 // new returns a new heap allocated `UI` instance. Element pool is preallocated via `desc.allocator`.
@@ -192,6 +193,9 @@ pub fn new(desc gfx.Desc) !&UI {
 
 // free releases the `UI` resources.
 pub fn (u &UI) free() {
+	if u.active_id.len > 0 {
+		u.allocator.free(u.active_id.str)
+	}
 	u.elements.free()
 	u.open_stack.free()
 	u.allocator.free(u)
@@ -199,6 +203,11 @@ pub fn (u &UI) free() {
 
 // begin starts a new frame of `w` x `h` layout pixels.
 pub fn (u &UI) begin(w int, h int) {
+	if u.is_pointer_down && !u.was_pointer_down {
+		u.set_active_id(u.top_id())
+	} else if !u.is_pointer_down {
+		u.set_active_id('')
+	}
 	u.element_count = 0
 	u.open_depth = 0
 	u.has_overflowed = false
@@ -300,6 +309,13 @@ pub fn (u &UI) end() ! {
 		u.place_children(i)
 	}
 	return
+}
+
+fn (u &UI) set_active_id(id string) {
+	if u.active_id.len > 0 {
+		u.allocator.free(u.active_id.str)
+	}
+	u.active_id = if id.len > 0 { id.clone(u.allocator) } else { '' }
 }
 
 fn (u &UI) fit_axis(index int, is_horizontal bool) {
@@ -532,6 +548,42 @@ pub fn (u &UI) is_hovered(id string) bool {
 // is_clicked returns `true` if left button is pressed during the frame while hovering element `id` (edge *inclusive*).
 pub fn (u &UI) is_clicked(id string) bool {
 	return u.is_pointer_down && !u.was_pointer_down && u.is_hovered(id)
+}
+
+// is_active returns `true` if left button is pressed on `id` and stay pressed.
+// is_active can be used for when the mouse pointer e.g. leaves `id` but button is still pressed to handle
+// elements like sliders and other types of drag controls.
+// NOTE: Only to be used after calling `end()`
+pub fn (u &UI) is_active(id string) bool {
+	return u.active_id.len > 0 && u.active_id == id
+}
+
+// pointer_relative_x returns the pointer x relative to element `id`.
+// 0.0 for left edge
+// 1.0 for right edge
+// NOTE: value is clamped between 0.0..1.0
+pub fn (u &UI) pointer_relative_x(id string) f32 {
+	rect :: u.element_rect(id)
+	return clamp_fraction(if rect.w > 0.0 { (u.pointer_x - rect.x) / rect.w } else { f32(0.0) })
+}
+
+// pointer_relative_y returns the pointer y relative to element `id`.
+// 0.0 for top edge
+// 1.0 for bottom edge
+// NOTE: value is clamped between 0.0..1.0
+pub fn (u &UI) pointer_relative_y(id string) f32 {
+	rect :: u.element_rect(id)
+	return clamp_fraction(if rect.h > 0.0 { (u.pointer_y - rect.y) / rect.h } else { f32(0.0) })
+}
+
+fn clamp_fraction(x f32) f32 {
+	return if x < 0.0 {
+		f32(0.0)
+	} else if x > 1.0 {
+		f32(1.0)
+	} else {
+		x
+	}
 }
 
 // top_id returns `id` of topmost element with `id` under the pointer, or `''`.
