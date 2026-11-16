@@ -86,3 +86,27 @@ fn test_utf8_len() {
 	assert term.utf8_len(~u8(0xe3)) == 3
 	assert term.utf8_len(~u8(0xf0)) == 4
 }
+
+fn test_parse_key() {
+	assert term.parse_key([]u8{}).code == .none
+	assert term.parse_key([u8(`a`)]).code == .char
+	assert term.parse_key([u8(`a`)]).ch == u8(`a`)
+	assert term.parse_key([u8(` `)]).ch == u8(` `)
+	assert term.parse_key([u8(13)]).code == .enter
+	assert term.parse_key([u8(127)]).code == .backspace
+	assert term.parse_key([u8(9)]).code == .tab
+	assert term.parse_key([u8(27)]).code == .escape
+	assert term.parse_key([u8(27), `[`, `A`]).code == .up
+	assert term.parse_key([u8(27), `[`, `B`]).code == .down
+	assert term.parse_key([u8(27), `[`, `C`]).code == .right
+	assert term.parse_key([u8(27), `O`, `D`]).code == .left
+	assert term.parse_key([u8(27), `[`, `3`, `~`]).code == .delete
+	ctrl_c :: term.parse_key([u8(3)])
+	assert ctrl_c.code == .char && ctrl_c.ctrl && ctrl_c.ch == u8(`c`)
+}
+
+fn test_raw_mode_without_terminal() {
+	mode := term.enable_raw_mode() or { return }
+	term.read_key()
+	mode.restore()
+}

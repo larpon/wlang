@@ -17,6 +17,7 @@ $c crt {
 	#include <wchar.h>
 	#include <direct.h>
 	#include <io.h>
+	#include <conio.h>
 }
 
 kernel32 :: $system_library 'kernel32'
@@ -522,3 +523,4 @@ pub fn input_character() int {
 $load './colors.w'
 $load './control.w'
 $load './utf8.w'
+$load './raw.w'
