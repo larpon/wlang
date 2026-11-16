@@ -552,10 +552,8 @@ fn (g &Gen) run() CResult {
 	}
 }
 
-// c_parts is how many C files a program is compiled as, in parallel. More parts do not compile faster: all parts
-// parse the same types and prototypes. c_parts_min_bytes is the fn code size below which a program stays one file.
-c_parts :: 3
-c_parts_min_bytes :: 262144
+c_parts :: 3 // how many C files program can be compiled in parallel
+c_parts_min_bytes :: 262144 // limit for when a C file is attempted as a separate/parallel compile
 
 // builder_view returns the bytes of `b` as a string, valid while `b` is not changed.
 fn builder_view(b strings.Builder) string {

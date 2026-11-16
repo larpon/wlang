@@ -232,7 +232,7 @@ fn (c &Cat) type_of_global(sym Sym) types.TypeId {
 	unit := sym.unit
 	cur := unit.syms[c.sym_ident(sym)]
 	if cur.key in c.typed_globals || (cur.tid > 0 && (cur.expr == ast.c_nothing || c.is_ffi_lib_sym(cur))) {
-		// NOTE: a global whose initializer failed stays without a type, so its errors show up once
+		// NOTE: a global whose initializer failed get no type so its errors show up once
 		return cur.tid
 	}
 	if cur.key in c.typing_globals {

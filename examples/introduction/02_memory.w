@@ -128,7 +128,7 @@ fn main() {
 	assert copy == literal // same content ...
 	assert copy.str != literal.str // ... in different memory
 	first := &u8(copy.str)
-	*first = `j` // the copy can be changed, the literal stays as it is
+	*first = `j` // the copy can be changed
 	println('${literal} became ${copy}'@temp)
 	message :: 'something failed'@error // `@error` clones it into `context.error_allocator` the same way
 	assert message.str != 'something failed'.str

@@ -101,8 +101,7 @@ pub fn query_unescape(s string, a mem.Allocator) !string {
 	return unescape(s, .encode_query_component, a)
 }
 
-// path_unescape returns `s` with all `%AB` escapes decoded, allocated via `a`. Unlike `query_unescape`,
-// a `+` stays a `+`. It returns an error if a `%` is not followed by two hexadecimal digits.
+// path_unescape returns `s` with all `%AB` escapes decoded, allocated via `a`.
 pub fn path_unescape(s string, a mem.Allocator) !string {
 	return unescape(s, .encode_path_segment, a)
 }

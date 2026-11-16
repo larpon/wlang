@@ -1042,7 +1042,7 @@ fn (g &Gen) gen_for_loop(b strings.Builder, st ast.Stmt, c_label string) {
 			init_s :: if s.init == ast.c_nothing { '' } else { g.inline_stmt(s.init) }
 			incr_s :: if s.incr == ast.c_nothing { '' } else { g.gen_expr(s.incr) }
 			if s.prelude.len > 0 {
-				// NOTE: the increment stays in the loop header so `continue` works
+				// NOTE: increment should stay in loop header so `continue` works
 				g.line(b, 'for (${init_s}; ; ${incr_s}) {')
 				g.indent++
 				g.gen_for_prelude_and_cond(b, s, if s.cond == ast.c_nothing {

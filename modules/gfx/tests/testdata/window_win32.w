@@ -104,7 +104,7 @@ fn win32_window() {
 	pump(gfx_context, 100, events)
 	assert gfx_context.window_x(window) == 50
 	assert gfx_context.window_y(window) == 60
-	// the client area stays in place without a frame
+	// client area does not move without a frame
 	gfx_context.set_window_decorated(window, false) or { panic(err.msg()) }
 	assert !gfx_context.is_window_decorated(window)
 	assert gfx_context.window_x(window) == 50 && gfx_context.window_width(window) == 200

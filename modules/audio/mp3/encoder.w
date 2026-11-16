@@ -816,8 +816,7 @@ fn (e &Encoder) psy_short(xr_at int, allowed &f32) f32 {
 	return pe
 }
 
-// vbr_allowed returns the allowed noise `a` of a band scaled for `vbr_quality`. The noise of a tonal band of energy
-// `en` stays at least `vbr_snr` below its energy, but not far below `a`.
+// vbr_allowed returns the allowed noise `a` of a band scaled for `vbr_quality`.
 fn (e &Encoder) vbr_allowed(a f32, en f32) f32 {
 	if e.vbr_snr == 0 {
 		return a
@@ -947,8 +946,8 @@ fn (e &Encoder) encode_mp3_frame() ! {
 // allocate_cbr quantizes the granules of an MP3 frame of `slot_len` main data bytes and `reservoir` bytes of the bit
 // reservoir.
 fn (e &Encoder) allocate_cbr(slot_len int, reservoir int) {
-	// a tenth of the bits stays in the reservoir until it is nearly full. Granules of short blocks and of a high
-	// perceptual entropy get these bits.
+	// 1/10th of bits live in the reservoir until it is almost full.
+	// Granules of short blocks and of a high perceptual entropy get these bits.
 	total_bits := (reservoir + slot_len) * 8
 	mean_bits := slot_len * 8 / e.granules
 	res_max := e.max_reservoir * 8

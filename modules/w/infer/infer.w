@@ -702,9 +702,7 @@ fn (c &Infer) infer_member_call(code_ast &ast.Ast, scope_id string, callee ast.E
 		&& c.facts.find_var(left.data.ident.value, scope_id) <= 0 {
 		return error('(${@code.file}:${@code.line}) cannot infer receiver type for method ".${callee.data.ident.value}"'@error)
 	}
-	// a bare array/fixed array/map receiver answers the builtin method special cases first (the
-	// host checks `container_method_return_type` before the receiver scope; an alias receiver
-	// stays an alias here, so its own methods still win below)
+
 	alias_kept := c.facts.resolve_type(recv_type, scope_id)
 	akind :: c.ts.kind_of(alias_kept)
 	if akind == .array || akind == .fixed_array || akind == .map_type {
@@ -716,7 +714,7 @@ fn (c &Infer) infer_member_call(code_ast &ast.Ast, scope_id string, callee ast.E
 		}
 	}
 	// `resolve_member` checks the receiver's own scope before unwrapping an alias, so an
-	// alias' methods win over the aliased type's (`alias Builder = []u8` has its own `clone`)
+	// alias' methods has precedence over the aliased type's
 	if info := c.facts.resolve_member(recv_type, callee.data.ident.value, scope_id) {
 		if info.method_scope_id != '' {
 			mt := c.facts.find_fn_tid(callee.data.ident.value, info.method_scope_id)
@@ -726,7 +724,7 @@ fn (c &Infer) infer_member_call(code_ast &ast.Ast, scope_id string, callee ast.E
 		}
 	}
 	resolved := c.facts.resolve_type(recv_type, scope_id, alias: true)
-	// a user declared method on an array/map receiver type lives at `<scope>.[]T` / `<scope>.#[K]V`
+	// user declared method on an array/map receiver type lives at `<scope>.[]T` / `<scope>.#[K]V`
 	if t := c.user_container_method_return_tid(resolved, callee.data.ident.value, scope_id) {
 		return t
 	}

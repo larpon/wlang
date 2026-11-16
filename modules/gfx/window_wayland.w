@@ -452,8 +452,7 @@ fn (s &WaylandState) drop_buffers(slot int) {
 	}
 }
 
-// wl_resize_window rebuilds window `slot` at its pending configure size. The
-// render target image is resized in place, so its handle stays valid.
+// wl_resize_window rebuilds window `slot` at its pending configure size.
 fn (c &Context) wl_resize_window(wayland &WaylandState, slot int) {
 	window_slot := &wayland.windows[slot]
 	new_width :: window_slot.pending_width

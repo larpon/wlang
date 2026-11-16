@@ -214,9 +214,7 @@ pub struct ParamRec {
 	is_variadic bool
 }
 
-// The `TypeData` variants below. Each carries only the fields its `kind`
-// needs; `TypeRec.kind` selects the live member. `refs` is common to every kind
-// (any type can be a reference) so it stays on `TypeRec`.
+// The `TypeData` variants below. Each have only the fields its `kind`.
 
 // PrimData is the data of a `primitive`.
 pub struct PrimData {
