@@ -86,10 +86,11 @@ fn test_dash_program_args_after_input_pass_through() {
 	assert res.output == '${exe.name(a)}\n--verbose\n-x\nfoo\n'@(a), res.output
 }
 
-fn test_run_without_backend_errors() {
+fn test_default_backend_uses_c() {
 	a := context.temp_allocator
 	w_bin := build_w(a)
-	res := os.execute('"${w_bin}" run \'println(1)\''@(a), a)
-	assert res.exit_code != 0, 'expected non-zero exit for `run` without `-b`, got:\n${res.output}'
-	assert res.output.contains('`${exe.name(a)} run` requires a backend'@(a)), res.output
+	code := 'fn main() { \$if @backend.c { println("c") } \$else { println("other") } }'
+	res := os.execute('"${w_bin}" run \'${code}\''@(a), a)
+	assert res.exit_code == 0, res.output
+	assert res.output == 'c\n', res.output
 }

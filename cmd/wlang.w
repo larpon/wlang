@@ -497,11 +497,12 @@ fn main() {
 			exit(exit_code_cli_usage_error)
 		}
 		program_args = cl.rest.slice_clone(1, cl.rest.len, al)
-		if opt.backend == '' {
-			exe_name :: exe.name(al)
-			eprintln('`${exe_name} run` requires a backend. Usage: ${exe_name} -b <vm|c|jit|wasm> <flags> run <file.w> [args]'@(al))
-			exit(exit_code_cli_usage_error)
-		}
+		// NOTE: uncomment to error on omitted `-b` + `run` ...
+		// if opt.backend == '' {
+		// 	exe_name :: exe.name(al)
+		// 	eprintln('`${exe_name} run` requires a backend. Usage: ${exe_name} -b <vm|c|jit|wasm> <flags> run <file.w> [args]'@(al))
+		// 	exit(exit_code_cli_usage_error)
+		// }
 	} else {
 		if opt.paths.len == 0 {
 			if opt.output != '' {
