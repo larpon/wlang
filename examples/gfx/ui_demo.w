@@ -8,7 +8,10 @@
 //   cmd/wlang -b c run examples/gfx/ui_demo.w --windowed
 
 $import gfx
+$import gfx.font
+$import gfx.paint
 $import gfx.ui
+$import os.font as system_font
 $import os.input
 $import time
 
@@ -17,10 +20,11 @@ c_terminal_height :: 64
 c_window_scale :: 4
 c_button_id :: 'button'
 
-// App carries the context, the render target, the layout engine and the state the button changes.
 struct App {
 	ctx                  &gfx.Context
-	target               gfx.Image
+	term_device          &paint.TermDevice
+	image_device         &paint.ImageDevice // `nil` in terminal mode
+	painter              &paint.Painter
 	ui_layout            &ui.UI
 	input_state          &input.Input
 	element_scale        f32 = 1.0
@@ -29,18 +33,27 @@ struct App {
 }
 
 fn new_app() !&App {
-	ctx := gfx.new()!
-	return &App{
-		ctx:         ctx
-		target:      ctx.make_image(width: c_terminal_width, height: c_terminal_height)!
-		ui_layout:   ui.new()!
-		input_state: input.new()!
+	term_device := paint.new_term_device(c_terminal_width, c_terminal_height, .half_block, context.@allocator)!
+	app := &App{
+		ctx:          gfx.new()!
+		term_device:  term_device
+		image_device: nil
+		painter:      paint.new_painter(term_device.device())
+		ui_layout:    ui.new()!
+		input_state:  input.new()!
 	}
+	app.ui_layout.set_painter(app.painter)
+	return app
 }
 
 fn (a &App) free() {
 	a.input_state.free()
 	a.ui_layout.free()
+	a.painter.free()
+	a.term_device.free()
+	if a.image_device != nil {
+		a.image_device.free()
+	}
 	a.ctx.free()
 }
 
@@ -55,7 +68,9 @@ fn (a &App) frame() ! {
 		button_color = gfx.rgb(110, 160, 255)
 	}
 
-	layout.begin(a.ctx.image_width(a.target), a.ctx.image_height(a.target))
+	// ~1 text row of the terminal, or 3 pixels of text per layout unit if in window rendered
+	layout.text_size = if scale > 1.0 { 3.0 * scale } else { f32(2.0) }
+	layout.begin(a.painter.width(), a.painter.height())
 	layout.open(
 		id:      'root'
 		width:   ui.grow()
@@ -65,7 +80,15 @@ fn (a &App) frame() ! {
 		padding: ui.pad_all(3.0 * scale)
 		color:   gfx.rgb(18, 20, 32)
 	)
-	layout.open(id: 'header', width: ui.grow(), height: ui.fixed(8.0 * scale), color: gfx.rgb(44, 48, 80))
+	layout.open(
+		id:      'header'
+		width:   ui.grow()
+		height:  ui.fixed(8.0 * scale)
+		padding: ui.pad_xy(3.0 * scale, 0.0)
+		align_y: .center
+		color:   gfx.rgb(44, 48, 80)
+		text:    'W gfx.ui demo'
+	)
 	layout.close()
 	layout.open(id: 'body', width: ui.grow(), height: ui.grow(), dir: .left_to_right, gap: 3.0 * scale)
 	layout.open(id: 'sidebar', width: ui.fixed(22.0 * scale), height: ui.grow(), color: gfx.rgb(30, 33, 52))
@@ -83,9 +106,13 @@ fn (a &App) frame() ! {
 		id:           'card'
 		width:        ui.grow()
 		height:       ui.percent(a.card_height_fraction)
+		align_x:      .center
+		align_y:      .center
 		color:        gfx.rgb(38, 60, 52)
 		border:       1.0 * scale
 		border_color: gfx.rgb(90, 180, 120)
+		text:         'clicks: ${a.button_clicks}'@temp
+		text_color:   gfx.rgb(170, 230, 190)
 	)
 	layout.close()
 	layout.open(
@@ -93,9 +120,11 @@ fn (a &App) frame() ! {
 		width:        ui.fixed(30.0 * scale)
 		height:       ui.fixed(10.0 * scale)
 		align_x:      .center
+		align_y:      .center
 		color:        button_color
 		border:       1.0 * scale
 		border_color: gfx.rgb(220, 230, 255)
+		text:         'click me'
 	)
 	layout.close()
 	layout.close() // content
@@ -103,14 +132,13 @@ fn (a &App) frame() ! {
 	layout.close() // root
 	layout.end()!
 
-	a.ctx.begin_pass(target: a.target, clear_color: gfx.rgb(0, 0, 0))!
-	layout.draw(a.ctx)
-	a.ctx.end_pass()
-	a.ctx.commit()
+	a.painter.begin(clear_color: gfx.rgb(0, 0, 0))!
+	layout.draw(a.painter)
+	a.painter.end()
 }
 
 fn (a &App) print_frame(label string) ! {
-	ansi_frame := a.ctx.term_string(a.target)!
+	ansi_frame := a.term_device.string(context.@allocator)
 	print(ansi_frame)
 	context.@allocator.free(ansi_frame.str)
 	println('${label}: hovering `${a.ui_layout.top_id()}`, clicks: ${a.button_clicks}\e[K'@temp)
@@ -157,9 +185,14 @@ fn (a &App) run_window() {
 		println('no compositor: ${err.msg()}'@temp)
 		return
 	}
-	a.ctx.destroy_image(a.target)
-	a.target = a.ctx.window_image(window) or { panic(err.msg()) }
+	a.image_device = paint.new_image_device(a.ctx, a.ctx.window_image(window) or { panic(err.msg()) }, context.@allocator)
+	a.painter.device = a.image_device.device()
 	a.element_scale = c_window_scale
+	font_path :: system_font.default(filter: system_font.filter_fn_is_ttf, allocator: context.temp_allocator)
+	text_font := font.load_from_file(font_path, context.@allocator) or { nil }
+	if text_font != nil {
+		a.painter.set_font(text_font)
+	}
 
 	event := input.Event{}
 	printed_clicks := 0
@@ -198,6 +231,9 @@ fn (a &App) run_window() {
 		time.sleep(10 * time.millisecond)
 	}
 	a.ctx.close_window(window)
+	if text_font != nil {
+		text_font.free()
+	}
 }
 
 fn main() {

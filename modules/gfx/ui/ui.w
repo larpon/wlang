@@ -2,13 +2,17 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 
 // `gfx.ui` is a CLAY style immediate mode layout engine. Declare an element tree with `begin`, `open`, `close` and
-// `end` each frame, `draw` renders the solved sizes and positions with the `gfx` 2D API.
+// `end` each frame, `draw` paints the solved sizes and positions with a `gfx.paint.Painter`.
+//
+// In terminal mode the UI paints to terminal, also via the painter device.
 //
 // ```w
 // $import gfx
+// $import gfx.paint
 // $import gfx.ui
 //
 // u := ui.new() or { panic(err.msg()) }
+// u.set_painter(painter)
 // u.begin(320, 240)
 // u.open(dir: .left_to_right, gap: 8.0, padding: ui.pad_all(16.0))
 // u.open(width: ui.fixed(96.0), height: ui.grow(), color: gfx.rgb(40, 40, 60))
@@ -17,9 +21,12 @@
 // u.close()
 // u.close()
 // u.end()
-// u.draw(c)
+// painter.begin(clear_color: gfx.rgb(0, 0, 0))!
+// u.draw(painter)
+// painter.end()
 // ```
 $import gfx
+$import gfx.paint
 $import mem
 $import os.input
 
@@ -142,6 +149,9 @@ pub struct ElemConfig {
 	color        gfx.Color // background fill, zero alpha = nothing
 	border       f32 // border thickness in pixels, `0.0` = no border
 	border_color gfx.Color
+	text         string
+	text_color   gfx.Color // zero alpha = white
+	text_size    f32 // line height in pixels, `0.0` = `UI.text_size`
 }
 
 struct Element {
@@ -156,6 +166,9 @@ struct Element {
 	color        gfx.Color
 	border       f32
 	border_color gfx.Color
+	text         string
+	text_color   gfx.Color
+	text_size    f32
 	parent       int
 	child_count  int
 	x            f32
@@ -178,6 +191,8 @@ pub struct UI {
 	is_pointer_down  bool
 	was_pointer_down bool
 	active_id        string
+	text_size        f32 = 2.0 // line height of text in pixels
+	painter          &paint.Painter = nil
 }
 
 // new returns a new heap allocated `UI` instance. Element pool is preallocated via `desc.allocator`.
@@ -274,6 +289,9 @@ pub fn (u &UI) open(cfg ElemConfig) {
 		color:        cfg.color
 		border:       cfg.border
 		border_color: cfg.border_color
+		text:         cfg.text
+		text_color:   cfg.text_color
+		text_size:    if cfg.text_size > 0.0 { cfg.text_size } else { u.text_size }
 		parent:       parent
 	}
 	u.element_count++
@@ -349,6 +367,14 @@ fn (u &UI) fit_axis(index int, is_horizontal bool) {
 	}
 	if num_children == 0 {
 		content_size = 0.0
+	}
+	text :: u.elements[index].text
+	if text.len > 0 {
+		text_size :: u.elements[index].text_size
+		text_extent :: if is_horizontal { u.text_width(text, text_size) } else { text_size }
+		if text_extent > content_size {
+			content_size = text_extent
+		}
 	}
 	padding :: if is_horizontal {
 		u.elements[index].padding.left + u.elements[index].padding.right
@@ -550,6 +576,26 @@ pub fn (u &UI) is_clicked(id string) bool {
 	return u.is_pointer_down && !u.was_pointer_down && u.is_hovered(id)
 }
 
+// set_painter sets `painter`.
+// NOTE: This can be useful for measuring text of elements using font and device of the painter
+pub fn (u &UI) set_painter(painter &paint.Painter) {
+	u.painter = painter
+}
+
+// text_width returns the width of `text` at line height `size` in pixels.
+pub fn (u &UI) text_width(text string, size f32) f32 {
+	if u.painter != nil {
+		return u.painter.text_width(text, size: size)
+	}
+	count := 0
+	index := 0
+	for index < int(text.len) {
+		index += text[index].utf8_char_len()
+		count++
+	}
+	return f32(count) * size / 2.0
+}
+
 // is_active returns `true` if left button is pressed on `id` and stay pressed.
 // is_active can be used for when the mouse pointer e.g. leaves `id` but button is still pressed to handle
 // elements like sliders and other types of drag controls.
@@ -605,22 +651,44 @@ fn (u &UI) is_pointer_inside(index int) bool {
 	return u.pointer_x >= element.x && u.pointer_y >= element.y && u.pointer_x < element.x + element.w && u.pointer_y < element.y + element.h
 }
 
-// draw renders the UI via `gfx` 2D API.
-// NOTE: draw needs to be called inside a `begin_pass`/`end_pass` pair
-pub fn (u &UI) draw(gfx_context &gfx.Context) {
+// draw draws the UI using current `painter`.
+// NOTE: draw needs to be called between `begin` and `end` of `painter`
+pub fn (u &UI) draw(painter &paint.Painter) {
 	for i := 0; i < u.element_count; i++ {
 		element :: u.elements[i]
-		if element.color.a > 0 {
-			gfx_context.set_color(element.color)
-			gfx_context.fill_rect(int(element.x), int(element.y), int(element.w), int(element.h))
+		has_fill :: element.color.a > 0
+		has_border :: element.border > 0.0 && element.border_color.a > 0
+		if has_fill || has_border {
+			painter.set_brush(if has_fill { paint.Brush{color: element.color} } else { paint.Brush{style: .none} })
+			painter.set_pen(if has_border {
+				paint.Pen{color: element.border_color, width: int(element.border)}
+			} else {
+				paint.Pen{style: .none}
+			})
+			painter.draw_rect(int(element.x), int(element.y), int(element.w), int(element.h))
 		}
-		if element.border > 0.0 && element.border_color.a > 0 {
-			gfx_context.set_color(element.border_color)
-			thickness :: int(element.border)
-			gfx_context.fill_rect(int(element.x), int(element.y), int(element.w), thickness)
-			gfx_context.fill_rect(int(element.x), int(element.y + element.h) - thickness, int(element.w), thickness)
-			gfx_context.fill_rect(int(element.x), int(element.y) + thickness, thickness, int(element.h) - (2 * thickness))
-			gfx_context.fill_rect(int(element.x + element.w) - thickness, int(element.y) + thickness, thickness, int(element.h) - (2 * thickness))
+		if element.text.len > 0 {
+			u.draw_element_text(painter, element)
 		}
 	}
+}
+
+fn (u &UI) draw_element_text(painter &paint.Painter, element Element) {
+	width :: u.text_width(element.text, element.text_size)
+	inner_x :: element.x + element.padding.left
+	inner_w :: element.w - element.padding.left - element.padding.right
+	inner_y :: element.y + element.padding.top
+	inner_h :: element.h - element.padding.top - element.padding.bottom
+	x :: match element.align_x {
+		.left { inner_x }
+		.center { inner_x + (inner_w - width) / 2.0 }
+		.right { inner_x + inner_w - width }
+	}
+	y :: match element.align_y {
+		.top { inner_y }
+		.center { inner_y + (inner_h - element.text_size) / 2.0 }
+		.bottom { inner_y + inner_h - element.text_size }
+	}
+	painter.set_pen_color(if element.text_color.a > 0 { element.text_color } else { gfx.rgb(255, 255, 255) })
+	painter.draw_text(int(x + 0.5), int(y + 0.5), element.text, size: element.text_size)
 }

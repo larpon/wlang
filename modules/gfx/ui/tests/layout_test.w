@@ -1,4 +1,5 @@
 $import gfx
+$import gfx.paint
 $import gfx.ui
 
 fn feq(a f32, b f32) bool {
@@ -69,9 +70,13 @@ fn test_ui_layout() {
 	layout.close()
 	layout.close()
 	layout.end() or { panic(err.msg()) }
-	gfx_context.begin_pass(target: img, clear_color: gfx.rgb(0, 0, 0)) or { panic(err.msg()) }
-	layout.draw(gfx_context)
-	gfx_context.end_pass()
+	device := paint.new_image_device(gfx_context, img, context.@allocator)
+	painter := paint.new_painter(device.device())
+	painter.begin(clear_color: gfx.rgb(0, 0, 0)) or { panic(err.msg()) }
+	layout.draw(painter)
+	painter.end()
+	painter.free()
+	device.free()
 	buf := []u8{len: 8 * 8 * 4}
 	gfx_context.read_pixels(img, buf) or { panic(err.msg()) }
 	assert int(buf[0]) == 10
@@ -123,4 +128,50 @@ fn test_ui_drag() {
 	slider_frame(layout)
 	assert !layout.is_active('slider')
 	layout.free()
+}
+
+fn without_colors(row string) string {
+	out := []u8{}
+	index := 0
+	for index < int(row.len) {
+		if row[index] == 27 {
+			for row[index] != u8(`m`) {
+				index++
+			}
+			index++
+			continue
+		}
+		out << row[index]
+		index++
+	}
+	return out.bytestr()
+}
+
+fn test_ui_text() {
+	device := paint.new_term_device(20, 6, .half_block, context.@allocator) or { panic(err.msg()) }
+	painter := paint.new_painter(device.device())
+	layout := ui.new() or { panic(err.msg()) }
+	layout.set_painter(painter)
+	layout.begin(20, 6)
+	layout.open(id: 'root', width: ui.grow(), height: ui.grow(), dir: .left_to_right, gap: 2.0)
+	layout.open(id: 'label', text: 'PLAY', color: gfx.rgb(0, 80, 0))
+	layout.close()
+	layout.open(id: 'button', width: ui.grow(), height: ui.grow(), text: 'OK', align_x: .center, align_y: .center)
+	layout.close()
+	layout.close()
+	layout.end() or { panic(err.msg()) }
+	label :: layout.element_rect('label')
+	assert feq(label.w, 4.0) && feq(label.h, 2.0)
+
+	painter.begin(clear_color: gfx.rgb(0, 0, 0)) or { panic(err.msg()) }
+	layout.draw(painter)
+	painter.end()
+	rows :: device.string(context.@allocator).split_into_lines()
+	// `PLAY` is on the first text row, `OK` is centered in the 14 x 6 button at x 6
+	assert rows[0].contains('mP') && rows[0].contains('mY')
+	assert rows[1].contains('mO') && rows[1].contains('mK')
+	assert without_colors(rows[1]) == '▀▀▀▀▀▀▀▀▀▀▀▀OK▀▀▀▀▀▀'
+	layout.free()
+	painter.free()
+	device.free()
 }

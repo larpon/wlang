@@ -8,6 +8,7 @@
 
 $import gfx
 $import gfx.font
+$import gfx.paint
 $import os.font as system_font
 $import os.input
 $import time
@@ -38,12 +39,14 @@ c_auto_quit_seconds :: $if @d.auto_quit { // run length set with `-d auto_quit=N
 	0.0
 }
 
-// App carries the context, the cube resources and the frame loop state.
 struct App {
 	ctx                &gfx.Context
 	input_state        &input.Input
 	text_font          &font.Font
 	target             gfx.Image
+	painter            &paint.Painter // for painting FPS text
+	image_device       &paint.ImageDevice // `nil` in terminal
+	term_device        &paint.TermDevice // `nil` in window
 	label_texture      gfx.Image
 	label_sampler      gfx.Sampler
 	vertex_buffer      gfx.Buffer
@@ -117,6 +120,9 @@ fn new_app(font_path string) !&App {
 		ctx:           ctx
 		input_state:   input.new()!
 		text_font:     font.load_from_file(font_path, context.@allocator)!
+		painter:       nil
+		image_device:  nil
+		term_device:   nil
 		label_sampler: ctx.make_sampler(
 			mag_filter: .linear
 			min_filter: .linear
@@ -205,14 +211,17 @@ fn (a &App) frame() ! {
 	a.ctx.apply_uniforms(mvp: projection.mul(view).mul(model))
 	a.ctx.draw(0, 36)
 
-	padding :: int(a.fps_text_size * 0.35)
-	baseline :: padding + int(a.text_font.ascent_pixels(a.fps_text_size))
-	a.text_font.draw_text(a.ctx, 'FPS: ${a.fps}'@temp, padding, baseline,
-		size:  a.fps_text_size
-		color: gfx.rgb(230, 240, 255)
-	)
 	a.ctx.end_pass()
-	a.ctx.commit()
+	if a.term_device != nil {
+		a.ctx.commit()
+		a.term_device.copy_image(a.ctx, a.target)!
+	}
+
+	padding :: int(a.fps_text_size * 0.35)
+	a.painter.begin(load: true)!
+	a.painter.set_pen_color(gfx.rgb(230, 240, 255))
+	a.painter.draw_text(padding, padding, 'FPS: ${a.fps}'@temp, size: a.fps_text_size)
+	a.painter.end()
 	a.count_frame()
 }
 
@@ -230,6 +239,9 @@ fn (a &App) run_window() {
 		return
 	}
 	a.target = a.ctx.window_image(window) or { panic(err.msg()) }
+	a.image_device = paint.new_image_device(a.ctx, a.target, context.@allocator)
+	a.painter = paint.new_painter(a.image_device.device())
+	a.painter.set_font(a.text_font)
 	a.fps_text_size = 18.0
 	event := input.Event{}
 	running := true
@@ -248,22 +260,28 @@ fn (a &App) run_window() {
 		a.ctx.present(window) or { panic(err.msg()) }
 	}
 	println('vsync: ${a.ctx.is_vsync(window)}, last measured ${a.fps} fps'@temp)
+	a.painter.free()
+	a.image_device.free()
 	a.ctx.close_window(window)
 }
 
 // run_terminal renders the scene into the terminal as ANSI half-blocks for at most
 // `c_terminal_max_frames` frames and `run_seconds`, `c_terminal_default_seconds` if unset.
 fn (a &App) run_terminal() {
-	a.fps_text_size = 10.0
+	a.fps_text_size = 2.0
 	if a.run_seconds <= 0.0 {
 		a.run_seconds = c_terminal_default_seconds
 	}
 	a.target = a.ctx.make_image(width: c_terminal_width, height: c_terminal_height) or { panic(err.msg()) }
+	a.term_device = paint.new_term_device(c_terminal_width, c_terminal_height, .half_block, context.@allocator) or {
+		panic(err.msg())
+	}
+	a.painter = paint.new_painter(a.term_device.device())
 	print('\e[?25l') // hide the cursor
 	for frame := 0; frame < c_terminal_max_frames && !a.is_run_time_over(); frame++ {
 		frame_start_seconds :: a.run_time.elapsed().seconds()
 		a.frame() or { panic(err.msg()) }
-		ansi_frame := a.ctx.term_string(a.target) or { panic(err.msg()) }
+		ansi_frame := a.term_device.string(context.@allocator)
 		print(ansi_frame)
 		context.@allocator.free(ansi_frame.str)
 		if frame < c_terminal_max_frames - 1 {
@@ -275,6 +293,8 @@ fn (a &App) run_terminal() {
 		}
 	}
 	print('\e[?25h')
+	a.painter.free()
+	a.term_device.free()
 	a.ctx.destroy_image(a.target)
 }
 
