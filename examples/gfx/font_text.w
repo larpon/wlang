@@ -2,7 +2,7 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 
 // Anti-aliased TrueType text from a system font with the pure W `gfx.font` engine, printed to the terminal:
-//   cmd/wlang run examples/gfx/font_text.w
+//   wlang run examples/gfx/font_text.w
 
 $import gfx
 $import gfx.font

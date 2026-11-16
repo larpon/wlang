@@ -3,9 +3,9 @@
 
 // An immediate mode dashboard with `gfx.ui`, driven by `os.input` events.
 // Terminal mode plays a scripted hover and click with synthetic mouse events:
-//   cmd/wlang run examples/gfx/ui_demo.w
+//   wlang run examples/gfx/ui_demo.w
 // Window mode takes real mouse input, the wheel resizes the card and ESC quits:
-//   cmd/wlang -b c run examples/gfx/ui_demo.w --windowed
+//   wlang -b c run examples/gfx/ui_demo.w --windowed
 
 $import gfx
 $import gfx.font

@@ -4,7 +4,7 @@
 // Two windows from one `gfx.Context`, a 3D pipeline draw in one and 2D primitives in the other.
 // They ask to sit side by side, which needs X11 or a Wayland compositor with a placement protocol (KWin).
 // Dragging with the left mouse button moves a window, ESC or closing a window quits:
-//   cmd/wlang -b c run examples/gfx/multi_window.w
+//   wlang -b c run examples/gfx/multi_window.w
 
 $import gfx
 $import os.input

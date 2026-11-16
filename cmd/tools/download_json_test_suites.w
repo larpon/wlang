@@ -4,7 +4,7 @@ $import os
 
 // Downloads (clones) the latest versions of the external JSON test suites used by the tests in
 // `modules/encoding/json/tests` into `modules/encoding/json/tests/testdata`.
-// Usage: `cmd/wlang run cmd/tools/download_json_test_suites.w`
+// Usage: `wlang run cmd/tools/download_json_test_suites.w`
 
 struct Suite {
 	dir string // directory in `testdata`

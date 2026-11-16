@@ -34,13 +34,13 @@ println('Hello, World!')
 Save it as `hello.w` and run it:
 
 ```bash
-cmd/wlang run hello.w
+wlang run hello.w
 ```
 
 or ... run it directly from a string:
 
 ```bash
-cmd/wlang -e 'println("Hello, World!")'
+wlang -e 'println("Hello, World!")'
 ```
 
 A W file may be a *script* ("a list of statements") or it may define a `fn main()` that runs
@@ -67,34 +67,34 @@ Then:
 
 ```bash
 # Run a file (the `run` subcommand is required for files)
-cmd/wlang run path/to/file.w
+wlang run path/to/file.w
 
 # Run a file with arguments
-cmd/wlang run path/to/file.w arg1 arg2
+wlang run path/to/file.w arg1 arg2
 
 # Run (evaluate) a code string
-cmd/wlang run '<W code>'
+wlang run '<W code>'
 # .. same as
-cmd/wlang -e '<W code>'
+wlang -e '<W code>'
 
 # Pass compile time defines (W flags go before `run`)
-cmd/wlang -d flag run path/to/file.w
-cmd/wlang -d key=value run path/to/file.w
+wlang -d flag run path/to/file.w
+wlang -d key=value run path/to/file.w
 
 # Do a production build. Optimized C, `assert` statements removed...
-cmd/wlang -prod -o path/to/binary path/to/file.w
+wlang -prod -o path/to/binary path/to/file.w
 
 # Build without array and fixed array bounds checks
-cmd/wlang -no-bounds-checking -o path/to/binary path/to/file.w
+wlang -no-bounds-checking -o path/to/binary path/to/file.w
 
 # Add flags to the C build
-cmd/wlang -cflags -I/opt/include -ldflags -lm -b c run path/to/file.w
+wlang -cflags -I/opt/include -ldflags -lm -b c run path/to/file.w
 
 # Print the C compiler commands of the C build
-cmd/wlang -show-cc -o path/to/binary path/to/file.w
+wlang -show-cc -o path/to/binary path/to/file.w
 
 # Run file via machine code compiled in memory (amd64 Linux, macOS and Windows, 32-bit ARM Linux)
-cmd/wlang -b jit run path/to/file.w
+wlang -b jit run path/to/file.w
 ```
 
 The `jit` backend compiles to native machine code so no C compiler is needed.
@@ -102,10 +102,10 @@ NOTE: artifacts passed to `-o` builds with the C backend, except `.wasm`.
 
 ```bash
 # Write a WebAssembly module (WASI preview1) `-o x.wasm` implicitly choose `wasm` backend
-cmd/wlang -o path/to/file.wasm path/to/file.w
+wlang -o path/to/file.wasm path/to/file.w
 
 # Run it. (`run` uses `node`)
-cmd/wlang -b wasm run path/to/file.w
+wlang -b wasm run path/to/file.w
 wasmtime path/to/file.wasm
 ```
 
@@ -1565,8 +1565,8 @@ assert value.<int>(&n) == 42
 Pass values into a build with `-d`:
 
 ```bash
-cmd/wlang -d debug run file.w          # @d.debug is "true"
-cmd/wlang -d level=3 run file.w        # @d.level is "3"
+wlang -d debug run file.w          # @d.debug is "true"
+wlang -d level=3 run file.w        # @d.level is "3"
 ```
 
 Read them with `@d.debug`, `@d.level`, and so on.
@@ -1574,7 +1574,7 @@ Read them with `@d.debug`, `@d.level`, and so on.
 You can also set flags through the `W_FLAGS` environment variable:
 
 ```bash
-W_FLAGS="-d debug" cmd/wlang run file.w
+W_FLAGS="-d debug" wlang run file.w
 ```
 
 ### Production builds
@@ -1582,7 +1582,7 @@ W_FLAGS="-d debug" cmd/wlang run file.w
 `-prod` builds W programs for release:
 
 ```bash
-cmd/wlang -prod -o myapp file.w
+wlang -prod -o myapp file.w
 ```
 
 Currently it:

@@ -7,7 +7,7 @@ $import strings
 // gen_w: deterministic W source code generator
 // Generates a valid W program for exercising much, if not all, of W :)
 //
-// Usage: cmd/wlang run cmd/tools/gen_w.w [--lines=N] [--out=FILE]
+// Usage: wlang run cmd/tools/gen_w.w [--lines=N] [--out=FILE]
 @[params]
 struct Options {
 	lines int = 1000

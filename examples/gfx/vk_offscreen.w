@@ -3,7 +3,7 @@
 
 // Renders offscreen through the Vulkan backend and reads the result back, e.g. on Mesa lavapipe:
 //   VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json \
-//     cmd/wlang -b c -d gfx_backend=vulkan run examples/gfx/vk_offscreen.w
+//     wlang -b c -d gfx_backend=vulkan run examples/gfx/vk_offscreen.w
 
 $import gfx
 

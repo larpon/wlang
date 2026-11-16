@@ -8,7 +8,7 @@ $import term
 //
 // To use it, build it as the pre-commit hook from the repository root:
 // ```sh
-// cmd/wlang -b c -o .git/hooks/pre-commit cmd/tools/git_pre_commit_hook.w
+// wlang -b c -o .git/hooks/pre-commit cmd/tools/git_pre_commit_hook.w
 // ```
 //
 // NOTE: you can use this command:

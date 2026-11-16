@@ -2,7 +2,7 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 
 // A slowly rotating 3D cube with `gfx.font` text on its faces, in a window or in the terminal:
-//   cmd/wlang -b c -d gfx_backend=gl run examples/gfx/cube_text.w [--terminal] [--no-vsync] [--auto-quit N]
+//   wlang -b c -d gfx_backend=gl run examples/gfx/cube_text.w [--terminal] [--no-vsync] [--auto-quit N]
 // ESC or closing the window quits. Without `-d gfx_backend=gl` it runs on the software renderer,
 // without `-b c` on the VM at a few frames per second.
 

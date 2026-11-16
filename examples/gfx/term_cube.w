@@ -3,7 +3,7 @@
 
 // A spinning 3D cube with a 2D HUD drawn on top in the same pass, animated in the terminal.
 // Runs headless on the soft backend, `-b c` renders at full speed:
-//   cmd/wlang run examples/gfx/term_cube.w
+//   wlang run examples/gfx/term_cube.w
 
 $import gfx
 $import math

@@ -2,7 +2,7 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 
 // Opens a Wayland window and renders a few frames of a rotating triangle:
-//   cmd/wlang -b c run examples/gfx/wayland_window.w
+//   wlang -b c run examples/gfx/wayland_window.w
 
 $import gfx
 $import os.input

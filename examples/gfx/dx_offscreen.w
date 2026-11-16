@@ -4,7 +4,7 @@
 // Renders offscreen through the Direct3D 12 backend on vkd3d and reads the result back. The vkd3d
 // headers need a full C compiler (`-cc cc`) and vkd3d a Vulkan driver, e.g. Mesa lavapipe:
 //   VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json \
-//     cmd/wlang -b c -cc cc -d gfx_backend=dx run examples/gfx/dx_offscreen.w
+//     wlang -b c -cc cc -d gfx_backend=dx run examples/gfx/dx_offscreen.w
 
 $import gfx
 

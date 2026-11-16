@@ -3,7 +3,7 @@
 
 // Renders offscreen through the OpenGL ES backend on a headless EGL context and reads the result back:
 //   EGL_PLATFORM=surfaceless LIBGL_ALWAYS_SOFTWARE=1 \
-//     cmd/wlang -b c -d gfx_backend=gl run examples/gfx/gl_offscreen.w
+//     wlang -b c -d gfx_backend=gl run examples/gfx/gl_offscreen.w
 
 $import gfx
 

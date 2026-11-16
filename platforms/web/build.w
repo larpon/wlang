@@ -10,7 +10,7 @@
 // It is loaded by a `<script>` tag, so the page also works from `file://` where `fetch` and worker scripts by URL
 // are blocked.
 //
-// Usage: cmd/wlang -b c run platforms/web/build.w
+// Usage: wlang -b c run platforms/web/build.w
 //
 // Env vars recognized: `W_EXE`, `EMCC` (default `emcc`), `DIST` (default `platforms/web/dist`)
 $import encoding.base64

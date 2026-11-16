@@ -4,7 +4,7 @@
 // Renders offscreen through the WebGPU backend on wgpu-native and reads the result back. wgpu-native
 // needs a Vulkan driver, e.g. Mesa lavapipe:
 //   VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json \
-//     cmd/wlang -b c -d gfx_backend=webgpu run examples/gfx/webgpu_offscreen.w
+//     wlang -b c -d gfx_backend=webgpu run examples/gfx/webgpu_offscreen.w
 
 $import gfx
 

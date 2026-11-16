@@ -15,10 +15,10 @@
 //   ESC   : quit
 //
 // Knobs (checked at compile time!):
-//   cmd/wlang -d points=900 run ...                            // more points
-//   cmd/wlang -d points=9000 run ...                           // build FAIL on purpose
-//   cmd/wlang -d bpm=140 run ...                               // faster soundtrack
-//   cmd/wlang -d auto_quit=5 run ...                           // exit after N seconds
+//   wlang -d points=900 run ...                            // more points
+//   wlang -d points=9000 run ...                           // build FAIL on purpose
+//   wlang -d bpm=140 run ...                               // faster soundtrack
+//   wlang -d auto_quit=5 run ...                           // exit after N seconds
 //
 // NOTE: requires libSDL3.so at project root.
 

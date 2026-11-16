@@ -22,7 +22,7 @@
 //                                        so a `$library` lookup through CWD *hopefully* find it...
 //
 // Examples:
-// cmd/wlang -b c -o cmd/export cmd/export.w
+// wlang -b c -o cmd/export cmd/export.w
 // cmd/export -o hello_world examples/hello_world.w
 // cmd/export -o aos tests/cmd/wlang/array_of_structs.w
 // cmd/export --prod -o breaker --embed-lib=libSDL3.so examples/sdl/sdl_brick_breaker.w

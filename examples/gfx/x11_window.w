@@ -2,7 +2,7 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 
 // Opens a window on the pure W X11 backend and renders a few frames, run under an X server:
-//   DISPLAY=:99 cmd/wlang -b c -d gfx_window=x11 run examples/gfx/x11_window.w
+//   DISPLAY=:99 wlang -b c -d gfx_window=x11 run examples/gfx/x11_window.w
 
 $import gfx
 $import os.input

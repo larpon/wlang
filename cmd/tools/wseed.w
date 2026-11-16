@@ -10,12 +10,12 @@ $import w.target
 // (for one OS and architecture)
 //
 // Generate a seed for the host from the repository root:
-//   cmd/wlang run cmd/tools/wseed.w
+//   wlang run cmd/tools/wseed.w
 // Regenerate every seed C source in `seed/` (all from the same commit):
-//   cmd/wlang run cmd/tools/wseed.w -all
+//   wlang run cmd/tools/wseed.w -all
 //
 // Check that seed C sources bootstrap current source (`tests/cmd/cmd_wseed_check_test.w`):
-//   cmd/wlang run cmd/tools/wseed.w -check
+//   wlang run cmd/tools/wseed.w -check
 c_name :: 'wseed'
 
 @[params]
@@ -65,7 +65,7 @@ fn print_usage() {
 	) or { '' }
 	println(doc)
 	println('Example (from W / `wlang` repository root):')
-	println('  cmd/wlang run cmd/tools/${c_name}.w')
+	println('  wlang run cmd/tools/${c_name}.w')
 }
 
 fn main() {
@@ -173,7 +173,7 @@ fn seed_commit(path string) !string {
 // check fails and exits if seed C sources in `dir` can not bootstrap the wlang compiler in it's current state.
 fn check(dir string) {
 	out_flag :: if dir == 'seed' { '' } else { ' -o ${dir}' }
-	refresh :: 'refresh the seed C sources with `cmd/wlang run cmd/tools/${c_name}.w -all${out_flag}`'
+	refresh :: 'refresh the seed C sources with `wlang run cmd/tools/${c_name}.w -all${out_flag}`'
 	seeds := []string{}
 	for file in os.ls(dir) or { fail(err.msg(), 1) } {
 		if file.starts_with('wlang_') && file.ends_with('.c') {

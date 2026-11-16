@@ -11,7 +11,7 @@
 //  ESC : quit
 //
 // Knobs:
-//  cmd/wlang -d auto_quit=5 run ... // exit after N seconds
+//  wlang -d auto_quit=5 run ... // exit after N seconds
 $import gfx
 $import os.input
 $import time
