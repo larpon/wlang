@@ -213,6 +213,12 @@ pub fn set_render_scale(renderer &Renderer, sx f32, sy f32) bool {
 	return SDL_SetRenderScale(renderer, sx, sy)
 }
 
+fn SDL_GetCurrentRenderOutputSize(renderer &SDL_Renderer, w &int, h &int) bool $foreign libsdl
+
+pub fn get_current_render_output_size(renderer &Renderer, w &int, h &int) bool {
+	return SDL_GetCurrentRenderOutputSize(renderer, w, h)
+}
+
 fn SDL_RenderClear(renderer &SDL_Renderer) bool $foreign libsdl
 
 pub fn render_clear(renderer &Renderer) bool {

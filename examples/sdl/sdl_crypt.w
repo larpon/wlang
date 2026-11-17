@@ -504,35 +504,40 @@ struct Sprite {
 }
 
 struct Game {
-	cells   [625]u8
-	seen    [625]u8
-	flow    [625]int
-	flow_at int
-	px      f32
-	py      f32
-	pa      f32
-	start_a f32
-	gems    []Gem
-	ghosts  []Ghost
-	sprites []Sprite
-	exit_x  f32
-	exit_y  f32
-	got     int
-	lives   int
-	state   int
-	t       f32
-	play_t  f32
-	hurt    f32
-	danger  f32
-	open_t  f32
-	minimap bool
-	rng     u32
-	fb      []u32
-	tex     []u32
-	zbuf    []f32
-	cone    []int
-	audio   &sdl.AudioStream
-	abuf    []i16
+	cells    [625]u8
+	seen     [625]u8
+	flow     [625]int
+	flow_at  int
+	px       f32
+	py       f32
+	pa       f32
+	start_a  f32
+	gems     []Gem
+	ghosts   []Ghost
+	sprites  []Sprite
+	exit_x   f32
+	exit_y   f32
+	got      int
+	lives    int
+	state    int
+	t        f32
+	play_t   f32
+	hurt     f32
+	danger   f32
+	open_t   f32
+	minimap  bool
+	rng      u32
+	fb       []u32
+	tex      []u32
+	zbuf     []f32
+	cone     []int
+	audio    &sdl.AudioStream
+	abuf     []i16
+	out_w    f32 // render output width in pixels
+	out_h    f32 // render output height in pixels
+	ui_scale f32 // HUD scale of the render output, 1.0 at the window size the HUD is laid out for
+	view_w   f32 // HUD width at the current render scale
+	view_h   f32 // HUD height at the current render scale
 }
 
 fn (g &Game) solid_at(x int, y int) bool {
@@ -1195,64 +1200,84 @@ fn center_text(ren &sdl.Renderer, w f32, y f32, s string, r u8, gr u8, b u8) {
 	text(ren, (w - f32(s.len) * 8) / 2, y, s, r, gr, b)
 }
 
-fn band(ren &sdl.Renderer, y f32, h f32, a u8) {
+fn band(ren &sdl.Renderer, w f32, y f32, h f32, a u8) {
 	sdl.set_render_draw_color(ren, 8, 2, 16, a)
 	rect := sdl.FRect{
 		x: 0
 		y: y
-		w: f32(scr_w * win_scale)
+		w: w
 		h: h
 	}
 	sdl.render_fill_rect(ren, &rect)
 }
 
+// fit_hud fits the HUD to render output size
+fn (g &Game) fit_hud(ren &sdl.Renderer) {
+	out_w := 0
+	out_h := 0
+	if !sdl.get_current_render_output_size(ren, &out_w, &out_h) {
+		out_w = scr_w * win_scale
+		out_h = scr_h * win_scale
+	}
+	g.out_w = f32(out_w)
+	g.out_h = f32(out_h)
+	g.ui_scale = fmin(g.out_w / f32(scr_w * win_scale), g.out_h / f32(scr_h * win_scale))
+}
+
+// zoom sets the render scale to `z` times HUD scale and `view_w` x `view_h` to HUD size at that scale.
+fn (g &Game) zoom(ren &sdl.Renderer, z f32) {
+	sdl.set_render_scale(ren, z * g.ui_scale, z * g.ui_scale)
+	g.view_w = g.out_w / (z * g.ui_scale)
+	g.view_h = g.out_h / (z * g.ui_scale)
+}
+
 fn (g &Game) hud(ren &sdl.Renderer) {
-	full_w := f32(scr_w * win_scale)
-	full_h :: f32(scr_h * win_scale)
+	g.fit_hud(ren)
 	if g.state == s_title {
-		band(ren, full_h * 0.22, full_h * 0.56, 170)
-		sdl.set_render_scale(ren, 5, 5)
+		g.zoom(ren, 1)
+		band(ren, g.view_w, g.view_h * 0.22, g.view_h * 0.56, 170)
+		g.zoom(ren, 5)
 		blink := u8(200 + int(55 * fsin(g.t * 2)))
-		center_text(ren, full_w / 5, full_h / 5 * 0.3, 'CRYPT OF W', blink, 90, 255)
-		sdl.set_render_scale(ren, 2, 2)
-		center_text(ren, full_w / 2, full_h / 2 * 0.5, 'dungeons generated at compile time by W'@temp, 200, 190, 220)
-		center_text(ren, full_w / 2, full_h / 2 * 0.5 + 14, 'seed ${seed} - ${g.gems.len} gems - ${g.ghosts.len} ghosts'@temp, 150, 140, 170)
-		center_text(ren, full_w / 2, full_h / 2 * 0.5 + 40, 'collect all gems and reach the portal'@temp, 230, 220, 160)
+		center_text(ren, g.view_w, g.view_h * 0.3, 'CRYPT OF W', blink, 90, 255)
+		g.zoom(ren, 2)
+		center_text(ren, g.view_w, g.view_h * 0.5, 'dungeons generated at compile time by W'@temp, 200, 190, 220)
+		center_text(ren, g.view_w, g.view_h * 0.5 + 14, 'seed ${seed} - ${g.gems.len} gems - ${g.ghosts.len} ghosts'@temp, 150, 140, 170)
+		center_text(ren, g.view_w, g.view_h * 0.5 + 40, 'collect all gems and reach the portal'@temp, 230, 220, 160)
 		if int(g.t * 2) % 2 == 0 {
-			center_text(ren, full_w / 2, full_h / 2 * 0.5 + 76, 'PRESS SPACE'@temp, 255, 255, 255)
+			center_text(ren, g.view_w, g.view_h * 0.5 + 76, 'PRESS SPACE'@temp, 255, 255, 255)
 		}
-		sdl.set_render_scale(ren, 1, 1)
-		center_text(ren, full_w, full_h * 0.72, 'WASD / ARROWS move   MOUSE turn   SHIFT run   M map   ESC quit'@temp, 170, 160, 190)
+		g.zoom(ren, 1)
+		center_text(ren, g.view_w, g.view_h * 0.72, 'WASD / ARROWS move   MOUSE turn   SHIFT run   M map   ESC quit'@temp, 170, 160, 190)
 		return
 	}
-	sdl.set_render_scale(ren, 2, 2)
+	g.zoom(ren, 2)
 	gem_col := if g.got == g.gems.len { u8(255) } else { u8(120) }
 	text(ren, 8, 8, 'GEMS ${g.got}/${g.gems.len}'@temp, gem_col, 255, 220)
 	text(ren, 8, 20, 'LIVES ${g.lives}'@temp, 255, 110, 110)
 	secs :: int(g.play_t)
 	text(ren, 8, 32, 'TIME ${secs / 60}:${secs % 60 / 10}${secs % 10}'@temp, 220, 220, 220)
 	if g.open_t > 0 && int(g.t * 4) % 2 == 0 {
-		center_text(ren, full_w / 2, full_h / 2 * 0.3, 'THE PORTAL IS OPEN!'@temp, 230, 120, 255)
+		center_text(ren, g.view_w, g.view_h * 0.3, 'THE PORTAL IS OPEN!'@temp, 230, 120, 255)
 	}
 	if g.state == s_won {
-		sdl.set_render_scale(ren, 1, 1)
-		band(ren, full_h * 0.3, full_h * 0.4, 190)
-		sdl.set_render_scale(ren, 4, 4)
-		center_text(ren, full_w / 4, full_h / 4 * 0.4, 'ESCAPED!', 120, 255, 200)
-		sdl.set_render_scale(ren, 2, 2)
-		center_text(ren, full_w / 2, full_h / 2 * 0.55, 'out of the crypt in ${secs} seconds with ${g.lives} lives left'@temp, 230, 230, 230)
-		center_text(ren, full_w / 2, full_h / 2 * 0.62, 'try another dungeon: wlang -b c -d seed=${seed + 1} run crypt.w'@temp, 170, 160, 200)
-		center_text(ren, full_w / 2, full_h / 2 * 0.62 + 14, 'SPACE to play again'@temp, 255, 255, 255)
+		g.zoom(ren, 1)
+		band(ren, g.view_w, g.view_h * 0.3, g.view_h * 0.4, 190)
+		g.zoom(ren, 4)
+		center_text(ren, g.view_w, g.view_h * 0.4, 'ESCAPED!', 120, 255, 200)
+		g.zoom(ren, 2)
+		center_text(ren, g.view_w, g.view_h * 0.55, 'out of the crypt in ${secs} seconds with ${g.lives} lives left'@temp, 230, 230, 230)
+		center_text(ren, g.view_w, g.view_h * 0.62, 'try another dungeon: wlang -b c -d seed=${seed + 1} run crypt.w'@temp, 170, 160, 200)
+		center_text(ren, g.view_w, g.view_h * 0.62 + 14, 'SPACE to play again'@temp, 255, 255, 255)
 	} else if g.state == s_over {
-		sdl.set_render_scale(ren, 1, 1)
-		band(ren, full_h * 0.3, full_h * 0.4, 190)
-		sdl.set_render_scale(ren, 4, 4)
-		center_text(ren, full_w / 4, full_h / 4 * 0.4, 'CONSUMED', 255, 60, 60)
-		sdl.set_render_scale(ren, 2, 2)
-		center_text(ren, full_w / 2, full_h / 2 * 0.55, 'the ghosts got you with ${g.got} of ${g.gems.len} gems'@temp, 230, 230, 230)
-		center_text(ren, full_w / 2, full_h / 2 * 0.62 + 14, 'SPACE to try again'@temp, 255, 255, 255)
+		g.zoom(ren, 1)
+		band(ren, g.view_w, g.view_h * 0.3, g.view_h * 0.4, 190)
+		g.zoom(ren, 4)
+		center_text(ren, g.view_w, g.view_h * 0.4, 'CONSUMED', 255, 60, 60)
+		g.zoom(ren, 2)
+		center_text(ren, g.view_w, g.view_h * 0.55, 'the ghosts got you with ${g.got} of ${g.gems.len} gems'@temp, 230, 230, 230)
+		center_text(ren, g.view_w, g.view_h * 0.62 + 14, 'SPACE to try again'@temp, 255, 255, 255)
 	}
-	sdl.set_render_scale(ren, 1, 1)
+	g.zoom(ren, 1)
 }
 
 fn main() {
@@ -1403,7 +1428,7 @@ fn main() {
 			fps_n = 0
 		}
 		if fps > 0 {
-			text(ren, f32(scr_w * win_scale - 64), f32(scr_h * win_scale - 14), '${fps} fps'@temp, 120, 120, 140)
+			text(ren, g.view_w - 64, g.view_h - 14, '${fps} fps'@temp, 120, 120, 140)
 		}
 		frames++
 		if shot_frames > 0 && frames == shot_frames {
