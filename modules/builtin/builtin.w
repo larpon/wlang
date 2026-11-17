@@ -13,8 +13,18 @@ fn sleep(seconds u32) u32 $foreign libc
 @[noreturn]
 fn exit(status int) $foreign libc
 
-// w_print_backtrace prints the call stack to stderr, `cgen` emits it and the VM serves it (`-backtrace` only).
-fn w_print_backtrace() $foreign libc
+// w_print_backtrace prints the call stack to `stderr` (or `logcat` on Android)
+// NOTE: needs `-backtrace` to work
+$if @os.android {
+	liblog_backtrace :: $system_library 'liblog'
+	$c liblog_backtrace {
+		$flag .ld -llog
+	}
+
+	fn w_print_backtrace() $foreign liblog_backtrace
+} $else {
+	fn w_print_backtrace() $foreign libc
+}
 
 // __print_backtrace prints the call stack to stderr if the program is built with `-backtrace`.
 fn __print_backtrace() {

@@ -9,18 +9,38 @@ $import w.facts
 $import w.target
 $import w.infer
 
-// CResult is the output of transpiling a W program to C99.
-// c_print_backtrace_c is the C of the builtin `w_print_backtrace` (`-backtrace`), tcc's `-bt` or glibc's `backtrace`.
+// c_print_backtrace_c is the C of the builtin `w_print_backtrace` (`-backtrace`), tcc's `-bt`, glibc's `backtrace` or Android's `_Unwind_Backtrace` (logcat).
 c_print_backtrace_c :: '#if defined(__TINYC__)
 int tcc_backtrace(const char *fmt, ...);
 static void w_print_backtrace(void) { tcc_backtrace("backtrace"); }
 #elif defined(__GLIBC__)
 #include <execinfo.h>
 static void w_print_backtrace(void) { void *b[64]; backtrace_symbols_fd(b, backtrace(b, 64), 2); }
+#elif defined(__ANDROID__)
+#include <unwind.h>
+#include <dlfcn.h>
+#include <android/log.h>
+#define W_BACKTRACE_STR(x) #x
+#define W_BACKTRACE_NAME(x) W_BACKTRACE_STR(x)
+#ifdef APPNAME
+#define W_BACKTRACE_TAG W_BACKTRACE_NAME(APPNAME)
+#else
+#define W_BACKTRACE_TAG "W"
+#endif
+static _Unwind_Reason_Code w_print_backtrace_frame(struct _Unwind_Context *ctx, void *depth) {
+	void *pc = (void*)_Unwind_GetIP(ctx);
+	if (pc == 0 || ++*(int*)depth > 64) { return _URC_END_OF_STACK; }
+	Dl_info info;
+	const char *name = dladdr(pc, &info) && info.dli_sname ? info.dli_sname : "?";
+	__android_log_print(ANDROID_LOG_ERROR, W_BACKTRACE_TAG, "  %p %s", pc, name);
+	return _URC_NO_REASON;
+}
+static void w_print_backtrace(void) { int depth = 0; _Unwind_Backtrace(w_print_backtrace_frame, &depth); }
 #else
 static void w_print_backtrace(void) {}
 #endif'
 
+// CResult is the output of transpiling a W program to C99.
 pub struct CResult {
 	source    string // the full C source // TODO: not viable longterm...
 	parts     []string // the same program as C files compiled separately (in parallel) and linked, empty if it is one
