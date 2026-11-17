@@ -18,7 +18,13 @@ $c libc {
 
 // libpthread has the POSIX thread and semaphore functions, glibc < 2.34 does not have them in libc
 libpthread :: $system_library 'libpthread'
-$if !@os.windows {
+$if @os.android {
+	// bionic ship them in libc and has no `libpthread`
+	$c libpthread {
+		#include <pthread.h>
+		#include <semaphore.h>
+	}
+} $else $if !@os.windows {
 	$c libpthread {
 		#include <pthread.h>
 		#include <semaphore.h>
