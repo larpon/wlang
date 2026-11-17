@@ -121,28 +121,48 @@ fn write(fd int, buf &void, count usize) isize $foreign libc
 
 fn snprintf(buf &void, size usize, format &u8, val f64) int $foreign libc
 
+// Fix for using `logcat` on Android. Disable with `-d android_no_log_redirect`
+$if @os.android && !@d.android_no_log_redirect {
+	liblog :: $system_library 'liblog'
+	$c liblog {
+		#include "@code.dir/android_log.h"
+		$flag .ld -llog
+	}
+
+	fn w_android_log_write(fd int, buf &void, count usize) $foreign liblog
+}
+
+// __write_output writes `count` bytes of `buf` to stdout (`fd` `1`) or stderr (`fd` `2`).
+fn __write_output(fd int, buf &void, count usize) {
+	$if @os.android && !@d.android_no_log_redirect {
+		w_android_log_write(fd, buf, count)
+	} $else {
+		write(fd, buf, count)
+	}
+}
+
 // print writes `s` to stdout (fd 1).
 pub fn print(s string) {
-	write(1, s.str, usize(s.len))
+	__write_output(1, s.str, usize(s.len))
 }
 
 // println writes `s` plus a newline to stdout (fd 1).
 pub fn println(s string) {
-	write(1, s.str, usize(s.len))
+	__write_output(1, s.str, usize(s.len))
 	nl :: '\n'
-	write(1, nl.str, usize(1))
+	__write_output(1, nl.str, usize(1))
 }
 
 // eprint writes `s` to stderr (fd 2).
 pub fn eprint(s string) {
-	write(2, s.str, usize(s.len))
+	__write_output(2, s.str, usize(s.len))
 }
 
 // eprintln writes `s` plus a newline to stderr (fd 2).
 pub fn eprintln(s string) {
-	write(2, s.str, usize(s.len))
+	__write_output(2, s.str, usize(s.len))
 	nl :: '\n'
-	write(2, nl.str, usize(1))
+	__write_output(2, nl.str, usize(1))
 }
 
 // __panic_result_not_set panics with `err` of a `!` in `main`, which can not return it.
