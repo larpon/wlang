@@ -549,6 +549,7 @@ fn mark_kind_name(k MarkKind) string {
 		.deleted { 'deleted' }
 		.context_init_end { 'context_init_end' }
 		.builtin_end { 'builtin_end' }
+		.main_start { 'main_start' }
 	}
 }
 

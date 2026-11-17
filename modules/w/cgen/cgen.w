@@ -112,6 +112,8 @@ pub struct Gen {
 	globals             strings.Builder // global variable declarations
 	fns                 strings.Builder // function bodies
 	init_b              strings.Builder // program body (runs in main)
+	main_b              strings.Builder // program entry statements via `MarkKind.main_start` (calls `main`)
+	is_shared           bool // `-shared` library build (see `write_library_entry`)
 	code_init_b         strings.Builder // module global initializers (`x :: f()`)
 	main_ai             int // index of main AST in `all_asts`
 	pending             strings.Builder // C statements to emit before the statement currently being built (e.g. an `or { }` / `!` unwrap)
@@ -161,7 +163,7 @@ pub struct Gen {
 	used_foreign_libs   #[string]bool // FFI libraries whose `$foreign` symbols are actually emitted
 	declared_scopes     []#[string]bool // C var names declared per open C scope
 	uses_runtime_args   bool // `wlang -o ...` binary uses `argc`/`argv` for `arguments()`
-	has_exports         bool // program has `@[export]` fns
+	has_exports         bool // program has `@[export]`s or is a `-shared` library
 	owns_ctx            bool // function modify `context`
 	has_closures        bool // program has fn literals capturing variables
 	closure_envs        #[string][]types.TypeId // closure C name -> captured types (see `closure_env`)
@@ -248,6 +250,7 @@ fn transpile_with(code_ast &ast.Ast, code_facts &facts.Facts, config TranspileCo
 	g := new_gen(code_ast, code_facts, al)
 	g.comptime_result = config.comptime_result
 	g.is_split_build = config.is_split_build
+	g.is_shared = config.comptime_result.type == 0 && code_facts.env.has_define(w.c_shared_define)
 	return g.run()
 }
 
@@ -266,6 +269,7 @@ pub fn new_gen(code_ast &ast.Ast, code_facts &facts.Facts, al mem.Allocator) &Ge
 		globals:             strings.new_builder(1024, al)
 		fns:                 strings.new_builder(4096, al)
 		init_b:              strings.new_builder(1024, al)
+		main_b:              strings.new_builder(256, al)
 		code_init_b:         strings.new_builder(1024, al)
 		pending:             strings.new_builder(256, al)
 		fn_keys:             #[string]bool{@allocator: al}
@@ -326,6 +330,11 @@ fn (g &Gen) run() CResult {
 	}
 	g.prepare()
 	main_ai := g.main_ai
+	if g.is_shared {
+		g.emit_export_protos()
+		g.protos.writeln('${c_export_attr} void ${c_init_fn}(void);')
+		g.protos.writeln('${c_export_attr} int ${c_main_entry_fn}(int argc, char** argv);')
+	}
 	if g.has_closures {
 		g.emit_closure_runtime()
 	}
@@ -384,6 +393,7 @@ fn (g &Gen) run() CResult {
 	g.declared_scopes << #[string]bool{@allocator: g.allocator}
 
 	hold_back_module_fns :: g.comptime_result.type != 0
+	is_main_part := false
 	saved_ai_5 := g.ai
 	for idx, ai in g.all_asts {
 		g.set_ai(idx)
@@ -394,6 +404,9 @@ fn (g &Gen) run() CResult {
 		}
 		for sid in ai.body {
 			stmt := g.a.stmt(sid)
+			if is_main && stmt.kind == .mark && stmt.data.mark.mark_kind == .main_start {
+				is_main_part = true
+			}
 			match stmt.kind {
 				.struct_decl, .enum_decl, .alias_decl, .mark, .semicolon {}
 				.decl {
@@ -419,6 +432,8 @@ fn (g &Gen) run() CResult {
 						g.indent = 1
 						if g.comptime_result.type != 0 && sid == ai.body[ai.body.len - 1] && stmt.kind == .return_stmt {
 							g.gen_comptime_result(g.init_b, stmt.data.es.expr)
+						} else if is_main_part {
+							g.gen_stmt(g.main_b, sid)
 						} else {
 							g.gen_stmt(g.init_b, sid)
 						}
@@ -452,8 +467,9 @@ fn (g &Gen) run() CResult {
 	g.init_b.write_bytes(g.code_init_b)
 	g.code_init_b.clear()
 	init_text := builder_view(g.init_b)
+	main_text := builder_view(g.main_b)
 	included :: if g.comptime_result.type != 0 {
-		g.emit_referenced_nested_fns('${globals_text}${fns_text}${init_text}'@(al))
+		g.emit_referenced_nested_fns('${globals_text}${fns_text}${init_text}${main_text}'@(al))
 	} else {
 		EmitReferencedNestedFnsRetRes{}
 	}
@@ -501,31 +517,29 @@ fn (g &Gen) run() CResult {
 	out.write_string(fns_text)
 	out.write_string(included_fns)
 	out.writeln('')
-	out.writeln('int main(int argc, char** argv) {')
-	out.writeln('\t(void)argc; (void)argv;')
-	if g.uses_runtime_args {
-		// for runtime `arguments()` (see emit_runtime_arguments)
-		out.writeln('\t__w_prog_argc = argc;')
-		out.writeln('\t__w_prog_argv = (${c_ty_u8}**)argv;')
+	entry_start := int(out.len)
+	if g.is_shared {
+		g.write_library_entry(out, init_text, main_text)
+	} else {
+		out.writeln('int main(int argc, char** argv) {')
+		g.write_entry_args(out)
+		write_entry_context(out)
+		out.write_string(init_text)
+		out.write_string(main_text)
+		out.writeln('\treturn 0;')
+		out.writeln('}')
 	}
-	// implicit `context` on stack from `main` passed by reference
-	out.writeln('\t${c_ty_context} ${c_ctx_own_var} = {0};')
-	out.writeln('\t${c_ty_context}* ${c_ctx_var} = &${c_ctx_own_var};')
-	out.writeln('\t(void)${c_ctx_var};')
-	out.write_string(init_text)
-	out.writeln('\treturn 0;')
-	out.writeln('}')
 
 	source := out.clone(al)
 	parts := []string{@allocator: al}
 	if g.is_split_build && c_parts > 1 && fns_text.len > c_parts_min_bytes {
-		// first part contains globals, `main` and nested fns, the others declare the globals.
-		// All parts contain the types and prototypes, `emit_fn` emits no `static` or `inline` fns.
+		// first part contains globals, entry functions (`main`) and nested functions, others declare globals.
+		// All parts contain the types and prototypes.
+		// NOTE: `emit_fn` does not emit `static` or `inline` functions
 		head := w.str_view(source, 0, head_len)
 		protos := g.protos.clone(al)
 		chunks :: c_split_fns(fns_text, c_parts, al)
-		main_start := source.index('\nint main(int argc, char** argv) {') or { int(source.len) }
-		main_text := w.str_view(source, main_start, int(source.len))
+		entry_text := w.str_view(source, entry_start, int(source.len))
 		for i, chunk in chunks {
 			p := strings.new_builder(int(head.len) + int(protos.len) + int(chunk.len) + 4096, al)
 			p.write_string(head)
@@ -537,7 +551,7 @@ fn (g &Gen) run() CResult {
 			p.write_string(chunk)
 			if i == 0 {
 				p.write_string(included_fns)
-				p.write_string(main_text)
+				p.write_string(entry_text)
 			}
 			parts << p.clone(al)
 			p.free()
@@ -550,6 +564,59 @@ fn (g &Gen) run() CResult {
 		ldflags:   ldflags
 		backtrace: g.facts.env.has_define(w.c_backtrace_define)
 	}
+}
+
+// write_entry_args writes statements of entry functions to `out`.
+fn (g &Gen) write_entry_args(out strings.Builder) {
+	out.writeln('\t(void)argc; (void)argv;')
+	if g.uses_runtime_args {
+		// for runtime `arguments()` (see emit_runtime_arguments)
+		out.writeln('\t__w_prog_argc = argc;')
+		out.writeln('\t__w_prog_argv = (${c_ty_u8}**)argv;')
+	}
+}
+
+// write_entry_context writes declaration of the zeroed `context` of entry functions to `out`.
+fn write_entry_context(out strings.Builder) {
+	// implicit `context` on stack from `main` passed by-reference
+	out.writeln('\t${c_ty_context} ${c_ctx_own_var} = {0};')
+	out.writeln('\t${c_ty_context}* ${c_ctx_var} = &${c_ctx_own_var};')
+	out.writeln('\t(void)${c_ctx_var};')
+}
+
+// write_library_entry writes `__w_init` for (global) initializers to `out`.
+// write_library_entry also writes `init_text` once and `__w_main` that runs `main_text` (call of `main`).
+fn (g &Gen) write_library_entry(out strings.Builder, init_text string, main_text string) {
+	out.writeln('static void ${c_init_globals_fn}(void) {')
+	write_entry_context(out)
+	out.write_string(init_text)
+	out.writeln('}')
+	// NOTE: we use C11 atomics instead of `pthread_once`.
+	// all W programs include `<stdatomic.h>` (via `mem`) and  `pthread_once` needs `-lpthread` on
+	// glibc < 2.34 and `InitOnceExecuteOnce` on Windows.
+
+	// NOTE: Atomic states:
+	// 1 == "running"
+	// 2 == "done"
+	out.writeln('#include <stdatomic.h>')
+	out.writeln('static atomic_int ${c_init_state_var} = 0;')
+	out.writeln('${c_export_attr} void ${c_init_fn}(void) {')
+	out.writeln('\tint expected = 0;')
+	out.writeln('\tif (atomic_compare_exchange_strong(&${c_init_state_var}, &expected, 1)) {')
+	out.writeln('\t\t${c_init_globals_fn}();')
+	out.writeln('\t\tatomic_store(&${c_init_state_var}, 2);')
+	out.writeln('\t} else {')
+	out.writeln('\t\twhile (atomic_load(&${c_init_state_var}) != 2) {}')
+	out.writeln('\t}')
+	out.writeln('}')
+	out.writeln('${c_export_attr} int ${c_main_entry_fn}(int argc, char** argv) {')
+	g.write_entry_args(out)
+	out.writeln('\t${c_init_fn}();')
+	write_entry_context(out)
+	out.writeln('\t${c_export_context_init_fn}(${c_ctx_var});')
+	out.write_string(main_text)
+	out.writeln('\treturn 0;')
+	out.writeln('}')
 }
 
 c_parts :: 3 // how many C files program can be compiled in parallel

@@ -274,6 +274,9 @@ fn (c &Cat) finish_program() {
 			}
 		}
 	}
+	if c.entry_post.len > 0 {
+		out << c.make_mark_stmt(.main_start, pos)
+	}
 	for post_sid in c.entry_post {
 		out << post_sid
 	}

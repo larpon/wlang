@@ -20,6 +20,7 @@ pub c_program_args_define :: '__w_args' // `-d` key containing the program's CLI
 pub c_target_os_define :: '__w_os' // `-d` key containing value of `-os <target>`
 pub c_target_arch_define :: '__w_arch' // `-d` key containing value of `-arch <target>`
 pub c_backtrace_define :: '__w_backtrace' // `-d` key set by `-backtrace`
+pub c_shared_define :: '__w_shared' // `-d` key set by `-shared`
 pub c_no_bounds_checking_define :: 'no_bounds_checking' // `-d` key set by `-no-bounds-checking`
 pub c_assert_failed_fn :: '__assert_failed' // builtin fn handling failed `assert`s (`cat/assert.v`)
 pub c_print_backtrace_fn :: 'w_print_backtrace' // C (`cgen`) / VM (intercepted) fn for printing call stack

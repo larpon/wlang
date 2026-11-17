@@ -558,20 +558,26 @@ fn (g &Gen) emit_fn(fe ast.Expr) {
 	}
 }
 
+// emit_export_protos emits the `W_EXPORT` attribute macro and the `context` init prototype of `@[export]`.
+fn (g &Gen) emit_export_protos() {
+	if g.has_exports {
+		return
+	}
+	g.has_exports = true
+	g.protos.writeln('#ifdef _WIN32')
+	g.protos.writeln('#define ${c_export_attr} __declspec(dllexport)')
+	g.protos.writeln('#else')
+	g.protos.writeln('#define ${c_export_attr} __attribute__((used, visibility("default")))')
+	g.protos.writeln('#endif')
+	g.protos.writeln('void ${c_export_context_init_fn}(${c_ty_context}* ${c_ctx_var});')
+}
+
 // emit_export_wrapper emits C function `export_name` wrapper calling the real W function `fe` with a new `context`.
 // `context` is freed at the end of the call.
 fn (g &Gen) emit_export_wrapper(fe ast.Expr, export_name string) {
 	al := g.allocator
 	f := g.a.fn_data(fe)
-	if !g.has_exports {
-		g.has_exports = true
-		g.protos.writeln('#ifdef _WIN32')
-		g.protos.writeln('#define ${c_export_attr} __declspec(dllexport)')
-		g.protos.writeln('#else')
-		g.protos.writeln('#define ${c_export_attr} __attribute__((used, visibility("default")))')
-		g.protos.writeln('#endif')
-		g.protos.writeln('void ${c_export_context_init_fn}(${c_ty_context}* ${c_ctx_var});')
-	}
+	g.emit_export_protos()
 	ret :: if f.return_tid != types.c_tid_nothing { g.c_type(f.return_tid) } else { c_ty_void }
 	params := strings.new_builder(64, al)
 	args := strings.new_builder(64, al)
@@ -589,6 +595,9 @@ fn (g &Gen) emit_export_wrapper(fe ast.Expr, export_name string) {
 	call :: '${g.unique_fn_c_name(ast.fn_scope_id(g.types_reg, f))}(${args.clone(al)})'@(al)
 	g.protos.writeln('${sig};')
 	g.fns.writeln('${sig} {')
+	if g.is_shared {
+		g.fns.writeln('\t${c_init_fn}();')
+	}
 	g.fns.writeln('\t${c_ty_context} ${c_ctx_own_var} = {0};')
 	g.fns.writeln('\t${c_ty_context}* ${c_ctx_var} = &${c_ctx_own_var};')
 	g.fns.writeln('\t${c_export_context_init_fn}(${c_ctx_var});')

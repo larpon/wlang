@@ -31,6 +31,7 @@ pub struct BuildConfig {
 	reuse     bool
 	prod      bool
 	target_os string // `-os <target_os>`, empty for host compiles
+	lib_name  string // `-shared` library file name
 	allocator mem.Allocator
 }
 
@@ -194,7 +195,9 @@ pub fn build(res CResult, config BuildConfig) !string {
 	c_path := os.join_path(pid_dir, '${config.base}.c'@(al), al)
 	bin_path := os.join_path(work, '${config.base}_${pid}${exe_ext}'@(al), al)
 	os.write_file(c_path, res.source, al)!
-	cmd := cc_command(config.cc, config.prod, al)!
+	// TODO: currently dynamic library output needs a `-prod` compiler (e.g. gcc, clang) because `tcc` does not support
+	// `PT_GNU_STACK` so, for example, glibc 2.41+ refuse to `dlopen` dynamic libs *without* this section :(
+	cmd := cc_command(config.cc, config.prod || config.lib_name != '', al)!
 	cc_exe := cmd[0]
 	cmd << c_path
 	cmd << '-o'
@@ -216,6 +219,18 @@ pub fn build(res CResult, config BuildConfig) !string {
 	}
 	if res.backtrace {
 		cmd << if cc_family == .tcc { '-bt' } else { '-rdynamic' }
+	}
+	if config.lib_name != '' {
+		cmd << '-fPIC'
+		if target_os == w.c_os_macos {
+			cmd << '-dynamiclib'
+			cmd << '-Wl,-install_name,@rpath/${config.lib_name}'@(al)
+		} else {
+			cmd << '-shared'
+			if target_os != w.c_os_windows {
+				cmd << '-Wl,-soname,${config.lib_name}'@(al)
+			}
+		}
 	}
 	for f in res.cc_flags(config.cflags, config.ldflags, target_os, al) {
 		cmd << f
@@ -301,7 +316,7 @@ fn build_parts(res CResult, cmd []string, c_path string, bin_path string, dir st
 			f := cmd[j]
 			// `.c` files of `$flag .c` are compiled by the link command
 			if f == c_path || f == bin_path || f == '-o' || f.starts_with('-l') || f.starts_with('-L') || f.starts_with('-Wl')
-				|| f.ends_with('.c') {
+				|| f.ends_with('.c') || f == '-shared' || f == '-dynamiclib' {
 				continue
 			}
 			args << f

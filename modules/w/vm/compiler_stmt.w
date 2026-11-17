@@ -101,6 +101,7 @@ pub fn (c &Compiler) stmt(id ast.StmtId) {
 				.builtin_end {
 					c.emit_op(.builtin_end)
 				}
+				.main_start {}
 				.deleted {
 					panic('(${@code.file}:${@code.line}) Unexpected MarkStmt{.${stmt.data.mark.mark_kind}} reached')
 				}

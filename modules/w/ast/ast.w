@@ -328,6 +328,7 @@ pub enum MarkKind {
 	deleted
 	context_init_end // NOTE: NO-OP used to mark the end of the implicit `context`, used for easier testing of byte code
 	builtin_end // NOTE: NO-OP marking the end of injected builtin/module declarations, used for easier testing of byte code
+	main_start // NOTE: NO-OP marking the start of program entry statements calling `main`
 }
 
 // MarkData is used for various(?) marks in the AST...

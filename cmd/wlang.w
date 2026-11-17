@@ -62,6 +62,7 @@ struct CConfig {
 	comptime_backend     w.Backend
 	has_comptime_backend bool
 	bake_args            bool = true // bake `__w_args` (false for `-o` binaries that use *runtime* C argv/argc)
+	lib_name             string // `-shared` library file name
 	allocator            mem.Allocator
 }
 
@@ -87,10 +88,11 @@ struct Options {
 	comptime_backend string
 	prod             bool
 	no_bounds        bool
+	shared           bool
 	version          bool
 }
 
-c_flags :: [21]cli.Flag{
+c_flags :: [22]cli.Flag{
 	cli.Flag{name: 'help', short: 'h', kind: .toggle, help: 'show this help'},
 	cli.Flag{name: 'version', short: 'v', kind: .toggle, help: 'show the version'},
 	cli.Flag{name: 'interpret', short: 'e', kind: .toggle, help: 'the input is W code, not a file'},
@@ -107,6 +109,7 @@ c_flags :: [21]cli.Flag{
 	cli.Flag{name: 'comptime-backend', short: '', kind: .value, help: 'backend running `\$run` code, `vm`, `c` or `jit`'},
 	cli.Flag{name: 'prod', short: '', kind: .toggle, help: 'optimized build without asserts'},
 	cli.Flag{name: 'backtrace', short: '', kind: .toggle, help: 'print a backtrace on panics and failed asserts'},
+	cli.Flag{name: 'shared', short: '', kind: .toggle, help: 'build a shared library with `-o`, no C `main` (see `__w_init`/`__w_main`)'},
 	cli.Flag{name: 'no-bounds-checking', short: '', kind: .toggle, help: 'build without array, fixed array and other bounds checks'},
 	cli.Flag{name: 'dump', short: '', kind: .toggle, help: 'dump the compiled bytecode'},
 	cli.Flag{name: 'no-parallel', short: '', kind: .toggle, help: 'disable runtime parallel logic'},
@@ -150,6 +153,8 @@ fn (o &Options) set(name string, value string) {
 		o.backtrace = true
 	} else if name == 'no-bounds-checking' {
 		o.no_bounds = true
+	} else if name == 'shared' {
+		o.shared = true
 	} else if name == 'dump' {
 		o.dump = true
 	} else if name == 'no-parallel' {
@@ -434,6 +439,14 @@ fn main() {
 	}
 	if opt.no_bounds {
 		defines[w.c_no_bounds_checking_define] = 'true'
+	}
+	if opt.shared {
+		if is_run || opt.output == '' || opt.output.ends_with('.wbc') || opt.output.ends_with('.wasm')
+			|| (opt.backend != '' && opt.backend != 'c' && opt.backend != 'C') {
+			eprintln('-shared only builds a C backend library or C source with -o, running it is not supported')
+			exit(exit_code_cli_usage_error)
+		}
+		defines[w.c_shared_define] = 'true'
 	}
 	if opt.os != '' {
 		names := []string{cap: cgen.target_oses.len, @allocator: al}
@@ -929,6 +942,7 @@ fn build_c(input w.Input, config CConfig) !string {
 		show_cc:   config.show_cc
 		prod:      config.prod
 		target_os: config.defines[w.c_target_os_define] or { '' }
+		lib_name:  config.lib_name
 		allocator: al
 	)
 }
@@ -1045,6 +1059,7 @@ fn build_to_output(input w.Input, config OutputConfig) ! {
 			comptime_backend:     config.comptime_backend
 			has_comptime_backend: config.has_comptime_backend
 			bake_args:            false
+			lib_name:             if w.c_shared_define in config.defines { os.file_name(out, al) } else { '' }
 			allocator:            al
 		)!
 		os.mv(bin_path, out, al) or {

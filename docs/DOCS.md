@@ -93,6 +93,9 @@ wlang -cflags -I/opt/include -ldflags -lm -b c run path/to/file.w
 # Print the C compiler commands of the C build
 wlang -show-cc -o path/to/binary path/to/file.w
 
+# Build a shared library (no C `main`, see also "Exporting W functions to C")
+wlang -shared -o path/to/libx.so path/to/file.w
+
 # Run file via machine code compiled in memory (amd64 Linux, macOS and Windows, 32-bit ARM Linux)
 wlang -b jit run path/to/file.w
 ```
@@ -1751,6 +1754,16 @@ Exported functions or methods are never removed as unused code.
 Parameters and return values must be C compatible primitives or references.
 
 W's VM ignores `@[export]`.
+
+`-shared` builds in W contains no C `main` function. Dynamic libraries will get a `__w_init()` (thread safe)
+that initializes things W needs, for example, globals. All exported functions in the dynamic library
+will call `__w_init` once to ensure things works as expected.
+The special exported function `__w_main(argc, argv)` will run `main`.
+So exported entry functions (like `JNI_OnLoad`) can start `main` with:
+
+```w
+fn w_main(argc int, argv &&char) int $foreign libc '__w_main'
+```
 
 ### `$c <lib> { ... }` blocks
 

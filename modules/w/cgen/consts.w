@@ -50,6 +50,10 @@ c_ctx_own_var :: '__w_ctx_own' // "owned" stack `w_context`
 c_callback_prefix :: '__w_cb_' // C ABI "trampoline" W fns passed to C
 c_export_attr :: 'W_EXPORT' // C attributes of `@[export]` fns
 c_export_context_init_fn :: '__w_export_context_init' // sets the `context` of `@[export]` fns
+c_init_fn :: '__w_init' // run (global) initializers of a `-shared` library
+c_init_globals_fn :: '__w_init_globals' // global initializers of `-shared` library
+c_init_state_var :: '__w_init_state' // progress of `__w_init`
+c_main_entry_fn :: '__w_main' // run `main` of `-shared` library
 
 // `w_res_*` option/result struct fields and `__state` values
 c_res_state :: '__state'
