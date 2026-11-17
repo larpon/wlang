@@ -49,8 +49,8 @@ c_sigstop :: $if @os.macos || @os.freebsd || @os.openbsd { 17 } $else { 19 }
 c_sigcont :: $if @os.macos || @os.freebsd || @os.openbsd { 19 } $else { 18 }
 c_wnohang :: 1
 c_sigpipe :: 13 // `SIGPIPE`
-c_sig_block :: $if @os.linux { 0 } $else { 1 } // `SIG_BLOCK` of `pthread_sigmask`
-c_sig_setmask :: $if @os.linux { 2 } $else { 3 } // `SIG_SETMASK` of `pthread_sigmask`
+c_sig_block :: $if @os.linux || @os.android { 0 } $else { 1 } // `SIG_BLOCK` of `pthread_sigmask`
+c_sig_setmask :: $if @os.linux || @os.android { 2 } $else { 3 } // `SIG_SETMASK` of `pthread_sigmask`
 c_epipe :: 32 // `EPIPE`
 c_spawn_eagain :: $if @os.macos || @os.freebsd || @os.openbsd { 35 } $else { 11 } // `EAGAIN`
 c_f_getfl_nix :: 3 // `F_GETFL`
@@ -63,7 +63,7 @@ c_f_setfd :: 2 // `F_SETFD`
 c_f_setfl_nix :: 4 // `F_SETFL`
 c_fd_cloexec :: 1 // `FD_CLOEXEC`
 c_sys_close_range :: 436 // Linux `SYS_close_range`, the same on all architectures
-c_sc_open_max :: $if @os.linux { 4 } $else { 5 } // `_SC_OPEN_MAX` of `sysconf`
+c_sc_open_max :: $if @os.linux { 4 } $else $if @os.android { 11 } $else { 5 } // `_SC_OPEN_MAX` of `sysconf` (differs per libc)
 c_fd_limit_unknown :: 1048576 // descriptors closed in the child if `sysconf` knows no limit
 c_spawn_stage_chdir :: 1 // the child failed to change folder
 c_spawn_stage_exec :: 2 // the child failed to `execve`

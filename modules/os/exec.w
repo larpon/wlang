@@ -181,7 +181,7 @@ pub fn sigint_to_signal_name(si int) string {
 		15 { return 'SIGTERM' }
 		else {}
 	}
-	$if @os.linux {
+	$if @os.linux || @os.android {
 		// From `man 7 signal` on linux:
 		match si {
 			10 {

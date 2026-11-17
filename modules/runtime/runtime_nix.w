@@ -28,6 +28,11 @@ $if @os.macos {
 	c_sc_nprocessors_onln :: 503
 	c_sc_pagesize :: 28
 	c_sc_phys_pages :: 500
+} $else $if @os.android {
+	c_sc_nprocessors_onln :: 0x61
+	c_sc_pagesize :: 0x27
+	c_sc_phys_pages :: 0x62
+	c_sc_avphys_pages :: 0x63
 } $else {
 	c_sc_nprocessors_onln :: 84
 	c_sc_pagesize :: 30

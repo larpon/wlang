@@ -1476,7 +1476,7 @@ pub fn executable(a mem.Allocator) string {
 	}
 
 	// NOTE: W has no `@os.netbsd` / `@os.dragonfly` (`/proc/curproc/exe`, `/proc/curproc/file`)
-	$if @os.linux {
+	$if @os.linux || @os.android {
 		count :: c_readlink(c'/proc/self/exe', &char(result), usize(c_max_path_len))
 		if count < 0 {
 			eprintln('os.executable() failed at reading /proc/self/exe to get exe path')

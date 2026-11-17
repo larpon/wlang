@@ -55,6 +55,8 @@ c_wait_infinite :: u32(0xFFFFFFFF)
 // c_sc_nprocessors_onln is the POSIX `_SC_NPROCESSORS_ONLN` `sysconf` key (differs per libc).
 c_sc_nprocessors_onln :: $if @os.macos || @os.freebsd || @os.openbsd {
 	58
+} $else $if @os.android {
+	0x61
 } $else {
 	84
 }

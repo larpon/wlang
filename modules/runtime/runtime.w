@@ -9,7 +9,7 @@ $if @os.windows {
 	$load './runtime_nix.w'
 }
 
-$if @os.linux {
+$if @os.linux || @os.android {
 	$load './free_memory_impl_linux.w'
 	$load './used_memory_linux.w'
 } $else {

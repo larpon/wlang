@@ -13,7 +13,7 @@ pub c_map_write :: 0x2 // `PROT_WRITE`
 pub c_map_exec :: 0x4 // `PROT_EXEC`
 pub c_map_shared :: 0x1 // `MAP_SHARED`
 pub c_map_private :: 0x2 // `MAP_PRIVATE`
-pub c_map_anonymous :: $if @os.linux { 0x20 } $else { 0x1000 } // `MAP_ANONYMOUS`
+pub c_map_anonymous :: $if @os.linux || @os.android { 0x20 } $else { 0x1000 } // `MAP_ANONYMOUS`
 
 $if !@os.windows {
 	fn c_mmap(addr &void, size usize, protection int, flags int, fd int, offset isize) &void $foreign libc_map 'mmap' // `off_t` is a C `long`
