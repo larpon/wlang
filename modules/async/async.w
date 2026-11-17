@@ -75,7 +75,7 @@ c_all_processor_groups :: u16(0xFFFF)
 
 fn c_pthread_create(thread &usize, attr &void, start &void, arg &void) int $foreign libpthread 'pthread_create'
 
-$if @os.macos || @os.freebsd || @os.openbsd || @os.netbsd || @os.dragonfly {
+$if @os.macos || @os.freebsd || @os.openbsd || @os.netbsd || @os.dragonfly || @os.wasm32_emcc {
 	alias PthreadT = &void
 } $else {
 	alias PthreadT = usize
