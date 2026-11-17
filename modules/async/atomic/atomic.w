@@ -5,6 +5,19 @@
 
 libc :: $system_library 'libc'
 
+// libatomic has 64-bit atomics on 32-bit ARM Linux, gcc for ARMv6 (Raspberry Pi OSes) can not inline them
+libatomic :: $system_library 'libatomic'
+$if @os.linux && @arch.arm32 {
+	$c libatomic {
+		#include <stdatomic.h>
+		$flag .ld -latomic
+	}
+} $else {
+	$c libatomic {
+		#include <stdatomic.h>
+	}
+}
+
 // NOTE: all operations are (or should be) sequence consistent C11 atomics on the C backend using `<stdatomic.h>` macros declared below.
 // W's bytecode VM runs single threaded so it does normal memory read and write...
 
@@ -452,13 +465,13 @@ pub fn fetch_sub_u32(x &void, y u32) u32 {
 	}
 }
 
-fn c_atomic_load_u64(x &void) u64 $foreign libc 'atomic_load_u64'
-fn c_atomic_store_u64(x &void, y u64) $foreign libc 'atomic_store_u64'
-fn c_atomic_compare_exchange_weak_u64(x &void, expected &void, y u64) bool $foreign libc 'atomic_compare_exchange_weak_u64'
-fn c_atomic_compare_exchange_strong_u64(x &void, expected &void, y u64) bool $foreign libc 'atomic_compare_exchange_strong_u64'
-fn c_atomic_exchange_u64(x &void, y u64) u64 $foreign libc 'atomic_exchange_u64'
-fn c_atomic_fetch_add_u64(x &void, y u64) u64 $foreign libc 'atomic_fetch_add_u64'
-fn c_atomic_fetch_sub_u64(x &void, y u64) u64 $foreign libc 'atomic_fetch_sub_u64'
+fn c_atomic_load_u64(x &void) u64 $foreign libatomic 'atomic_load_u64'
+fn c_atomic_store_u64(x &void, y u64) $foreign libatomic 'atomic_store_u64'
+fn c_atomic_compare_exchange_weak_u64(x &void, expected &void, y u64) bool $foreign libatomic 'atomic_compare_exchange_weak_u64'
+fn c_atomic_compare_exchange_strong_u64(x &void, expected &void, y u64) bool $foreign libatomic 'atomic_compare_exchange_strong_u64'
+fn c_atomic_exchange_u64(x &void, y u64) u64 $foreign libatomic 'atomic_exchange_u64'
+fn c_atomic_fetch_add_u64(x &void, y u64) u64 $foreign libatomic 'atomic_fetch_add_u64'
+fn c_atomic_fetch_sub_u64(x &void, y u64) u64 $foreign libatomic 'atomic_fetch_sub_u64'
 
 // load_u64 returns the value at `x`.
 pub fn load_u64(x &void) u64 {
