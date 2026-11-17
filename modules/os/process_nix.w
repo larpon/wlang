@@ -277,6 +277,17 @@ fn (p &Process) unix_wait() {
 	p.impl_check_pid_status(false, 0)
 }
 
+fn (p &Process) unix_wait_timeout(timeout_ms int) bool {
+	deadline_ns :: i64(time.sys_mono_now()) + i64(timeout_ms) * 1000000
+	for p.unix_is_alive() {
+		if i64(time.sys_mono_now()) >= deadline_ns {
+			return false
+		}
+		time.sleep(2 * time.millisecond)
+	}
+	return true
+}
+
 fn (p &Process) unix_is_alive() bool {
 	return p.impl_check_pid_status(true, c_wnohang)
 }

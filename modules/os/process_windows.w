@@ -49,7 +49,9 @@ c_create_new_process_group :: 0x00000200
 c_create_unicode_environment :: 0x00000400
 c_ctrl_break_event :: 1
 c_infinite :: u32(0xFFFFFFFF)
+c_wait_object_0 :: u32(0)
 c_still_active :: 259
+c_command_line_max :: 32768 // UTF-16 units of a command line including NUL
 
 pub struct ProcessInformation {
 	h_process     &void
@@ -165,10 +167,32 @@ fn (p &Process) win_spawn_process() int {
 		start_info.h_std_error = wdata.child_stderr_write
 		start_info.dw_flags = u32(c_startf_usestdhandles)
 	}
-	cmd := '${p.filename} ${requote_args(p.args, t)}'@(t)
+	cmd := windows_command_line(p.filename, p.args, t) or {
+		p.err = err.msg().clone(t)
+		p.status = .exited
+		p.code = -1
+		return -1
+	}
 	cmd_wide_ptr := cmd.to_wide()
 	to_be_freed << &void(cmd_wide_ptr)
-	ExpandEnvironmentStringsW(cmd_wide_ptr, &u16(&wdata.command_line[0]), 32768)
+	cmd_wide_len := 0
+	for cmd_wide_ptr[cmd_wide_len] != 0 {
+		cmd_wide_len++
+	}
+	if cmd_wide_len >= c_command_line_max {
+		p.err = 'the command line is ${cmd_wide_len} characters, Windows allows ${c_command_line_max - 1}'.clone(t)
+		p.status = .exited
+		p.code = -1
+		return -1
+	}
+	// CreateProcessW can change the command line so we use a copy
+	mem.memcpy(&wdata.command_line[0], cmd_wide_ptr, isize((cmd_wide_len + 1) * 2))
+	application_ptr := &u16(nil)
+	if is_windows_batch_file(p.filename) {
+		comspec :: getenv_or('ComSpec', 'C:\\Windows\\System32\\cmd.exe', t)
+		application_ptr = comspec.to_wide()
+		to_be_freed << &void(application_ptr)
+	}
 
 	creation_flags := if p.create_no_window {
 		c_create_no_window
@@ -215,7 +239,7 @@ fn (p &Process) win_spawn_process() int {
 	}
 
 	env_block_ptr := if env_block.len > 0 { env_block.data } else { &void(nil) }
-	create_process_ok := CreateProcessW(nil, &u16(&wdata.command_line[0]), nil, nil, 1, u32(creation_flags), env_block_ptr, work_folder_ptr, &start_info, &wdata.proc_info) != 0
+	create_process_ok := CreateProcessW(application_ptr, &u16(&wdata.command_line[0]), nil, nil, 1, u32(creation_flags), env_block_ptr, work_folder_ptr, &start_info, &wdata.proc_info) != 0
 	failed_cfn_report_error(create_process_ok, 'CreateProcess')
 	if p.use_stdio_ctl {
 		close_valid_handle(&wdata.child_stdin_read)
@@ -266,6 +290,26 @@ fn (p &Process) win_wait() {
 	}
 	p.status = .exited
 	p.code = int(exit_code)
+}
+
+fn (p &Process) win_wait_timeout(timeout_ms int) bool {
+	if p.wdata == nil {
+		return true
+	}
+	wdata :: &WProcess(p.wdata)
+	if WaitForSingleObject(wdata.proc_info.h_process, u32(timeout_ms)) != c_wait_object_0 {
+		return false
+	}
+	p.win_wait()
+	return true
+}
+
+fn (p &Process) win_close_stdin() {
+	if p.wdata == nil {
+		return
+	}
+	wdata :: &WProcess(p.wdata)
+	close_valid_handle(&wdata.child_stdin_write)
 }
 
 fn (p &Process) win_is_alive() bool {
@@ -405,26 +449,4 @@ fn (p &Process) win_slurp(idx int, a mem.Allocator) string {
 	//		close_valid_handle(&wdata.child_stderr_read)
 	//	}
 	return soutput
-}
-
-fn requote_args(cargs []string, a mem.Allocator) string {
-	alloc :: __pick_allocator(a, context.@allocator)
-	sb := strings.new_builder(128, alloc)
-	defer {
-		sb.free()
-	}
-	for idx, arg in cargs {
-		if idx > 0 {
-			sb.write_rune(` `)
-		}
-		if !arg.starts_with('"') {
-			sb.write_string('"')
-			sb.write_string(arg)
-			sb.write_string('"')
-		} else {
-			sb.write_string(arg)
-		}
-	}
-	res :: sb.clone(alloc)
-	return res
 }

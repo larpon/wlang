@@ -77,7 +77,7 @@ pub fn (p &Process) set_work_folder(path string) {
 	return
 }
 
-// set_environment - set a custom environment variable mapping for the new process.
+// set_environment sets complete environment of a new process to `envs`.
 pub fn (p &Process) set_environment(envs #[string]string) {
 	if p.status != .not_started {
 		return
@@ -102,6 +102,62 @@ pub fn (p &Process) set_environment_entries(entries []string) {
 	for entry in entries {
 		p.env << entry.clone(t)
 	}
+}
+
+// set_environment_variable sets variable `name` to `value` in environment of the process `p`.
+// NOTE: any other variables are from parent process, or an earlier `set_environment`
+pub fn (p &Process) set_environment_variable(name string, value string) {
+	if p.status != .not_started {
+		return
+	}
+	if !p.env_is_custom {
+		p.inherit_environment()
+		p.env_is_custom = true
+	}
+	t := p.arena.allocator()
+	entry :: '${name}=${value}'@(t)
+	for i in 0..p.env.len {
+		if is_environment_entry_of(p.env[i], name) {
+			p.env[i] = entry
+			return
+		}
+	}
+	p.env << entry
+}
+
+// inherit_environment inherits environment of a new process to from the parent process.
+fn (p &Process) inherit_environment() {
+	t := p.arena.allocator()
+	p.env = []string{@allocator: t}
+	current_environment :: environ(t)
+	for k, v in current_environment {
+		p.env << '${k}=${v}'@(t)
+	}
+}
+
+// TODO: rename this at some point
+// is_environment_entry_of returns `true` if `entry` (`NAME=VALUE`) sets variable `name`.
+// NOTE: on Windows variable names are compared case *insensitive*
+fn is_environment_entry_of(entry string, name string) bool {
+	if entry.len <= name.len || entry[int(name.len)] != `=` {
+		return false
+	}
+	for i in 0..int(name.len) {
+		x := entry[i]
+		y := name[i]
+		$if @os.windows {
+			if x >= `a` && x <= `z` {
+				x = x - 32
+			}
+			if y >= `a` && y <= `z` {
+				y = y - 32
+			}
+		}
+		if x != y {
+			return false
+		}
+	}
+	return true
 }
 
 // The kind of the pipe file descriptor, that is used for communicating with the child process
@@ -170,6 +226,22 @@ pub fn (p &Process) wait() {
 	p._wait()
 }
 
+// wait_timeout waits at most `timeout_ms` milliseconds for the process to finish.
+// wait_timeout returns `true` if the process finished, `false` if it still runs.
+pub fn (p &Process) wait_timeout(timeout_ms int) bool {
+	if p.status == .not_started {
+		p._spawn()
+	}
+	if p.status !in [.running, .stopped] {
+		return true
+	}
+	$if @os.windows {
+		return p.win_wait_timeout(timeout_ms)
+	} $else {
+		return p.unix_wait_timeout(timeout_ms)
+	}
+}
+
 @[params]
 pub struct RunWithInputConfig {
 	timeout_ms int = 30000 // process is killed after this long
@@ -214,12 +286,7 @@ pub fn (p &Process) free() {
 // asynchronous starting of the new child process.
 fn (p &Process) _spawn() int {
 	if !p.env_is_custom {
-		t := p.arena.allocator()
-		p.env = []string{@allocator: t}
-		current_environment :: environ(t)
-		for k, v in current_environment {
-			p.env << '${k}=${v}'@(t)
-		}
+		p.inherit_environment()
 	}
 	pid := 0
 	$if @os.windows {
@@ -261,6 +328,16 @@ pub fn (p &Process) stdin_write(s string) {
 		eprintln('${@code.file}:${@code.line}, ${@code.fn}, pid: ${p.pid}, status: ${p.status}, s.len: ${s.len}, s: `${s}`'@temp)
 	}
 	p._write_to(.stdin, s)
+}
+
+// close_stdin closes the stdin pipe of the child process, the child then reads an end of file.
+pub fn (p &Process) close_stdin() {
+	p._check_redirection_call(@code.fn)
+	$if @os.windows {
+		p.win_close_stdin()
+	} $else {
+		p.close_stdio_fd(0)
+	}
 }
 
 // stdout_slurp will read from the stdout pipe (allocated via `a`).
@@ -465,4 +542,129 @@ $if @os.windows {
 	$load './process_windows.w'
 } $else {
 	$load './process_nix.w'
+}
+
+// windows_command_line returns the Windows command line running program `filename` with `args`.
+// A `.bat` or `.cmd` file runs through `cmd.exe /c` with arguments escaped so `cmd.exe` passes them unchanged.
+pub fn windows_command_line(filename string, args []string, a mem.Allocator) !string {
+	alloc :: __pick_allocator(a, context.@allocator)
+	if filename.contains_u8(`"`) || filename.ends_with('\\') {
+		return error('os: a Windows program path can not contain `"` or end with `\\`, got `${filename}`'@error)
+	}
+	is_batch :: is_windows_batch_file(filename)
+	sb := strings.new_builder(128, alloc)
+	defer {
+		sb.free()
+	}
+	if is_batch {
+		// `/e:ON` enables the `%cd:~,%` escape of `%`, `/v:OFF` keeps `!` as is and `/d` skips AutoRun commands
+		sb.write_string('cmd.exe /e:ON /v:OFF /d /c "')
+	}
+	sb.write_u8(`"`)
+	sb.write_string(filename)
+	sb.write_u8(`"`)
+	for arg in args {
+		sb.write_u8(` `)
+		if is_batch {
+			if arg.contains_u8(`\r`) || arg.contains_u8(`\n`) {
+				return error('os: an argument of a batch file can not contain a line break, got `${arg}`'@error)
+			}
+			write_windows_batch_arg(sb, arg)
+		} else {
+			write_windows_arg(sb, arg)
+		}
+	}
+	if is_batch {
+		sb.write_u8(`"`)
+	}
+	return sb.clone(alloc)
+}
+
+// is_windows_batch_file returns `true` if `filename` ends with `.bat` or `.cmd` in any case.
+fn is_windows_batch_file(filename string) bool {
+	if filename.len < 4 {
+		return false
+	}
+	ext := [4]u8{}
+	for i in 0..4 {
+		c := filename[int(filename.len) - 4 + i]
+		if c >= `A` && c <= `Z` {
+			c = c + 32
+		}
+		ext[i] = c
+	}
+	if ext[0] != `.` {
+		return false
+	}
+	return (ext[1] == `b` && ext[2] == `a` && ext[3] == `t`) || (ext[1] == `c` && ext[2] == `m` && ext[3] == `d`)
+}
+
+// write_backslashes writes `count` backslashes to `sb`.
+fn write_backslashes(sb strings.Builder, count int) {
+	for _ in 0..count {
+		sb.write_u8(`\\`)
+	}
+}
+
+// write_windows_arg writes `arg` quoted for the `CommandLineToArgvW` rules of a program to `sb`.
+fn write_windows_arg(sb strings.Builder, arg string) {
+	is_quoted :: arg.len == u32(0) || arg.contains_u8(` `) || arg.contains_u8(`\t`)
+	if is_quoted {
+		sb.write_u8(`"`)
+	}
+	// backslashes are literal, except before a `"`, where they and the `"` are escaped
+	backslashes := 0
+	for i in 0..int(arg.len) {
+		c :: arg[i]
+		if c == `\\` {
+			backslashes++
+		} else {
+			if c == `"` {
+				write_backslashes(sb, backslashes + 1)
+			}
+			backslashes = 0
+		}
+		sb.write_u8(c)
+	}
+	if is_quoted {
+		write_backslashes(sb, backslashes)
+		sb.write_u8(`"`)
+	}
+}
+
+// write_windows_batch_arg writes `arg` escaped for a batch file run by `cmd.exe /c` to `sb`.
+fn write_windows_batch_arg(sb strings.Builder, arg string) {
+	// all ASCII symbols are quoted, except the ones known to be safe (the BatBadBut rules)
+	is_quoted := arg.len == u32(0) || arg.ends_with('\\')
+	for i in 0..int(arg.len) {
+		c :: arg[i]
+		if c < 0x80 && !c.is_letter() && !c.is_digit() && !'#$*+-./:?@\\_'.contains_u8(c) {
+			is_quoted = true
+		}
+	}
+	if is_quoted {
+		sb.write_u8(`"`)
+	}
+	backslashes := 0
+	for i in 0..int(arg.len) {
+		c :: arg[i]
+		if c == `\\` {
+			backslashes++
+		} else {
+			if c == `"` {
+				// a `"` is escaped by doubling it, the backslashes before it too
+				write_backslashes(sb, backslashes)
+				sb.write_u8(`"`)
+			} else if c == `%` {
+				// `%cd:~,%` expands to nothing, which stops `cmd.exe` from expanding `%NAME%`
+				sb.write_string('%%cd:~,')
+			}
+			backslashes = 0
+		}
+		sb.write_u8(c)
+	}
+	if is_quoted {
+		write_backslashes(sb, backslashes)
+		sb.write_u8(`"`)
+	}
 }
