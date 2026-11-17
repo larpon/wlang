@@ -9,6 +9,7 @@ $import w.types
 pub struct DataLayout {
 	pointer_size  u8 = 8
 	pointer_align u8 = 8
+	int64_align   u8 = 8 // alignment of `i64`, `u64` and `f64` in structs
 	// Layout of builtin `array`/`map` types. `0` means "not set yet".
 	array_size    int
 	array_align   int
@@ -86,6 +87,15 @@ pub fn ilp32() DataLayout {
 	}
 }
 
+// i386_sysv returns the layout of the i386 System V ABI, `ilp32` with 8-byte scalars aligned to 4 in structs.
+pub fn i386_sysv() DataLayout {
+	return DataLayout{
+		pointer_size:  4
+		pointer_align: 4
+		int64_align:   4
+	}
+}
+
 // arches are the `-arch` target architectures.
 pub arches :: [4]string{
 	w.c_arch_amd64,
@@ -110,6 +120,9 @@ pub fn host_arch() string {
 
 // host returns the data layout of the host this compiler runs on.
 pub fn host() DataLayout {
+	$if @arch.i386 && !@os.windows {
+		return i386_sysv()
+	}
 	$if @arch.arm32 || @arch.i386 || @arch.wasm32 {
 		return ilp32()
 	}
@@ -123,6 +136,9 @@ pub fn for_target(target_os string, target_arch string) DataLayout {
 	}
 	if target_arch == '' {
 		return host()
+	}
+	if target_arch == w.c_arch_i386 && target_os != w.c_os_windows {
+		return i386_sysv()
 	}
 	if target_arch == w.c_arch_arm32 || target_arch == w.c_arch_i386 {
 		return ilp32()
@@ -212,7 +228,19 @@ pub fn (d &DataLayout) size_of(ts &types.Types, tid types.TypeId) int {
 	return int(d.pointer_size)
 }
 
-// align_of returns the native alignment requirement of type `tid` for this `DataLayout`.
+// prim_align returns native alignment of primitive kind `t` in structs for this `DataLayout`.
+fn (d &DataLayout) prim_align(t types.Prim) int {
+	size :: d.prim_size(t)
+	if size < 1 {
+		return 1
+	}
+	if size == 8 {
+		return int(d.int64_align)
+	}
+	return size
+}
+
+// align_of returns native alignment requirement of type `tid` for this `DataLayout`.
 pub fn (d &DataLayout) align_of(ts &types.Types, tid types.TypeId) int {
 	if ts.is_ref(tid) {
 		return int(d.pointer_align)
@@ -224,17 +252,13 @@ pub fn (d &DataLayout) align_of(ts &types.Types, tid types.TypeId) int {
 	rec :: ts.get(base)
 	match rec.kind {
 		.primitive {
-			a :: d.prim_size(rec.data.prim.prim)
-			if a < 1 {
-				return 1
-			}
-			return a
+			return d.prim_align(rec.data.prim.prim)
 		}
 		.rune_type {
 			return 4
 		}
 		.enum_type {
-			return d.prim_size(rec.data.en.as_prim)
+			return d.prim_align(rec.data.en.as_prim)
 		}
 		.string_type {
 			return int(d.pointer_align)
