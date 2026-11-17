@@ -1770,8 +1770,65 @@ fn impl_walk_ext(path string, ext string, out []string, opts WalkParams, alloc m
 		p := '${path}${separator}${file}'@(alloc)
 		if is_dir(p, alloc) && !is_link(p, alloc) {
 			impl_walk_ext(p, ext, out, opts, alloc)
-		} else if file.ends_with(ext) {
+		} else if file.len > ext.len && file.ends_with(ext) {
 			out << p
+		}
+	}
+}
+
+pub alias WalkFn = fn (path string, user_data &void)
+
+// walk calls `walk_fn` with `user_data` for all files (including sub directories) in `path`.
+// NOTE: Links to directories is not followed
+pub fn walk(path string, walk_fn WalkFn, user_data &void, opts WalkParams) {
+	alloc :: __pick_allocator(opts.allocator, context.@allocator)
+	if !is_dir(path, alloc) {
+		return
+	}
+	files := ls(path, alloc) or { return }
+	separator :: if path.ends_with(c_path_separator) { '' } else { c_path_separator }
+	for file in files {
+		if !opts.hidden && file.starts_with('.') {
+			continue
+		}
+		file_path :: '${path}${separator}${file}'@(alloc)
+		if is_dir(file_path, alloc) && !is_link(file_path, alloc) {
+			walk(file_path, walk_fn, user_data, opts)
+		} else {
+			walk_fn(file_path, user_data)
+		}
+		alloc.free(file_path.str)
+	}
+	for file in files {
+		alloc.free(file.str)
+	}
+	files.free()
+}
+
+// chmod sets the permission bits of the file at `path` to `mode`, like `0o755`.
+pub fn chmod(path string, mode u32) ! {
+	if c_chmod(&char(path.str), mode) < 0 {
+		return error('chmod: failed to set the mode of ${path} to ${mode}: ${posix_get_error_msg(*errno_ptr(), context.error_allocator)}'@error, code: *errno_ptr())
+	}
+	return
+}
+
+// readlink returns the target of symbolic link `path` (allocated via `a`).
+pub fn readlink(path string, a mem.Allocator) !string {
+	alloc :: __pick_allocator(a, context.@allocator)
+	$if @os.windows {
+		return error('readlink: not supported on Windows, ${path}'@error)
+	} $else {
+		buf := &u8(alloc.alloc(u64(c_max_path_buffer_size + 1)))
+		count :: c_readlink(&char(path.str), &char(buf), usize(c_max_path_buffer_size))
+		if count < 0 {
+			alloc.free(buf)
+			return error('readlink: failed to read link ${path}: ${posix_get_error_msg(*errno_ptr(), context.error_allocator)}'@error, code: *errno_ptr())
+		}
+		buf[count] = 0
+		return string{
+			str: buf
+			len: u32(count)
 		}
 	}
 }
