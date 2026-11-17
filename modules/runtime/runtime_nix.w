@@ -9,6 +9,8 @@ $c libc {
 
 $if @os.linux || @os.wasm32_emcc {
 	errno :int: $foreign libc fn '__errno_location'
+} $else $if @os.android {
+	errno :int: $foreign libc fn '__errno'
 } $else $if @os.macos || @os.freebsd || @os.openbsd {
 	errno :int: $foreign libc fn '__error'
 }

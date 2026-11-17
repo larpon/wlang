@@ -256,14 +256,18 @@ fn c_errno_location() &int $foreign libc '__errno_location'
 
 fn c_errno_bsd() &int $foreign libc '__error'
 
+fn c_errno_android() &int $foreign libc '__errno'
+
 // errno returns the calling thread's C `errno`.
 pub fn errno() int {
-	$if @os.linux || @os.android || @os.wasm32_emcc {
+	$if @os.linux || @os.wasm32_emcc {
 		p :: c_errno_location()
 		if p == nil {
 			return 0
 		}
 		return *p
+	} $else $if @os.android {
+		return *c_errno_android()
 	} $else $if @os.macos || @os.freebsd || @os.openbsd {
 		p :: c_errno_bsd()
 		if p == nil {

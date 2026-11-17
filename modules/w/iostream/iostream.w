@@ -22,6 +22,8 @@ fn c_open(path &char, flags i32, mode u32) i32 $foreign libc 'open'
 
 $if @os.linux || @os.wasm32_emcc {
 	errno :int: $foreign libc fn '__errno_location'
+} $else $if @os.android {
+	errno :int: $foreign libc fn '__errno'
 } $else $if @os.macos {
 	errno :int: $foreign libc fn '__error'
 } $else $if @os.windows {

@@ -55,11 +55,15 @@ fn __errno_location() &int $foreign libc
 
 fn c_errno_error() &int $foreign libc '__error'
 
+fn c_errno_android() &int $foreign libc '__errno'
+
 fn crt_errno() &int $foreign crt '_errno'
 
 fn errno_ptr() &int {
-	$if @os.linux || @os.android || @os.wasm32_emcc {
+	$if @os.linux || @os.wasm32_emcc {
 		return __errno_location()
+	} $else $if @os.android {
+		return c_errno_android()
 	} $else $if @os.macos || @os.freebsd || @os.openbsd {
 		return c_errno_error()
 	} $else $if @os.windows {

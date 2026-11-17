@@ -80,6 +80,8 @@ fn c_errno_location() &int $foreign libc '__errno_location'
 
 fn c_errno_bsd() &int $foreign libc '__error'
 
+fn c_errno_android() &int $foreign libc '__errno'
+
 fn c_errno_windows() &int $foreign libc '_errno'
 
 fn errno() int {
@@ -87,6 +89,8 @@ fn errno() int {
 		return c_errno_bsd()[0]
 	} $else $if @os.windows {
 		return c_errno_windows()[0]
+	} $else $if @os.android {
+		return c_errno_android()[0]
 	} $else {
 		return c_errno_location()[0]
 	}
