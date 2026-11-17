@@ -38,10 +38,30 @@ __stderr_bsd :&void: $foreign libc '__stderrp'
 
 fn __acrt_iob_func(idx u32) &void $foreign crt
 
+// NOTE: bionic exports the `stdin`/`stdout`/`stderr` data symbols from API level 23+ older ones have `__sF`.
+// The `<stdio.h>` macros should pick the right one for `__ANDROID_API__` in C compiled code
+libc_android_stdio :: $system_library 'libc'
+$if @os.android {
+	$c libc_android_stdio {
+		#include <stdio.h>
+		#define w_android_stdin() ((void*)stdin)
+		#define w_android_stdout() ((void*)stdout)
+		#define w_android_stderr() ((void*)stderr)
+	}
+}
+
+fn c_android_stdin() &void $foreign libc_android_stdio 'w_android_stdin'
+
+fn c_android_stdout() &void $foreign libc_android_stdio 'w_android_stdout'
+
+fn c_android_stderr() &void $foreign libc_android_stdio 'w_android_stderr'
+
 // stdout returns the C runtime's `FILE *stdout`.
 pub fn stdout() &void {
-	$if @os.linux || @os.android || @os.wasm32_emcc {
+	$if @os.linux || @os.wasm32_emcc {
 		return __stdout_glibc
+	} $else $if @os.android {
+		return c_android_stdout()
 	} $else $if @os.macos || @os.freebsd || @os.openbsd {
 		return __stdout_bsd
 	} $else $if @os.windows {
@@ -52,8 +72,10 @@ pub fn stdout() &void {
 
 // stderr returns the C runtime's `FILE *stderr`.
 pub fn stderr() &void {
-	$if @os.linux || @os.android || @os.wasm32_emcc {
+	$if @os.linux || @os.wasm32_emcc {
 		return __stderr_glibc
+	} $else $if @os.android {
+		return c_android_stderr()
 	} $else $if @os.macos || @os.freebsd || @os.openbsd {
 		return __stderr_bsd
 	} $else $if @os.windows {

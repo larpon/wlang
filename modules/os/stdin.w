@@ -24,8 +24,10 @@ c_stdin_buf_size :: 4096
 
 // stdin returns the C runtime's `FILE *stdin`.
 pub fn stdin() &void {
-	$if @os.linux || @os.android || @os.wasm32_emcc {
+	$if @os.linux || @os.wasm32_emcc {
 		return __stdin_glibc
+	} $else $if @os.android {
+		return c_android_stdin()
 	} $else $if @os.macos || @os.freebsd || @os.openbsd {
 		return __stdin_bsd
 	} $else $if @os.windows {
