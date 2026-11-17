@@ -3,6 +3,21 @@
 
 $import strings
 $import time
+
+// libpthread has `pthread_sigmask`, glibc < 2.34 does not have it in libc
+libpthread :: $system_library 'libpthread'
+$if @os.android {
+	// bionic has it in libc and no `libpthread`
+	$c libpthread {
+		#include <signal.h>
+	}
+} $else {
+	$c libpthread {
+		#include <signal.h>
+		$flag .ld -lpthread
+	}
+}
+
 fn c_setpgid(pid i32, pgid i32) i32 $foreign libc 'setpgid'
 
 fn c_pipe(fds &int) int $foreign libc 'pipe'
@@ -86,7 +101,7 @@ fn c_signal(sig int, handler &void) &void $foreign libc 'signal'
 
 fn c_sigemptyset(set &SigSet) int $foreign libc 'sigemptyset'
 
-fn c_pthread_sigmask(how int, set &SigSet, old &SigSet) int $foreign libc 'pthread_sigmask'
+fn c_pthread_sigmask(how int, set &SigSet, old &SigSet) int $foreign libpthread 'pthread_sigmask'
 
 fn c_exit_now(code int) $foreign libc '_exit'
 
