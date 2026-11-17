@@ -20,10 +20,8 @@ static void w_print_backtrace(void) { void *b[64]; backtrace_symbols_fd(b, backt
 #include <unwind.h>
 #include <dlfcn.h>
 #include <android/log.h>
-#define W_BACKTRACE_STR(x) #x
-#define W_BACKTRACE_NAME(x) W_BACKTRACE_STR(x)
 #ifdef APPNAME
-#define W_BACKTRACE_TAG W_BACKTRACE_NAME(APPNAME)
+#define W_BACKTRACE_TAG APPNAME
 #else
 #define W_BACKTRACE_TAG "W"
 #endif

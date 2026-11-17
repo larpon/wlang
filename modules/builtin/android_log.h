@@ -5,10 +5,9 @@
 #include <stdint.h>
 #include <stddef.h>
 
-#define W_ANDROID_LOG_STR(x) #x
-#define W_ANDROID_LOG_NAME(x) W_ANDROID_LOG_STR(x)
+// APPNAME is a string literal the builder passes via `-DAPPNAME="<lib name>"`
 #ifdef APPNAME
-#define W_ANDROID_LOG_TAG W_ANDROID_LOG_NAME(APPNAME)
+#define W_ANDROID_LOG_TAG APPNAME
 #else
 #define W_ANDROID_LOG_TAG "W"
 #endif
