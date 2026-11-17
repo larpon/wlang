@@ -32,6 +32,8 @@
 //  * MS-DOS timestamps.
 //  * UNIX permissions via external attributes.
 //  * Archives with data "in front" of them, as produced by self extracting stubs.
+//  * Data alignment of stored entries with the Android extra field `0xD935` (like `zipalign -p`).
+//  * Copying entries from a `Reader` to a `Writer` without inflating or deflating them.
 //  * Untrusted archives:
 //    - `is_safe_path` and `extract_all` refuse entries that escape the destination directory ("zip slip").
 //
@@ -121,6 +123,8 @@ pub struct Options {
 	level       int = 6 // deflate level, 0 (store) .. 9 (best)
 	zip64       Zip64Mode = .auto
 	verify_crc  bool = true // check CRC-32 while extracting
+	align       int // data alignment of stored entries written, `0` or `1` for none
+	align_so    int // data alignment of stored `.so` entries written, `0` to use `align`
 }
 
 fn (o &Options) effective_chunk_size() int {

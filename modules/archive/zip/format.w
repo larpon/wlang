@@ -84,6 +84,12 @@ c_extra_ext_timestamp :: u16(0x5455)
 // c_extra_unix_uid_gid Info-ZIP "new Unix" uid/gid extra field id
 c_extra_unix_uid_gid :: u16(0x7875)
 
+c_extra_android_align :: u16(0xD935) // Android data alignment extra field id (`zipalign -p`, `apksigner`)
+
+c_extra_android_align_size :: 6 // id, size and alignment of the Android data alignment extra field
+
+c_align_max :: 32768 // largest data alignment of an entry
+
 // c_extra_header_size id + size prefix every extra field carries
 c_extra_header_size :: 4
 

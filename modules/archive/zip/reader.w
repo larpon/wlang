@@ -425,6 +425,12 @@ pub fn (r &Reader) find(name string) ?Entry {
 	return r.entries[i]
 }
 
+// entry_data_offset returns the offset of the (compressed) data of entry `i` in the archive.
+pub fn (r &Reader) entry_data_offset(i int) !u64 {
+	e :: r.entry(i)!
+	return r.data_offset(e)!
+}
+
 // comment returns the archive level comment (empty if none exists).
 pub fn (r &Reader) archive_comment() string {
 	return r.comment

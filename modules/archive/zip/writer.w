@@ -27,6 +27,28 @@ pub struct EntryOptions {
 	comment   string
 	unix_mode u32 = 0 // 0 = 0644 for files / 0755 for directories
 	utf8      bool = true // UTF-8 name flag (bit 11)
+	align     int = -1 // data alignment if stored, `-1` keeps writer's `align` (`align_so` for `.so`), `0` for none
+}
+
+// CopyOptions configures an entry being copied from a `Reader`.
+@[params]
+pub struct CopyOptions {
+	name  string // name of new entry, empty = use name of source entry
+	align int = -1 // data alignment, like `EntryOptions.align`
+}
+
+struct LocalHeader {
+	name     string
+	method   u16
+	flags    u16
+	needed   u16
+	dos_time u16
+	dos_date u16
+	crc      u32
+	csize    u64
+	usize    u64
+	is_zip64 bool
+	align    u64 // data alignment, `0` or `1` for none
 }
 
 // "Central Directory Entry"
@@ -231,6 +253,63 @@ fn (w &Writer) zip64_local(size u64) bool {
 	return size >= c_zip64_threshold - c_zip64_margin
 }
 
+// alignment_of returns the data alignment of a stored entry `name` with entry option `align`.
+fn (w &Writer) alignment_of(name string, align int) !u64 {
+	value := align
+	if value < 0 {
+		value = w.opts.align
+		if w.opts.align_so > 0 && name.ends_with('.so') {
+			value = w.opts.align_so
+		}
+	}
+	if value < 0 || value > c_align_max {
+		return error('zip: the data alignment of "${name}" is ${value}, it must be 0..${c_align_max}'@error, code: c_err_unsupported)
+	}
+	return u64(value)
+}
+
+// write_local_header writes local file header `h` at current position and returns offset of the entry data.
+fn (w &Writer) write_local_header(h LocalHeader) !u64 {
+	p :: w.hdr
+	offset :: w.dst.tell()
+	nlen :: int(h.name.len)
+	zip64_len :: if h.is_zip64 { c_extra_header_size + 16 } else { 0 }
+	align_len := 0
+	if h.align > u64(1) && h.method == u16(0) {
+		unpadded :: offset + u64(c_local_header_size + nlen + zip64_len + c_extra_android_align_size)
+		align_len = c_extra_android_align_size + int((h.align - unpadded % h.align) % h.align)
+	}
+	binary.write_le_u32_ptr(p, 0, c_sig_local)
+	binary.write_le_u16_ptr(p, 4, h.needed)
+	binary.write_le_u16_ptr(p, 6, h.flags)
+	binary.write_le_u16_ptr(p, 8, h.method)
+	binary.write_le_u16_ptr(p, 10, h.dos_time)
+	binary.write_le_u16_ptr(p, 12, h.dos_date)
+	binary.write_le_u32_ptr(p, 14, h.crc)
+	binary.write_le_u32_ptr(p, 18, if h.is_zip64 { c_u32_max } else { u32(h.csize) })
+	binary.write_le_u32_ptr(p, 22, if h.is_zip64 { c_u32_max } else { u32(h.usize) })
+	binary.write_le_u16_ptr(p, 26, u16(nlen))
+	binary.write_le_u16_ptr(p, 28, u16(zip64_len + align_len))
+	mem.memcpy(p + c_local_header_size, h.name.str, isize(nlen))
+	x := c_local_header_size + nlen
+	if h.is_zip64 {
+		binary.write_le_u16_ptr(p, x, c_extra_zip64)
+		binary.write_le_u16_ptr(p, x + 2, u16(16))
+		binary.write_le_u64_ptr(p, x + 4, h.usize)
+		binary.write_le_u64_ptr(p, x + 12, h.csize)
+		x = x + zip64_len
+	}
+	if align_len > 0 {
+		binary.write_le_u16_ptr(p, x, c_extra_android_align)
+		binary.write_le_u16_ptr(p, x + 2, u16(align_len - c_extra_header_size))
+		binary.write_le_u16_ptr(p, x + 4, u16(h.align))
+		mem.memset(p + (x + c_extra_android_align_size), 0, isize(align_len - c_extra_android_align_size))
+		x = x + align_len
+	}
+	w.dst.write(p, x)!
+	return offset + u64(x)
+}
+
 // add_reader appends `len` bytes at `at` of `src` as an entry named `name`.
 pub fn (w &Writer) add_reader(name string, src &io.Reader, at u64, len u64, eo EntryOptions) ! {
 	if w.closed {
@@ -263,8 +342,8 @@ pub fn (w &Writer) add_reader(name string, src &io.Reader, at u64, len u64, eo E
 		u16(8)
 	}
 
-	nlen :: int(name.len)
-	is_dir :: nlen > 0 && (&u8(name.str))[nlen - 1] == c_slash
+	is_dir :: name.ends_with('/')
+	align :: w.alignment_of(name, eo.align)!
 	offset :: w.dst.tell()
 	if w.opts.zip64 == .never {
 		if offset >= c_zip64_threshold {
@@ -283,31 +362,19 @@ pub fn (w &Writer) add_reader(name string, src &io.Reader, at u64, len u64, eo E
 	needed := if local_z64 { c_version_zip64 } else { c_version_default }
 
 	// local file header, with placeholder CRC and sizes.
-	p :: w.hdr
-	extra_len := if local_z64 { c_extra_header_size + 16 } else { 0 }
-	binary.write_le_u32_ptr(p, 0, c_sig_local)
-	binary.write_le_u16_ptr(p, 4, needed)
-	binary.write_le_u16_ptr(p, 6, flags)
-	binary.write_le_u16_ptr(p, 8, method)
-	binary.write_le_u16_ptr(p, 10, eo.dos_time)
-	binary.write_le_u16_ptr(p, 12, eo.dos_date)
-	binary.write_le_u32_ptr(p, 14, u32(0)) // CRC-32, patched below
-	binary.write_le_u32_ptr(p, 18, if local_z64 { c_u32_max } else { u32(0) }) // compressed size
-	binary.write_le_u32_ptr(p, 22, if local_z64 { c_u32_max } else { u32(0) }) // uncompressed size
-	binary.write_le_u16_ptr(p, 26, u16(nlen))
-	binary.write_le_u16_ptr(p, 28, u16(extra_len))
-	mem.memcpy(p + c_local_header_size, name.str, isize(nlen))
-	if local_z64 {
-		x :: c_local_header_size + nlen
-		binary.write_le_u16_ptr(p, x, c_extra_zip64)
-		binary.write_le_u16_ptr(p, x + 2, u16(16))
-		binary.write_le_u64_ptr(p, x + 4, u64(0)) // original size, patched below
-		binary.write_le_u64_ptr(p, x + 12, u64(0)) // compressed size, patched below
+	header := LocalHeader{
+		name:     name
+		method:   method
+		flags:    flags
+		needed:   needed
+		dos_time: eo.dos_time
+		dos_date: eo.dos_date
+		is_zip64: local_z64
+		align:    align
 	}
-	w.dst.write(p, c_local_header_size + nlen + extra_len)!
+	w.write_local_header(header)!
 
 	// entry data
-	data_at :: w.dst.tell()
 	sum := u32(0)
 	csize := u64(0)
 	index :: w.entries.len
@@ -323,14 +390,17 @@ pub fn (w &Writer) add_reader(name string, src &io.Reader, at u64, len u64, eo E
 		csize = d.bytes_out()
 		if csize >= len {
 			// Compression made it bigger, which happens with already compressed input. (Rewind and store it instead)
-			w.dst.truncate(data_at)!
+			// header is written again so alignment padding of stored entry is different
+			w.dst.truncate(offset)!
+			method = u16(0)
+			header.method = method
+			w.write_local_header(header)!
 			sum = w.copy_stored(src, at, len, name, index)!
 			csize = len
-			method = u16(0)
-			binary.write_le_u16_ptr(p, 8, method)
-			w.dst.write_at(offset + u64(8), p + 8, 2)!
 		}
 	}
+	nlen :: int(name.len)
+	p :: w.hdr
 
 	// patch the local header (real values should be known at this point)
 	binary.write_le_u32_ptr(p, 0, sum)
@@ -436,6 +506,71 @@ pub fn (w &Writer) add_dir(name string, eo EntryOptions) ! {
 		return err
 	}
 	w.allocator.free(buf)
+	return
+}
+
+// copy_entry adds entry `index` of `r` with its compressed data, CRC-32, sizes, times and attributes unchanged.
+// NOTE: data is not inflated or deflated but alignment of any stored entry will change
+pub fn (w &Writer) copy_entry(r &Reader, index int, co CopyOptions) ! {
+	if w.closed {
+		return error('zip: the archive has already been finished', code: c_err_generic)
+	}
+	e :: r.entry(index)!
+	if e.is_encrypted {
+		return error('zip: entry "${e.name}" is encrypted, which this module cannot copy'@error, code: c_err_unsupported)
+	}
+	name :: if co.name.len > u32(0) { co.name } else { e.name }
+	if name.len > u32(c_max_name_size) {
+		return error('zip: entry name "${name}" is ${name.len} bytes, the format allows at most ${c_max_name_size}'@error, code: c_err_unsupported)
+	}
+	data_at :: r.data_offset(e)!
+	align :: w.alignment_of(name, co.align)!
+	offset :: w.dst.tell()
+	largest :: if e.compressed_size > e.uncompressed_size { e.compressed_size } else { e.uncompressed_size }
+	if w.opts.zip64 == .never {
+		if offset >= c_zip64_threshold {
+			return error('zip: the archive has passed 4 GiB but ZIP64 is disabled', code: c_err_unsupported)
+		}
+		if largest >= c_zip64_threshold - c_zip64_margin {
+			return error('zip: entry "${name}" is ${largest} bytes, which needs ZIP64, but ZIP64 is disabled'@error, code: c_err_unsupported)
+		}
+	}
+	local_z64 :: w.zip64_local(largest)
+	needed :: if local_z64 { c_version_zip64 } else { c_version_default }
+	// the sizes and CRC-32 are known, so a data descriptor is never written
+	flags :: e.flags & ~c_flag_data_descriptor
+	w.write_local_header(LocalHeader{
+		name:     name
+		method:   e.method
+		flags:    flags
+		needed:   needed
+		dos_time: e.dos_time
+		dos_date: e.dos_date
+		crc:      e.crc32
+		csize:    e.compressed_size
+		usize:    e.uncompressed_size
+		is_zip64: local_z64
+		align:    align
+	})!
+	sum :: w.copy_stored(r.src, data_at, e.compressed_size, name, w.entries.len)!
+	if e.method == u16(0) && w.opts.verify_crc && sum != e.crc32 {
+		return error('zip: CRC-32 mismatch in "${e.name}" while copying'@error, code: c_err_checksum)
+	}
+	w.entries << CdEntry{
+		name:     str_from(&u8(name.str), int(name.len), w.allocator)
+		comment:  str_from(&u8(e.comment.str), int(e.comment.len), w.allocator)
+		method:   e.method
+		flags:    flags
+		crc:      e.crc32
+		csize:    e.compressed_size
+		usize:    e.uncompressed_size
+		offset:   offset
+		dos_time: e.dos_time
+		dos_date: e.dos_date
+		made_by:  (e.version_made_by & u16(0xFF00)) | needed
+		needed:   needed
+		external: e.external_attrs
+	}
 	return
 }
 
