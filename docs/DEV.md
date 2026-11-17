@@ -43,7 +43,6 @@ should be fixed in `fmt`.
 
 ## Next up TODO
 
-* C closures
 * inline `$asm X {}` blocks
 * Add a way to list `### Function attributes` (add note to in DOCS.md) that W supports, destinct between known/user provided in that list
 * add tests that verify W can be built with all `-d ...` variants
