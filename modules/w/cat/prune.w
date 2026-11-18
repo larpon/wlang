@@ -168,6 +168,13 @@ fn (c &Cat) prepare_entry() {
 		c.entry_post << c.make_expr_stmt(call, call_pos)
 	}
 	has_exports :: c.use_exported_fns()
+	if c.keep_pub_fns {
+		for _, sym in unit.syms {
+			if sym.kind == .function && sym.is_pub && !sym.is_poly {
+				c.use_decl(sym)
+			}
+		}
+	}
 	if has_exports && w.c_mem_module in c.unit_index_by_key {
 		mem_unit :: c.units[c.unit_index_by_key[w.c_mem_module]]
 		if w.c_mem_free_lazy_arena_fn in mem_unit.syms {

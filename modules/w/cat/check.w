@@ -117,7 +117,7 @@ fn (c &Cat) check_program() {
 	c.check_queued_decls()
 }
 
-// check_project_modules checks all fns and methods of modules imported by path (`$import './mod'`), used or not.
+// check_project_modules checks all fns and methods of modules imported by path (`$import './mod'`).
 fn (c &Cat) check_project_modules() {
 	saved :: c.fn_ctx.key
 	c.fn_ctx.key = '<project>'

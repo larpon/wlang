@@ -40,7 +40,8 @@ pub enum FinalizeStage {
 
 @[params]
 pub struct FinalizeConfig {
-	stages int = int(FinalizeStage.all)
+	stages       int = int(FinalizeStage.all)
+	keep_pub_fns bool // `true` keep all `pub fn`s of program (useful for -shared)
 }
 
 @[params]
@@ -84,6 +85,7 @@ pub struct Cat {
 	facts                 &facts.Facts = nil
 	ts                    &types.Types = nil
 	build_env             &w.BuildEnv = nil
+	keep_pub_fns          bool
 	comptime_backend      w.Backend
 	comptime_cc           string
 	comptime_exec_results &ComptimeExecResults = nil
@@ -313,6 +315,7 @@ pub fn (c &Cat) finalize(code_ast &ast.Ast, config FinalizeConfig) {
 		print_args:        c.program.print_args
 	}
 	stages := config.stages
+	c.keep_pub_fns = config.keep_pub_fns
 	if has_stage(stages, .prepare) {
 		c.load_program() or {
 			c.error(err.msg(), w.Pos{})

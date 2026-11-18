@@ -29,6 +29,7 @@ pub struct Config {
 	defines              #[string]string // `-d` compile-time defines passed to @d.* expressions
 	parallel             bool = true
 	keep_dead_code       bool // `true` = disable CAT removal of unreachable declarations
+	keep_pub_fns         bool // `true` keep all `pub fn`s of program (useful for -shared)
 	prod                 bool
 	comptime_backend     w.Backend // backend that runs `$run`/`$if` comptime code (defaults to the target backend)
 	cc                   string // C compiler
@@ -43,7 +44,8 @@ fn (config Config) to_finalize_config() cat.FinalizeConfig {
 		stages = stages & ~int(cat.FinalizeStage.remove_dead_code)
 	}
 	return cat.FinalizeConfig{
-		stages: stages
+		stages:       stages
+		keep_pub_fns: config.keep_pub_fns
 	}
 }
 
