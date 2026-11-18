@@ -138,7 +138,7 @@ fn aaudio_open(d &Device, s &DeviceStream, stream_cfg DeviceStreamConfig, is_cap
 	info := AAStreamInfo{}
 	stream :: aa_open(if is_capture { 1 } else { 0 }, device_id, int(stream_cfg.format), stream_cfg.channels, cfg.sample_rate, cfg.period_pcm_frames, cfg.period_ms, cfg.periods, if stream_cfg.share_mode == .exclusive { 1 } else { 0 }, if cfg.performance_profile == .low_latency { 1 } else { 0 }, &void(aaudio_on_process), &void(aaudio_on_notify), d, &info)
 	if stream == nil {
-		return error(cstring_to_wstring(&info.error[0], context.error_allocator))
+		return error(cstring_to_wstring(&u8(&info.error[0]), context.error_allocator))
 	}
 	s.internal_format = Format(info.format)
 	s.internal_channels = info.channels

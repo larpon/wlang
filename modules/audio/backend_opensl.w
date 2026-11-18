@@ -141,7 +141,7 @@ fn opensl_open(d &Device, s &DeviceStream, stream_cfg DeviceStreamConfig, is_cap
 	info := SLStreamInfo{}
 	stream :: sl_open(d.context.backend_data, if is_capture { 1 } else { 0 }, int(stream_cfg.format), stream_cfg.channels, rate, period_pcm_frames, cfg.periods, &void(opensl_on_process), d, &info)
 	if stream == nil {
-		return error(cstring_to_wstring(&info.error[0], context.error_allocator))
+		return error(cstring_to_wstring(&u8(&info.error[0]), context.error_allocator))
 	}
 	s.internal_format = Format(info.format)
 	s.internal_channels = info.channels

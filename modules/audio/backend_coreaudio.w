@@ -162,7 +162,7 @@ fn coreaudio_open(d &Device, s &DeviceStream, stream_cfg DeviceStreamConfig, is_
 	info := CAStreamInfo{}
 	stream :: ca_open(if is_capture { 1 } else { 0 }, device_id, stream_cfg.channels, cfg.sample_rate, cfg.period_pcm_frames, cfg.period_ms, cfg.periods, &void(coreaudio_on_process), &void(coreaudio_on_notify), d, &info)
 	if stream == nil {
-		return error(cstring_to_wstring(&info.error[0], context.error_allocator))
+		return error(cstring_to_wstring(&u8(&info.error[0]), context.error_allocator))
 	}
 	// client side of the unit is always interleaved `f32`
 	s.internal_format = .f32

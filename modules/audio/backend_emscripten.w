@@ -120,7 +120,7 @@ fn emscripten_open(d &Device, s &DeviceStream, stream_cfg DeviceStreamConfig, is
 	info := EmStreamInfo{}
 	stream :: em_audio_open(if is_capture { 1 } else { 0 }, stream_cfg.channels, cfg.sample_rate, period_pcm_frames, &void(emscripten_on_process), &void(emscripten_on_notify), d, &info)
 	if stream == nil {
-		return error(cstring_to_wstring(&info.error[0], context.error_allocator))
+		return error(cstring_to_wstring(&u8(&info.error[0]), context.error_allocator))
 	}
 	s.internal_format = .f32
 	s.internal_channels = info.channels
