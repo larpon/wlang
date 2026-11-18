@@ -38,6 +38,7 @@ pub struct Config {
 	ffi_user_lib_resolver      FFIUserLibResolver = nil // Resolve a dynamic library through this, if all else fails
 	has_context                bool
 	capture                    bool
+	panic_as_error             bool // error instead of ending process on `panic`, `assert`, `exit` // TODO: this implementation is a bit rough on the edges...
 	types_reg                  &types.Types = nil
 	allocator                  mem.Allocator
 }
@@ -76,6 +77,7 @@ pub struct VM {
 	// captured variable "slots" for closures. See `free_*` related fields on `bytecode.Closure`
 	free_pool         []bytecode.FreeSlot
 	output            []string
+	panic_message     string // message of first `panic`, `assert`, `exit` (see `panic_as_error`)
 }
 
 // closure_value returns a `.closure` value referring to a copy of `closure`.
@@ -418,6 +420,11 @@ pub fn (v &VM) runtime_error(msg string) {
 
 // w_panic reports `msg` like W's `panic` (`--- W panic ---`, the call stack with `-backtrace`) and exits with `1`.
 fn (v &VM) w_panic(msg string) {
+	if v.config.panic_as_error {
+		// See `panic_as_error`
+		v.keep_panic_message(msg)
+		return
+	}
 	eprintln('--- W panic ---')
 	eprintln(msg)
 	if v.config.enable_backtrace {
@@ -453,9 +460,51 @@ fn (v &VM) stack_trace() string {
 	return bt.clone(v.config.allocator)
 }
 
+fn (v &VM) keep_panic_message(msg string) {
+	// See `panic_as_error`
+	if v.panic_message == '' {
+		v.panic_message = msg.clone(v.config.allocator)
+	}
+}
+
+// string_arg returns the `string` argument at `index` of a call with `arg_count` arguments on the stack.
+fn (v &VM) string_arg(arg_count int, index int) string {
+	return v.memory().read_string(v.stack[v.stack_ip - arg_count + index].addr())
+}
+
+// panic_call_message returns the message of a call of the builtin `panic` or `__assert_failed`, or `''` for other functions...
+fn (v &VM) panic_call_message(callee &bytecode.Closure, arg_count int) string {
+	// See `panic_as_error`
+	if callee.fun.name == 'panic' && arg_count == 1 {
+		return 'panic: ${v.string_arg(arg_count, 0)}'@error
+	}
+	if callee.fun.name == w.c_assert_failed_fn && arg_count == 6 {
+		msg := v.string_arg(arg_count, 5)
+		left := v.string_arg(arg_count, 3)
+		right := v.string_arg(arg_count, 4)
+		text := '${v.string_arg(arg_count, 0)}: assert ${v.string_arg(arg_count, 2)} failed'@error
+		if left != '' || right != '' {
+			text = '${text}, left value: ${left}, right value: ${right}'@error
+		}
+		if msg != '' {
+			text = '${text}, message: ${msg}'@error
+		}
+		return text
+	}
+	return ''
+}
+
 pub fn (v &VM) call(callee &bytecode.Closure, arg_count int) ! {
 	if callee.free_index == i32(bytecode.c_closure_freed) {
 		v.w_panic('closure called after it was freed')
+		return error('closure called after it was freed')
+	}
+	if v.config.panic_as_error {
+		msg := v.panic_call_message(callee, arg_count)
+		if msg != '' {
+			v.keep_panic_message(msg)
+			return error(msg)
+		}
 	}
 	if arg_count != callee.fun.arity {
 		return error('(${@code.file}:${@code.line}) call expected ${callee.fun.arity} arguments but got ${arg_count} calling "${callee.fun.name}"'@error)
@@ -750,7 +799,10 @@ pub fn (v &VM) execute() !RunResult {
 				ffi_fn := v.read_ffi_sym(frame) or { return .runtime_error }
 				arg_count := frame.read_byte()
 				dest_offset := frame.read_u32()
-				if ffi_fn.name == w.c_print_backtrace_fn {
+				if v.config.panic_as_error && ffi_fn.name == 'exit' {
+					v.keep_panic_message('exit(${v.stack_peek(u8(0))!.numeric_to_i64()}) called'@error)
+					return .runtime_error
+				} else if ffi_fn.name == w.c_print_backtrace_fn {
 					// builtin `__print_backtrace`
 					if v.config.enable_backtrace {
 						eprint(v.stack_trace())
