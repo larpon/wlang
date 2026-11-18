@@ -59,31 +59,28 @@ pub fn default(config DefaultConfig) string {
 		return 'C:\\Windows\\Fonts\\arial.ttf'.clone(alloc)
 	}
 	$if @os.macos {
-		fonts := [
+		fonts :: [3]string{
 			'/System/Library/Fonts/SFNS.ttf',
 			'/System/Library/Fonts/SFNSText.ttf',
 			'/Library/Fonts/Arial.ttf',
-		]
+		}
 		for font_file in fonts {
 			if os.is_file(font_file, alloc) {
 				debug_font_println('Using font "${font_file}"'@temp)
-				res :: font_file.clone(alloc)
-				fonts.free()
-				return res
+				return font_file.clone(alloc)
 			}
 		}
-		fonts.free()
 	}
 	$if @os.android {
-		xml_files :: [
+		xml_files :: [6]string{
 			'/system/etc/system_fonts.xml',
 			'/system/etc/fonts.xml',
 			'/etc/system_fonts.xml',
 			'/etc/fonts.xml',
 			'/data/fonts/fonts.xml',
 			'/etc/fallback_fonts.xml',
-		]
-		font_locations :: ['/system/fonts', '/data/fonts']
+		}
+		font_locations :: [2]string{'/system/fonts', '/data/fonts'}
 		for xml_file in xml_files {
 			if os.is_file(xml_file, alloc) && os.is_readable(xml_file, alloc) {
 				xml :: os.read_file(xml_file, alloc) or { continue }
@@ -106,8 +103,6 @@ pub fn default(config DefaultConfig) string {
 									__free_str(candidate_font, alloc)
 									__free_lines(lines, alloc)
 									__free_str(xml, alloc)
-									font_locations.free()
-									xml_files.free()
 									return candidate_path
 								}
 								__free_str(candidate_path, alloc)
@@ -123,8 +118,6 @@ pub fn default(config DefaultConfig) string {
 				__free_str(xml, alloc)
 			}
 		}
-		font_locations.free()
-		xml_files.free()
 	}
 	fm := os.execute("fc-match --format='%{file}\n' -s", alloc)
 	res := ''
