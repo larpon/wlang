@@ -990,7 +990,11 @@ fn (g &Gen) gen_call_raw(e &ast.Expr) string {
 			args.write_string(g.gen_expr(arg))
 		}
 	}
-	return '${g.gen_expr(e.data.call.left)}(${args.clone(al)})'@(al)
+	callee_c := g.gen_expr(e.data.call.left)
+	if callee.kind == .cast_expr {
+		callee_c = '(${callee_c})'@(al)
+	}
+	return '${callee_c}(${args.clone(al)})'@(al)
 }
 
 fn (g &Gen) check_member_call_field(e &ast.Expr) {
