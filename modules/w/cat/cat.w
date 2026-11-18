@@ -49,6 +49,7 @@ pub struct CatConfig {
 	comptime_backend      w.Backend
 	comptime_cc           string
 	comptime_exec_results &ComptimeExecResults = nil
+	collect_meta          bool // collect `Cat.meta`
 	types_reg             &types.Types
 	facts                 &facts.Facts
 	allocator             mem.Allocator
@@ -132,6 +133,8 @@ pub struct Cat {
 	added_fns             #[int]bool // fn declarations added by the CAT, e.g. instances and generated methods
 	builtin_types         &ast.Ast = nil // type declarations of the prelude, module `builtin`
 	module_files          #[string]string // module key -> file
+	meta                  w.ProgramMetaData // collected meta data if `collect_meta == true`
+	collect_meta          bool
 	// declarations visible everywhere, the builtin prelude in scope `global`
 	globals               #[string]Sym
 	builtin               &Unit = nil // prelude unit in scope `global`, it shares the program tree
@@ -206,6 +209,7 @@ pub fn make(config CatConfig) Cat {
 		comptime_backend:      config.comptime_backend
 		comptime_cc:           config.comptime_cc
 		comptime_exec_results: config.comptime_exec_results
+		collect_meta:          config.collect_meta
 		allocator:             allocator
 		units:                 []&Unit{@allocator: allocator}
 		finished_run_indexes:  #[int]bool{@allocator: allocator}
@@ -229,6 +233,9 @@ pub fn make(config CatConfig) Cat {
 		checking_keys:         #[string]bool{@allocator: allocator}
 		rewrite_later:         []Sym{@allocator: allocator}
 		module_files:          #[string]string{@allocator: allocator}
+		meta:                  w.ProgramMetaData{
+			modules: []string{@allocator: allocator}
+		}
 		globals:               #[string]Sym{@allocator: allocator}
 		methods:               #[string]Sym{@allocator: allocator}
 		method_cache:          #[u64]Sym{@allocator: allocator}

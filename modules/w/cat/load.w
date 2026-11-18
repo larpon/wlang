@@ -377,6 +377,9 @@ fn (c &Cat) import_module(scope_id string, import_data ast.ImportData, pos w.Pos
 	module_ast.scope_id = module_scope
 	unit := c.new_unit(module_ast, key, module_scope)
 	c.module_files[key] = file
+	if c.collect_meta {
+		c.meta.modules << file
+	}
 	stmts := c.parse_file(module_ast, file, module_scope) or {
 		c.loading_keys.delete(key)
 		c.failed_module_keys[key] = true

@@ -6,6 +6,7 @@ $import strconv
 
 $load './pos.w'
 $load './error.w'
+$load './meta.w'
 
 pub c_global_ident :: 'global'
 pub c_scope_qualifier :: ':' // Used to denote a module scope (`global.main.f:em` where `em` is a module)

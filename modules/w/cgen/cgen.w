@@ -45,6 +45,7 @@ pub struct CResult {
 	cflags    []string
 	ldflags   []string
 	backtrace bool // `-backtrace`, `build` adds the C compiler flags `w_print_backtrace` needs
+	meta      w.ProgramMetaData // from CAT (`collect_meta`)
 }
 
 // clone returns a copy of `r` allocated via `al`.
@@ -67,6 +68,7 @@ pub fn (r CResult) clone(al mem.Allocator) CResult {
 		cflags:    cflags
 		ldflags:   ldflags
 		backtrace: r.backtrace
+		meta:      r.meta.clone(al)
 	}
 }
 
@@ -85,6 +87,7 @@ pub fn (r CResult) free(al mem.Allocator) {
 		free_nonempty(f, al)
 	}
 	r.ldflags.free()
+	r.meta.free(al)
 }
 
 // free_nonempty frees `s` via `al` unless it is empty (an empty clone can be a static string).

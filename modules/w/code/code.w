@@ -33,6 +33,7 @@ pub struct Config {
 	comptime_backend     w.Backend // backend that runs `$run`/`$if` comptime code (defaults to the target backend)
 	cc                   string // C compiler
 	has_comptime_backend bool
+	collect_meta         bool // collect meta data of C transpiles (see other `collect_meta`)
 	allocator            mem.Allocator
 }
 
@@ -269,6 +270,7 @@ fn transpile_c_pass(config Config, exec_results &cat.ComptimeExecResults) !cgen.
 		comptime_backend:      if config.has_comptime_backend { config.comptime_backend } else { .c }
 		comptime_cc:           config.cc
 		comptime_exec_results: exec_results
+		collect_meta:          config.collect_meta
 		types_reg:             ts
 		facts:                 f
 		allocator:             al
@@ -315,12 +317,14 @@ fn transpile_c_pass(config Config, exec_results &cat.ComptimeExecResults) !cgen.
 	if code_ast.errors.len > 0 {
 		return error(errors_text(f, code_ast.errors, al))
 	}
+	meta := acat.meta.clone(al)
 	acat.free()
 
 	$if @d.time_code {
 		sw_cgen := time.new_stopwatch()
 	}
-	res :: cgen.transpile(code_ast, f, is_split_build: cgen.is_split_build(config.cc, config.prod, config.parallel, al), allocator: al)
+	res := cgen.transpile(code_ast, f, is_split_build: cgen.is_split_build(config.cc, config.prod, config.parallel, al), allocator: al)
+	res.meta = meta
 	$if @d.time_code {
 		eprintln('* cgen transpile took ${sw_cgen.elapsed().microseconds()}us')
 	}
