@@ -8,8 +8,18 @@ $import strings
 $import os
 
 libc :: $system_library 'libc'
-$c libc {
-	$flag .ld -lc
+$if @os.windows {
+	$c libc {
+		$flag .ld -lc
+	}
+} $else {
+	// bionic does not declare `tcgetattr`, `poll` and `read` through other headers like glibc does
+	$c libc {
+		#include <termios.h>
+		#include <poll.h>
+		#include <unistd.h>
+		$flag .ld -lc
+	}
 }
 
 crt :: $system_library 'msvcrt'
