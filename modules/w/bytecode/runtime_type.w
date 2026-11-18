@@ -41,14 +41,15 @@ pub struct RtField {
 
 // RtType represents the *runtime* description of a W type.
 pub struct RtType {
-	kind   RtKind
-	ident  string // diagnostics and `.str()` output
-	size   u32
-	align  u32
-	prim   types.Prim // `.prim` kind, or kind of `.enum`
-	elem   u16 // element/pointee type id
-	len    u32 // `.fixed_array` length
-	fields []RtField
+	kind    RtKind
+	ident   string // diagnostics and `.str()` output
+	size    u32
+	align   u32
+	prim    types.Prim // `.prim` kind, or kind of `.enum`
+	elem    u16 // element/pointee type id, value type id of `.map`
+	map_key u16 // key type id of `.map`
+	len     u32 // `.fixed_array` length
+	fields  []RtField
 }
 
 // field returns `RtField` where `RtField.name` is `ident`, otherwise `none`.
@@ -297,12 +298,15 @@ fn (rtt &RtTypeTable) build_rt_type(t types.TypeId, key string) RtType {
 		.array {
 			elem :: rtt.register_type(rec.data.wrap.value_type)
 			rt := rtt.builtin_type_for(.array, key)
+			rt.ident = ts.ident(base) // `[]T` like `$typeof` i.e. not the type
 			rt.elem = elem
 			return rt
 		}
 		.map_type {
 			rt := rtt.builtin_type_for(.map, key)
+			rt.ident = ts.ident(base) // `#[K]V` like `$typeof` i.e. not the type
 			rt.elem = rtt.register_type(rec.data.mp.value_type)
+			rt.map_key = rtt.register_type(rec.data.mp.key_type)
 			return rt
 		}
 		.fn_type {

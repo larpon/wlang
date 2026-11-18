@@ -37,3 +37,15 @@ pub struct Describe {
 	nested  Flag
 	numbers [3]int
 }
+
+// NOTE: this union, without references, shoudl work
+pub union Bits {
+	word  u32
+	float f32
+}
+
+// NOTE: Text is a union with a string (string contain references) it can not be copied currently
+pub union Text {
+	s string
+	n int
+}

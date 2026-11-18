@@ -80,3 +80,36 @@ pub fn arch_count(req api.Request) int {
 pub fn level_of(count int) api.Level {
 	return if count > 1 { .high } else { .low }
 }
+
+pub fn bits_of(f f32) api.Bits {
+	return api.Bits{
+		float: f
+	}
+}
+
+pub fn text_of() api.Text {
+	return api.Text{
+		n: 1
+	}
+}
+
+pub fn word_counts(words []string) #[string]int {
+	counts := #[string]int{}
+	for word in words {
+		if word in counts {
+			counts[word] += 1
+		} else {
+			counts[word] = 1
+		}
+	}
+	counts.delete('skip')
+	return counts
+}
+
+pub fn total(counts #[string]int) int {
+	sum := 0
+	for _, n in counts {
+		sum += n
+	}
+	return sum
+}

@@ -415,15 +415,77 @@ fn (c &HostCaller) copy_value(dst &u8, src &u8, tid u16, direction Direction, bl
 			bytecode.write_native_ptr(dst, 0)
 		}
 		.union {
-			return error('a union like `${rt.ident}` can not be copied'@error)
+			if c.has_references(tid) {
+				return error('the types (like `${rt.ident}`) unions, strings, arrays and maps containing references and function values can not be copied'@error)
+			}
+			// NOTE: the active field is not known so bytes are just same for all fields
+			mem.memcpy(dst, src, isize(rt.size))
 		}
 		.map {
-			return error('a map like `${rt.ident}` can not be copied'@error)
+			c.copy_map(dst, src, &rt, direction, blocks)!
 		}
 		.none {
 			return error('a value of unknown type can not be copied')
 		}
 	}
+}
+
+// copy_map copies map `src` of VM type `rt` to `dst`, entry by entry, with copies of all keys and values.
+// NOTE: A copy to the VM has its buffers added to `blocks` and no allocator so VM code can not currently add entries :(
+fn (c &HostCaller) copy_map(dst &u8, src &u8, rt &bytecode.RtType, direction Direction, blocks []&void) ! {
+	from := &map(src)
+	to := __new_map_alloc(from.key_bytes, from.value_bytes, from.key_kind, c.allocator)
+	key := &u8(c.allocator.alloc(u64(from.key_bytes)))
+	value := &u8(c.allocator.alloc(u64(from.value_bytes)))
+	defer {
+		c.allocator.free(key)
+		c.allocator.free(value)
+	}
+	for i := 0; i < __map_kv_len(from); i++ {
+		if !__map_kv_has_index(from, i) {
+			continue
+		}
+		c.copy_value(key, &u8(__map_kv_key(from, i)), rt.map_key, direction, blocks) or {
+			__map_free(&to)
+			return error('key of `${rt.ident}`: ${err.msg()}'@error)
+		}
+		c.copy_value(value, &u8(__map_kv_value(from, i)), rt.elem, direction, blocks) or {
+			__map_free(&to)
+			return error('value of `${rt.ident}`: ${err.msg()}'@error)
+		}
+		__map_set(&to, key, value)
+	}
+	if direction == .to_vm {
+		for buffer in [&void(to.metas), to.key_values.keys, to.key_values.values, &void(to.key_values.all_deleted)] {
+			if buffer != nil {
+				blocks << buffer
+			}
+		}
+		to.allocator = mem.Allocator{}
+		to.key_values.allocator = mem.Allocator{}
+	}
+	*&map(dst) = to
+}
+
+// has_references returns `true` if a VM type `tid` value contains a reference, string, array, map or function value.
+fn (c &HostCaller) has_references(tid u16) bool {
+	rt := c.machine.memory().rt_types.get(tid)
+	return match rt.kind {
+		.prim, .rune, .enum, .nil, .void { false }
+		.fixed_array { rt.len > 0 && c.has_references(rt.elem) }
+		.struct, .union { c.fields_have_references(&rt) }
+		else { true }
+	}
+}
+
+// fields_have_references returns `true` if a field of struct or union `rt` contains a reference (see `has_references`).
+fn (c &HostCaller) fields_have_references(rt &bytecode.RtType) bool {
+	for f in rt.fields {
+		if c.has_references(f.type_id) {
+			return true
+		}
+	}
+	return false
 }
 
 // alloc_for returns `size` bytes for a copy in `direction`. VM copies are added to `blocks`.

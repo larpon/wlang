@@ -160,3 +160,29 @@ fn test_save_and_load_file() {
 	}
 	assert prog.caller.call.<api.Plugin>(prog.caller.make_call_handle('plugin')!)!.name == 'test-plugin'
 }
+
+fn test_unions_and_maps() {
+	prog := load_plugin() or { panic(err.msg()) }
+	defer {
+		prog.free()
+	}
+	caller := prog.caller
+	f := f32(1.0)
+	bits := caller.call.<api.Bits>(caller.make_call_handle('bits_of')!, vm.host_arg(&f)) or { panic(err.msg()) }
+	assert bits.word == u32(0x3f800000)
+	_ := caller.call.<api.Text>(caller.make_call_handle('text_of')!) or {
+		assert err.msg().contains('the types (like `Text`) unions, strings, arrays and maps containing references and function values can not be copied'), err.msg()
+		api.Text{}
+	}
+	words := ['a', 'skip', 'b', 'a', 'skip', 'a']
+	counts := caller.call.<#[string]int>(caller.make_call_handle('word_counts')!, vm.host_arg(&words)) or {
+		panic(err.msg())
+	}
+	assert counts.len == 2
+	assert counts['a'] == 3
+	assert counts['b'] == 1
+	assert 'skip' !in counts
+	// the copy belongs to the host
+	counts['c'] = 5
+	assert caller.call.<int>(caller.make_call_handle('total')!, vm.host_arg(&counts))! == 9
+}

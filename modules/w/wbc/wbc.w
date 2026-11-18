@@ -678,6 +678,7 @@ pub fn save(closure bytecode.Closure, has_context bool, memory &vm.Memory, al me
 		rtty << u8(rt.prim)
 		rtty.write_varint(u64(rt.elem))
 		rtty.write_varint(u64(rt.len))
+		rtty.write_varint(u64(rt.map_key))
 		rtty.write_varint(u64(rt.fields.len))
 		for f in rt.fields {
 			rtty.write_varint(u64(ctx.intern_idnt(f.name)))
@@ -1114,6 +1115,7 @@ fn (buf WByteCode) read_rt_types(ctx &LoadCtx) ! {
 		prim :: types.Prim(prim_raw)
 		elem :: u16(r.read_varint()!)
 		len :: u32(r.read_varint()!)
+		map_key :: u16(r.read_varint()!)
 		fields_n := int(r.read_varint()!)
 		fields := []bytecode.RtField{cap: fields_n, @allocator: ctx.allocator}
 		for _ in 0..fields_n {
@@ -1128,14 +1130,15 @@ fn (buf WByteCode) read_rt_types(ctx &LoadCtx) ! {
 			}
 		}
 		entries << bytecode.RtType{
-			kind:   kind
-			ident:  ctx.idnt[ident_idx]
-			size:   size
-			align:  align
-			prim:   prim
-			elem:   elem
-			len:    len
-			fields: fields
+			kind:    kind
+			ident:   ctx.idnt[ident_idx]
+			size:    size
+			align:   align
+			prim:    prim
+			elem:    elem
+			len:     len
+			map_key: map_key
+			fields:  fields
 		}
 		keys << ctx.strt[key_idx]
 	}
