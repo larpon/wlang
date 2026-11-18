@@ -221,7 +221,8 @@ fn (c &Cat) use_exported_fns() bool {
 
 fn (c &Cat) is_exported(sym Sym) bool {
 	a := sym.unit.code_ast
-	return !sym.is_poly && a.fn_data(a.expr(sym.expr)).attributes.has(w.c_attr_export)
+	attrs :: a.fn_data(a.expr(sym.expr)).attributes
+	return !sym.is_poly && (attrs.has(w.c_attr_export) || attrs.has(w.c_attr_jni_export))
 }
 
 fn (c &Cat) finish_program() {

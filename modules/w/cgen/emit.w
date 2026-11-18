@@ -556,6 +556,9 @@ fn (g &Gen) emit_fn(fe ast.Expr) {
 	if export_attr := f.attributes.get(w.c_attr_export) {
 		g.emit_export_wrapper(fe, g.a.expr(export_attr.value).data.lit.value)
 	}
+	if jni_attr := f.attributes.get(w.c_attr_jni_export) {
+		g.emit_export_wrapper(fe, w.jni_export_name(g.a.expr(jni_attr.value).data.lit.value, g.allocator))
+	}
 }
 
 // emit_export_protos emits the `W_EXPORT` attribute macro and the `context` init prototype of `@[export]`.

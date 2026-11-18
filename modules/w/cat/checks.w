@@ -403,7 +403,11 @@ fn (c &Cat) check_param_not_ref_to_array_or_map(param ast.FnParam, is_receiver b
 fn (c &Cat) check_export_attr(unit &Unit, st ast.Stmt, fn_data &ast.FnExprData, export_attr ast.Attribute) {
 	pos :: st.pos.with_len(2)
 	export_name :: c.export_name(unit.code_ast, export_attr)
-	if export_name == '' || !is_c_ident(export_name) {
+	if export_attr.ident == w.c_attr_jni_export {
+		if export_name == '' || w.jni_export_name(export_name, context.temp_allocator) == '' {
+			c.error('`@[jni_export]` needs a Java class and method, for example `@[jni_export: \'io.example.Foo.bar\']`'@error, pos)
+		}
+	} else if export_name == '' || !is_c_ident(export_name) {
 		c.error('`@[export]` needs a valid C function name, for example `@[export: \'my_fn\']`'@error, pos)
 	} else if fn_data.poly_params.len > 0 || c.has_poly_params(fn_data) {
 		c.error_details('`$T` template `${fn_data.value}` can not be exported'@error, pos, 'export a fn calling it with concrete types instead')
@@ -474,6 +478,9 @@ fn (c &Cat) check_fn_signature(unit &Unit, st ast.Stmt, fn_data &ast.FnExprData)
 	}
 	if export_attr := fn_data.attributes.get(w.c_attr_export) {
 		c.check_export_attr(unit, st, fn_data, export_attr)
+	}
+	if jni_attr := fn_data.attributes.get(w.c_attr_jni_export) {
+		c.check_export_attr(unit, st, fn_data, jni_attr)
 	}
 	if fn_data.attributes.has(w.c_attr_noreturn) && fn_data.return_tid != 0 && !c.is_void(fn_data.return_tid) {
 		c.error('`@[noreturn]` functions cannot have a return type'@error, st.pos.with_len(2))

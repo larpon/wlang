@@ -194,6 +194,7 @@ pub c_attr_align :: 'align' // `@[align: <bytes>]` C alignment of a `@[foreign]`
 pub c_attr_noreturn :: 'noreturn' // `@[noreturn]` fn that never returns to its caller
 pub c_attr_inline :: 'inline' // `@[inline]` asks the C compiler to inline the fn
 pub c_attr_export :: 'export' // `@[export: 'name']` C backend fn callable from C as `name`
+pub c_attr_jni_export :: 'jni_export' // `@[jni_export: 'pkg.Class.method']` exported as `Java_pkg_Class_method`
 
 pub c_mem_module :: 'mem' // `mem` module ident
 pub c_mem_scope_id :: '${c_global_ident}.${c_mem_module}' // scope path `mem` module
@@ -565,5 +566,55 @@ pub fn parse_integer_literal(s string, a mem.Allocator) ?ParseIntegerLiteralRetR
 		signed:    i64(r.value)
 		magnitude: r.value
 		negative:  false
+	}
+}
+
+// jni_export_name returns the JNI symbol of Java native method `class_method` (`io.example.Foo.bar` or
+// `io/example/Foo.bar`), `Java_io_example_Foo_bar`, or `''` if `class_method` has no class.
+pub fn jni_export_name(class_method string, a mem.Allocator) string {
+	dot := -1
+	for k in 0..class_method.len {
+		if class_method[k] == `.` {
+			dot = int(k)
+		}
+	}
+	if dot <= 0 || dot == int(class_method.len) - 1 {
+		return ''
+	}
+	sb := []u8{cap: int(class_method.len) * 2 + 8, @allocator: a}
+	prefix :: 'Java_'
+	for k in 0..prefix.len {
+		sb << prefix[k]
+	}
+	// JNI escapes `_` as `_1`, `;` as `_2`, `[` as `_3` and other non alphanumeric UTF-16 units as `_0xxxx`
+	i := u32(0)
+	for i < class_method.len {
+		c := class_method[i]
+		if (c >= `a` && c <= `z`) || (c >= `A` && c <= `Z`) || (c >= `0` && c <= `9`) {
+			sb << c
+		} else if c == `.` || c == `/` {
+			sb << `_`
+		} else if c == `_` || c == `;` || c == `[` {
+			sb << `_`
+			sb << if c == `_` { `1` } else if c == `;` { `2` } else { `3` }
+		} else {
+			r :: class_method.utf8_rune_at(i)
+			i += r.len - 1
+			units := []u16{len: 2, @allocator: a}
+			for k in 0..r.code.utf16(units.data) {
+				unit :: u32(units[k])
+				sb << `_`
+				sb << `0`
+				for shift := 12; shift >= 0; shift -= 4 {
+					sb << '0123456789abcdef'[(unit >> u32(shift)) & 0xf]
+				}
+			}
+			units.free()
+		}
+		i++
+	}
+	return string{
+		str: sb.data
+		len: u32(sb.len)
 	}
 }
