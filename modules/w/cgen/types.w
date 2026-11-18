@@ -53,8 +53,8 @@ fn (g &Gen) fixed_array_name(fa types.TypeId) string {
 	if !g.emitted[name] {
 		g.emitted[name] = true
 		g.ensure_type_emitted(elem)
-		elem_c :: g.c_type(elem)
-		g.types_b.writeln('typedef struct ${name} { ${elem_c} data[${n}]; } ${name};')
+		field :: g.c_decl(elem, 'data[${n}]'@(al))
+		g.types_b.writeln('typedef struct ${name} { ${field}; } ${name};')
 	}
 	return name
 }
