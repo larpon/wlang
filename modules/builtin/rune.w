@@ -101,3 +101,121 @@ pub fn (runes []rune) range(start int, end int, a mem.Allocator) []rune {
 	}
 	return out
 }
+
+// UTF8Rune is a raw, decoded, UTF-8 code point. As oppssed to `rune`, `UTF8Rune` also contains a `len` length field
+// which makes it more suited for certain types of UTF-8 maneouvres.
+// See also: `string.utf8_rune_at`
+pub struct UTF8Rune {
+	code rune // U+FFFD is used for invalid sequence
+	len  u32 // amount of bytes in the sequence, 1 = invalid one, 0 = past end the string
+}
+
+// utf8_rune_at returns the `UTF8Rune` code point starting at byte `i` of `s`.
+// NOTE: invalid or cut off sequence gives U+FFFD with `len` 1 (see also: UTF8Rune), so next call start at next byte.
+// Overlong encodings, surrogates and code points above U+10FFFF are invalid. `i` past the end of `s` gives U+FFFD with `len` 0.
+// This is useful for looping through long sequences of UTF-8 strings
+pub fn (s string) utf8_rune_at(i u32) UTF8Rune {
+	invalid :: UTF8Rune{
+		code: 0xfffd
+		len:  1
+	}
+	if i >= s.len {
+		return UTF8Rune{
+			code: 0xfffd
+			len:  0
+		}
+	}
+	c :: u32(s.str[i])
+	if c < 0x80 {
+		return UTF8Rune{
+			code: c
+			len:  1
+		}
+	}
+	// range of second byte depends on first bytes - this rules out overlong forms, surrogates and > U+10FFFF ...
+	n := u32(0)
+	lo := u32(0x80)
+	hi := u32(0xbf)
+	if c >= 0xc2 && c <= 0xdf {
+		n = 2
+	} else if c >= 0xe0 && c <= 0xef {
+		n = 3
+		if c == 0xe0 {
+			lo = 0xa0
+		} else if c == 0xed {
+			hi = 0x9f
+		}
+	} else if c >= 0xf0 && c <= 0xf4 {
+		n = 4
+		if c == 0xf0 {
+			lo = 0x90
+		} else if c == 0xf4 {
+			hi = 0x8f
+		}
+	} else {
+		return invalid
+	}
+	if i + n > s.len {
+		return invalid
+	}
+	b1 :: u32(s.str[i + 1])
+	if b1 < lo || b1 > hi {
+		return invalid
+	}
+	code := ((c & (u32(0x7f) >> n)) << u32(6)) | (b1 & u32(0x3f))
+	for k := u32(2); k < n; k++ {
+		b :: u32(s.str[i + k])
+		if (b & u32(0xc0)) != u32(0x80) {
+			return invalid
+		}
+		code = (code << u32(6)) | (b & u32(0x3f))
+	}
+	return UTF8Rune{
+		code: code
+		len:  n
+	}
+}
+
+// utf16_len returns the number of UTF-16 units of the code point, 2 above U+FFFF.
+// An invalid code point counts as U+FFFD, 1 unit.
+pub fn (c rune) utf16_len() int {
+	return if u32(c) >= 0x10000 && u32(c) <= 0x10ffff { 2 } else { 1 }
+}
+
+// utf16 writes the UTF-16 units of the code point to `buf` and returns their count, 1 or 2 (see `utf16_len`).
+// An invalid code point (a surrogate or above U+10FFFF) is written as U+FFFD.
+pub fn (c rune) utf16(buf &u16) int {
+	return __utf16_encode(buf, 0, u32(c))
+}
+
+// __utf16_encode writes the UTF-16 encoding of code point `c` into `buf` at `off` and returns the unit count.
+fn __utf16_encode(buf &u16, off int, c u32) int {
+	if (c >= 0xd800 && c <= 0xdfff) || c > 0x10ffff {
+		buf[off] = u16(0xfffd)
+		return 1
+	}
+	if c < 0x10000 {
+		buf[off] = u16(c)
+		return 1
+	}
+	v :: c - u32(0x10000)
+	buf[off] = u16(u32(0xd800) + (v >> u32(10)))
+	buf[off + 1] = u16(u32(0xdc00) + (v & u32(0x3ff)))
+	return 2
+}
+
+// __utf16_rune_at returns the code point that starts at unit `i` of the `len` units of `wstr`.
+// A surrogate pair gives one code point above U+FFFF, a lone surrogate gives U+FFFD.
+fn __utf16_rune_at(wstr &u16, i int, len int) u32 {
+	c :: u32(wstr[i])
+	if c < 0xd800 || c > 0xdfff {
+		return c
+	}
+	if c <= 0xdbff && i + 1 < len {
+		c2 :: u32(wstr[i + 1])
+		if c2 >= 0xdc00 && c2 <= 0xdfff {
+			return u32(0x10000) + ((c - u32(0xd800)) << u32(10)) + (c2 - u32(0xdc00))
+		}
+	}
+	return 0xfffd
+}

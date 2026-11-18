@@ -74,23 +74,23 @@ pub fn (s string) to_wide(cfg ToWideConfig) &u16 {
 		}
 		return wstr
 	} $else {
-		// count the code points
-		rcount := 0
-		i := 0
-		for i < int(s.len) {
-			i = i + s.str[i].utf8_char_len()
-			rcount = rcount + 1
+		// code points above U+FFFF are surrogate pairs, invalid UTF-8 is U+FFFD like on Windows
+		units := 0
+		i := u32(0)
+		for i < s.len {
+			r :: s.utf8_rune_at(i)
+			units += r.code.utf16_len()
+			i += r.len
 		}
-		result := &u16(alloc.alloc(u64((rcount + 1) * 2)))
+		result := &u16(alloc.alloc(u64((units + 1) * 2)))
 		i = 0
 		j := 0
-		for i < int(s.len) {
-			clen :: s.str[i].utf8_char_len()
-			result[j] = u16(__utf8_decode(s.str, i, clen))
-			j = j + 1
-			i = i + clen
+		for i < s.len {
+			r :: s.utf8_rune_at(i)
+			j += __utf16_encode(result, j, u32(r.code))
+			i += r.len
 		}
-		result[rcount] = u16(0)
+		result[units] = u16(0)
 		return result
 	}
 }
@@ -107,19 +107,21 @@ pub fn string_from_wide2(wstr &u16, len int, a mem.Allocator) string {
 		}
 		return string{str: str_to, len: u32(num_chars)}
 	} $else {
-		// first pass: total UTF-8 byte length
+		// a surrogate pair is one code point, a lone surrogate is U+FFFD like on Windows
 		total := 0
 		i := 0
 		for i < len {
-			total = total + int(rune(u32(wstr[i])).length_in_bytes())
-			i = i + 1
+			c :: __utf16_rune_at(wstr, i, len)
+			total += int(rune(c).length_in_bytes())
+			i += rune(c).utf16_len()
 		}
 		buf := alloc.alloc(u64(total + 1))
 		off := 0
 		i = 0
 		for i < len {
-			off = off + __utf8_encode(buf, off, u32(wstr[i]))
-			i = i + 1
+			c :: __utf16_rune_at(wstr, i, len)
+			off += __utf8_encode(buf, off, c)
+			i += rune(c).utf16_len()
 		}
 		buf[total] = u8(0)
 		return string{str: buf, len: u32(total)}

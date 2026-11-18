@@ -70,6 +70,17 @@ fn __u64_to_hex(nn u64, len int, a mem.Allocator) string {
 	return string{str: buf, len: u32(len)}
 }
 
+// hex_padded returns `n` as lower case hex with at least `width` digits, padded with leading zeros.
+pub fn (n u64) hex_padded(width int, a mem.Allocator) string {
+	digits := 1
+	v := n >> u64(4)
+	for v != 0 {
+		digits++
+		v = v >> u64(4)
+	}
+	return __u64_to_hex(n, if digits > width { digits } else { width }, a)
+}
+
 fn __u64_to_hex_no_leading_zeros(nn u64, len int, a mem.Allocator) string {
 	alloc :: __pick_allocator(a, context.@allocator)
 	buf := alloc.alloc(u64(len + 1)) // &u8
