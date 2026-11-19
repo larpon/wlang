@@ -37,7 +37,7 @@ fn read_test_image(name string) !image.Image {
 	return png.read_file('${c_testdata_dir}/${name}'@temp)!
 }
 
-fn test_images_match_pillow() ! {
+fn test_images_match_pillow() {
 	for name, pixels_crc in c_images {
 		im := read_test_image(name)!
 		assert im.width == 13, name
@@ -47,7 +47,7 @@ fn test_images_match_pillow() ! {
 	}
 }
 
-fn test_small_interlaced_images() ! {
+fn test_small_interlaced_images() {
 	for name, pixels_crc in c_small_interlaced {
 		im := read_test_image(name)!
 		assert im.width * im.height * 4 == im.pixels.len, name
@@ -56,7 +56,7 @@ fn test_small_interlaced_images() ! {
 	}
 }
 
-fn test_pixel_values() ! {
+fn test_pixel_values() {
 	im := read_test_image('rgba8_filters.png')!
 	assert im.color_at(0, 0)!.rgba() == u32(0x00356a9f)
 	assert im.color_at(12, 10)!.rgba() == u32(0x92c7fc31)
@@ -73,7 +73,7 @@ fn decode_error(data []u8) string {
 	return ''
 }
 
-fn test_errors() ! {
+fn test_errors() {
 	data := os.read_bytes('${c_testdata_dir}/rgb8.png'@temp)!
 	assert decode_error([]u8{len: 4}).contains('signature')
 	truncated := []u8{len: data.len - 20}
@@ -147,7 +147,7 @@ fn (b &Builder) finish() []u8 {
 	return b.data
 }
 
-fn test_broken_files() ! {
+fn test_broken_files() {
 	// 1x1 RGBA pixel, 5 bytes of raw data, inflating to 64 KiB
 	bomb := make_builder(1, 1, 8, 6)
 	bomb.image_data([]u8{len: 1 << 16})!
@@ -183,7 +183,7 @@ fn test_broken_files() ! {
 	assert decode_error(late_palette.finish()) == 'png: PLTE chunk after IDAT chunk'
 }
 
-fn test_skips_broken_ancillary_chunks() ! {
+fn test_skips_broken_ancillary_chunks() {
 	b := make_builder(2, 1, 8, 3)
 	b.chunk('tRNS', [u8(0)]) // before PLTE
 	b.chunk('PLTE', [u8(255), 0, 0, 0, 255, 0])

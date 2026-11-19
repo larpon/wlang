@@ -25,7 +25,7 @@ fn assert_same_pixels(a &image.Image, b &image.Image) {
 	}
 }
 
-fn test_encode_then_decode() ! {
+fn test_encode_then_decode() {
 	for side in [1, 2, 7, 19] {
 		src := make_pattern(side, side + 3)!
 		data := png.encode(&src)!
@@ -40,7 +40,7 @@ fn test_encode_then_decode() ! {
 	}
 }
 
-fn test_solid_image_compresses() ! {
+fn test_solid_image_compresses() {
 	src := image.make(32, 32)!
 	src.fill(image.color(0xc86432ff))
 	data := png.encode(&src)!
@@ -52,7 +52,7 @@ fn test_solid_image_compresses() ! {
 	src.free()
 }
 
-fn test_write_file_then_read_file() ! {
+fn test_write_file_then_read_file() {
 	path := '${os.temp_dir()}/w_image_png_encode_test_${os.getpid()}.png'
 	src := make_pattern(20, 9)!
 	png.write_file(path, &src)!
