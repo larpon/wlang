@@ -1,3 +1,4 @@
+$import hash.adler32
 $import hash.crc
 
 fn put_be32(out []u8, v int) []u8 {
@@ -55,18 +56,7 @@ fn zlib_stored(raw []u8) []u8 {
 			break
 		}
 	}
-	a := 1
-	b := 0
-	for i := 0; i < n; i++ {
-		a = (a + int(raw[i])) % 65521
-		b = (b + a) % 65521
-	}
-	adler :: (b << 16) | a
-	out << u8((adler >> 24) & 0xff)
-	out << u8((adler >> 16) & 0xff)
-	out << u8((adler >> 8) & 0xff)
-	out << u8(adler & 0xff)
-	return out
+	return put_be32u(out, adler32.sum_bytes(raw))
 }
 
 fn rgb_only(pal []u8) []u8 {
