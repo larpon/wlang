@@ -5,6 +5,9 @@ $import strings
 
 $load './names.w'
 $load './writer.w'
+$load './input.w'
+$load './reader.w'
+$load './dtd.w'
 
 pub enum NodeKind {
 	element
