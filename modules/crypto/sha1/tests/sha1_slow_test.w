@@ -24,7 +24,7 @@ fn test_million_a() {
 		h.write_byte(u8(`a`))
 	}
 	got := []u8{len: sha1.size}
-	h.sum(got)
+	h.sum(got) or { panic(err.msg()) }
 	assert hex.encode(got) == '34aa973cd4c4daa4f61eeb2bdbad27316534016f'
 	got.free()
 }

@@ -122,9 +122,9 @@ pub fn (h &Hasher) digest() [size]u8 {
 }
 
 // sum writes the digest to the first `size` bytes of `out`.
-pub fn (h &Hasher) sum(out []u8) {
+pub fn (h &Hasher) sum(out []u8) ! {
 	if out.len < size {
-		panic('sha1: Hasher.sum output too short')
+		return error('sha1: digest output must be at least ${size} bytes, got ${out.len}')
 	}
 	digest :: h.digest()
 	for i in 0..size {
@@ -148,6 +148,6 @@ pub fn sum(data []u8, a mem.Allocator) []u8 {
 	h := make_hasher()
 	h.write(data)
 	out := []u8{len: size, @allocator: alloc}
-	h.sum(out)
+	h.sum(out) or { panic(err.msg()) }
 	return out
 }

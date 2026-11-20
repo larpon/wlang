@@ -39,7 +39,7 @@ fn counting(n int) []u8 {
 
 fn hmac_hex(h sha256.Hasher, key []u8, msg []u8) string {
 	out := []u8{len: h.size()}
-	hmac.hmac(h, key, msg, out)
+	hmac.hmac(h, key, msg, out) or { panic(err.msg()) }
 	res :: hex.encode(out)
 	out.free()
 	key.free()
@@ -85,7 +85,7 @@ fn test_split_writes_match_one_write() {
 		h.write(part.slice_view(0, n / 3))
 		h.write(part.slice_view(n / 3, n))
 		got := []u8{len: sha256.size}
-		h.sum(got)
+		h.sum(got) or { panic(err.msg()) }
 		assert hex.encode(got) == hex.encode(want)
 		got.free()
 		want.free()
@@ -102,10 +102,10 @@ fn test_digest_does_not_change_hasher() {
 	assert first == second
 	h.write_byte(u8(`c`))
 	got := []u8{len: sha256.size_224}
-	h.sum(got)
+	h.sum(got) or { panic(err.msg()) }
 	assert hex.encode(got) == '23097d223405d8228642a477bda255b32aadbce4bda0b3f7e36c9da7'
 	h.reset()
-	h.sum(got)
+	h.sum(got) or { panic(err.msg()) }
 	assert hex.encode(got) == 'd14a028c2a3a2bc9476102bb288234c415a2b01f828ea62ac5b3e42f'
 	got.free()
 }
@@ -133,4 +133,15 @@ fn test_hmac_sha224_rfc4231() {
 fn test_pbkdf2_hmac_sha256() {
 	assert pbkdf2_hex('password', 'salt', 1, 32) == '120fb6cffcf8b32c43e7225256c4f837a86548c92ccc35480805987cb70be17b'
 	assert pbkdf2_hex('password', 'salt', 2, 32) == 'ae4d0c95af6b46d32d0adff928f06dd02a303f8ef3c251dfd6e2d85a95474c43'
+}
+
+fn test_sum_output_too_short() {
+	h := sha256.make_hasher()
+	out := []u8{len: 15}
+	h.sum(out) or {
+		assert err.msg() == 'sha256: digest output must be at least ${sha256.make_hasher().size()} bytes, got 15'
+		out.free()
+		return
+	}
+	assert false
 }

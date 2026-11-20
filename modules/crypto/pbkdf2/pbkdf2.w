@@ -33,7 +33,7 @@ $modify {
 	block_index := scratch.slice_view(block + size * 2, scratch.len)
 	inner := h
 	outer := h
-	hmac.start(&inner, &outer, password, scratch.slice_view(0, block))
+	hmac.start(&inner, &outer, password, scratch.slice_view(0, block))!
 	// output block i is the xor of all rounds of HMAC(password, salt || i) + last truncated
 	for start := 0; start < out.len; start += size {
 		index :: start / size + 1
@@ -46,7 +46,7 @@ $modify {
 		round_outer := outer
 		round_inner.write(salt)
 		round_inner.write(block_index)
-		hmac.finish(&round_inner, &round_outer, mid, prf)
+		hmac.finish(&round_inner, &round_outer, mid, prf)!
 		for i in 0..take {
 			out[start + i] = prf[i]
 		}
@@ -54,7 +54,7 @@ $modify {
 			round_inner = inner
 			round_outer = outer
 			round_inner.write(prf)
-			hmac.finish(&round_inner, &round_outer, mid, prf)
+			hmac.finish(&round_inner, &round_outer, mid, prf)!
 			for i in 0..take {
 				out[start + i] = out[start + i] ^ prf[i]
 			}

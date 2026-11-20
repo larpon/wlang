@@ -31,7 +31,7 @@ fn test_split_writes_match_one_write() {
 		h.write(part.slice_view(0, n / 3))
 		h.write(part.slice_view(n / 3, n))
 		got := []u8{len: md5.size}
-		h.sum(got)
+		h.sum(got) or { panic(err.msg()) }
 		assert hex.encode(got) == hex.encode(want)
 		got.free()
 		want.free()
@@ -47,10 +47,10 @@ fn test_digest_does_not_change_hasher() {
 	assert first == second
 	h.write_byte(u8(`c`))
 	got := []u8{len: md5.size}
-	h.sum(got)
+	h.sum(got) or { panic(err.msg()) }
 	assert hex.encode(got) == '900150983cd24fb0d6963f7d28e17f72'
 	h.reset()
-	h.sum(got)
+	h.sum(got) or { panic(err.msg()) }
 	assert hex.encode(got) == 'd41d8cd98f00b204e9800998ecf8427e'
 	got.free()
 }
@@ -58,7 +58,18 @@ fn test_digest_does_not_change_hasher() {
 fn test_hmac_md5() {
 	// RFC 2104 test case 2
 	out := []u8{len: md5.size}
-	hmac.hmac(md5.make_hasher(), 'Jefe'.bytes(), 'what do ya want for nothing?'.bytes(), out)
+	hmac.hmac(md5.make_hasher(), 'Jefe'.bytes(), 'what do ya want for nothing?'.bytes(), out) or { panic(err.msg()) }
 	assert hex.encode(out) == '750c783e6ab0b503eaa86e310a5db738'
 	out.free()
+}
+
+fn test_sum_output_too_short() {
+	h := md5.make_hasher()
+	out := []u8{len: 15}
+	h.sum(out) or {
+		assert err.msg() == 'md5: digest output must be at least ${md5.make_hasher().size()} bytes, got 15'
+		out.free()
+		return
+	}
+	assert false
 }

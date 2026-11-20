@@ -20,7 +20,7 @@ fn filled(value u8, n int) []u8 {
 
 fn hmac_hex(key []u8, msg []u8) string {
 	out := []u8{len: sha1.size}
-	hmac.hmac(sha1.make_hasher(), key, msg, out)
+	hmac.hmac(sha1.make_hasher(), key, msg, out) or { panic(err.msg()) }
 	res :: hex.encode(out)
 	out.free()
 	key.free()
@@ -61,7 +61,7 @@ fn test_split_writes_match_one_write() {
 		h.write(part.slice_view(0, n / 3))
 		h.write(part.slice_view(n / 3, n))
 		got := []u8{len: sha1.size}
-		h.sum(got)
+		h.sum(got) or { panic(err.msg()) }
 		assert hex.encode(got) == hex.encode(want)
 		got.free()
 		want.free()
@@ -77,10 +77,10 @@ fn test_digest_does_not_change_hasher() {
 	assert first == second
 	h.write_byte(u8(`c`))
 	got := []u8{len: sha1.size}
-	h.sum(got)
+	h.sum(got) or { panic(err.msg()) }
 	assert hex.encode(got) == 'a9993e364706816aba3e25717850c26c9cd0d89d'
 	h.reset()
-	h.sum(got)
+	h.sum(got) or { panic(err.msg()) }
 	assert hex.encode(got) == 'da39a3ee5e6b4b0d3255bfef95601890afd80709'
 	got.free()
 }
@@ -101,4 +101,15 @@ fn test_hmac_sha1_rfc2202() {
 fn test_pbkdf2_hmac_sha1_rfc6070() {
 	assert pbkdf2_hex('password', 'salt', 1, 20) == '0c60c80f961f0e71f3a9b524af6012062fe037a6'
 	assert pbkdf2_hex('password', 'salt', 2, 20) == 'ea6c014dc72d6f8ccd1ed92ace1d41f0d8de8957'
+}
+
+fn test_sum_output_too_short() {
+	h := sha1.make_hasher()
+	out := []u8{len: 15}
+	h.sum(out) or {
+		assert err.msg() == 'sha1: digest output must be at least ${sha1.make_hasher().size()} bytes, got 15'
+		out.free()
+		return
+	}
+	assert false
 }

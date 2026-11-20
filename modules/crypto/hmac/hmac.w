@@ -4,7 +4,7 @@
 $import mem
 
 // hmac writes a HMAC (RFC 2104) of `msg` under `key` to `out` using `h` as hasher.
-pub fn hmac(h $T, key []u8, msg []u8, out []u8, a mem.Allocator)
+pub fn hmac(h $T, key []u8, msg []u8, out []u8, a mem.Allocator) !
 $modify {
 	ti :: $typeof(T)
 	if ti.kind != .struct {
@@ -17,6 +17,9 @@ $modify {
 	}
 	return true
 } {
+	if out.len < h.size() {
+		return error('hmac: output must be at least ${h.size()} bytes, got ${out.len}')
+	}
 	alloc :: __pick_allocator(a, context.@allocator)
 	block :: h.block_size()
 	scratch := []u8{len: block + h.size(), @allocator: alloc}
@@ -25,13 +28,13 @@ $modify {
 	}
 	inner := h
 	outer := h
-	start(&inner, &outer, key, scratch.slice_view(0, block))
+	start(&inner, &outer, key, scratch.slice_view(0, block))!
 	inner.write(msg)
-	finish(&inner, &outer, scratch.slice_view(block, scratch.len), out)
+	finish(&inner, &outer, scratch.slice_view(block, scratch.len), out)!
 }
 
 // start starts HMAC hashers `inner` and `outer` with `key`, using `pad` of block size as scratch.
-pub fn start(inner &$T, outer &$T, key []u8, pad []u8)
+pub fn start(inner &$T, outer &$T, key []u8, pad []u8) !
 $modify {
 	ti :: $typeof(T)
 	if !ti.has_method('write') || !ti.has_method('sum') {
@@ -46,7 +49,7 @@ $modify {
 	if key.len > pad.len {
 		key_hash := *inner
 		key_hash.write(key)
-		key_hash.sum(pad)
+		key_hash.sum(pad)!
 	} else {
 		for i in 0..key.len {
 			pad[i] = key[i]
@@ -63,7 +66,7 @@ $modify {
 }
 
 // finish finishes MAC of message in `inner` and writes it to `out`, using `mid` of digest size as scratch.
-pub fn finish(inner &$T, outer &$T, mid []u8, out []u8)
+pub fn finish(inner &$T, outer &$T, mid []u8, out []u8) !
 $modify {
 	ti :: $typeof(T)
 	if !ti.has_method('write') || !ti.has_method('sum') {
@@ -72,9 +75,9 @@ $modify {
 	}
 	return true
 } {
-	inner.sum(mid)
+	inner.sum(mid)!
 	outer.write(mid)
-	outer.sum(out)
+	outer.sum(out)!
 }
 
 // equal returns `true` if `a` and `b` are the same.

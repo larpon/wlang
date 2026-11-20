@@ -3,13 +3,13 @@
 
 c_hasher_rate_max :: 168 // largest rate of all SHA3 and SHAKE variants
 
-// Hasher is an allocation free running SHA3 hash, unlike `Digest`.
+// Hasher is an allocation free running SHA3 hash, unlike `Digest`. Its zero value is a SHA3-256 `Hasher`.
 pub struct Hasher {
 	s          State
 	buf        [c_hasher_rate_max]u8
 	buffered   int
-	rate       int
-	output_len int
+	rate       int = rate_256
+	output_len int = size_256
 }
 
 // make_hasher224 returns a fresh SHA3-224 `Hasher`.
@@ -46,9 +46,6 @@ fn (h &Hasher) absorb(bytes &u8) {
 
 // write adds `data` to the hash.
 pub fn (h &Hasher) write(data []u8) {
-	if h.rate == 0 {
-		panic('sha3: Hasher used without `make_hasher256` or one of the others')
-	}
 	bytes :: &u8(data.data)
 	buf := &u8(&h.buf)
 	i := 0
@@ -76,9 +73,9 @@ pub fn (h &Hasher) write(data []u8) {
 }
 
 // sum writes the digest to the first `h.size()` bytes of `out`.
-pub fn (h &Hasher) sum(out []u8) {
+pub fn (h &Hasher) sum(out []u8) ! {
 	if out.len < h.output_len {
-		panic('sha3: Hasher.sum output too short')
+		return error('sha3: digest output must be at least ${h.output_len} bytes, got ${out.len}')
 	}
 	buf := &u8(&h.buf)
 	for i in h.buffered..h.rate {
