@@ -4,14 +4,6 @@ fn int_of(hex string) big.Integer {
 	return big.integer_from_radix(hex, 16) or { panic('bad hex ${hex}') }
 }
 
-fn bases(values ...int) []big.Integer {
-	res := []big.Integer{}
-	for v in values {
-		res << big.integer_from_int(v)
-	}
-	return res
-}
-
 fn test_mod_small() {
 	x := int_of('123456789abcdef0123456789abcdef0123456789')
 	for divisor in [u32(3), 7, 251, 65521, 1000000007] {
@@ -22,56 +14,37 @@ fn test_mod_small() {
 	assert x.neg().mod_small(7) == x.mod_small(7)
 }
 
-fn test_small_numbers() {
-	all := bases(2, 3, 5, 7, 11)
+fn test_probable_prime_small_numbers() {
 	for p in [2, 3, 5, 97, 251, 257, 65537, 1000003] {
-		assert big.integer_from_int(p).is_probable_prime(all)!, 'prime ${p}'
+		assert big.integer_from_int(p).is_probable_prime(20), 'prime ${p}'
 	}
-	for c in [0, 1, 4, 9, 255, 1000001, 65535] {
-		assert !big.integer_from_int(c).is_probable_prime(all)!, 'composite ${c}'
+	for c in [0, 1, 4, 9, 255, 1000001, 65535, 67591] {
+		assert !big.integer_from_int(c).is_probable_prime(20), 'composite ${c}'
 	}
-	assert !big.integer_from_int(-7).is_probable_prime(all)!
+	assert !big.integer_from_int(-7).is_probable_prime(20)
 }
 
-fn test_pseudoprimes() {
+fn test_probable_prime_pseudoprimes() {
 	// 3825123056546413051 = 149491 * 747451 * 34233211 is a strong pseudoprime to all prime bases up to 31
-	spsp := big.integer_from_i64(3825123056546413051)
-	assert spsp.is_probable_prime(bases(2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31))!
-	assert !spsp.is_probable_prime(bases(2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37))!
+	assert !big.integer_from_i64(3825123056546413051).is_probable_prime(20)
 	// Carmichael numbers
 	for c in [561, 1105, 1729, 41041, 825265] {
-		assert !big.integer_from_int(c).is_probable_prime(bases(2, 3, 5))!, 'carmichael ${c}'
+		assert !big.integer_from_int(c).is_probable_prime(20), 'carmichael ${c}'
 	}
 }
 
-fn test_large_numbers() {
-	all := bases(2, 3, 5, 7, 11, 13)
-	// 2^127 - 1 and 2^89 - 1 are Mersenne primes
-	assert big.one_int.left_shift(127).minus(big.one_int).is_probable_prime(all)!
-	assert big.one_int.left_shift(89).minus(big.one_int).is_probable_prime(all)!
-	assert !big.one_int.left_shift(67).minus(big.one_int).is_probable_prime(all)!
+fn test_probable_prime_large_numbers() {
+	for rounds in [0, 1, 20] {
+		assert big.one_int.left_shift(127).minus(big.one_int).is_probable_prime(rounds), 'rounds ${rounds}'
+		assert big.one_int.left_shift(89).minus(big.one_int).is_probable_prime(rounds), 'rounds ${rounds}'
+	}
+	assert !big.one_int.left_shift(67).minus(big.one_int).is_probable_prime(20)
 	// p * q of two 64 bit primes
 	p := int_of('ffffffffffffffc5')
 	q := int_of('ffffffffffffffad')
-	assert p.is_probable_prime(all)!
-	assert q.is_probable_prime(all)!
-	assert !p.mul(q).is_probable_prime(all)!
-}
-
-fn test_needs_a_base() {
-	// 67591 = 257 * 263 has no factor below 256
-	n := big.integer_from_int(67591)
-	for b in [[]big.Integer{}, bases(0, 1, 67590, 67591, 67592)] {
-		n.is_probable_prime(b) or {
-			assert err.msg() == 'math.big: is_probable_prime needs a base in [2, n - 2]'
-			continue
-		}
-		assert false
-	}
-	assert !n.is_probable_prime(bases(1, 2))!
-	// trial division decides small numbers without bases
-	assert big.integer_from_int(65537).is_probable_prime([]big.Integer{})!
-	assert !big.integer_from_int(65535).is_probable_prime([]big.Integer{})!
+	assert p.is_probable_prime(20)
+	assert q.is_probable_prime(20)
+	assert !p.mul(q).is_probable_prime(20)
 }
 
 fn is_prime_by_division(n int) bool {

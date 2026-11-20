@@ -1,7 +1,7 @@
 // Copyright(C) 2026 Lars Pontoppidan. All rights reserved.
 // Use of this source code is governed by an MIT license file distributed with this software package
 
-pub small_odd_primes :: [53]u32{
+c_small_odd_primes :: [53]u32{
 	// odd primes below 256
 	3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73, 79, 83, 89, 97, 101, 103,
 	107, 109, 113, 127, 131, 137, 139, 149, 151, 157, 163, 167, 173, 179, 181, 191, 193, 197, 199, 211, 223, 227,
@@ -51,25 +51,35 @@ pub fn (n Integer) is_prime() bool {
 	return test.passes(two_int) && n.is_strong_lucas_probable_prime()
 }
 
-// is_probable_prime returns `true` if `n` passes trial division and a Miller-Rabin tests for all `bases`.
-pub fn (n Integer) is_probable_prime(bases []Integer) !bool {
-	if is_decided := n.is_prime_by_trial_division() {
-		return is_decided
+// is_probable_prime returns `true` if `n` passes `is_prime` and Miller-Rabin tests with `rounds` pseudorandom bases.
+pub fn (n Integer) is_probable_prime(rounds int) bool {
+	if !n.is_prime() {
+		return false
+	}
+	if n.bit_len() <= c_exact_bits {
+		return true
 	}
 	test := make_miller_rabin(n)
-	tested := 0
-	for base in bases {
-		witness :: base.mod_euclid(n)
-		if witness.bit_len() <= 1 || witness == test.n_minus_one {
-			continue
+
+	span :: n.minus(three_int)
+	bytes := []u8{len: (n.bit_len() + 7) / 8 + 8}
+	defer {
+		bytes.free()
+	}
+	state := n.digits[0]
+	for _ in 0..rounds {
+		for i := 0; i < bytes.len; i += 8 {
+			state += 0x9e3779b97f4a7c15
+			z := (state ^ (state >> 30)) * 0xbf58476d1ce4e5b9
+			z = (z ^ (z >> 27)) * 0x94d049bb133111eb
+			z ^= z >> 31
+			for j in 0..int_min(8, bytes.len - i) {
+				bytes[i + j] = u8(z >> u64(8 * j))
+			}
 		}
-		if !test.passes(witness) {
+		if !test.passes(integer_from_bytes(bytes).mod_euclid(span).plus(two_int)) {
 			return false
 		}
-		tested++
-	}
-	if tested == 0 {
-		return error('math.big: is_probable_prime needs a base in [2, n - 2]'@error)
 	}
 	return true
 }
@@ -84,7 +94,7 @@ fn (n Integer) is_prime_by_trial_division() ?bool {
 		if value == 2 {
 			return true
 		}
-		for p in small_odd_primes {
+		for p in c_small_odd_primes {
 			if value == p {
 				return true
 			}
@@ -94,7 +104,7 @@ fn (n Integer) is_prime_by_trial_division() ?bool {
 	if !n.is_odd() {
 		return false
 	}
-	for p in small_odd_primes {
+	for p in c_small_odd_primes {
 		if n.mod_small(p) == 0 {
 			return false
 		}
