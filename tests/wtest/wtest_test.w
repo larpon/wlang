@@ -4,7 +4,7 @@ $test {
 
 $import mem
 $import os
-$import w.build
+$import w.test.build
 
 fn w_dir(a mem.Allocator) string {
 	return tmp_dir('wtest_w', a)

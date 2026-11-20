@@ -3,7 +3,7 @@ $test {
 }
 
 $import os
-$import w.build
+$import w.test.build
 
 fn build_wlang(wlang string, out string, src string) {
 	a :: context.temp_allocator

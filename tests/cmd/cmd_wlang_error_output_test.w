@@ -2,7 +2,7 @@ $import mem
 $import os
 $import strings
 $import w
-$import w.build
+$import w.test.build
 $import w.util.jobs
 
 c_error_tests_path :: '${@code.dir}/wlang/errors'

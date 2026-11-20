@@ -1,6 +1,6 @@
 $import mem
 $import os
-$import w.build
+$import w.test.build
 $import w.util.jobs
 
 fn build_w(a mem.Allocator) string {

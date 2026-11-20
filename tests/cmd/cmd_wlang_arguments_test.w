@@ -2,7 +2,7 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 $import mem
 $import os
-$import w.build
+$import w.test.build
 $import w.exe
 
 fn build_w(a mem.Allocator) string {

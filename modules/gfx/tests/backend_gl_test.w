@@ -1,5 +1,5 @@
 $import os
-$import w.build
+$import w.test.build
 
 $load './backend_test_helpers.w'
 

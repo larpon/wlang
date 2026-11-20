@@ -58,7 +58,7 @@ fn remove_outdated(dir string, flags_hash string, keep string, a mem.Allocator) 
 pub fn w(config Config) !string {
 	a :: __pick_allocator(config.allocator, context.@allocator)
 	if config.name == '' {
-		return error('`w.build.w` building W requires `name`'@error)
+		return error('`w.test.build.w` building W requires `name`'@error)
 	}
 	arena := mem.make_arena(grow: true)
 	defer {
@@ -71,7 +71,7 @@ pub fn w(config Config) !string {
 		out_dir = os.join_path(os.w_tmp_dir(t), 'w_build', t)
 		os.mkdir_all(out_dir, allocator: t)!
 	} else if !os.is_dir(out_dir, t) {
-		return error('`w.build.w` requires `output_dir` to be an existing directory, got: "${config.output_dir}"'@error)
+		return error('`w.test.build.w` requires `output_dir` to be an existing directory, got: "${config.output_dir}"'@error)
 	}
 
 	wexe := exe.w(allocator: t)!
@@ -81,7 +81,7 @@ pub fn w(config Config) !string {
 	if no_cache {
 		w_bin := os.join_path(out_dir, config.name, t)
 		$if @d.trace_build_cache {
-			eprintln('[w.build.w] cache disabled - building "${w_bin}"'@(t))
+			eprintln('[w.test.build.w] cache disabled - building "${w_bin}"'@(t))
 		}
 		build_w_bin(wexe, config.wflags, root, w_bin, t)!
 		return w_bin.clone(a)
@@ -95,18 +95,18 @@ pub fn w(config Config) !string {
 	w_bin := os.join_path(out_dir, base, t)
 	if os.is_file(w_bin, t) {
 		$if @d.trace_build_cache {
-			eprintln('[w.build.w] cache hit "${w_bin}"'@(t))
+			eprintln('[w.test.build.w] cache hit "${w_bin}"'@(t))
 		}
 		return w_bin.clone(a)
 	}
 	$if @d.trace_build_cache {
-		eprintln('[w.build.w] cache miss "${w_bin}"'@(t))
+		eprintln('[w.test.build.w] cache miss "${w_bin}"'@(t))
 	}
 
 	// A marker from an earlier build with no binary means something removed the shared binary...
 	marker := '${w_bin}.built'@(t)
 	if os.is_file(marker, t) {
-		eprintln('[w.build.w] "${w_bin}" was unexpectedly removed - building it again'@(t))
+		eprintln('[w.test.build.w] "${w_bin}" was unexpectedly removed - building it again'@(t))
 	}
 	tmp_bin := '${w_bin}_${os.getpid()}'@(t)
 	build_w_bin(wexe, config.wflags, root, tmp_bin, t)!
@@ -128,6 +128,6 @@ fn build_w_bin(wexe string, wflags []string, root string, w_bin string, a mem.Al
 	res :: os.execute(cmd, a)
 	if res.exit_code != 0 {
 		os.rm(w_bin, a) or {}
-		return error('`w.build.w` failed with `${cmd}`:\n${res.output}'@error)
+		return error('`w.test.build.w` failed with `${cmd}`:\n${res.output}'@error)
 	}
 }

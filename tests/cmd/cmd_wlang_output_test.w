@@ -1,7 +1,7 @@
 $import mem
 $import os
 $import w
-$import w.build
+$import w.test.build
 $import w.util.jobs
 
 c_tests_path :: '${@code.dir}/wlang'

@@ -1,5 +1,5 @@
 $import os
-$import w.build
+$import w.test.build
 
 c_signal :: 'cat sanity_check_orphaned_nodes orphaned nodes:'
 c_script :: 'fn main() { x := 1 + 2; println(x) }'

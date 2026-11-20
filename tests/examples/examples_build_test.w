@@ -2,7 +2,7 @@
 // NOTE: `tests/wbc/wbc_test.w` tests running them on the VM
 $import mem
 $import os
-$import w.build
+$import w.test.build
 $import w.test.defines
 $import w.util.jobs
 

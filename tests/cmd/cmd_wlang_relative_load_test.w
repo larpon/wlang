@@ -1,5 +1,5 @@
 $import os
-$import w.build
+$import w.test.build
 
 // Relative `$load './x.w'` and `$import './dir' as alias` paths should always resolve relative to the file they are in.
 

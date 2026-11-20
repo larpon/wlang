@@ -1,5 +1,5 @@
 $import os
-$import w.build
+$import w.test.build
 $import w.util.jobs
 
 c_exit_tests_path :: '${@code.dir}/exit'

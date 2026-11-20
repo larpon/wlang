@@ -2,7 +2,7 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 $import mem
 $import os
-$import w.build
+$import w.test.build
 
 fn work_dir(a mem.Allocator) string {
 	// NOTE: PID to keep VM and C run separate

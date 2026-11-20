@@ -4,7 +4,7 @@ $test {
 
 $import os
 $import runtime
-$import w.build
+$import w.test.build
 
 // NOTE: these files are NOT part of `cmd_wlang_c_vs_vm_test.w`
 

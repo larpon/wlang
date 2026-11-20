@@ -1,6 +1,6 @@
 $import mem
 $import os
-$import w.build
+$import w.test.build
 
 c_orphaned_signal :: 'cat sanity_check_orphaned_nodes orphaned nodes:'
 

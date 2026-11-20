@@ -5,7 +5,7 @@ $test {
 }
 
 $import os
-$import w.build
+$import w.test.build
 $import w.util.jobs
 
 // List of files relative to the project root that `wlang fmt` does not (yet) formats identical to how the file

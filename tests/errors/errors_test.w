@@ -9,7 +9,7 @@ $import os
 $import strings
 $import w
 $import w.ast
-$import w.build
+$import w.test.build
 $import w.cat
 $import w.errors
 $import w.facts

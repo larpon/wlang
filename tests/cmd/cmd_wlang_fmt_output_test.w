@@ -1,7 +1,7 @@
 $import mem
 $import os
 $import w.ast
-$import w.build
+$import w.test.build
 
 c_fmt_tests_path :: '${@code.dir}/../fmt'
 

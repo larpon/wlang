@@ -2,7 +2,7 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 $import mem
 $import os
-$import w.build
+$import w.test.build
 $import w.util.jobs
 
 c_missing_flag_code :: "mylib :: \$system_library 'mylib'\nfn myfn() int \$foreign mylib 'real_myfn'\nfn main() {\n\tprintln(myfn())\n}\n"

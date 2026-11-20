@@ -1,5 +1,5 @@
 $import mem
-$import w.build
+$import w.test.build
 $import w.util.jobs
 
 c_print_public_api :: '\$import gfx\nfor line in gfx.public_api(context.temp_allocator) { println(line) }'

@@ -1,6 +1,6 @@
 $import os
 $import strings
-$import w.build
+$import w.test.build
 
 c_backtrace_tests_path :: '${@code.dir}/wlang/errors_backtrace'
 

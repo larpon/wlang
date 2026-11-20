@@ -9,7 +9,7 @@ $test {
 
 $import os
 $import time
-$import w.build
+$import w.test.build
 
 fn test_x11_window() {
 	a := context.temp_allocator

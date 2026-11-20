@@ -1,7 +1,7 @@
 // Copyright(C) 2026 Lars Pontoppidan. All rights reserved.
 // Use of this source code is governed by an MIT license file distributed with this software package
 $import os
-$import w.build
+$import w.test.build
 
 // programs utilizing `$run`/`$if`/`$modify` that should compile with the *C* comptime backend without falling back to VM comptime backend.
 c_no_fallback_files :: [57]string{

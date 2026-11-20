@@ -1,6 +1,6 @@
 $import os
 $import strings
-$import w.build
+$import w.test.build
 $import w.util.jobs
 
 $test {

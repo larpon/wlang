@@ -1,7 +1,7 @@
 // Copyright(C) 2025-2026 Lars Pontoppidan. All rights reserved.
 // Use of this source code is governed by an MIT license file distributed with this software package
 $import os
-$import w.build
+$import w.test.build
 
 fn available_cc() string {
 	for cc in ['tcc', 'cc', 'gcc', 'clang'] {

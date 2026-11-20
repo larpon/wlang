@@ -1,5 +1,5 @@
 $import os
-$import w.build
+$import w.test.build
 
 struct DebugCase {
 	name           string
