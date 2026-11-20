@@ -1,5 +1,5 @@
 $test {
-	backends: c // TODO: 2048 bit keys are too slow for the VM
+	backends: c, jit // TODO: 2048 bit keys are too slow for the VM
 }
 
 $import crypto.rsa
