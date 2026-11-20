@@ -26,6 +26,8 @@ $if @os.windows {
 	fn arc4random_buf(buf &void, len usize) $foreign libc
 }
 
+$load './prime.w'
+
 c_eintr :: 4 // Linux `EINTR`
 c_entropy_max :: 256 // max bytes of one `getentropy` call
 c_bcrypt_use_system_preferred_rng :: u32(2) // `BCRYPT_USE_SYSTEM_PREFERRED_RNG`
