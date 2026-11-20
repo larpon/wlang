@@ -128,3 +128,6 @@ $load './fd.w'
 
 // `os.Process`, `os.new_process`
 $load './process.w'
+
+// `os.run`, `os.RunConfig`, `os.RunResult`
+$load './run.w'
