@@ -981,6 +981,12 @@ pub fn (v Value) is_numeric() bool {
 	return v.type.is_primitive()
 }
 
+// is_number_or_rune returns `true` if `v` is a number or a rune.
+@[inline]
+pub fn (v Value) is_number_or_rune() bool {
+	return v.kind() == .number || v.kind() == .rune
+}
+
 @[inline]
 pub fn (v Value) is_integer() bool {
 	return v.type.is_primitive() && !v.is_float() && v.type != .bool

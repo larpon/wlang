@@ -1229,8 +1229,27 @@ fn (c &Compiler) basic_lit_expr(expr ast.Expr) {
 			}
 		}
 		.rune {
-			c.emit_constant(parse_rune_literal(expr.data.lit.value))
+			c.emit_constant(rune_literal_value(c.memory(), parse_rune_literal(expr.data.lit.value), expr.data.lit.lit_type))
 		}
+	}
+}
+
+// rune_literal_value returns `r` as a value of integer type `target`.
+fn rune_literal_value(m &Memory, r rune, target types.Prim) bytecode.Value {
+	code :: u32(r)
+	match target {
+		.i8 { return m.make_value(i8(code)) }
+		.i16 { return m.make_value(i16(code)) }
+		.i32 { return m.make_value(i32(code)) }
+		.int { return m.make_value(int(code)) }
+		.i64 { return m.make_value(i64(code)) }
+		.isize { return m.make_value(isize(code)) }
+		.u8 { return m.make_value(u8(code)) }
+		.u16 { return m.make_value(u16(code)) }
+		.u32 { return m.make_value(code) }
+		.u64 { return m.make_value(u64(code)) }
+		.usize { return m.make_value(usize(code)) }
+		else { return m.make_value(r) }
 	}
 }
 

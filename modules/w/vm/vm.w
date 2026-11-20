@@ -994,7 +994,7 @@ pub fn (v &VM) execute() !RunResult {
 			.bit_and, .bit_or, .bit_xor, .shl, .shr, .ushr, .mod {
 				b := v.stack_pop()
 				a := v.stack_pop()
-				if a.kind() != .number || b.kind() != .number {
+				if !a.is_number_or_rune() || !b.is_number_or_rune() {
 					v.runtime_error('(${@code.file}:${@code.line}) operands must both be numbers for bitwise/shift/mod operation'@error)
 					return .runtime_error
 				}
@@ -1022,7 +1022,7 @@ pub fn (v &VM) execute() !RunResult {
 			}
 			.bit_not {
 				a := v.stack_pop()
-				if a.kind() != .number {
+				if !a.is_number_or_rune() {
 					v.runtime_error('(${@code.file}:${@code.line}) operand must be a number for bitwise NOT'@error)
 					return .runtime_error
 				}
