@@ -42,3 +42,21 @@ fn test_narrow_int_ops_keep_width() {
 		println('ok')
 	}
 }
+
+fn test_narrow_int_prefix_ops_keep_width() {
+	a := u8(200)
+	assert ~a == u8(55)
+	assert -a == u8(56)
+	assert int(~u8(1)) == 254
+	assert int(-u8(1)) == 255
+	assert int(~u16(1)) == 65534
+	assert int(-u16(1)) == 65535
+
+	s := i8(-128)
+	assert int(-s) == -128
+	assert int(~s) == 127
+	assert int(-i16(-32768)) == -32768
+
+	al :Byte: Byte(1)
+	assert int(~al) == 254
+}

@@ -486,6 +486,17 @@ fn (g &Gen) gen_prefix(e &ast.Expr) string {
 		}
 		return '({ ${ct}* ${tmp_name} = (${ct}*)${alloc}(${c_ctx_var}, ${alloc_arg}, sizeof(${ct})); *${tmp_name} = ${init_value}; ${tmp_name}; })'@(al)
 	}
+	if op == '~' || op == '-' {
+		// C promotes narrow ints to `int`, cast back to wrap like the other backends
+		rt :: g.infer(e.data.prefix.right)
+		if !ts.is_ref(rt) {
+			base :: ts.with_refs(ts.unwrap_alias(g.resolve_type(rt)), 0)
+			brec :: ts.get(base)
+			if brec.kind == .primitive && brec.data.prim.prim in c_narrow_primitives {
+				return '((${g.c_type(base)})(${op}${g.gen_expr(e.data.prefix.right)}))'@(al)
+			}
+		}
+	}
 	return '(${op}${g.gen_expr(e.data.prefix.right)})'@(al)
 }
 
