@@ -89,7 +89,8 @@ pub fn (c &Cipher) clear() {
 	}
 }
 
-// encrypt_block encrypts `block_size` bytes of `src` to `dst`. `src` and `dst` can be the same array.
+// encrypt_block encrypts `block_size` bytes of `src` to `dst`.
+// NOTE: `dst` can be the same array as `src`
 pub fn (c &Cipher) encrypt_block(src []u8, dst []u8) ! {
 	check_block_args(src, dst)!
 	state := State{}
@@ -98,7 +99,8 @@ pub fn (c &Cipher) encrypt_block(src []u8, dst []u8) ! {
 	state.store(dst, 0, block_size)
 }
 
-// decrypt_block decrypts the first `block_size` bytes of `src` to `dst`. `src` and `dst` can be the same array.
+// decrypt_block decrypts the first `block_size` bytes of `src` to `dst`.
+// NOTE: `dst` can be the same array as `src`
 pub fn (c &Cipher) decrypt_block(src []u8, dst []u8) ! {
 	check_block_args(src, dst)!
 	state := State{}
