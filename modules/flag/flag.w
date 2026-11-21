@@ -26,11 +26,15 @@
 // * `@[repeats]` occurrence count (`-vvv`)
 // * `@[ignore]` ignore mapping field
 // * `@[xdoc: 'doc string']` field documentation for `to_doc`
+// * `@[complete: 'a|b|*.w']` shell completion of the value for `to_completion`, see `complete.parse_arg`
 // NOTE: Multi word attribute values must be quoted: `@[xdoc: 'Show this help']`
+//
+// An enum field (`Mode`, `[]Mode`) takes the name of one of its variants.
 //
 // NOTE: All parse results (incl. every string put in `T`) are allocated via the config's
 // `allocator` (`context.@allocator` per default).
 $import mem
+$import complete
 
 // FlagData is one identified mapping between an `input` argument and a struct field.
 struct FlagData {
@@ -102,6 +106,7 @@ struct StructField {
 	attrs      []Attr // collection of `@[x: y]` sat on the field, read via reflection
 	type_name  string
 	doc        string // documentation string sat via `@[xdoc: x y z]`
+	variants   []string // variant names of an enum or enum array field
 }
 
 fn (sf &StructField) shortest_match_name() ?string {
@@ -366,6 +371,7 @@ fn (fm &FlagMapper.<$T>) get_struct_info() !StructInfo {
 	struct_attrs := []Attr{@allocator: alloc}
 	struct_name := ''
 	used_names := []string{@allocator: alloc}
+	sample := T{}
 	$if $typeof(T).kind == TypeInfoKind.struct {
 		ti :: $typeof(T)
 		struct_name = ti.name
@@ -435,6 +441,12 @@ fn (fm &FlagMapper.<$T>) get_struct_info() !StructInfo {
 			if docs := attrs_value(attrs, 'xdoc') {
 				doc = docs
 			}
+			variants := []string{@allocator: alloc}
+			$if field.type.kind == TypeInfoKind.enum {
+				variants = enum_variant_names(sample.$(field.name), alloc)
+			} $else $if field.type.kind == TypeInfoKind.array {
+				variants = enum_array_variant_names(sample.$(field.name), alloc)
+			}
 			struct_fields << StructField{
 				name:       field.name
 				match_name: match_name
@@ -443,6 +455,7 @@ fn (fm &FlagMapper.<$T>) get_struct_info() !StructInfo {
 				attrs:      attrs
 				type_name:  type_name
 				doc:        doc
+				variants:   variants
 			}
 		}
 	} $else {
@@ -838,14 +851,8 @@ fn longest_line_width(s string) int {
 // fields_docs returns every line of the combined field documentation.
 pub fn (fm &FlagMapper.<$T>) fields_docs(dc DocConfig) ![]string {
 	alloc :: __pick_allocator(dc.allocator, fm.allocator)
-	short_delimiter :: match dc.style {
-		.short, .short_long, .w, .v_flag_parser, .go_flag, .cmd_exe { dc.delimiter }
-		.long { dc.delimiter.repeat(2, alloc) }
-	}
-	long_delimiter :: match dc.style {
-		.short, .w, .go_flag, .cmd_exe { dc.delimiter }
-		.long, .v_flag_parser, .short_long { dc.delimiter.repeat(2, alloc) }
-	}
+	short_delimiter :: short_delimiter_of(dc.style, dc.delimiter, alloc)
+	long_delimiter :: long_delimiter_of(dc.style, dc.delimiter, alloc)
 
 	pad_desc := if dc.layout.description_padding < 0 { 0 } else { dc.layout.description_padding }
 	empty_padding :: ' '.repeat(pad_desc, alloc)
@@ -877,7 +884,11 @@ pub fn (fm &FlagMapper.<$T>) fields_docs(dc DocConfig) ![]string {
 		}
 		if dc.options.show.flag_type && field.type_name != 'bool' {
 			if !field.hints.can_repeat {
-				elem_type_name :: field.type_name.replace('[]', '', alloc)
+				elem_type_name :: if field.variants.len > 0 {
+					field.variants.join('|', alloc)
+				} else {
+					field.type_name.replace('[]', '', alloc)
+				}
 				flag_line = '${flag_line} <${elem_type_name}>'@(alloc)
 			}
 		}
@@ -939,6 +950,20 @@ pub fn (fm &FlagMapper.<$T>) fields_docs(dc DocConfig) ![]string {
 		}
 	}
 	return docs
+}
+
+fn short_delimiter_of(style Style, delimiter string, alloc mem.Allocator) string {
+	return match style {
+		.short, .short_long, .w, .v_flag_parser, .go_flag, .cmd_exe { delimiter }
+		.long { delimiter.repeat(2, alloc) }
+	}
+}
+
+fn long_delimiter_of(style Style, delimiter string, alloc mem.Allocator) string {
+	return match style {
+		.short, .w, .go_flag, .cmd_exe { delimiter }
+		.long, .v_flag_parser, .short_long { delimiter.repeat(2, alloc) }
+	}
 }
 
 // keep_at_max returns `str` that is kept at a line width of `max` characters.
@@ -1039,6 +1064,11 @@ pub fn (fm &FlagMapper.<$T>) to_struct(defaults T) !T {
 						return error('failed appending ${f.raw} to ${field.name}'@error)
 					}
 					result.$(field.name) = f.arg
+				} $else $if field.type.kind == TypeInfoKind.enum {
+					if !f.has_arg {
+						return error('flag `${f.raw}` needs an argument'@error)
+					}
+					result.$(field.name) = enum_from_name(f.arg, result.$(field.name), f.raw)!
 				} $else {
 					return error('field type: ${field.type.name} for ${field.name} is not supported'@error)
 				}
@@ -1072,6 +1102,8 @@ pub fn (fm &FlagMapper.<$T>) to_struct(defaults T) !T {
 						result.$(field.name) << af.arg.f32()
 					} $else $if field.type.name == '[]f64' {
 						result.$(field.name) << af.arg.f64()
+					} $else $if field.type.kind == TypeInfoKind.array {
+						append_enum_from_name(result.$(field.name), af.arg, af.raw, field.name)!
 					} $else {
 						return error('field type: ${field.type.name} for multi value ${field.name} is not supported'@error)
 					}
@@ -1776,4 +1808,113 @@ fn (fm &FlagMapper.<$T>) map_cmd_exe(flag_ctx FlagContext, field StructField) !b
 		}
 	}
 	return false
+}
+
+fn enum_variant_names(of $T, alloc mem.Allocator) []string {
+	names := []string{@allocator: alloc}
+	$for variant in $typeof(T).variants {
+		names << variant.name
+	}
+	return names
+}
+
+fn enum_array_variant_names(of []$E, alloc mem.Allocator) []string {
+	$if $typeof(E).kind == TypeInfoKind.enum {
+		return enum_variant_names(E(0), alloc)
+	} $else {
+		return []string{@allocator: alloc}
+	}
+}
+
+fn enum_from_name(name string, of $T, flag_raw string) !$T {
+	$for variant in $typeof(T).variants {
+		if name == variant.name {
+			return T(variant.value)
+		}
+	}
+	names :: enum_variant_names(of, context.temp_allocator).join('`, `', context.temp_allocator)
+	return error('value `${name}` from flag `${flag_raw}` is not any of `${names}`'@error)
+}
+
+fn append_enum_from_name(dst []$E, name string, flag_raw string, field_name string) ! {
+	$if $typeof(E).kind == TypeInfoKind.enum {
+		dst << enum_from_name(name, E(0), flag_raw)!
+	} $else {
+		type_name :: $typeof(E).name
+		return error('field type: []${type_name} for multi value ${field_name} is not supported'@error)
+	}
+}
+
+@[params]
+pub struct CompletionConfig {
+	delimiter string = '-' // flag delimiter
+	style     Style = .short_long
+	name      string // command name, `@[name: x]` of `T` if empty
+	lookups   #[string]complete.LookupFn
+	allocator mem.Allocator // allocator backing the command, `context.@allocator` if not set
+}
+
+// to_completion returns `complete.Command` of flags of `T` for shell completion via `complete.Command.complete`.
+pub fn to_completion(of $T, cc CompletionConfig) !complete.Command
+$modify {
+	ti :: $typeof(T)
+	if ti.kind != .struct {
+		$error('flag.to_completion: `T` must be a struct')
+		return false
+	}
+	return true
+} {
+	fm := make_mapper.<T>([]string{}, ParseConfig{
+		delimiter: cc.delimiter
+		style:     cc.style
+		allocator: cc.allocator
+	})
+	fm.si = fm.get_struct_info()!
+	return fm.to_completion(cc)
+}
+
+// to_completion returns `complete.Command` of flags of struct fields.
+pub fn (fm &FlagMapper.<$T>) to_completion(cc CompletionConfig) complete.Command {
+	alloc :: __pick_allocator(cc.allocator, fm.allocator)
+	short_delimiter :: short_delimiter_of(cc.style, cc.delimiter, alloc)
+	long_delimiter :: long_delimiter_of(cc.style, cc.delimiter, alloc)
+	cmd := complete.Command{
+		name:  if cc.name != '' { cc.name } else { attrs_value(fm.si.attrs, 'name') or { '' } }
+		help:  attrs_value(fm.si.attrs, 'xdoc') or { '' }
+		flags: []complete.Flag{@allocator: alloc}
+	}
+	for field in fm.si.fields {
+		if field.hints.is_ignore {
+			continue
+		}
+		arg := complete.Arg{
+			words: field.variants
+		}
+		if spec := attrs_value(field.attrs, 'complete') {
+			arg = complete.parse_arg(spec, alloc)
+		}
+		if field.name in cc.lookups {
+			arg.lookup = cc.lookups[field.name]
+		}
+		if field.hints.has_tail {
+			cmd.args = arg
+			continue
+		}
+		short :: field.shortest_match_name() or { '' }
+		short_name := if short != '' { '${short_delimiter}${short}'@(alloc) } else { '' }
+		name := short_name
+		if !field.hints.short_only && field.match_name != short {
+			name = '${long_delimiter}${field.match_name}'@(alloc)
+		} else {
+			short_name = ''
+		}
+		cmd.flags << complete.Flag{
+			name:    name
+			short:   short_name
+			help:    field.doc
+			has_arg: !field.hints.is_bool && !field.hints.can_repeat
+			arg:     arg
+		}
+	}
+	return cmd
 }
