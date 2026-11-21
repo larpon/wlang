@@ -81,3 +81,52 @@ fn test_reader_u32_prefixed() {
 	assert u8_error(&r) == ''
 	assert r.position == 11
 }
+
+fn test_leb128() {
+	w := binary.Writer{}
+	w.write_uleb128(0)
+	w.write_uleb128(127)
+	w.write_uleb128(128)
+	w.write_uleb128(624485)
+	w.write_sleb128(0)
+	w.write_sleb128(-1)
+	w.write_sleb128(63)
+	w.write_sleb128(64)
+	w.write_sleb128(-64)
+	w.write_sleb128(-65)
+	w.write_sleb128(-123456)
+	assert w.data == [u8(0x00), 0x7f, 0x80, 0x01, 0xe5, 0x8e, 0x26, 0x00, 0x7f, 0x3f, 0xc0, 0x00, 0x40, 0xbf, 0x7f, 0xc0, 0xbb, 0x78]
+
+	r := binary.Reader{
+		data: w.data
+	}
+	assert r.read_uleb128()! == u64(0)
+	assert r.read_uleb128()! == u64(127)
+	assert r.read_uleb128()! == u64(128)
+	assert r.read_uleb128()! == u64(624485)
+	for v in [i64(0), -1, 63, 64, -64, -65, -123456] {
+		assert r.read_sleb128()! == v
+	}
+	assert r.is_empty()
+
+	big := binary.Writer{}
+	big.write_uleb128(u64(0xffffffffffffffff))
+	big.write_sleb128(i64(-9223372036854775807) - 1)
+	big_r := binary.Reader{
+		data: big.data
+	}
+	assert big_r.read_uleb128()! == u64(0xffffffffffffffff)
+	assert big_r.read_sleb128()! == i64(-9223372036854775807) - 1
+}
+
+fn test_align() {
+	w := binary.Writer{}
+	w.align(4)
+	assert w.data.len == 0
+	w.write_u8(1)
+	w.align(4)
+	assert w.data == [u8(1), 0, 0, 0]
+	w.write_u8(2)
+	w.align(2)
+	assert w.data.len == 6
+}

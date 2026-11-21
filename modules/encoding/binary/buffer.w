@@ -60,6 +60,41 @@ pub fn (w &Writer) write_string(s string) {
 	}
 }
 
+// write_uleb128 appends `v` as unsigned LEB128, 7 bits per byte with the high bit set on all but the last byte.
+pub fn (w &Writer) write_uleb128(v u64) {
+	rest := v
+	for {
+		low := u8(rest & 0x7f)
+		rest = rest >> 7
+		if rest == 0 {
+			w.data << low
+			return
+		}
+		w.data << (low | 0x80)
+	}
+}
+
+// write_sleb128 appends `v` as signed LEB128, like `write_uleb128` with the sign in bit 6 of the last byte.
+pub fn (w &Writer) write_sleb128(v i64) {
+	rest := v
+	for {
+		low := u8(rest & 0x7f)
+		rest = rest >> 7
+		if (rest == 0 && (low & 0x40) == 0) || (rest == -1 && (low & 0x40) != 0) {
+			w.data << low
+			return
+		}
+		w.data << (low | 0x80)
+	}
+}
+
+// align appends zero bytes until the length of `data` is a multiple of `n`.
+pub fn (w &Writer) align(n int) {
+	for w.data.len % n != 0 {
+		w.data << u8(0)
+	}
+}
+
 // write_u32_prefixed appends the length of `bytes` as `u32` and then `bytes`.
 pub fn (w &Writer) write_u32_prefixed(bytes []u8) {
 	w.write_u32(u32(bytes.len))
@@ -150,6 +185,35 @@ pub fn (r &Reader) read_u32_prefixed() ![]u8 {
 		return error('binary: a length prefix of ${length} bytes is past the end of the data'@error)
 	}
 	return r.read_bytes(int(length))
+}
+
+// read_uleb128 returns the next unsigned LEB128 value, see `Writer.write_uleb128`.
+pub fn (r &Reader) read_uleb128() !u64 {
+	v := u64(0)
+	for shift := 0; shift < 64; shift += 7 {
+		b := r.read_u8()!
+		v |= u64(b & 0x7f) << u64(shift)
+		if b & 0x80 == 0 {
+			return v
+		}
+	}
+	return error('binary: a LEB128 value at ${r.position} is longer than 64 bits'@error)
+}
+
+// read_sleb128 returns the next signed LEB128 value, see `Writer.write_sleb128`.
+pub fn (r &Reader) read_sleb128() !i64 {
+	v := i64(0)
+	for shift := 0; shift < 64; shift += 7 {
+		b := r.read_u8()!
+		v |= i64(b & 0x7f) << i64(shift)
+		if b & 0x80 == 0 {
+			if shift + 7 < 64 && (b & 0x40) != 0 {
+				v |= i64(-1) << i64(shift + 7)
+			}
+			return v
+		}
+	}
+	return error('binary: a LEB128 value at ${r.position} is longer than 64 bits'@error)
 }
 
 // skip skips the next `n` bytes.
