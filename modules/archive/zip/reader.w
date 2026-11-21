@@ -51,6 +51,7 @@ pub struct Reader {
 	comment    string
 	cd_offset  u64 // central directory offset
 	cd_size    u64
+	eocd_at    u64 // offset of the end-of-central directory record
 	zip64      bool // archive uses ZIP64 end-of-central directory records
 	prepended  u64 // bytes of non-archive data before the archive (self extracting)
 	scratch    &u8 // reusable buffer
@@ -95,6 +96,7 @@ fn (r &Reader) read_eocd() ! {
 		return error('zip: end-of-central directory record not found, this is not a zip archive (or it is truncated)')
 	}
 	eocd_at :: start + u64(found)
+	r.eocd_at = eocd_at
 
 	disk :: binary.read_le_u16_ptr(buf, found + 4)
 	cd_disk :: binary.read_le_u16_ptr(buf, found + 6)
@@ -434,6 +436,21 @@ pub fn (r &Reader) entry_data_offset(i int) !u64 {
 // comment returns the archive level comment (empty if none exists).
 pub fn (r &Reader) archive_comment() string {
 	return r.comment
+}
+
+pub struct CentralDirectory {
+	offset     u64
+	size       u64
+	end_offset u64 // eocd offset after any ZIP64 records
+}
+
+// central_directory returns info about the central directory of the archive.
+pub fn (r &Reader) central_directory() CentralDirectory {
+	return CentralDirectory{
+		offset:     r.cd_offset
+		size:       r.cd_size
+		end_offset: r.eocd_at
+	}
 }
 
 // is_zip64 reports whether the archive uses ZIP64 end-of-central-directory records.

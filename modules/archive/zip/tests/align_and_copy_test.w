@@ -170,6 +170,8 @@ fn test_aligned_zip64_entries() ! {
 		r.free()
 	}
 	assert r.is_zip64()
+	cd := r.central_directory()
+	assert cd.end_offset > cd.offset + cd.size
 	r.test_all()!
 	check_aligned(r, 0, u64(16384))!
 	data :: r.extract_to_bytes(r.index_of('ab.bin'))!

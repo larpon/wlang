@@ -36,6 +36,10 @@ fn test_run() ! {
 	assert r.len() == 5
 	assert r.archive_comment() == 'archive comment'
 	assert !r.is_zip64()
+	cd := r.central_directory()
+	assert cd.end_offset == cd.offset + cd.size
+	assert cd.end_offset + u64(22 + 'archive comment'.len) == total
+	assert buf[int(cd.offset)] == u8(0x50) && buf[int(cd.offset) + 2] == u8(0x01) && buf[int(cd.offset) + 3] == u8(0x02)
 
 	assert r.index_of('hello.txt') == 0
 	assert r.index_of('sub/') == 1
