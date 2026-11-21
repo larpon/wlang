@@ -3,6 +3,8 @@
 
 // A (pure) W module for reading and writing unsigned integers of `[]u8` as little or big endian.
 //
+// `Writer` and `Reader` append and read bytes and integers in sequence. Useful for reading and writing of binary formats.
+//
 // Example:
 // ```w
 // $import encoding.binary
@@ -165,3 +167,5 @@ pub fn write_be_u64_ptr(p &u8, i int, v u64) {
 	write_be_u32_ptr(p, i, u32(v >> u64(32)))
 	write_be_u32_ptr(p, i + 4, u32(v & u64(0xFFFFFFFF)))
 }
+
+$load './buffer.w'
