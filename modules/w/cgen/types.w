@@ -223,8 +223,8 @@ fn (g &Gen) enum_decl_in(ident string, scope_id string) ?&ast.EnumDeclData {
 	return none
 }
 
-// C99 keywords that are *valid* W field idents but *invalid* C field names
-c_field_keywords :: [29]string{
+// C99 keywords and `stdio.h` macros that are *valid* W field idents but *invalid* C field names
+c_field_keywords :: [32]string{
 	'auto',
 	'break',
 	'case',
@@ -248,6 +248,9 @@ c_field_keywords :: [29]string{
 	'signed',
 	'sizeof',
 	'static',
+	'stderr',
+	'stdin',
+	'stdout',
 	'switch',
 	'typedef',
 	'unsigned',
@@ -259,7 +262,7 @@ c_field_keywords :: [29]string{
 // c_field returns the C safe field name for `ident` (e.g. `@allocator` -> `allocator`).
 fn c_field(ident string, al mem.Allocator) string {
 	bare := if ident.starts_with('@') { w.str_view(ident, 1, int(ident.len)) } else { ident }
-	// C keywords are short
+	// C keywords and macros are short
 	if bare.len <= 8 && bare in c_field_keywords {
 		return '${bare}_'@(al)
 	}
