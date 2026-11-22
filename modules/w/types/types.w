@@ -1134,10 +1134,29 @@ pub fn (ts &Types) fqi(id TypeId) ?string {
 			value :: if value_fqi != '' { value_fqi } else { ts.ident(rec.data.mp.value_type) }
 			return ts.intern('#[${key}]${value}'@(ts.base_allocator))
 		}
+		.fn_type {
+			fnt := &rec.data.fnt
+			has_fqi := false
+			parts := []string{cap: fnt.params.len + 1, @allocator: ts.base_allocator}
+			for p in fnt.params {
+				parts << ts.fqi_or_ident(p.tid, &has_fqi)
+			}
+			ret := if fnt.return_type == c_tid_nothing { '' } else { ts.fqi_or_ident(fnt.return_type, &has_fqi) }
+			if !has_fqi {
+				return none
+			}
+			return ts.intern('fn (${parts.join(', ', ts.base_allocator)}) ${ret}'@(ts.base_allocator))
+		}
 		else {
 			return none
 		}
 	}
+}
+
+fn (ts &Types) fqi_or_ident(id TypeId, has_fqi &bool) string {
+	name := ts.fqi(id) or { return ts.ident(id) }
+	*has_fqi = true
+	return '${'&'.repeat(ts.get(id).refs, ts.base_allocator)}${name}'@(ts.base_allocator)
 }
 
 $load './types_promotion.w'
