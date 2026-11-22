@@ -24,14 +24,14 @@ $if @os.linux || @os.wasm32_emcc {
 	errno :int: $foreign libc fn '__errno_location'
 } $else $if @os.android {
 	errno :int: $foreign libc fn '__errno'
-} $else $if @os.macos {
+} $else $if @os.macos || @os.ios {
 	errno :int: $foreign libc fn '__error'
 } $else $if @os.windows {
 	errno :int: $foreign libc fn '_errno'
 }
 
 // TODO: needs a C header parser:
-$if @os.macos {
+$if @os.macos || @os.ios {
 	c_o_rdonly :: i32(0x0000)
 	c_o_wronly :: i32(0x0001)
 	c_o_creat :: i32(0x0200)

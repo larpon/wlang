@@ -1,0 +1,6 @@
+error_closure_capture_on_ios.w:3:37: error: anonymous fn captures `count`. Capturing closures on iOS is not currently possible due to Apple security politics
+  count := 5
+  add_count := fn [count](n int) int {
+                                     ~
+details:
+Use normal functions or non-capturing closures instead

@@ -62,7 +62,7 @@ pub fn stdout() &void {
 		return __stdout_glibc
 	} $else $if @os.android {
 		return c_android_stdout()
-	} $else $if @os.macos || @os.freebsd || @os.openbsd {
+	} $else $if @os.macos || @os.ios || @os.freebsd || @os.openbsd {
 		return __stdout_bsd
 	} $else $if @os.windows {
 		return __acrt_iob_func(1)
@@ -76,7 +76,7 @@ pub fn stderr() &void {
 		return __stderr_glibc
 	} $else $if @os.android {
 		return c_android_stderr()
-	} $else $if @os.macos || @os.freebsd || @os.openbsd {
+	} $else $if @os.macos || @os.ios || @os.freebsd || @os.openbsd {
 		return __stderr_bsd
 	} $else $if @os.windows {
 		return __acrt_iob_func(2)

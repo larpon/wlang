@@ -10,13 +10,14 @@ $import w.target
 c_compilers :: [2]string{'tcc', 'cc'}
 c_prod_compilers :: [3]string{'gcc', 'clang', 'cc'}
 
-pub target_oses :: [7]string{
+pub target_oses :: [8]string{
 	w.c_os_linux,
 	w.c_os_windows,
 	w.c_os_macos,
 	w.c_os_freebsd,
 	w.c_os_openbsd,
 	w.c_os_android,
+	w.c_os_ios,
 	w.c_os_wasm32_emcc,
 }
 
@@ -222,7 +223,7 @@ pub fn build(res CResult, config BuildConfig) !string {
 	}
 	if config.lib_name != '' {
 		cmd << '-fPIC'
-		if target_os == w.c_os_macos {
+		if target_os == w.c_os_macos || target_os == w.c_os_ios {
 			cmd << '-dynamiclib'
 			cmd << '-Wl,-install_name,@rpath/${config.lib_name}'@(al)
 		} else {

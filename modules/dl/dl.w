@@ -32,15 +32,15 @@ fn c_free_library(handle &void) int $foreign kernel32 'FreeLibrary'
 fn c_get_last_error() u32 $foreign kernel32 'GetLastError'
 
 // c_dl_ext is the platform dependent shared library file extension.
-pub c_dl_ext :: $if @os.windows { '.dll' } $else $if @os.macos { '.dylib' } $else { '.so' }
+pub c_dl_ext :: $if @os.windows { '.dll' } $else $if @os.macos || @os.ios { '.dylib' } $else { '.so' }
 
 // The C `RTLD_*` flag values for `open`, per platform. Windows ignores flags.
 pub c_rtld_lazy :: $if @os.windows { 0 } $else { 1 }
 pub c_rtld_now :: $if @os.windows { 0 } $else { 2 }
-pub c_rtld_global :: $if @os.windows { 0 } $else $if @os.macos { 8 } $else { 256 }
-pub c_rtld_local :: $if @os.windows { 0 } $else $if @os.macos { 4 } $else { 0 }
-pub c_rtld_nodelete :: $if @os.windows { 0 } $else $if @os.macos { 128 } $else { 4096 }
-pub c_rtld_noload :: $if @os.windows { 0 } $else $if @os.macos { 16 } $else { 4 }
+pub c_rtld_global :: $if @os.windows { 0 } $else $if @os.macos || @os.ios { 8 } $else { 256 }
+pub c_rtld_local :: $if @os.windows { 0 } $else $if @os.macos || @os.ios { 4 } $else { 0 }
+pub c_rtld_nodelete :: $if @os.windows { 0 } $else $if @os.macos || @os.ios { 128 } $else { 4096 }
+pub c_rtld_noload :: $if @os.windows { 0 } $else $if @os.macos || @os.ios { 16 } $else { 4 }
 
 // get_shared_library_extension returns the platform dependent shared library extension,
 // i.e. `.dll` on Windows, `.dylib` on macOS and `.so` on other unixes.

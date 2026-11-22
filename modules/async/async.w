@@ -58,7 +58,7 @@ c_opaque_lock_size :: u64(256)
 c_wait_infinite :: u32(0xFFFFFFFF)
 
 // c_sc_nprocessors_onln is the POSIX `_SC_NPROCESSORS_ONLN` `sysconf` key (differs per libc).
-c_sc_nprocessors_onln :: $if @os.macos || @os.freebsd || @os.openbsd {
+c_sc_nprocessors_onln :: $if @os.macos || @os.ios || @os.freebsd || @os.openbsd {
 	58
 } $else $if @os.android {
 	0x61
@@ -75,7 +75,7 @@ c_all_processor_groups :: u16(0xFFFF)
 
 fn c_pthread_create(thread &usize, attr &void, start &void, arg &void) int $foreign libpthread 'pthread_create'
 
-$if @os.macos || @os.freebsd || @os.openbsd || @os.netbsd || @os.dragonfly || @os.wasm32_emcc {
+$if @os.macos || @os.ios || @os.freebsd || @os.openbsd || @os.netbsd || @os.dragonfly || @os.wasm32_emcc {
 	alias PthreadT = &void
 } $else {
 	alias PthreadT = usize

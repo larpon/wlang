@@ -115,7 +115,7 @@ fn run_parser(file string, a mem.Allocator) ![]w.WError {
 	return w_errors
 }
 
-fn run_cat(file string, a mem.Allocator) ![]w.WError {
+fn run_cat(file string, target_os string, a mem.Allocator) ![]w.WError {
 	input := w.Input{
 		source: file
 		type:   .file
@@ -124,7 +124,12 @@ fn run_cat(file string, a mem.Allocator) ![]w.WError {
 	wtrace := w.make_trace(.run_time, 1)
 	ts := types.new_types(a)
 	f := facts.new_facts(ts, a)
-	env := w.BuildEnv{}
+	env := w.BuildEnv{
+		defines: #[string]string{@allocator: a}
+	}
+	if target_os != '' {
+		env.defines[w.c_target_os_define] = target_os
+	}
 	f.env = &env
 	defer {
 		// `env` dies with this frame
@@ -194,6 +199,14 @@ fn run_cat(file string, a mem.Allocator) ![]w.WError {
 		}
 	}
 	return w_errors
+}
+
+// target_os_of returns the `-os` of the CAT error test `relative_path`, `<name>` of a `cat/os_<name>/` dir or `''`.
+fn target_os_of(relative_path string, a mem.Allocator) string {
+	if !relative_path.starts_with('cat/os_') {
+		return ''
+	}
+	return relative_path.all_after('cat/os_', a).all_before('/', a)
 }
 
 struct PanicRun {
@@ -266,7 +279,7 @@ fn run_files(files []string, w_bin_for_testing_w_panics string) int {
 			eprintln('[OK] the panic in file "${relative_path}" passed on ${backends.join(', ', a)}'@(a))
 			passes++
 		} else if relative_path.starts_with('cat') {
-			cat_errors := run_cat(file, a) or { panic('[ERROR] expected error: ${err.msg()}') }
+			cat_errors := run_cat(file, target_os_of(relative_path, a), a) or { panic('[ERROR] expected error: ${err.msg()}') }
 			error_was_present := false
 			for cat_error in cat_errors {
 				error_text := cat_error.text

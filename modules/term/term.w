@@ -67,7 +67,7 @@ c_default_columns :: 80
 c_default_rows :: 25
 
 // `ioctl` request code for "get window size". BSD/macOS encode it differently from Linux.
-c_tiocgwinsz :: $if @os.macos || @os.freebsd || @os.openbsd {
+c_tiocgwinsz :: $if @os.macos || @os.ios || @os.freebsd || @os.openbsd {
 	0x40087468
 } $else {
 	0x5413

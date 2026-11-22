@@ -149,7 +149,7 @@ c_x_ok :: 1
 
 // `stat` platform layout
 c_stat_buf_size :: 256
-c_stat_mode_offset :: $if @os.macos || @os.wasm32_emcc {
+c_stat_mode_offset :: $if @os.macos || @os.ios || @os.wasm32_emcc {
 	4 // dev_t st_dev (i32/u32) precedes mode_t st_mode (u16)
 } $else $if @os.windows {
 	6 // _dev_t (u32) + _ino_t (u16) precede st_mode (u16)
@@ -160,7 +160,7 @@ c_stat_mode_offset :: $if @os.macos || @os.wasm32_emcc {
 }
 
 // c_stat_size_offset is the byte offset of the file size in C's `struct stat`
-c_stat_size_offset :: $if @os.macos {
+c_stat_size_offset :: $if @os.macos || @os.ios {
 	96 // st_size after the 4 timespecs
 } $else $if @os.windows {
 	24 // `_stat64` st_size
@@ -175,7 +175,7 @@ c_stat_size_offset :: $if @os.macos {
 }
 
 // c_stat_mtime_offset is the byte offset of the modification time seconds in C's `struct stat`
-c_stat_mtime_offset :: $if @os.macos {
+c_stat_mtime_offset :: $if @os.macos || @os.ios {
 	48 // st_mtimespec.tv_sec
 } $else $if @os.windows {
 	40 // `_stat64` st_mtime
@@ -192,7 +192,7 @@ c_stat_mtime_offset :: $if @os.macos {
 }
 
 // c_dirent_name_offset is used for `readdir` / `d_name` byte offset in C's `struct dirent`
-c_dirent_name_offset :: $if @os.macos {
+c_dirent_name_offset :: $if @os.macos || @os.ios {
 	21 // d_ino (u64) + d_seekoff (u64) + d_reclen (u16) + d_namlen (u16) + d_type (u8)
 } $else $if @os.freebsd || @os.openbsd {
 	24 // d_fileno (u64) + d_off (u64) + d_reclen (u16) + d_type (u8) + padding and d_namlen
@@ -292,6 +292,8 @@ pub fn user_os() string {
 		return 'openbsd'
 	} $else $if @os.android {
 		return 'android'
+	} $else $if @os.ios {
+		return 'ios'
 	} $else $if @os.wasm32_emcc {
 		return 'wasm32_emcc'
 	}
@@ -1642,7 +1644,7 @@ pub fn mv_by_cp(source string, target string, opts MvParams) ! {
 
 // TODO: needs a C header parser:
 // C `<fcntl.h>` `O_RDONLY`, `O_WRONLY`, `O_CREAT`, `O_TRUNC`, `O_EXCL` and `<sys/stat.h>` `S_IRUSR`, `S_IWUSR`
-$if @os.macos || @os.freebsd || @os.openbsd {
+$if @os.macos || @os.ios || @os.freebsd || @os.openbsd {
 	c_o_rdonly :: 0x0000
 	c_o_wronly :: 0x0001
 	c_o_creat :: 0x0200

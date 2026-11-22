@@ -87,6 +87,8 @@ fn (c &Cat) target_os() string {
 		return w.c_os_openbsd
 	} $else $if @os.android {
 		return w.c_os_android
+	} $else $if @os.ios {
+		return w.c_os_ios
 	}
 	return w.c_os_linux
 }

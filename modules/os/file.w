@@ -64,7 +64,7 @@ fn errno_ptr() &int {
 		return __errno_location()
 	} $else $if @os.android {
 		return c_errno_android()
-	} $else $if @os.macos || @os.freebsd || @os.openbsd {
+	} $else $if @os.macos || @os.ios || @os.freebsd || @os.openbsd {
 		return c_errno_error()
 	} $else $if @os.windows {
 		return crt_errno()

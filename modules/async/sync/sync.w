@@ -64,7 +64,7 @@ fn c_errno_android() &int $foreign libc '__errno'
 fn c_errno_windows() &int $foreign libc '_errno'
 
 fn errno() int {
-	$if @os.macos || @os.freebsd || @os.openbsd {
+	$if @os.macos || @os.ios || @os.freebsd || @os.openbsd {
 		return c_errno_bsd()[0]
 	} $else $if @os.windows {
 		return c_errno_windows()[0]
@@ -79,14 +79,14 @@ fn errno() int {
 c_eintr :: 4
 
 // c_eagain is POSIX `EAGAIN`.
-c_eagain :: $if @os.macos || @os.freebsd || @os.openbsd {
+c_eagain :: $if @os.macos || @os.ios || @os.freebsd || @os.openbsd {
 	35
 } $else {
 	11
 }
 
 // c_etimedout is POSIX `ETIMEDOUT`.
-c_etimedout :: $if @os.macos || @os.freebsd || @os.openbsd {
+c_etimedout :: $if @os.macos || @os.ios || @os.freebsd || @os.openbsd {
 	60
 } $else $if @os.windows {
 	138
@@ -310,7 +310,7 @@ pub fn new_semaphore_init(n u32) &Semaphore {
 // resources needed for the semaphore to work properly.
 @[inline]
 pub fn (sem &Semaphore) init(n u32) {
-	$if @os.macos {
+	$if @os.macos || @os.ios {
 		atomic.store_u32(&sem.count, n)
 		should_be_zero(c_pthread_mutex_init(&sem.mtx, nil))
 		attr := CondAttr{}
@@ -333,7 +333,7 @@ pub fn (sem &Semaphore) init(n u32) {
 // (locking the semaphore), and then will continue running. See also .wait().
 @[inline]
 pub fn (sem &Semaphore) post() {
-	$if @os.macos {
+	$if @os.macos || @os.ios {
 		c := atomic.load_u32(&sem.count)
 		for c > 1 {
 			if atomic.compare_exchange_weak_u32(&sem.count, &c, c + 1) {
@@ -371,7 +371,7 @@ pub fn (sem &Semaphore) post() {
 // In effect, it allows you to block threads, until the semaphore, is posted by another thread.
 // See also .post().
 pub fn (sem &Semaphore) wait() {
-	$if @os.macos {
+	$if @os.macos || @os.ios {
 		c := atomic.load_u32(&sem.count)
 		for c > 0 {
 			if atomic.compare_exchange_weak_u32(&sem.count, &c, c - 1) {
@@ -443,7 +443,7 @@ pub fn (sem &Semaphore) wait() {
 // try_wait should return as fast as possible so error handling is only
 // done when debugging.
 pub fn (sem &Semaphore) try_wait() bool {
-	$if @os.macos || @os.windows {
+	$if @os.macos || @os.ios || @os.windows {
 		c := atomic.load_u32(&sem.count)
 		for c > 0 {
 			if atomic.compare_exchange_weak_u32(&sem.count, &c, c - 1) {
@@ -474,7 +474,7 @@ pub fn (sem &Semaphore) try_wait() bool {
 // timed_wait is similar to .wait(), but it also accepts a timeout duration,
 // thus it can return false early, if the timeout passed before the semaphore was posted.
 pub fn (sem &Semaphore) timed_wait(timeout time.Duration) bool {
-	$if @os.macos {
+	$if @os.macos || @os.ios {
 		c := atomic.load_u32(&sem.count)
 		for c > 0 {
 			if atomic.compare_exchange_weak_u32(&sem.count, &c, c - 1) {
@@ -569,7 +569,7 @@ pub fn (sem &Semaphore) timed_wait(timeout time.Duration) bool {
 // destroy frees the resources associated with the Semaphore instance.
 // NOTE: the semaphore instance itself is not freed.
 pub fn (sem &Semaphore) destroy() {
-	$if @os.macos {
+	$if @os.macos || @os.ios {
 		should_be_zero(c_pthread_cond_destroy(&sem.cond))
 		should_be_zero(c_pthread_mutex_destroy(&sem.mtx))
 	} $else $if @os.windows {

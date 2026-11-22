@@ -22,7 +22,7 @@ $if @os.windows {
 }
 
 c_termios_size :: 256 // bytes reserved for a C `struct termios` should be enough for all supported OSes
-c_termios_oflag_offset :: $if @os.macos { 8 } $else { 4 } // `tcflag_t` is `unsigned long` on macOS
+c_termios_oflag_offset :: $if @os.macos || @os.ios { 8 } $else { 4 } // `tcflag_t` is `unsigned long` on macOS
 c_opost :: 1 // `OPOST` output processing flag
 c_std_input_handle :: -10 // `STD_INPUT_HANDLE`
 c_enable_processed_input :: 0x1

@@ -43,7 +43,7 @@ pub fn set_nonblocking(fd int) ! {
 
 // set_no_sigpipe sets socket `fd` to not raise `SIGPIPE` on writes. Should only be needed on macOS.
 pub fn set_no_sigpipe(fd int) ! {
-	$if @os.macos {
+	$if @os.macos || @os.ios {
 		on := 1
 		if c_setsockopt(fd, c_sol_socket_macos, c_so_nosigpipe, &on, u32(4)) != 0 {
 			e :: errno()

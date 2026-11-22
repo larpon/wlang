@@ -28,7 +28,7 @@ pub fn stdin() &void {
 		return __stdin_glibc
 	} $else $if @os.android {
 		return c_android_stdin()
-	} $else $if @os.macos || @os.freebsd || @os.openbsd {
+	} $else $if @os.macos || @os.ios || @os.freebsd || @os.openbsd {
 		return __stdin_bsd
 	} $else $if @os.windows {
 		set_stdin_binary()

@@ -11,12 +11,12 @@ $if @os.linux || @os.wasm32_emcc {
 	errno :int: $foreign libc fn '__errno_location'
 } $else $if @os.android {
 	errno :int: $foreign libc fn '__errno'
-} $else $if @os.macos || @os.freebsd || @os.openbsd {
+} $else $if @os.macos || @os.ios || @os.freebsd || @os.openbsd {
 	errno :int: $foreign libc fn '__error'
 }
 
 // NOTE: W port: V reads these `sysconf` keys from `<unistd.h>` (`C._SC_PAGESIZE`, ...)
-$if @os.macos {
+$if @os.macos || @os.ios {
 	c_sc_nprocessors_onln :: 58
 	c_sc_pagesize :: 29
 	c_sc_phys_pages :: 200

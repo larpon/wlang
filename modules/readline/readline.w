@@ -26,7 +26,7 @@ fn c_kill(pid i32, sig i32) i32 $foreign libc 'kill'
 
 fn c_fflush(stream &void) int $foreign libc 'fflush'
 
-$if @os.macos {
+$if @os.macos || @os.ios {
 	c_sigstop :: i32(17)
 } $else {
 	c_sigstop :: i32(19)

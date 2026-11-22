@@ -39,12 +39,12 @@ c_ipproto_udp :: 17
 c_ipproto_tcp :: 6
 
 // `SOL_SOCKET` and `SO_REUSEADDR` differ between Linux and the BSDs
-c_sol_socket :: $if @os.macos || @os.freebsd || @os.openbsd || @os.windows { 0xffff } $else { 1 }
-c_so_reuseaddr :: $if @os.macos || @os.freebsd || @os.openbsd || @os.windows { 4 } $else { 2 }
+c_sol_socket :: $if @os.macos || @os.ios || @os.freebsd || @os.openbsd || @os.windows { 0xffff } $else { 1 }
+c_so_reuseaddr :: $if @os.macos || @os.ios || @os.freebsd || @os.openbsd || @os.windows { 4 } $else { 2 }
 
 // `MSG_DONTWAIT` single recv/send call non-blocking without touching socket flags.
 // `recv_dontwait`/`recvfrom_dontwait` in non-blocking socket on Windows.
-c_msg_dontwait :: $if @os.macos || @os.freebsd || @os.openbsd { 0x80 } $else $if @os.windows { 0 } $else { 0x40 }
+c_msg_dontwait :: $if @os.macos || @os.ios || @os.freebsd || @os.openbsd { 0x80 } $else $if @os.windows { 0 } $else { 0x40 }
 
 // `FIONBIO`, the Winsock `ioctlsocket` command toggling non-blocking mode
 c_fionbio :: i32(-2147195266) // 0x8004667e
@@ -53,7 +53,7 @@ c_fionbio :: i32(-2147195266) // 0x8004667e
 c_udp_connreset :: $if @os.windows { 10054 } $else { -1 }
 
 // `EAGAIN`
-c_eagain :: $if @os.macos || @os.freebsd || @os.openbsd {
+c_eagain :: $if @os.macos || @os.ios || @os.freebsd || @os.openbsd {
 	35
 } $else $if @os.windows {
 	10035
@@ -64,7 +64,7 @@ c_eagain :: $if @os.macos || @os.freebsd || @os.openbsd {
 }
 
 // `EINPROGRESS` reported by a non-blocking `connect`, Winsock reports `WSAEWOULDBLOCK`
-c_einprogress :: $if @os.macos || @os.freebsd || @os.openbsd {
+c_einprogress :: $if @os.macos || @os.ios || @os.freebsd || @os.openbsd {
 	36
 } $else $if @os.windows {
 	10035
@@ -75,7 +75,7 @@ c_einprogress :: $if @os.macos || @os.freebsd || @os.openbsd {
 }
 
 // `ETIMEDOUT`
-c_etimedout :: $if @os.macos || @os.freebsd || @os.openbsd {
+c_etimedout :: $if @os.macos || @os.ios || @os.freebsd || @os.openbsd {
 	60
 } $else $if @os.windows {
 	10060
@@ -85,11 +85,11 @@ c_etimedout :: $if @os.macos || @os.freebsd || @os.openbsd {
 	110
 }
 
-c_so_error :: $if @os.macos || @os.freebsd || @os.openbsd || @os.windows { 0x1007 } $else { 4 } // `SO_ERROR`
+c_so_error :: $if @os.macos || @os.ios || @os.freebsd || @os.openbsd || @os.windows { 0x1007 } $else { 4 } // `SO_ERROR`
 c_eintr :: $if @os.windows { 10004 } $else $if @os.wasm32_emcc { 27 } $else { 4 } // `EINTR`, `WSAEINTR` on Windows
 c_f_getfl :: 3 // `F_GETFL`
 c_f_setfl :: 4 // `F_SETFL`
-c_o_nonblock :: $if @os.macos || @os.freebsd || @os.openbsd { 4 } $else { 0x800 } // `O_NONBLOCK`
+c_o_nonblock :: $if @os.macos || @os.ios || @os.freebsd || @os.openbsd { 4 } $else { 0x800 } // `O_NONBLOCK`
 
 // sockaddr_in C `struct sockaddr_in`.
 //
@@ -109,7 +109,7 @@ c_max_addrinfo_nodes :: 64
 // C mess:
 // BSDs + Windows has `ai_canonname` before `ai_addr`, glibc the other way around.
 //  Windows' `size_t ai_addrlen` reads as the `u32` below plus padding on little endian
-$if @os.macos || @os.freebsd || @os.openbsd || @os.windows {
+$if @os.macos || @os.ios || @os.freebsd || @os.openbsd || @os.windows {
 	@[typedef]
 	struct addrinfo {
 		ai_flags     int
@@ -144,7 +144,7 @@ struct AddrInfoOut {
 //
 // NOTE: On little endian BSDs the low byte is `sin_len` (16) and the high byte is `sin_family` (2)
 fn family_value() u16 {
-	$if @os.macos || @os.freebsd || @os.openbsd {
+	$if @os.macos || @os.ios || @os.freebsd || @os.openbsd {
 		return u16(c_af_inet) << 8 | u16(16)
 	}
 	return u16(c_af_inet)
@@ -268,7 +268,7 @@ pub fn errno() int {
 		return *p
 	} $else $if @os.android {
 		return *c_errno_android()
-	} $else $if @os.macos || @os.freebsd || @os.openbsd {
+	} $else $if @os.macos || @os.ios || @os.freebsd || @os.openbsd {
 		p :: c_errno_bsd()
 		if p == nil {
 			return 0

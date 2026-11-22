@@ -85,7 +85,7 @@ fn c_errno_android() &int $foreign libc '__errno'
 fn c_errno_windows() &int $foreign libc '_errno'
 
 fn errno() int {
-	$if @os.macos || @os.freebsd || @os.openbsd {
+	$if @os.macos || @os.ios || @os.freebsd || @os.openbsd {
 		return c_errno_bsd()[0]
 	} $else $if @os.windows {
 		return c_errno_windows()[0]
@@ -97,7 +97,7 @@ fn errno() int {
 }
 
 // c_clock_monotonic is the `CLOCK_MONOTONIC` id (`1` on Linux, `6` on macOS).
-c_clock_monotonic :: $if @os.macos {
+c_clock_monotonic :: $if @os.macos || @os.ios {
 	6
 } $else {
 	1

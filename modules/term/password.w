@@ -3,7 +3,7 @@
 $import mem
 $import os
 
-c_termios_lflag_offset :: $if @os.macos { 24 } $else { 12 } // `c_lflag` of C `struct termios`, `tcflag_t` is `unsigned long` on macOS
+c_termios_lflag_offset :: $if @os.macos || @os.ios { 24 } $else { 12 } // `c_lflag` of C `struct termios`, `tcflag_t` is `unsigned long` on macOS
 c_termios_echo :: 0x8 // `ECHO` local mode flag
 
 // read_password prints `prompt` and returns next line of stdin without echoing and without line break.

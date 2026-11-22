@@ -45,16 +45,16 @@ fn c_waitpid(pid int, wstatus &int, options int) int $foreign libc 'waitpid'
 // C `<signal.h>` `SIGKILL`, `SIGTERM`, `SIGSTOP`, `SIGCONT` and `<sys/wait.h>` `WNOHANG`
 c_sigkill :: 9
 c_sigterm :: 15
-c_sigstop :: $if @os.macos || @os.freebsd || @os.openbsd { 17 } $else { 19 }
-c_sigcont :: $if @os.macos || @os.freebsd || @os.openbsd { 19 } $else { 18 }
+c_sigstop :: $if @os.macos || @os.ios || @os.freebsd || @os.openbsd { 17 } $else { 19 }
+c_sigcont :: $if @os.macos || @os.ios || @os.freebsd || @os.openbsd { 19 } $else { 18 }
 c_wnohang :: 1
 c_sigpipe :: 13 // `SIGPIPE`
 c_sig_block :: $if @os.linux || @os.android { 0 } $else { 1 } // `SIG_BLOCK` of `pthread_sigmask`
 c_sig_setmask :: $if @os.linux || @os.android { 2 } $else { 3 } // `SIG_SETMASK` of `pthread_sigmask`
 c_epipe :: 32 // `EPIPE`
-c_spawn_eagain :: $if @os.macos || @os.freebsd || @os.openbsd { 35 } $else { 11 } // `EAGAIN`
+c_spawn_eagain :: $if @os.macos || @os.ios || @os.freebsd || @os.openbsd { 35 } $else { 11 } // `EAGAIN`
 c_f_getfl_nix :: 3 // `F_GETFL`
-c_o_nonblock_nix :: $if @os.macos || @os.freebsd || @os.openbsd { 4 } $else { 0x800 } // `O_NONBLOCK`
+c_o_nonblock_nix :: $if @os.macos || @os.ios || @os.freebsd || @os.openbsd { 4 } $else { 0x800 } // `O_NONBLOCK`
 c_pipe_pollin :: i16(1) // `POLLIN`
 c_pipe_pollout :: i16(4) // `POLLOUT`
 c_pipe_read_chunk :: 65536 // max bytes read from the child's output at once

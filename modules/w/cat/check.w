@@ -647,6 +647,9 @@ fn (c &Cat) check_fn_literal_body(fn_data &ast.FnExprData) {
 		outer << local
 	}
 	c.fn_ctx.outer_locals = outer
+	if fn_data.captures.len > 0 && c.target_os() == w.c_os_ios {
+		c.check_closure_on_ios(fn_data, unit.code_ast.stmt(fn_data.body).pos)
+	}
 	if !fn_data.is_anonymous && fn_data.value != '' {
 		// a nested fn calls itself by its name
 		c.declare_local(fn_data.value, c.fn_type(unit, fn_data, unit.code_ast.stmt(fn_data.body).pos), body_scope_id, unit.code_ast.stmt(fn_data.body).pos, true, .capture)
@@ -684,6 +687,14 @@ fn (c &Cat) check_fn_literal_body(fn_data &ast.FnExprData) {
 	c.check_block(fn_data.body)
 	c.fn_ctx.locals.free()
 	c.fn_ctx = saved
+}
+
+// check_closure_on_ios checks `fn_data` is not a closure that does capturing.
+// iOS forbids executable memory of C thunks ... *sigh*
+fn (c &Cat) check_closure_on_ios(fn_data &ast.FnExprData, pos w.Pos) {
+	closure := if fn_data.is_anonymous || fn_data.value == '' { 'anonymous fn' } else { 'fn `${fn_data.value}`'@(c.allocator) }
+	msg := '${closure} captures `${fn_data.captures[0].ident}`. Capturing closures on iOS is not currently possible due to Apple security politics'@error
+	c.error_details(msg, pos, 'Use normal functions or non-capturing closures instead')
 }
 
 // set_program_args sets the return value of builtin `__program_args()` to the `\n` separated CLI arguments

@@ -31,6 +31,7 @@ pub c_os_macos :: 'macos' // `@os.macos`, `-os macos`
 pub c_os_freebsd :: 'freebsd' // `@os.freebsd`, `-os freebsd`
 pub c_os_openbsd :: 'openbsd' // `@os.openbsd`, `-os openbsd`
 pub c_os_android :: 'android' // `@os.android`, `-os android`
+pub c_os_ios :: 'ios' // `@os.ios`, `-os ios`
 pub c_os_wasm32_emcc :: 'wasm32_emcc' // `@os.wasm32_emcc`, `-os wasm32_emcc`: Emscripten (`emcc`) builds only, an ILP32 target
 pub c_os_wasi :: 'wasi' // `@os.wasi`, WASI preview1 modules of `wasm` backend, an ILP32 target
 pub c_arch_amd64 :: 'amd64' // `@arch.amd64`, `-arch amd64`
