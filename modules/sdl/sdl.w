@@ -110,7 +110,7 @@ struct SDL_KeyboardEvent {
 
 pub alias KeyboardEvent = SDL_KeyboardEvent
 
-@[foreign: libsdl; size: 128; align: 8; typedef]
+@[foreign: libsdl; size: 128; typedef]
 union SDL_Event {
 	type u32
 	key  SDL_KeyboardEvent
