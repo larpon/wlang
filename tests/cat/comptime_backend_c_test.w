@@ -7,7 +7,7 @@ $test {
 $import mem
 $import os
 $import w
-$import w.cgen
+$import w.cc
 $import w.code
 $import w.exe
 $import w.util.jobs
@@ -46,7 +46,7 @@ fn comptime_run_files(a mem.Allocator) []string {
 
 fn test_comptime_backends_agree() {
 	a := context.temp_allocator
-	cgen.cc_command('', false, a) or {
+	cc.cc_command('', false, a) or {
 		assert false, 'no C compiler available: ${err.msg()}'
 		return
 	}

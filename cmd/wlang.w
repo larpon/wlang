@@ -7,6 +7,7 @@ $import w.vm
 $import w.code
 $import w.errors
 $import w.iostream
+$import w.cc
 $import w.cgen
 $import w.target
 $import w.cli
@@ -55,8 +56,7 @@ struct CConfig {
 	backtrace            bool
 	no_parallel          bool
 	cc                   string // for explicitly setting the used C compiler
-	cflags               []string // C compiler flags
-	ldflags              []string // linker flags
+	flags                cc.Flags // `-cflags` and `-ldflags`
 	show_cc              bool
 	prod                 bool
 	comptime_backend     w.Backend
@@ -80,8 +80,7 @@ struct Options {
 	output           string
 	backend          string // 'vm' = bytecode VM, 'c'/'C' = transpile to C99, `c_default_backend` if empty
 	cc               string
-	cflags           []string
-	ldflags          []string
+	flags            cc.Flags // `-cflags` and `-ldflags`
 	show_cc          bool
 	os               string
 	arch             string
@@ -118,7 +117,7 @@ c_flags :: [22]cli.Flag{
 }
 
 // set sets option of the flag named `name` (a `c_flags` name) to `value`.
-fn (o &Options) set(name string, value string) {
+fn (o &Options) set(name string, value string, al mem.Allocator) {
 	if name == 'help' {
 		o.help = true
 	} else if name == 'version' {
@@ -136,9 +135,9 @@ fn (o &Options) set(name string, value string) {
 	} else if name == 'cc' {
 		o.cc = value
 	} else if name == 'cflags' {
-		o.cflags << value
+		o.flags.add_text(value, .compile, al)
 	} else if name == 'ldflags' {
-		o.ldflags << value
+		o.flags.add_text(value, .link, al)
 	} else if name == 'show-cc' {
 		o.show_cc = true
 	} else if name == 'os' {
@@ -200,17 +199,16 @@ fn parse_cli(args []string, al mem.Allocator) !CLI {
 	p :: cli.parse(args, flag_table(al), env: 'W_FLAGS', sub_commands: c_sub_commands, program: exe.name(al), allocator: al)!
 	c := CLI{
 		opts:        Options{
-			load:    []string{@allocator: al}
-			define:  []string{@allocator: al}
-			cflags:  []string{@allocator: al}
-			ldflags: []string{@allocator: al}
+			load:   []string{@allocator: al}
+			define: []string{@allocator: al}
+			flags:  cc.make_flags(al)
 		}
 		flags:       p.flags
 		sub_command: p.sub_command
 		rest:        p.rest
 	}
 	for v in p.values {
-		c.opts.set(v.name, v.value)
+		c.opts.set(v.name, v.value, al)
 	}
 	if c.sub_command == '' {
 		c.opts.paths = c.rest
@@ -263,16 +261,30 @@ fn run_test_sub_command(cl &CLI, al mem.Allocator) ! {
 	if outdated {
 		// `cmd/wtest` is built with the C compiler the tests use
 		build := []string{@allocator: al}
+		build << wlang
 		if cl.opts.cc != '' {
-			build << '-cc ${os.quoted_path(cl.opts.cc, al)}'@(al)
+			build << '-cc'
+			build << cl.opts.cc
 		}
-		for f in cl.opts.cflags {
-			build << '-cflags ${os.quoted_path(f, al)}'@(al)
+		// one `-cflags` and one `-ldflags` keep the user flags together, like `-include <file>`
+		flags :: cl.opts.flags
+		compile_args := flags.compile_args(al)
+		for source in flags.sources {
+			compile_args << source
 		}
-		for f in cl.opts.ldflags {
-			build << '-ldflags ${os.quoted_path(f, al)}'@(al)
+		if compile_args.len > 0 {
+			build << '-cflags'
+			build << os.shell_text(compile_args, al)
 		}
-		res :: os.execute('${os.quoted_path(wlang, al)} ${build.join(' ', al)} -b c -o ${os.quoted_path(wtest, al)} ${os.quoted_path(wtest_src, al)}'@(al), al)
+		link_args :: flags.link_args([]string{}, al)
+		if link_args.len > 0 {
+			build << '-ldflags'
+			build << os.shell_text(link_args, al)
+		}
+		for arg in ['-b', 'c', '-o', wtest, wtest_src] {
+			build << arg
+		}
+		res :: os.run(build, allocator: al)
 		if res.exit_code != 0 {
 			return error('building ${wtest} failed:\n${res.output}'@error)
 		}
@@ -583,8 +595,7 @@ fn main() {
 				backtrace:            opt.backtrace
 				no_parallel:          opt.no_parallel
 				cc:                   opt.cc
-				cflags:               opt.cflags
-				ldflags:              opt.ldflags
+				flags:                opt.flags
 				show_cc:              opt.show_cc
 				prod:                 opt.prod
 				comptime_backend:     comptime_backend
@@ -611,8 +622,7 @@ fn main() {
 					backtrace:            opt.backtrace
 					no_parallel:          opt.no_parallel
 					cc:                   opt.cc
-					cflags:               opt.cflags
-					ldflags:              opt.ldflags
+					flags:                opt.flags
 					show_cc:              opt.show_cc
 					prod:                 opt.prod
 					comptime_backend:     comptime_backend
@@ -710,8 +720,7 @@ fn main() {
 				backtrace:            opt.backtrace
 				no_parallel:          opt.no_parallel
 				cc:                   opt.cc
-				cflags:               opt.cflags
-				ldflags:              opt.ldflags
+				flags:                opt.flags
 				show_cc:              opt.show_cc
 				prod:                 opt.prod
 				comptime_backend:     comptime_backend
@@ -732,8 +741,7 @@ fn main() {
 					backtrace:            opt.backtrace
 					no_parallel:          opt.no_parallel
 					cc:                   opt.cc
-					cflags:               opt.cflags
-					ldflags:              opt.ldflags
+					flags:                opt.flags
 					show_cc:              opt.show_cc
 					prod:                 opt.prod
 					comptime_backend:     comptime_backend
@@ -937,8 +945,7 @@ fn build_c(input w.Input, config CConfig) !string {
 	return cgen.build(res,
 		base:      base
 		cc:        config.cc
-		cflags:    config.cflags
-		ldflags:   config.ldflags
+		flags:     config.flags
 		show_cc:   config.show_cc
 		prod:      config.prod
 		target_os: config.defines[w.c_target_os_define] or { '' }
@@ -974,8 +981,7 @@ struct OutputConfig {
 	backtrace            bool
 	no_parallel          bool
 	cc                   string
-	cflags               []string
-	ldflags              []string
+	flags                cc.Flags // `-cflags` and `-ldflags`
 	show_cc              bool
 	prod                 bool
 	comptime_backend     w.Backend
@@ -1037,7 +1043,7 @@ fn build_to_output(input w.Input, config OutputConfig) ! {
 			res.free(al)
 		}
 		os.write_file(out, res.source, al)!
-		flags := res.cc_flags(config.cflags, config.ldflags, config.defines[w.c_target_os_define] or { '' }, al)
+		flags := res.cc_flags(&config.flags, config.defines[w.c_target_os_define] or { '' }, al)
 		if flags.len > 0 {
 			eprintln('note: compiling ${out} needs: ${flags.join(' ', al)}')
 		}
@@ -1052,8 +1058,7 @@ fn build_to_output(input w.Input, config OutputConfig) ! {
 			backtrace:            config.backtrace
 			no_parallel:          config.no_parallel
 			cc:                   config.cc
-			cflags:               config.cflags
-			ldflags:              config.ldflags
+			flags:                config.flags
 			show_cc:              config.show_cc
 			prod:                 config.prod
 			comptime_backend:     config.comptime_backend
