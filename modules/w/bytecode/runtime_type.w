@@ -310,6 +310,15 @@ fn (rtt &RtTypeTable) build_rt_type(t types.TypeId, key string) RtType {
 			return rt
 		}
 		.fn_type {
+			if rec.data.fnt.is_c_abi {
+				// `@[c_abi]` C function pointer (no `context`)
+				return RtType{
+					kind:  .ptr
+					ident: key
+					size:  u32(dl.pointer_size)
+					align: u32(dl.pointer_align)
+				}
+			}
 			return RtType{
 				kind:  .fn
 				ident: key
@@ -526,6 +535,9 @@ fn (rtt &RtTypeTable) type_key(t types.TypeId) string {
 			return r
 		}
 		.fn_type {
+			if rec.data.fnt.is_c_abi {
+				return 'c_fn:${rec.data.fnt.params.len}'@(al)
+			}
 			return 'fn:${rec.data.fnt.params.len}'@(al)
 		}
 		else {

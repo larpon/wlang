@@ -476,6 +476,7 @@ pub struct AliasDeclData {
 	scope_id   string
 	target_tid types.TypeId
 	is_pub     bool // `true` if declared `pub`
+	attributes [4]Attribute
 	hints      w.Hints = .const // techincally an `alias` will *always* be a constant
 }
 

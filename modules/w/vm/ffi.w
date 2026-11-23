@@ -523,7 +523,14 @@ pub fn (f &FFI) call(m &Memory, ffi_fn &bytecode.FFISymbol, args &[16]bytecode.V
 	if intercepted := f.intercept_libc_dl(m, ffi_fn) {
 		return intercepted
 	}
-	ff_sym := f.resolve_sym(ffi_fn)!
+	result :: f.call_ptr(m, ffi_fn, f.resolve_sym(ffi_fn)!, args, arg_count, ret_dest)!
+	f.note_libc_dl_error(ffi_fn)
+	return result
+}
+
+// call_ptr calls C fn pointer `ff_sym` with the signature of `ffi_fn` and writes an aggregate return value to
+// `ret_dest`.
+pub fn (f &FFI) call_ptr(m &Memory, ffi_fn &bytecode.FFISymbol, ff_sym &void, args &[16]bytecode.Value, arg_count int, ret_dest u64) !bytecode.Value {
 	ff_rtype := f.rtype_for(m, ffi_fn)!
 
 	if arg_count > c_ffi_max_args {
@@ -546,9 +553,7 @@ pub fn (f &FFI) call(m &Memory, ffi_fn &bytecode.FFISymbol, args &[16]bytecode.V
 	if prep_cif_res != ffi.c_ok {
 		panic('the preparation of the call interface for "${ffi_fn.name}" failed at runtime. The `ffi.prep_cif` function returned: ${prep_cif_res}.')
 	}
-	result :: f.invoke(m, ffi_fn, &cif[0], ff_sym, &ff_values[0], ret_dest)!
-	f.note_libc_dl_error(ffi_fn)
-	return result
+	return f.invoke(m, ffi_fn, &cif[0], ff_sym, &ff_values[0], ret_dest)
 }
 
 // note_libc_dl_error saves libc's `dl` diagnostic right after a guest `dlopen`/`dlsym`/`dlclose` call.
@@ -641,8 +646,9 @@ fn pointer_ffi_type_ref() !&void {
 
 @[inline]
 fn fn_return_tid(ts &types.Types, ffi_fn &bytecode.FFISymbol) types.TypeId {
-	rec :: ts.get(ffi_fn.type)
-	return rec.data.fnt.return_type
+	ret :: ts.get(ffi_fn.type).data.fnt.return_type
+	// a fn type without a return type has a `void` one
+	return if ret != types.c_tid_nothing && ts.is_void(ret) { types.c_tid_nothing } else { ret }
 }
 
 // c_callback_ffi_type returns libffi type of `c_callback` signature `b`.

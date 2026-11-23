@@ -1,4 +1,4 @@
-error_attribute_dangling.w:2:1: error: (stmt.w:61) attribute(s) "params" can currently only precede `struct`, `union`, `enum` or `fn` declarations, got `.eof`
+error_attribute_dangling.w:2:1: error: (stmt.w:61) attribute(s) "params" can currently only precede `struct`, `union`, `enum`, `fn` or `alias` declarations, got `.eof`
 // w:fmt off
 @[params]
 ~

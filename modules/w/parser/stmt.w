@@ -53,12 +53,12 @@ fn (p &Parser) stmt_no_prelude() ast.StmtId {
 		}
 		// `pub` can be between attributes and declaration (`@[params] pub struct`)
 		decl_kind :: if tok.kind == .key_pub { p.peek_kind(1) } else { tok.kind }
-		if decl_kind !in [4]token.Kind{.key_struct, .key_union, .key_enum, .key_fn} {
+		if decl_kind !in [5]token.Kind{.key_struct, .key_union, .key_enum, .key_fn, .key_alias} {
 			attr_idents := p.state.attributes.collect_idents(p.allocator)
 			idents :: attr_idents.join(', ', p.allocator)
 			attr_idents.free()
 			p.state.attributes.clear()
-			return p.error_stmt('(${@code.file}:${@code.line}) attribute(s) "${idents}" can currently only precede `struct`, `union`, `enum` or `fn` declarations, got `${tok.kind}`'@error,
+			return p.error_stmt('(${@code.file}:${@code.line}) attribute(s) "${idents}" can currently only precede `struct`, `union`, `enum`, `fn` or `alias` declarations, got `${tok.kind}`'@error,
 				pos: attr_start_pos
 			)
 		}
@@ -1514,6 +1514,7 @@ pub fn (p &Parser) enum_decl_stmt() ast.StmtId {
 pub fn (p &Parser) alias_decl_stmt() ast.StmtId {
 	is_pub :: p.take_is_pub()
 	start_pos := p.cur().pos
+	attributes :: p.take_attributes()
 	p.expect(.key_alias) or {
 		return p.error_stmt('(${@code.file}:${@code.line}) could not parse alias declaration statement ${err.msg()}'@error,
 			pos: start_pos
@@ -1550,6 +1551,7 @@ pub fn (p &Parser) alias_decl_stmt() ast.StmtId {
 				scope_id:   scope_id
 				target_tid: target_type
 				is_pub:     is_pub
+				attributes: attributes
 			}
 		}
 	})

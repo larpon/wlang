@@ -737,6 +737,19 @@ pub fn (c &Compiler) call_expr(expr ast.Expr) {
 		c.emit_op(.nil) // value of call
 		return
 	}
+	if callee.kind != .fn_expr {
+		if fn_type := c.callee_fn_value_type(callee, call.scope_id) {
+			if ts.get(fn_type).data.fnt.is_c_abi {
+				// a C fn pointer value
+				c.expr(call.left)
+				for arg_expr in call.exprs {
+					c.expr(arg_expr)
+				}
+				c.emit_call_c_ptr(c.facts().resolve_type(fn_type, call.scope_id, ptr: false, alias: true, nested: true), arg_count)
+				return
+			}
+		}
+	}
 	if callee.kind == .member {
 		callee_left :: c.ast.expr(callee.data.ident.left)
 		if callee_left.kind == .ident {
@@ -1881,7 +1894,11 @@ fn (c &Compiler) cast_expr(expr ast.Expr) {
 	c.expr(expr.data.group.left)
 	target := ts.unwrap_alias(expr.data.group.tid)
 	trec :: ts.get(target)
-	if trec.refs > 0 {
+	if trec.kind == .fn_type && trec.refs == 0 && trec.data.fnt.is_c_abi {
+		// `@[c_abi]` C function pointer (no `context`)
+		c.emit_op_byte(.cast, u8(types.Prim.unknown))
+		c.emit_byte(1)
+	} else if trec.refs > 0 {
 		// `&Type(x)`
 		pointee := ts.with_refs(target, trec.refs - 1)
 		prec := ts.get(pointee)
@@ -1903,7 +1920,7 @@ fn (c &Compiler) cast_expr(expr ast.Expr) {
 	}
 }
 
-// c_callback_sig returns the C signature of a W fn cast to a pointer (a C callback), or `none`.
+// c_callback_sig returns the C signature of a W function cast to a pointer (a C callback), or `none`.
 // See also: `bytecode.c_callback_ptr`
 fn (c &Compiler) c_callback_sig(expr ast.Expr) ?string {
 	ts := c.types_reg()
@@ -1916,7 +1933,7 @@ fn (c &Compiler) c_callback_sig(expr ast.Expr) ?string {
 	}
 	ft := c.infer.infer_type_of_expr(c.ast, inner.data.ident.scope_id, inner) or { return none }
 	frec :: ts.get(ft)
-	if frec.kind != .fn_type || frec.refs > 0 {
+	if frec.kind != .fn_type || frec.refs > 0 || frec.data.fnt.is_c_abi {
 		return none
 	}
 	sig := []u8{cap: frec.data.fnt.params.len + 1, @allocator: c.config.allocator}

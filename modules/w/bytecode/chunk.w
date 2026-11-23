@@ -77,6 +77,7 @@ pub enum OpCode as u8 {
 	c_callback // operands: u32 constant index C signature (`c_callback_sig`). closure -> C fn pointer
 	set_free // operands: u8 index. Stores the top of the stack in a captured value of the running closure
 	closure_free // closure -> (). Frees the captured values of a closure (`f.free()`)
+	call_c_ptr // operands same as `call_ffi`. `FFISymbol` -> C signature. (C fn pointer, args) -> result
 }
 
 pub c_callback_ptr :: u8(0xff)
@@ -208,7 +209,7 @@ pub fn instruction_operands(op_code OpCode) int {
 		.zero {
 			8
 		}
-		.call_ffi {
+		.call_ffi, .call_c_ptr {
 			9
 		}
 	}

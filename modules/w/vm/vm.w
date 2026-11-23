@@ -850,6 +850,32 @@ pub fn (v &VM) execute() !RunResult {
 				}
 				v.stack_push(bytecode.pointer_value(u64(code), v.memory().ptr_type_id(.unknown)))
 			}
+			.call_c_ptr {
+				ffi_fn := v.read_ffi_sym(frame) or { return .runtime_error }
+				arg_count := int(frame.read_byte())
+				dest_offset := frame.read_u32()
+				ret_dest := if dest_offset != u32(0) { v.frame_data_addr(frame, dest_offset) } else { u64(0) }
+				if arg_count > v.ffi_args.len {
+					v.runtime_error('(${@code.file}:${@code.line}) C fn pointer call has ${arg_count} arguments which exceeds the max ${v.ffi_args.len}'@error)
+					return .runtime_error
+				}
+				for i := arg_count - 1; i >= 0; i-- {
+					v.ffi_args[i] = v.stack_pop()
+				}
+				callee := v.stack_pop()
+				if callee.addr() == 0 {
+					v.runtime_error('(${@code.file}:${@code.line}) call of a `nil` C fn pointer'@error)
+					return .runtime_error
+				}
+				$if @d.debug_execution {
+					eprintln('${v.instruction_header(frame, instruction)} ${callee.debug()} (${arg_count} args)'@temp)
+				}
+				result := v.ffi.call_ptr(v.memory(), ffi_fn, &void(callee.addr()), &v.ffi_args, arg_count, ret_dest) or {
+					v.runtime_error('(${@code.file}:${@code.line}) error calling C fn pointer ${callee.debug()}: ${err.msg()}'@error)
+					return .runtime_error
+				}
+				v.stack_push(result)
+			}
 			.read_ffi_var {
 				ffi_sym := v.read_ffi_sym(frame) or { return .runtime_error }
 				read := v.ffi.read_var(v.memory(), ffi_sym) or {
@@ -1500,7 +1526,7 @@ pub fn disassemble_instruction(chunk &bytecode.Chunk, offset int) int {
 			free_variable_index := chunk.code[offset + 5]
 			eprintln('${offset:04} ${line_info} ${iss} (${int(code):02}).${instruction}:${constant_index} -> "${constant}" [${int(free_variable_index)}]')
 		}
-		.call_ffi {
+		.call_ffi, .call_c_ptr {
 			constant_index := int(chunk.read_u32_from(offset + 1))
 			constant_value := chunk.constants[constant_index]
 			constant := constant_value.literal()

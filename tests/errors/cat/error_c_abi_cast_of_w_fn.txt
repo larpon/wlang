@@ -1,0 +1,7 @@
+error_c_abi_cast_of_w_fn.w:9:12: error: `AbsFn(...)` used on a W function. `AbsFn` is a `@[c_abi]` function type
+fn main() {
+  f := AbsFn(w_abs)
+            ~
+details:
+W functions are passed an implicit `context` but `AbsFn(&void(<W fn>))` is declared a C callable function via `@[c_abi]`.
+C functions does not have support for W's `context`

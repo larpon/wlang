@@ -60,9 +60,17 @@ fn (g &IRGen) call_raw(e &ast.Expr) CallRes {
 	crec := ts.get(callee_t)
 	target := g.expr(e.data.call.left)
 	args := []CallArg{@allocator: g.al}
-	args << CallArg{
-		reg:  g.ctx()
-		kind: .gp
+	// `@[c_abi]` C function pointer (no `context`)
+	is_c := crec.kind == .fn_type && crec.data.fnt.is_c_abi
+	if is_c && !g.can_call_c_ptr {
+		g.error('${g.backend}: calls of C fn pointers are not supported'@(g.al))
+		return CallRes{}
+	}
+	if !is_c {
+		args << CallArg{
+			reg:  g.ctx()
+			kind: .gp
+		}
 	}
 	ret := if crec.kind == .fn_type { crec.data.fnt.return_type } else { types.c_tid_nothing }
 	for i, arg in e.data.call.exprs {
@@ -77,6 +85,7 @@ fn (g &IRGen) call_raw(e &ast.Expr) CallRes {
 	return g.emit_call(Call{
 		kind:       .indirect
 		target_reg: target.reg
+		is_c:       is_c
 	}, args, ret)
 }
 

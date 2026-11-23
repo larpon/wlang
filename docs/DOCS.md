@@ -1720,6 +1720,51 @@ Parameters and return values must be primitives or references.
 On the W software VM, the callback *calls back into the VM*, so make sure the C callbacks does not outlive
 the program/VM and only runs from the thread that started it (`raise` is fine, a signal from elsewhere is not).
 
+### Calling C function pointers
+
+All W functions, in most cases, gets an implicitly `context` parameter passed to them automatically.
+This becomes a problem if you want to interoperate with C function pointers. To force a W function type
+definition to use the C ABI calling convention you can use `@[c_abi]` together with a function type `alias`.
+
+This is useful for cases where symbols is returned as `&void` C function pointers.
+
+For example from `dl.sym` or a C struct of function pointers. These can then be typed and called through a
+function type `alias` marked `@[c_abi]`, see also [Exporting W functions to C](#exporting-w-functions-to-c):
+
+```w
+@[c_abi]
+alias AbsFn = fn (x int) int
+
+@[c_abi]
+alias FreeFn = fn (p &void)
+
+abs := AbsFn(dl.sym(libc_handle, 'abs'))
+println(abs(-5)) // 5
+```
+
+A `@[c_abi]` function value is a plain C function pointer. It can be a field of a struct, also of a `@[foreign]` struct
+mirroring a C table of function pointers, an array element or a parameter:
+
+```w
+@[foreign: libmath]
+struct MathTable {
+	add  AddFn
+	half HalfFn
+}
+
+m := math_table() // a `&MathTable` from C
+println(m.add(1, 2))
+table := &AbsFn(fns) // `fns` points to a C array of function pointers
+println(table[2](-1))
+```
+
+Parameters and return values must be C compatible primitives, enums or references (`nil` is a null function pointer).
+A W function is not a `@[c_abi]` function, so `AbsFn(w_fn)` is a compile error. It should be cast to a C callback first:
+`AbsFn(&void(w_fn))`. To obtain the function address of a `@[c_abi]` function use `&void(f)`.
+
+**NOTE** C function pointers on the VM is called with libffi just like `$foreign` functions.
+Currently the `wasm` backend can not call C function pointers.
+
 ### Exporting W functions to C
 
 `@[export: 'c_name']` gives a W function or method a fixed name, here `c_name`, in the transpiled C, so C code can call it.

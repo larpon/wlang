@@ -1011,6 +1011,18 @@ fn (c &Cat) check_cast(id ast.ExprId, e ast.Expr) types.TypeId {
 		c.error_details('`${target_name}(...)` is not a cast, `${target_name}` is a ${kind} type'@error, target_pos, 'use `&${target_name}(<ptr>)` to reinterpret a pointer, or `${target_name}{...}` to construct a value'@(c.allocator))
 		return target
 	}
+	if target_kind == .fn_type && c.type_kind(value_type) == .fn_type && c.type_ref_count(value_type) == 0 {
+		is_c_target :: c.ts.get(c.type_of_unaliased(target)).data.fnt.is_c_abi
+		if is_c_target != c.ts.get(c.type_of_unaliased(value_type)).data.fnt.is_c_abi {
+			target_name :: c.type_source_name(target)
+			if is_c_target {
+				c.error_details('`${target_name}(...)` used on a W function. `${target_name}` is a `@[${w.c_attr_c_abi}]` function type'@error, e.pos, 'W functions are passed an implicit `${w.c_builtin_context_ident}` but `${target_name}(&void(<W fn>))` is declared a C callable function via `@[c_abi]`\nC functions does not have support for W\'s `${w.c_builtin_context_ident}`'@(c.allocator))
+			} else {
+				c.error('a `@[${w.c_attr_c_abi}]` function can not be cast to W function type `${target_name}`'@error, e.pos)
+			}
+			return target
+		}
+	}
 	if c.type_ref_count(target) > 0 && c.type_prim(c.ts.with_refs(target, 0)) == .bool {
 		target_name :: c.type_source_name(target)
 		c.error('cast to `${target_name}` is not allowed. Use `x != 0` instead'@error, w.Pos{

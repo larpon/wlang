@@ -311,7 +311,7 @@ fn (c &Cat) is_same_type(tid_a types.TypeId, tid_b types.TypeId) bool {
 		.fn_type {
 			params_a :: type_a.data.fnt.params
 			params_b :: type_b.data.fnt.params
-			if params_a.len != params_b.len
+			if params_a.len != params_b.len || type_a.data.fnt.is_c_abi != type_b.data.fnt.is_c_abi
 				|| !c.is_same_type_or_void(type_a.data.fnt.return_type, type_b.data.fnt.return_type) {
 				return false
 			}

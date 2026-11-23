@@ -1,0 +1,4 @@
+error_c_abi_alias_param_type.w:2:1: error: `@[c_abi]` alias `StrFn`: parameter `s` of type `string` must be a C compatible primitive, enum or reference
+@[c_abi]
+alias StrFn = fn (s string) int
+~~~~~

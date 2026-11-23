@@ -18,7 +18,7 @@ $if @backend.c {
 	$import ffi
 }
 
-// JitEntryFn is the entry of a program on a `jit` host. The entry ignores the `context` of a W fn call.
+// JitEntryFn is the entry of a program on a `jit` host. The entry ignores the `context` of a W function call.
 alias JitEntryFn = fn ()
 
 c_stub_memory_size :: 4194304 // size in bytes of the memory for the code stubs

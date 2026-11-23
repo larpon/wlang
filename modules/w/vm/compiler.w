@@ -781,8 +781,18 @@ pub fn (c &Compiler) emit_constant(raw $T) {
 }
 
 pub fn (c &Compiler) emit_call_ffi(ffi_fn bytecode.FFISymbol, arg_count int) {
+	assert ffi_fn.is_fn(c.types_reg()), '(${@code.file}:${@code.line}) emit_call_ffi: ${ffi_fn.name} is not a function'
+	c.emit_ffi_call_op(.call_ffi, ffi_fn, arg_count)
+}
+
+// emit_call_c_ptr emits a call of the C fn pointer below the `arg_count` arguments on the stack, `fn_type` is its
+// `@[c_abi]` fn type.
+fn (c &Compiler) emit_call_c_ptr(fn_type types.TypeId, arg_count int) {
+	c.emit_ffi_call_op(.call_c_ptr, bytecode.FFISymbol{name: 'C fn pointer', type: fn_type}, arg_count)
+}
+
+fn (c &Compiler) emit_ffi_call_op(op_code bytecode.OpCode, ffi_fn bytecode.FFISymbol, arg_count int) {
 	ts := c.types_reg()
-	assert ffi_fn.is_fn(ts), '(${@code.file}:${@code.line}) emit_call_ffi: ${ffi_fn.name} is not a function'
 	fn_index := c.fun.chunk.add_constant(c.memory().code_object_value(.ffi_symbol, ffi_fn))
 	assert fn_index >= 0 && u32(fn_index) <= max_u32
 
@@ -794,7 +804,7 @@ pub fn (c &Compiler) emit_call_ffi(ffi_fn bytecode.FFISymbol, arg_count int) {
 			dest_offset = c.alloc_frame_data_for(ret_tid)
 		}
 	}
-	c.emit_op_u32(.call_ffi, u32(fn_index))
+	c.emit_op_u32(op_code, u32(fn_index))
 	c.emit_byte(u8(arg_count))
 	c.emit_u32(dest_offset)
 }

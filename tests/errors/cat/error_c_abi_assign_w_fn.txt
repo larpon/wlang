@@ -1,0 +1,4 @@
+error_c_abi_assign_w_fn.w:10:6: error: cannot assign value of type `fn (x int) int` to a target of type `AbsFn`
+  f := AbsFn(nil)
+  f = w_abs
+      ~~~~~

@@ -84,7 +84,8 @@ pub struct IRGen {
 	free_stub      StubFreer = nil
 	shim_prefix    string // W fn `<shim_prefix><s>` implements C fn `s` if it exists, see `shim`
 	can_spawn      bool = true
-	can_callback   bool = true // `true` if C can call a W fn
+	can_callback   bool = true // `true` if C can call a W function
+	can_call_c_ptr bool = true // `true` if W can call a `@[c_abi]` C function pointer (no `context`)
 }
 
 pub fn new_irgen(code_ast &ast.Ast, code_facts &facts.Facts, al mem.Allocator) &IRGen {

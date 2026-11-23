@@ -300,6 +300,8 @@ fn (f &Fmt) stmt_start_index(a &Ast, id StmtId) int {
 	has_attributes := false
 	if stmt.kind == .struct_decl {
 		has_attributes = !a.struct_decl_data(stmt).attributes.is_empty()
+	} else if stmt.kind == .alias_decl {
+		has_attributes = !stmt.data.alias_decl.attributes.is_empty()
 	} else if stmt.kind == .decl {
 		value := a.expr(stmt.data.decl.value)
 		if value.kind == .fn_expr {
@@ -1184,6 +1186,9 @@ pub fn (f &Fmt) walk(a &Ast, id StmtId) string {
 		.alias_decl {
 			ad :: stmt.data.alias_decl
 			pub_str :: if ad.is_pub { w.c_pub_decl_prefix } else { '' }
+			if attr := f.attributes_str(a, ad.attributes) {
+				sb.write_string('${indents}${attr}\n'@(al))
+			}
 			sb.write_string('${indents}${pub_str}${w.c_keyword_alias_ident} ${ad.ident} = ${f.type(a, ad.target_tid)}${f.trailing_comments(stmt.pos.line)}\n'@(al))
 		}
 		.error_stmt {

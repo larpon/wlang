@@ -282,6 +282,7 @@ pub struct FnData {
 	return_type TypeId // 0 = none ("void")
 	foreign     Foreign
 	is_noreturn bool // `@[noreturn]`
+	is_c_abi    bool // `true` for `@[c_abi]` C function pointer (no `context`)
 }
 
 // FFIData is the data of an ffi_lib.
@@ -591,7 +592,8 @@ pub fn (ts &Types) add_fn(params []ParamRec, return_type TypeId, refs int) TypeI
 	})
 }
 
-// add_fn_like registers `fn (params) rt` like fn type `like` (its `foreign`, `is_noreturn`) and returns its TypeId.
+// add_fn_like registers `fn (params) rt` like fn type `like` (its `foreign`, `is_noreturn`, `is_c_abi`) and returns
+// its TypeId.
 pub fn (ts &Types) add_fn_like(like TypeId, params []ParamRec, return_type TypeId, refs int) TypeId {
 	return ts.add(TypeRec{
 		kind: .fn_type
@@ -602,6 +604,7 @@ pub fn (ts &Types) add_fn_like(like TypeId, params []ParamRec, return_type TypeI
 				return_type: return_type
 				foreign:     ts.get(like).data.fnt.foreign
 				is_noreturn: ts.get(like).data.fnt.is_noreturn
+				is_c_abi:    ts.get(like).data.fnt.is_c_abi
 			}
 		}
 	})
@@ -963,7 +966,7 @@ fn (ts &Types) is_rune_type(id TypeId) bool {
 pub fn (ts &Types) fn_types_compatible(aid TypeId, bid TypeId) bool {
 	ar :: ts.get(aid)
 	br := ts.get(bid)
-	if ar.data.fnt.params.len != br.data.fnt.params.len {
+	if ar.data.fnt.params.len != br.data.fnt.params.len || ar.data.fnt.is_c_abi != br.data.fnt.is_c_abi {
 		return false
 	}
 	for i, ap in ar.data.fnt.params {
@@ -1145,7 +1148,8 @@ pub fn (ts &Types) fqi(id TypeId) ?string {
 			if !has_fqi {
 				return none
 			}
-			return ts.intern('fn (${parts.join(', ', ts.base_allocator)}) ${ret}'@(ts.base_allocator))
+			c_abi := if fnt.is_c_abi { '@[c_abi] ' } else { '' }
+			return ts.intern('${c_abi}fn (${parts.join(', ', ts.base_allocator)}) ${ret}'@(ts.base_allocator))
 		}
 		else {
 			return none

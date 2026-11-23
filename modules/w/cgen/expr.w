@@ -983,12 +983,18 @@ fn (g &Gen) gen_call_raw(e &ast.Expr) string {
 
 	// *all* W functions take `context` as first param...
 	args := strings.new_builder(64, al)
-	args.write_string(c_ctx_var)
 	callee_type := ts.unwrap_alias(g.resolve_type(g.infer(e.data.call.left)))
 	crec :: ts.get(callee_type)
+	// ... C fn pointers (`@[c_abi]`) do not
+	is_c_abi :: crec.kind == .fn_type && crec.data.fnt.is_c_abi
+	if !is_c_abi {
+		args.write_string(c_ctx_var)
+	}
 	if crec.kind == .fn_type {
 		for i, arg in e.data.call.exprs {
-			args.write_string(', ')
+			if !is_c_abi || i > 0 {
+				args.write_string(', ')
+			}
 			if i < crec.data.fnt.params.len && !crec.data.fnt.params[i].is_variadic {
 				args.write_string(g.coerce_arg(arg, g.promote_ref_param_type(crec.data.fnt.params[i].tid)))
 			} else {

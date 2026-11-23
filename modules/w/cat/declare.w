@@ -845,8 +845,47 @@ fn (c &Cat) resolve_alias(sym Sym) {
 		c.resolved_aliases.delete(sym.tid)
 		return
 	}
-	a.stmt_ref(sym.stmt).data.alias_decl.target_tid = target
+	value_type := target
+	if alias_data.attributes.has(w.c_attr_c_abi) {
+		value_type = c.c_abi_fn_type(alias_data.ident, target, st.pos)
+	}
+	a.stmt_ref(sym.stmt).data.alias_decl.target_tid = value_type
 	rec := c.ts.get(sym.tid)
-	rec.data.al.value_type = target
+	rec.data.al.value_type = value_type
 	c.ts.set(sym.tid, rec)
+}
+
+// c_abi_fn_type checks fn type `target` of `@[c_abi]` alias `ident` and returns a copy of it called with the C ABI.
+fn (c &Cat) c_abi_fn_type(ident string, target types.TypeId, pos w.Pos) types.TypeId {
+	fn_tid := c.type_of_unaliased(target)
+	if fn_tid <= 0 || c.ts.kind_of(fn_tid) != .fn_type || c.ts.is_ref(fn_tid) {
+		c.error('`@[${w.c_attr_c_abi}]` alias `${ident}` must be a `fn` type, got `${c.type_source_name(target)}`'@error, pos)
+		return target
+	}
+	rec := c.ts.get(fn_tid)
+	for param in rec.data.fnt.params {
+		if param.is_variadic || !c.is_c_abi_value(param.tid) {
+			c.error('`@[${w.c_attr_c_abi}]` alias `${ident}`: parameter `${param.ident}` of type `${c.type_source_name(param.tid)}` must be a C compatible primitive, enum or reference'@error, pos)
+		}
+	}
+	return_type :: rec.data.fnt.return_type
+	if return_type != types.c_tid_nothing && !c.ts.is_void(return_type) && !c.is_c_abi_value(return_type) {
+		c.error('`@[${w.c_attr_c_abi}]` alias `${ident}`: return type `${c.type_source_name(return_type)}` must be a C compatible primitive, enum or reference'@error, pos)
+	}
+	c_tid := c.ts.add_fn_like(fn_tid, rec.data.fnt.params, return_type, 0)
+	c_rec := c.ts.get(c_tid)
+	c_rec.data.fnt.is_c_abi = true
+	c.ts.set(c_tid, c_rec)
+	return c_tid
+}
+
+// is_c_abi_value returns `true` if a C fn can take or return a value of type `tid`.
+fn (c &Cat) is_c_abi_value(tid types.TypeId) bool {
+	t := c.type_of_unaliased(tid)
+	// `t` is `0` for an alias not resolved yet
+	if t <= 0 || c.ts.is_ref(t) {
+		return true
+	}
+	kind :: c.ts.kind_of(t)
+	return kind == .enum_type || kind == .rune_type || (kind == .primitive && c.type_prim(t).is_typed())
 }

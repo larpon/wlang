@@ -1128,6 +1128,7 @@ pub fn compile(code_ast &ast.Ast, code_facts &facts.Facts, config CompileConfig)
 		g.shim_prefix = '__wasi_'
 		g.can_spawn = false
 		g.can_callback = false
+		g.can_call_c_ptr = false
 		res = gen_module(g, al) or {
 			msg = err.msg().clone(al)
 			[]u8{}

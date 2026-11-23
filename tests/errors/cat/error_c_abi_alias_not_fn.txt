@@ -1,0 +1,4 @@
+error_c_abi_alias_not_fn.w:2:1: error: `@[c_abi]` alias `Num` must be a `fn` type, got `int`
+@[c_abi]
+alias Num = int
+~~~~~

@@ -464,13 +464,20 @@ fn (g &Gen) c_type(t_in types.TypeId) string {
 fn (g &Gen) fnptr_type(ft types.TypeId, name string) string {
 	al := g.allocator
 	rec :: g.types_reg.get(ft)
-	// implicit `context` is first param
+	// implicit `context` is first param of a W function
 	params := strings.new_builder(64, al)
-	params.write_string('${c_ty_context}*')
-	for p in rec.data.fnt.params {
+	is_c_abi :: rec.data.fnt.is_c_abi
+	if !is_c_abi {
+		params.write_string('${c_ty_context}*')
+	} else if rec.data.fnt.params.len == 0 {
+		params.write_string(c_ty_void)
+	}
+	for i, p in rec.data.fnt.params {
 		// NOTE: Should match `effective_param_type` value `array`/`map` params are (C) pointers
 		pt := if p.is_variadic { p.tid } else { g.promote_ref_param_type(p.tid) }
-		params.write_string(', ')
+		if !is_c_abi || i > 0 {
+			params.write_string(', ')
+		}
 		params.write_string(g.c_type(pt))
 	}
 	declarator := '(*${name})(${params.clone(al)})'@(al)

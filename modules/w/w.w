@@ -195,6 +195,7 @@ pub c_attr_align :: 'align' // `@[align: <bytes>]` C alignment of a `@[foreign]`
 pub c_attr_noreturn :: 'noreturn' // `@[noreturn]` fn that never returns to its caller
 pub c_attr_inline :: 'inline' // `@[inline]` asks the C compiler to inline the fn
 pub c_attr_export :: 'export' // `@[export: 'name']` C backend fn callable from C as `name`
+pub c_attr_c_abi :: 'c_abi' // `@[c_abi]` alias of a fn type called with the C ABI, without `context`
 pub c_attr_jni_export :: 'jni_export' // `@[jni_export: 'pkg.Class.method']` exported as `Java_pkg_Class_method`
 
 pub c_mem_module :: 'mem' // `mem` module ident
