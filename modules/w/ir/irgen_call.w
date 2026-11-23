@@ -336,6 +336,14 @@ fn (g &IRGen) coerce_arg(arg ast.ExprId, ptype types.TypeId) Val {
 		if g.resolver.is_from_context(arg) {
 			g.owns_ctx = true
 		}
+		if_id := g.resolver.if_arg(arg)
+		if if_id != ast.c_nothing && g.resolver.passes_by_ref(at) {
+			// array or map of the taken branch is passed by reference
+			return Val{
+				reg: g.if_ref(if_id, at)
+				tid: pt
+			}
+		}
 		if !g.resolver.is_addressable_arg(arg) {
 			v := g.expr(arg)
 			return Val{

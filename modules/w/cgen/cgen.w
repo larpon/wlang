@@ -124,6 +124,9 @@ pub struct Gen {
 	code_init_b         strings.Builder // module global initializers (`x :: f()`)
 	main_ai             int // index of main AST in `all_asts`
 	pending             strings.Builder // C statements to emit before the statement currently being built (e.g. an `or { }` / `!` unwrap)
+	ref_assigns         #[string]RefAssign // `assign_to` targets of `gen_branch_body`
+	ref_tmps            []string // declarations of temporaries of `gen_ref_tmp`
+	ref_arg_depth       int // `gen_if_ref` calls of arguments in progress
 
 	indent              int
 	tmp                 int
@@ -284,6 +287,8 @@ pub fn new_gen(code_ast &ast.Ast, code_facts &facts.Facts, al mem.Allocator) &Ge
 		main_b:              strings.new_builder(256, al)
 		code_init_b:         strings.new_builder(1024, al)
 		pending:             strings.new_builder(256, al)
+		ref_assigns:         #[string]RefAssign{@allocator: al}
+		ref_tmps:            []string{@allocator: al}
 		fn_keys:             #[string]bool{@allocator: al}
 		fn_names:            #[string]bool{@allocator: al}
 		loop_labels:         #[string]string{@allocator: al}

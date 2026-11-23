@@ -940,7 +940,9 @@ fn (g &Gen) gen_branch_body(b strings.Builder, body_id ast.StmtId, assign_to str
 			st := g.a.stmt(sid)
 			// A trailing call to "no return" / void (e.g. `panic(...)`/`exit(...)`)
 			if last && st.kind == .expr_stmt && !g.is_call_to_no_return(st.data.es.expr) {
-				s :: g.gen_expr(st.data.es.expr)
+				// branch of `gen_if_ref` gives the address of its value
+				ra :: if g.ref_assigns.len > 0 { g.ref_assigns[assign_to] or { RefAssign{} } } else { RefAssign{} }
+				s :: if ra.tid > 0 { g.gen_branch_ref(st.data.es.expr, body_id, ra) } else { g.gen_expr(st.data.es.expr) }
 				g.flush_pending(b)
 				g.line(b, '${assign_to} = ${s};')
 			} else {

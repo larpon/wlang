@@ -1108,6 +1108,20 @@ fn (g &Gen) coerce_arg(arg ast.ExprId, ptype types.TypeId) string {
 		s := g.gen_expr(arg)
 		return '(${amp}(${c_ty_array}){ .data = (void*)(${s}).data, .len = ${n}, .cap = ${n}, .elem_size = sizeof(${elem_c}) })'@(al)
 	}
+	if_id := g.if_arg(arg)
+	if if_id != ast.c_nothing && ts.is_ref(g.unalias_type(pt)) && !ts.is_ref(g.unalias_type(at)) && g.passes_by_ref(at) {
+		// array or map of the taken branch is passed by reference
+		g.ref_arg_depth++
+		ref := g.gen_if_ref(if_id, at)
+		g.ref_arg_depth--
+		if g.ref_arg_depth == 0 {
+			for decl in g.ref_tmps {
+				g.line(g.pending, decl)
+			}
+			g.ref_tmps.clear()
+		}
+		return ref
+	}
 	s :: g.gen_expr(arg)
 	// NOTE: an alias like `alias PtRef = &Pt` is a reference
 	pt_is_ref :: ts.is_ref(g.unalias_type(pt))
@@ -1129,6 +1143,99 @@ fn (g &Gen) coerce_arg(arg ast.ExprId, ptype types.TypeId) string {
 		return '((${g.c_type(pt)})${s})'@(al)
 	}
 	return s
+}
+
+struct RefAssign {
+	tid          types.TypeId
+	unwrap_ident string // var of `if x := ...` which is NOT valid after the `if`
+}
+
+// if_arg returns the `if` expression `arg` is, also in parentheses, or `ast.c_nothing`.
+pub fn (g &Gen) if_arg(arg ast.ExprId) ast.ExprId {
+	e := g.a.expr(arg)
+	if e.kind == .group && e.data.group.tid == 0 {
+		return g.if_arg(e.data.group.left)
+	}
+	return if e.kind == .if_expr { arg } else { ast.c_nothing }
+}
+
+// gen_if_ref returns C code of the address of the value of the `if` expression `if_id` of type `t`.
+fn (g &Gen) gen_if_ref(if_id ast.ExprId, t types.TypeId) string {
+	al := g.allocator
+	e := g.a.expr(if_id)
+	ptr := g.new_tmp()
+	g.ref_assigns[ptr] = RefAssign{
+		tid:          t
+		unwrap_ident: e.data.if.unwrap_ident
+	}
+	tb := strings.new_builder(256, al)
+	saved :: g.indent
+	g.indent = 0
+	g.gen_if(tb, &e, ptr)
+	g.indent = saved
+	g.ref_assigns.delete(ptr)
+	sb := strings.new_builder(256, al)
+	sb.write_string('({ ${g.c_type(g.types_reg.ref_up(t))} ${ptr};')
+	sb.write_string(' ')
+	for c in tb {
+		sb.write_byte(if c == `\n` { ` ` } else { c })
+	}
+	sb.write_string(' ${ptr}; })')
+	return sb.clone(al)
+}
+
+// gen_branch_ref returns C code of the address of `value`, the value of the branch `body` of `gen_if_ref`.
+fn (g &Gen) gen_branch_ref(value ast.ExprId, body ast.StmtId, ra RefAssign) string {
+	if g.if_arg(value) != ast.c_nothing {
+		return g.gen_if_ref(g.if_arg(value), ra.tid)
+	}
+	if g.is_addressable_arg(value) && !g.is_branch_var(value, body, ra.unwrap_ident) {
+		return '(&(${g.gen_expr(value)}))'@(g.allocator)
+	}
+	return g.gen_ref_tmp(value, ra.tid)
+}
+
+// gen_ref_tmp returns C code of the address of a temporary of type `t` with the value `value`.
+fn (g &Gen) gen_ref_tmp(value ast.ExprId, t types.TypeId) string {
+	tmp := g.new_tmp()
+	g.ref_tmps << '${g.c_decl(t, tmp)};'@(g.allocator)
+	return '(${tmp} = ${g.gen_expr_as(value, t)}, &${tmp})'@(g.allocator)
+}
+
+// is_branch_var returns `true` if `value` is a variable declared in the branch `body`, or a field or an element of
+// one, or the variable `unwrap_ident` of `if x := ...`. Its address is not valid after the `if`.
+fn (g &Gen) is_branch_var(value ast.ExprId, body ast.StmtId, unwrap_ident string) bool {
+	e := g.a.expr(value)
+	match e.kind {
+		.group {
+			return g.is_branch_var(e.data.group.left, body, unwrap_ident)
+		}
+		.member {
+			return g.is_branch_var(e.data.ident.left, body, unwrap_ident)
+		}
+		.index {
+			return g.is_branch_var(e.data.index.left, body, unwrap_ident)
+		}
+		.ident {
+			name := e.data.ident.value
+			if name == unwrap_ident {
+				return true
+			}
+			st := g.a.stmt(body)
+			if st.kind == .block {
+				for sid in st.data.block.body {
+					s := g.a.stmt(sid)
+					if s.kind == .decl && s.data.decl.ident == name {
+						return true
+					}
+				}
+			}
+			return false
+		}
+		else {
+			return false
+		}
+	}
 }
 
 // gen_expr_as returns C code of `value` for a target of type `target`.

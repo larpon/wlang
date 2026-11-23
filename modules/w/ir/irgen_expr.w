@@ -1394,6 +1394,32 @@ fn (g &IRGen) if_expr(e &ast.Expr, dst Val) {
 	f.label(end)
 }
 
+// if_ref returns the register of the address of the value of the `if` expression `if_id` of type `t`.
+fn (g &IRGen) if_ref(if_id ast.ExprId, t types.TypeId) int {
+	e := g.a().expr(if_id)
+	ref_t := g.ts.ref_up(t)
+	p := g.temp(ref_t)
+	g.if_expr(&e, Val{
+		reg:         p
+		tid:         t
+		is_addr:     true
+		stores_addr: true
+	})
+	return g.load_val(p, 0, ref_t).reg
+}
+
+// branch_ref returns the register of the address of `value` of type `t`, the value of a branch of `if_ref`.
+fn (g &IRGen) branch_ref(value ast.ExprId, t types.TypeId) int {
+	if_id := g.resolver.if_arg(value)
+	if if_id != ast.c_nothing {
+		return g.if_ref(if_id, t)
+	}
+	if g.resolver.is_addressable_arg(value) {
+		return g.addr_of(value).reg
+	}
+	return g.materialize(g.expr_as(value, t))
+}
+
 // branch_body generates a branch block. If `dst` is set, it stores the last expression to `dst`.
 fn (g &IRGen) branch_body(body_id ast.StmtId, dst Val) {
 	g.push_scope()
@@ -1409,8 +1435,13 @@ fn (g &IRGen) branch_body(body_id ast.StmtId, dst Val) {
 		last := i == body.data.block.body.len - 1
 		st := g.a().stmt(sid)
 		if last && st.kind == .expr_stmt && !g.resolver.is_call_to_no_return(st.data.es.expr) {
-			v := g.expr_as(st.data.es.expr, dst.tid)
-			g.store_val(dst.reg, 0, v, dst.tid)
+			if dst.stores_addr {
+				ref_t := g.ts.ref_up(dst.tid)
+				g.store_val(dst.reg, 0, Val{reg: g.branch_ref(st.data.es.expr, dst.tid), tid: ref_t}, ref_t)
+			} else {
+				v := g.expr_as(st.data.es.expr, dst.tid)
+				g.store_val(dst.reg, 0, v, dst.tid)
+			}
 		} else {
 			g.stmt(sid)
 		}

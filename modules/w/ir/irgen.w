@@ -31,9 +31,10 @@ struct FnEntry {
 }
 
 struct Val {
-	reg     int = -1
-	tid     types.TypeId
-	is_addr bool
+	reg         int = -1
+	tid         types.TypeId
+	is_addr     bool
+	stores_addr bool // `dst` of `branch_body`, see `if_ref`
 }
 
 struct ScalarInfo {
