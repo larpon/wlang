@@ -829,6 +829,7 @@ pub struct FnParam {
 	ident       string
 	tid         types.TypeId
 	is_variadic bool // `true` for `ident ...Type` (var arg)
+	is_used     bool // `true` if the fn body uses the param
 }
 
 pub enum Propagate {

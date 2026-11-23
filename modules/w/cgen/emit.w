@@ -501,7 +501,7 @@ fn (g &Gen) emit_fn(fe ast.Expr) {
 	g.indent = 1
 	saved_scopes :: g.declared_scopes
 	g.declared_scopes = []#[string]bool{cap: 16, @allocator: al}
-	g.declared_scopes << #[string]bool{@allocator: al}
+	g.push_scope()
 	for p in f.params {
 		g.mark_declared(g.mangled_var(p.ident))
 	}
@@ -515,6 +515,12 @@ fn (g &Gen) emit_fn(fe ast.Expr) {
 	if body.kind == .block {
 		for sid in body.data.block.body {
 			g.gen_stmt(body_b, sid)
+		}
+	}
+	unused_params := strings.new_builder(64, al)
+	for p in f.params {
+		if !p.is_used {
+			unused_params.write_string('\t(void)${g.mangled_var(p.ident)};\n'@(al))
 		}
 	}
 
@@ -551,6 +557,7 @@ fn (g &Gen) emit_fn(fe ast.Expr) {
 		g.fns.write_string(env_load)
 	}
 	g.fns.writeln('\t(void)${c_ctx_var};')
+	g.fns.write_bytes(unused_params)
 	g.fns.write_bytes(body_b)
 	g.fns.writeln('}')
 	if export_attr := f.attributes.get(w.c_attr_export) {
@@ -713,7 +720,11 @@ fn (g &Gen) gen_stmt(b strings.Builder, id ast.StmtId) {
 			} else {
 				s := g.gen_expr(stmt.data.es.expr)
 				g.flush_pending(b)
-				g.line(b, '${s};')
+				if e.kind == .basic_lit || (e.kind != .assign && is_c_value_stmt(s)) {
+					g.line(b, '(void)(${s});')
+				} else {
+					g.line(b, '${s};')
+				}
 			}
 		}
 		.return_stmt {
@@ -739,14 +750,18 @@ fn (g &Gen) gen_stmt(b strings.Builder, id ast.StmtId) {
 		}
 		.break_stmt {
 			if stmt.data.scoperef.label != '' {
-				g.line(b, 'goto ${g.loop_labels[stmt.data.scoperef.label]}_break;'@(g.allocator))
+				label :: '${g.loop_labels[stmt.data.scoperef.label]}_break'@(g.allocator)
+				g.goto_labels[label] = true
+				g.line(b, 'goto ${label};'@(g.allocator))
 			} else {
 				g.line(b, 'break;')
 			}
 		}
 		.continue_stmt {
 			if stmt.data.scoperef.label != '' {
-				g.line(b, 'goto ${g.loop_labels[stmt.data.scoperef.label]}_continue;'@(g.allocator))
+				label :: '${g.loop_labels[stmt.data.scoperef.label]}_continue'@(g.allocator)
+				g.goto_labels[label] = true
+				g.line(b, 'goto ${label};'@(g.allocator))
 			} else {
 				g.line(b, 'continue;')
 			}
@@ -836,7 +851,7 @@ fn (g &Gen) gen_decl_stmt(b strings.Builder, st ast.Stmt) {
 	if s.value == ast.c_nothing {
 		if !already {
 			g.mark_declared(name)
-			g.line(b, '${g.c_decl(t, name)};')
+			g.line(b, '${g.c_decl(t, name)};${unused_var_cast(name, s.is_used, al)}')
 		}
 		return
 	}
@@ -846,7 +861,7 @@ fn (g &Gen) gen_decl_stmt(b strings.Builder, st ast.Stmt) {
 		g.line(b, '${name} = ${val_s};')
 	} else {
 		g.mark_declared(name)
-		g.line(b, '${g.c_decl(t, name)} = ${val_s};')
+		g.line(b, '${g.c_decl(t, name)} = ${val_s};${unused_var_cast(name, s.is_used, al)}')
 	}
 }
 
@@ -868,7 +883,7 @@ fn (g &Gen) gen_if(b strings.Builder, e &ast.Expr, assign_to string) {
 	}
 	cond_s :: g.gen_expr(e.data.if.cond)
 	g.flush_pending(b)
-	g.line(b, 'if (${cond_s}) {')
+	g.line(b, 'if (${c_cond_text(cond_s, g.allocator)}) {')
 	g.indent++
 	g.gen_branch_body(b, e.data.if.body, assign_to)
 	g.indent--
@@ -885,10 +900,10 @@ fn (g &Gen) gen_if(b strings.Builder, e &ast.Expr, assign_to string) {
 			}
 			cond_elif_s :: g.gen_expr(elif.cond)
 			g.flush_pending(b)
-			g.line(b, 'if (${cond_elif_s}) {')
+			g.line(b, 'if (${c_cond_text(cond_elif_s, g.allocator)}) {')
 			nested++
 		} else {
-			g.line(b, '} else if (${g.gen_expr(elif.cond)}) {')
+			g.line(b, '} else if (${c_cond_text(g.gen_expr(elif.cond), g.allocator)}) {')
 		}
 		g.indent++
 		g.gen_branch_body(b, elif.body, assign_to)
@@ -1021,7 +1036,10 @@ fn (g &Gen) gen_for(b strings.Builder, st ast.Stmt) {
 	c_label := '${g.new_tmp()}_${s.label}'@(g.allocator)
 	g.loop_labels[s.label] = c_label
 	g.gen_for_loop(b, st, c_label)
-	g.line(b, '${c_label}_break: ;'@(g.allocator))
+	break_label :: '${c_label}_break'@(g.allocator)
+	if g.goto_labels[break_label] {
+		g.line(b, '${break_label}: ;'@(g.allocator))
+	}
 	if prev == '' {
 		g.loop_labels.delete(s.label)
 	} else {
@@ -1043,7 +1061,7 @@ fn (g &Gen) gen_for_loop(b strings.Builder, st ast.Stmt, c_label string) {
 				})
 			} else {
 				cond :: if s.cond == ast.c_nothing { 'true' } else { g.gen_expr(s.cond) }
-				g.line(b, 'while (${cond}) {')
+				g.line(b, 'while (${c_cond_text(cond, g.allocator)}) {')
 				g.indent++
 			}
 			g.gen_for_body(b, s.stmt_body, c_label)
@@ -1064,7 +1082,7 @@ fn (g &Gen) gen_for_loop(b strings.Builder, st ast.Stmt, c_label string) {
 				})
 			} else {
 				cond_s :: if s.cond == ast.c_nothing { '' } else { g.gen_expr(s.cond) }
-				g.line(b, 'for (${init_s}; ${cond_s}; ${incr_s}) {')
+				g.line(b, 'for (${init_s}; ${c_cond_text(cond_s, g.allocator)}; ${incr_s}) {')
 				g.indent++
 			}
 			g.gen_for_body(b, s.stmt_body, c_label)
@@ -1123,8 +1141,9 @@ fn (g &Gen) gen_for_body(b strings.Builder, body_id ast.StmtId, c_label string) 
 	} else {
 		g.gen_stmt(b, body_id)
 	}
-	if c_label != '' {
+	continue_label :: '${c_label}_continue'@(g.allocator)
+	if c_label != '' && g.goto_labels[continue_label] {
 		g.flush_pending(b)
-		g.line(b, '${c_label}_continue: ;'@(g.allocator))
+		g.line(b, '${continue_label}: ;'@(g.allocator))
 	}
 }

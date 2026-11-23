@@ -117,6 +117,7 @@ pub fn (g &Gen) set_ai(i int) {
 
 pub struct Gen {
 	loop_labels         #[string]string
+	goto_labels         #[string]bool // C `goto` labels
 	is_split_build      bool
 	a                   &ast.Ast = nil
 	facts               &facts.Facts = nil
@@ -220,9 +221,14 @@ fn (g &Gen) is_declared(name string) bool {
 
 fn (g &Gen) mark_declared(name string) {
 	if g.declared_scopes.len == 0 {
-		g.declared_scopes << #[string]bool{@allocator: g.allocator}
+		g.push_scope()
 	}
 	g.declared_scopes[g.declared_scopes.len - 1][name] = true
+}
+
+// unused_var_cast returns the `(void)` cast of C var `name` written after its declaration if `is_used` is `false`.
+fn unused_var_cast(name string, is_used bool, al mem.Allocator) string {
+	return if is_used { '' } else { ' (void)${name};'@(al) }
 }
 
 fn (g &Gen) free_declared_scopes() {
@@ -327,6 +333,7 @@ pub fn new_gen(code_ast &ast.Ast, code_facts &facts.Facts, al mem.Allocator) &Ge
 		ref_params:          #[string]bool{@allocator: al}
 		used_foreign_libs:   #[string]bool{@allocator: al}
 		declared_scopes:     []#[string]bool{cap: 16, @allocator: al}
+		goto_labels:         #[string]bool{@allocator: al}
 		closure_envs:        #[string][]types.TypeId{@allocator: al}
 		cur_captures:        #[string]bool{@allocator: al}
 		@allocator:          al
@@ -411,7 +418,7 @@ fn (g &Gen) run() CResult {
 	// Functions, globals and program body etc.
 	g.free_declared_scopes()
 	g.declared_scopes = []#[string]bool{cap: 16, @allocator: g.allocator} // script/main top-level scope (`emit_fn` saves/restores its own)
-	g.declared_scopes << #[string]bool{@allocator: g.allocator}
+	g.push_scope()
 
 	hold_back_module_fns :: g.comptime_result.type != 0
 	is_main_part := false
@@ -511,22 +518,27 @@ fn (g &Gen) run() CResult {
 	out.writeln('')
 	out.write_bytes(g.types_b)
 	out.writeln('')
+	out.writeln('#if defined(__GNUC__) || defined(__TINYC__)')
+	out.writeln('#define W_UNUSED __attribute__((unused))')
+	out.writeln('#else')
+	out.writeln('#define W_UNUSED')
+	out.writeln('#endif')
 	// Small C runtime helpers (emitted after the `w_string` type is defined) TODO: CAT generated??
-	out.writeln('static inline bool w_str_eq(w_string a, w_string b) { return a.len == b.len && (a.len == 0 || memcmp(a.str, b.str, a.len) == 0); }')
-	out.writeln('static inline int w_str_cmp(w_string a, w_string b) { uint32_t n = a.len < b.len ? a.len : b.len; int r = n ? memcmp(a.str, b.str, n) : 0; return r ? r : (a.len < b.len ? -1 : a.len > b.len); }')
-	out.writeln('static inline w_string w_str_cat(w_string a, w_string b) { uint32_t n = a.len + b.len; uint8_t* p = (uint8_t*)malloc(n + 1); if (a.len) memcpy(p, a.str, a.len); if (b.len) memcpy(p + a.len, b.str, b.len); p[n] = 0; return (w_string){ .str = p, .len = n }; }')
+	out.writeln('W_UNUSED static inline bool w_str_eq(w_string a, w_string b) { return a.len == b.len && (a.len == 0 || memcmp(a.str, b.str, a.len) == 0); }')
+	out.writeln('W_UNUSED static inline int w_str_cmp(w_string a, w_string b) { uint32_t n = a.len < b.len ? a.len : b.len; int r = n ? memcmp(a.str, b.str, n) : 0; return r ? r : (a.len < b.len ? -1 : a.len > b.len); }')
+	out.writeln('W_UNUSED static inline w_string w_str_cat(w_string a, w_string b) { uint32_t n = a.len + b.len; uint8_t* p = (uint8_t*)malloc(n + 1); if (a.len) memcpy(p, a.str, a.len); if (b.len) memcpy(p + a.len, b.str, b.len); p[n] = 0; return (w_string){ .str = p, .len = n }; }')
 
-	out.writeln('static inline bool w_cmp_lt_iu(int64_t a, uint64_t b) { return a < 0 ? true  : (uint64_t)a <  b; }')
-	out.writeln('static inline bool w_cmp_le_iu(int64_t a, uint64_t b) { return a < 0 ? true  : (uint64_t)a <= b; }')
-	out.writeln('static inline bool w_cmp_gt_iu(int64_t a, uint64_t b) { return a < 0 ? false : (uint64_t)a >  b; }')
-	out.writeln('static inline bool w_cmp_ge_iu(int64_t a, uint64_t b) { return a < 0 ? false : (uint64_t)a >= b; }')
-	out.writeln('static inline bool w_cmp_eq_iu(int64_t a, uint64_t b) { return a < 0 ? false : (uint64_t)a == b; }')
-	out.writeln('static inline bool w_cmp_ne_iu(int64_t a, uint64_t b) { return a < 0 ? true  : (uint64_t)a != b; }')
+	out.writeln('W_UNUSED static inline bool w_cmp_lt_iu(int64_t a, uint64_t b) { return a < 0 ? true  : (uint64_t)a <  b; }')
+	out.writeln('W_UNUSED static inline bool w_cmp_le_iu(int64_t a, uint64_t b) { return a < 0 ? true  : (uint64_t)a <= b; }')
+	out.writeln('W_UNUSED static inline bool w_cmp_gt_iu(int64_t a, uint64_t b) { return a < 0 ? false : (uint64_t)a >  b; }')
+	out.writeln('W_UNUSED static inline bool w_cmp_ge_iu(int64_t a, uint64_t b) { return a < 0 ? false : (uint64_t)a >= b; }')
+	out.writeln('W_UNUSED static inline bool w_cmp_eq_iu(int64_t a, uint64_t b) { return a < 0 ? false : (uint64_t)a == b; }')
+	out.writeln('W_UNUSED static inline bool w_cmp_ne_iu(int64_t a, uint64_t b) { return a < 0 ? true  : (uint64_t)a != b; }')
 	if g.bounds_checking() {
-		out.writeln('static inline void* w_array_at(w_array a, int64_t i) { if (i < 0 || i >= a.len) { fprintf(stderr, "--- W panic ---\\narray index %lld out of range 0..%lld\\n", (long long)i, (long long)a.len); exit(1); } return (uint8_t*)a.data + i * a.elem_size; }')
-		out.writeln('static void w_array_oob(int64_t i, int64_t len) { fprintf(stderr, "--- W panic ---\\narray index %lld out of range 0..%lld\\n", (long long)i, (long long)len); exit(1); }')
+		out.writeln('W_UNUSED static inline void* w_array_at(w_array a, int64_t i) { if (i < 0 || i >= a.len) { fprintf(stderr, "--- W panic ---\\narray index %lld out of range 0..%lld\\n", (long long)i, (long long)a.len); exit(1); } return (uint8_t*)a.data + i * a.elem_size; }')
+		out.writeln('W_UNUSED static void w_array_oob(int64_t i, int64_t len) { fprintf(stderr, "--- W panic ---\\narray index %lld out of range 0..%lld\\n", (long long)i, (long long)len); exit(1); }')
 	} else {
-		out.writeln('static inline void* w_array_at(w_array a, int64_t i) { return (uint8_t*)a.data + i * a.elem_size; }')
+		out.writeln('W_UNUSED static inline void* w_array_at(w_array a, int64_t i) { return (uint8_t*)a.data + i * a.elem_size; }')
 	}
 	out.writeln('')
 	head_len := int(out.len)

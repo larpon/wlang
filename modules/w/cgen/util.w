@@ -134,6 +134,54 @@ fn c_string_literal(value string, al mem.Allocator) string {
 	return out
 }
 
+// is_c_value_stmt returns `true` if C expression statement `expr` is a value C warns about, like a cast or a var.
+fn is_c_value_stmt(expr string) bool {
+	if expr.len == 0 {
+		return false
+	}
+	if expr.starts_with('(') {
+		return true
+	}
+	for i := 0; i < int(expr.len); i++ {
+		if !is_c_ident_char(expr.at(i)) {
+			return false
+		}
+	}
+	return true
+}
+
+// c_cond_text returns C expression `expr` without the parens around all of it, `if (...)` has its own.
+fn c_cond_text(expr string, al mem.Allocator) string {
+	last :: int(expr.len) - 1
+	// a statement expression `({ ... })` keeps its parens
+	if last < 1 || expr.at(0) != `(` || expr.at(last) != `)` || expr.at(1) == `{` {
+		return expr
+	}
+	depth := 0
+	quote :u8= 0
+	for i := 0; i < last; i++ {
+		c := expr.at(i)
+		if quote != 0 {
+			if c == `\\` {
+				i++
+			} else if c == quote {
+				quote = 0
+			}
+		} else if c == `"` || c == `'` {
+			quote = c
+		} else if c == `(` {
+			depth++
+		} else if c == `)` {
+			depth--
+			// first paren is closed before the end, like `(a) == (b)`
+			if depth == 0 {
+				return expr
+			}
+		}
+	}
+	return expr.substr(1, last, al)
+}
+
 fn c_char_literal(value string, al mem.Allocator) string {
 	bytes := rune_literal_bytes(value, al)
 	defer {

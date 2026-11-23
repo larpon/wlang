@@ -4,11 +4,17 @@ $import mem
 
 // child_exprs returns child expressions of `id`.
 pub fn (a &Ast) child_exprs(id ExprId, al mem.Allocator) []ExprId {
-	alloc :: __pick_allocator(al, context.@allocator)
-	ids := []ExprId{cap: 4, @allocator: alloc}
+	ids := []ExprId{cap: 4, @allocator: __pick_allocator(al, context.@allocator)}
+	a.add_child_exprs(id, ids)
+	return ids
+}
+
+// add_child_exprs adds the child expressions of `id` to `ids`.
+pub fn (a &Ast) add_child_exprs(id ExprId, ids []ExprId) {
 	if id == c_nothing {
-		return ids
+		return
 	}
+	start :: int(ids.len)
 	e := a.expr(id)
 	match e.kind {
 		.error_expr, .nil_lit, .basic_lit, .ident, .context_expr, .enum_value, .comptime_const, .mark, .fn_expr {}
@@ -84,16 +90,22 @@ pub fn (a &Ast) child_exprs(id ExprId, al mem.Allocator) []ExprId {
 			}
 		}
 	}
-	return drop_nothing(ids)
+	drop_nothing(ids, start)
 }
 
 // stmt_exprs returns the expressions of `id`.
 pub fn (a &Ast) stmt_exprs(id StmtId, al mem.Allocator) []ExprId {
-	alloc :: __pick_allocator(al, context.@allocator)
-	ids := []ExprId{cap: 4, @allocator: alloc}
+	ids := []ExprId{cap: 4, @allocator: __pick_allocator(al, context.@allocator)}
+	a.add_stmt_exprs(id, ids)
+	return ids
+}
+
+// add_stmt_exprs adds the expressions of `id` to `ids`.
+pub fn (a &Ast) add_stmt_exprs(id StmtId, ids []ExprId) {
 	if id == c_nothing {
-		return ids
+		return
 	}
+	start :: int(ids.len)
 	s := a.stmt(id)
 	match s.kind {
 		.error_stmt, .block, .break_stmt, .continue_stmt, .alias_decl, .semicolon, .comptime_stmt, .c_block, .import_stmt, .context_push, .defer_stmt, .mark {}
@@ -134,16 +146,22 @@ pub fn (a &Ast) stmt_exprs(id StmtId, al mem.Allocator) []ExprId {
 			}
 		}
 	}
-	return drop_nothing(ids)
+	drop_nothing(ids, start)
 }
 
 // child_stmts returns the child statements of `id`.
 pub fn (a &Ast) child_stmts(id ExprId, al mem.Allocator) []StmtId {
-	alloc :: __pick_allocator(al, context.@allocator)
-	ids := []StmtId{cap: 4, @allocator: alloc}
+	ids := []StmtId{cap: 4, @allocator: __pick_allocator(al, context.@allocator)}
+	a.add_child_stmts(id, ids)
+	return ids
+}
+
+// add_child_stmts adds the child statements of `id` to `ids`.
+pub fn (a &Ast) add_child_stmts(id ExprId, ids []StmtId) {
 	if id == c_nothing {
-		return ids
+		return
 	}
+	start :: int(ids.len)
 	e := a.expr(id)
 	match e.kind {
 		.error_expr, .nil_lit, .basic_lit, .ident, .context_expr, .enum_value, .comptime_const, .mark, .string_inter, .struct_init, .array_init, .map_init, .infix, .assign, .prefix, .member, .group, .cast_expr, .comptime_expr {}
@@ -174,16 +192,22 @@ pub fn (a &Ast) child_stmts(id ExprId, al mem.Allocator) []StmtId {
 			}
 		}
 	}
-	return drop_nothing_stmts(ids)
+	drop_nothing_stmts(ids, start)
 }
 
 // stmt_stmts returns the statements of `id`.
 pub fn (a &Ast) stmt_stmts(id StmtId, al mem.Allocator) []StmtId {
-	alloc :: __pick_allocator(al, context.@allocator)
-	ids := []StmtId{cap: 4, @allocator: alloc}
+	ids := []StmtId{cap: 4, @allocator: __pick_allocator(al, context.@allocator)}
+	a.add_stmt_stmts(id, ids)
+	return ids
+}
+
+// add_stmt_stmts adds the statements of `id` to `ids`.
+pub fn (a &Ast) add_stmt_stmts(id StmtId, ids []StmtId) {
 	if id == c_nothing {
-		return ids
+		return
 	}
+	start :: int(ids.len)
 	s :: a.stmt(id)
 	match s.kind {
 		.error_stmt, .assert_stmt, .print_stmt, .expr_stmt, .decl, .break_stmt, .continue_stmt, .return_stmt, .struct_decl, .enum_decl, .alias_decl, .semicolon, .c_block, .import_stmt, .mark {}
@@ -206,33 +230,29 @@ pub fn (a &Ast) stmt_stmts(id StmtId, al mem.Allocator) []StmtId {
 			ids << s.data.defer.stmt_body
 		}
 	}
-	return drop_nothing_stmts(ids)
+	drop_nothing_stmts(ids, start)
 }
 
-fn drop_nothing_stmts(ids []StmtId) []StmtId {
-	kept := 0
-	for i := 0; i < ids.len; i++ {
+// drop_nothing_stmts removes the `c_nothing` ids from `start` on.
+fn drop_nothing_stmts(ids []StmtId, start int) {
+	kept := start
+	for i := start; i < int(ids.len); i++ {
 		if ids[i] != c_nothing {
 			ids[kept] = ids[i]
 			kept++
 		}
 	}
-	for ids.len > kept {
-		ids.pop()
-	}
-	return ids
+	ids.trim(kept)
 }
 
-fn drop_nothing(ids []ExprId) []ExprId {
-	kept := 0
-	for i := 0; i < ids.len; i++ {
+// drop_nothing removes the `c_nothing` ids from `start` on.
+fn drop_nothing(ids []ExprId, start int) {
+	kept := start
+	for i := start; i < int(ids.len); i++ {
 		if ids[i] != c_nothing {
 			ids[kept] = ids[i]
 			kept++
 		}
 	}
-	for ids.len > kept {
-		ids.pop()
-	}
-	return ids
+	ids.trim(kept)
 }

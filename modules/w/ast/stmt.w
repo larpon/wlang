@@ -357,9 +357,10 @@ pub struct PrintData {
 
 // { ... []StmtId }
 pub struct BlockData {
-	body      []StmtId
-	is_scoped bool = true // == false: a collection of statements, useful for reuse
-	scope_id  string // NOTE: Quirk: own anon scope when `is_scoped == true`, otherwise it's parent's!
+	body        []StmtId
+	is_scoped   bool = true // == false: a collection of statements, useful for reuse
+	scope_id    string // NOTE: Quirk: own anon scope when `is_scoped == true`, otherwise it's parent's!
+	is_err_used bool // `true` if `err` of an `or { }` block is used
 }
 
 // `x :: 1`, `x := 1`, `x :<type>= 1` or `x :<type>: 1` or `x :<type>: $foreign <lib> '<sym>'`.
@@ -374,6 +375,7 @@ pub struct DeclData {
 	foreign_getter bool // `true` if declared as `$foreign <lib> fn '<getter>'` // TODO: a keeper? Nice for certain C interop (like errno) :/
 	type_hint_tid  types.TypeId // `x :<type>: ...` annotation, if any
 	is_pub         bool // `true` if declared `pub`
+	is_used        bool // `true` if a local is used
 }
 
 // `for (<stmt>); (<expr>); (<expr>) <{block stmt}>`

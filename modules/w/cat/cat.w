@@ -28,6 +28,7 @@ $load './checks.w'
 $load './run.w'
 $load './typeinfo.w'
 $load './types.w'
+$load './last_pass.w'
 
 pub enum FinalizeStage {
 	prepare          = 1 // builtin, `$load`/`$code`, `$import`s, top-level `$if`
@@ -357,6 +358,10 @@ pub fn (c &Cat) finalize(code_ast &ast.Ast, config FinalizeConfig) {
 	}
 	if has_stage(stages, .rewrite) {
 		c.finish_program()
+		// TODO: last_pass currently marks last unused local variables so C backend transpiles to C "-Wall -Wextra" code.
+		// TODO: last_pass should collect some final counts/stats of the program as well at some point so it can be
+		// queried via `ProgramMetaData`, if enabled...
+		c.last_pass()
 	}
 	c.facts.addr_taken_known = has_stage(stages, .rewrite)
 	$if @d.dump_orphaned {

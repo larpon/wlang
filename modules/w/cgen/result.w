@@ -123,7 +123,7 @@ fn (g &Gen) try_unwrap_decl(b strings.Builder, st ast.Stmt) bool {
 	if !is_ignore {
 		g.mark_declared(name)
 		g.local_types[s.ident] = inner
-		g.line(b, '${g.c_decl(inner, name)};')
+		g.line(b, '${g.c_decl(inner, name)};${unused_var_cast(name, s.is_used, g.allocator)}')
 	} else {
 		name = '(void)0'
 	}
@@ -137,9 +137,7 @@ fn (g &Gen) try_unwrap_decl(b strings.Builder, st ast.Stmt) bool {
 	// `or { ... }` block.
 	g.line(b, 'if (${tmp_name}.${c_res_state} != ${c_res_state_ok}) {')
 	g.indent++
-	g.line(b, 'w_${w.c_builtin_ierror_ident} wv_err = ${tmp_name}.${c_res_err};')
-	assign := if is_ignore { '' } else { name }
-	g.gen_branch_body(b, call.data.call.or_block, assign)
+	g.gen_or_block(b, tmp_name, call.data.call.or_block, if is_ignore { '' } else { name })
 	g.indent--
 	g.line(b, '} else {')
 	g.indent++
@@ -174,8 +172,7 @@ fn (g &Gen) try_discarded_or_call(b strings.Builder, call ast.Expr) bool {
 	g.line(b, '${res_name} ${tmp_name} = ${call_s};')
 	g.line(b, 'if (${tmp_name}.${c_res_state} != ${c_res_state_ok}) {')
 	g.indent++
-	g.line(b, 'w_${w.c_builtin_ierror_ident} wv_err = ${tmp_name}.${c_res_err};')
-	g.gen_branch_body(b, call.data.call.or_block, '')
+	g.gen_or_block(b, tmp_name, call.data.call.or_block, '')
 	g.indent--
 	g.line(b, '}')
 	return true
@@ -214,8 +211,7 @@ fn (g &Gen) unwrap_call_into_temp(call ast.Expr, crt types.TypeId) string {
 	} else {
 		g.line(pb, 'if (${tmp_name}.${c_res_state} != ${c_res_state_ok}) {')
 		g.indent++
-		g.line(pb, 'w_${w.c_builtin_ierror_ident} wv_err = ${tmp_name}.${c_res_err};')
-		g.gen_branch_body(pb, call.data.call.or_block, if is_void { '' } else { val })
+		g.gen_or_block(pb, tmp_name, call.data.call.or_block, if is_void { '' } else { val })
 		g.indent--
 		g.line(pb, '} else {')
 		g.indent++
@@ -238,4 +234,12 @@ fn (g &Gen) emit_propagate(b strings.Builder, tmp_name string) {
 		// TODO: native W printing...
 		g.line(b, 'if (${tmp_name}.${c_res_state} != ${c_res_state_ok}) { fprintf(stderr, "%.*s\\n", (int)${tmp_name}.${c_res_err}.message.len, ${tmp_name}.${c_res_err}.message.str); exit(1); }')
 	}
+}
+
+// gen_or_block generates `or { ... }` block `or_block` of the result `tmp_name`, `err` is its error.
+fn (g &Gen) gen_or_block(b strings.Builder, tmp_name string, or_block ast.StmtId, assign_to string) {
+	err_name :: g.mangled_var(w.c_or_err_ident)
+	is_err_used :: g.a.stmt(or_block).data.block.is_err_used
+	g.line(b, 'w_${w.c_builtin_ierror_ident} ${err_name} = ${tmp_name}.${c_res_err};${unused_var_cast(err_name, is_err_used, g.allocator)}')
+	g.gen_branch_body(b, or_block, assign_to)
 }

@@ -177,12 +177,14 @@ fn (g &Gen) gen_ident(e &ast.Expr) string {
 	}
 	if g.ref_params[value] {
 		// `array`/`map` as references like in the VM
-		return '(*${g.mangled_var(value)})'@(al)
+		name :: g.mangled_var(value)
+		return '(*${name})'@(al)
 	}
 	if name := g.global_c_name(value, e.data.ident.scope_id) {
 		return name
 	}
-	return g.mangled_var(value)
+	name :: g.mangled_var(value)
+	return name
 }
 
 // gen_infix emits C style infix operator `e`.
@@ -1106,6 +1108,10 @@ fn (g &Gen) coerce_arg(arg ast.ExprId, ptype types.TypeId) string {
 	if !pt_is_ref && at_is_ref {
 		return '(*(${s}))'@(al)
 	}
+	// C `char` and `uint8_t` pointers differ in signedness
+	if prec.refs == 1 && arec.refs == 1 && g.is_char_or_u8_ref_pair(pt, at) {
+		return '((${g.c_type(pt)})${s})'@(al)
+	}
 	return s
 }
 
@@ -1125,6 +1131,19 @@ fn (g &Gen) gen_expr_as(value ast.ExprId, target types.TypeId) string {
 		}
 	}
 	return g.gen_expr(value)
+}
+
+// is_char_or_u8_ref_pair returns `true` if one of `a` and `b` is `&char` and the other `&u8`.
+fn (g &Gen) is_char_or_u8_ref_pair(a types.TypeId, b types.TypeId) bool {
+	ts := g.types_reg
+	rec_a :: ts.get(ts.with_refs(a, 0))
+	rec_b :: ts.get(ts.with_refs(b, 0))
+	if rec_a.kind != .primitive || rec_b.kind != .primitive {
+		return false
+	}
+	prim_a :: rec_a.data.prim.prim
+	prim_b :: rec_b.data.prim.prim
+	return (prim_a == .char && prim_b == .u8) || (prim_a == .u8 && prim_b == .char)
 }
 
 pub fn (g &Gen) is_addressable_arg(arg ast.ExprId) bool {
