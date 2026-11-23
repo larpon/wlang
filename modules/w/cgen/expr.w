@@ -802,6 +802,21 @@ fn (g &Gen) gen_struct_init(id ast.ExprId, e &ast.Expr) string {
 	return '((${ct}){ ${parts.clone(al)} })'@(al)
 }
 
+fn (g &Gen) gen_branch_value(value ast.ExprId, if_type types.TypeId) string {
+	ts := g.types_reg
+	value_s := g.gen_expr(value)
+	if if_type <= 0 || ts.is_untyped(if_type) {
+		return value_s
+	}
+	target :: g.unalias_type(g.resolve_type(if_type))
+	value_type :: g.unalias_type(g.infer(value))
+	if value_type <= 0 || target == value_type || ts.kind_of(target) != .primitive
+		|| ts.kind_of(value_type) != .primitive {
+		return value_s
+	}
+	return '(${g.c_type(target)})(${value_s})'@(g.allocator)
+}
+
 fn (g &Gen) gen_if_expr(id ast.ExprId, e &ast.Expr) string {
 	al := g.allocator
 	ie := e.data.if
@@ -811,7 +826,8 @@ fn (g &Gen) gen_if_expr(id ast.ExprId, e &ast.Expr) string {
 			if b := g.single_block_expr(ie.else_id) {
 				if !g.is_call_to_no_return(a) && !g.is_call_to_no_return(b) && !g.expr_has_or_unwrap(a)
 					&& !g.expr_has_or_unwrap(b) {
-					return '((${g.gen_expr(ie.cond)}) ? (${g.gen_expr(a)}) : (${g.gen_expr(b)}))'@(al)
+					if_type :: g.a.expr_type(id)
+					return '((${g.gen_expr(ie.cond)}) ? (${g.gen_branch_value(a, if_type)}) : (${g.gen_branch_value(b, if_type)}))'@(al)
 				}
 			}
 		}
