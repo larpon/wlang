@@ -1,7 +1,7 @@
 // Copyright(C) 2025-2026 Lars Pontoppidan. All rights reserved.
 // Use of this source code is governed by an MIT license file distributed with this software package
 $test {
-	backends: c // No need to run it through the VM also it is mostly OS processes doing the work in threads
+	backends: c // mostly OS processes doing thread work
 }
 
 $import mem
@@ -112,8 +112,8 @@ fn test_comptime_backends_agree() {
 
 fn test_comptime_run_rejects_non_value_results() {
 	sources :: #{
-		'struct Node {\n\tvalue int\n\tnext  &Node\n}\n\nfn make() Node {\n\treturn Node{}\n}\n\nx :: \$run make()\n\nfn main() {\n\tprintln(x.value)\n}\n': 'field "Node.next": (run.w:'
-		'struct Row {\n\tcells [2][]int\n}\n\nfn make() Row {\n\treturn Row{}\n}\n\nx :: \$run make()\n\nfn main() {\n\tprintln(x.cells.len)\n}\n': '"[]int" is not a primitive, `string`, struct or fixed-size array'
+		c_ref_field_result_source: 'field "Node.next": (run.w:'
+		c_array_field_result_source: '"[]int" is not a primitive, `string`, struct or fixed-size array'
 	}
 	for source, reason in sources {
 		for backend in [w.Backend.vm, .c, .jit] {
@@ -131,5 +131,84 @@ fn test_comptime_run_rejects_non_value_results() {
 			}
 			assert false, 'expected `\$run` to reject the result type of:\n${source}'
 		}
+	}
+}
+
+c_ref_field_result_source :: r'struct Node {
+	value int
+	next  &Node
+}
+
+fn make() Node {
+	return Node{}
+}
+
+x :: $run make()
+
+fn main() {
+	println(x.value)
+}
+'
+
+c_array_field_result_source :: r'struct Row {
+	cells [2][]int
+}
+
+fn make() Row {
+	return Row{}
+}
+
+x :: $run make()
+
+fn main() {
+	println(x.cells.len)
+}
+'
+
+c_arch_run_source :: r'fn arch_name() string {
+	$if @arch.arm64 {
+		return "run_on_arm64"
+	}
+	return "run_on_other"
+}
+
+fn main() {
+	$if @os.android {
+		println($run arch_name())
+	}
+}
+'
+
+fn test_comptime_host_results_shared_by_targets() {
+	expected :: #{
+		'arm64': 'run_on_arm64'
+		'amd64': 'run_on_other'
+	}
+
+	exec_results := code.transpile_c_host(
+		input:   w.Input{
+			source: c_arch_run_source
+			type:   .code
+		}
+		defines: #{
+			w.c_target_os_define: w.c_os_android
+			w.c_target_arch_define: 'arm64'
+		}
+	)
+	defer {
+		exec_results.free()
+	}
+	for arch, text in expected {
+		res := code.transpile_c_target(code.Config{
+			input:   w.Input{
+				source: c_arch_run_source
+				type:   .code
+			}
+			defines: #{
+				w.c_target_os_define: w.c_os_android
+				w.c_target_arch_define: arch
+			}
+		}, exec_results) or { panic(err.msg()) }
+		assert res.source.contains(text), 'C of ${arch} has no "${text}"'
 	}
 }

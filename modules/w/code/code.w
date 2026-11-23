@@ -219,17 +219,27 @@ pub fn compile(config Config) !CompileRetRes {
 
 // transpile_c transpiles the W input via lex -> parse -> CAT finalize -> AST -> C gen / emit C99.
 pub fn transpile_c(config Config) !cgen.CResult {
+	// NOTE: any compile time code is currently executed on the host OS instead of on the target OS...
+	// Not sure this can really be any different? .. We can not magically run code on another OS?
+
 	target_os := if w.c_target_os_define in config.defines { config.defines[w.c_target_os_define] } else { '' }
 	target_arch := if w.c_target_arch_define in config.defines { config.defines[w.c_target_arch_define] } else { '' }
 	if !cgen.is_cross_os(target_os) && !cgen.is_cross_arch(target_arch) {
 		return transpile_c_pass(config, nil)
 	}
-	// NOTE: compile time code runs on host system. So currently the host OS executes instead of target OS... Not sure this can really be different?
-	al := __pick_allocator(config.allocator, context.@allocator)
-	exec_results := cat.new_comptime_exec_results(al)
+	exec_results := transpile_c_host(config)
 	defer {
 		exec_results.free()
 	}
+	return transpile_c_target(config, exec_results)
+}
+
+// transpile_c_host runs the compile time code of the cross build `config` on the host and returns its `$run` results.
+// NOTE: results does not depend on target. All targets of `config.input` can reuse results with `transpile_c_target`
+pub fn transpile_c_host(config Config) &cat.ComptimeExecResults {
+	al := __pick_allocator(config.allocator, context.@allocator)
+	exec_results := cat.new_comptime_exec_results(al)
+	// host pass has no target defines, so `$run` code sees the host OS and arch
 	host_defines := config.defines.clone(al)
 	host_defines.delete(w.c_target_os_define)
 	host_defines.delete(w.c_target_arch_define)
@@ -245,6 +255,12 @@ pub fn transpile_c(config Config) !cgen.CResult {
 	host_arena.free()
 	host_defines.free()
 	exec_results.start_reuse()
+	return exec_results
+}
+
+// transpile_c_target transpiles `config.input` to C for the target of `config`.
+// NOTE: transpile_c_target reuses any `$run` results of `transpile_c_host`
+pub fn transpile_c_target(config Config, exec_results &cat.ComptimeExecResults) !cgen.CResult {
 	return transpile_c_pass(Config{
 		...config
 		cc: ''

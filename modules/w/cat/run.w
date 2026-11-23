@@ -372,7 +372,8 @@ fn (c &Cat) run_exec(run Run) {
 		c.error('compile time `\$run` result of type `${c.type_source_name(tid)}` can not be used'@error, e.pos)
 		return
 	}
-	if results != nil {
+
+	if results != nil && !results.is_reuse {
 		literal_fmt := ast.Fmt{
 			types_reg: c.ts
 			allocator: results.allocator
@@ -397,6 +398,7 @@ fn (c &Cat) run_exec(run Run) {
 }
 
 // run_result_key returns the `ComptimeExecResults` key of the `$run` at `pos` in the declaration `decl_key`.
+// run_result_key is useful to use as key in a result cache.
 fn (c &Cat) run_result_key(pos w.Pos, decl_key string) string {
 	path :: if input := c.facts.get_input(pos.input_id) { input.source } else { '' }
 	return '${path}:${pos.line}:${pos.col}:${decl_key}'@(c.comptime_exec_results.allocator)
