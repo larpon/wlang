@@ -284,7 +284,7 @@ fn test_free() {
 }
 
 fn test_parse_file() {
-	path := os.join_path(os.w_tmp_dir(), 'json_parse_file_test.json')
+	path := os.join_path(os.w_tmp_dir(), 'json_parse_file_test_${os.getpid()}.json')
 	os.write_file(path, '{"a": [true]}') or { panic(err.msg()) }
 	doc := json.parse_file(path) or { panic(err.msg()) }
 	os.rm(path) or {}
