@@ -131,3 +131,6 @@ $load './process.w'
 
 // `os.run`, `os.RunConfig`, `os.RunResult`
 $load './run.w'
+
+// `os.shell_words`, `os.shell_text`, `os.ShellWordsConfig`
+$load './shell.w'

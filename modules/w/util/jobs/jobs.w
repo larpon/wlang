@@ -106,27 +106,10 @@ fn run_one(data &void, i int) {
 		println(job.message)
 	}
 	if s.is_verbose {
-		eprintln('[INFO] running `${command_line(job.args)}`'@temp)
+		eprintln('[INFO] running `${os.shell_text(job.args, context.temp_allocator)}`'@temp)
 	}
 	// NOTE: the command runs on a another thread so passing an arena allocator here is not thread safe
 	s.results[i] = os.run(job.args, env: job.env, allocator: mem.default_allocator())
-}
-
-// command_line returns quoted `args` as one line.
-fn command_line(args []string) string {
-	a :: context.temp_allocator
-	parts := []string{cap: args.len, @allocator: a}
-	for arg in args {
-		is_plain := arg != ''
-		for c in arg {
-			if !(c.is_letter() || c.is_digit() || c in [`-`, `_`, `.`, `/`, `=`, `:`, `,`, `+`, `@`, `%`]) {
-				is_plain = false
-				break
-			}
-		}
-		parts << if is_plain { arg } else { os.quoted_path(arg, a) }
-	}
-	return parts.join(' ', a)
 }
 
 // run runs, and returns results, in order, all `jobs` via `os.run`.
