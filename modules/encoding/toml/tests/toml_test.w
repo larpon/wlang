@@ -44,7 +44,7 @@ fn test_toml() {
 }
 
 fn test_toml_file() {
-	out_path := os.join_path(os.w_tmp_dir(), 'toml_tests')
+	out_path := os.join_path(os.w_tmp_dir(), 'toml_tests_${os.getpid()}')
 	test_file := os.join_path(out_path, 'toml_example.toml')
 	os.mkdir_all(out_path) or { panic(err.msg()) }
 	defer {
