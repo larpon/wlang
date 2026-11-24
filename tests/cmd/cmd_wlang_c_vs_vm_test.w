@@ -15,9 +15,7 @@ c_walker_dirs :: [4]string{'tests', 'examples', 'modules/flag/tests', 'modules/g
 // NOTE: both stdout and stderr is compared
 
 // TODO: bring this list down...
-c_w_c_vs_vm_ignore_file :: [25]string{
-	// closure(s) in C:
-	'tests/cmd/wlang/println_fn_typed_var_call.w',
+c_w_c_vs_vm_ignore_file :: [24]string{
 	// Works but prints OS thread ids which differ between each run/backend
 	'examples/introduction/09_threads.w',
 	// Has `$if @backend.vm` so output differs
