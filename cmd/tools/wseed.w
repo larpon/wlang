@@ -2,6 +2,7 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 $import flag
 $import os
+$import w.exe
 $import w.target
 
 // wseed generate a C source code seed of the self-hosted W compiler used for bootstrapping W.
@@ -118,8 +119,9 @@ fn main() {
 		// seed source embeds `HEAD` commit
 		eprintln('${c_name}: warning: the seed is generated from source that has uncommitted changes:\n${status.output}')
 	}
-	// compiler running *this* program builds `w1`, `w1` builds `w2`, `w2` generate seed C source file(s)
-	wlang :: os.executable()
+	// compiler running *this* program builds `w1`, `w1` builds `w2`, `w2` generate seed C source file(s).
+	// `wlang run` compiles this program to its own executable with the C backend
+	wlang :: exe.w() or { fail(err.msg(), 1) }
 	tmp := os.join_path(os.temp_dir(), '${c_name}_${os.getpid()}')
 	os.mkdir_all(tmp) or { fail(err.msg(), 1) }
 	w1 :: os.join_path(tmp, 'w1')

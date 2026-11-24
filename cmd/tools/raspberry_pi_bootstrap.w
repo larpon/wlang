@@ -2,6 +2,7 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 $import flag
 $import os
+$import w.exe
 
 // raspberry_pi_bootstrap generates a bunch of files needed to bootstrap W on a Raspberry Pi
 // (32-bit ARM Linux, gcc and libffi).
@@ -70,7 +71,7 @@ fn main() {
 	c_file := os.join_path(opt.out, 'wlang_linux_arm32.c')
 
 	// compiler running *this* program build/transpiles self-hosted to C
-	wlang := os.executable()
+	wlang := exe.w() or { fail(err.msg(), 1) }
 	w1 := os.join_path(os.temp_dir(), 'w1_${c_name}_${os.getpid()}')
 	run('${wlang} -b c -o ${w1} cmd/wlang.w')
 	run('${w1} -os linux -arch arm32 -o ${c_file} cmd/wlang.w')
