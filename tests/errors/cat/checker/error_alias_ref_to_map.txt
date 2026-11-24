@@ -1,0 +1,3 @@
+error_alias_ref_to_map.w:1:1: error: alias `CountsRef` cannot be `&#[K]V`, alias `#[K]V` and take it by `&CountsRef`
+alias CountsRef = &#[string]int
+~~~~~

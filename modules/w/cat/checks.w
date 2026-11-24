@@ -138,8 +138,9 @@ fn (c &Cat) check_top_level_decls() {
 					if rec.refs == 0 && rec.kind == .alias_type {
 						c.error_details('alias `${alias_data.ident}` is an alias for `${rec.data.al.ident}`. Aliases of aliases is not allowed'@error, st.pos.with_len(5), 'aliases are max one level in W. Use the aliased type `${rec.data.al.ident}` directly instead'@(c.allocator))
 					}
-					if rec.refs > 0 && rec.kind == .array {
-						c.error('alias `${alias_data.ident}` cannot be `&[]Type`. Arrays are always references, use `[]Type` instead'@error, st.pos.with_len(5))
+					if rec.refs > 0 && (rec.kind == .array || rec.kind == .map_type) {
+						target :: if rec.kind == .array { '[]Type' } else { '#[K]V' }
+						c.error('alias `${alias_data.ident}` cannot be `&${target}`, alias `${target}` and take it by `&${alias_data.ident}`'@error, st.pos.with_len(5))
 					}
 				}
 				.decl {

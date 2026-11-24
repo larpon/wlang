@@ -1,3 +1,3 @@
-error_alias_ref_to_array.w:1:1: error: alias `IntsRef` cannot be `&[]Type`. Arrays are always references, use `[]Type` instead
+error_alias_ref_to_array.w:1:1: error: alias `IntsRef` cannot be `&[]Type`, alias `[]Type` and take it by `&IntsRef`
 alias IntsRef = &[]int
 ~~~~~
