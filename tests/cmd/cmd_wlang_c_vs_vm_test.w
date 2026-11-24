@@ -14,7 +14,7 @@ c_walker_dirs :: [4]string{'tests', 'examples', 'modules/flag/tests', 'modules/g
 // NOTE: only the non-`_test.w` files are traversed since `wlang test` compare C/VM output of `_test.w` files already
 // NOTE: both stdout and stderr is compared
 
-// TODO: bring this list down...
+// TODO: bring this list down... and add JIT to the test "matrix"
 c_w_c_vs_vm_ignore_file :: [19]string{
 	// Works but prints OS thread ids which differ between each run/backend
 	'examples/introduction/09_threads.w',
