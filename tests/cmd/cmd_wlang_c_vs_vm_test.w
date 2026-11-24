@@ -15,7 +15,7 @@ c_walker_dirs :: [4]string{'tests', 'examples', 'modules/flag/tests', 'modules/g
 // NOTE: both stdout and stderr is compared
 
 // TODO: bring this list down...
-c_w_c_vs_vm_ignore_file :: [24]string{
+c_w_c_vs_vm_ignore_file :: [19]string{
 	// Works but prints OS thread ids which differ between each run/backend
 	'examples/introduction/09_threads.w',
 	// Has `$if @backend.vm` so output differs
@@ -35,11 +35,6 @@ c_w_c_vs_vm_ignore_file :: [24]string{
 	'tests/cmd/wlang/errors/ffi_user_lib_not_found.w',
 	// Parser/fmt that does not run / different errors
 	'tests/fmt/comment/comment_hell.w',
-	'tests/parser/closure_local_fn.w',
-	'tests/parser/closure_local_fn_as_var.w',
-	'tests/parser/closure_local_fn_return_type.w',
-	'tests/parser/return_type_fn.w',
-	'tests/parser/struct_instance_method_call_as_var.w',
 	// Ignore for VM speed reasons / tested in other ways
 	'tests/wbc/testdata/wbc_run.w',
 	'tests/cat/testdata/comptime_backend_run.w',
