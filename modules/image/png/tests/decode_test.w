@@ -99,8 +99,8 @@ fn make_builder(width int, height int, bit_depth int, color_type int) Builder {
 		b.data << v
 	}
 	header := []u8{len: 13}
-	binary.write_be_u32(header, 0, u32(width))
-	binary.write_be_u32(header, 4, u32(height))
+	binary.write_be_u32(&header, 0, u32(width))
+	binary.write_be_u32(&header, 4, u32(height))
 	header[8] = u8(bit_depth)
 	header[9] = u8(color_type)
 	b.chunk('IHDR', header)
@@ -116,14 +116,14 @@ fn (b &Builder) add(bytes []u8) {
 
 fn (b &Builder) chunk(kind string, body []u8) {
 	length := []u8{len: 4}
-	binary.write_be_u32(length, 0, u32(body.len))
+	binary.write_be_u32(&length, 0, u32(body.len))
 	b.add(length)
 	start :: b.data.len
 	for i in 0..4 {
 		b.data << kind[i]
 	}
 	b.add(body)
-	binary.write_be_u32(length, 0, crc.crc32(&u8(b.data.data) + start, body.len + 4))
+	binary.write_be_u32(&length, 0, crc.crc32(&u8(b.data.data) + start, body.len + 4))
 	b.add(length)
 	length.free()
 }
@@ -136,7 +136,7 @@ fn (b &Builder) image_data(raw []u8) ! {
 	for i in 0..compressed.len {
 		stream[2 + i] = compressed[i]
 	}
-	binary.write_be_u32(stream, stream.len - 4, adler32.sum_bytes(raw))
+	binary.write_be_u32(&stream, stream.len - 4, adler32.sum_bytes(raw))
 	b.chunk('IDAT', stream)
 	stream.free()
 	compressed.free()

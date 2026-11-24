@@ -8,7 +8,7 @@ $import math.bits
 // help routines for cleaner code but inline for performance
 // quicker than BitField.set_bit
 @[inline]
-fn bit_set(a []u64, n int) {
+fn bit_set(a &[]u64, n int) {
 	byte_offset :: n / digit_bits
 	mask :: u64(1) << u32(n % digit_bits)
 	$if @d.debug {
@@ -17,7 +17,7 @@ fn bit_set(a []u64, n int) {
 	a[byte_offset] |= mask
 }
 
-fn knuth_divide_array_by_array(operand_a []u64, operand_b []u64, quotient []u64, remainder []u64) {
+fn knuth_divide_array_by_array(operand_a []u64, operand_b []u64, quotient &[]u64, remainder &[]u64) {
 	m :: operand_a.len - operand_b.len
 	n :: operand_b.len
 	u := []u64{len: operand_a.len + 1}

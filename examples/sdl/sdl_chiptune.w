@@ -114,7 +114,7 @@ fn (voices []Voice) pick() int {
 	return quietest
 }
 
-fn (voices []Voice) play(waveform int, freq f32, slide f32, amp f32, decay f32, life f32, pw f32) {
+fn (voices &[]Voice) play(waveform int, freq f32, slide f32, amp f32, decay f32, life f32, pw f32) {
 	i :: voices.pick()
 	voices[i].active = true
 	voices[i].waveform = waveform
@@ -129,7 +129,7 @@ fn (voices []Voice) play(waveform int, freq f32, slide f32, amp f32, decay f32, 
 
 // audio_tick mixes `dt` seconds of audio from `voices` into `mix_buf`, converts to little-endian S16, hand it to SDL.
 // Voice state is cached in f32 locals across the inner sample loop for speed.
-fn audio_tick(stream &SDL_AudioStream, buf &void, mix_buf []f32, voices []Voice, dt f32) {
+fn audio_tick(stream &SDL_AudioStream, buf &void, mix_buf &[]f32, voices &[]Voice, dt f32) {
 	if stream == nil {
 		return
 	}
@@ -383,7 +383,7 @@ fn main() {
 		last_tick = now
 		dt := f32(dt_ms) / 1000.0
 
-		audio_tick(stream, audio_buf, mix_buf, voices, dt)
+		audio_tick(stream, audio_buf, &mix_buf, &voices, dt)
 
 		SDL_Delay(2)
 	}

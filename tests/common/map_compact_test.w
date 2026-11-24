@@ -97,7 +97,7 @@ fn test_map_set_while_iterating() {
 	assert m[63] == 126 && m[159] == 318
 }
 
-fn drop_odd(m #[string]int) int {
+fn drop_odd(m &#[string]int) int {
 	visited := 0
 	for k, v in m {
 		visited++
@@ -117,7 +117,7 @@ fn test_map_param_delete_while_iterating() {
 	for i in 0..80 {
 		cm.m['k${i}'] = i
 	}
-	assert drop_odd(cm.m) == 80
+	assert drop_odd(&cm.m) == 80
 	total := 0
 	for _, v in cm.m {
 		total += v

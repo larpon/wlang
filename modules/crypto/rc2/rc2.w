@@ -70,7 +70,7 @@ pub fn make_cipher(key []u8, effective_bits int) !Cipher {
 
 // encrypt_block encrypts first `block_size` bytes of `src` to `dst`.
 // NOTE: `dst` can be the same array as `src`
-pub fn (c &Cipher) encrypt_block(src []u8, dst []u8) ! {
+pub fn (c &Cipher) encrypt_block(src []u8, dst &[]u8) ! {
 	check_block_lens(src, dst)!
 	words := [4]u32{}
 	for i in 0..4 {
@@ -99,7 +99,7 @@ pub fn (c &Cipher) encrypt_block(src []u8, dst []u8) ! {
 
 // decrypt_block decrypts the first `block_size` bytes of `src` to `dst`.
 // NOTE: `dst` can be the same array as `src`
-pub fn (c &Cipher) decrypt_block(src []u8, dst []u8) ! {
+pub fn (c &Cipher) decrypt_block(src []u8, dst &[]u8) ! {
 	check_block_lens(src, dst)!
 	words := [4]u32{}
 	for i in 0..4 {
@@ -154,7 +154,7 @@ pub fn cbc_encrypt(key []u8, effective_bits int, iv []u8, plain []u8, a mem.Allo
 			out[start + i] ^= if start == 0 { iv[i] } else { out[start - block_size + i] }
 		}
 		block := out.slice_view(start, start + block_size)
-		c.encrypt_block(block, block) or { panic(err.msg()) }
+		c.encrypt_block(block, &block) or { panic(err.msg()) }
 	}
 	return out
 }
@@ -172,7 +172,7 @@ pub fn cbc_decrypt(key []u8, effective_bits int, iv []u8, data []u8, a mem.Alloc
 	out := []u8{len: data.len, @allocator: alloc}
 	for start := 0; start < data.len; start += block_size {
 		block := out.slice_view(start, start + block_size)
-		c.decrypt_block(data.slice_view(start, start + block_size), block) or { panic(err.msg()) }
+		c.decrypt_block(data.slice_view(start, start + block_size), &block) or { panic(err.msg()) }
 		for i in 0..block_size {
 			out[start + i] ^= if start == 0 { iv[i] } else { data[start - block_size + i] }
 		}

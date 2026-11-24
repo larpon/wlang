@@ -135,7 +135,7 @@ fn allocate(f &ir.Func, remat []bool, pool RegPool, pairs []bool) Allocation {
 		}
 	}
 	// allocator gives registers first to most used registers of deepest loops
-	sort_by_weight(order, intervals, al)
+	sort_by_weight(&order, intervals, al)
 	res := Allocation{
 		phys:    []int{len: n, init: -1, @allocator: al}
 		phys_hi: []int{len: n, init: -1, @allocator: al}
@@ -155,7 +155,7 @@ fn allocate(f &ir.Func, remat []bool, pool RegPool, pairs []bool) Allocation {
 					continue
 				}
 				if r >= pairs.len || !pairs[r] {
-					take(gp_taken, g * m, lo, hi)
+					take(&gp_taken, g * m, lo, hi)
 					res.phys[r] = pool.gp[g]
 					break
 				}
@@ -163,8 +163,8 @@ fn allocate(f &ir.Func, remat []bool, pool RegPool, pairs []bool) Allocation {
 					first = g
 					continue
 				}
-				take(gp_taken, first * m, lo, hi)
-				take(gp_taken, g * m, lo, hi)
+				take(&gp_taken, first * m, lo, hi)
+				take(&gp_taken, g * m, lo, hi)
 				res.phys[r] = pool.gp[first]
 				res.phys_hi[r] = pool.gp[g]
 				break
@@ -172,7 +172,7 @@ fn allocate(f &ir.Func, remat []bool, pool RegPool, pairs []bool) Allocation {
 		} else if pool.fp_cross_call || !intervals[r].cross_call {
 			for x in 0..pool.fp.len {
 				if !is_taken(fp_taken, x * m, lo, hi) {
-					take(fp_taken, x * m, lo, hi)
+					take(&fp_taken, x * m, lo, hi)
 					res.phys[r] = pool.fp[x]
 					break
 				}
@@ -218,14 +218,14 @@ fn is_taken(taken []bool, base int, lo int, hi int) bool {
 	return false
 }
 
-fn take(taken []bool, base int, lo int, hi int) {
+fn take(taken &[]bool, base int, lo int, hi int) {
 	for i in lo..hi + 1 {
 		taken[base + i] = true
 	}
 }
 
 // sort_by_weight sorts the registers `order` by their interval weight, the highest first. The sort is stable.
-fn sort_by_weight(order []int, intervals []LiveInterval, al mem.Allocator) {
+fn sort_by_weight(order &[]int, intervals []LiveInterval, al mem.Allocator) {
 	tmp := []int{len: order.len, @allocator: al}
 	for width := 1; width < order.len; width *= 2 {
 		for lo := 0; lo < order.len; lo += 2 * width {

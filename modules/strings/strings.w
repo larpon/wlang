@@ -20,7 +20,7 @@ pub fn new_builder(cap int, allocator mem.Allocator) Builder {
 
 // write_byte writes a single byte to the string/bytes that is getting built.
 @[inline]
-pub fn (b Builder) write_byte(c u8) {
+pub fn (b &Builder) write_byte(c u8) {
 	if b.len < b.cap {
 		p := &u8(b.data)
 		p[b.len] = c
@@ -31,7 +31,7 @@ pub fn (b Builder) write_byte(c u8) {
 }
 
 // write_ptr writes `len` bytes from `p` to the string/bytes that is getting built.
-pub fn (b Builder) write_ptr(p &u8, len int) {
+pub fn (b &Builder) write_ptr(p &u8, len int) {
 	if len <= 0 {
 		return
 	}
@@ -49,7 +49,7 @@ pub fn (b Builder) write_string(s string) {
 
 // writeln writes the bytes of `s` followed by a newline.
 @[inline]
-pub fn (b Builder) writeln(s string) {
+pub fn (b &Builder) writeln(s string) {
 	b.write_ptr(s.str, int(s.len))
 	b << u8(10)
 }
@@ -61,12 +61,12 @@ pub fn (b Builder) write_bytes(data []u8) {
 
 // write_u8 writes a single byte to the string/bytes that is getting built.
 @[inline]
-pub fn (b Builder) write_u8(data u8) {
+pub fn (b &Builder) write_u8(data u8) {
 	b << data
 }
 
 // write_rune writes the `rune` `r` UTF-8 encoded to the string/bytes that is getting built.
-pub fn (b Builder) write_rune(r rune) {
+pub fn (b &Builder) write_rune(r rune) {
 	cp := u32(r)
 	if cp < 0x80 {
 		b << u8(cp)
@@ -87,7 +87,7 @@ pub fn (b Builder) write_rune(r rune) {
 
 // reserve reserves `b`'s capacity to fit `extra` more bytes by, at least, doubling it.
 // reserve returns `false` and leaves `b` unmodified if `extra` bytes can not be allocated.
-pub fn (b Builder) reserve(extra int) bool {
+pub fn (b &Builder) reserve(extra int) bool {
 	if extra < 0 || extra > c_builder_cap_max - b.len {
 		return false
 	}

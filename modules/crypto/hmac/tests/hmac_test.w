@@ -12,7 +12,7 @@ fn key_bytes(n int) []u8 {
 
 fn hmac_hex(key []u8, msg string) string {
 	out := []u8{len: sha3.size_256}
-	hmac.hmac(sha3.make_hasher256(), key, msg.bytes(), out) or { panic(err.msg()) }
+	hmac.hmac(sha3.make_hasher256(), key, msg.bytes(), &out) or { panic(err.msg()) }
 	res :: hex.encode(out)
 	out.free()
 	return res
@@ -46,7 +46,7 @@ fn test_equal() {
 
 fn test_hmac_output_too_short() {
 	out := []u8{len: 31}
-	hmac.hmac(sha3.make_hasher256(), 'key'.bytes(), 'msg'.bytes(), out) or {
+	hmac.hmac(sha3.make_hasher256(), 'key'.bytes(), 'msg'.bytes(), &out) or {
 		assert err.msg() == 'hmac: output must be at least 32 bytes, got 31'
 		out.free()
 		return

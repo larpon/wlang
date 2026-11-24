@@ -4,7 +4,7 @@
 $import mem
 
 // hmac writes a HMAC (RFC 2104) of `msg` under `key` to `out` using `h` as hasher.
-pub fn hmac(h $T, key []u8, msg []u8, out []u8, a mem.Allocator) !
+pub fn hmac(h $T, key []u8, msg []u8, out &[]u8, a mem.Allocator) !
 $modify {
 	ti :: $typeof(T)
 	if ti.kind != .struct {
@@ -34,7 +34,7 @@ $modify {
 }
 
 // start starts HMAC hashers `inner` and `outer` with `key`, using `pad` of block size as scratch.
-pub fn start(inner &$T, outer &$T, key []u8, pad []u8) !
+pub fn start(inner &$T, outer &$T, key []u8, pad &[]u8) !
 $modify {
 	ti :: $typeof(T)
 	if !ti.has_method('write') || !ti.has_method('sum') {
@@ -66,7 +66,7 @@ $modify {
 }
 
 // finish finishes MAC of message in `inner` and writes it to `out`, using `mid` of digest size as scratch.
-pub fn finish(inner &$T, outer &$T, mid []u8, out []u8) !
+pub fn finish(inner &$T, outer &$T, mid &[]u8, out &[]u8) !
 $modify {
 	ti :: $typeof(T)
 	if !ti.has_method('write') || !ti.has_method('sum') {

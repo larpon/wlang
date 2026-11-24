@@ -219,7 +219,7 @@ fn (c &HostCaller) call_value(fn_name string, callee bytecode.Value, args []Host
 	}
 	values := []bytecode.Value{cap: args.len, @allocator: context.temp_allocator}
 	for i, a in args {
-		values << c.arg_value(a, arg_blocks) or { return error('${fn_name}: argument ${i + 1}: ${err.msg()}'@error) }
+		values << c.arg_value(a, &arg_blocks) or { return error('${fn_name}: argument ${i + 1}: ${err.msg()}'@error) }
 	}
 	c.push_host_frame()!
 	machine.stack_push(callee)
@@ -281,7 +281,7 @@ fn (c &HostCaller) error_of(fn_name string, value bytecode.Value) IError {
 
 // arg_value returns the `a` VM value.
 // NOTE: aggregates are copied into memory added to `blocks`.
-fn (c &HostCaller) arg_value(a HostArg, blocks []&void) !bytecode.Value {
+fn (c &HostCaller) arg_value(a HostArg, blocks &[]&void) !bytecode.Value {
 	if a.kind == .primitive || a.kind == .enum {
 		return bytecode.read_native_primitive(a.data, c.prim_of(a.type_name, a.kind, a.size)!)
 	}
@@ -349,7 +349,7 @@ fn (c &HostCaller) type_id_of(name string, size int) !u16 {
 // copy_value copies VM type `tid` value from `src` to `dst`.
 // Copies to the VM are added to `blocks`
 // NOTE: arrays and maps currently does NOT an allocator, which means the VM code can not grow them unless they are cloned into VM memory first!
-fn (c &HostCaller) copy_value(dst &u8, src &u8, tid u16, direction Direction, blocks []&void) ! {
+fn (c &HostCaller) copy_value(dst &u8, src &u8, tid u16, direction Direction, blocks &[]&void) ! {
 	rt := c.machine.memory().rt_types.get(tid)
 	match rt.kind {
 		.prim, .rune, .enum, .nil, .void {
@@ -432,7 +432,7 @@ fn (c &HostCaller) copy_value(dst &u8, src &u8, tid u16, direction Direction, bl
 
 // copy_map copies map `src` of VM type `rt` to `dst`, entry by entry, with copies of all keys and values.
 // NOTE: A copy to the VM has its buffers added to `blocks` and no allocator so VM code can not currently add entries :(
-fn (c &HostCaller) copy_map(dst &u8, src &u8, rt &bytecode.RtType, direction Direction, blocks []&void) ! {
+fn (c &HostCaller) copy_map(dst &u8, src &u8, rt &bytecode.RtType, direction Direction, blocks &[]&void) ! {
 	from := &map(src)
 	to := __new_map_alloc(from.key_bytes, from.value_bytes, from.key_kind, c.allocator)
 	key := &u8(c.allocator.alloc(u64(from.key_bytes)))
@@ -489,7 +489,7 @@ fn (c &HostCaller) fields_have_references(rt &bytecode.RtType) bool {
 }
 
 // alloc_for returns `size` bytes for a copy in `direction`. VM copies are added to `blocks`.
-fn (c &HostCaller) alloc_for(direction Direction, size u64, blocks []&void) &void {
+fn (c &HostCaller) alloc_for(direction Direction, size u64, blocks &[]&void) &void {
 	block := c.allocator.alloc(size)
 	if direction == .to_vm {
 		blocks << block

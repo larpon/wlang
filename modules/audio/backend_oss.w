@@ -69,7 +69,7 @@ fn oss_context_init(ctx &Context) string {
 	return ''
 }
 
-fn oss_enumerate(ctx &Context, device_type DeviceType, out []DeviceInfo) {
+fn oss_enumerate(ctx &Context, device_type DeviceType, out &[]DeviceInfo) {
 	out << DeviceInfo{
 		id:          c_oss_default_device
 		name:        'Default OSS device'

@@ -238,12 +238,12 @@ pub fn c_jobs(b &CBuild, a mem.Allocator) !CJobs {
 	objects := []string{@allocator: a}
 	for i, path in program_files {
 		key := fnv1a.sum64_string('${b.program[i]}\x00${compiler_id}'@(a)).hex()
-		cj.add_object(tc, cflags, path, os.join_path(obj_dir, key, '${c_name}.o'@(a), a), is_cached, objects, a)
+		cj.add_object(tc, cflags, path, os.join_path(obj_dir, key, '${c_name}.o'@(a), a), is_cached, &objects, a)
 	}
 	for src in b.sources {
 		text := os.read_file(src, a) or { return error('could not read C source "${src}" of a `\$c` block: ${err.msg()}'@error) }
 		key := fnv1a.sum64_string('${src}\x00${text}\x00${compiler_id}'@(a)).hex()
-		cj.add_object(tc, cflags, src, os.join_path(obj_dir, key, '${os.file_name(src, a).all_before_last('.', a)}.o'@(a), a), is_cached, objects, a)
+		cj.add_object(tc, cflags, src, os.join_path(obj_dir, key, '${os.file_name(src, a).all_before_last('.', a)}.o'@(a), a), is_cached, &objects, a)
 	}
 	link := []string{@allocator: a}
 	link << tc.cc
@@ -284,7 +284,7 @@ pub fn c_jobs(b &CBuild, a mem.Allocator) !CJobs {
 	return cj
 }
 
-fn (cj &CJobs) add_object(tc &Toolchain, cflags []string, src string, obj string, is_cached bool, objects []string, a mem.Allocator) {
+fn (cj &CJobs) add_object(tc &Toolchain, cflags []string, src string, obj string, is_cached bool, objects &[]string, a mem.Allocator) {
 	objects << obj
 	has_deps := is_cached && tc.kind in [.gcc, .clang, .zig_cc, .tcc]
 	if has_deps && is_object_cached(obj, a) {

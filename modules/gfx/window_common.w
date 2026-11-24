@@ -75,15 +75,15 @@ pub struct WindowDesc {
 	is_vsync     bool = true // pace `present` to the display, see `set_vsync`
 }
 
-// window_grow_scratch returns `scratch` grown to at least `byte_count` bytes, freeing the old memory if it reallocates.
-fn (c &Context) window_grow_scratch(scratch []u8, byte_count int) []u8 {
+// window_grow_scratch grows `scratch` to at least `byte_count` bytes, freeing the old memory if it reallocates.
+fn (c &Context) window_grow_scratch(scratch &[]u8, byte_count int) {
 	if scratch.len >= byte_count {
-		return scratch
+		return
 	}
 	if scratch.len > 0 {
 		scratch.free()
 	}
-	return []u8{len: byte_count, @allocator: c.allocator}
+	*scratch = []u8{len: byte_count, @allocator: c.allocator}
 }
 
 // window_present_pixels returns the CPU side rgba8 pixels of window render target `img`, read back into

@@ -52,7 +52,7 @@ fn coreaudio_backend() BackendVTable {
 	return BackendVTable{
 		kind:           .coreaudio
 		name:           'coreaudio'
-		enumerate_:     fn(ctx &Context, device_type DeviceType, out []DeviceInfo) {
+		enumerate_:     fn(ctx &Context, device_type DeviceType, out &[]DeviceInfo) {
 			is_capture :: if device_type.is_capture() && device_type != .duplex { 1 } else { 0 }
 			for i in 0..ca_device_count(is_capture) {
 				info := CADeviceInfo{}

@@ -1,7 +1,7 @@
 $import mem
 $import compress.huffman
 
-fn walk_msb(h &huffman.Decode, bits []u8, at []int) int {
+fn walk_msb(h &huffman.Decode, bits []u8, at &[]int) int {
 	if h.single >= 0 {
 		return h.single
 	}
@@ -22,7 +22,7 @@ fn walk_msb(h &huffman.Decode, bits []u8, at []int) int {
 	return -1
 }
 
-fn bits_of(out []u8, at int, v int, n int) int {
+fn bits_of(out &[]u8, at int, v int, n int) int {
 	for k in 0..n {
 		out[at + k] = u8((v >> (n - 1 - k)) & 1)
 	}
@@ -59,9 +59,9 @@ fn test_canonical_codes() ! {
 	buf := []u8{len: 64, @allocator: al}
 	at := []int{len: 1, @allocator: al}
 	for s in 0..8 {
-		n :: bits_of(buf, 0, int(e.code[s]), int(e.len[s]))
+		n :: bits_of(&buf, 0, int(e.code[s]), int(e.len[s]))
 		at[0] = 0
-		got :: walk_msb(h, buf, at)
+		got :: walk_msb(h, buf, &at)
 		assert got == s
 		assert at[0] == n
 	}

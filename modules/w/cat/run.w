@@ -565,7 +565,7 @@ fn (c &Cat) run_body(unit &Unit, live #[string]bool, pre_stmts []ast.StmtId, cal
 			out << sid
 			continue
 		}
-		c.add_live_decls(unit, live, sid, out)
+		c.add_live_decls(unit, live, sid, &out)
 	}
 	ordered := c.order_by_deps(a, out, builtin_end)
 	out.free()
@@ -589,7 +589,7 @@ fn (c &Cat) run_body(unit &Unit, live #[string]bool, pre_stmts []ast.StmtId, cal
 
 // add_live_decls appends declaration `sid` of `unit` in `live` with its global init statements to `out`, or those of
 // an unscoped block `sid`, like script globals after a top level `defer`.
-fn (c &Cat) add_live_decls(unit &Unit, live #[string]bool, sid ast.StmtId, out []ast.StmtId) {
+fn (c &Cat) add_live_decls(unit &Unit, live #[string]bool, sid ast.StmtId, out &[]ast.StmtId) {
 	a := unit.code_ast
 	st :: a.stmt(sid)
 	if st.kind == .block && !st.data.block.is_scoped {

@@ -93,10 +93,12 @@ fn (c &Cat) check_expr_kind(id ast.ExprId, expected_type types.TypeId) types.Typ
 			return c.check_struct_init(id, e, expected_type)
 		}
 		.array_init {
-			return c.check_array_init(id, e, expected_type)
+			// a literal is a value, `&[...]` takes its address
+			return c.check_array_init(id, e, c.ts.with_refs(expected_type, 0))
 		}
 		.map_init {
-			return c.check_map_init(id, e, expected_type)
+			// a literal is a value, `&#{...}` takes its address
+			return c.check_map_init(id, e, c.ts.with_refs(expected_type, 0))
 		}
 		.fn_expr {
 			fn_data := a.fn_data(e)
@@ -790,6 +792,12 @@ fn (c &Cat) check_prefix(id ast.ExprId, e ast.Expr, expected_type types.TypeId) 
 				&& a.expr_kind(a.expr(prefix.right).data.ident.left) == .struct_init {
 				c.error('address-of operator `&` requires a variable, field or element operand. Use e.g. `&var`, `&s.field` or `&a[i]`'@error, e.pos.with_len(a.expr(prefix.right).pos.index - e.pos.index + 1))
 			}
+			if !is_generated && c.is_array_or_map_value(operand_type) {
+				param :: c.read_only_param_of(prefix.right)
+				if param != '' {
+					c.error('cannot take `&` of an array or map of read-only parameter `${param}`, take it by `&`'@error, e.pos)
+				}
+			}
 			operand_type = c.to_concrete_type(prefix.right, operand_type)
 			return c.ts.with_refs(operand_type, c.type_ref_count(operand_type) + 1)
 		}
@@ -1250,7 +1258,7 @@ fn (c &Cat) check_match_cond(id ast.ExprId, subject ast.ExprId, subject_type typ
 }
 
 // collect_arms adds enum fields tested by arm condition `id`, like `subject == .x || ...`, to `tested_fields`.
-fn (c &Cat) collect_arms(id ast.ExprId, tested_fields #[string]bool) {
+fn (c &Cat) collect_arms(id ast.ExprId, tested_fields &#[string]bool) {
 	if id == ast.c_nothing {
 		return
 	}

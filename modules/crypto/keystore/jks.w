@@ -140,7 +140,7 @@ fn check_jks_integrity(body []u8, expected []u8, password string, alloc mem.Allo
 	h.write(password_utf16)
 	h.write(salt)
 	h.write(body)
-	h.sum(digest) or { panic(err.msg()) }
+	h.sum(&digest) or { panic(err.msg()) }
 	if !hmac.equal(digest, expected) {
 		return error('keystore: wrong store password or corrupted keystore, the JKS integrity check failed'@error, code: c_err_wrong_password)
 	}
@@ -176,7 +176,7 @@ fn recover_jks_key(protected_key []u8, password string, alloc mem.Allocator) ![]
 		h := sha1.make_hasher()
 		h.write(password_utf16)
 		h.write(block)
-		h.sum(block) or { panic(err.msg()) }
+		h.sum(&block) or { panic(err.msg()) }
 		for i in 0..int_min(sha1.size, cipher.len - start) {
 			plain[start + i] = cipher[start + i] ^ block[i]
 		}
@@ -184,7 +184,7 @@ fn recover_jks_key(protected_key []u8, password string, alloc mem.Allocator) ![]
 	h := sha1.make_hasher()
 	h.write(password_utf16)
 	h.write(plain)
-	h.sum(check) or { panic(err.msg()) }
+	h.sum(&check) or { panic(err.msg()) }
 	if !hmac.equal(check, encrypted.slice_view(encrypted.len - sha1.size, encrypted.len)) {
 		plain.free()
 		return error('wrong key password', code: c_err_wrong_password)

@@ -63,10 +63,10 @@ pub fn (n &Name) str(a mem.Allocator) string {
 			}
 		}
 		key :: short_attribute_name(attribute.oid)
-		append_string(text, if key.len > 0 { key } else { attribute.oid })
+		append_string(&text, if key.len > 0 { key } else { attribute.oid })
 		text << `=`
 		if attribute.der.len > 0 {
-			append_string(text, attribute.value)
+			append_string(&text, attribute.value)
 			continue
 		}
 		for j in 0..int(attribute.value.len) {
@@ -392,7 +392,7 @@ pub fn marshal_name(n &Name, a mem.Allocator) ![]u8 {
 	return w.clone_bytes(a)!
 }
 
-fn append_string(out []u8, text string) {
+fn append_string(out &[]u8, text string) {
 	for i in 0..int(text.len) {
 		out << text.at(i)
 	}

@@ -1755,11 +1755,11 @@ pub struct WalkParams {
 pub fn walk_ext(path string, ext string, opts WalkParams) []string {
 	alloc :: __pick_allocator(opts.allocator, context.@allocator)
 	res := []string{@allocator: alloc}
-	impl_walk_ext(path, ext, res, opts, alloc)
+	impl_walk_ext(path, ext, &res, opts, alloc)
 	return res
 }
 
-fn impl_walk_ext(path string, ext string, out []string, opts WalkParams, alloc mem.Allocator) {
+fn impl_walk_ext(path string, ext string, out &[]string, opts WalkParams, alloc mem.Allocator) {
 	if !is_dir(path, alloc) {
 		return
 	}

@@ -203,7 +203,7 @@ pub fn (c &Compiler) compile(node &ast.Ast) ! {
 			start := c.code_end()
 			c.stmt(stmt_id)
 			if c.is_global_fn_decl(node, stmt_id) {
-				c.append_fn_def_code(program_fn_defs, start)
+				c.append_fn_def_code(&program_fn_defs, start)
 			}
 		}
 		if !c.is_last_op(.return_value) && !c.is_last_op(.return) {
@@ -568,7 +568,7 @@ fn (c &Compiler) is_global_fn_decl(code_ast &ast.Ast, stmt_id ast.StmtId) bool {
 }
 
 // append_fn_def_code appends the code from `start` to the end to `defs` (fn without captures).
-fn (c &Compiler) append_fn_def_code(defs []u8, start u32) {
+fn (c &Compiler) append_fn_def_code(defs &[]u8, start u32) {
 	code :: c.fun.chunk.code
 	i := start
 	for i < u32(code.len) {
@@ -891,7 +891,7 @@ pub fn (c &Compiler) code_end() u32 {
 
 // patch_jumps_to writes `target_pos` into every jump placeholder in `list[from_index..]` and trims `list` back to `from_index`.
 // This is useful for `continues` and `exits` in nested and/or sub-sequent loops.
-pub fn (c &Compiler) patch_jumps_to(list []int, from_index int, target_pos u32) {
+pub fn (c &Compiler) patch_jumps_to(list &[]int, from_index int, target_pos u32) {
 	for i in from_index..list.len {
 		c.patch_jump(list[i], target_pos)
 	}

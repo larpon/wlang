@@ -17,7 +17,7 @@ fn require_suite(dir string) string {
 	return path
 }
 
-fn sort_strings(a []string) {
+fn sort_strings(a &[]string) {
 	for i in 1..a.len {
 		item := a[i]
 		j := i - 1
@@ -91,7 +91,7 @@ fn canonical_json(node &json.Any) string {
 			for item in node.items {
 				parts << canonical_json(&item)
 			}
-			sort_strings(parts)
+			sort_strings(&parts)
 			return '[${parts.join(',')}]'
 		}
 		.map {
@@ -107,7 +107,7 @@ fn canonical_json(node &json.Any) string {
 			for item in node.items {
 				parts << '${to.json_string(item.key)}:${canonical_json(&item)}'
 			}
-			sort_strings(parts)
+			sort_strings(&parts)
 			return '{${parts.join(',')}}'
 		}
 	}

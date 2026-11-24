@@ -68,12 +68,12 @@ pub struct MT19937RNG {
 
 fn get_first_state(seed_data []u32) []u64 {
 	state := []u64{len: nn}
-	calculate_state(seed_data, state)
+	calculate_state(seed_data, &state)
 	return state
 }
 
 // calculate_state returns a random state array calculated from the `seed_data`.
-fn calculate_state(seed_data []u32, state []u64) {
+fn calculate_state(seed_data []u32, state &[]u64) {
 	lo := u64(seed_data[0])
 	hi := u64(seed_data[1])
 	state[0] = u64((hi << 32) | lo)
@@ -89,7 +89,7 @@ pub fn (rng &MT19937RNG) seed(seed_data []u32) {
 		eprintln('mt19937 needs only two 32bit integers as seed: [lower, higher]')
 		exit(1)
 	}
-	calculate_state(seed_data, rng.state)
+	calculate_state(seed_data, &rng.state)
 	rng.mti = nn
 	rng.bytes_left = 0
 	rng.buffer = 0

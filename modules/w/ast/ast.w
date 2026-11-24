@@ -815,7 +815,7 @@ $if @d.dump_ast || @d.dump_program {
 }
 
 // collect_idents_in_expr appends the id of every `.ident` expression of `id` (+ children) to `out`.
-pub fn (a &Ast) collect_idents_in_expr(id ExprId, out []ExprId) {
+pub fn (a &Ast) collect_idents_in_expr(id ExprId, out &[]ExprId) {
 	if id == c_nothing {
 		return
 	}
@@ -835,7 +835,7 @@ pub fn (a &Ast) collect_idents_in_expr(id ExprId, out []ExprId) {
 }
 
 // collect_idents_in_stmt appends the id of every `.ident` expression of `id` (+ children) to `out`.
-pub fn (a &Ast) collect_idents_in_stmt(id StmtId, out []ExprId) {
+pub fn (a &Ast) collect_idents_in_stmt(id StmtId, out &[]ExprId) {
 	if id == c_nothing {
 		return
 	}

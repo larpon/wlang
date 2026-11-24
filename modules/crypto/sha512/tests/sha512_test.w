@@ -37,9 +37,9 @@ fn counting(n int) []u8 {
 	return data
 }
 
-fn hmac_hex(h sha512.Hasher, key []u8, msg []u8) string {
+fn hmac_hex(h sha512.Hasher, key &[]u8, msg &[]u8) string {
 	out := []u8{len: h.size()}
-	hmac.hmac(h, key, msg, out) or { panic(err.msg()) }
+	hmac.hmac(h, key, msg, &out) or { panic(err.msg()) }
 	res :: hex.encode(out)
 	out.free()
 	key.free()
@@ -73,7 +73,7 @@ fn test_split_writes_match_one_write() {
 		h.write(part.slice_view(0, n / 3))
 		h.write(part.slice_view(n / 3, n))
 		got := []u8{len: sha512.size}
-		h.sum(got) or { panic(err.msg()) }
+		h.sum(&got) or { panic(err.msg()) }
 		assert hex.encode(got) == hex.encode(want)
 		got.free()
 		want.free()
@@ -90,10 +90,10 @@ fn test_digest_does_not_change_hasher() {
 	assert first == second
 	h.write_byte(u8(`c`))
 	got := []u8{len: sha512.size_384}
-	h.sum(got) or { panic(err.msg()) }
+	h.sum(&got) or { panic(err.msg()) }
 	assert hex.encode(got) == 'cb00753f45a35e8bb5a03d699ac65007272c32ab0eded1631a8b605a43ff5bed8086072ba1e7cc2358baeca134c825a7'
 	h.reset()
-	h.sum(got) or { panic(err.msg()) }
+	h.sum(&got) or { panic(err.msg()) }
 	assert hex.encode(got) == '38b060a751ac96384cd9327eb1b1e36a21fdb71114be07434c0cc7bf63f6e1da274edebfe76f65fbd51ad2f14898b95b'
 	got.free()
 }
@@ -122,7 +122,7 @@ fn test_pbkdf2_hmac_sha512() {
 	out := []u8{len: 64}
 	password := 'password'.bytes()
 	salt := 'salt'.bytes()
-	pbkdf2.key(sha512.make_hasher(), password, salt, 1, out) or { panic(err.msg()) }
+	pbkdf2.key(sha512.make_hasher(), password, salt, 1, &out) or { panic(err.msg()) }
 	assert hex.encode(out) == '867f70cf1ade02cff3752599a3a53dc4af34c7a669815ae5d513554e1c8cf252c02d470a285a0501bad999bfe943c08f050235d7d68b1da55e63f73b60a57fce'
 	out.free()
 	password.free()
@@ -132,7 +132,7 @@ fn test_pbkdf2_hmac_sha512() {
 fn test_sum_output_too_short() {
 	h := sha512.make_hasher()
 	out := []u8{len: 15}
-	h.sum(out) or {
+	h.sum(&out) or {
 		assert err.msg() == 'sha512: digest output must be at least ${sha512.make_hasher().size()} bytes, got 15'
 		out.free()
 		return

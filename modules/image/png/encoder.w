@@ -41,24 +41,24 @@ pub fn encode(im &image.Image, config EncodeConfig) ![]u8 {
 		out[i] = c_signature[i]
 	}
 	pos := 8
-	write_chunk_start(out, pos, .ihdr, c_ihdr_len)
-	binary.write_be_u32(out, pos + 8, u32(im.width))
-	binary.write_be_u32(out, pos + 12, u32(im.height))
+	write_chunk_start(&out, pos, .ihdr, c_ihdr_len)
+	binary.write_be_u32(&out, pos + 8, u32(im.width))
+	binary.write_be_u32(&out, pos + 12, u32(im.height))
 	out[pos + 16] = u8(8)
 	out[pos + 17] = u8(ColorType.rgba)
-	write_chunk_crc(out, pos, c_ihdr_len)
+	write_chunk_crc(&out, pos, c_ihdr_len)
 	pos += 12 + c_ihdr_len
-	write_chunk_start(out, pos, .idat, idat_len)
+	write_chunk_start(&out, pos, .idat, idat_len)
 	out[pos + 8] = c_zlib_cmf
 	out[pos + 9] = zlib_flags(config.level)
 	if compressed.len > 0 {
 		mem.memcpy(&u8(out.data) + pos + 10, compressed.data, isize(compressed.len))
 	}
-	binary.write_be_u32(out, pos + 10 + compressed.len, adler32.sum_bytes(raw))
-	write_chunk_crc(out, pos, idat_len)
+	binary.write_be_u32(&out, pos + 10 + compressed.len, adler32.sum_bytes(raw))
+	write_chunk_crc(&out, pos, idat_len)
 	pos += 12 + idat_len
-	write_chunk_start(out, pos, .iend, 0)
-	write_chunk_crc(out, pos, 0)
+	write_chunk_start(&out, pos, .iend, 0)
+	write_chunk_crc(&out, pos, 0)
 	return out
 }
 
@@ -86,12 +86,12 @@ fn zlib_flags(level int) u8 {
 	return u8(0xDA)
 }
 
-fn write_chunk_start(out []u8, pos int, kind Chunk, body_len int) {
+fn write_chunk_start(out &[]u8, pos int, kind Chunk, body_len int) {
 	binary.write_be_u32(out, pos, u32(body_len))
 	binary.write_be_u32(out, pos + 4, u32(kind))
 }
 
-fn write_chunk_crc(out []u8, pos int, body_len int) {
+fn write_chunk_crc(out &[]u8, pos int, body_len int) {
 	binary.write_be_u32(out, pos + 8 + body_len, crc.crc32(&u8(out.data) + pos + 4, body_len + 4))
 }
 

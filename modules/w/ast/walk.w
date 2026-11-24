@@ -5,12 +5,12 @@ $import mem
 // child_exprs returns child expressions of `id`.
 pub fn (a &Ast) child_exprs(id ExprId, al mem.Allocator) []ExprId {
 	ids := []ExprId{cap: 4, @allocator: __pick_allocator(al, context.@allocator)}
-	a.add_child_exprs(id, ids)
+	a.add_child_exprs(id, &ids)
 	return ids
 }
 
 // add_child_exprs adds the child expressions of `id` to `ids`.
-pub fn (a &Ast) add_child_exprs(id ExprId, ids []ExprId) {
+pub fn (a &Ast) add_child_exprs(id ExprId, ids &[]ExprId) {
 	if id == c_nothing {
 		return
 	}
@@ -96,12 +96,12 @@ pub fn (a &Ast) add_child_exprs(id ExprId, ids []ExprId) {
 // stmt_exprs returns the expressions of `id`.
 pub fn (a &Ast) stmt_exprs(id StmtId, al mem.Allocator) []ExprId {
 	ids := []ExprId{cap: 4, @allocator: __pick_allocator(al, context.@allocator)}
-	a.add_stmt_exprs(id, ids)
+	a.add_stmt_exprs(id, &ids)
 	return ids
 }
 
 // add_stmt_exprs adds the expressions of `id` to `ids`.
-pub fn (a &Ast) add_stmt_exprs(id StmtId, ids []ExprId) {
+pub fn (a &Ast) add_stmt_exprs(id StmtId, ids &[]ExprId) {
 	if id == c_nothing {
 		return
 	}
@@ -152,12 +152,12 @@ pub fn (a &Ast) add_stmt_exprs(id StmtId, ids []ExprId) {
 // child_stmts returns the child statements of `id`.
 pub fn (a &Ast) child_stmts(id ExprId, al mem.Allocator) []StmtId {
 	ids := []StmtId{cap: 4, @allocator: __pick_allocator(al, context.@allocator)}
-	a.add_child_stmts(id, ids)
+	a.add_child_stmts(id, &ids)
 	return ids
 }
 
 // add_child_stmts adds the child statements of `id` to `ids`.
-pub fn (a &Ast) add_child_stmts(id ExprId, ids []StmtId) {
+pub fn (a &Ast) add_child_stmts(id ExprId, ids &[]StmtId) {
 	if id == c_nothing {
 		return
 	}
@@ -198,12 +198,12 @@ pub fn (a &Ast) add_child_stmts(id ExprId, ids []StmtId) {
 // stmt_stmts returns the statements of `id`.
 pub fn (a &Ast) stmt_stmts(id StmtId, al mem.Allocator) []StmtId {
 	ids := []StmtId{cap: 4, @allocator: __pick_allocator(al, context.@allocator)}
-	a.add_stmt_stmts(id, ids)
+	a.add_stmt_stmts(id, &ids)
 	return ids
 }
 
 // add_stmt_stmts adds the statements of `id` to `ids`.
-pub fn (a &Ast) add_stmt_stmts(id StmtId, ids []StmtId) {
+pub fn (a &Ast) add_stmt_stmts(id StmtId, ids &[]StmtId) {
 	if id == c_nothing {
 		return
 	}
@@ -234,7 +234,7 @@ pub fn (a &Ast) add_stmt_stmts(id StmtId, ids []StmtId) {
 }
 
 // drop_nothing_stmts removes the `c_nothing` ids from `start` on.
-fn drop_nothing_stmts(ids []StmtId, start int) {
+fn drop_nothing_stmts(ids &[]StmtId, start int) {
 	kept := start
 	for i := start; i < int(ids.len); i++ {
 		if ids[i] != c_nothing {
@@ -246,7 +246,7 @@ fn drop_nothing_stmts(ids []StmtId, start int) {
 }
 
 // drop_nothing removes the `c_nothing` ids from `start` on.
-fn drop_nothing(ids []ExprId, start int) {
+fn drop_nothing(ids &[]ExprId, start int) {
 	kept := start
 	for i := start; i < int(ids.len); i++ {
 		if ids[i] != c_nothing {

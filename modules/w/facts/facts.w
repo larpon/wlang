@@ -639,7 +639,7 @@ fn (f &Facts) resolve_nested(t types.TypeId, scope_id string, ptr bool, follow_a
 	}
 	resolved := f.resolve_nested_uncached(t, key, scope_id, ptr, follow_alias, nested_depth)
 	visited := #[types.TypeId]bool{@allocator: context.@allocator}
-	if f.nested_is_resolved(resolved, visited) {
+	if f.nested_is_resolved(resolved, &visited) {
 		if key in f.nested_resolved {
 			// a recursive resolve of the same type stored it already
 			f.nested_resolved[key] = resolved
@@ -665,7 +665,7 @@ fn (f &Facts) nested_resolving_done(key string) {
 }
 
 // nested_is_resolved returns `true` if `t` holds no `TRef`/`Deferred` a `nested` resolve would resolve.
-fn (f &Facts) nested_is_resolved(t types.TypeId, visited #[types.TypeId]bool) bool {
+fn (f &Facts) nested_is_resolved(t types.TypeId, visited &#[types.TypeId]bool) bool {
 	if t in visited || t in f.nested_cut {
 		return true
 	}

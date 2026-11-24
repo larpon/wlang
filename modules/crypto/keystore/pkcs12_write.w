@@ -141,8 +141,8 @@ fn make_pfx(content []u8, password string, alloc mem.Allocator) ![]u8 {
 		pfx.free()
 	}
 	rand.read(salt)!
-	pkcs12_key(sha256.make_hasher(), password_bmp, salt, c_pkcs12_mac_id, c_write_rounds, key, alloc)!
-	hmac.hmac(sha256.make_hasher(), key, content, mac, alloc) or { panic(err.msg()) }
+	pkcs12_key(sha256.make_hasher(), password_bmp, salt, c_pkcs12_mac_id, c_write_rounds, &key, alloc)!
+	hmac.hmac(sha256.make_hasher(), key, content, &mac, alloc) or { panic(err.msg()) }
 	pfx.begin_sequence()
 	pfx.write_integer_i64(3)
 	pfx.begin_sequence()
@@ -190,7 +190,7 @@ fn encrypt_pbes2(plain []u8, password []u8, alloc mem.Allocator) !Encrypted {
 	}
 	rand.read(salt)!
 	rand.read(iv)!
-	pbkdf2.key(sha256.make_hasher(), password, salt, c_write_rounds, key, alloc)!
+	pbkdf2.key(sha256.make_hasher(), password, salt, c_write_rounds, &key, alloc)!
 	data := aes.cbc_encrypt(key, iv, plain, alloc)!
 	w.begin_sequence()
 	w.write_oid(c_oid_pbes2)!

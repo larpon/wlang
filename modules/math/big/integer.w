@@ -357,7 +357,7 @@ fn (integer Integer) add(addend Integer) Integer {
 	a := integer.digits
 	b := addend.digits
 	storage := []u64{len: imax(a.len, b.len) + 1}
-	add_digit_array(a, b, storage)
+	add_digit_array(a, b, &storage)
 	return Integer{
 		signum: integer.signum
 		digits: storage
@@ -373,7 +373,7 @@ fn (integer Integer) subtract(subtrahend Integer) Integer {
 	a :: if cmp > 0 { integer } else { subtrahend }
 	b :: if cmp > 0 { subtrahend } else { integer }
 	storage := []u64{len: a.digits.len}
-	subtract_digit_array(a.digits, b.digits, storage)
+	subtract_digit_array(a.digits, b.digits, &storage)
 	return Integer{
 		signum: cmp * a.signum
 		digits: storage
@@ -395,7 +395,7 @@ pub fn (multiplicand Integer) mul(multiplier Integer) Integer {
 	}
 	// The final sign is the product of the signs
 	storage := []u64{len: multiplicand.digits.len + multiplier.digits.len}
-	multiply_digit_array(multiplicand.digits, multiplier.digits, storage)
+	multiply_digit_array(multiplicand.digits, multiplier.digits, &storage)
 	return Integer{
 		signum: multiplicand.signum * multiplier.signum
 		digits: storage
@@ -419,7 +419,7 @@ fn (dividend Integer) div_mod_internal(divisor Integer) DivModRetRes {
 	q_signum := 0
 	r_signum := 0
 
-	divide_digit_array(dividend.digits, divisor.digits, q, r)
+	divide_digit_array(dividend.digits, divisor.digits, &q, &r)
 	if dividend.signum > 0 && divisor.signum > 0 {
 		q_signum = 1
 		r_signum = 1
@@ -769,7 +769,7 @@ pub fn (a &Integer) set_bit(i u32, value bool) {
 // NOTE: both operands are treated as absolute values.
 pub fn (a Integer) bitwise_or(b Integer) Integer {
 	result := []u64{len: imax(a.digits.len, b.digits.len)}
-	bitwise_or_digit_array(a.digits, b.digits, result)
+	bitwise_or_digit_array(a.digits, b.digits, &result)
 	return Integer{
 		digits: result
 		signum: if result.len == 0 { 0 } else { 1 }
@@ -781,7 +781,7 @@ pub fn (a Integer) bitwise_or(b Integer) Integer {
 // NOTE: both operands are treated as absolute values.
 pub fn (a Integer) bitwise_and(b Integer) Integer {
 	result := []u64{len: imax(a.digits.len, b.digits.len)}
-	bitwise_and_digit_array(a.digits, b.digits, result)
+	bitwise_and_digit_array(a.digits, b.digits, &result)
 	return Integer{
 		digits: result
 		signum: if result.len == 0 { 0 } else { 1 }
@@ -793,7 +793,7 @@ pub fn (a Integer) bitwise_and(b Integer) Integer {
 // NOTE: the integer is treated as an absolute value.
 pub fn (a Integer) bitwise_not() Integer {
 	result := []u64{len: a.digits.len}
-	bitwise_not_digit_array(a.digits, result)
+	bitwise_not_digit_array(a.digits, &result)
 	return Integer{
 		digits: result
 		signum: if result.len == 0 { 0 } else { 1 }
@@ -816,7 +816,7 @@ pub fn (a Integer) bitwise_com() Integer {
 // NOTE: both operands are treated as absolute values.
 pub fn (a Integer) bitwise_xor(b Integer) Integer {
 	result := []u64{len: imax(a.digits.len, b.digits.len)}
-	bitwise_xor_digit_array(a.digits, b.digits, result)
+	bitwise_xor_digit_array(a.digits, b.digits, &result)
 	return Integer{
 		digits: result
 		signum: if result.len == 0 { 0 } else { 1 }
@@ -838,7 +838,7 @@ pub fn (a Integer) left_shift(amount u32) Integer {
 		new_array[index + digit_offset] = a.digits[index]
 	}
 	if normalised_amount > 0 {
-		shift_digits_left(new_array, normalised_amount, new_array)
+		shift_digits_left(new_array, normalised_amount, &new_array)
 	}
 	return Integer{
 		digits: new_array
@@ -861,7 +861,7 @@ pub fn (a Integer) right_shift(amount u32) Integer {
 	}
 	new_array := a.digits.slice_clone(digit_offset, a.digits.len)
 	if normalised_amount > 0 {
-		shift_digits_right(new_array, normalised_amount, new_array)
+		shift_digits_right(new_array, normalised_amount, &new_array)
 	}
 	return Integer{
 		digits: new_array

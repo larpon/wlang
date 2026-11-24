@@ -766,7 +766,7 @@ fn (g &Gen) ensure_type_emitted(t_in types.TypeId) {
 	}
 }
 
-fn (g &Gen) add_type_decl(decls #[string]TypeDeclAt, ident string, scope_id string, at TypeDeclAt) {
+fn (g &Gen) add_type_decl(decls &#[string]TypeDeclAt, ident string, scope_id string, at TypeDeclAt) {
 	if ident !in decls {
 		decls[ident] = at
 	}

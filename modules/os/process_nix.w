@@ -368,7 +368,7 @@ fn (p &Process) impl_check_pid_status(exit_early_on_ret0 bool, waitpid_options i
 // }
 
 // unix_run_with_input is `run_with_input` on POSIX systems.
-fn (p &Process) unix_run_with_input(input []u8, output strings.Builder, config RunWithInputConfig) !int {
+fn (p &Process) unix_run_with_input(input []u8, output &strings.Builder, config RunWithInputConfig) !int {
 	if p.status != .not_started {
 		return error('os: run_with_input needs a process that has not started'@error)
 	}
@@ -402,7 +402,7 @@ fn (p &Process) unix_run_with_input(input []u8, output strings.Builder, config R
 
 // unix_pump_stdio pumps `input` to child `p`, its output to `output` and its errors to stderr.
 // unix_pump_stdio returns once `p` closed its output and error, or an error past `deadline_ns` or `output_max`.
-fn (p &Process) unix_pump_stdio(input []u8, output strings.Builder, output_max int, deadline_ns i64) ! {
+fn (p &Process) unix_pump_stdio(input []u8, output &strings.Builder, output_max int, deadline_ns i64) ! {
 	start_len :: output.len
 	for fd in p.stdio_fd {
 		c_fcntl(fd, c_f_setfl_nix, c_fcntl(fd, c_f_getfl_nix, 0) | c_o_nonblock_nix)

@@ -128,13 +128,13 @@ pub fn (rng &$T) bytes(bytes_needed int, a mem.Allocator) ![]u8 {
 
 	alloc :: __pick_allocator(a, context.@allocator)
 	buffer := []u8{len: bytes_needed, @allocator: alloc}
-	read_internal(rng, buffer)
+	read_internal(rng, &buffer)
 
 	return buffer
 }
 
 // read fills in `buf` with a maximum of `buf.len` random bytes.
-pub fn (rng &$T) read(buf []u8) {
+pub fn (rng &$T) read(buf &[]u8) {
 	read_internal(rng, buf)
 }
 
@@ -461,7 +461,7 @@ pub fn (rng &$T) ascii(len int, a mem.Allocator) string {
 }
 
 // fill_buffer_from_set fills the mutable `buf` with random characters from the given `charset`
-pub fn (rng &$T) fill_buffer_from_set(charset string, buf []u8) {
+pub fn (rng &$T) fill_buffer_from_set(charset string, buf &[]u8) {
 	internal_fill_buffer_from_set(rng, charset, buf)
 }
 
@@ -542,7 +542,7 @@ pub fn (rng &$T) exponential(lambda f64) f64 {
 // shuffle randomly permutates the elements in `a`. The range for shuffling is
 // optional and the entire array is shuffled by default. Leave the end as 0 to
 // shuffle all elements until the end.
-pub fn (rng &$T) shuffle(a []$U, config_ config.ShuffleConfigStruct) ! {
+pub fn (rng &$T) shuffle(a &[]$U, config_ config.ShuffleConfigStruct) ! {
 	config_.validate_for(a)!
 	new_end := if config_.end == 0 { a.len } else { config_.end }
 
@@ -562,7 +562,7 @@ pub fn (rng &$T) shuffle(a []$U, config_ config.ShuffleConfigStruct) ! {
 // The permutation is done on a fresh clone of `a`, so `a` remains unchanged.
 pub fn (rng &$T) shuffle_clone(a []$U, config_ config.ShuffleConfigStruct) ![]$U {
 	res := a.clone()
-	rng.shuffle(res, config_)!
+	rng.shuffle(&res, config_)!
 	return res
 }
 
@@ -579,7 +579,7 @@ pub fn (rng &$T) choose(array_ []$U, k int) ![]$U {
 	for i in 0..n {
 		indices[i] = i
 	}
-	rng.shuffle(indices)!
+	rng.shuffle(&indices)!
 	for i in 0..k {
 		results[i] = array_[indices[i]]
 	}
@@ -788,7 +788,7 @@ pub fn bytes(bytes_needed int, a mem.Allocator) ![]u8 {
 }
 
 // read fills in `buf` a maximum of `buf.len` random bytes.
-pub fn read(buf []u8) {
+pub fn read(buf &[]u8) {
 	read_internal(default_rng, buf)
 }
 
@@ -818,7 +818,7 @@ pub fn string_from_set(charset string, len int, a mem.Allocator) string {
 
 // fill_buffer_from_set fills the array `buf` with random characters sampled from the given `charset`
 @[inline]
-pub fn fill_buffer_from_set(charset string, buf []u8) {
+pub fn fill_buffer_from_set(charset string, buf &[]u8) {
 	default_rng.fill_buffer_from_set(charset, buf)
 }
 
@@ -840,7 +840,7 @@ pub fn ascii(len int, a mem.Allocator) string {
 // shuffle randomly permutates the elements in `a`.
 // The range for shuffling is optional and the entire array is shuffled by default.
 // Leave the end as 0 to shuffle all elements until the end.
-pub fn shuffle(a []$T, config_ config.ShuffleConfigStruct) ! {
+pub fn shuffle(a &[]$T, config_ config.ShuffleConfigStruct) ! {
 	default_rng.shuffle(a, config_)!
 }
 
@@ -1037,7 +1037,7 @@ fn internal_string_from_set(rng &$T, charset string, len int, a mem.Allocator) s
 	}
 }
 
-fn internal_fill_buffer_from_set(rng &$T, charset string, buf []u8) {
+fn internal_fill_buffer_from_set(rng &$T, charset string, buf &[]u8) {
 	if buf.len == 0 {
 		return
 	}
@@ -1049,7 +1049,7 @@ fn internal_fill_buffer_from_set(rng &$T, charset string, buf []u8) {
 
 // NOTE: W has no module `init()`/`at_exit`, `default_rng` is a module global initialized at program start
 
-fn read_32(rng &$T, buf []u8) {
+fn read_32(rng &$T, buf &[]u8) {
 	p32 := &u32(buf.data)
 	u32s :: buf.len / 4
 	for i in 0..u32s {
@@ -1060,7 +1060,7 @@ fn read_32(rng &$T, buf []u8) {
 	}
 }
 
-fn read_64(rng &$T, buf []u8) {
+fn read_64(rng &$T, buf &[]u8) {
 	p64 := &u64(buf.data)
 	if u64(p64) & 0xF != 0 {
 		for i in 0..buf.len {
@@ -1077,7 +1077,7 @@ fn read_64(rng &$T, buf []u8) {
 	}
 }
 
-fn read_internal(rng &$T, buf []u8) {
+fn read_internal(rng &$T, buf &[]u8) {
 	match rng.block_size() {
 		32 {
 			read_32(rng, buf)

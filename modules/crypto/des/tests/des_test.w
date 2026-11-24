@@ -9,9 +9,9 @@ fn des_encrypt_hex(key_hex string, plain_hex string) string {
 	key := hex.decode(key_hex) or { panic(err.msg()) }
 	block := hex.decode(plain_hex) or { panic(err.msg()) }
 	c :: des.make_cipher(key) or { panic(err.msg()) }
-	c.encrypt_block(block, block) or { panic(err.msg()) }
+	c.encrypt_block(block, &block) or { panic(err.msg()) }
 	res :: hex.encode(block)
-	c.decrypt_block(block, block) or { panic(err.msg()) }
+	c.decrypt_block(block, &block) or { panic(err.msg()) }
 	assert hex.encode(block) == plain_hex
 	key.free()
 	block.free()
@@ -61,12 +61,12 @@ fn test_triple_des_sp800_67_example() {
 	c :: des.make_triple_cipher(key) or { panic(err.msg()) }
 	for start := 0; start < data.len; start += des.block_size {
 		block := data.slice_view(start, start + des.block_size)
-		c.encrypt_block(block, block) or { panic(err.msg()) }
+		c.encrypt_block(block, &block) or { panic(err.msg()) }
 	}
 	assert hex.encode(data) == 'a826fd8ce53b855fcce21c8112256fe668d5c05dd9b6b900'
 	for start := 0; start < data.len; start += des.block_size {
 		block := data.slice_view(start, start + des.block_size)
-		c.decrypt_block(block, block) or { panic(err.msg()) }
+		c.decrypt_block(block, &block) or { panic(err.msg()) }
 	}
 	assert data.bytestr() == 'The qufck brown fox jump'
 	key.free()
@@ -113,21 +113,21 @@ fn test_block_length_errors() {
 	c :: des.make_cipher(key) or { panic(err.msg()) }
 	block := []u8{len: 8}
 	short := []u8{len: 7}
-	c.encrypt_block(block, short) or {
+	c.encrypt_block(block, &short) or {
 		assert err.msg() == 'des: block output must be at least 8 bytes, got 7'
 		error_count++
 	}
-	c.decrypt_block(short, block) or {
+	c.decrypt_block(short, &block) or {
 		assert err.msg() == 'des: block input must be at least 8 bytes, got 7'
 		error_count++
 	}
 	triple_key := []u8{len: 24}
 	triple :: des.make_triple_cipher(triple_key) or { panic(err.msg()) }
-	triple.encrypt_block(short, block) or {
+	triple.encrypt_block(short, &block) or {
 		assert err.msg() == 'des: block input must be at least 8 bytes, got 7'
 		error_count++
 	}
-	triple.decrypt_block(block, short) or {
+	triple.decrypt_block(block, &short) or {
 		assert err.msg() == 'des: block output must be at least 8 bytes, got 7'
 		error_count++
 	}

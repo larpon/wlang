@@ -57,14 +57,14 @@ pub fn promote_slots(f &Func) {
 			.call {
 				c := f.calls[inst.aux]
 				for arg in c.args {
-					disqualify(addr_slot, uses, arg.reg)
+					disqualify(addr_slot, &uses, arg.reg)
 				}
-				disqualify(addr_slot, uses, c.target_reg)
-				disqualify(addr_slot, uses, c.ret_reg)
+				disqualify(addr_slot, &uses, c.target_reg)
+				disqualify(addr_slot, &uses, c.ret_reg)
 			}
 			else {
-				disqualify(addr_slot, uses, inst.a)
-				disqualify(addr_slot, uses, inst.b)
+				disqualify(addr_slot, &uses, inst.a)
+				disqualify(addr_slot, &uses, inst.b)
 			}
 		}
 	}
@@ -150,7 +150,7 @@ fn slot_of(addr_slot []int, r int) ?int {
 	return addr_slot[r]
 }
 
-fn disqualify(addr_slot []int, uses []SlotUse, r int) {
+fn disqualify(addr_slot []int, uses &[]SlotUse, r int) {
 	if s := slot_of(addr_slot, r) {
 		uses[s].ok = false
 	}

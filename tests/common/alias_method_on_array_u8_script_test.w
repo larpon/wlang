@@ -4,7 +4,7 @@ fn (b Buf) total() int {
 	return b.len
 }
 
-fn (b Buf) write_byte(c u8) {
+fn (b &Buf) write_byte(c u8) {
 	b << c
 }
 

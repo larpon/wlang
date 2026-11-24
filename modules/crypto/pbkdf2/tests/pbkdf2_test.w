@@ -4,7 +4,7 @@ $import encoding.hex
 
 fn pbkdf2_hex(password []u8, salt string, rounds int, len int) string {
 	out := []u8{len: len}
-	pbkdf2.key(sha3.make_hasher256(), password, salt.bytes(), rounds, out) or { panic(err.msg()) }
+	pbkdf2.key(sha3.make_hasher256(), password, salt.bytes(), rounds, &out) or { panic(err.msg()) }
 	res :: hex.encode(out)
 	out.free()
 	return res
@@ -35,7 +35,7 @@ fn test_pbkdf2_known_answers() {
 
 fn test_pbkdf2_rejects_zero_rounds() {
 	out := []u8{len: 32}
-	pbkdf2.key(sha3.make_hasher256(), 'password'.bytes(), 'salt'.bytes(), 0, out) or {
+	pbkdf2.key(sha3.make_hasher256(), 'password'.bytes(), 'salt'.bytes(), 0, &out) or {
 		assert err.msg().contains('rounds')
 		out.free()
 		return

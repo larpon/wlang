@@ -52,20 +52,20 @@ pub fn read_be_u64(b []u8, i int) u64 {
 
 // write_le_u16 writes `v` little endian at `i`.
 @[inline]
-pub fn write_le_u16(b []u8, i int, v u16) {
+pub fn write_le_u16(b &[]u8, i int, v u16) {
 	b[i] = u8(v)
 	b[i + 1] = u8(v >> u16(8))
 }
 
 // write_be_u16 writes `v` big endian at `i`.
 @[inline]
-pub fn write_be_u16(b []u8, i int, v u16) {
+pub fn write_be_u16(b &[]u8, i int, v u16) {
 	b[i] = u8(v >> u16(8))
 	b[i + 1] = u8(v)
 }
 
 // write_le_u32 writes `v` little endian at `i`.
-pub fn write_le_u32(b []u8, i int, v u32) {
+pub fn write_le_u32(b &[]u8, i int, v u32) {
 	b[i] = u8(v)
 	b[i + 1] = u8(v >> u32(8))
 	b[i + 2] = u8(v >> u32(16))
@@ -73,7 +73,7 @@ pub fn write_le_u32(b []u8, i int, v u32) {
 }
 
 // write_be_u32 writes `v` big endian at `i`.
-pub fn write_be_u32(b []u8, i int, v u32) {
+pub fn write_be_u32(b &[]u8, i int, v u32) {
 	b[i] = u8(v >> u32(24))
 	b[i + 1] = u8(v >> u32(16))
 	b[i + 2] = u8(v >> u32(8))
@@ -81,13 +81,13 @@ pub fn write_be_u32(b []u8, i int, v u32) {
 }
 
 // write_le_u64 writes `v` little endian at `i`.
-pub fn write_le_u64(b []u8, i int, v u64) {
+pub fn write_le_u64(b &[]u8, i int, v u64) {
 	write_le_u32(b, i, u32(v & u64(0xFFFFFFFF)))
 	write_le_u32(b, i + 4, u32(v >> u64(32)))
 }
 
 // write_be_u64 writes `v` big endian at `i`.
-pub fn write_be_u64(b []u8, i int, v u64) {
+pub fn write_be_u64(b &[]u8, i int, v u64) {
 	write_be_u32(b, i, u32(v >> u64(32)))
 	write_be_u32(b, i + 4, u32(v & u64(0xFFFFFFFF)))
 }

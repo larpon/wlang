@@ -54,11 +54,11 @@ pub fn (g &GCM) seal(nonce []u8, plain []u8, additional_data []u8, a mem.Allocat
 	out := []u8{len: plain.len + gcm_tag_size, @allocator: alloc}
 	tag_mask := Block128{}
 	counter := g.make_counter(nonce, &tag_mask)
-	counter.xor_key_stream(&g.cipher, plain, out)
+	counter.xor_key_stream(&g.cipher, plain, &out)
 	counter.key_stream.clear()
 	tag :: g.compute_tag(additional_data, out.slice_view(0, plain.len), &tag_mask)
-	binary.write_be_u64(out, plain.len, tag.high)
-	binary.write_be_u64(out, plain.len + 8, tag.low)
+	binary.write_be_u64(&out, plain.len, tag.high)
+	binary.write_be_u64(&out, plain.len + 8, tag.low)
 	return out
 }
 
@@ -83,7 +83,7 @@ pub fn (g &GCM) open(nonce []u8, data []u8, additional_data []u8, a mem.Allocato
 	}
 	alloc :: __pick_allocator(a, context.@allocator)
 	out := []u8{len: plain_len, @allocator: alloc}
-	counter.xor_key_stream(&g.cipher, ciphertext, out)
+	counter.xor_key_stream(&g.cipher, ciphertext, &out)
 	counter.key_stream.clear()
 	return out
 }

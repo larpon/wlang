@@ -56,14 +56,14 @@ fn (p &LastPass) walk_stmt(sid ast.StmtId) {
 	mark :: p.locals.len
 	// Optimization: children are in buffers from `start` to `end` nested calls should use buffers *after* `end`
 	expr_start :: int(p.expr_buffer.len)
-	a.add_stmt_exprs(sid, p.expr_buffer)
+	a.add_stmt_exprs(sid, &p.expr_buffer)
 	expr_end :: int(p.expr_buffer.len)
 	for i := expr_start; i < expr_end; i++ {
 		p.walk_expr(p.expr_buffer[i])
 	}
 	p.expr_buffer.trim(expr_start)
 	stmt_start :: int(p.stmt_buffer.len)
-	a.add_stmt_stmts(sid, p.stmt_buffer)
+	a.add_stmt_stmts(sid, &p.stmt_buffer)
 	stmt_end :: int(p.stmt_buffer.len)
 	for i := stmt_start; i < stmt_end; i++ {
 		p.walk_stmt(p.stmt_buffer[i])
@@ -124,14 +124,14 @@ fn (p &LastPass) walk_expr(id ast.ExprId) {
 		else {}
 	}
 	expr_start :: int(p.expr_buffer.len)
-	a.add_child_exprs(id, p.expr_buffer)
+	a.add_child_exprs(id, &p.expr_buffer)
 	expr_end :: int(p.expr_buffer.len)
 	for i := expr_start; i < expr_end; i++ {
 		p.walk_expr(p.expr_buffer[i])
 	}
 	p.expr_buffer.trim(expr_start)
 	stmt_start :: int(p.stmt_buffer.len)
-	a.add_child_stmts(id, p.stmt_buffer)
+	a.add_child_stmts(id, &p.stmt_buffer)
 	stmt_end :: int(p.stmt_buffer.len)
 	for i := stmt_start; i < stmt_end; i++ {
 		p.walk_scoped_stmt(p.stmt_buffer[i], false)

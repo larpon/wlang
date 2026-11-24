@@ -113,7 +113,7 @@ fn dead_slot(particles []Particle) int {
 	return idx
 }
 
-fn spawn_particle(particles []Particle, x f32, y f32, vx f32, vy f32, life f32, size f32, cr u8, cg u8, cb u8) {
+fn spawn_particle(particles &[]Particle, x f32, y f32, vx f32, vy f32, life f32, size f32, cr u8, cg u8, cb u8) {
 	idx :: dead_slot(particles)
 	if idx < 0 {
 		return
@@ -130,7 +130,7 @@ fn spawn_particle(particles []Particle, x f32, y f32, vx f32, vy f32, life f32, 
 	particles[idx].cb = cb
 }
 
-fn spawn_brick_particles(particles []Particle, x f32, y f32, cr u8, cg u8, cb u8) {
+fn spawn_brick_particles(particles &[]Particle, x f32, y f32, cr u8, cg u8, cb u8) {
 	for i := 0; i < 16; i++ {
 		ang := fsigned() * pi
 		spd :: 70.0 + frand() * 220.0
@@ -142,7 +142,7 @@ fn spawn_brick_particles(particles []Particle, x f32, y f32, cr u8, cg u8, cb u8
 	}
 }
 
-fn update_particles(particles []Particle, dt f32) {
+fn update_particles(particles &[]Particle, dt f32) {
 	for i := 0; i < particles.len; i++ {
 		if particles[i].life > 0.0 {
 			particles[i].vy = particles[i].vy + 240.0 * dt
@@ -219,8 +219,8 @@ fn main() {
 			n = n + 1
 		}
 
-		spawn_brick_particles(particles, frand() * 800.0, frand() * 600.0, 200, 100, 90)
-		update_particles(particles, dt)
+		spawn_brick_particles(&particles, frand() * 800.0, frand() * 600.0, 200, 100, 90)
+		update_particles(&particles, dt)
 
 		SDL_SetRenderDrawColor(ren, 10, 12, 30, 255)
 		SDL_RenderClear(ren)

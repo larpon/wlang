@@ -5,7 +5,7 @@ $import mem
 $import crypto.hmac
 
 // key writes a PBKDF2 (RFC 8018) key `password` and `salt` after `rounds` rounds to `out`.
-pub fn key(h $T, password []u8, salt []u8, rounds int, out []u8, a mem.Allocator) !
+pub fn key(h $T, password []u8, salt []u8, rounds int, out &[]u8, a mem.Allocator) !
 $modify {
 	ti :: $typeof(T)
 	if ti.kind != .struct {
@@ -46,7 +46,7 @@ $modify {
 		round_outer := outer
 		round_inner.write(salt)
 		round_inner.write(block_index)
-		hmac.finish(&round_inner, &round_outer, mid, prf)!
+		hmac.finish(&round_inner, &round_outer, &mid, &prf)!
 		for i in 0..take {
 			out[start + i] = prf[i]
 		}
@@ -54,7 +54,7 @@ $modify {
 			round_inner = inner
 			round_outer = outer
 			round_inner.write(prf)
-			hmac.finish(&round_inner, &round_outer, mid, prf)!
+			hmac.finish(&round_inner, &round_outer, &mid, &prf)!
 			for i in 0..take {
 				out[start + i] = out[start + i] ^ prf[i]
 			}

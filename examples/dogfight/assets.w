@@ -92,10 +92,10 @@ fn extract_assets(archive []u8) !string {
 	put_u32(sb, samples)
 	sb.write_ptr(&u8(sound.data) + amos_bank_data, samples)
 
-	free_bank(sprites)
-	free_bank(icons)
-	free_picture(background)
-	free_picture(panel)
+	free_bank(&sprites)
+	free_bank(&icons)
+	free_picture(&background)
+	free_picture(&panel)
 	return sb.clone()
 }
 
@@ -211,7 +211,7 @@ fn (r &AssetReader) read_picture(ren &sdl.Renderer, palette []u8, key int) Sprit
 	return upload_indices(ren, w, h, r.read_pixels(w * h), palette, key)
 }
 
-fn (r &AssetReader) read_bank(ren &sdl.Renderer, palette []u8, hot []int) []Sprite {
+fn (r &AssetReader) read_bank(ren &sdl.Renderer, palette []u8, hot &[]int) []Sprite {
 	n :: r.read_u16()
 	ws := []int{len: n}
 	hs := []int{len: n}
@@ -273,8 +273,8 @@ fn (a &Assets) load(ren &sdl.Renderer) bool {
 	a.panel_palette = r.read_palette()
 	a.background = r.read_background(ren, a.screen_palette)
 	a.panel = r.read_picture(ren, a.panel_palette, no_key)
-	a.sprites = r.read_bank(ren, a.screen_palette, a.sprite_hot)
-	a.icons = r.read_bank(ren, a.panel_palette, a.icon_hot)
+	a.sprites = r.read_bank(ren, a.screen_palette, &a.sprite_hot)
+	a.icons = r.read_bank(ren, a.panel_palette, &a.icon_hot)
 	n :: r.read_u32()
 	bank :: []u8{len: n}
 	mem.memcpy(bank.data, &void(r.read_pixels(n)), isize(n))

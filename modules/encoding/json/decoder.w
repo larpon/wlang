@@ -705,13 +705,13 @@ fn (d &Decoder) decode_value(dst &$T) ! {
 		} $else $if $typeof(T).kind == TypeInfoKind.array {
 			// the array is new since `dst` can share its memory with another array
 			items := T{}
-			d.decode_array(items)!
+			d.decode_array(&items)!
 			*dst = items
 		} $else $if $typeof(T).kind == TypeInfoKind.fixed_array {
 			d.decode_fixed_array(dst)!
 		} $else $if $typeof(T).kind == TypeInfoKind.map {
 			items := T{}
-			d.decode_map(items)!
+			d.decode_map(&items)!
 			*dst = items
 		} $else $if $typeof(T).kind == TypeInfoKind.struct {
 			$if $typeof(T).has_method('from_json') {
@@ -743,7 +743,7 @@ fn (d &Decoder) decode_enum(dst &$T) ! {
 	*dst = T(i64(d.int_number(64, true)!))
 }
 
-fn (d &Decoder) decode_array(dst []$E) ! {
+fn (d &Decoder) decode_array(dst &[]$E) ! {
 	if d.open_container(`[`, `]`)! {
 		return
 	}
@@ -775,7 +775,7 @@ fn (d &Decoder) decode_fixed_array(dst &$T) ! {
 	}
 }
 
-fn (d &Decoder) decode_map(dst #[$K]$V) ! {
+fn (d &Decoder) decode_map(dst &#[$K]$V) ! {
 	if d.open_container(`{`, `}`)! {
 		return
 	}

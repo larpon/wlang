@@ -31,7 +31,7 @@ fn compare_digit_array(operand_a []u64, operand_b []u64) int {
 // Add the digits in operand_a and operand_b and stores the result in sum.
 // This function does not perform any allocation and assumes that the storage is
 // large enough. It may affect the last element, based on the presence of a carry
-fn add_digit_array(operand_a []u64, operand_b []u64, sum []u64) {
+fn add_digit_array(operand_a []u64, operand_b []u64, sum &[]u64) {
 	// Zero length cases
 	if operand_a.len == 0 {
 		for index in 0..operand_b.len {
@@ -71,7 +71,7 @@ fn add_digit_array(operand_a []u64, operand_b []u64, sum []u64) {
 // Subtracts operand_b from operand_a and stores the difference in storage.
 // It assumes operand_a contains the larger "integer" and that storage is
 // the same size as operand_a and is 0
-fn subtract_digit_array(operand_a []u64, operand_b []u64, storage []u64) {
+fn subtract_digit_array(operand_a []u64, operand_b []u64, storage &[]u64) {
 	// Zero length cases
 	if operand_a.len == 0 {
 		// nothing to subtract from
@@ -107,7 +107,7 @@ karatsuba_multiplication_limit :: 70
 toom3_multiplication_limit :: 360
 
 @[inline]
-fn multiply_digit_array(operand_a []u64, operand_b []u64, storage []u64) {
+fn multiply_digit_array(operand_a []u64, operand_b []u64, storage &[]u64) {
 	max_len :: if operand_a.len >= operand_b.len {
 		operand_a.len
 	} else {
@@ -125,7 +125,7 @@ fn multiply_digit_array(operand_a []u64, operand_b []u64, storage []u64) {
 // Multiplies the unsigned (non-negative) integers represented in a and b and the product is
 // stored in storage. It assumes that storage has length equal to the sum of lengths
 // of a and b. Length refers to length of array, that is, digit count.
-fn simple_multiply_digit_array(operand_a []u64, operand_b []u64, storage []u64) {
+fn simple_multiply_digit_array(operand_a []u64, operand_b []u64, storage &[]u64) {
 	for b_index in 0..operand_b.len {
 		hi := u64(0)
 		lo := u64(0)
@@ -145,7 +145,7 @@ fn simple_multiply_digit_array(operand_a []u64, operand_b []u64, storage []u64) 
 
 // Stores the product of the unsigned (non-negative) integer represented in a and the digit in value
 // in the storage array. It assumes storage is pre-initialised and populated with 0's
-fn multiply_array_by_digit(operand_a []u64, value u64, storage []u64) {
+fn multiply_array_by_digit(operand_a []u64, value u64, storage &[]u64) {
 	if value == 0 {
 		storage.clear()
 		return
@@ -177,7 +177,7 @@ fn multiply_array_by_digit(operand_a []u64, value u64, storage []u64) {
 // in quotient and remainder respectively. It is different from the rest of the functions
 // because it assumes that quotient and remainder are empty zero length arrays. They can be
 // made to have appropriate capacity though
-fn divide_digit_array(operand_a []u64, operand_b []u64, quotient []u64, remainder []u64) {
+fn divide_digit_array(operand_a []u64, operand_b []u64, quotient &[]u64, remainder &[]u64) {
 	cmp_result :: compare_digit_array(operand_a, operand_b)
 	// a == b => q, r = 1, 0
 	if cmp_result == 0 {
@@ -203,7 +203,7 @@ fn divide_digit_array(operand_a []u64, operand_b []u64, quotient []u64, remainde
 
 // Performs division on the non-negative dividend in a by the single digit divisor b. It assumes
 // quotient and remainder are empty zero length arrays without previous allocation
-fn divide_array_by_digit(operand_a []u64, divisor u64, quotient []u64, remainder []u64) {
+fn divide_array_by_digit(operand_a []u64, divisor u64, quotient &[]u64, remainder &[]u64) {
 	if operand_a.len == 1 {
 		// 1 digit for both dividend and divisor
 		dividend :: operand_a[0]
@@ -238,14 +238,14 @@ fn divide_array_by_digit(operand_a []u64, divisor u64, quotient []u64, remainder
 }
 
 @[inline]
-fn divide_array_by_array(operand_a []u64, operand_b []u64, quotient []u64, remainder []u64) {
+fn divide_array_by_array(operand_a []u64, operand_b []u64, quotient &[]u64, remainder &[]u64) {
 	knuth_divide_array_by_array(operand_a, operand_b, quotient, remainder)
 }
 
 // Shifts the contents of the original array by the given amount of bits to the left.
 // This function assumes that the amount is less than `digit_bits`. The storage is expected to
 // allocated with zeroes.
-fn shift_digits_left(original []u64, amount u32, storage []u64) {
+fn shift_digits_left(original []u64, amount u32, storage &[]u64) {
 	leftover := u64(0)
 	offset := digit_bits - amount
 	for index in 0..original.len {
@@ -262,7 +262,7 @@ fn shift_digits_left(original []u64, amount u32, storage []u64) {
 // Shifts the contents of the original array by the given amount of bits to the right.
 // This function assumes that the amount is less than `digit_bits`. The storage is expected to
 // be allocated with zeroes.
-fn shift_digits_right(original []u64, amount u32, storage []u64) {
+fn shift_digits_right(original []u64, amount u32, storage &[]u64) {
 	moveover := u64(0)
 	mask := (u64(1) << amount) - 1
 	offset := digit_bits - amount
@@ -274,7 +274,7 @@ fn shift_digits_right(original []u64, amount u32, storage []u64) {
 	shrink_tail_zeros(storage)
 }
 
-fn bitwise_or_digit_array(operand_a []u64, operand_b []u64, storage []u64) {
+fn bitwise_or_digit_array(operand_a []u64, operand_b []u64, storage &[]u64) {
 	// NOTE: W has no multiple values, V's `lower, upper, bigger := if ... { ... } else { ... }`
 	lower :: if operand_a.len < operand_b.len { operand_a.len } else { operand_b.len }
 	upper :: if operand_a.len < operand_b.len { operand_b.len } else { operand_a.len }
@@ -288,7 +288,7 @@ fn bitwise_or_digit_array(operand_a []u64, operand_b []u64, storage []u64) {
 	shrink_tail_zeros(storage)
 }
 
-fn bitwise_and_digit_array(operand_a []u64, operand_b []u64, storage []u64) {
+fn bitwise_and_digit_array(operand_a []u64, operand_b []u64, storage &[]u64) {
 	lower :: imin(operand_a.len, operand_b.len)
 	for index in 0..lower {
 		storage[index] = operand_a[index] & operand_b[index]
@@ -296,7 +296,7 @@ fn bitwise_and_digit_array(operand_a []u64, operand_b []u64, storage []u64) {
 	shrink_tail_zeros(storage)
 }
 
-fn bitwise_xor_digit_array(operand_a []u64, operand_b []u64, storage []u64) {
+fn bitwise_xor_digit_array(operand_a []u64, operand_b []u64, storage &[]u64) {
 	// NOTE: W has no multiple values, V's `lower, upper, bigger := if ... { ... } else { ... }`
 	lower :: if operand_a.len < operand_b.len { operand_a.len } else { operand_b.len }
 	upper :: if operand_a.len < operand_b.len { operand_b.len } else { operand_a.len }
@@ -310,7 +310,7 @@ fn bitwise_xor_digit_array(operand_a []u64, operand_b []u64, storage []u64) {
 	shrink_tail_zeros(storage)
 }
 
-fn bitwise_not_digit_array(original []u64, storage []u64) {
+fn bitwise_not_digit_array(original []u64, storage &[]u64) {
 	for index in 0..original.len {
 		storage[index] = (~original[index]) & max_digit
 	}

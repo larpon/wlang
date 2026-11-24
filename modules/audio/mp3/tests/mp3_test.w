@@ -272,7 +272,7 @@ fn block_types(b []u8) int {
 }
 
 // encode_burst encodes a tone and a castanet like burst of decaying noise after silence. It returns the stream.
-fn encode_burst(src []f32, pcm_frames int, vbr bool) []u8 {
+fn encode_burst(src &[]f32, pcm_frames int, vbr bool) []u8 {
 	for f in 0..pcm_frames {
 		v := f32(0)
 		if f >= pcm_frames / 2 {
@@ -311,7 +311,7 @@ fn check_length(bytes []u8, src []f32, pcm_frames int) {
 fn test_transient_short_blocks() {
 	pcm_frames := 3000
 	src := []f32{len: pcm_frames * 2}
-	bytes := encode_burst(src, pcm_frames, false)
+	bytes := encode_burst(&src, pcm_frames, false)
 	types := block_types(bytes)
 	// long, start, short and stop blocks
 	assert types == 15
@@ -323,7 +323,7 @@ fn test_transient_short_blocks() {
 fn test_vbr() {
 	pcm_frames := 3000
 	src := []f32{len: pcm_frames * 2}
-	bytes := encode_burst(src, pcm_frames, true)
+	bytes := encode_burst(&src, pcm_frames, true)
 	// the `Xing` tag after the side info of the first MP3 frame
 	assert bytes[36] == `X` && bytes[37] == `i` && bytes[38] == `n` && bytes[39] == `g`
 	check_length(bytes, src, pcm_frames)

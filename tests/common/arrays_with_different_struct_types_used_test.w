@@ -8,7 +8,7 @@ struct Bb {
 	y f32
 }
 
-fn poke_a(arr []Aa) {
+fn poke_a(arr &[]Aa) {
 	for i := 0; i < arr.len; i++ {
 		arr[i].y = arr[i].y + 1.0
 	}
@@ -24,7 +24,7 @@ fn test_arrays_with_different_struct_types_used() {
 		b << Bb{}
 	}
 	for f := 0; f < 50; f++ {
-		poke_a(a)
+		poke_a(&a)
 	}
 	assert a[0].y == 50.0
 	assert a[199].y == 50.0

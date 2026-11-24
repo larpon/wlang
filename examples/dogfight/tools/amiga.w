@@ -185,7 +185,7 @@ struct Image {
 	px    []u8
 }
 
-fn free_image(im Image) {
+fn free_image(im &Image) {
 	im.px.free()
 }
 
@@ -194,9 +194,9 @@ struct Bank {
 	palette []u8
 }
 
-fn free_bank(b Bank) {
+fn free_bank(b &Bank) {
 	for i := 0; i < int(b.images.len); i++ {
-		free_image(b.images[i])
+		free_image(&b.images[i])
 	}
 	b.images.free()
 	b.palette.free()
@@ -270,7 +270,7 @@ struct Picture {
 	palette []u8
 }
 
-fn free_picture(p Picture) {
+fn free_picture(p &Picture) {
 	p.px.free()
 	p.palette.free()
 }

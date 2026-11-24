@@ -158,28 +158,28 @@ fn make_cipher_of(key u64) Cipher {
 
 // encrypt_block encrypts first `block_size` bytes of `src` to `dst`.
 // NOTE: `dst` can be the same array as `src`
-pub fn (c &Cipher) encrypt_block(src []u8, dst []u8) ! {
+pub fn (c &Cipher) encrypt_block(src []u8, dst &[]u8) ! {
 	check_block_lens(src, dst)!
 	store_u64(dst, 0, c.crypt(load_u64(src, 0), false))
 }
 
 // decrypt_block decrypts first `block_size` bytes of `src` to `dst`.
 // NOTE: `dst` can be the same array as `src`
-pub fn (c &Cipher) decrypt_block(src []u8, dst []u8) ! {
+pub fn (c &Cipher) decrypt_block(src []u8, dst &[]u8) ! {
 	check_block_lens(src, dst)!
 	store_u64(dst, 0, c.crypt(load_u64(src, 0), true))
 }
 
 // encrypt_block encrypts first `block_size` bytes of `src` to `dst`.
 // NOTE: `dst` can be the same array as `src`
-pub fn (c &TripleCipher) encrypt_block(src []u8, dst []u8) ! {
+pub fn (c &TripleCipher) encrypt_block(src []u8, dst &[]u8) ! {
 	check_block_lens(src, dst)!
 	store_u64(dst, 0, c.encrypt(load_u64(src, 0)))
 }
 
 // decrypt_block decrypts first `block_size` bytes of `src` to `dst`.
 // NOTE: `dst` can be the same array as `src`
-pub fn (c &TripleCipher) decrypt_block(src []u8, dst []u8) ! {
+pub fn (c &TripleCipher) decrypt_block(src []u8, dst &[]u8) ! {
 	check_block_lens(src, dst)!
 	store_u64(dst, 0, c.decrypt(load_u64(src, 0)))
 }
@@ -245,7 +245,7 @@ fn load_u64(bytes []u8, start int) u64 {
 	return value
 }
 
-fn store_u64(bytes []u8, start int, value u64) {
+fn store_u64(bytes &[]u8, start int, value u64) {
 	for i in 0..8 {
 		bytes[start + i] = u8((value >> u64(56 - 8 * i)) & 0xff)
 	}
@@ -269,7 +269,7 @@ pub fn triple_cbc_encrypt(key []u8, iv []u8, plain []u8, a mem.Allocator) ![]u8 
 	prev := load_u64(iv, 0)
 	for start := 0; start < out.len; start += block_size {
 		prev = c.encrypt(load_u64(out, start) ^ prev)
-		store_u64(out, start, prev)
+		store_u64(&out, start, prev)
 	}
 	return out
 }
@@ -288,7 +288,7 @@ pub fn triple_cbc_decrypt(key []u8, iv []u8, data []u8, a mem.Allocator) ![]u8 {
 	prev := load_u64(iv, 0)
 	for start := 0; start < data.len; start += block_size {
 		block :: load_u64(data, start)
-		store_u64(out, start, c.decrypt(block) ^ prev)
+		store_u64(&out, start, c.decrypt(block) ^ prev)
 		prev = block
 	}
 	pad_len :: int(out[out.len - 1])

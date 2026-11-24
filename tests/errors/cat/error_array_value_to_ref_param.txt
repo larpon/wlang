@@ -1,0 +1,4 @@
+error_array_value_to_ref_param.w:7:7: error: cannot use `[]int` as `&[]int` for parameter `out`, pass a reference with `&`
+  a := []int{}
+  push(a)
+       ~

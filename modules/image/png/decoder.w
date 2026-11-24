@@ -96,7 +96,7 @@ pub fn decode(data []u8, a mem.Allocator) !image.Image {
 		raw.free()
 	}
 	out := image.make(d.header.width, d.header.height, alloc)!
-	d.decode_passes(raw, &out) or {
+	d.decode_passes(&raw, &out) or {
 		out.free()
 		return err
 	}
@@ -359,7 +359,7 @@ fn inflate_into(stream []u8, sink &RawSink, a mem.Allocator) ! {
 	zip.inflate_stream(src, u64(2), u64(stream.len - 6), dst, allocator: a)!
 }
 
-fn (d &Decoder) decode_passes(raw []u8, out &image.Image) ! {
+fn (d &Decoder) decode_passes(raw &[]u8, out &image.Image) ! {
 	h :: d.header
 	if !h.interlaced {
 		d.decode_pass(raw, 0, h.width, h.height, 0, 0, 1, 1, out)!
@@ -377,7 +377,7 @@ fn (d &Decoder) decode_passes(raw []u8, out &image.Image) ! {
 }
 
 // unfilter_row unfilters filter type `filter` of the row at `cur`, `prev` is the previous row or `-1` for the first row.
-fn unfilter_row(raw []u8, cur int, prev int, row_bytes int, bpp int, filter int) {
+fn unfilter_row(raw &[]u8, cur int, prev int, row_bytes int, bpp int, filter int) {
 	if filter == 1 || (filter == 4 && prev < 0) {
 		// Paeth predicts `left` if there is no previous row
 		for i in bpp..row_bytes {
@@ -407,7 +407,7 @@ fn unfilter_row(raw []u8, cur int, prev int, row_bytes int, bpp int, filter int)
 	}
 }
 
-fn (d &Decoder) decode_pass(raw []u8, start int, width int, height int, x0 int, y0 int, dx int, dy int, out &image.Image) ! {
+fn (d &Decoder) decode_pass(raw &[]u8, start int, width int, height int, x0 int, y0 int, dx int, dy int, out &image.Image) ! {
 	row_bytes :: d.header.row_byte_count(width)
 	stride :: row_bytes + 1
 	bpp :: d.header.pixel_byte_count()
@@ -443,7 +443,7 @@ fn sample_to_u8(sample int, bit_depth int) u8 {
 }
 
 @[inline]
-fn set_pixel(pixels []u8, at int, r u8, g u8, b u8, a u8) {
+fn set_pixel(pixels &[]u8, at int, r u8, g u8, b u8, a u8) {
 	pixels[at] = r
 	pixels[at + 1] = g
 	pixels[at + 2] = b
@@ -463,7 +463,7 @@ fn (d &Decoder) convert_row(raw []u8, cur int, width int, out &image.Image, y in
 			return
 		}
 		for i in 0..width {
-			set_pixel(pixels, at, raw[cur + i * 4], raw[cur + i * 4 + 1], raw[cur + i * 4 + 2], raw[cur + i * 4 + 3])
+			set_pixel(&pixels, at, raw[cur + i * 4], raw[cur + i * 4 + 1], raw[cur + i * 4 + 2], raw[cur + i * 4 + 3])
 			at += step
 		}
 		return
@@ -474,7 +474,7 @@ fn (d &Decoder) convert_row(raw []u8, cur int, width int, out &image.Image, y in
 			g :: raw[cur + i * 3 + 1]
 			b :: raw[cur + i * 3 + 2]
 			is_key :: d.has_color_key && int(r) == d.color_key[0] && int(g) == d.color_key[1] && int(b) == d.color_key[2]
-			set_pixel(pixels, at, r, g, b, if is_key { u8(0) } else { u8(255) })
+			set_pixel(&pixels, at, r, g, b, if is_key { u8(0) } else { u8(255) })
 			at += step
 		}
 		return
@@ -485,7 +485,7 @@ fn (d &Decoder) convert_row(raw []u8, cur int, width int, out &image.Image, y in
 			if index >= d.palette_len {
 				return error('png: palette index ${index} out of range'@error)
 			}
-			set_pixel(pixels, at, d.palette[index * 4], d.palette[index * 4 + 1], d.palette[index * 4 + 2], d.palette[index * 4 + 3])
+			set_pixel(&pixels, at, d.palette[index * 4], d.palette[index * 4 + 1], d.palette[index * 4 + 2], d.palette[index * 4 + 3])
 		} else if color_type == .gray || color_type == .gray_alpha {
 			channels :: if color_type == .gray { 1 } else { 2 }
 			gray :: sample_at(raw, cur, i * channels, depth)
@@ -496,7 +496,7 @@ fn (d &Decoder) convert_row(raw []u8, cur int, width int, out &image.Image, y in
 			} else if d.has_color_key && gray == d.color_key[0] {
 				alpha = u8(0)
 			}
-			set_pixel(pixels, at, value, value, value, alpha)
+			set_pixel(&pixels, at, value, value, value, alpha)
 		} else {
 			channels :: if color_type == .rgb { 3 } else { 4 }
 			red :: sample_at(raw, cur, i * channels, depth)
@@ -508,7 +508,7 @@ fn (d &Decoder) convert_row(raw []u8, cur int, width int, out &image.Image, y in
 			} else if d.has_color_key && red == d.color_key[0] && green == d.color_key[1] && blue == d.color_key[2] {
 				alpha = u8(0)
 			}
-			set_pixel(pixels, at, sample_to_u8(red, depth), sample_to_u8(green, depth), sample_to_u8(blue, depth), alpha)
+			set_pixel(&pixels, at, sample_to_u8(red, depth), sample_to_u8(green, depth), sample_to_u8(blue, depth), alpha)
 		}
 		at += step
 	}

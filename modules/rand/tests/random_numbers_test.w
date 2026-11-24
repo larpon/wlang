@@ -6,7 +6,7 @@ $import rand.mt19937
 rnd_count :: 40
 seeds :: [[u32(42), 0], [u32(256), 0]]
 
-fn sort(a []$T) {
+fn sort(a &[]$T) {
 	n := a.len
 	for i := n / 2 - 1; i >= 0; i-- {
 		sift_down(a, i, n)
@@ -19,7 +19,7 @@ fn sort(a []$T) {
 	}
 }
 
-fn sift_down(a []$T, start int, end int) {
+fn sift_down(a &[]$T, start int, end int) {
 	root := start
 	for {
 		child := 2 * root + 1
@@ -238,7 +238,7 @@ fn test_rand_u8() {
 		assert x <= 255
 		all << x
 	}
-	sort(all)
+	sort(&all)
 	assert all[0] != all[255]
 	assert all[0] != all[128]
 }
@@ -260,7 +260,7 @@ fn test_rand_u16() {
 		previous = x
 	}
 	assert same_as_previous < 1000
-	sort(all)
+	sort(&all)
 	assert all[0] != all[65535]
 	assert all[0] != all[32768]
 	// dump( all[0] )
@@ -307,7 +307,7 @@ fn test_rand_fill_buffer_from_set() {
 	]
 	for output in outputs {
 		buf := []u8{len: 10}
-		rand.fill_buffer_from_set('0123456789', buf)
+		rand.fill_buffer_from_set('0123456789', &buf)
 		assert buf == output
 	}
 }
@@ -456,7 +456,7 @@ fn test_shuffle() {
 	for a in arrays {
 		o :: a.clone()
 		for _ in 0..100 {
-			rand.shuffle(a) or { panic('shuffle failed') }
+			rand.shuffle(&a) or { panic('shuffle failed') }
 			assert a != o
 			for idx in 0..10 {
 				digits[idx][a[idx]]++
@@ -478,11 +478,11 @@ fn test_shuffle_partial() ! {
 	a := [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
 	b := a.clone()
 
-	rand.shuffle(a, start: 4)!
+	rand.shuffle(&a, start: 4)!
 	assert a.slice_view(0, 4) == b.slice_view(0, 4)
 
 	a = b.clone()
-	rand.shuffle(a, start: 3, end: 7)!
+	rand.shuffle(&a, start: 3, end: 7)!
 	assert a.slice_view(0, 3) == b.slice_view(0, 3)
 	assert a.slice_view(7, a.len) == b.slice_view(7, b.len)
 }

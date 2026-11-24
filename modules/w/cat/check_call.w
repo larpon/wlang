@@ -1853,8 +1853,9 @@ fn (c &Cat) instance_by_name(unit &Unit, name string, pos w.Pos) ?Sym {
 }
 
 // c_container_modify_methods are the builtin `array`/`map` methods that change their receiver.
-c_container_modify_methods :: [12]string{
+c_container_modify_methods :: [13]string{
 	'__push',
+	'move',
 	'__set',
 	'insert',
 	'delete',

@@ -80,7 +80,7 @@ fn debug_u32_str(a []u64) string {
 }
 
 @[inline]
-fn found_multiplication_base_case(operand_a []u64, operand_b []u64, storage []u64) bool {
+fn found_multiplication_base_case(operand_a []u64, operand_b []u64, storage &[]u64) bool {
 	// base case necessary to end recursion
 	if operand_a.len == 0 || operand_b.len == 0 {
 		storage.clear()
@@ -102,7 +102,7 @@ fn found_multiplication_base_case(operand_a []u64, operand_b []u64, storage []u6
 // karatsuba algorithm for multiplication
 // possible optimisations:
 // - transform one or all the recurrences in loops
-fn karatsuba_multiply_digit_array(operand_a []u64, operand_b []u64, storage []u64) {
+fn karatsuba_multiply_digit_array(operand_a []u64, operand_b []u64, storage &[]u64) {
 	if found_multiplication_base_case(operand_a, operand_b, storage) {
 		return
 	}
@@ -129,21 +129,21 @@ fn karatsuba_multiply_digit_array(operand_a []u64, operand_b []u64, storage []u6
 	multiply_digit_array(a_h, b_h, storage)
 
 	p_3 := []u64{len: a_l.len + b_l.len + 1}
-	multiply_digit_array(a_l, b_l, p_3)
+	multiply_digit_array(a_l, b_l, &p_3)
 
 	tmp_1 := []u64{len: imax(a_h.len, a_l.len) + 1}
 	tmp_2 := []u64{len: imax(b_h.len, b_l.len) + 1}
-	add_digit_array(a_h, a_l, tmp_1)
-	add_digit_array(b_h, b_l, tmp_2)
+	add_digit_array(a_h, a_l, &tmp_1)
+	add_digit_array(b_h, b_l, &tmp_2)
 
 	p_2 := []u64{len: operand_a.len + operand_b.len + 1}
-	multiply_digit_array(tmp_1, tmp_2, p_2)
-	subtract_in_place(p_2, storage) // p_1
-	subtract_in_place(p_2, p_3)
+	multiply_digit_array(tmp_1, tmp_2, &p_2)
+	subtract_in_place(&p_2, storage) // p_1
+	subtract_in_place(&p_2, p_3)
 
 	// return p_1.left_shift(2 * u32(half * 32)) + p_2.left_shift(u32(half * 32)) + p_3
 	left_shift_digits_in_place(storage, 2 * half)
-	left_shift_digits_in_place(p_2, half)
+	left_shift_digits_in_place(&p_2, half)
 	add_in_place(storage, p_2)
 	add_in_place(storage, p_3)
 
@@ -161,7 +161,7 @@ fn all_zero(a []u64) bool {
 	return true
 }
 
-fn toom3_multiply_digit_array(operand_a []u64, operand_b []u64, storage []u64) {
+fn toom3_multiply_digit_array(operand_a []u64, operand_b []u64, storage &[]u64) {
 	if found_multiplication_base_case(operand_a, operand_b, storage) {
 		return
 	}
@@ -278,7 +278,7 @@ fn toom3_multiply_digit_array(operand_a []u64, operand_b []u64, storage []u64) {
 @[inline]
 fn pow2(k int) Integer {
 	ret := []u64{len: (k / digit_bits) + 1}
-	bit_set(ret, k)
+	bit_set(&ret, k)
 	return Integer{
 		signum: 1
 		digits: ret
@@ -286,7 +286,7 @@ fn pow2(k int) Integer {
 }
 
 // optimized left shift in place. amount must be positive
-fn left_shift_digits_in_place(a []u64, amount int) {
+fn left_shift_digits_in_place(a &[]u64, amount int) {
 	// this is actual in builtin/array.v, prepend_many (private fn)
 	// x := []u64{ len : amount }
 	// a.prepend_many(&x[0], amount)
@@ -302,7 +302,7 @@ fn left_shift_digits_in_place(a []u64, amount int) {
 }
 
 // optimized right shift in place. amount must be positive
-fn right_shift_digits_in_place(a []u64, amount int) {
+fn right_shift_digits_in_place(a &[]u64, amount int) {
 	// NOTE: W has no `array.drop()`
 	a.delete_many(0, amount)
 }
@@ -310,7 +310,7 @@ fn right_shift_digits_in_place(a []u64, amount int) {
 // operand b can be greater than operand a
 // the capacity of both array is supposed to be sufficient
 @[inline]
-fn add_in_place(a []u64, b []u64) {
+fn add_in_place(a &[]u64, b []u64) {
 	len_a := a.len
 	len_b := b.len
 	max :: imax(len_a, len_b)
@@ -341,7 +341,7 @@ fn add_in_place(a []u64, b []u64) {
 
 // a := a - b supposed a >= b
 @[inline]
-fn subtract_in_place(a []u64, b []u64) {
+fn subtract_in_place(a &[]u64, b []u64) {
 	len_a := a.len
 	len_b := b.len
 	max :: imax(len_a, len_b)

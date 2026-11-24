@@ -1103,7 +1103,7 @@ pub fn (fm &FlagMapper.<$T>) to_struct(defaults T) !T {
 					} $else $if field.type.name == '[]f64' {
 						result.$(field.name) << af.arg.f64()
 					} $else $if field.type.kind == TypeInfoKind.array {
-						append_enum_from_name(result.$(field.name), af.arg, af.raw, field.name)!
+						append_enum_from_name(&result.$(field.name), af.arg, af.raw, field.name)!
 					} $else {
 						return error('field type: ${field.type.name} for multi value ${field.name} is not supported'@error)
 					}
@@ -1836,7 +1836,7 @@ fn enum_from_name(name string, of $T, flag_raw string) !$T {
 	return error('value `${name}` from flag `${flag_raw}` is not any of `${names}`'@error)
 }
 
-fn append_enum_from_name(dst []$E, name string, flag_raw string, field_name string) ! {
+fn append_enum_from_name(dst &[]$E, name string, flag_raw string, field_name string) ! {
 	$if $typeof(E).kind == TypeInfoKind.enum {
 		dst << enum_from_name(name, E(0), flag_raw)!
 	} $else {

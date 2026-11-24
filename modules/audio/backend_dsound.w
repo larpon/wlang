@@ -39,7 +39,7 @@ fn dsound_backend() BackendVTable {
 			}
 			return ''
 		}
-		enumerate_:     fn(ctx &Context, device_type DeviceType, out []DeviceInfo) {
+		enumerate_:     fn(ctx &Context, device_type DeviceType, out &[]DeviceInfo) {
 			is_capture :: if device_type == .capture { 1 } else { 0 }
 			for index := 0; true; index++ {
 				id_buf := [c_win_id_cap]u8{}

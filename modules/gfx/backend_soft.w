@@ -839,7 +839,7 @@ fn (c &Context) soft_raster_triangle(target &ImageSlot, pipeline &PipelineSlot, 
 					sampler:     sampler
 					has_texture: is_textured
 				}
-				color = shader_run_program(program, &inputs, registers)
+				color = shader_run_program(program, &inputs, &registers)
 			} else {
 				r := lerp_r * tint_r
 				g := lerp_g * tint_g
@@ -1254,7 +1254,7 @@ fn (c &Context) soft_pipeline_program(pipeline &PipelineSlot) &ShaderProgram {
 }
 
 // shader_run_program executes `program` with `inputs` and returns its `out_color` register clamped to 0-255.
-fn shader_run_program(program &ShaderProgram, inputs &ShaderInputs, registers []SVec4) Color {
+fn shader_run_program(program &ShaderProgram, inputs &ShaderInputs, registers &[]SVec4) Color {
 	for i := 0; i < program.instructions.len; i++ {
 		instr :: program.instructions[i]
 		if instr.op == .load_input {
@@ -1570,7 +1570,7 @@ fn (c &Context) backend_dispatch(program &ShaderProgram, slot &ImageSlot) ! {
 					y: f32(height)
 				}
 			}
-			color :: shader_run_program(program, &inputs, registers)
+			color :: shader_run_program(program, &inputs, &registers)
 			offset :: ((gid_y * width) + gid_x) * 4
 			pixels[offset] = color.r
 			pixels[offset + 1] = color.g

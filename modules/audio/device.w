@@ -148,7 +148,7 @@ pub struct BackendVTable {
 	name            string
 	context_init_   fn (ctx &Context) string = nil
 	context_uninit_ fn (ctx &Context) = nil
-	enumerate_      fn (ctx &Context, device_type DeviceType, out []DeviceInfo) = nil
+	enumerate_      fn (ctx &Context, device_type DeviceType, out &[]DeviceInfo) = nil
 	device_init_    fn (d &Device) string = nil
 	device_uninit_  fn (d &Device) = nil
 	device_start_   fn (d &Device) string = nil
@@ -232,7 +232,7 @@ pub fn (ctx &Context) devices(device_type DeviceType, a mem.Allocator) []DeviceI
 	alloc :: __pick_allocator(a, context.@allocator)
 	out := []DeviceInfo{@allocator: alloc}
 	if ctx.vtable.enumerate_ != nil {
-		ctx.vtable.enumerate_(ctx, device_type, out)
+		ctx.vtable.enumerate_(ctx, device_type, &out)
 	} else {
 		out << DeviceInfo{
 			id:          ''

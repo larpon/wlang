@@ -202,8 +202,25 @@ fn (c &Compiler) emit_args(expr ast.Expr) {
 			continue
 		}
 		c.expr(arg_expr)
+		if i < params.len && c.is_array_or_map_ref_arg(arg_expr, params[i], scope) {
+			// a `&[]T` or `&#[K]V` argument of a `[]T` or `#[K]V` parameter passes the header it points to
+			c.emit_load_pointee(arg_expr, scope)
+		}
 	}
 	params.free()
+}
+
+// is_array_or_map_ref_arg returns `true` if `arg` is `&[]T` or `&#[K]V` and `param_type` is `[]T` or `#[K]V`.
+fn (c &Compiler) is_array_or_map_ref_arg(arg ast.ExprId, param_type types.TypeId, scope string) bool {
+	ts := c.types_reg()
+	param := c.facts().resolve_type(param_type, scope, ptr: false, alias: true, nested: true)
+	param_kind :: ts.kind_of(param)
+	if (param_kind != .array && param_kind != .map_type) || ts.is_ref(param) {
+		return false
+	}
+	arg_type := c.infer.infer_type_of_expr(c.ast, scope, c.ast.expr(arg)) or { return false }
+	resolved_arg := c.facts().resolve_type(arg_type, scope, ptr: false, alias: true, nested: true)
+	return ts.refs(resolved_arg) == 1 && ts.kind_of(resolved_arg) == param_kind
 }
 
 // emit_array_view_arg emits `arg` as an `array` type (over fixed array's elements)

@@ -174,7 +174,7 @@ pub fn (h &Hasher) digest() [size]u8 {
 }
 
 // sum writes the digest to the first `h.size()` bytes of `out`.
-pub fn (h &Hasher) sum(out []u8) ! {
+pub fn (h &Hasher) sum(out &[]u8) ! {
 	if out.len < h.digest_size {
 		return error('sha512: digest output must be at least ${h.digest_size} bytes, got ${out.len}')
 	}
@@ -200,7 +200,7 @@ pub fn sum(data []u8, a mem.Allocator) []u8 {
 	h := make_hasher()
 	h.write(data)
 	out := []u8{len: size, @allocator: alloc}
-	h.sum(out) or { panic(err.msg()) }
+	h.sum(&out) or { panic(err.msg()) }
 	return out
 }
 
@@ -210,6 +210,6 @@ pub fn sum384(data []u8, a mem.Allocator) []u8 {
 	h := make_hasher384()
 	h.write(data)
 	out := []u8{len: size_384, @allocator: alloc}
-	h.sum(out) or { panic(err.msg()) }
+	h.sum(&out) or { panic(err.msg()) }
 	return out
 }

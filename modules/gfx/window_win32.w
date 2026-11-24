@@ -442,10 +442,10 @@ pub fn (c &Context) present(window Window) ! {
 	width :: slot.width
 	height :: slot.height
 	if image_slot.pixels == nil {
-		win.readback_scratch = c.window_grow_scratch(win.readback_scratch, width * height * 4)
+		c.window_grow_scratch(&win.readback_scratch, width * height * 4)
 	}
 	rgba_pixels :: c.window_present_pixels(slot.image, win.readback_scratch)!
-	win.bgra_scratch = c.window_grow_scratch(win.bgra_scratch, width * height * 4)
+	c.window_grow_scratch(&win.bgra_scratch, width * height * 4)
 	for i := 0; i < width * height * 4; i += 4 {
 		win.bgra_scratch[i] = rgba_pixels[i + 2]
 		win.bgra_scratch[i + 1] = rgba_pixels[i + 1]

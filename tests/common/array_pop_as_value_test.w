@@ -15,16 +15,16 @@ fn take(v int) int {
 	return v
 }
 
-fn ret_pop(a []int) int {
+fn ret_pop(a &[]int) int {
 	return a.pop()
 }
 
-fn ret_pop_local(a []int) int {
+fn ret_pop_local(a &[]int) int {
 	x :: a.pop()
 	return x
 }
 
-fn ret_pop_item(a []Item) Item {
+fn ret_pop_item(a &[]Item) Item {
 	return a.pop()
 }
 
@@ -91,11 +91,11 @@ fn test_array_pop_as_value() {
 
 	r := []int{cap: 4}
 	r << 21
-	assert ret_pop(r) == 21
+	assert ret_pop(&r) == 21
 	r << 22
-	assert ret_pop_local(r) == 22
+	assert ret_pop_local(&r) == 22
 
 	ri := []Item{cap: 2}
 	ri << Item{x: 23}
-	assert ret_pop_item(ri).x == 23
+	assert ret_pop_item(&ri).x == 23
 }

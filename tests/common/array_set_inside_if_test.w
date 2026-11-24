@@ -1,4 +1,4 @@
-fn upd(a []int, idx int, v int) {
+fn upd(a &[]int, idx int, v int) {
 	if true {
 		a[idx] = v
 	}
@@ -39,6 +39,6 @@ fn test_array_set_inside_if() {
 	assert c[4] == 7
 
 	d := [0, 0, 0]
-	upd(d, 1, 42)
+	upd(&d, 1, 42)
 	assert d[1] == 42
 }

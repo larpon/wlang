@@ -80,13 +80,13 @@ fn (c &Cat) poly_names(fn_data &ast.FnExprData) []string {
 		names << param.ident
 	}
 	for param in fn_data.params {
-		c.collect_poly_names(param.tid, names)
+		c.collect_poly_names(param.tid, &names)
 	}
-	c.collect_poly_names(fn_data.return_tid, names)
+	c.collect_poly_names(fn_data.return_tid, &names)
 	return names
 }
 
-fn (c &Cat) collect_poly_names(tid types.TypeId, names []string) {
+fn (c &Cat) collect_poly_names(tid types.TypeId, names &[]string) {
 	if tid <= 0 {
 		return
 	}

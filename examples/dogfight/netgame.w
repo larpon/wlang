@@ -44,7 +44,7 @@ fn (b &Buf) write_u16(v int) {
 		b.bad = true
 		return
 	}
-	binary.write_le_u16(b.data, b.pos, u16(v & 0xffff))
+	binary.write_le_u16(&b.data, b.pos, u16(v & 0xffff))
 	b.pos = b.pos + 2
 }
 
@@ -67,7 +67,7 @@ fn (b &Buf) write_u32(v u32) {
 		b.bad = true
 		return
 	}
-	binary.write_le_u32(b.data, b.pos, v)
+	binary.write_le_u32(&b.data, b.pos, v)
 	b.pos = b.pos + 4
 }
 

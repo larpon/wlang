@@ -8,7 +8,7 @@ pub struct TableSet {
 	tables #[string]&Table
 }
 
-pub fn (mat #[string]&Table) set_n(id string, n int, a mem.Allocator) {
+pub fn (mat &#[string]&Table) set_n(id string, n int, a mem.Allocator) {
 	if id in mat {
 		t := mat[id] or { return }
 		t.n = n
@@ -22,13 +22,13 @@ pub fn (mat #[string]&Table) n_of(id string) int {
 	return t.n
 }
 
-pub fn (mat #[string]&Table) free_scope(id string) {
+pub fn (mat &#[string]&Table) free_scope(id string) {
 	t := mat[id] or { return }
 	mem.default_allocator().free(t)
 	mat.delete(id)
 }
 
-pub fn (mat #[string]&Table) free_tables() {
+pub fn (mat &#[string]&Table) free_tables() {
 	for _, t in mat {
 		mem.default_allocator().free(t)
 	}

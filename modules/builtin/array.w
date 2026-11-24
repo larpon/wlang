@@ -271,6 +271,15 @@ pub fn (a &array) free() {
 	a.cap = 0
 }
 
+// move returns the header of `a` and leaves `a` empty with its allocator.
+pub fn (a &array) move() array {
+	moved :: *a
+	a.data = nil
+	a.len = 0
+	a.cap = 0
+	return moved
+}
+
 // clear clears the array without deallocating the allocated data.
 @[inline]
 pub fn (a &array) clear() {

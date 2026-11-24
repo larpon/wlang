@@ -2,7 +2,7 @@ $import time
 $import rand
 
 // sort sorts `a` in place in ascending order (insertion sort).
-fn sort(a []string) {
+fn sort(a &[]string) {
 	for i in 1..a.len {
 		x := a[i]
 		j := i - 1
@@ -135,7 +135,7 @@ fn test_ulids_should_be_lexicographically_ordered_when_not_in_same_millisecond()
 	ulid3 := rand.ulid()
 	all := [ulid3, ulid2, ulid1]
 	// eprintln('all before: ${all}')
-	sort(all)
+	sort(&all)
 	// eprintln('all  after: ${all}')
 	s1 :: all[0]
 	s2 :: all[1]

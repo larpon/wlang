@@ -64,7 +64,7 @@ pub fn (f &Font) rasterize_glyph(glyph_id int, px f32, a mem.Allocator) !Glyph {
 		}
 		for scanline := 0; scanline < c_font_scanlines_per_row; scanline++ {
 			scan_y :: f32(row) + ((f32(scanline) + 0.5) / f32(c_font_scanlines_per_row))
-			font_scan_row(bitmap_edges, scan_y, width, row_alpha, crossings)
+			font_scan_row(bitmap_edges, scan_y, width, &row_alpha, &crossings)
 		}
 		scanline_weight :: 1.0 / f32(c_font_scanlines_per_row)
 		row_start :: row * width
@@ -107,7 +107,7 @@ struct FontCrossing {
 }
 
 // font_scan_row adds alpha of scanline `scan_y` to `row_alpha`.
-fn font_scan_row(edges []FontEdge, scan_y f32, width int, row_alpha []f32, crossings []FontCrossing) {
+fn font_scan_row(edges []FontEdge, scan_y f32, width int, row_alpha &[]f32, crossings &[]FontCrossing) {
 	crossing_count := 0
 	for i := 0; i < edges.len; i++ {
 		edge :: edges[i]
@@ -162,7 +162,7 @@ fn font_scan_row(edges []FontEdge, scan_y f32, width int, row_alpha []f32, cross
 }
 
 // font_span_alpha adds alpha over [`span_left`, `span_right`) to `row_alpha`.
-fn font_span_alpha(row_alpha []f32, width int, span_left f32, span_right f32) {
+fn font_span_alpha(row_alpha &[]f32, width int, span_left f32, span_right f32) {
 	// weights are two boundary pixel by their *partial* horizontal overlap
 	left := span_left
 	right := span_right

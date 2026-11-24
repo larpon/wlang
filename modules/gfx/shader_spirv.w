@@ -131,7 +131,7 @@ fn (g &SpvModule) alloc_id() int {
 	return id
 }
 
-fn spv_emit(section []u32, opcode int, operands []int) {
+fn spv_emit(section &[]u32, opcode int, operands []int) {
 	section << spv_instr_header(opcode, operands.len + 1)
 	for operand in operands {
 		section << u32(operand)
@@ -146,7 +146,7 @@ fn (g &SpvModule) float_const_id(bits u32) int {
 		}
 	}
 	const_id :: g.alloc_id()
-	spv_emit(g.types_and_globals, c_spv_op_constant, [c_spv_id_float, const_id, int(bits)])
+	spv_emit(&g.types_and_globals, c_spv_op_constant, [c_spv_id_float, const_id, int(bits)])
 	g.float_const_bits << bits
 	g.float_const_ids << const_id
 	return const_id
@@ -155,19 +155,19 @@ fn (g &SpvModule) float_const_id(bits u32) int {
 fn (g &SpvModule) emit_glsl_import_and_memory_model() {
 	g.preamble << spv_instr_header(c_spv_op_ext_inst_import, 2 + 4)
 	g.preamble << u32(c_spv_id_glsl_std_450)
-	spv_push_string(g.preamble, 'GLSL.std.450')
-	spv_emit(g.preamble, c_spv_op_memory_model, [0, 1])
+	spv_push_string(&g.preamble, 'GLSL.std.450')
+	spv_emit(&g.preamble, c_spv_op_memory_model, [0, 1])
 }
 
 fn (g &SpvModule) emit_base_types() {
-	spv_emit(g.types_and_globals, c_spv_op_type_void, [c_spv_id_void])
-	spv_emit(g.types_and_globals, c_spv_op_type_function, [c_spv_id_void_fn, c_spv_id_void])
-	spv_emit(g.types_and_globals, c_spv_op_type_float, [c_spv_id_float, 32])
-	spv_emit(g.types_and_globals, c_spv_op_type_vector, [c_spv_id_vec4, c_spv_id_float, 4])
+	spv_emit(&g.types_and_globals, c_spv_op_type_void, [c_spv_id_void])
+	spv_emit(&g.types_and_globals, c_spv_op_type_function, [c_spv_id_void_fn, c_spv_id_void])
+	spv_emit(&g.types_and_globals, c_spv_op_type_float, [c_spv_id_float, 32])
+	spv_emit(&g.types_and_globals, c_spv_op_type_vector, [c_spv_id_vec4, c_spv_id_float, 4])
 }
 
 fn (g &SpvModule) emit_float_zero() {
-	spv_emit(g.types_and_globals, c_spv_op_constant, [
+	spv_emit(&g.types_and_globals, c_spv_op_constant, [
 		c_spv_id_float,
 		c_spv_id_float_zero,
 		int(spv_f32_bits(f32(0.0))),
@@ -183,7 +183,7 @@ fn (g &SpvModule) emit_const_composites(prog &ShaderProgram, allocator mem.Alloc
 		z_id :: g.float_const_id(spv_f32_bits(value.z))
 		w_id :: g.float_const_id(spv_f32_bits(value.w))
 		composite_id :: g.alloc_id()
-		spv_emit(g.types_and_globals, c_spv_op_constant_composite, [
+		spv_emit(&g.types_and_globals, c_spv_op_constant_composite, [
 			c_spv_id_vec4,
 			composite_id,
 			x_id,
@@ -197,13 +197,13 @@ fn (g &SpvModule) emit_const_composites(prog &ShaderProgram, allocator mem.Alloc
 }
 
 fn (g &SpvModule) emit_main_start() {
-	spv_emit(g.main_body, c_spv_op_function, [c_spv_id_void, c_spv_id_main, 0, c_spv_id_void_fn])
-	spv_emit(g.main_body, c_spv_op_label, [c_spv_id_main_label])
+	spv_emit(&g.main_body, c_spv_op_function, [c_spv_id_void, c_spv_id_main, 0, c_spv_id_void_fn])
+	spv_emit(&g.main_body, c_spv_op_label, [c_spv_id_main_label])
 }
 
 fn (g &SpvModule) emit_main_end() {
-	spv_emit(g.main_body, c_spv_op_return, []int{})
-	spv_emit(g.main_body, c_spv_op_function_end, []int{})
+	spv_emit(&g.main_body, c_spv_op_return, []int{})
+	spv_emit(&g.main_body, c_spv_op_function_end, []int{})
 }
 
 // emit_program emits the instructions of `prog` and returns the value id of each register.
@@ -257,34 +257,34 @@ fn shader_to_spirv_fragment(prog &ShaderProgram, allocator mem.Allocator) []u32 
 	}
 	spv_module := make_spv_module(allocator)
 
-	spv_emit(spv_module.preamble, c_spv_op_capability, [1]) // Shader
+	spv_emit(&spv_module.preamble, c_spv_op_capability, [1]) // Shader
 	spv_module.emit_glsl_import_and_memory_model()
 	spv_module.preamble << spv_instr_header(c_spv_op_entry_point, 3 + 2 + 3)
 	spv_module.preamble << u32(4) // Fragment
 	spv_module.preamble << u32(c_spv_id_main)
-	spv_push_string(spv_module.preamble, 'main')
+	spv_push_string(&spv_module.preamble, 'main')
 	spv_module.preamble << u32(c_spv_id_v_color)
 	spv_module.preamble << u32(c_spv_id_out_color)
 	spv_module.preamble << u32(c_spv_id_frag_coord)
-	spv_emit(spv_module.preamble, c_spv_op_execution_mode, [c_spv_id_main, 7]) // OriginUpperLeft
+	spv_emit(&spv_module.preamble, c_spv_op_execution_mode, [c_spv_id_main, 7]) // OriginUpperLeft
 
-	spv_emit(spv_module.decorations, c_spv_op_decorate, [c_spv_id_v_color, c_spv_decoration_location, 0])
-	spv_emit(spv_module.decorations, c_spv_op_decorate, [c_spv_id_out_color, c_spv_decoration_location, 0])
-	spv_emit(spv_module.decorations, c_spv_op_decorate, [c_spv_id_frag_coord, c_spv_decoration_builtin, 15]) // FragCoord
-	spv_emit(spv_module.decorations, c_spv_op_decorate, [c_spv_id_push_constant_struct, c_spv_decoration_block])
+	spv_emit(&spv_module.decorations, c_spv_op_decorate, [c_spv_id_v_color, c_spv_decoration_location, 0])
+	spv_emit(&spv_module.decorations, c_spv_op_decorate, [c_spv_id_out_color, c_spv_decoration_location, 0])
+	spv_emit(&spv_module.decorations, c_spv_op_decorate, [c_spv_id_frag_coord, c_spv_decoration_builtin, 15]) // FragCoord
+	spv_emit(&spv_module.decorations, c_spv_op_decorate, [c_spv_id_push_constant_struct, c_spv_decoration_block])
 	// member 0 is the column major mvp, member 1 the tint
-	spv_emit(spv_module.decorations, c_spv_op_member_decorate, [
+	spv_emit(&spv_module.decorations, c_spv_op_member_decorate, [
 		c_spv_id_push_constant_struct,
 		0,
 		c_spv_decoration_offset,
 		0,
 	])
-	spv_emit(spv_module.decorations, c_spv_op_member_decorate, [c_spv_id_push_constant_struct, 0, c_spv_decoration_col_major])
-	spv_emit(spv_module.decorations, c_spv_op_member_decorate, [
+	spv_emit(&spv_module.decorations, c_spv_op_member_decorate, [c_spv_id_push_constant_struct, 0, c_spv_decoration_col_major])
+	spv_emit(&spv_module.decorations, c_spv_op_member_decorate, [
 		c_spv_id_push_constant_struct, 0,
 		c_spv_decoration_matrix_stride, 16,
 	])
-	spv_emit(spv_module.decorations, c_spv_op_member_decorate, [
+	spv_emit(&spv_module.decorations, c_spv_op_member_decorate, [
 		c_spv_id_push_constant_struct,
 		1,
 		c_spv_decoration_offset,
@@ -292,50 +292,50 @@ fn shader_to_spirv_fragment(prog &ShaderProgram, allocator mem.Allocator) []u32 
 	])
 
 	spv_module.emit_base_types()
-	spv_emit(spv_module.types_and_globals, c_spv_op_type_matrix, [c_spv_id_mat4, c_spv_id_vec4, 4])
-	spv_emit(spv_module.types_and_globals, c_spv_op_type_struct, [
+	spv_emit(&spv_module.types_and_globals, c_spv_op_type_matrix, [c_spv_id_mat4, c_spv_id_vec4, 4])
+	spv_emit(&spv_module.types_and_globals, c_spv_op_type_struct, [
 		c_spv_id_push_constant_struct,
 		c_spv_id_mat4,
 		c_spv_id_vec4,
 	])
-	spv_emit(spv_module.types_and_globals, c_spv_op_type_pointer, [
+	spv_emit(&spv_module.types_and_globals, c_spv_op_type_pointer, [
 		c_spv_id_push_constant_struct_ptr,
 		c_spv_storage_push_constant,
 		c_spv_id_push_constant_struct,
 	])
-	spv_emit(spv_module.types_and_globals, c_spv_op_variable, [
+	spv_emit(&spv_module.types_and_globals, c_spv_op_variable, [
 		c_spv_id_push_constant_struct_ptr,
 		c_spv_id_push_constants,
 		c_spv_storage_push_constant,
 	])
-	spv_emit(spv_module.types_and_globals, c_spv_op_type_pointer, [
+	spv_emit(&spv_module.types_and_globals, c_spv_op_type_pointer, [
 		c_spv_id_input_vec4_ptr,
 		c_spv_storage_input,
 		c_spv_id_vec4,
 	])
-	spv_emit(spv_module.types_and_globals, c_spv_op_variable, [
+	spv_emit(&spv_module.types_and_globals, c_spv_op_variable, [
 		c_spv_id_input_vec4_ptr,
 		c_spv_id_v_color,
 		c_spv_storage_input,
 	])
-	spv_emit(spv_module.types_and_globals, c_spv_op_variable, [
+	spv_emit(&spv_module.types_and_globals, c_spv_op_variable, [
 		c_spv_id_input_vec4_ptr,
 		c_spv_id_frag_coord,
 		c_spv_storage_input,
 	])
-	spv_emit(spv_module.types_and_globals, c_spv_op_type_pointer, [
+	spv_emit(&spv_module.types_and_globals, c_spv_op_type_pointer, [
 		c_spv_id_output_vec4_ptr,
 		c_spv_storage_output,
 		c_spv_id_vec4,
 	])
-	spv_emit(spv_module.types_and_globals, c_spv_op_variable, [
+	spv_emit(&spv_module.types_and_globals, c_spv_op_variable, [
 		c_spv_id_output_vec4_ptr,
 		c_spv_id_out_color,
 		c_spv_storage_output,
 	])
-	spv_emit(spv_module.types_and_globals, c_spv_op_type_int, [c_spv_id_int, 32, 1])
-	spv_emit(spv_module.types_and_globals, c_spv_op_constant, [c_spv_id_int, c_spv_id_int_one, 1])
-	spv_emit(spv_module.types_and_globals, c_spv_op_type_pointer, [
+	spv_emit(&spv_module.types_and_globals, c_spv_op_type_int, [c_spv_id_int, 32, 1])
+	spv_emit(&spv_module.types_and_globals, c_spv_op_constant, [c_spv_id_int, c_spv_id_int_one, 1])
+	spv_emit(&spv_module.types_and_globals, c_spv_op_type_pointer, [
 		c_spv_id_push_constant_vec4_ptr,
 		c_spv_storage_push_constant,
 		c_spv_id_vec4,
@@ -345,23 +345,23 @@ fn shader_to_spirv_fragment(prog &ShaderProgram, allocator mem.Allocator) []u32 
 
 	spv_module.emit_main_start()
 	v_color_id :: spv_module.alloc_id()
-	spv_emit(spv_module.main_body, c_spv_op_load, [c_spv_id_vec4, v_color_id, c_spv_id_v_color])
+	spv_emit(&spv_module.main_body, c_spv_op_load, [c_spv_id_vec4, v_color_id, c_spv_id_v_color])
 	tint_ptr_id :: spv_module.alloc_id()
-	spv_emit(spv_module.main_body, c_spv_op_access_chain, [
+	spv_emit(&spv_module.main_body, c_spv_op_access_chain, [
 		c_spv_id_push_constant_vec4_ptr, tint_ptr_id,
 		c_spv_id_push_constants, c_spv_id_int_one,
 	])
 	tint_id :: spv_module.alloc_id()
-	spv_emit(spv_module.main_body, c_spv_op_load, [c_spv_id_vec4, tint_id, tint_ptr_id])
+	spv_emit(&spv_module.main_body, c_spv_op_load, [c_spv_id_vec4, tint_id, tint_ptr_id])
 	// `frag_coord` is the pixel index, FragCoord is at the pixel center
 	frag_coord_center_id :: spv_module.alloc_id()
-	spv_emit(spv_module.main_body, c_spv_op_load, [c_spv_id_vec4, frag_coord_center_id, c_spv_id_frag_coord])
+	spv_emit(&spv_module.main_body, c_spv_op_load, [c_spv_id_vec4, frag_coord_center_id, c_spv_id_frag_coord])
 	frag_coord_floor_id :: spv_module.emit_ext_inst(8, [frag_coord_center_id]) // Floor
 	frag_coord_id :: spv_module.emit_construct4(spv_module.extract_lane(frag_coord_floor_id, 0), spv_module.extract_lane(frag_coord_floor_id, 1), c_spv_id_float_zero, c_spv_id_float_zero)
 
 	// the built-in Vulkan vertex stage has no `v_uv`
 	reg_ids := spv_module.emit_program(prog, const_ids, v_color_id, -1, frag_coord_id, tint_id, allocator)
-	spv_emit(spv_module.main_body, c_spv_op_store, [c_spv_id_out_color, reg_ids[prog.output_reg]])
+	spv_emit(&spv_module.main_body, c_spv_op_store, [c_spv_id_out_color, reg_ids[prog.output_reg]])
 	spv_module.emit_main_end()
 	const_ids.free()
 	reg_ids.free()
@@ -384,66 +384,66 @@ fn shader_to_spirv_compute(prog &ShaderProgram, allocator mem.Allocator) []u32 {
 	image_ptr_id :: spv_module.alloc_id()
 	image_var_id :: spv_module.alloc_id()
 
-	spv_emit(spv_module.preamble, c_spv_op_capability, [1]) // Shader
-	spv_emit(spv_module.preamble, c_spv_op_capability, [50]) // ImageQuery
+	spv_emit(&spv_module.preamble, c_spv_op_capability, [1]) // Shader
+	spv_emit(&spv_module.preamble, c_spv_op_capability, [50]) // ImageQuery
 	spv_module.emit_glsl_import_and_memory_model()
 	spv_module.preamble << spv_instr_header(c_spv_op_entry_point, 3 + 2 + 1)
 	spv_module.preamble << u32(5) // GLCompute
 	spv_module.preamble << u32(c_spv_id_main)
-	spv_push_string(spv_module.preamble, 'main')
+	spv_push_string(&spv_module.preamble, 'main')
 	spv_module.preamble << u32(global_invocation_id)
-	spv_emit(spv_module.preamble, c_spv_op_execution_mode, [c_spv_id_main, 17, 1, 1, 1]) // LocalSize 1 1 1
+	spv_emit(&spv_module.preamble, c_spv_op_execution_mode, [c_spv_id_main, 17, 1, 1, 1]) // LocalSize 1 1 1
 
-	spv_emit(spv_module.decorations, c_spv_op_decorate, [global_invocation_id, c_spv_decoration_builtin, 28]) // GlobalInvocationId
-	spv_emit(spv_module.decorations, c_spv_op_decorate, [image_var_id, c_spv_decoration_descriptor_set, 0])
-	spv_emit(spv_module.decorations, c_spv_op_decorate, [image_var_id, c_spv_decoration_binding, 0])
+	spv_emit(&spv_module.decorations, c_spv_op_decorate, [global_invocation_id, c_spv_decoration_builtin, 28]) // GlobalInvocationId
+	spv_emit(&spv_module.decorations, c_spv_op_decorate, [image_var_id, c_spv_decoration_descriptor_set, 0])
+	spv_emit(&spv_module.decorations, c_spv_op_decorate, [image_var_id, c_spv_decoration_binding, 0])
 
 	spv_module.emit_base_types()
-	spv_emit(spv_module.types_and_globals, c_spv_op_type_int, [uint_type_id, 32, 0])
-	spv_emit(spv_module.types_and_globals, c_spv_op_type_vector, [uvec3_type_id, uint_type_id, 3])
-	spv_emit(spv_module.types_and_globals, c_spv_op_type_vector, [uvec2_type_id, uint_type_id, 2])
-	spv_emit(spv_module.types_and_globals, c_spv_op_type_pointer, [input_uvec3_ptr_id, c_spv_storage_input, uvec3_type_id])
-	spv_emit(spv_module.types_and_globals, c_spv_op_variable, [input_uvec3_ptr_id, global_invocation_id, c_spv_storage_input])
+	spv_emit(&spv_module.types_and_globals, c_spv_op_type_int, [uint_type_id, 32, 0])
+	spv_emit(&spv_module.types_and_globals, c_spv_op_type_vector, [uvec3_type_id, uint_type_id, 3])
+	spv_emit(&spv_module.types_and_globals, c_spv_op_type_vector, [uvec2_type_id, uint_type_id, 2])
+	spv_emit(&spv_module.types_and_globals, c_spv_op_type_pointer, [input_uvec3_ptr_id, c_spv_storage_input, uvec3_type_id])
+	spv_emit(&spv_module.types_and_globals, c_spv_op_variable, [input_uvec3_ptr_id, global_invocation_id, c_spv_storage_input])
 	// 2D, no depth, not arrayed, single sampled, sampled 2 = storage image, format 4 = Rgba8
-	spv_emit(spv_module.types_and_globals, c_spv_op_type_image, [image_type_id, c_spv_id_float, 1, 0, 0, 0, 2, 4])
-	spv_emit(spv_module.types_and_globals, c_spv_op_type_pointer, [
+	spv_emit(&spv_module.types_and_globals, c_spv_op_type_image, [image_type_id, c_spv_id_float, 1, 0, 0, 0, 2, 4])
+	spv_emit(&spv_module.types_and_globals, c_spv_op_type_pointer, [
 		image_ptr_id,
 		c_spv_storage_uniform_constant,
 		image_type_id,
 	])
-	spv_emit(spv_module.types_and_globals, c_spv_op_variable, [image_ptr_id, image_var_id, c_spv_storage_uniform_constant])
+	spv_emit(&spv_module.types_and_globals, c_spv_op_variable, [image_ptr_id, image_var_id, c_spv_storage_uniform_constant])
 	spv_module.emit_float_zero()
 	const_ids := spv_module.emit_const_composites(prog, allocator)
 
 	spv_module.emit_main_start()
 	gid_uvec3 :: spv_module.alloc_id()
-	spv_emit(spv_module.main_body, c_spv_op_load, [uvec3_type_id, gid_uvec3, global_invocation_id])
+	spv_emit(&spv_module.main_body, c_spv_op_load, [uvec3_type_id, gid_uvec3, global_invocation_id])
 	gid_x :: spv_module.alloc_id()
-	spv_emit(spv_module.main_body, c_spv_op_composite_extract, [uint_type_id, gid_x, gid_uvec3, 0])
+	spv_emit(&spv_module.main_body, c_spv_op_composite_extract, [uint_type_id, gid_x, gid_uvec3, 0])
 	gid_y :: spv_module.alloc_id()
-	spv_emit(spv_module.main_body, c_spv_op_composite_extract, [uint_type_id, gid_y, gid_uvec3, 1])
+	spv_emit(&spv_module.main_body, c_spv_op_composite_extract, [uint_type_id, gid_y, gid_uvec3, 1])
 	gid_x_float :: spv_module.alloc_id()
-	spv_emit(spv_module.main_body, c_spv_op_convert_u_to_f, [c_spv_id_float, gid_x_float, gid_x])
+	spv_emit(&spv_module.main_body, c_spv_op_convert_u_to_f, [c_spv_id_float, gid_x_float, gid_x])
 	gid_y_float :: spv_module.alloc_id()
-	spv_emit(spv_module.main_body, c_spv_op_convert_u_to_f, [c_spv_id_float, gid_y_float, gid_y])
+	spv_emit(&spv_module.main_body, c_spv_op_convert_u_to_f, [c_spv_id_float, gid_y_float, gid_y])
 	gid_vec4 :: spv_module.emit_construct4(gid_x_float, gid_y_float, c_spv_id_float_zero, c_spv_id_float_zero)
 	image :: spv_module.alloc_id()
-	spv_emit(spv_module.main_body, c_spv_op_load, [image_type_id, image, image_var_id])
+	spv_emit(&spv_module.main_body, c_spv_op_load, [image_type_id, image, image_var_id])
 	size_uvec2 :: spv_module.alloc_id()
-	spv_emit(spv_module.main_body, c_spv_op_image_query_size, [uvec2_type_id, size_uvec2, image])
+	spv_emit(&spv_module.main_body, c_spv_op_image_query_size, [uvec2_type_id, size_uvec2, image])
 	size_x :: spv_module.alloc_id()
-	spv_emit(spv_module.main_body, c_spv_op_composite_extract, [uint_type_id, size_x, size_uvec2, 0])
+	spv_emit(&spv_module.main_body, c_spv_op_composite_extract, [uint_type_id, size_x, size_uvec2, 0])
 	size_y :: spv_module.alloc_id()
-	spv_emit(spv_module.main_body, c_spv_op_composite_extract, [uint_type_id, size_y, size_uvec2, 1])
+	spv_emit(&spv_module.main_body, c_spv_op_composite_extract, [uint_type_id, size_y, size_uvec2, 1])
 	size_x_float :: spv_module.alloc_id()
-	spv_emit(spv_module.main_body, c_spv_op_convert_u_to_f, [c_spv_id_float, size_x_float, size_x])
+	spv_emit(&spv_module.main_body, c_spv_op_convert_u_to_f, [c_spv_id_float, size_x_float, size_x])
 	size_y_float :: spv_module.alloc_id()
-	spv_emit(spv_module.main_body, c_spv_op_convert_u_to_f, [c_spv_id_float, size_y_float, size_y])
+	spv_emit(&spv_module.main_body, c_spv_op_convert_u_to_f, [c_spv_id_float, size_y_float, size_y])
 	size_vec4 :: spv_module.emit_construct4(size_x_float, size_y_float, c_spv_id_float_zero, c_spv_id_float_zero)
 	reg_ids := spv_module.emit_program(prog, const_ids, gid_vec4, size_vec4, -1, -1, allocator)
 	pixel_coord :: spv_module.alloc_id()
-	spv_emit(spv_module.main_body, c_spv_op_composite_construct, [uvec2_type_id, pixel_coord, gid_x, gid_y])
-	spv_emit(spv_module.main_body, c_spv_op_image_write, [image, pixel_coord, reg_ids[prog.output_reg]])
+	spv_emit(&spv_module.main_body, c_spv_op_composite_construct, [uvec2_type_id, pixel_coord, gid_x, gid_y])
+	spv_emit(&spv_module.main_body, c_spv_op_image_write, [image, pixel_coord, reg_ids[prog.output_reg]])
 	spv_module.emit_main_end()
 	const_ids.free()
 	reg_ids.free()
@@ -480,7 +480,7 @@ fn (g &SpvModule) emit_instr(instr SInstr, reg_ids []int, const_ids []int, input
 	}
 	if instr.op == .neg {
 		result_id :: g.alloc_id()
-		spv_emit(g.main_body, c_spv_op_f_negate, [c_spv_id_vec4, result_id, reg_ids[instr.a]])
+		spv_emit(&g.main_body, c_spv_op_f_negate, [c_spv_id_vec4, result_id, reg_ids[instr.a]])
 		return result_id
 	}
 	if instr.op == .add {
@@ -510,7 +510,7 @@ fn (g &SpvModule) emit_zero_vec4() int {
 
 fn (g &SpvModule) emit_binop(opcode int, left_id int, right_id int) int {
 	result_id :: g.alloc_id()
-	spv_emit(g.main_body, opcode, [c_spv_id_vec4, result_id, left_id, right_id])
+	spv_emit(&g.main_body, opcode, [c_spv_id_vec4, result_id, left_id, right_id])
 	return result_id
 }
 
@@ -520,13 +520,13 @@ fn (g &SpvModule) extract_lane(vec4_id int, lane int) int {
 		return c_spv_id_float_zero
 	}
 	result_id :: g.alloc_id()
-	spv_emit(g.main_body, c_spv_op_composite_extract, [c_spv_id_float, result_id, vec4_id, lane])
+	spv_emit(&g.main_body, c_spv_op_composite_extract, [c_spv_id_float, result_id, vec4_id, lane])
 	return result_id
 }
 
 fn (g &SpvModule) emit_construct4(x_id int, y_id int, z_id int, w_id int) int {
 	result_id :: g.alloc_id()
-	spv_emit(g.main_body, c_spv_op_composite_construct, [c_spv_id_vec4, result_id, x_id, y_id, z_id, w_id])
+	spv_emit(&g.main_body, c_spv_op_composite_construct, [c_spv_id_vec4, result_id, x_id, y_id, z_id, w_id])
 	return result_id
 }
 
@@ -551,14 +551,14 @@ fn (g &SpvModule) emit_ext_inst(ext_opcode int, args []int) int {
 	for arg in args {
 		operands << arg
 	}
-	spv_emit(g.main_body, c_spv_op_ext_inst, operands)
+	spv_emit(&g.main_body, c_spv_op_ext_inst, operands)
 	operands.free()
 	return result_id
 }
 
 fn (g &SpvModule) emit_ext_inst_scalar(ext_opcode int, arg int) int {
 	result_id :: g.alloc_id()
-	spv_emit(g.main_body, c_spv_op_ext_inst, [c_spv_id_float, result_id, c_spv_id_glsl_std_450, ext_opcode, arg])
+	spv_emit(&g.main_body, c_spv_op_ext_inst, [c_spv_id_float, result_id, c_spv_id_glsl_std_450, ext_opcode, arg])
 	return result_id
 }
 
@@ -597,7 +597,7 @@ fn (g &SpvModule) emit_builtin(instr SInstr, reg_ids []int) int {
 	}
 	if builtin == .dot {
 		dot_id :: g.alloc_id()
-		spv_emit(g.main_body, c_spv_op_dot, [c_spv_id_float, dot_id, a, reg_ids[instr.b]])
+		spv_emit(&g.main_body, c_spv_op_dot, [c_spv_id_float, dot_id, a, reg_ids[instr.b]])
 		return g.emit_splat(dot_id)
 	}
 	if builtin == .length {
@@ -619,7 +619,7 @@ fn (g &SpvModule) emit_builtin(instr SInstr, reg_ids []int) int {
 
 // spv_push_string appends `text` to `section` as SPIR-V literal string, NUL terminated, packed little endian and
 // padded to a word boundary.
-fn spv_push_string(section []u32, text string) {
+fn spv_push_string(section &[]u32, text string) {
 	word := u32(0)
 	shift := 0
 	for i := 0; i < text.len; i++ {

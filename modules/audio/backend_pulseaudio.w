@@ -372,7 +372,7 @@ fn pulse_device_info_callback(pa_context &void, info &PulseDeviceInfo, eol int, 
 	}
 }
 
-fn pulse_enumerate(ctx &Context, device_type DeviceType, out []DeviceInfo) {
+fn pulse_enumerate(ctx &Context, device_type DeviceType, out &[]DeviceInfo) {
 	lib :: &PulseLib(ctx.backend_data)
 	conn := PulseConnection{}
 	if pulse_connect(lib, ctx.app_name, &conn) == '' {

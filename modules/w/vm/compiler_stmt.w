@@ -339,7 +339,7 @@ fn (c &Compiler) for_stmt_in_range(stmt ast.Stmt) {
 
 	continues_from := c.continues.len
 	c.stmt(stmt.data.for.stmt_body)
-	c.patch_jumps_to(c.continues, continues_from, c.code_end())
+	c.patch_jumps_to(&c.continues, continues_from, c.code_end())
 	c.patch_label_jumps(stmt.data.for.label, true, c.code_end())
 
 	// increment n = n + 1
@@ -383,7 +383,7 @@ fn (c &Compiler) for_stmt_while(stmt ast.Stmt) {
 	}
 	continues_from := c.continues.len
 	c.stmt(stmt.data.for.stmt_body)
-	c.patch_jumps_to(c.continues, continues_from, c.code_end())
+	c.patch_jumps_to(&c.continues, continues_from, c.code_end())
 	c.patch_label_jumps(stmt.data.for.label, true, c.code_end())
 
 	c.emit_loop(loop_start_pos)
@@ -415,7 +415,7 @@ fn (c &Compiler) for_stmt_classic(stmt ast.Stmt) {
 
 	continues_from := c.continues.len
 	c.stmt(stmt.data.for.stmt_body)
-	c.patch_jumps_to(c.continues, continues_from, c.code_end())
+	c.patch_jumps_to(&c.continues, continues_from, c.code_end())
 	c.patch_label_jumps(stmt.data.for.label, true, c.code_end())
 
 	// increment

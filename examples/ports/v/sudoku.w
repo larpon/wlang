@@ -12,7 +12,7 @@ fn main() {
 	]
 	print_grid('Sudoku Puzzle:', grid)
 	println('Solving...')
-	if solve_sudoku(grid) {
+	if solve_sudoku(&grid) {
 		print_grid('Solution:', grid)
 	} else {
 		println('No solution exists.')
@@ -68,7 +68,7 @@ fn find_empty(grid [][]int) ?Pos {
 }
 
 // solve_sudoku solves the Sudoku puzzle using backtracking
-fn solve_sudoku(grid [][]int) bool {
+fn solve_sudoku(grid &[][]int) bool {
 	// If there is no empty cell, the puzzle is solved:
 	pos :: find_empty(grid) or { return true }
 	row := pos.row

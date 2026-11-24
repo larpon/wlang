@@ -2,7 +2,7 @@ fn inner() !int {
 	return error('inner failed')
 }
 
-fn outer(log []string) !int {
+fn outer(log &[]string) !int {
 	defer {
 		log << 'deferred'
 	}
@@ -15,7 +15,7 @@ fn outer(log []string) !int {
 fn test_defer_return_error_with_err_msg() {
 	log := []string{}
 	msg := ''
-	outer(log) or { msg = err.msg() }
+	outer(&log) or { msg = err.msg() }
 	assert msg == 'outer: inner failed'
 	assert log.len == 1
 }

@@ -6,7 +6,7 @@ fn (m #[int]int) at(k int) int {
 	return m[k]
 }
 
-fn (m #[int]int) fill(n int) {
+fn (m &#[int]int) fill(n int) {
 	i := 0
 	for i < n {
 		m[i] = i * 10

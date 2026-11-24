@@ -65,7 +65,7 @@ pub fn (r CResult) clone(al mem.Allocator) CResult {
 }
 
 // free frees `r`, allocated via `al` (see `transpile`).
-pub fn (r CResult) free(al mem.Allocator) {
+pub fn (r &CResult) free(al mem.Allocator) {
 	free_nonempty(r.source, al)
 	for p in r.parts {
 		free_nonempty(p, al)
@@ -921,7 +921,7 @@ pub fn (g &Gen) prepare() {
 				}
 			} else if stmt.kind == .enum_decl {
 				ed := g.a.enum_decl_data(stmt)
-				g.add_type_decl(g.enum_decls, ed.ident, ed.scope_id, TypeDeclAt{ai: idx, sid: sid})
+				g.add_type_decl(&g.enum_decls, ed.ident, ed.scope_id, TypeDeclAt{ai: idx, sid: sid})
 				if ed.ident !in g.type_scopes {
 					g.type_scopes[ed.ident] = ed.scope_id
 				}
@@ -943,7 +943,7 @@ pub fn (g &Gen) prepare() {
 				}
 			} else if stmt.kind == .struct_decl {
 				sd := g.a.struct_decl_data(stmt)
-				g.add_type_decl(g.struct_decls, sd.ident, sd.scope_id, TypeDeclAt{ai: idx, sid: sid})
+				g.add_type_decl(&g.struct_decls, sd.ident, sd.scope_id, TypeDeclAt{ai: idx, sid: sid})
 				if sd.ident !in g.type_scopes {
 					g.type_scopes[sd.ident] = sd.scope_id
 				}

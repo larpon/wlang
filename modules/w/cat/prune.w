@@ -255,7 +255,7 @@ fn (c &Cat) finish_program() {
 			c.builtin_types.body << c.builtin_types.copy_stmt_from(a, sid)
 			continue
 		}
-		c.emit_with_inits(unit, sid, out)
+		c.emit_with_inits(unit, sid, &out)
 	}
 	out << c.make_mark_stmt(.builtin_end, pos)
 	for pre_sid in c.entry_pre {
@@ -269,7 +269,7 @@ fn (c &Cat) finish_program() {
 	}
 	if c.facts.code.has_fn_main {
 		// globals of a program with `main` can be declared in any order and are initialized before anything runs
-		c.ordered_globals(a, out)
+		c.ordered_globals(a, &out)
 		for i := c.builtin_stmt_count; i < int(a.body.len); i++ {
 			if a.stmt_kind(a.body[i]) != .decl && int(a.body[i]) !in c.added_fns {
 				out << a.body[i]
@@ -278,7 +278,7 @@ fn (c &Cat) finish_program() {
 	} else {
 		for i := c.builtin_stmt_count; i < int(a.body.len); i++ {
 			if int(a.body[i]) !in c.added_fns {
-				c.emit_with_inits(unit, a.body[i], out)
+				c.emit_with_inits(unit, a.body[i], &out)
 			}
 		}
 	}
@@ -344,7 +344,7 @@ fn (c &Cat) add_global_inits(unit &Unit) {
 
 // ordered_globals appends program declarations from `builtin_stmt_count` to `out`, all globals after the
 // declarations their initializers use.
-fn (c &Cat) ordered_globals(a &ast.Ast, out []ast.StmtId) {
+fn (c &Cat) ordered_globals(a &ast.Ast, out &[]ast.StmtId) {
 	keys := #[string]int{@allocator: c.allocator}
 	done := #[int]bool{@allocator: c.allocator}
 	for i := c.builtin_stmt_count; i < int(a.body.len); i++ {
@@ -356,7 +356,7 @@ fn (c &Cat) ordered_globals(a &ast.Ast, out []ast.StmtId) {
 		}
 	}
 	for i := c.builtin_stmt_count; i < int(a.body.len); i++ {
-		c.emit_global(a, i, keys, done, out)
+		c.emit_global(a, i, keys, &done, out)
 	}
 	keys.free()
 	done.free()
@@ -364,7 +364,7 @@ fn (c &Cat) ordered_globals(a &ast.Ast, out []ast.StmtId) {
 
 // emit_global appends declaration at body index `i` to `out`, after globals and fns its initializer uses.
 // NOTE: the VM runs a fn declaration before the fn can be called.
-fn (c &Cat) emit_global(a &ast.Ast, i int, keys #[string]int, done #[int]bool, out []ast.StmtId) {
+fn (c &Cat) emit_global(a &ast.Ast, i int, keys #[string]int, done &#[int]bool, out &[]ast.StmtId) {
 	sid := a.body[i]
 	if i in done || a.stmt_kind(sid) != .decl {
 		return
@@ -395,13 +395,13 @@ fn (c &Cat) order_by_deps(a &ast.Ast, stmts []ast.StmtId, start int) []ast.StmtI
 	}
 	done := #[int]bool{@allocator: c.allocator}
 	for i := start; i < stmts.len; i++ {
-		c.emit_dep_first(a, stmts, i, keys, done, out)
+		c.emit_dep_first(a, stmts, i, keys, &done, &out)
 	}
 	return out
 }
 
 // emit_dep_first appends `stmts[i]` to `out`, after the declarations of `stmts` it uses.
-fn (c &Cat) emit_dep_first(a &ast.Ast, stmts []ast.StmtId, i int, keys #[string]int, done #[int]bool, out []ast.StmtId) {
+fn (c &Cat) emit_dep_first(a &ast.Ast, stmts []ast.StmtId, i int, keys #[string]int, done &#[int]bool, out &[]ast.StmtId) {
 	if i in done {
 		return
 	}
@@ -422,13 +422,13 @@ fn (c &Cat) emit_dep_first(a &ast.Ast, stmts []ast.StmtId, i int, keys #[string]
 
 // emit_with_inits appends program statement `sid` to `out`, with initializer statements of a global before
 // and after it. Globals of an unscoped block, like statements after a top level `defer`, get them inside the block.
-fn (c &Cat) emit_with_inits(unit &Unit, sid ast.StmtId, out []ast.StmtId) {
+fn (c &Cat) emit_with_inits(unit &Unit, sid ast.StmtId, out &[]ast.StmtId) {
 	a := unit.code_ast
 	st :: a.stmt(sid)
 	if st.kind == .block && !st.data.block.is_scoped {
 		body := []ast.StmtId{cap: int(st.data.block.body.len), @allocator: a.allocator}
 		for child_sid in st.data.block.body {
-			c.emit_with_inits(unit, child_sid, body)
+			c.emit_with_inits(unit, child_sid, &body)
 		}
 		a.stmt_ref(sid).data.block.body = body
 		out << sid

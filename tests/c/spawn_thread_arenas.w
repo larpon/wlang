@@ -5,7 +5,7 @@ $import async
 
 c_per_thread :: 2000
 
-fn grab(out []u64, mu async.Mutex, wg async.WaitGroup, seen &int) {
+fn grab(out &[]u64, mu async.Mutex, wg async.WaitGroup, seen &int) {
 	for _ in 0..c_per_thread {
 		p :: context.error_allocator.alloc(u64(64))
 		q :: context.temp_allocator.alloc(u64(64))
@@ -36,7 +36,7 @@ fn test_threads_never_share_arena_memory() {
 	wg := async.make_waitgroup()
 	wg.add(i64(n))
 	for _ in 0..n {
-		spawn grab(slots, mu, wg, &seen)
+		spawn grab(&slots, mu, wg, &seen)
 	}
 	wg.wait()
 	assert seen == slots.len

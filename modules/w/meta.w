@@ -19,7 +19,7 @@ pub fn (m ProgramMetaData) clone(al mem.Allocator) ProgramMetaData {
 }
 
 // free frees `m`, allocated via `al` (see `clone`).
-pub fn (m ProgramMetaData) free(al mem.Allocator) {
+pub fn (m &ProgramMetaData) free(al mem.Allocator) {
 	for f in m.modules {
 		if f.len > 0 {
 			al.free(f.str)

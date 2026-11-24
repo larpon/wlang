@@ -19,7 +19,7 @@ fn (a &Ast) own_attrs(attrs [4]Attribute) [4]Attribute {
 }
 
 // own_poly_params_strings replaces the idents of `params` (an array of `a`) with copies owned by `a`.
-fn (a &Ast) own_poly_params_strings(params []PolyParamDecl) {
+fn (a &Ast) own_poly_params_strings(params &[]PolyParamDecl) {
 	for i := 0; i < params.len; i++ {
 		params[i].ident = a.own_copy(params[i].ident)
 	}
@@ -115,7 +115,7 @@ fn (a &Ast) own_fn_strings(d &FnExprData) {
 	for i := 0; i < d.captures.len; i++ {
 		d.captures[i].ident = a.own_copy(d.captures[i].ident)
 	}
-	a.own_poly_params_strings(d.poly_params)
+	a.own_poly_params_strings(&d.poly_params)
 	d.attributes = a.own_attrs(d.attributes)
 }
 
@@ -141,7 +141,7 @@ fn (a &Ast) own_struct_decl_strings(d &StructDeclData) {
 		f.ident = a.own_copy(f.ident)
 		f.attributes = a.own_attrs(f.attributes)
 	}
-	a.own_poly_params_strings(d.poly_params)
+	a.own_poly_params_strings(&d.poly_params)
 	d.attributes = a.own_attrs(d.attributes)
 }
 
@@ -151,6 +151,6 @@ fn (a &Ast) own_enum_decl_strings(d &EnumDeclData) {
 	for i := 0; i < d.enum_fields.len; i++ {
 		d.enum_fields[i].ident = a.own_copy(d.enum_fields[i].ident)
 	}
-	a.own_poly_params_strings(d.poly_params)
+	a.own_poly_params_strings(&d.poly_params)
 	d.attributes = a.own_attrs(d.attributes)
 }

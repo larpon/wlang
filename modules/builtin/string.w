@@ -1264,7 +1264,7 @@ pub fn (sa []string) index(value string) int {
 }
 
 // sort sorts the array in place, in ascending lexicographic order.
-pub fn (sa []string) sort() {
+pub fn (sa &[]string) sort() {
 	for i := 1; i < sa.len; i++ {
 		cur :: sa[i]
 		j := i - 1

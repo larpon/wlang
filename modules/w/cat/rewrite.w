@@ -119,9 +119,9 @@ fn (c &Cat) rewrite_script() {
 			out << sid
 			continue
 		}
-		c.rewrite_stmt_into(sid, out)
+		c.rewrite_stmt_into(sid, &out)
 	}
-	c.rewrite_script_defers(out)
+	c.rewrite_script_defers(&out)
 	// declarations added while rewriting, like generated methods and instances
 	for i := body_len; i < int(a.body.len); i++ {
 		out << a.body[i]
@@ -131,7 +131,7 @@ fn (c &Cat) rewrite_script() {
 
 // rewrite_script_defers rewrites `defer` statements among top level statements of a script, which run if the
 // script ends, like defer bodies of a fn.
-fn (c &Cat) rewrite_script_defers(out []ast.StmtId) {
+fn (c &Cat) rewrite_script_defers(out &[]ast.StmtId) {
 	a := c.program.code_ast
 	stmts := []ast.StmtId{@allocator: a.allocator}
 	first := -1
@@ -215,14 +215,14 @@ fn (c &Cat) rewrite_block(sid ast.StmtId) {
 	c.fn_ctx.scope_id = st.data.block.scope_id
 	out := []ast.StmtId{cap: int(st.data.block.body.len) + 4, @allocator: a.allocator}
 	for child_sid in st.data.block.body {
-		c.rewrite_stmt_into(child_sid, out)
+		c.rewrite_stmt_into(child_sid, &out)
 	}
 	a.stmt_ref(sid).data.block.body = out
 	c.fn_ctx.scope_id = saved_scope
 }
 
 // rewrite_stmt_into rewrites `sid` and appends it to `out`, after the statements it needs.
-fn (c &Cat) rewrite_stmt_into(sid ast.StmtId, out []ast.StmtId) {
+fn (c &Cat) rewrite_stmt_into(sid ast.StmtId, out &[]ast.StmtId) {
 	saved :: c.fn_ctx.pre_stmts
 	c.fn_ctx.pre_stmts = []ast.StmtId{@allocator: c.fn_ctx.unit.code_ast.allocator}
 	c.rewrite_stmt(sid)
@@ -248,7 +248,7 @@ fn (c &Cat) rewrite_stmt(sid ast.StmtId) {
 			} else {
 				out := []ast.StmtId{cap: int(st.data.block.body.len), @allocator: a.allocator}
 				for child_sid in st.data.block.body {
-					c.rewrite_stmt_into(child_sid, out)
+					c.rewrite_stmt_into(child_sid, &out)
 				}
 				a.stmt_ref(sid).data.block.body = out
 			}
@@ -393,7 +393,7 @@ fn (c &Cat) rewrite_expr(id ast.ExprId) {
 			c.rewrite_infix_chain(id)
 		}
 		.prefix {
-			if e.data.prefix.operator.kind == .amp && a.expr_kind(e.data.prefix.right) == .struct_init {
+			if e.data.prefix.operator.kind == .amp && c.is_heap_init_literal(e.data.prefix.right) {
 				c.rewrite_heap_init(id, e)
 				return
 			}
@@ -1852,7 +1852,18 @@ fn (c &Cat) rewrite_map_init(id ast.ExprId, e ast.Expr) {
 	}
 }
 
-// rewrite_heap_init rewrites `&T{...}` into `__heap_alloc(size, allocator)` and a store of the literal.
+// is_heap_init_literal returns `true` if `&` of `id` allocates on the heap, `id` is a struct, array or map literal.
+fn (c &Cat) is_heap_init_literal(id ast.ExprId) bool {
+	e :: c.fn_ctx.unit.code_ast.expr(id)
+	return match e.kind {
+		.struct_init, .map_init { true }
+		.array_init { !e.data.array_ini.is_fixed }
+		else { false }
+	}
+}
+
+// rewrite_heap_init rewrites `&T{...}`, `&[]T{...}` and `&#[K]V{...}` into `__heap_alloc(size, allocator)` and a
+// store of the literal. An array or map header is allocated via the allocator of the array or map.
 fn (c &Cat) rewrite_heap_init(id ast.ExprId, e ast.Expr) {
 	a := c.fn_ctx.unit.code_ast
 	init := e.data.prefix.right
@@ -1860,9 +1871,37 @@ fn (c &Cat) rewrite_heap_init(id ast.ExprId, e ast.Expr) {
 	tid := c.type_of(init)
 	ptr_type := c.ts.with_refs(tid, c.type_ref_count(tid) + 1)
 	allocator := ast.c_nothing
-	for field_init in a.expr(init).data.struct_ini.kvs {
-		if a.expr(field_init.key).data.ident.value == w.c_at_allocator_key {
-			allocator = field_init.value
+	init_expr :: a.expr(init)
+	match init_expr.kind {
+		.struct_init {
+			for field_init in init_expr.data.struct_ini.kvs {
+				if a.expr(field_init.key).data.ident.value == w.c_at_allocator_key {
+					allocator = field_init.value
+				}
+			}
+		}
+		.array_init, .map_init {
+			alloc_id :: if init_expr.kind == .array_init {
+				init_expr.data.array_ini.alloc_id
+			} else {
+				init_expr.data.map_ini.alloc_id
+			}
+			if alloc_id != ast.c_nothing {
+				// the literal and the header share one evaluation of the `@allocator:` value
+				c.rewrite_expr(alloc_id)
+				alloc_tmp := c.make_tmp_decl('alloc_', alloc_id, c.allocator_type(), pos)
+				alloc_ident :: a.expr(alloc_tmp).data.ident
+				allocator = c.make_ident(alloc_ident.value, alloc_ident.scope_id, c.allocator_type(), pos)
+				init_alloc := c.make_ident(alloc_ident.value, alloc_ident.scope_id, c.allocator_type(), pos)
+				if init_expr.kind == .array_init {
+					a.expr_ref(init).data.array_ini.alloc_id = init_alloc
+				} else {
+					a.expr_ref(init).data.map_ini.alloc_id = init_alloc
+				}
+			}
+		}
+		else {
+			panic('(${@code.file}:${@code.line}) unexpected heap init literal ${init_expr.kind}')
 		}
 	}
 	if allocator == ast.c_nothing {

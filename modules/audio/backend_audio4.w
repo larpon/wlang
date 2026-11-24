@@ -119,7 +119,7 @@ fn audio4_context_init(ctx &Context) string {
 	return ''
 }
 
-fn audio4_enumerate(ctx &Context, device_type DeviceType, out []DeviceInfo) {
+fn audio4_enumerate(ctx &Context, device_type DeviceType, out &[]DeviceInfo) {
 	out << DeviceInfo{
 		id:          c_audio4_default_device
 		name:        'Default audio(4) device'

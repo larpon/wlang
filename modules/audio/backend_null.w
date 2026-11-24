@@ -13,7 +13,7 @@ fn null_backend() BackendVTable {
 	return BackendVTable{
 		kind:           .null
 		name:           'null'
-		enumerate_:     fn(ctx &Context, device_type DeviceType, out []DeviceInfo) {
+		enumerate_:     fn(ctx &Context, device_type DeviceType, out &[]DeviceInfo) {
 			out << DeviceInfo{
 				id:              'null'
 				name:            'Null device'

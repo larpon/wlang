@@ -73,7 +73,7 @@ pub fn (h &Hasher) write(data []u8) {
 }
 
 // sum writes the digest to the first `h.size()` bytes of `out`.
-pub fn (h &Hasher) sum(out []u8) ! {
+pub fn (h &Hasher) sum(out &[]u8) ! {
 	if out.len < h.output_len {
 		return error('sha3: digest output must be at least ${h.output_len} bytes, got ${out.len}')
 	}

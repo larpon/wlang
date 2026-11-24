@@ -312,11 +312,11 @@ pub fn (n &Node) find_descendant(name string) ?&Node {
 // find_descendants returns all elements `name` in `n`.
 pub fn (n &Node) find_descendants(name string, a mem.Allocator) []&Node {
 	found := []&Node{@allocator: __pick_allocator(a, context.@allocator)}
-	n.add_descendants(name, found)
+	n.add_descendants(name, &found)
 	return found
 }
 
-fn (n &Node) add_descendants(name string, found []&Node) {
+fn (n &Node) add_descendants(name string, found &[]&Node) {
 	for child in n.children {
 		if child.is_element(name) {
 			found << child

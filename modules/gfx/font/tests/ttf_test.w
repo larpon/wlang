@@ -82,7 +82,7 @@ fn test_font_ttf_unknown_cmap_platform() {
 	data := tiny_ttf()
 	cmap_platform_id_offset :: 128
 	assert binary.read_be_u16(data, cmap_platform_id_offset) == u16(3)
-	binary.write_be_u16(data, cmap_platform_id_offset, 7)
+	binary.write_be_u16(&data, cmap_platform_id_offset, 7)
 	assert load_error_without_leak(data).contains('no usable unicode cmap subtable')
 	data.free()
 }
@@ -188,7 +188,7 @@ fn test_font_ttf_unknown_glyph_offset_format() {
 	data := tiny_ttf()
 	glyph_offset_format_offset :: 204 + 50
 	assert binary.read_be_u16(data, glyph_offset_format_offset) == u16(1)
-	binary.write_be_u16(data, glyph_offset_format_offset, 2)
+	binary.write_be_u16(&data, glyph_offset_format_offset, 2)
 	assert load_error_without_leak(data).contains('unknown glyph offset format 2')
 	data.free()
 }
@@ -197,7 +197,7 @@ fn test_font_ttf_truncated_head() {
 	data := tiny_ttf()
 	head_table_offset :: 52
 	assert binary.read_be_u32(data, head_table_offset) == u32(204)
-	binary.write_be_u32(data, head_table_offset, u32(data.len - 10))
+	binary.write_be_u32(&data, head_table_offset, u32(data.len - 10))
 	assert load_error_without_leak(data).contains('truncated `head` table')
 	data.free()
 }

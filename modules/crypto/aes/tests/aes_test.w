@@ -12,9 +12,9 @@ fn encrypt_block_hex(key_hex string, plain_hex string) string {
 	key := hex.decode(key_hex) or { panic(err.msg()) }
 	block := hex.decode(plain_hex) or { panic(err.msg()) }
 	c :: aes.make_cipher(key) or { panic(err.msg()) }
-	c.encrypt_block(block, block) or { panic(err.msg()) }
+	c.encrypt_block(block, &block) or { panic(err.msg()) }
 	res :: hex.encode(block)
-	c.decrypt_block(block, block) or { panic(err.msg()) }
+	c.decrypt_block(block, &block) or { panic(err.msg()) }
 	assert hex.encode(block) == plain_hex
 	key.free()
 	block.free()
@@ -31,7 +31,7 @@ fn cbc_blocks_hex(key_hex string, iv_hex string, plain_hex string) string {
 		for i in 0..aes.block_size {
 			block[i] ^= prev[i]
 		}
-		c.encrypt_block(block, block) or { panic(err.msg()) }
+		c.encrypt_block(block, &block) or { panic(err.msg()) }
 		for i in 0..aes.block_size {
 			prev[i] = block[i]
 		}
@@ -160,7 +160,7 @@ fn cbc_decrypt_last_block(tail_hex string) string {
 	}
 	c := aes.make_cipher(key) or { panic(err.msg()) }
 	chain := iv.clone()
-	c.cbc_encrypt_blocks(chain, data, data) or { panic(err.msg()) }
+	c.cbc_encrypt_blocks(&chain, data, &data) or { panic(err.msg()) }
 	res := ''
 	plain := aes.cbc_decrypt(key, iv, data) or {
 		res = err.msg()
@@ -197,22 +197,22 @@ fn test_cbc_blocks_in_pieces() {
 	c := aes.make_cipher(key) or { panic(err.msg()) }
 	iv := hex.decode(c_sp800_38a_iv) or { panic(err.msg()) }
 	data := []u8{len: plain.len}
-	c.cbc_encrypt_blocks(iv, plain.slice_view(0, 16), data.slice_view(0, 16)) or { panic(err.msg()) }
-	c.cbc_encrypt_blocks(iv, plain.slice_view(16, 64), data.slice_view(16, 64)) or { panic(err.msg()) }
+	c.cbc_encrypt_blocks(&iv, plain.slice_view(0, 16), data.slice_view(0, 16)) or { panic(err.msg()) }
+	c.cbc_encrypt_blocks(&iv, plain.slice_view(16, 64), data.slice_view(16, 64)) or { panic(err.msg()) }
 	assert hex.encode(data) == cbc_blocks_hex(c_key256, c_sp800_38a_iv, c_sp800_38a_plain)
 	assert hex.encode(iv) == 'b2eb05e2c39be9fcda6c19078c6a9d1b'
 	// decrypt in place
 	chain := hex.decode(c_sp800_38a_iv) or { panic(err.msg()) }
-	c.cbc_decrypt_blocks(chain, data.slice_view(0, 48), data.slice_view(0, 48)) or { panic(err.msg()) }
-	c.cbc_decrypt_blocks(chain, data.slice_view(48, 64), data.slice_view(48, 64)) or { panic(err.msg()) }
+	c.cbc_decrypt_blocks(&chain, data.slice_view(0, 48), data.slice_view(0, 48)) or { panic(err.msg()) }
+	c.cbc_decrypt_blocks(&chain, data.slice_view(48, 64), data.slice_view(48, 64)) or { panic(err.msg()) }
 	assert data == plain
 	assert chain == iv
 	// `dst` other than `src`
 	block := []u8{len: 16}
-	c.encrypt_block(plain, block) or { panic(err.msg()) }
+	c.encrypt_block(plain, &block) or { panic(err.msg()) }
 	assert hex.encode(block) == 'f3eed1bdb5d2a03c064b5a7e3db181f8'
 	c.clear()
-	c.encrypt_block(plain, block) or { panic(err.msg()) }
+	c.encrypt_block(plain, &block) or { panic(err.msg()) }
 	assert hex.encode(block) != 'f3eed1bdb5d2a03c064b5a7e3db181f8'
 	block.free()
 	chain.free()
@@ -234,7 +234,7 @@ fn test_ctr() {
 	// NIST SP 800-38A F.5.1
 	assert hex.encode(data) == '874d6191b620e3261bef6864990db6ce9806f66b7970fdff8617187bb9fffdff5ae4df3edbd5d35e5b4f09020db03eab1e031dda2fbe03d1792170a0f3009cee'
 	back := aes.make_ctr(key, iv) or { panic(err.msg()) }
-	back.xor_key_stream(data, data) or { panic(err.msg()) }
+	back.xor_key_stream(data, &data) or { panic(err.msg()) }
 	assert data == plain
 	ctr.clear()
 	back.clear()
@@ -341,29 +341,29 @@ fn test_argument_errors() {
 	c := aes.make_cipher(key) or { panic(err.msg()) }
 	block := []u8{len: 16}
 	short := []u8{len: 15}
-	c.encrypt_block(block, short) or {
+	c.encrypt_block(block, &short) or {
 		assert err.msg() == 'aes: block output must be at least 16 bytes, got 15'
 		error_count++
 	}
-	c.decrypt_block(short, block) or {
+	c.decrypt_block(short, &block) or {
 		assert err.msg() == 'aes: block input must be at least 16 bytes, got 15'
 		error_count++
 	}
 	data := []u8{len: 20}
-	c.cbc_decrypt_blocks(block, data, data) or {
+	c.cbc_decrypt_blocks(&block, data, &data) or {
 		assert err.msg() == 'aes: CBC input must be a multiple of 16 bytes, got 20'
 		error_count++
 	}
-	c.cbc_encrypt_blocks(short, block, block) or {
+	c.cbc_encrypt_blocks(&short, block, &block) or {
 		assert err.msg() == 'aes: CBC IV must be 16 bytes, got 15'
 		error_count++
 	}
-	c.cbc_encrypt_blocks(block, data.slice_view(0, 16), short) or {
+	c.cbc_encrypt_blocks(&block, data.slice_view(0, 16), &short) or {
 		assert err.msg() == 'aes: CBC output must be at least 16 bytes, got 15'
 		error_count++
 	}
 	ctr := aes.make_ctr(key, block) or { panic(err.msg()) }
-	ctr.xor_key_stream(block, short) or {
+	ctr.xor_key_stream(block, &short) or {
 		assert err.msg() == 'aes: CTR output must be at least 16 bytes, got 15'
 		error_count++
 	}

@@ -1,6 +1,0 @@
-error_ref_alias_of_map_receiver.w:3:5: error: receiver `p` cannot be `&Prices`. Maps are always passed by reference
-
-fn (p &Prices) count() int {
-    ~
-details:
-use `p Prices` instead

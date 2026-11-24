@@ -584,7 +584,7 @@ pub fn (c &Context) present(window Window) ! {
 	}
 	buffer_size :: window_slot.width * window_slot.height * 4
 	if image_slot.pixels == nil {
-		wayland.readback_scratch = c.window_grow_scratch(wayland.readback_scratch, buffer_size)
+		c.window_grow_scratch(&wayland.readback_scratch, buffer_size)
 	}
 	// rgba8 to little endian XRGB8888, bytes `b g r x`
 	rgba_pixels :: c.window_present_pixels(window_slot.image, wayland.readback_scratch)!
@@ -990,9 +990,9 @@ fn (s &WaylandState) request_s(object u32, opcode int, text string) {
 	padded_string_len :: ((string_wire_len + 3) / 4) * 4
 	message_size :: 8 + 4 + padded_string_len
 	message := []u8{len: message_size}
-	binary.write_le_u32(message, 0, object)
-	binary.write_le_u32(message, 4, (u32(message_size) << u32(16)) | u32(opcode))
-	binary.write_le_u32(message, 8, u32(string_wire_len))
+	binary.write_le_u32(&message, 0, object)
+	binary.write_le_u32(&message, 4, (u32(message_size) << u32(16)) | u32(opcode))
+	binary.write_le_u32(&message, 8, u32(string_wire_len))
 	mem.memcpy(&u8(message.data) + 12, text.str, isize(text.len))
 	s.send_raw(&u8(message.data), message_size)
 	message.free()
@@ -1004,13 +1004,13 @@ fn (s &WaylandState) bind(name u32, interface string, version u32, new_id u32) {
 	padded_string_len :: ((string_wire_len + 3) / 4) * 4
 	message_size :: 8 + 4 + 4 + padded_string_len + 4 + 4
 	message := []u8{len: message_size}
-	binary.write_le_u32(message, 0, s.registry)
-	binary.write_le_u32(message, 4, (u32(message_size) << u32(16)) | u32(0))
-	binary.write_le_u32(message, 8, name)
-	binary.write_le_u32(message, 12, u32(string_wire_len))
+	binary.write_le_u32(&message, 0, s.registry)
+	binary.write_le_u32(&message, 4, (u32(message_size) << u32(16)) | u32(0))
+	binary.write_le_u32(&message, 8, name)
+	binary.write_le_u32(&message, 12, u32(string_wire_len))
 	mem.memcpy(&u8(message.data) + 16, interface.str, isize(interface.len))
-	binary.write_le_u32(message, 16 + padded_string_len, version)
-	binary.write_le_u32(message, 16 + padded_string_len + 4, new_id)
+	binary.write_le_u32(&message, 16 + padded_string_len, version)
+	binary.write_le_u32(&message, 16 + padded_string_len + 4, new_id)
 	s.send_raw(&u8(message.data), message_size)
 	message.free()
 }

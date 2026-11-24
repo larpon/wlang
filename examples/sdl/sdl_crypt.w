@@ -344,7 +344,7 @@ fn w_glyph_dist(x f32, y f32) f32 {
 	return fmin(d, seg_dist(x, y, 43, 50, 54, 14))
 }
 
-fn gen_textures(tex []u32) {
+fn gen_textures(tex &[]u32) {
 	for y := 0; y < tex_sz; y++ {
 		for x := 0; x < tex_sz; x++ {
 			i :: y * tex_sz + x
@@ -700,7 +700,7 @@ sfx_hurt :: 2
 sfx_win :: 3
 sfx_start :: 4
 
-fn tone(buf []i16, at int, secs f32, f0 f32, f1 f32, vol f32, noise bool) int {
+fn tone(buf &[]i16, at int, secs f32, f0 f32, f1 f32, vol f32, noise bool) int {
 	n := int(secs * f32(sample_rate))
 	phase := f32(0)
 	for i := 0; i < n; i++ {
@@ -730,20 +730,20 @@ fn (g &Game) sfx(kind int) {
 	}
 	n := 0
 	if kind == sfx_gem {
-		n = tone(g.abuf, 0, 0.06, 988, 988, 1, false)
-		n = tone(g.abuf, n, 0.16, 1480, 1470, 1, false)
+		n = tone(&g.abuf, 0, 0.06, 988, 988, 1, false)
+		n = tone(&g.abuf, n, 0.16, 1480, 1470, 1, false)
 	} else if kind == sfx_open {
-		n = tone(g.abuf, 0, 0.9, 110, 880, 1, false)
+		n = tone(&g.abuf, 0, 0.9, 110, 880, 1, false)
 	} else if kind == sfx_hurt {
-		n = tone(g.abuf, 0, 0.45, 300, 40, 1.4, true)
+		n = tone(&g.abuf, 0, 0.45, 300, 40, 1.4, true)
 	} else if kind == sfx_win {
-		n = tone(g.abuf, 0, 0.12, 523, 523, 1, false)
-		n = tone(g.abuf, n, 0.12, 659, 659, 1, false)
-		n = tone(g.abuf, n, 0.12, 784, 784, 1, false)
-		n = tone(g.abuf, n, 0.5, 1046, 1040, 1, false)
+		n = tone(&g.abuf, 0, 0.12, 523, 523, 1, false)
+		n = tone(&g.abuf, n, 0.12, 659, 659, 1, false)
+		n = tone(&g.abuf, n, 0.12, 784, 784, 1, false)
+		n = tone(&g.abuf, n, 0.5, 1046, 1040, 1, false)
 	} else if kind == sfx_start {
-		n = tone(g.abuf, 0, 0.25, 220, 110, 1, false)
-		n = tone(g.abuf, n, 0.35, 147, 73, 1, false)
+		n = tone(&g.abuf, 0, 0.25, 220, 110, 1, false)
+		n = tone(&g.abuf, n, 0.35, 147, 73, 1, false)
 	}
 	sdl.clear_audio_stream(g.audio)
 	sdl.put_audio_stream_data(g.audio, g.abuf.data, n * 2)
@@ -1325,7 +1325,7 @@ fn main() {
 		k := f32(x - scr_w / 2) / f32(scr_w / 2)
 		g.cone[x] = int(256 * (1 - 0.4 * k * k))
 	}
-	gen_textures(g.tex)
+	gen_textures(&g.tex)
 	g.reset()
 	$if !@d.title {
 		if shot_frames > 0 {

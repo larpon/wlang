@@ -245,7 +245,7 @@ fn count_logo_cells() int {
 	return n
 }
 
-fn fill_logo(pts []P3) {
+fn fill_logo(pts &[]P3) {
 	cells :: count_logo_cells()
 	for i := 0; i < points; i++ {
 		want :: i % cells
@@ -270,7 +270,7 @@ fn fill_logo(pts []P3) {
 	}
 }
 
-fn fill_sphere(pts []P3) {
+fn fill_sphere(pts &[]P3) {
 	for i := 0; i < points; i++ {
 		lat := (f32(i) + 0.5) / f32(points) * pi
 		lon := f32(i) * 2.39996
@@ -283,7 +283,7 @@ fn fill_sphere(pts []P3) {
 	}
 }
 
-fn fill_torus(pts []P3) {
+fn fill_torus(pts &[]P3) {
 	for i := 0; i < points; i++ {
 		u := f32(i) * twopi * 10.0 / f32(points)
 		v := f32(i) * 2.39996
@@ -296,7 +296,7 @@ fn fill_torus(pts []P3) {
 	}
 }
 
-fn fill_helix(pts []P3) {
+fn fill_helix(pts &[]P3) {
 	for i := 0; i < points; i++ {
 		t :: f32(i) / f32(points)
 		ang := t * 3.0 * twopi
@@ -387,7 +387,7 @@ struct Star {
 	z f32
 }
 
-fn init_stars(stars []Star) {
+fn init_stars(stars &[]Star) {
 	for i := 0; i < stars.len; i++ {
 		stars[i].x = fsigned()
 		stars[i].y = fsigned()
@@ -395,7 +395,7 @@ fn init_stars(stars []Star) {
 	}
 }
 
-fn update_and_draw_stars(ren &SDL_Renderer, stars []Star, dt f32) {
+fn update_and_draw_stars(ren &SDL_Renderer, stars &[]Star, dt f32) {
 	for i := 0; i < stars.len; i++ {
 		stars[i].z = stars[i].z - dt * 0.22
 		if stars[i].z < 0.05 {
@@ -553,7 +553,7 @@ fn (voices []Voice) pick() int {
 	return quietest
 }
 
-fn (voices []Voice) play(waveform int, freq f32, slide f32, amp f32, decay f32, life f32, pw f32) {
+fn (voices &[]Voice) play(waveform int, freq f32, slide f32, amp f32, decay f32, life f32, pw f32) {
 	i :: voices.pick()
 	voices[i].active = true
 	voices[i].waveform = waveform
@@ -566,7 +566,7 @@ fn (voices []Voice) play(waveform int, freq f32, slide f32, amp f32, decay f32, 
 	voices[i].life = life
 }
 
-fn mix_block(mix_buf []f32, voices []Voice, off int, cnt int) {
+fn mix_block(mix_buf &[]f32, voices &[]Voice, off int, cnt int) {
 	end :: off + cnt
 	for i := off; i < end; i++ {
 		mix_buf[i] = 0.0
@@ -638,7 +638,7 @@ fn mix_block(mix_buf []f32, voices []Voice, off int, cnt int) {
 	}
 }
 
-fn audio_tick(stream &SDL_AudioStream, buf &void, mix_buf []f32, voices []Voice, song &Song) {
+fn audio_tick(stream &SDL_AudioStream, buf &void, mix_buf &[]f32, voices &[]Voice, song &Song) {
 	if stream == nil {
 		return
 	}
@@ -761,16 +761,16 @@ fn main() {
 	srand(u32(SDL_GetTicks()))
 
 	all_pts := []P3{cap: points * shape_count}
-	fill_logo(all_pts)
-	fill_sphere(all_pts)
-	fill_torus(all_pts)
-	fill_helix(all_pts)
+	fill_logo(&all_pts)
+	fill_sphere(&all_pts)
+	fill_torus(&all_pts)
+	fill_helix(&all_pts)
 
 	stars := []Star{}
 	for i := 0; i < max_stars; i++ {
 		stars << Star{}
 	}
-	init_stars(stars)
+	init_stars(&stars)
 
 	buffers := mem.make_arena(cap: u64(audio_buf_bytes) + 1024)
 	balloc := buffers.allocator()
@@ -876,7 +876,7 @@ fn main() {
 			}
 		}
 
-		audio_tick(audio_stream, audio_buf, mix_buf, voices, song)
+		audio_tick(audio_stream, audio_buf, &mix_buf, &voices, song)
 
 		if song.beat_hits > 0 {
 			song.beat_hits = 0
@@ -891,7 +891,7 @@ fn main() {
 		SDL_RenderClear(ren)
 
 		draw_copper_bars(ren, t, pulse)
-		update_and_draw_stars(ren, stars, dt)
+		update_and_draw_stars(ren, &stars, dt)
 		draw_cloud(ren, all_pts, shape_idx, next_idx, morph, t, pulse)
 		scroll_t0 = t - draw_scroller(ren, char_buf, t - scroll_t0, t)
 		draw_titles(ren, info)

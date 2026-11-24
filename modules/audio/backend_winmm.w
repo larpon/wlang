@@ -273,7 +273,7 @@ fn winmm_context_init(ctx &Context) string {
 }
 
 // winmm_enumerate enumerates wave mapper as the default device and then the devices by index.
-fn winmm_enumerate(ctx &Context, device_type DeviceType, out []DeviceInfo) {
+fn winmm_enumerate(ctx &Context, device_type DeviceType, out &[]DeviceInfo) {
 	lib :: &WinMMLib(ctx.backend_data)
 	is_capture :: device_type == .capture
 	count :: if is_capture { winmm_v(lib.in_get_num_devs) } else { winmm_v(lib.out_get_num_devs) }

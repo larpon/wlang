@@ -1,0 +1,4 @@
+error_read_only_struct_param_array_write.w:6:14: error: cannot modify an array or map of read-only parameter `store`, take it by `&`
+fn grow(store Store) {
+  store.items << 1
+              ~~

@@ -10,7 +10,7 @@ fn pbkdf2_hex(password string, salt string, rounds int, len int) string {
 	out := []u8{len: len}
 	password_bytes := password.bytes()
 	salt_bytes := salt.bytes()
-	pbkdf2.key(sha1.make_hasher(), password_bytes, salt_bytes, rounds, out) or { panic(err.msg()) }
+	pbkdf2.key(sha1.make_hasher(), password_bytes, salt_bytes, rounds, &out) or { panic(err.msg()) }
 	res :: hex.encode(out)
 	out.free()
 	password_bytes.free()
@@ -24,7 +24,7 @@ fn test_million_a() {
 		h.write_byte(u8(`a`))
 	}
 	got := []u8{len: sha1.size}
-	h.sum(got) or { panic(err.msg()) }
+	h.sum(&got) or { panic(err.msg()) }
 	assert hex.encode(got) == '34aa973cd4c4daa4f61eeb2bdbad27316534016f'
 	got.free()
 }

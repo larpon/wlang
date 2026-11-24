@@ -14,7 +14,7 @@ fn (items []Item) total_weight() f32 {
 	return total
 }
 
-fn (items []Item) add_one(w f32) {
+fn (items &[]Item) add_one(w f32) {
 	items << Item{weight: w}
 }
 

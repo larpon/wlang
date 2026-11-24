@@ -32,14 +32,6 @@ fn (c &Cat) can_assign(from types.TypeId, to types.TypeId) bool {
 	}
 	from_refs := c.type_ref_count(from_unaliased)
 	to_refs := c.type_ref_count(to_unaliased)
-	if from_refs == 0 && to_refs == 1 {
-		// arrays and maps are references so value passes for `&` of type
-		from_container_kind :: c.ts.kind_of(from_unaliased)
-		if (from_container_kind == .array || from_container_kind == .map_type)
-			&& c.is_same_type(from_unaliased, c.ts.with_refs(to_unaliased, 0)) {
-			return true
-		}
-	}
 	if from_refs == to_refs {
 		// `[]T`/`#[K]V` are the builtin `array`/`map` structs
 		from_base := c.ts.with_refs(from_unaliased, 0)
@@ -170,8 +162,16 @@ fn (c &Cat) check_param_value(id ast.ExprId, from types.TypeId, to types.TypeId,
 	if !c.check_has_value(id, from) {
 		return
 	}
+	if c.is_array_or_map_ref_of(to, from) && c.is_fresh_value(id) {
+		// a new `[]T` or `#[K]V` passes to a `&[]T` or `&#[K]V` parameter as a temporary
+		return
+	}
 	if c.can_assign(from, to) {
 		c.convert_type(id, from, to)
+		return
+	}
+	if c.is_array_or_map_ref_of(from, to) {
+		// `&[]T` and `&#[K]V` pass as is, `[]T` and `#[K]V` parameters are references
 		return
 	}
 	if c.is_in_run_call && c.type_ref_count(from) == 0 && c.type_ref_count(to) == 0 && c.is_number(from) && c.is_number(to)
@@ -245,4 +245,28 @@ fn (c &Cat) cast_hint(from types.TypeId, to types.TypeId) string {
 		return ', `bool` does not convert to, or from, any other type'
 	}
 	return ''
+}
+
+// is_array_or_map_ref_of returns `true` if `from` is `&[]T` or `&#[K]V` and `to` is `[]T` or `#[K]V`.
+fn (c &Cat) is_array_or_map_ref_of(from types.TypeId, to types.TypeId) bool {
+	if from <= 0 || to <= 0 {
+		return false
+	}
+	from_unaliased := c.type_of_unaliased(from)
+	to_unaliased := c.type_of_unaliased(to)
+	if c.type_ref_count(from_unaliased) != 1 || c.type_ref_count(to_unaliased) != 0 {
+		return false
+	}
+	kind :: c.ts.kind_of(to_unaliased)
+	return (kind == .array || kind == .map_type) && c.is_same_type(c.ts.with_refs(from_unaliased, 0), to_unaliased)
+}
+
+// is_fresh_value returns `true` if `id` is a new value, a literal or a call result, not a variable, field or element.
+fn (c &Cat) is_fresh_value(id ast.ExprId) bool {
+	e :: c.fn_ctx.unit.code_ast.expr(id)
+	return match e.kind {
+		.array_init, .map_init, .struct_init, .call { true }
+		.group { c.is_fresh_value(e.data.group.left) }
+		else { false }
+	}
 }

@@ -1,0 +1,4 @@
+error_read_only_map_param_write.w:2:14: error: cannot modify an array or map of read-only parameter `counts`, take it by `&`
+fn set(counts #[string]int) {
+  counts['a'] = 1
+              ~

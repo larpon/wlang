@@ -8,9 +8,9 @@ fn encrypt_block_hex(key_hex string, effective_bits int, plain_hex string) strin
 	key := hex.decode(key_hex) or { panic(err.msg()) }
 	block := hex.decode(plain_hex) or { panic(err.msg()) }
 	c :: rc2.make_cipher(key, effective_bits) or { panic(err.msg()) }
-	c.encrypt_block(block, block) or { panic(err.msg()) }
+	c.encrypt_block(block, &block) or { panic(err.msg()) }
 	res :: hex.encode(block)
-	c.decrypt_block(block, block) or { panic(err.msg()) }
+	c.decrypt_block(block, &block) or { panic(err.msg()) }
 	assert hex.encode(block) == plain_hex
 	key.free()
 	block.free()
@@ -99,11 +99,11 @@ fn test_block_length_errors() {
 	c :: rc2.make_cipher(key, 64) or { panic(err.msg()) }
 	block := []u8{len: 8}
 	short := []u8{len: 7}
-	c.encrypt_block(block, short) or {
+	c.encrypt_block(block, &short) or {
 		assert err.msg() == 'rc2: block output must be at least 8 bytes, got 7'
 		error_count++
 	}
-	c.decrypt_block(short, block) or {
+	c.decrypt_block(short, &block) or {
 		assert err.msg() == 'rc2: block input must be at least 8 bytes, got 7'
 		error_count++
 	}

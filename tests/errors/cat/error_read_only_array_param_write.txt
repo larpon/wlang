@@ -1,0 +1,4 @@
+error_read_only_array_param_write.w:2:9: error: cannot modify an array or map of read-only parameter `values`, take it by `&`
+fn add(values []int) {
+  values << 1
+         ~~

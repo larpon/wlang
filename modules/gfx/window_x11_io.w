@@ -73,8 +73,8 @@ fn (c &Context) x_intern_atom(x11 &XState, name string) !u32 {
 	request := []u8{len: request_len, @allocator: c.allocator}
 	request[0] = c_x_intern_atom
 	request[1] = u8(0) // only-if-exists = false
-	binary.write_le_u16(request, 2, u16(request_len / 4))
-	binary.write_le_u16(request, 4, u16(name_len))
+	binary.write_le_u16(&request, 2, u16(request_len / 4))
+	binary.write_le_u16(&request, 4, u16(name_len))
 	mem.memcpy(&u8(request.data) + 8, name.str, isize(name_len))
 	x_send_raw(x11, &u8(request.data), request_len)
 	request.free()
@@ -174,7 +174,7 @@ fn (c &Context) x_find_randr(x11 &XState) ! {
 fn (c &Context) x_read_displays(x11 &XState) []DisplayInfo {
 	infos := []DisplayInfo{@allocator: c.allocator}
 	if x11.randr_opcode != u8(0) {
-		c.x_read_randr_monitors(x11, infos) or { infos.clear() }
+		c.x_read_randr_monitors(x11, &infos) or { infos.clear() }
 	}
 	if infos.len == 0 {
 		infos << DisplayInfo{
@@ -209,7 +209,7 @@ fn (c &Context) x_update_displays(x11 &XState) {
 
 // x_read_randr_monitors appends the active monitors of `RRGetMonitors` to `infos`. The id of a display is the
 // atom of its name.
-fn (c &Context) x_read_randr_monitors(x11 &XState, infos []DisplayInfo) ! {
+fn (c &Context) x_read_randr_monitors(x11 &XState, infos &[]DisplayInfo) ! {
 	request := [12]u8{}
 	request[0] = x11.randr_opcode
 	request[1] = c_x_randr_get_monitors
@@ -332,12 +332,12 @@ fn x_set_title(x11 &XState, x_window_id u32, title string, allocator mem.Allocat
 	request := []u8{len: request_len, @allocator: allocator}
 	request[0] = c_x_change_property
 	request[1] = c_x_prop_mode_replace
-	binary.write_le_u16(request, 2, u16(request_len / 4))
-	binary.write_le_u32(request, 4, x_window_id)
-	binary.write_le_u32(request, 8, c_x_atom_wm_name)
-	binary.write_le_u32(request, 12, c_x_atom_string)
+	binary.write_le_u16(&request, 2, u16(request_len / 4))
+	binary.write_le_u32(&request, 4, x_window_id)
+	binary.write_le_u32(&request, 8, c_x_atom_wm_name)
+	binary.write_le_u32(&request, 12, c_x_atom_string)
 	request[16] = u8(8) // format
-	binary.write_le_u32(request, 20, u32(title_len))
+	binary.write_le_u32(&request, 20, u32(title_len))
 	mem.memcpy(&u8(request.data) + 24, title.str, isize(title_len))
 	x_send_raw(x11, &u8(request.data), request_len)
 	request.free()
@@ -505,7 +505,7 @@ pub fn (c &Context) present(window Window) ! {
 	width :: slot.width
 	height :: slot.height
 	if image_slot.pixels == nil {
-		x11.readback_scratch = c.window_grow_scratch(x11.readback_scratch, width * height * 4)
+		c.window_grow_scratch(&x11.readback_scratch, width * height * 4)
 	}
 	rgba_pixels :: c.window_present_pixels(slot.image, x11.readback_scratch)!
 	// PutImage per horizontal strip to keep each request within the length limit

@@ -112,9 +112,9 @@ pub fn (w &Writer) begin_u32_prefix() int {
 pub fn (w &Writer) end_u32_prefix(position int) {
 	length := u32(w.data.len - position - 4)
 	if w.order == .big {
-		write_be_u32(w.data, position, length)
+		write_be_u32(&w.data, position, length)
 	} else {
-		write_le_u32(w.data, position, length)
+		write_le_u32(&w.data, position, length)
 	}
 }
 

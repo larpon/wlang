@@ -6,7 +6,7 @@ $import encoding.binary
 
 // cbc_encrypt_blocks encrypts `src` to `dst` in CBC mode, without padding, and sets `iv` to the last ciphertext block.
 // NOTE: `dst` can be the same array as `src`. The next call continues the same message with `iv`.
-pub fn (c &Cipher) cbc_encrypt_blocks(iv []u8, src []u8, dst []u8) ! {
+pub fn (c &Cipher) cbc_encrypt_blocks(iv &[]u8, src []u8, dst &[]u8) ! {
 	check_cbc_args(iv, src, dst)!
 	state := State{}
 	for start := 0; start < src.len; start += block_size {
@@ -28,7 +28,7 @@ pub fn (c &Cipher) cbc_encrypt_blocks(iv []u8, src []u8, dst []u8) ! {
 
 // cbc_decrypt_blocks decrypts `src` to `dst` in CBC mode, without padding, and sets `iv` to the last ciphertext block.
 // NOTE: `dst` can be the same array as `src`. The next call continues the same message with `iv`.
-pub fn (c &Cipher) cbc_decrypt_blocks(iv []u8, src []u8, dst []u8) ! {
+pub fn (c &Cipher) cbc_decrypt_blocks(iv &[]u8, src []u8, dst &[]u8) ! {
 	check_cbc_args(iv, src, dst)!
 	prev_low := binary.read_le_u64(iv, 0)
 	prev_high := binary.read_le_u64(iv, 8)
@@ -83,7 +83,7 @@ pub fn cbc_encrypt(key []u8, iv []u8, plain []u8, a mem.Allocator) ![]u8 {
 		out[i] = u8(pad_len)
 	}
 	chain := iv.clone(alloc)
-	c.cbc_encrypt_blocks(chain, out, out) or { panic(err.msg()) }
+	c.cbc_encrypt_blocks(&chain, out, &out) or { panic(err.msg()) }
 	chain.free()
 	c.clear()
 	return out
@@ -105,7 +105,7 @@ pub fn cbc_decrypt(key []u8, iv []u8, data []u8, a mem.Allocator) ![]u8 {
 	alloc :: __pick_allocator(a, context.@allocator)
 	out := []u8{len: data.len, @allocator: alloc}
 	chain := iv.clone(alloc)
-	c.cbc_decrypt_blocks(chain, data, out) or { panic(err.msg()) }
+	c.cbc_decrypt_blocks(&chain, data, &out) or { panic(err.msg()) }
 	chain.free()
 	c.clear()
 	pad_len :: padding_len(out)

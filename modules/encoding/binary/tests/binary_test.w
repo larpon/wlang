@@ -22,41 +22,41 @@ fn test_reads() {
 fn test_writes() {
 	b := []u8{len: 9}
 
-	binary.write_le_u16(b, 0, u16(0x1234))
+	binary.write_le_u16(&b, 0, u16(0x1234))
 	assert b[0] == u8(0x34)
 	assert b[1] == u8(0x12)
-	binary.write_be_u16(b, 1, u16(0x1234))
+	binary.write_be_u16(&b, 1, u16(0x1234))
 	assert b[1] == u8(0x12)
 	assert b[2] == u8(0x34)
 
-	binary.write_le_u32(b, 0, u32(0xcafebabe))
+	binary.write_le_u32(&b, 0, u32(0xcafebabe))
 	assert b[0] == u8(0xbe)
 	assert b[3] == u8(0xca)
-	binary.write_be_u32(b, 0, u32(0xcafebabe))
+	binary.write_be_u32(&b, 0, u32(0xcafebabe))
 	assert b[0] == u8(0xca)
 	assert b[3] == u8(0xbe)
 
-	binary.write_le_u64(b, 1, u64(0x123456789abcdef0))
+	binary.write_le_u64(&b, 1, u64(0x123456789abcdef0))
 	assert b[1] == u8(0xf0)
 	assert b[8] == u8(0x12)
-	binary.write_be_u64(b, 1, u64(0x123456789abcdef0))
+	binary.write_be_u64(&b, 1, u64(0x123456789abcdef0))
 	assert b[1] == u8(0x12)
 	assert b[8] == u8(0xf0)
 }
 
 fn test_write_read() {
 	b := []u8{len: 12}
-	binary.write_le_u16(b, 3, u16(0xffee))
+	binary.write_le_u16(&b, 3, u16(0xffee))
 	assert binary.read_le_u16(b, 3) == u16(0xffee)
-	binary.write_be_u16(b, 3, u16(0xffee))
+	binary.write_be_u16(&b, 3, u16(0xffee))
 	assert binary.read_be_u16(b, 3) == u16(0xffee)
-	binary.write_le_u32(b, 3, u32(0xffeeddcc))
+	binary.write_le_u32(&b, 3, u32(0xffeeddcc))
 	assert binary.read_le_u32(b, 3) == u32(0xffeeddcc)
-	binary.write_be_u32(b, 3, u32(0xffeeddcc))
+	binary.write_be_u32(&b, 3, u32(0xffeeddcc))
 	assert binary.read_be_u32(b, 3) == u32(0xffeeddcc)
-	binary.write_le_u64(b, 3, u64(0xffeeddccbbaa9988))
+	binary.write_le_u64(&b, 3, u64(0xffeeddccbbaa9988))
 	assert binary.read_le_u64(b, 3) == u64(0xffeeddccbbaa9988)
-	binary.write_be_u64(b, 3, u64(0xffeeddccbbaa9988))
+	binary.write_be_u64(&b, 3, u64(0xffeeddccbbaa9988))
 	assert binary.read_be_u64(b, 3) == u64(0xffeeddccbbaa9988)
 }
 

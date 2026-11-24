@@ -350,7 +350,7 @@ fn inst_form(i ir.Inst, f &ir.Func, forms []u8) u8 {
 }
 
 // arm_need marks that the code uses the high word of the register `r`. It returns `true` if that is new.
-fn arm_need(f &ir.Func, forms []u8, needs []bool, r int) bool {
+fn arm_need(f &ir.Func, forms []u8, needs &[]bool, r int) bool {
 	if r < 0 || f.classes[r] != .gp || forms[r] != 0 || needs[r] {
 		return false
 	}
@@ -381,50 +381,50 @@ fn arm_needs_high(f &ir.Func, forms []u8, remat []bool, al mem.Allocator) []bool
 			match inst.op {
 				.add, .sub, .and, .or, .xor, .mul, .neg, .not, .shl {
 					if dst_needs_high {
-						changed = arm_need(f, forms, needs, inst.a) || changed
-						changed = arm_need(f, forms, needs, inst.b) || changed
+						changed = arm_need(f, forms, &needs, inst.a) || changed
+						changed = arm_need(f, forms, &needs, inst.b) || changed
 					}
 				}
 				.mov, .sext, .zext {
 					if dst_needs_high && (inst.op == .mov || inst.aux >= 8) {
-						changed = arm_need(f, forms, needs, inst.a) || changed
+						changed = arm_need(f, forms, &needs, inst.a) || changed
 					}
 				}
 				.shr, .sar, .jz, .jnz, .i2f, .u2f {
-					changed = arm_need(f, forms, needs, inst.a) || changed
+					changed = arm_need(f, forms, &needs, inst.a) || changed
 				}
 				.sdiv, .srem, .udiv, .urem {
 					if !arm_div32(inst, forms, dst_needs_high) {
-						changed = arm_need(f, forms, needs, inst.a) || changed
-						changed = arm_need(f, forms, needs, inst.b) || changed
+						changed = arm_need(f, forms, &needs, inst.a) || changed
+						changed = arm_need(f, forms, &needs, inst.b) || changed
 					}
 				}
 				.setcc {
 					if (forms[inst.a] & forms[inst.b]) == 0 {
-						changed = arm_need(f, forms, needs, inst.a) || changed
-						changed = arm_need(f, forms, needs, inst.b) || changed
+						changed = arm_need(f, forms, &needs, inst.a) || changed
+						changed = arm_need(f, forms, &needs, inst.b) || changed
 					}
 				}
 				.store {
 					if inst.aux == 8 {
-						changed = arm_need(f, forms, needs, inst.b) || changed
+						changed = arm_need(f, forms, &needs, inst.b) || changed
 					}
 				}
 				.bits2f {
 					if f.classes[d] == .f64 {
-						changed = arm_need(f, forms, needs, inst.a) || changed
+						changed = arm_need(f, forms, &needs, inst.a) || changed
 					}
 				}
 				.call {
 					for arg in f.calls[inst.aux].args {
 						if arg.is_64bit {
-							changed = arm_need(f, forms, needs, arg.reg) || changed
+							changed = arm_need(f, forms, &needs, arg.reg) || changed
 						}
 					}
 				}
 				.ret {
 					if f.ret_kind == .gp {
-						changed = arm_need(f, forms, needs, inst.a) || changed
+						changed = arm_need(f, forms, &needs, inst.a) || changed
 					}
 				}
 				else {}

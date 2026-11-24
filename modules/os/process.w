@@ -251,7 +251,7 @@ pub struct RunWithInputConfig {
 // run_with_input runs `p` with `input` as standard input and appends its standard output to `output`.
 // run_with_input returns exit code, or `128` plus signal number, or an error if `p` can not run or exceeds limits in `config`.
 // NOTE: POSIX only. Standard error of `p` goes to the parent's.
-pub fn (p &Process) run_with_input(input []u8, output strings.Builder, config RunWithInputConfig) !int {
+pub fn (p &Process) run_with_input(input []u8, output &strings.Builder, config RunWithInputConfig) !int {
 	$if @os.windows || @os.wasm32_emcc {
 		return error('os: Process.run_with_input is not supported on this OS')
 	} $else {

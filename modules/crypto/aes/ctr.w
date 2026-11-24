@@ -28,7 +28,7 @@ pub fn make_ctr(key []u8, iv []u8) !CTR {
 
 // xor_key_stream xors `src` with the next key stream bytes to `dst`.
 // NOTE: `dst` can be the same array as `src`
-pub fn (ctr &CTR) xor_key_stream(src []u8, dst []u8) ! {
+pub fn (ctr &CTR) xor_key_stream(src []u8, dst &[]u8) ! {
 	if dst.len < src.len {
 		return error('aes: CTR output must be at least ${src.len} bytes, got ${dst.len}')
 	}
@@ -49,7 +49,7 @@ struct Counter {
 	used         int
 }
 
-fn (k &Counter) xor_key_stream(c &Cipher, src []u8, dst []u8) {
+fn (k &Counter) xor_key_stream(c &Cipher, src []u8, dst &[]u8) {
 	if dst.len < src.len {
 		panic('aes: CTR output is shorter than input')
 	}

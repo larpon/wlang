@@ -77,7 +77,7 @@ fn read_rounds(r &asn1.Reader) !int {
 	return int(rounds)
 }
 
-fn hash_hmac(hash rsa.Hash, key []u8, msg []u8, out []u8, alloc mem.Allocator) {
+fn hash_hmac(hash rsa.Hash, key []u8, msg []u8, out &[]u8, alloc mem.Allocator) {
 	match hash {
 		.sha1 { hmac.hmac(sha1.make_hasher(), key, msg, out, alloc) or { panic(err.msg()) } }
 		.sha224 { hmac.hmac(sha256.make_hasher224(), key, msg, out, alloc) or { panic(err.msg()) } }
@@ -87,7 +87,7 @@ fn hash_hmac(hash rsa.Hash, key []u8, msg []u8, out []u8, alloc mem.Allocator) {
 	}
 }
 
-fn hash_pbkdf2(hash rsa.Hash, password []u8, salt []u8, rounds int, out []u8, alloc mem.Allocator) ! {
+fn hash_pbkdf2(hash rsa.Hash, password []u8, salt []u8, rounds int, out &[]u8, alloc mem.Allocator) ! {
 	match hash {
 		.sha1 { pbkdf2.key(sha1.make_hasher(), password, salt, rounds, out, alloc)! }
 		.sha224 { pbkdf2.key(sha256.make_hasher224(), password, salt, rounds, out, alloc)! }
@@ -97,7 +97,7 @@ fn hash_pbkdf2(hash rsa.Hash, password []u8, salt []u8, rounds int, out []u8, al
 	}
 }
 
-fn hash_pkcs12_key(hash rsa.Hash, password []u8, salt []u8, id u8, rounds int, out []u8, alloc mem.Allocator) ! {
+fn hash_pkcs12_key(hash rsa.Hash, password []u8, salt []u8, id u8, rounds int, out &[]u8, alloc mem.Allocator) ! {
 	match hash {
 		.sha1 { pkcs12_key(sha1.make_hasher(), password, salt, id, rounds, out, alloc)! }
 		.sha224 { pkcs12_key(sha256.make_hasher224(), password, salt, id, rounds, out, alloc)! }
@@ -109,7 +109,7 @@ fn hash_pkcs12_key(hash rsa.Hash, password []u8, salt []u8, id u8, rounds int, o
 
 // pkcs12_key writes key material `id` (`c_pkcs12_key_id`, `c_pkcs12_iv_id` or `c_pkcs12_mac_id`) of RFC 7292 appendix B to `out`.
 // NOTE: `password` is a BMPString with two trailing zero bytes
-fn pkcs12_key(h $T, password []u8, salt []u8, id u8, rounds int, out []u8, a mem.Allocator) ! {
+fn pkcs12_key(h $T, password []u8, salt []u8, id u8, rounds int, out &[]u8, a mem.Allocator) ! {
 	if rounds < 1 {
 		return error('keystore: PKCS#12 iteration count must be at least 1, got ${rounds}'@error)
 	}
@@ -137,11 +137,11 @@ fn pkcs12_key(h $T, password []u8, salt []u8, id u8, rounds int, out []u8, a mem
 		hasher := h
 		hasher.write(diversifier)
 		hasher.write(input)
-		hasher.sum(hash) or { panic(err.msg()) }
+		hasher.sum(&hash) or { panic(err.msg()) }
 		for _ in 1..rounds {
 			hasher = h
 			hasher.write(hash)
-			hasher.sum(hash) or { panic(err.msg()) }
+			hasher.sum(&hash) or { panic(err.msg()) }
 		}
 		count :: int_min(size, out.len - start)
 		for i in 0..count {
@@ -205,8 +205,8 @@ fn decrypt(algorithm []u8, password string, data []u8, alloc mem.Allocator) ![]u
 		iv.free()
 	}
 	check_cbc_input(iv, data, des.block_size)!
-	pkcs12_key(sha1.make_hasher(), password_bmp, salt, c_pkcs12_key_id, rounds, key, alloc)!
-	pkcs12_key(sha1.make_hasher(), password_bmp, salt, c_pkcs12_iv_id, rounds, iv, alloc)!
+	pkcs12_key(sha1.make_hasher(), password_bmp, salt, c_pkcs12_key_id, rounds, &key, alloc)!
+	pkcs12_key(sha1.make_hasher(), password_bmp, salt, c_pkcs12_iv_id, rounds, &iv, alloc)!
 	plain := if key_len == 24 {
 		des.triple_cbc_decrypt(key, iv, data, alloc) or { return error('wrong password', code: c_err_wrong_password) }
 	} else {
@@ -250,7 +250,7 @@ fn decrypt_pbes2(params &asn1.Reader, password string, data []u8, alloc mem.Allo
 		password_bytes.free()
 		key.free()
 	}
-	hash_pbkdf2(pbkdf2_params.prf, password_bytes, pbkdf2_params.salt, pbkdf2_params.rounds, key, alloc)!
+	hash_pbkdf2(pbkdf2_params.prf, password_bytes, pbkdf2_params.salt, pbkdf2_params.rounds, &key, alloc)!
 	plain := if is_des {
 		des.triple_cbc_decrypt(key, iv, data, alloc) or { return error('wrong password', code: c_err_wrong_password) }
 	} else {
@@ -317,8 +317,8 @@ fn check_mac(mac_data &asn1.Reader, password string, content []u8, alloc mem.All
 		key.free()
 		mac.free()
 	}
-	hash_pkcs12_key(hash, password_bmp, salt, c_pkcs12_mac_id, rounds, key, alloc)!
-	hash_hmac(hash, key, content, mac, alloc)
+	hash_pkcs12_key(hash, password_bmp, salt, c_pkcs12_mac_id, rounds, &key, alloc)!
+	hash_hmac(hash, key, content, &mac, alloc)
 	if !hmac.equal(mac, expected) {
 		return error('keystore: wrong store password or corrupted keystore, the PKCS#12 MAC does not match'@error, code: c_err_wrong_password)
 	}

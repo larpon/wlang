@@ -251,7 +251,7 @@ fn test_run_with_input() {
 	}
 	p := os.new_process('/bin/cat')
 	output := []u8{}
-	code := p.run_with_input('hello'.bytes(), output) or { panic(err.msg()) }
+	code := p.run_with_input('hello'.bytes(), &output) or { panic(err.msg()) }
 	assert code == 0
 	assert output.bytestr() == 'hello'
 	p.close()
@@ -260,7 +260,7 @@ fn test_run_with_input() {
 	big := []u8{len: 1048576, init: `x`}
 	q := os.new_process('/bin/sh')
 	q.set_args(['-c', 'printf done'])
-	assert q.run_with_input(big, output) or { panic(err.msg()) } == 0
+	assert q.run_with_input(big, &output) or { panic(err.msg()) } == 0
 	assert output.bytestr() == 'hellodone'
 	q.close()
 	q.free()
@@ -275,7 +275,7 @@ fn test_run_with_input_limits() {
 	output := []u8{}
 	slow := os.new_process('/bin/sleep')
 	slow.set_args(['5'])
-	slow.run_with_input([]u8{}, output, timeout_ms: 200) or {
+	slow.run_with_input([]u8{}, &output, timeout_ms: 200) or {
 		assert err.msg().contains('timed out')
 	}
 	assert slow.status == .aborted
@@ -283,14 +283,14 @@ fn test_run_with_input_limits() {
 	slow.free()
 	chatty := os.new_process('/bin/sh')
 	chatty.set_args(['-c', 'yes'])
-	chatty.run_with_input([]u8{}, output, output_max: 1000) or {
+	chatty.run_with_input([]u8{}, &output, output_max: 1000) or {
 		assert err.msg().contains('more than 1000')
 	}
 	assert output.len == 0
 	chatty.close()
 	chatty.free()
 	missing := os.new_process('/nonexistent/program')
-	missing.run_with_input([]u8{}, output) or {
+	missing.run_with_input([]u8{}, &output) or {
 		assert err.msg().contains('cannot run')
 	}
 	missing.close()

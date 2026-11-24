@@ -101,7 +101,7 @@ pub fn default(config DefaultConfig) string {
 									__free_str(tmp2, alloc)
 									__free_str(tmp1, alloc)
 									__free_str(candidate_font, alloc)
-									__free_lines(lines, alloc)
+									__free_lines(&lines, alloc)
 									__free_str(xml, alloc)
 									return candidate_path
 								}
@@ -114,7 +114,7 @@ pub fn default(config DefaultConfig) string {
 					}
 				}
 				__free_str(candidate_font, alloc)
-				__free_lines(lines, alloc)
+				__free_lines(&lines, alloc)
 				__free_str(xml, alloc)
 			}
 		}
@@ -130,7 +130,7 @@ pub fn default(config DefaultConfig) string {
 				break
 			}
 		}
-		__free_lines(lines, alloc)
+		__free_lines(&lines, alloc)
 	} else {
 		panic('fc-match failed to fetch system font')
 	}
@@ -236,7 +236,7 @@ fn __free_str(s string, a mem.Allocator) {
 
 // __free_lines frees the strings in `lines` and the array itself.
 // NOTE: all lines from `string.split` are heap allocated
-fn __free_lines(lines []string, a mem.Allocator) {
+fn __free_lines(lines &[]string, a mem.Allocator) {
 	alloc :: __pick_allocator(a, context.@allocator)
 	for l in lines {
 		alloc.free(l.str)

@@ -1047,7 +1047,7 @@ fn (c &Compiler) if_expr_as(expr ast.Expr, as_value bool) {
 	}
 
 	after_else_pos := c.code_end()
-	c.patch_jumps_to(c.exits, exits_from, after_else_pos)
+	c.patch_jumps_to(&c.exits, exits_from, after_else_pos)
 }
 
 fn (c &Compiler) const_enum_cast_value(expr ast.Expr) ?ConstEnumCastValueRetRes {

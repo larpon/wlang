@@ -63,7 +63,7 @@ pub fn (f &Flags) add_args_in_order(args []string, placement Placement, a mem.Al
 			f.add_other_arg(args[i + 1], placement)
 			i++
 		} else if is_c_file(arg) {
-			add_once(f.sources, arg)
+			add_once(&f.sources, arg)
 		} else {
 			f.add_other_arg(arg, placement)
 		}
@@ -116,15 +116,15 @@ pub fn (f &Flags) add_args(args []string, placement Placement, a mem.Allocator) 
 			i++
 		}
 		if arg.starts_with('-I') {
-			add_once(f.include_dirs, value)
+			add_once(&f.include_dirs, value)
 		} else if arg.starts_with('-D') {
-			add_once(f.defines, value)
+			add_once(&f.defines, value)
 		} else if arg.starts_with('-L') {
-			add_once(f.lib_dirs, value)
+			add_once(&f.lib_dirs, value)
 		} else if arg.starts_with('-l') {
-			add_once(f.libs, value)
+			add_once(&f.libs, value)
 		} else if is_c_file(arg) {
-			add_once(f.sources, arg)
+			add_once(&f.sources, arg)
 		} else {
 			f.add_other_arg(arg, placement)
 		}
@@ -136,22 +136,22 @@ pub fn (f &Flags) add_args(args []string, placement Placement, a mem.Allocator) 
 // Other arguments are added in occurring order.
 pub fn (f &Flags) merge(other &Flags) {
 	for dir in other.include_dirs {
-		add_once(f.include_dirs, dir)
+		add_once(&f.include_dirs, dir)
 	}
 	for d in other.defines {
-		add_once(f.defines, d)
+		add_once(&f.defines, d)
 	}
 	for src in other.sources {
-		add_once(f.sources, src)
+		add_once(&f.sources, src)
 	}
 	for arg in other.cflags {
 		f.cflags << arg
 	}
 	for dir in other.lib_dirs {
-		add_once(f.lib_dirs, dir)
+		add_once(&f.lib_dirs, dir)
 	}
 	for lib in other.libs {
-		add_once(f.libs, lib)
+		add_once(&f.libs, lib)
 	}
 	for arg in other.ldflags {
 		f.ldflags << arg
@@ -223,7 +223,7 @@ fn clone_strings(list []string, a mem.Allocator) []string {
 	return out
 }
 
-fn add_once(list []string, value string) {
+fn add_once(list &[]string, value string) {
 	if value !in list {
 		list << value
 	}

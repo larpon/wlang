@@ -1291,19 +1291,6 @@ pub fn fn_expr(p &Parser) ast.ExprId {
 			p.allocator.free(mod_name.str)
 			p.allocator.free(receiver_module_type.str)
 		}
-		if p.types_reg.is_ref(receiver_type) {
-			receiver_base_kind :: p.types_reg.kind_of(p.types_reg.with_refs(receiver_type, 0))
-			if receiver_base_kind == .array {
-				return p.error_expr('method receiver cannot be `&[]Type`. Arrays are always passed by reference, use `[]Type` instead',
-					pos: receiver_type_start
-				)
-			}
-			if receiver_base_kind == .map_type {
-				return p.error_expr('method receiver cannot be `&#[K]V`. Maps are always passed by reference, use `#[K]V` instead',
-					pos: receiver_type_start
-				)
-			}
-		}
 		p.expect(.rpar) or {
 			return p.error_expr('(${@code.file}:${@code.line}) no ")" found at end of method declaration statement ${err.msg()}'@error,
 				pos: start_pos.extend(p.cur().pos)

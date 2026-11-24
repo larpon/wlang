@@ -59,6 +59,7 @@ pub c_builtin_array_method_delete :: 'delete'
 pub c_builtin_array_method_delete_many :: 'delete_many'
 pub c_builtin_array_method_free :: 'free'
 pub c_builtin_array_method_ensure_cap :: 'ensure_cap'
+pub c_builtin_container_method_move :: 'move' // `a.move()` and `m.move()`
 
 pub c_builtin_map_ident :: 'map'
 pub c_map_method_clone :: 'clone' // `m.clone()`

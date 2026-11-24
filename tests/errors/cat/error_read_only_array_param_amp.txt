@@ -1,0 +1,4 @@
+error_read_only_array_param_amp.w:6:7: error: cannot take `&` of an array or map of read-only parameter `values`, take it by `&`
+fn relay(values []int) {
+  push(&values)
+       ~

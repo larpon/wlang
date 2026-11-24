@@ -219,11 +219,11 @@ fn (cb &Codebook) build_tables(a mem.Allocator) ! {
 		cb.sorted_codes << bit_reverse(cb.codes[e])
 		cb.sorted_entries << e
 	}
-	sort_codes(cb.sorted_codes, cb.sorted_entries)
+	sort_codes(&cb.sorted_codes, &cb.sorted_entries)
 }
 
 // sort_codes sorts `codes` ascending and moves `entries` in the same order.
-fn sort_codes(codes []u32, entries []int) {
+fn sort_codes(codes &[]u32, entries &[]int) {
 	n :: codes.len
 	for i := n / 2 - 1; i >= 0; i-- {
 		sift_codes(codes, entries, i, n)
@@ -235,7 +235,7 @@ fn sort_codes(codes []u32, entries []int) {
 }
 
 // sift_codes sifts the code at `start` down the max heap of the first `end` codes.
-fn sift_codes(codes []u32, entries []int, start int, end int) {
+fn sift_codes(codes &[]u32, entries &[]int, start int, end int) {
 	root := start
 	for {
 		child := 2 * root + 1
@@ -253,7 +253,7 @@ fn sift_codes(codes []u32, entries []int, start int, end int) {
 	}
 }
 
-fn swap_codes(codes []u32, entries []int, i int, j int) {
+fn swap_codes(codes &[]u32, entries &[]int, i int, j int) {
 	code :: codes[i]
 	codes[i] = codes[j]
 	codes[j] = code

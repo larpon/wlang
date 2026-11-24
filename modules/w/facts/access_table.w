@@ -84,7 +84,7 @@ pub fn (mat #[string]&AccessTable) is_method_needed(method_scope_id string) bool
 }
 
 // free_tables frees every table in `mat` and `mat` itself.
-pub fn (mat #[string]&AccessTable) free_tables() {
+pub fn (mat &#[string]&AccessTable) free_tables() {
 	for _, t in mat {
 		al := t.allocator
 		t.free()

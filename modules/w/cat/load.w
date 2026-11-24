@@ -51,13 +51,13 @@ fn (c &Cat) load_program() ! {
 		c.is_builtin_loaded = true
 		path := os.join_path(c.w_root, 'modules', 'builtin', 'builtin.w', c.allocator)
 		stmts := c.parse_file(a, path, w.c_global_ident)!
-		c.expand_top(c.program, w.c_global_ident, stmts, out)
+		c.expand_top(c.program, w.c_global_ident, stmts, &out)
 	}
 	c.builtin_stmt_count = out.len
 	if c.facts.code.is_test {
 		c.import_module(c.program.scope_id, ast.ImportData{path: 'w.test', alias_name: c_test_module_alias}, w.Pos{})
 	}
-	c.expand_top(c.program, c.program.scope_id, user_stmts, out)
+	c.expand_top(c.program, c.program.scope_id, user_stmts, &out)
 	// implicit imports of code the parser desugared
 	if c.facts.code.has_spawn {
 		c.import_module(w.c_global_ident, ast.ImportData{path: w.c_async_module, alias_name: w.c_async_module}, w.Pos{})
@@ -158,7 +158,7 @@ fn (c &Cat) push_error(werror w.WError) {
 	c.program.code_ast.errors << werror
 }
 
-fn (c &Cat) expand_top(unit &Unit, scope_id string, stmts []ast.StmtId, out []ast.StmtId) {
+fn (c &Cat) expand_top(unit &Unit, scope_id string, stmts []ast.StmtId, out &[]ast.StmtId) {
 	a := unit.code_ast
 	for sid in stmts {
 		st := a.stmt(sid)
@@ -386,7 +386,7 @@ fn (c &Cat) import_module(scope_id string, import_data ast.ImportData, pos w.Pos
 		return
 	}
 	out := []ast.StmtId{cap: int(stmts.len), @allocator: module_ast.allocator}
-	c.expand_top(unit, module_scope, stmts, out)
+	c.expand_top(unit, module_scope, stmts, &out)
 	stmts.free()
 	module_ast.body.free()
 	module_ast.body = out

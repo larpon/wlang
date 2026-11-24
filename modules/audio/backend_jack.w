@@ -168,7 +168,7 @@ fn jack_count_ports(ports &usize) int {
 	return count
 }
 
-fn jack_enumerate(ctx &Context, device_type DeviceType, out []DeviceInfo) {
+fn jack_enumerate(ctx &Context, device_type DeviceType, out &[]DeviceInfo) {
 	lib :: &JACKLib(ctx.backend_data)
 	info := DeviceInfo{
 		id:          ''

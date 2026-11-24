@@ -217,9 +217,9 @@ pub fn (w &Writer) write_oid(oid string) ! {
 	defer {
 		content.free()
 	}
-	append_base128(content, arcs[0] * 40 + arcs[1])
+	append_base128(&content, arcs[0] * 40 + arcs[1])
 	for i in 2..arcs.len {
-		append_base128(content, arcs[i])
+		append_base128(&content, arcs[i])
 	}
 	w.append_element(c_tag_oid, content)
 }
@@ -405,7 +405,7 @@ fn length_byte_count(length int) int {
 	return count
 }
 
-fn append_base128(out []u8, value u64) {
+fn append_base128(out &[]u8, value u64) {
 	count := 1
 	for count < 10 && (value >> (7 * count)) != 0 {
 		count++

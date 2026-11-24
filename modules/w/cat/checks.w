@@ -326,7 +326,7 @@ fn (c &Cat) check_recursive_struct(unit &Unit, ident string, pos w.Pos) {
 		return
 	}
 	path := []types.TypeId{@allocator: c.allocator}
-	if c.has_field_by_value(sym.tid, sym.tid, path) {
+	if c.has_field_by_value(sym.tid, sym.tid, &path) {
 		for tid in path {
 			c.recursive_structs[tid] = true
 		}
@@ -335,7 +335,7 @@ fn (c &Cat) check_recursive_struct(unit &Unit, ident string, pos w.Pos) {
 }
 
 // has_field_by_value returns `true` if struct `tid` contains `target` by value. `path` gets the structs on the way.
-fn (c &Cat) has_field_by_value(tid types.TypeId, target types.TypeId, path []types.TypeId) bool {
+fn (c &Cat) has_field_by_value(tid types.TypeId, target types.TypeId, path &[]types.TypeId) bool {
 	rec := c.ts.get(tid)
 	if rec.kind != .struct_type && rec.kind != .union_type {
 		return false
@@ -374,28 +374,6 @@ fn (c &Cat) check_foreign_lib(unit &Unit, lib string, ident string, pos w.Pos) {
 		c.error('`\$foreign ${lib}` for `${ident}`: `${lib}` is not a library declared via `\$system_library` / `\$library`'@error, pos)
 	} else {
 		c.error('`\$foreign ${lib}` for `${ident}`: library `${lib}` is not declared, declare it via `\$system_library` / `\$library`'@error, pos)
-	}
-}
-
-// check_param_not_ref_to_array_or_map checks that `param` is not a reference to an array or map, or an alias of one.
-fn (c &Cat) check_param_not_ref_to_array_or_map(param ast.FnParam, is_receiver bool) {
-	unaliased := c.type_of_unaliased(param.tid)
-	if c.type_ref_count(unaliased) == 0 {
-		return
-	}
-	unaliased_kind := c.ts.kind_of(unaliased)
-	if unaliased_kind != .array && unaliased_kind != .map_type {
-		return
-	}
-	container :: if unaliased_kind == .array { 'Arrays' } else { 'Maps' }
-	role :: if is_receiver { 'receiver' } else { 'parameter' }
-	if c.ts.kind_of(c.ts.with_refs(param.tid, 0)) == .alias_type {
-		alias_name :: c.type_source_name(c.ts.with_refs(param.tid, 0))
-		c.error_details('${role} `${param.ident}` cannot be `${c.type_source_name(param.tid)}`. ${container} are always passed by reference'@error, param.pos, 'use `${param.ident} ${alias_name}` instead'@(c.allocator))
-	} else if unaliased_kind == .array {
-		c.error('${role} `${param.ident}` cannot be `&[]Type`. Arrays are always passed by reference, use `[]Type` instead'@error, param.pos)
-	} else {
-		c.error('${role} `${param.ident}` cannot be `&#[K]V`. Maps are always passed by reference, use `#[K]V` instead'@error, param.pos)
 	}
 }
 
@@ -487,7 +465,6 @@ fn (c &Cat) check_fn_signature(unit &Unit, st ast.Stmt, fn_data &ast.FnExprData)
 	}
 	for i, param in fn_data.params {
 		is_receiver := i == 0 && fn_data.is_method
-		c.check_param_not_ref_to_array_or_map(param, is_receiver)
 		if is_receiver {
 			continue
 		}
@@ -797,6 +774,8 @@ fn (c &Cat) check_assign_target(id ast.ExprId, pos w.Pos) {
 			if local_index >= 0 {
 				if c.fn_ctx.locals[local_index].is_const {
 					c.error('cannot assign to constant `${e.data.ident.value}` (declared with `::`)'@error, pos)
+				} else if c.read_only_param_of(id) != '' {
+					c.error('cannot assign to read-only parameter `${e.data.ident.value}`, take it by `&`'@error, pos)
 				}
 				return
 			}
@@ -855,7 +834,72 @@ fn (c &Cat) check_modify(id ast.ExprId, pos w.Pos) {
 	name :: c.const_ident_of(id)
 	if name != '' {
 		c.error('cannot modify constant `${name}` (declared with `::`)'@error, pos)
+		return
 	}
+	param :: c.read_only_param_of(id)
+	if param != '' {
+		c.error('cannot modify an array or map of read-only parameter `${param}`, take it by `&`'@error, pos)
+	}
+}
+
+// read_only_param_of returns the by-value parameter that `id` changes an array or map of, or ''.
+fn (c &Cat) read_only_param_of(id ast.ExprId) string {
+	a := c.fn_ctx.unit.code_ast
+	reaches_array_or_map := c.is_array_or_map_value(c.type_of(id))
+	base := id
+	for {
+		e :: a.expr(base)
+		match e.kind {
+			.ident {
+				break
+			}
+			.member {
+				base = e.data.ident.left
+			}
+			.index {
+				base = e.data.index.left
+				reaches_array_or_map = reaches_array_or_map || c.is_array_or_map_value(c.type_of(base))
+			}
+			.group {
+				base = e.data.group.left
+			}
+			else {
+				return ''
+			}
+		}
+
+		// a write through a reference changes what it points to, not a copy
+		if c.type_ref_count(c.type_of_unaliased(c.type_of(base))) > 0 {
+			return ''
+		}
+	}
+	if !reaches_array_or_map {
+		return ''
+	}
+	local_index :: c.find_local(a.expr(base).data.ident.value)
+	if local_index < 0 {
+		return ''
+	}
+	local :: c.fn_ctx.locals[local_index]
+	// a variadic array and a `@[params]` struct are built by the call, the fn owns them
+	if (local.kind != .parameter && local.kind != .receiver) || local.is_variadic
+		|| c.has_struct_attr(local.tid, w.c_attr_params) {
+		return ''
+	}
+	return local.ident
+}
+
+// is_array_or_map_value returns `true` if `tid` is a `[]T` or `#[K]V` value, not a reference.
+fn (c &Cat) is_array_or_map_value(tid types.TypeId) bool {
+	if tid <= 0 {
+		return false
+	}
+	unaliased :: c.type_of_unaliased(tid)
+	if c.type_ref_count(unaliased) > 0 {
+		return false
+	}
+	kind :: c.ts.kind_of(unaliased)
+	return kind == .array || kind == .map_type
 }
 
 // check_exhaustive checks that `match` `id` without `else` has arms for all variants of enum `enum_tid`.
@@ -863,9 +907,9 @@ fn (c &Cat) check_exhaustive(id ast.ExprId, enum_tid types.TypeId) {
 	a := c.fn_ctx.unit.code_ast
 	if_data :: a.expr(id).data.if
 	matched := #[string]bool{@allocator: c.allocator}
-	c.collect_arms(if_data.cond, matched)
+	c.collect_arms(if_data.cond, &matched)
 	for else_if in if_data.elseif {
-		c.collect_arms(else_if.cond, matched)
+		c.collect_arms(else_if.cond, &matched)
 	}
 	missing := ''
 	for field in c.ts.get(enum_tid).data.en.enum_fields {

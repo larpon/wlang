@@ -18,9 +18,9 @@ fn filled(value u8, n int) []u8 {
 	return data
 }
 
-fn hmac_hex(key []u8, msg []u8) string {
+fn hmac_hex(key &[]u8, msg &[]u8) string {
 	out := []u8{len: sha1.size}
-	hmac.hmac(sha1.make_hasher(), key, msg, out) or { panic(err.msg()) }
+	hmac.hmac(sha1.make_hasher(), key, msg, &out) or { panic(err.msg()) }
 	res :: hex.encode(out)
 	out.free()
 	key.free()
@@ -32,7 +32,7 @@ fn pbkdf2_hex(password string, salt string, rounds int, len int) string {
 	out := []u8{len: len}
 	password_bytes := password.bytes()
 	salt_bytes := salt.bytes()
-	pbkdf2.key(sha1.make_hasher(), password_bytes, salt_bytes, rounds, out) or { panic(err.msg()) }
+	pbkdf2.key(sha1.make_hasher(), password_bytes, salt_bytes, rounds, &out) or { panic(err.msg()) }
 	res :: hex.encode(out)
 	out.free()
 	password_bytes.free()
@@ -61,7 +61,7 @@ fn test_split_writes_match_one_write() {
 		h.write(part.slice_view(0, n / 3))
 		h.write(part.slice_view(n / 3, n))
 		got := []u8{len: sha1.size}
-		h.sum(got) or { panic(err.msg()) }
+		h.sum(&got) or { panic(err.msg()) }
 		assert hex.encode(got) == hex.encode(want)
 		got.free()
 		want.free()
@@ -77,10 +77,10 @@ fn test_digest_does_not_change_hasher() {
 	assert first == second
 	h.write_byte(u8(`c`))
 	got := []u8{len: sha1.size}
-	h.sum(got) or { panic(err.msg()) }
+	h.sum(&got) or { panic(err.msg()) }
 	assert hex.encode(got) == 'a9993e364706816aba3e25717850c26c9cd0d89d'
 	h.reset()
-	h.sum(got) or { panic(err.msg()) }
+	h.sum(&got) or { panic(err.msg()) }
 	assert hex.encode(got) == 'da39a3ee5e6b4b0d3255bfef95601890afd80709'
 	got.free()
 }
@@ -93,7 +93,7 @@ fn test_hmac_sha1_rfc2202() {
 	for i in 0..key4.len {
 		key4[i] = u8(i + 1)
 	}
-	assert hmac_hex(key4, filled(0xcd, 50)) == '4c9007f4026250c6bc8414f9bf50c86c2d7235da'
+	assert hmac_hex(&key4, filled(0xcd, 50)) == '4c9007f4026250c6bc8414f9bf50c86c2d7235da'
 	assert hmac_hex(filled(0xaa, 80), 'Test Using Larger Than Block-Size Key - Hash Key First'.bytes()) == 'aa4ae5e15272d00e95705637ce8a3b55ed402112'
 	assert hmac_hex(filled(0xaa, 80), 'Test Using Larger Than Block-Size Key and Larger Than One Block-Size Data'.bytes()) == 'e8e99d0f45237d786d6bbaa7965c7808bbff1a91'
 }
@@ -106,7 +106,7 @@ fn test_pbkdf2_hmac_sha1_rfc6070() {
 fn test_sum_output_too_short() {
 	h := sha1.make_hasher()
 	out := []u8{len: 15}
-	h.sum(out) or {
+	h.sum(&out) or {
 		assert err.msg() == 'sha1: digest output must be at least ${sha1.make_hasher().size()} bytes, got 15'
 		out.free()
 		return

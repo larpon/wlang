@@ -1146,11 +1146,11 @@ alias Builder = []u8
 alias Callback = fn (x int) int
 ```
 
-An alias can not name another alias, and can not be `&[]T` (arrays are always references, use `[]T`).
+An alias can not name another alias.
 
 An `alias` has access to the methods of the type it is an alias for.
-Arrays and maps are always passed by reference in W, so a parameter or method receiver of an `alias`
-of an array or map is declared as by-value (`fn (b Bytes) total() int`). This is a W quirk.
+A method that changes the array or map of an `alias` takes it by `&` (`fn (b &Bytes) write_u8(x u8)`), a by-value
+receiver is read-only (`fn (b Bytes) total() int`), see [Passing arrays and maps](#passing-arrays-and-maps).
 `alias` methods, can, by default, not shadow methods of the original type *unless* the method has
 the `@[shadow]` attribute:
 

@@ -556,7 +556,7 @@ fn (c &Infer) builtin_field_type(type_ident string, ident string) ?types.TypeId 
 // container_method_return_type returns the return TypeId of builtin `array`/`map` method `ident`, or none.
 fn (c &Infer) container_method_return_type(ident string, recv types.TypeId) ?types.TypeId {
 	if c.ts.kind_of(recv) == .map_type {
-		if ident == w.c_map_method_clone {
+		if ident == w.c_map_method_clone || ident == w.c_builtin_container_method_move {
 			return recv
 		}
 		return none
@@ -565,7 +565,7 @@ fn (c &Infer) container_method_return_type(ident string, recv types.TypeId) ?typ
 		return none
 	}
 	if ident == w.c_builtin_array_method_clone || ident == w.c_builtin_array_method_slice_view
-		|| ident == w.c_builtin_array_method_slice_clone {
+		|| ident == w.c_builtin_array_method_slice_clone || ident == w.c_builtin_container_method_move {
 		return recv
 	}
 	if ident == w.c_builtin_array_method_pop {

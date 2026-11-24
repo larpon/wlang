@@ -521,6 +521,13 @@ pub fn (m &map) free() {
 	__map_free(m)
 }
 
+// move returns `m` and leaves `m` empty with its allocator.
+pub fn (m &map) move() map {
+	moved :: *m
+	*m = __new_map_alloc(m.key_bytes, m.value_bytes, m.key_kind, m.allocator)
+	return moved
+}
+
 // clone returns a clone of `m` allocated via `al` (or `context.@allocator`).
 // TODO: currently needs compiler help. CAT types result as receiver's `#[K]V` (`infer.v`), not as `map`...
 pub fn (m &map) clone(al mem.Allocator) map {

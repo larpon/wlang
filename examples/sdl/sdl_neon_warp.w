@@ -206,7 +206,7 @@ struct GridPt {
 	home_y f32
 }
 
-fn grid_init(grid []GridPt) {
+fn grid_init(grid &[]GridPt) {
 	for r := 0; r < grid_rows; r++ {
 		for c := 0; c < grid_cols; c++ {
 			x :: f32(c) * grid_space
@@ -243,7 +243,7 @@ fn grid_push(grid []GridPt, cx f32, cy f32, strength f32, radius f32) {
 	}
 }
 
-fn grid_step(grid []GridPt, dt f32) {
+fn grid_step(grid &[]GridPt, dt f32) {
 	for r := 1; r < grid_rows - 1; r++ {
 		for c := 1; c < grid_cols - 1; c++ {
 			i := r * grid_cols + c
@@ -349,7 +349,7 @@ fn (voices []Voice) pick() int {
 	return quietest
 }
 
-fn (voices []Voice) play(waveform int, freq f32, slide f32, amp f32, decay f32, life f32, pw f32) {
+fn (voices &[]Voice) play(waveform int, freq f32, slide f32, amp f32, decay f32, life f32, pw f32) {
 	i :: voices.pick()
 	voices[i].is_active = true
 	voices[i].waveform = waveform
@@ -362,7 +362,7 @@ fn (voices []Voice) play(waveform int, freq f32, slide f32, amp f32, decay f32, 
 	voices[i].sustain_left = life
 }
 
-fn mix_block(mix_buf []f32, voices []Voice, off int, cnt int) {
+fn mix_block(mix_buf &[]f32, voices &[]Voice, off int, cnt int) {
 	end :: off + cnt
 	for i := off; i < end; i++ {
 		mix_buf[i] = 0.0
@@ -456,7 +456,7 @@ fn trigger_step(voices []Voice, step int, lead bool) {
 	}
 }
 
-fn audio_tick(stream &sdl.AudioStream, buf &void, mix_buf []f32, voices []Voice, song &Song, music bool) {
+fn audio_tick(stream &sdl.AudioStream, buf &void, mix_buf &[]f32, voices &[]Voice, song &Song, music bool) {
 	if stream == nil {
 		return
 	}
@@ -1349,7 +1349,7 @@ fn (gm &Game) update_demo(dt f32) {
 
 fn (gm &Game) update(ctl &Controls, dt f32) {
 	gm.clock += dt
-	grid_step(gm.grid, dt)
+	grid_step(&gm.grid, dt)
 	gm.collect_holes()
 	match gm.state {
 		.play {
@@ -1678,7 +1678,7 @@ fn main() {
 		voices:    []Voice{len: max_voices}
 		banner:    ''
 	}
-	grid_init(gm.grid)
+	grid_init(&gm.grid)
 	gx := &Gfx{
 		ren: ren
 	}
@@ -1777,7 +1777,7 @@ fn main() {
 		}
 
 		song.has_lead = gm.state == .play && gm.game_time > 30.0
-		audio_tick(audio_stream, audio_buf, mix_buf, gm.voices, song, gm.state == .play || gm.state == .dead)
+		audio_tick(audio_stream, audio_buf, &mix_buf, &gm.voices, song, gm.state == .play || gm.state == .dead)
 		if song.unread_beats > 0 {
 			song.unread_beats = 0
 			if gm.state == .play && !gm.is_paused {

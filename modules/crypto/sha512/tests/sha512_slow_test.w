@@ -10,7 +10,7 @@ fn million_a_hex(h sha512.Hasher) string {
 		h.write_byte(u8(`a`))
 	}
 	got := []u8{len: h.size()}
-	h.sum(got) or { panic(err.msg()) }
+	h.sum(&got) or { panic(err.msg()) }
 	res :: hex.encode(got)
 	got.free()
 	return res

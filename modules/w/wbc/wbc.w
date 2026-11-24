@@ -177,7 +177,7 @@ fn type_from_bc_value(v bytecode.Value, memory &vm.Memory) !Type {
 	return error('(${@code.file}:${@code.line}) unreachable'@error)
 }
 
-fn (buf WByteCode) encode_constant(ctx &SaveCtx, v bytecode.Value) ! {
+fn (buf &WByteCode) encode_constant(ctx &SaveCtx, v bytecode.Value) ! {
 	kind :: type_from_bc_value(v, ctx.mem)!
 	buf.write_varint(u64(v.type_id))
 	match kind {
@@ -278,7 +278,7 @@ fn (buf WByteCode) encode_constant(ctx &SaveCtx, v bytecode.Value) ! {
 }
 
 // write_header writes the fixed 24 byte `.wbc` header.
-fn (out WByteCode) write_header(has_context bool) {
+fn (out &WByteCode) write_header(has_context bool) {
 	out.write_u32(c_magic)
 	out.write_u16(c_version_major)
 	out.write_u16(c_version_minor)
@@ -305,21 +305,21 @@ fn (out WByteCode) write_section(tag u32, payload WByteCode) {
 	out.append_bytes(payload)
 }
 
-fn (buf WByteCode) append_bytes(bytes []u8) {
+fn (buf &WByteCode) append_bytes(bytes []u8) {
 	buf.ensure_cap(buf.len + bytes.len)
 	for b in bytes {
 		buf << b
 	}
 }
 
-fn (buf WByteCode) append_string(s string) {
+fn (buf &WByteCode) append_string(s string) {
 	buf.ensure_cap(buf.len + int(s.len))
 	for i := 0; i < int(s.len); i++ {
 		buf << s.at(i)
 	}
 }
 
-fn (buf WByteCode) encode_type(tid types.TypeId, ctx &SaveCtx) ! {
+fn (buf &WByteCode) encode_type(tid types.TypeId, ctx &SaveCtx) ! {
 	ts := ctx.ts
 	rec := ts.get(tid)
 	buf << u8(rec.refs)
@@ -1625,19 +1625,19 @@ fn (r &Reader) read_string(n int) !string {
 }
 
 @[inline]
-fn (out WByteCode) write_u16(v u16) {
+fn (out &WByteCode) write_u16(v u16) {
 	out << u8((v >> 8) & 0xff)
 	out << u8(v & 0xff)
 }
 
-fn (out WByteCode) write_u32(v u32) {
+fn (out &WByteCode) write_u32(v u32) {
 	out << u8((v >> 24) & 0xff)
 	out << u8((v >> 16) & 0xff)
 	out << u8((v >> 8) & 0xff)
 	out << u8(v & 0xff)
 }
 
-fn (out WByteCode) write_u64(v u64) {
+fn (out &WByteCode) write_u64(v u64) {
 	out << u8((v >> 56) & 0xff)
 	out << u8((v >> 48) & 0xff)
 	out << u8((v >> 40) & 0xff)
@@ -1649,7 +1649,7 @@ fn (out WByteCode) write_u64(v u64) {
 }
 
 @[inline]
-fn (out WByteCode) write_i8(v i8) {
+fn (out &WByteCode) write_i8(v i8) {
 	out << u8(v)
 }
 
@@ -1665,7 +1665,7 @@ fn (out WByteCode) write_i64(v i64) {
 	out.write_u64(u64(v))
 }
 
-fn (out WByteCode) write_varint(v u64) {
+fn (out &WByteCode) write_varint(v u64) {
 	x := v
 	for {
 		b := u8(x & c_varint_payload_mask)

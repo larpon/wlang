@@ -10,7 +10,7 @@ fn pbkdf2_hex(password string, salt string, rounds int, len int) string {
 	out := []u8{len: len}
 	password_bytes := password.bytes()
 	salt_bytes := salt.bytes()
-	pbkdf2.key(sha256.make_hasher(), password_bytes, salt_bytes, rounds, out) or { panic(err.msg()) }
+	pbkdf2.key(sha256.make_hasher(), password_bytes, salt_bytes, rounds, &out) or { panic(err.msg()) }
 	res :: hex.encode(out)
 	out.free()
 	password_bytes.free()
@@ -23,7 +23,7 @@ fn million_a_hex(h sha256.Hasher) string {
 		h.write_byte(u8(`a`))
 	}
 	got := []u8{len: h.size()}
-	h.sum(got) or { panic(err.msg()) }
+	h.sum(&got) or { panic(err.msg()) }
 	res :: hex.encode(got)
 	got.free()
 	return res

@@ -1,6 +1,0 @@
-error_ref_alias_of_array_receiver.w:3:5: error: receiver `b` cannot be `&Bytes`. Arrays are always passed by reference
-
-fn (b &Bytes) total() int {
-    ~
-details:
-use `b Bytes` instead

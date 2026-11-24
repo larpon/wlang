@@ -278,7 +278,7 @@ fn alsa_hint(lib &ALSALib, hint &void, id string, alloc mem.Allocator) string {
 	return s
 }
 
-fn alsa_enumerate(ctx &Context, device_type DeviceType, out []DeviceInfo) {
+fn alsa_enumerate(ctx &Context, device_type DeviceType, out &[]DeviceInfo) {
 	lib :: &ALSALib(ctx.backend_data)
 	alloc :: out.allocator
 	skip_ioid :: if device_type.is_playback() { 'Input' } else { 'Output' }

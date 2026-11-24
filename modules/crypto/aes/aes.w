@@ -91,7 +91,7 @@ pub fn (c &Cipher) clear() {
 
 // encrypt_block encrypts `block_size` bytes of `src` to `dst`.
 // NOTE: `dst` can be the same array as `src`
-pub fn (c &Cipher) encrypt_block(src []u8, dst []u8) ! {
+pub fn (c &Cipher) encrypt_block(src []u8, dst &[]u8) ! {
 	check_block_args(src, dst)!
 	state := State{}
 	state.load(src, 0, block_size)
@@ -101,7 +101,7 @@ pub fn (c &Cipher) encrypt_block(src []u8, dst []u8) ! {
 
 // decrypt_block decrypts the first `block_size` bytes of `src` to `dst`.
 // NOTE: `dst` can be the same array as `src`
-pub fn (c &Cipher) decrypt_block(src []u8, dst []u8) ! {
+pub fn (c &Cipher) decrypt_block(src []u8, dst &[]u8) ! {
 	check_block_args(src, dst)!
 	state := State{}
 	state.load(src, 0, block_size)
@@ -172,7 +172,7 @@ fn (s &State) load(src []u8, from int, len int) {
 	s.words_to_bits()
 }
 
-fn (s &State) store(dst []u8, from int, len int) {
+fn (s &State) store(dst &[]u8, from int, len int) {
 	s.bits_to_words()
 	for i in 0..len / 8 {
 		binary.write_le_u64(dst, from + i * 8, s.q[i])

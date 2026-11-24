@@ -1,3 +1,0 @@
-error_method_receiver_amp_array.w:6:11: error: method receiver cannot be `&[]Type`. Arrays are always passed by reference, use `[]Type` instead
-fn (items &[]Item) count() int {
-          ~

@@ -2,7 +2,7 @@ struct Digits {
 	values []u64
 }
 
-fn trim_param(a []u64, n int) {
+fn trim_param(a &[]u64, n int) {
 	a.trim(n)
 }
 
@@ -26,7 +26,7 @@ fn test_array_trim() {
 
 fn test_array_trim_param() {
 	a := [u64(1), 2, 3]
-	trim_param(a, 1)
+	trim_param(&a, 1)
 	assert a.len == 1
 	assert a[0] == 1
 	a.free()

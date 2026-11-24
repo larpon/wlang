@@ -93,7 +93,7 @@ fn (a []int) largest() int {
 }
 
 // append_twice appends `x` to `a` two times.
-fn (a []int) append_twice(x int) {
+fn (a &[]int) append_twice(x int) {
 	a << x
 	a << x
 }

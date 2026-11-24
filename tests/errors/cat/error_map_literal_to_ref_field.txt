@@ -1,0 +1,4 @@
+error_map_literal_to_ref_field.w:7:12: error: cannot assign a `#[string]string` value to field `defines` of type `&#[string]string`
+  c := Config{
+    defines: #{
+             ~

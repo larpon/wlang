@@ -8,7 +8,7 @@ fn test_divide_digit_array_03() {
 	q := []u64{len: a.len - b.len + 1}
 	r := []u64{len: a.len}
 
-	divide_digit_array(a, b, q, r)
+	divide_digit_array(a, b, &q, &r)
 	assert q == [u64(4)]
 	assert r == []u64{len: 0}
 }
@@ -19,7 +19,7 @@ fn test_divide_digit_array_04() {
 	q := []u64{len: a.len - b.len + 1}
 	r := []u64{len: a.len}
 
-	divide_digit_array(a, b, q, r)
+	divide_digit_array(a, b, &q, &r)
 	assert q == [u64(4)]
 	assert r == [u64(2)]
 }
@@ -30,7 +30,7 @@ fn test_divide_digit_array_05() {
 	q := []u64{len: a.len - b.len + 1}
 	r := []u64{len: a.len}
 
-	divide_digit_array(a, b, q, r)
+	divide_digit_array(a, b, &q, &r)
 	assert q == [u64(4), 5]
 	assert r == [u64(2)]
 }
@@ -41,7 +41,7 @@ fn test_divide_digit_array_06() {
 	q := []u64{len: a.len - b.len + 1}
 	r := []u64{len: a.len}
 
-	divide_digit_array(a, b, q, r)
+	divide_digit_array(a, b, &q, &r)
 	assert q == [u64(0xa000_00000000), 0x6000_00000000]
 	assert r == [u64(2), 4]
 }

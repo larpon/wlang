@@ -1,6 +1,6 @@
 $import mem.leak
 
-fn loop_local(log []string) {
+fn loop_local(log &[]string) {
 	for i in 0..3 {
 		x := i * 10
 		defer(fn) {
@@ -10,7 +10,7 @@ fn loop_local(log []string) {
 	log << 'end'
 }
 
-fn loop_var(log []string) {
+fn loop_var(log &[]string) {
 	for i in 0..3 {
 		defer(fn) {
 			log << 'i=${i}'
@@ -19,7 +19,7 @@ fn loop_var(log []string) {
 	log << 'end'
 }
 
-fn no_captures(log []string) {
+fn no_captures(log &[]string) {
 	for _ in 0..3 {
 		defer(fn) {
 			log << 'run'
@@ -28,7 +28,7 @@ fn no_captures(log []string) {
 	log << 'end'
 }
 
-fn fn_local_reads_final_value(log []string) {
+fn fn_local_reads_final_value(log &[]string) {
 	n := 0
 	for i in 0..3 {
 		n = i
@@ -40,7 +40,7 @@ fn fn_local_reads_final_value(log []string) {
 	log << 'end'
 }
 
-fn if_local(log []string, take bool) {
+fn if_local(log &[]string, take bool) {
 	if take {
 		s :: 'taken'
 		defer(fn) {
@@ -50,7 +50,7 @@ fn if_local(log []string, take bool) {
 	log << 'end'
 }
 
-fn early_return(log []string) int {
+fn early_return(log &[]string) int {
 	for i in 0..5 {
 		defer(fn) {
 			log << 'i=${i}'
@@ -62,7 +62,7 @@ fn early_return(log []string) int {
 	return -1
 }
 
-fn nested_loops(log []string) {
+fn nested_loops(log &[]string) {
 	for i in 0..2 {
 		for j in 0..2 {
 			defer(fn) {
@@ -73,7 +73,7 @@ fn nested_loops(log []string) {
 	log << 'end'
 }
 
-fn returned_value(log []string) int {
+fn returned_value(log &[]string) int {
 	for i in 1..3 {
 		defer(fn) {
 			log << 'r=${$returned} i=${i}'
@@ -82,7 +82,7 @@ fn returned_value(log []string) int {
 	return 42
 }
 
-fn changed_after_defer(log []string) {
+fn changed_after_defer(log &[]string) {
 	for i in 0..3 {
 		x := i
 		defer(fn) {
@@ -93,7 +93,7 @@ fn changed_after_defer(log []string) {
 	log << 'end'
 }
 
-fn changed_then_continue(log []string) {
+fn changed_then_continue(log &[]string) {
 	for i in 0..3 {
 		x := i
 		defer(fn) {
@@ -107,7 +107,7 @@ fn changed_then_continue(log []string) {
 	}
 }
 
-fn changed_then_return(log []string) {
+fn changed_then_return(log &[]string) {
 	for i in 0..3 {
 		x := i
 		defer(fn) {
@@ -120,7 +120,7 @@ fn changed_then_return(log []string) {
 	}
 }
 
-fn inner_loop_reads_outer_local(log []string) {
+fn inner_loop_reads_outer_local(log &[]string) {
 	for i in 0..2 {
 		x := i
 		for j in 0..2 {
@@ -132,7 +132,7 @@ fn inner_loop_reads_outer_local(log []string) {
 	}
 }
 
-fn many_runs(total []int) {
+fn many_runs(total &[]int) {
 	for i in 0..100 {
 		x :: i * 10
 		defer(fn) {
@@ -146,7 +146,7 @@ fn test_defer_fn_run_values_are_freed() {
 	total := [0]
 	push_context {
 		context.@allocator = la.allocator()
-		many_runs(total)
+		many_runs(&total)
 	}
 	assert total[0] == 49500
 	assert la.ok(), la.summary(context.temp_allocator)
@@ -154,75 +154,75 @@ fn test_defer_fn_run_values_are_freed() {
 
 fn test_defer_fn_reads_value_at_end_of_scope() {
 	log := []string{}
-	changed_after_defer(log)
+	changed_after_defer(&log)
 	assert log == ['end', 'x=200', 'x=100', 'x=0']
 }
 
 fn test_defer_fn_reads_value_at_continue() {
 	log := []string{}
-	changed_then_continue(log)
+	changed_then_continue(&log)
 	assert log == ['x=22', 'x=11', 'x=20']
 }
 
 fn test_defer_fn_reads_value_at_return() {
 	log := []string{}
-	changed_then_return(log)
+	changed_then_return(&log)
 	assert log == ['x=51', 'x=50']
 }
 
 fn test_defer_fn_inner_loop_reads_outer_local() {
 	log := []string{}
-	inner_loop_reads_outer_local(log)
+	inner_loop_reads_outer_local(&log)
 	assert log == ['61', '60', '51', '50']
 }
 
 fn test_defer_fn_loop_local() {
 	log := []string{}
-	loop_local(log)
+	loop_local(&log)
 	assert log == ['end', 'x=20', 'x=10', 'x=0']
 }
 
 fn test_defer_fn_loop_var() {
 	log := []string{}
-	loop_var(log)
+	loop_var(&log)
 	assert log == ['end', 'i=2', 'i=1', 'i=0']
 }
 
 fn test_defer_fn_no_captures() {
 	log := []string{}
-	no_captures(log)
+	no_captures(&log)
 	assert log == ['end', 'run', 'run', 'run']
 }
 
 fn test_defer_fn_fn_local_reads_final_value() {
 	log := []string{}
-	fn_local_reads_final_value(log)
+	fn_local_reads_final_value(&log)
 	assert log == ['end', 'n=99', 'n=99', 'n=99']
 }
 
 fn test_defer_fn_if_local() {
 	log := []string{}
-	if_local(log, true)
+	if_local(&log, true)
 	assert log == ['end', 'taken']
 	not_taken := []string{}
-	if_local(not_taken, false)
+	if_local(&not_taken, false)
 	assert not_taken == ['end']
 }
 
 fn test_defer_fn_early_return() {
 	log := []string{}
-	assert early_return(log) == 2
+	assert early_return(&log) == 2
 	assert log == ['i=2', 'i=1', 'i=0']
 }
 
 fn test_defer_fn_nested_loops() {
 	log := []string{}
-	nested_loops(log)
+	nested_loops(&log)
 	assert log == ['end', '11', '10', '01', '00']
 }
 
 fn test_defer_fn_returned_value() {
 	log := []string{}
-	assert returned_value(log) == 42
+	assert returned_value(&log) == 42
 	assert log == ['r=42 i=2', 'r=42 i=1']
 }

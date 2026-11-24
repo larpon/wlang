@@ -155,7 +155,7 @@ fn sndio_context_uninit(ctx &Context) {
 	ctx.allocator.free(lib)
 }
 
-fn sndio_enumerate(ctx &Context, device_type DeviceType, out []DeviceInfo) {
+fn sndio_enumerate(ctx &Context, device_type DeviceType, out &[]DeviceInfo) {
 	out << DeviceInfo{
 		id:          c_sndio_default_device
 		name:        'Default sndio device'

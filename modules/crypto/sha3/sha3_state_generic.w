@@ -37,7 +37,7 @@ fn (s &State) to_bytes(a mem.Allocator) []u8 {
 
 	for y in 0..5 {
 		for x in 0..5 {
-			binary.write_le_u64(byte_array, index, s.a[x][y])
+			binary.write_le_u64(&byte_array, index, s.a[x][y])
 			index += 8
 		}
 	}
