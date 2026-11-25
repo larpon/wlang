@@ -70,10 +70,7 @@ fn test_c_backend_matches_vm_on_suite() {
 		assert false, 'failed to find the W executable: ${err.msg()}'
 		return
 	}
-	if os.execute('tcc -v', a).exit_code != 0 && os.execute('cc --version', a).exit_code != 0 {
-		assert false, 'no C compiler (tcc/cc) found'
-		return
-	}
+
 	root := os.dir(@w.modules, a)
 	// NOTE: PID to keep parallel runs separate, the outputs are kept if a program differs
 	tmp := os.join_path(os.w_tmp_dir(a), 'w_cmd_wlang_c_vs_vm_test_${os.getpid()}'@(a), a)
