@@ -16,6 +16,7 @@ struct Callee {
 
 // check_call checks call `e` and its arguments and returns its result type.
 fn (c &Cat) check_call(id ast.ExprId, e ast.Expr, expected_type types.TypeId) types.TypeId {
+	is_discarded :: id == c.fn_ctx.discarded_expr
 	unit :: c.fn_ctx.unit
 	a := unit.code_ast
 	call :: e.data.call
@@ -72,7 +73,7 @@ fn (c &Cat) check_call(id ast.ExprId, e ast.Expr, expected_type types.TypeId) ty
 		}
 		inner := c.type_of_option_value(return_type)
 		has_err := c.ts.kind_of(return_type) == .result
-		c.check_or_block(call.or_block, if c.is_void(inner) { types.TypeId(0) } else { inner }, has_err)
+		c.check_or_block(call.or_block, if c.is_void(inner) || is_discarded { types.TypeId(0) } else { inner }, has_err)
 		return if c.is_void(inner) { types.TypeId(0) } else { inner }
 	}
 	if call.propagate != .none {
@@ -143,8 +144,7 @@ fn (c &Cat) propagate_to_failure(call_id ast.ExprId, is_result bool, pos w.Pos) 
 	}
 }
 
-// check_or_block checks `or { }` block `sid` of a call or index, its last expression is a fallback of
-// type `value_type`.
+// check_or_block checks `or { }` block `sid` of a call or index. If `value_type` is set, the block ends with a correct construc.
 fn (c &Cat) check_or_block(sid ast.StmtId, value_type types.TypeId, has_err bool) {
 	a := c.fn_ctx.unit.code_ast
 	st :: a.stmt(sid)
@@ -154,6 +154,7 @@ fn (c &Cat) check_or_block(sid ast.StmtId, value_type types.TypeId, has_err bool
 		c.declare_local(w.c_or_err_ident, c.type_of_builtin(w.c_builtin_ierror_ident), st.data.block.scope_id, st.pos, false, .variable)
 	}
 	body :: st.data.block.body
+	has_value := false
 	for i, body_sid in body {
 		if i == int(body.len) - 1 && value_type > 0 && a.stmt_kind(body_sid) == .expr_stmt {
 			value_id := a.stmt(body_sid).data.es.expr
@@ -165,12 +166,14 @@ fn (c &Cat) check_or_block(sid ast.StmtId, value_type types.TypeId, has_err bool
 			value_expr :: a.expr(value_id)
 			if value_expr.kind == .call && c.is_noreturn_call(value_id) {
 				c.check_expr(value_id, 0)
+				has_value = true
 				continue
 			}
 			last_type := c.check_expr(value_id, value_type)
 			if last_type > 0 && !c.is_void(last_type) {
+				has_value = true
 				if !c.can_assign(last_type, value_type) && !(c.is_integer(last_type) && c.is_integer(value_type)) {
-					c.error_details('expected the last statement of this `or { }` block to be `${c.type_source_name(value_type)}`, but got `${c.type_source_name(last_type)}`'@error, value_expr.pos, 'end the block with a value of type `${c.type_source_name(value_type)}`, a `return`, or `panic(...)`'@(c.allocator))
+					c.error_details('expected the last statement of `or { }` block to be `${c.type_source_name(value_type)}`, but got `${c.type_source_name(last_type)}`'@error, value_expr.pos, 'end the block with a value of type `${c.type_source_name(value_type)}`, a `return`, or `panic(...)`'@(c.allocator))
 				}
 				c.convert_type(value_id, last_type, value_type)
 			}
@@ -179,6 +182,14 @@ fn (c &Cat) check_or_block(sid ast.StmtId, value_type types.TypeId, has_err bool
 		c.check_stmt(body_sid)
 	}
 	c.fn_ctx.locals.trim(int(mark))
+	if value_type > 0 && !has_value {
+		last_sid :: if body.len > 0 { body[body.len - 1] } else { ast.c_nothing }
+		if last_sid != ast.c_nothing
+			&& (a.stmt_kind(last_sid) in [.break_stmt, .continue_stmt] || c.is_guaranteed_to_return(last_sid)) {
+			return
+		}
+		c.error_details('missing value at the end of `or { }` block'@error, if last_sid != ast.c_nothing { a.stmt(last_sid).pos } else { st.pos }, 'end the `or { }` block with a value of type `${c.type_source_name(value_type)}`, `return`, `break`, `continue` or `panic(...)` / `exit(...)`'@(c.allocator))
+	}
 }
 
 // is_noreturn_call returns `true` if `id` calls a `@[noreturn]` fn like `panic` or `exit`.
@@ -1194,6 +1205,7 @@ fn (c &Cat) check_module_member(id ast.ExprId, key string, alias_name string, na
 
 // check_index checks `left[i]` and returns its element type.
 fn (c &Cat) check_index(id ast.ExprId, e ast.Expr) types.TypeId {
+	is_discarded :: id == c.fn_ctx.discarded_expr
 	a := c.fn_ctx.unit.code_ast
 	index :: e.data.index
 	left_type := c.check_expr(index.left, 0)
@@ -1244,7 +1256,7 @@ fn (c &Cat) check_index(id ast.ExprId, e ast.Expr) types.TypeId {
 		}
 	}
 	if index.or_block != ast.c_nothing {
-		c.check_or_block(index.or_block, result, false)
+		c.check_or_block(index.or_block, if is_discarded { types.TypeId(0) } else { result }, false)
 	}
 	return result
 }

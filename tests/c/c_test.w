@@ -16,7 +16,7 @@ fn test_c_gcc_or_clang_backend_only_programs() {
 	a := context.temp_allocator
 	w_bin :: exe.w(allocator: a) or {
 		assert false, 'failed to find the W executable: ${err.msg()}'
-		return // TODO: commenting this return, will result in panic "c: (types.w:396) no C type for primitive "unknown"" with `wlang test tests/c/c_test.w` ???
+		return
 	}
 
 	files :: os.walk_ext(@code.dir, '.w', allocator: a)

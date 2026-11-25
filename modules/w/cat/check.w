@@ -35,23 +35,24 @@ pub struct Local {
 
 // FnCtx is the state of the fn / initializer being checked.
 pub struct FnCtx {
-	unit         &Unit = nil
-	is_in_const  bool
-	fn_name      string
-	is_test      bool // top level `test_` fn of _test.w file
-	key          string // key of declaration being checked
-	return_tid   types.TypeId
-	locals       []Local
-	outer_locals []Local // locals of fns around a fn literal (visible only if captured)
-	is_noreturn  bool
-	labels       []string // labels of loops around the code being checked
-	loop_depth   int
-	is_in_defer  bool
-	scope_id     string // scope of the code being rewritten
-	pre_stmts    []ast.StmtId // statements rewritten statement needs first
-	post_stmts   []ast.StmtId // statements after declaration of a global
-	target_ident string // global being initialized
-	target_expr  ast.ExprId
+	unit           &Unit = nil
+	is_in_const    bool
+	fn_name        string
+	is_test        bool // top level `test_` fn of _test.w file
+	key            string // key of declaration being checked
+	return_tid     types.TypeId
+	locals         []Local
+	outer_locals   []Local // locals of fns around a fn literal (visible only if captured)
+	is_noreturn    bool
+	labels         []string // labels of loops around the code being checked
+	loop_depth     int
+	is_in_defer    bool
+	scope_id       string // scope of the code being rewritten
+	pre_stmts      []ast.StmtId // statements rewritten statement needs first
+	post_stmts     []ast.StmtId // statements after declaration of a global
+	target_ident   string // global being initialized
+	target_expr    ast.ExprId
+	discarded_expr ast.ExprId // expression of expression statement being checked, its value is not used
 }
 
 // TODO: rename to queue_for_check or similar
@@ -537,7 +538,9 @@ fn (c &Cat) check_expr_stmt(st ast.Stmt) {
 		c.check_if_expr(id, 0, false)
 		return
 	}
+	c.fn_ctx.discarded_expr = id
 	tid := c.check_expr(id, 0)
+	c.fn_ctx.discarded_expr = ast.c_nothing
 	if e.kind == .call && c.is_option_or_result(tid) && e.data.call.or_block == ast.c_nothing
 		&& e.data.call.propagate == .none {
 		c.unhandled_option_error(tid, e.pos)

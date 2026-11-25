@@ -1,0 +1,6 @@
+error_option_result_or_block_missing_value.w:3:27: error: missing value at the end of `or { }` block
+fn f() !int { return 1 }
+fn main() { n := f() or { assert false, 'no int' } assert n == 1 }
+                          ~~~~~~
+details:
+end the `or { }` block with a value of type `int`, `return`, `break`, `continue` or `panic(...)` / `exit(...)`

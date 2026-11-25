@@ -22,6 +22,7 @@ struct Options {
 	out  string @[short: o; xdoc: 'existing directory to write `pi.sh`, `w.bundle` and `wlang_linux_arm32.c.gz` to']
 }
 
+@[noreturn]
 fn fail(msg string, code int) {
 	eprintln('${c_name}: ${msg}')
 	exit(code)

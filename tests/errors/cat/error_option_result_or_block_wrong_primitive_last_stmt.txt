@@ -1,4 +1,4 @@
-error_option_result_or_block_wrong_primitive_last_stmt.w:3:27: error: expected the last statement of this `or { }` block to be `int`, but got `string`
+error_option_result_or_block_wrong_primitive_last_stmt.w:3:27: error: expected the last statement of `or { }` block to be `int`, but got `string`
 fn f() !int { return 1 }
 fn main() { n := f() or { 'nope' } assert n == 1 }
                           ~~~~~~
