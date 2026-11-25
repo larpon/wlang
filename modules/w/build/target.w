@@ -25,7 +25,7 @@ pub struct Target {
 	completion   fn (a mem.Allocator) complete.Command = nil
 	dot_w_flags  fn (f &dotw.DotWFile, prod bool, a mem.Allocator) []string = nil
 	cache_dirs   []string
-	// plugins      []CompiledInPlugin
+	plugins      []CompiledInPlugin
 }
 
 pub struct Artifact {
@@ -117,7 +117,7 @@ pub struct Invocation {
 	no_parallel bool
 	dot_w_file  string
 	dot_w_args  []string
-	// plugins     []CompiledInPlugin
+	plugins     []CompiledInPlugin
 	allocator   mem.Allocator
 }
 
