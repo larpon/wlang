@@ -81,7 +81,8 @@ pub fn build(res CResult, config BuildConfig) !string {
 	pid_dir := os.join_path(work, '${pid}'@(al), al)
 	// TODO: currently dynamic library output needs a `-prod` compiler (e.g. gcc, clang) because `tcc` does not support
 	// `PT_GNU_STACK` so, for example, glibc 2.41+ refuse to `dlopen` dynamic libs *without* this section :(
-	tc := cc.host_toolchain(config.cc, config.prod || config.lib_name != '', config.target_os, al)!
+	cc_kind :: if config.prod || config.lib_name != '' { cc.CCKind.prod } else { .any }
+	tc := cc.host_toolchain(config.cc, cc_kind, config.target_os, al)!
 	b := cc.program_build(res.program(), &tc,
 		kind:      if config.lib_name != '' { .shared } else { .executable }
 		prod:      config.prod
@@ -118,7 +119,7 @@ pub fn is_split_build(compiler string, prod bool, is_parallel bool, al mem.Alloc
 	if prod || !is_parallel {
 		return false
 	}
-	cmd :: cc.cc_command(compiler, prod, al) or { return false }
+	cmd :: cc.cc_command(compiler, .any, al) or { return false }
 	return cc.determine_cc(cmd[0], al) == .tcc
 }
 

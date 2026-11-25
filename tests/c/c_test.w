@@ -22,7 +22,7 @@ fn test_c_gcc_or_clang_backend_only_programs() {
 	files :: os.walk_ext(@code.dir, '.w', allocator: a)
 	assert files.len > 0, 'no `.w` files found under ${@code.dir}'
 
-	cc_prod :: cc.cc_command('', true, a) or {
+	cc_prod :: cc.cc_command('', .prod, a) or {
 		panic('[${@code.fn}] no strict C compiler (gcc/clang) found')
 	}.join(' ', a)
 

@@ -5,6 +5,7 @@ $test {
 
 $import mem
 $import os
+$import w.cc
 $import w.exe
 $import w.util.jobs
 
@@ -78,16 +79,16 @@ fn vm_errors(name string, vm os.Result, traced os.Result, a mem.Allocator) []str
 // NOTE: this is not about testing if the VM lifecycle (init/run/shutdown) *itself* leaks
 fn test_str_join_no_leak() {
 	a := context.temp_allocator
-	if !test.asan_available() {
-		assert false, 'gcc/AddressSanitizer not available'
+	asan_cc :: cc.cc_command('', .asan, a) or {
+		assert false, err.msg()
 		return
-	}
+	}.join(' ', a)
 	w_bin :: exe.w(allocator: a) or { panic(err.msg()) }
 
 	cmds := []string{@allocator: a}
 	for name in c_examples {
 		w_file :: os.join_path(@code.dir, '${name}.w'@(a), a)
-		cmds << '"${w_bin}" -cc \'gcc -fsanitize=address,leak -g\' -b c run "${w_file}"'@(a)
+		cmds << '"${w_bin}" -cc \'${asan_cc}\' -b c run "${w_file}"'@(a)
 		cmds << '"${w_bin}" -b vm run "${w_file}"'@(a)
 		cmds << '"${w_bin}" -d trace_allocators -b vm run "${w_file}"'@(a)
 	}

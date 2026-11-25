@@ -22,8 +22,8 @@ pub struct Toolchain {
 
 // host_toolchain returns the C toolchain of the host for `-cc` value `cc` and OS `target_os`.
 // host OS is assumed if `target_os` if empty.
-pub fn host_toolchain(cc string, prod bool, target_os string, a mem.Allocator) !Toolchain {
-	argv := cc_command(cc, prod, a)!
+pub fn host_toolchain(cc string, cc_kind CCKind, target_os string, a mem.Allocator) !Toolchain {
+	argv := cc_command(cc, cc_kind, a)!
 	compiler := argv[0]
 	flags := []string{@allocator: a}
 	for i in 1..argv.len {

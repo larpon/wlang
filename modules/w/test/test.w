@@ -115,31 +115,6 @@ fn display_available() bool {
 	}
 }
 
-// asan_available returns `true` if the (runtime) platform has a `gcc` available that can build programs with AddressSanitizer/LeakSanitizer
-pub fn asan_available() bool {
-	arena := mem.make_arena(grow: true)
-	defer {
-		arena.free()
-	}
-	a := arena.allocator()
-	if os.execute('gcc -v', a).exit_code != 0 {
-		return false
-	}
-	src := os.join_path(os.w_tmp_dir(a), 'w_asan_probe_${os.getpid()}.c'@(a), a)
-	os.write_file(src, 'int main(){volatile char* p=(char*)__builtin_malloc(8); if(p)p[0]=1; return 0;}', a) or {
-		return false
-	}
-	bin := '${src}.bin'@(a)
-	defer {
-		os.rm(src, a) or {}
-		os.rm(bin, a) or {}
-	}
-	if os.execute('gcc -fsanitize=address,leak -g "${src}" -o "${bin}"'@(a), a).exit_code != 0 {
-		return false
-	}
-	return os.execute('"${bin}"'@(a), a).output.contains('LeakSanitizer')
-}
-
 // finish `eprintln`s failed `test_` fns and exits with `1`.
 pub fn finish() {
 	if __test_failed_fns > 0 {

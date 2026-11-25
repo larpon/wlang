@@ -12,7 +12,7 @@ fn test_c_jobs_build_and_cache() ! {
 	defer {
 		os.rmdir_all(work_dir, a) or {}
 	}
-	toolchain := cc.host_toolchain('', true, '', a)!
+	toolchain := cc.host_toolchain('', .prod, '', a)!
 	// unique source should not cache build
 	c_build := cc.CBuild{
 		toolchain:   toolchain
@@ -44,7 +44,7 @@ fn test_c_jobs_without_cache_is_one_command() ! {
 		os.rmdir_all(work_dir, a) or {}
 	}
 	c_build := cc.CBuild{
-		toolchain:   cc.host_toolchain('', false, '', a)!
+		toolchain:   cc.host_toolchain('', .any, '', a)!
 		program:     ['int main(void) { return 7; }\n']
 		output_name: 'w_compile_one'
 		work_dir:    work_dir
@@ -155,7 +155,7 @@ fn test_c_jobs_cache_follows_headers_and_libraries() ! {
 	header := os.join_path(dir, 'inc', 'v.h', a)
 	lib_src := os.join_path_single(dir, 'lib.c', a)
 	lib := os.join_path_single(dir, 'lib.o', a)
-	tc := cc.host_toolchain('', true, '', a)!
+	tc := cc.host_toolchain('', .prod, '', a)!
 	b := cc.CBuild{
 		toolchain:   tc
 		arch:        'host'
@@ -187,7 +187,7 @@ fn test_c_jobs_links_with_the_cflags() ! {
 	}
 	for cache_dir in ['', os.join_path_single(dir, 'cache', a)] {
 		b := cc.CBuild{
-			toolchain:   cc.host_toolchain('', true, '', a)!
+			toolchain:   cc.host_toolchain('', .prod, '', a)!
 			arch:        'host'
 			program:     [
 				'#include <math.h>\nvolatile double x = 2.0;\nint main(void) { return (int)sqrt(x * 8.0); }\n',
@@ -215,7 +215,7 @@ fn test_c_jobs_compiles_again_after_a_failed_run() ! {
 	header := os.join_path_single(dir, 'v.h', a)
 	bad_src := os.join_path_single(dir, 'bad.c', a)
 	b := cc.CBuild{
-		toolchain:   cc.host_toolchain('', true, '', a)!
+		toolchain:   cc.host_toolchain('', .prod, '', a)!
 		arch:        'host'
 		program:     ['#include "v.h"\nint main(void) { return V; }\n']
 		sources:     [bad_src]
@@ -247,11 +247,11 @@ fn test_c_jobs_with_an_unknown_compiler() ! {
 		os.rmdir_all(dir, a) or {}
 	}
 	os.mkdir_all(dir, allocator: a)!
-	host_cc := cc.cc_command('', true, a)!
+	host_cc := cc.cc_command('', .prod, a)!
 	wrapper := os.join_path_single(dir, 'w_unknown_cc', a)
 	os.write_file(wrapper, '#!/bin/sh\nfor arg in "\$@"; do\n\tif [ "\$arg" = --version ]; then\n\t\texit 1\n\tfi\ndone\nexec ${os.quoted_path(host_cc[0], a)} "\$@"\n'@(a), a)!
 	os.chmod(wrapper, 0o755)!
-	toolchain := cc.host_toolchain(wrapper, true, '', a)!
+	toolchain := cc.host_toolchain(wrapper, .prod, '', a)!
 	assert toolchain.kind == .unknown
 	assert toolchain.prod_cflags == ['-O2']
 	for cache_dir in ['', os.join_path_single(dir, 'cache', a)] {

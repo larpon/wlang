@@ -46,7 +46,7 @@ fn comptime_run_files(a mem.Allocator) []string {
 
 fn test_comptime_backends_agree() {
 	a := context.temp_allocator
-	cc.cc_command('', false, a) or {
+	cc.cc_command('', .any, a) or {
 		assert false, 'no C compiler available: ${err.msg()}'
 		return
 	}
