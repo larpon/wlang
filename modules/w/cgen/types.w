@@ -223,8 +223,9 @@ fn (g &Gen) enum_decl_in(ident string, scope_id string) ?&ast.EnumDeclData {
 	return none
 }
 
-// C99 keywords and `stdio.h` macros that are *valid* W field idents but *invalid* C field names
-c_field_keywords :: [32]string{
+// C99 keywords, `stdio.h` macros and GNU C predefined macros (`-std=gnu11`) that are *valid* W field idents but
+// *invalid* C field names
+c_field_keywords :: [35]string{
 	'auto',
 	'break',
 	'case',
@@ -238,8 +239,10 @@ c_field_keywords :: [32]string{
 	'float',
 	'for',
 	'goto',
+	'i386',
 	'if',
 	'inline',
+	'linux',
 	'long',
 	'register',
 	'restrict',
@@ -253,6 +256,7 @@ c_field_keywords :: [32]string{
 	'stdout',
 	'switch',
 	'typedef',
+	'unix',
 	'unsigned',
 	'void',
 	'volatile',
