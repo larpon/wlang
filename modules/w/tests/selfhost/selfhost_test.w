@@ -73,10 +73,7 @@ fn file_worker(jobs_ch chan FileJob, results_ch chan FileResult) {
 
 fn test_selfhost() {
 	a :: context.temp_allocator
-	if os.execute('tcc -v', a).exit_code != 0 && os.execute('cc --version', a).exit_code != 0 {
-		assert false, 'no C compiler (tcc/cc) found'
-		return
-	}
+
 	root :: os.real_path(os.dir(@w.modules, a), a)
 	work := os.join_path(os.w_tmp_dir(a), 'w_selfhost_test_${os.getpid()}'@(a), a)
 	os.mkdir_all(work, allocator: a) or { panic(err.msg()) }
