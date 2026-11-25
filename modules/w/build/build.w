@@ -25,5 +25,17 @@ $load './doctor.w'
 // `download`, `downloads_dir`
 $load './download.w'
 
+// `KeyValue`, `NativeRequest`, `Native`
+// $load './plugin.w'
+
+// `installed_plugins`, `plugin_file`, `trust_plugin`, `install_plugin`, `load_vm_plugin`, ...
+// $load './plugins.w'
+
+// `Target`, `Artifact`, `Invocation`, `build_artifact`, `app_values`, `set_options`, `target_of`
+$load './target.w'
+
 // `copy_assets`
 $load './assets.w'
+
+// `find_main_file`, `transpile`, `NativeBuild`, `ArchBuild`, `compile_native`, ...
+$load './compile.w'

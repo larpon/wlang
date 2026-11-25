@@ -1,0 +1,25 @@
+// Copyright(C) 2026 Lars Pontoppidan. All rights reserved.
+// Use of this source code is governed by an MIT license file distributed with this software package
+$import mem
+$import w.build
+
+// list returns the targets of app builds `wlang` has, with the plugins shipped with W compiled in.
+pub fn list(a mem.Allocator) []build.Target {
+	out := []build.Target{@allocator: a}
+	out << build.Target{
+		name:         'ios'
+		package_exts: ['ipa', 'app']
+		apps_only:    true
+		unsupported:  'iOS apps are not supported yet, see `docs/DOCS.md`'
+	}
+	return out
+}
+
+// names returns the names of the targets of `list`.
+pub fn names(a mem.Allocator) []string {
+	out := []string{@allocator: a}
+	for t in list(a) {
+		out << t.name
+	}
+	return out
+}
