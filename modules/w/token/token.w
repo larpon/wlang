@@ -437,3 +437,14 @@ pub fn (k Kind) precedence() Precedence {
 pub fn (t Token) precedence() Precedence {
 	return t.kind.precedence()
 }
+
+// end_line returns the line number `t` ends on.
+pub fn (t Token) end_line() int {
+	line := t.pos.line
+	for i in 0..int(t.lexeme.len) {
+		if t.lexeme.str[i] == `\n` {
+			line++
+		}
+	}
+	return line
+}

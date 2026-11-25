@@ -116,6 +116,43 @@ The WASM module imports `wasi_snapshot_preview1` and exports `memory` and `_star
 Currently WASM modules has no thread (`spawn`) support, no C callbacks, and no other C libraries.
 Compile time code runs on the host (like it does with cross builds).
 
+## Dot w files (`.w`)
+
+The "dot w" file is a special file named `.w`. `.w` files are usually located next W input.
+(usually in the directory of the main input W source, or next to the input file).
+`.w` is itself W source code - but it differs in that the code is never executed.
+It is thus very useful, for developers and users, to use as, for example, configuration of a compile.
+The `.w` is semi-standardized, but can contain any valid W code - which can be queried programmatically.
+The semi-standard part is one `DotW{...}` value, its fields are in `w.dotw.DotW`:
+
+```w
+// .w
+w :: DotW{
+	w_flags: WFlags{
+		all:  ['-d', 'gfx_backend=gl'] // -> overridden by `W_FLAGS`, which is -> overridden by compiler flags
+		prod: ['-d', 'release'] // only used by `-prod` builds, after all other flags
+	}
+	app:     App{
+		name:    'Dogfight'
+		id:      'org.example.dogfight'
+		version: '1.0.0'
+		icon:    './art/icon.png' // relative to the `.w` file
+	}
+}
+```
+
+The `app` field is used by W's internal app builder. Other declarations, like the section `android :: Android{...}`,
+are read and validated by whatever tools use those specific entries.
+
+All values for a semi-standard entry (including custom ones) MUST be literals,
+since the code of a `.w` file is never run - this includes string interpolation code.
+
+The exact standard is not yet set in stone.
+
+### Querying W code programmatically
+
+See the `w.ast.query` module.
+
 ## Comments
 
 W has both line and block comments:
@@ -1876,7 +1913,7 @@ Running `wlang test <dirs and files>` will then execute each `fn test_` function
 `wlang test -backend <backends>` selects the backends: `vm`, `c`, `jit`, `wasm`, `all` (default, `vm`, `c` and
 `jit`) or a comma separated list like `vm,c`. The output of a file run on more than one backend must be the same on all of them.
 Use one `$test { ... }` block per `_test.w` file to control various options.
-(`backends: c, jit`, `os: linux`, `w_flags: -d x`, `retry: 2`, `skip: <reason>`, `compare: false`).
+(`backends: c, jit`, `os: linux`, `flags: -d x`, `retry: 2`, `skip: <reason>`, `compare: false`).
 
 ## Concurrency
 

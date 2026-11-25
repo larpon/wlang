@@ -26,6 +26,23 @@ $import w.util.jobs
 // 	return false
 // }
 
+fn test_dot_w_file_is_formatted() {
+	a := context.temp_allocator
+	w_bin := build.w(name: 'w_for_fmt_repo_tests', allocator: a) or { panic(err.msg()) }
+	dir := os.join_path(os.w_tmp_dir(a), 'w_fmt_dot_w_file_${os.getpid()}'@(a), a)
+	os.mkdir_all(dir, allocator: a) or { panic(err.msg()) }
+	defer {
+		os.rmdir_all(dir, a) or {}
+	}
+	dot_w_file := os.join_path(dir, '.w', a)
+	os.write_file(dot_w_file, "flags :: [ '-a' ]\napp :: App{\nname: 'x'\n}\n", a) or { panic(err.msg()) }
+	res := os.execute('"${w_bin}" fmt -verify "${dir}"'@(a), a)
+	assert res.exit_code != 0, res.output
+	res_file := os.execute('"${w_bin}" fmt -w "${dot_w_file}"'@(a), a)
+	assert res_file.exit_code == 0, res_file.output
+	assert os.read_file(dot_w_file, a) or { '' } == "flags :: ['-a']\napp :: App{\n\tname: 'x'\n}\n"
+}
+
 fn test_repo_w_files_format_clean() {
 	a := context.temp_allocator
 	w_bin := build.w(name: 'w_for_fmt_repo_tests', allocator: a) or { panic(err.msg()) }

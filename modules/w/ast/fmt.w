@@ -906,6 +906,46 @@ pub fn format(code_ast &Ast, ts &types.Types, source []u8, a mem.Allocator) stri
 	return f.format(code_ast, source)
 }
 
+// format_expr formats expression `id` of `code_ast`, without comments. `source` is the source code the AST was parsed from.
+pub fn format_expr(code_ast &Ast, ts &types.Types, source []u8, id ExprId, a mem.Allocator) string {
+	f := Fmt{
+		comments:   []Comment{@allocator: a}
+		wfmt_spans: []WfmtSpan{@allocator: a}
+		newlines:   []int{@allocator: a}
+		source:     source
+		types_reg:  ts
+		allocator:  a
+	}
+	f.build_newline_cache()
+	return f.expr(code_ast, id)
+}
+
+// format_stmt formats statement `id` of `code_ast`, without comments. `source` is the source code the AST was parsed from.
+pub fn format_stmt(code_ast &Ast, ts &types.Types, source []u8, id StmtId, a mem.Allocator) string {
+	f := Fmt{
+		comments:   []Comment{@allocator: a}
+		wfmt_spans: []WfmtSpan{@allocator: a}
+		newlines:   []int{@allocator: a}
+		source:     source
+		types_reg:  ts
+		allocator:  a
+	}
+	f.build_newline_cache()
+	return f.walk(code_ast, id).trim_right('\n', a)
+}
+
+// format_type returns type `tid` formatted as W code.
+pub fn format_type(code_ast &Ast, ts &types.Types, tid types.TypeId, a mem.Allocator) string {
+	f := Fmt{
+		comments:   []Comment{@allocator: a}
+		wfmt_spans: []WfmtSpan{@allocator: a}
+		newlines:   []int{@allocator: a}
+		types_reg:  ts
+		allocator:  a
+	}
+	return f.type(code_ast, tid)
+}
+
 pub fn (f &Fmt) format(code_ast &Ast, source []u8) string {
 	al := f.allocator
 	f.comments = code_ast.comments

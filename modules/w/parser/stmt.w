@@ -12,7 +12,7 @@ pub fn (p &Parser) stmt() ast.StmtId {
 	mark := p.state.prelude.len
 	stmt_id := p.stmt_no_prelude()
 	if p.mode == .fmt {
-		p.code_ast.stmt_end_lines[stmt_id] = p.prev().pos.line
+		p.code_ast.stmt_end_lines[stmt_id] = p.prev().end_line()
 	}
 	if keep || p.state.prelude.len == mark {
 		return stmt_id

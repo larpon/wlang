@@ -11,6 +11,7 @@ $import w.cc
 $import w.cgen
 $import w.target
 $import w.cli
+$import w.dotw
 $import w.exe
 $import readline
 $import time
@@ -89,9 +90,10 @@ struct Options {
 	no_bounds        bool
 	shared           bool
 	version          bool
+	no_dot_w         bool // ignore `.w` files
 }
 
-c_flags :: [22]cli.Flag{
+c_flags :: [23]cli.Flag{
 	cli.Flag{name: 'help', short: 'h', kind: .toggle, help: 'show this help'},
 	cli.Flag{name: 'version', short: 'v', kind: .toggle, help: 'show the version'},
 	cli.Flag{name: 'interpret', short: 'e', kind: .toggle, help: 'the input is W code, not a file'},
@@ -114,6 +116,7 @@ c_flags :: [22]cli.Flag{
 	cli.Flag{name: 'no-parallel', short: '', kind: .toggle, help: 'disable runtime parallel logic'},
 	cli.Flag{name: 'save-bc', short: '', kind: .value, help: 'save the compiled bytecode to the path'},
 	cli.Flag{name: 'load-bc', short: '', kind: .value, help: 'run bytecode saved with `-save-bc`'},
+	cli.Flag{name: 'no-dot-w', short: '', kind: .toggle, help: 'disable all `.w` file processing'},
 }
 
 // set sets option of the flag named `name` (a `c_flags` name) to `value`.
@@ -162,6 +165,8 @@ fn (o &Options) set(name string, value string, al mem.Allocator) {
 		o.save_bc = value
 	} else if name == 'load-bc' {
 		o.load_bc = value
+	} else if name == 'no-dot-w' {
+		o.no_dot_w = true
 	} else {
 		panic('(${@code.file}:${@code.line}) unhandled flag `-${name}`')
 	}
@@ -170,7 +175,8 @@ fn (o &Options) set(name string, value string, al mem.Allocator) {
 // CLI is the parsed command line of `wlang`.
 struct CLI {
 	opts        Options
-	flags       []string // the `wlang` flags as given (`W_FLAGS` first), to pass them on to another `wlang`
+	flags       []string // the `wlang` flags as given (`.w` and `W_FLAGS` first), to pass them on to another `wlang`
+	dot_w_flags []string // the flags of the `.w` file, the first ones of `flags`
 	sub_command string // `run`, `test`, `fmt`, `self`, or `''`
 	rest        []string // everything after the sub command (or from the first non flag on), `wlang` does not parse it
 }
@@ -194,9 +200,25 @@ fn w_sub_commands(alloc mem.Allocator) []string {
 	return sub_commands
 }
 
-// parse_cli parses `W_FLAGS` and the command line `args` (minus executable), see `cli.parse`.
-fn parse_cli(args []string, al mem.Allocator) !CLI {
-	p :: cli.parse(args, flag_table(al), env: 'W_FLAGS', sub_commands: c_sub_commands, program: exe.name(al), allocator: al)!
+// parse_cli parses `args` and any `dot_w_flags`/`.w` file directives, `W_FLAGS` and the command line `args` (minus executable).
+// parse_cli resolves flags in the following order, this means *later* occuring flags will override any *earlier* occuring flags:
+// * flags provided in "dot W" / `.w` files
+// * flags sat in `W_FLAGS`
+// * flags provided via the command line `args`
+// This means command line args will thus override any flags sat in `W_FLAGS`, which will override any flags sat in any `.w` files.
+fn parse_cli(args []string, dot_w_flags []string, al mem.Allocator) !CLI {
+	all := []string{@allocator: al}
+	for f in dot_w_flags {
+		all << f
+	}
+	env := os.getenv('W_FLAGS', al) or { '' }
+	for f in os.shell_words(env, allocator: al) {
+		all << f
+	}
+	for arg in args {
+		all << arg
+	}
+	p :: cli.parse(all, flag_table(al), sub_commands: c_sub_commands, program: exe.name(al), allocator: al)!
 	c := CLI{
 		opts:        Options{
 			load:   []string{@allocator: al}
@@ -204,6 +226,7 @@ fn parse_cli(args []string, al mem.Allocator) !CLI {
 			flags:  cc.make_flags(al)
 		}
 		flags:       p.flags
+		dot_w_flags: dot_w_flags
 		sub_command: p.sub_command
 		rest:        p.rest
 	}
@@ -212,6 +235,43 @@ fn parse_cli(args []string, al mem.Allocator) !CLI {
 	}
 	if c.sub_command == '' {
 		c.opts.paths = c.rest
+	}
+	return c
+}
+
+// find_dot_w returns the `.w` file "closest" to input (`cl.input`), or an empty string.
+fn find_dot_w(cl &CLI, al mem.Allocator) string {
+	if cl.opts.no_dot_w || cl.opts.interpret || cl.sub_command in ['fmt', 'test', 'self'] || '-no-dot-w' in cl.rest {
+		return ''
+	}
+	input := if cl.sub_command == 'run' && cl.rest.len > 0 {
+		cl.rest[0]
+	} else if cl.sub_command == '' && cl.opts.paths.len > 0 {
+		cl.opts.paths[0]
+	} else {
+		''
+	}
+	if input == '' || !os.exists(input, al) {
+		return ''
+	}
+	return dotw.find(input, al)
+}
+
+// with_dot_w returns the command line `args` (minus executable) parsed *using* any flags of a `.w` file `path`.
+// See also: `parse_cli`
+fn with_dot_w(path string, prod bool, args []string, al mem.Allocator) !CLI {
+	dot_w_file := dotw.load(path, al)!
+	flags := dot_w_file.flags(prod, al)
+	dot_w_file.free()
+	p := cli.parse(flags, flag_table(al), program: exe.name(al), allocator: al) or {
+		return error('dot w file ${path}: ${err.msg()}'@error)
+	}
+	if p.rest.len > 0 {
+		return error('dot w file ${path}: `${p.rest[0]}` is not a flag'@error)
+	}
+	c := parse_cli(args, flags, al)!
+	if c.opts.prod != prod {
+		return with_dot_w(path, c.opts.prod, args, al)
 	}
 	return c
 }
@@ -387,10 +447,20 @@ fn main() {
 	exe.root(setenv: true, allocator: al) or { '' }
 
 	args := arguments(al)
-	cl := parse_cli(args.slice_view(1, args.len), al) or {
+	cl := parse_cli(args.slice_view(1, args.len), []string{}, al) or {
 		eprintln(err.msg())
 		exit(exit_code_cli_usage_error)
 		return
+	}
+
+	// Locate any `.w` files next to the input
+	dot_w := find_dot_w(&cl, al)
+	if dot_w != '' {
+		cl = with_dot_w(dot_w, cl.opts.prod, args.slice_view(1, args.len), al) or {
+			eprintln(err.msg())
+			exit(exit_code_cli_usage_error)
+			return
+		}
 	}
 	opt := cl.opts
 	if opt.version {
@@ -400,6 +470,10 @@ fn main() {
 	if opt.help {
 		println(usage(al))
 		exit(0)
+	}
+	if dot_w != '' {
+		// NOTE: `.w` files ares hidden so if one is used it should ALWAYS notify users somehow
+		eprintln('note: using dot w file ${dot_w}\n      flags: ${cl.dot_w_flags.join(' ', al)}'@(al))
 	}
 	if cl.sub_command == 'fmt' {
 		run_fmt_sub_command(cl.rest, al) or {
