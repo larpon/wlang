@@ -19,7 +19,6 @@ pub enum CCKind {
 c_prod_compilers :: [3]string{'gcc', 'clang', 'cc'}
 c_any_compilers :: [4]string{'tcc', 'gcc', 'clang', 'cc'}
 c_asan_compilers :: [2]string{'gcc', 'clang'}
-c_asan_flags :: [2]string{'-fsanitize=address,leak', '-g'}
 
 pub enum CCompiler {
 	unknown
@@ -107,6 +106,7 @@ pub fn prod_cflags(cc CCompiler, target_os string, al mem.Allocator) []string {
 // cc_command will attempt to resolve a C compiler automatically from `kind` if `cc` is empty.
 // cc_command is useful for locating both specific and any C compiler on the host OS.
 // NOTE: cc_command supports `cc` to be in multiple parts like, for example, `zig cc`
+// NOTE: cc_command can be slower in some cases where it needs to check for certain compiler features before returning
 pub fn cc_command(cc string, kind CCKind, al mem.Allocator) ![]string {
 	if cc != '' {
 		// NOTE: `cc` may be `zig cc` or a quoted path with blanks
@@ -146,12 +146,9 @@ pub fn cc_command(cc string, kind CCKind, al mem.Allocator) ![]string {
 		.asan {
 			for candidate in c_asan_compilers {
 				exe :: os.find_abs_path_of_executable(candidate, al) or { continue }
-				argv := []string{cap: 1 + c_asan_flags.len, @allocator: al}
-				argv << exe
-				for flag in c_asan_flags {
-					argv << flag
-				}
-				if is_asan_working(argv, al) {
+				if is_asan_working(exe, al) {
+					argv := []string{cap: 1, @allocator: al}
+					argv << exe
 					return argv
 				}
 			}
@@ -160,8 +157,7 @@ pub fn cc_command(cc string, kind CCKind, al mem.Allocator) ![]string {
 	}
 }
 
-// is_asan_working returns `true` if C compiler command `argv` builds a program that LeakSanitizer checks at runtime.
-fn is_asan_working(argv []string, al mem.Allocator) bool {
+fn is_asan_working(exe string, al mem.Allocator) bool {
 	src :: os.join_path(os.w_tmp_dir(al), 'w_asan_probe_${os.getpid()}.c'@(al), al)
 	os.write_file(src, 'int main(){volatile char* p=(char*)__builtin_malloc(8); if(p)p[0]=1; return 0;}', al) or {
 		return false
@@ -171,11 +167,7 @@ fn is_asan_working(argv []string, al mem.Allocator) bool {
 		os.rm(src, al) or {}
 		os.rm(bin, al) or {}
 	}
-	quoted := []string{cap: argv.len, @allocator: al}
-	for arg in argv {
-		quoted << os.quoted_path(arg, al)
-	}
-	cmd :: '${quoted.join(' ', al)} ${os.quoted_path(src, al)} -o ${os.quoted_path(bin, al)}'@(al)
+	cmd :: '${os.quoted_path(exe, al)} -fsanitize=address,leak -g ${os.quoted_path(src, al)} -o ${os.quoted_path(bin, al)}'@(al)
 	if os.execute(cmd, al).exit_code != 0 {
 		return false
 	}

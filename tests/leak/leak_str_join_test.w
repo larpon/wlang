@@ -88,7 +88,7 @@ fn test_str_join_no_leak() {
 	cmds := []string{@allocator: a}
 	for name in c_examples {
 		w_file :: os.join_path(@code.dir, '${name}.w'@(a), a)
-		cmds << '"${w_bin}" -cc \'${asan_cc}\' -b c run "${w_file}"'@(a)
+		cmds << '"${w_bin}" -cc \'${asan_cc} -fsanitize=address,leak -g\' -b c run "${w_file}"'@(a)
 		cmds << '"${w_bin}" -b vm run "${w_file}"'@(a)
 		cmds << '"${w_bin}" -d trace_allocators -b vm run "${w_file}"'@(a)
 	}
