@@ -5,42 +5,31 @@ $test {
 }
 
 $import os
+$import w.cc
 $import w.exe
 
-// strict_cc returns the first strict C compiler (gcc/clang) found, or `''`.
-fn strict_cc() string {
-	for cc in [2]string{'gcc', 'clang'} {
-		os.find_abs_path_of_executable(cc, context.temp_allocator) or { continue }
-		return cc
-	}
-	return ''
-}
-
-// NOTE: This test is for testing C backend programs *ONLY*.
+// NOTE: This test is for testing C backend programs with gcc or clang *ONLY*.
 //
 // For example, currently W's VM has no OS thread support (threads works but is executed in sync order).
 // Certain async code thus need to be tested on the C backend only :/
-fn test_c_backend_only_programs() {
+fn test_c_gcc_or_clang_backend_only_programs() {
 	a := context.temp_allocator
 	w_bin :: exe.w(allocator: a) or {
 		assert false, 'failed to find the W executable: ${err.msg()}'
-		return
-	}
-	if os.execute('tcc -v', a).exit_code != 0 && os.execute('cc --version', a).exit_code != 0 {
-		assert false, 'no C compiler (tcc/cc) found'
-		return
+		return // TODO: commenting this return, will result in panic "c: (types.w:396) no C type for primitive "unknown"" with `wlang test tests/c/c_test.w` ???
 	}
 
 	files :: os.walk_ext(@code.dir, '.w', allocator: a)
 	assert files.len > 0, 'no `.w` files found under ${@code.dir}'
 
-	cc :: strict_cc()
-	cc_arg :: if cc == '' { '' } else { ' -cc "${cc} -Werror=implicit-function-declaration"'@(a) }
-	if cc == '' {
-		eprintln('[${@code.fn}] no strict C compiler (gcc/clang) found')
-	}
+	cc_prod :: cc.cc_command('', true, a) or {
+		panic('[${@code.fn}] no strict C compiler (gcc/clang) found')
+	}.join(' ', a)
+
+	cc_arg :: ' -cc "${cc_prod} -Werror=implicit-function-declaration"'@(a)
 
 	failures := []string{@allocator: a}
+	// TODO: execute in parallel ...
 	for file in files {
 		if file.ends_with('_test.w') {
 			continue
