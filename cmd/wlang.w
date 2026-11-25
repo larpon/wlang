@@ -13,6 +13,7 @@ $import w.target
 $import w.cli
 $import w.dotw
 $import w.exe
+$import w.wlang
 $import readline
 $import term
 $import term.message
@@ -23,19 +24,9 @@ $import w.parser
 $import w.facts
 $import w.types
 
-version :: '0.1.0'
-version_info :: $run w_version_string()
+version_info :: $run wlang.version_string()
 exit_code_cli_usage_error :: 64 // "Command-line usage error"
 c_default_backend :: w.Backend.c // backend used if `-b` is not passed explicitly
-
-fn w_version_string() string {
-	os.find_abs_path_of_executable('git') or { return 'wlang v${version}' }
-	res := os.execute('git -C "${@code.dir}" rev-parse --short HEAD')
-	if res.exit_code != 0 {
-		panic('`git rev-parse --short HEAD` failed with exit code ${res.exit_code}: ${res.output}')
-	}
-	return 'wlang v${version} ${res.output.trim_space()}'
-}
 
 c_sub_commands :: w_sub_commands() // TODO: currently cleaned up by OS we need a strategy for these...
 
@@ -95,33 +86,7 @@ struct Options {
 	no_dot_w         bool // ignore `.w` files
 }
 
-c_flags :: [23]cli.Flag{
-	cli.Flag{name: 'help', short: 'h', kind: .toggle, help: 'show this help'},
-	cli.Flag{name: 'version', short: 'v', kind: .toggle, help: 'show the version'},
-	cli.Flag{name: 'interpret', short: 'e', kind: .toggle, help: 'the input is W code, not a file'},
-	cli.Flag{name: 'backend', short: 'b', kind: .value, help: '`vm`, `c`, `jit` or `wasm` (`wasm`/`vm` implicit via `-o x.wasm`/`-o x.wbc`)'},
-	cli.Flag{name: 'output', short: 'o', kind: .value, help: 'write an executable, C source (`.c`) or bytecode (`.wbc`) to the path'},
-	cli.Flag{name: 'define', short: 'd', kind: .list, help: 'compile time define `name` or `name=value`'},
-	cli.Flag{name: 'load', short: 'l', kind: .list, help: 'load a file into the REPL'},
-	cli.Flag{name: 'cc', short: '', kind: .value, help: 'C compiler of the C backend, e.g. `gcc` or `"zig cc"`'},
-	cli.Flag{name: 'cflags', short: '', kind: .list, help: 'C compiler flags'},
-	cli.Flag{name: 'ldflags', short: '', kind: .list, help: 'linker flags'},
-	cli.Flag{name: 'show-cc', short: '', kind: .toggle, help: 'print the C compiler commands'},
-	cli.Flag{name: 'os', short: '', kind: .value, help: 'target OS of a `-o` build (defines `@os.<os>`)'},
-	cli.Flag{name: 'arch', short: '', kind: .value, help: 'target architecture of a `-o` build (defines `@arch.<arch>`)'},
-	cli.Flag{name: 'comptime-backend', short: '', kind: .value, help: 'backend running `\$run` code, `vm`, `c` or `jit`'},
-	cli.Flag{name: 'prod', short: '', kind: .toggle, help: 'optimized build without asserts'},
-	cli.Flag{name: 'backtrace', short: '', kind: .toggle, help: 'print a backtrace on panics and failed asserts'},
-	cli.Flag{name: 'shared', short: '', kind: .toggle, help: 'build a shared library with `-o`, no C `main` (see `__w_init`/`__w_main`)'},
-	cli.Flag{name: 'no-bounds-checking', short: '', kind: .toggle, help: 'build without array, fixed array and other bounds checks'},
-	cli.Flag{name: 'dump', short: '', kind: .toggle, help: 'dump the compiled bytecode'},
-	cli.Flag{name: 'no-parallel', short: '', kind: .toggle, help: 'disable runtime parallel logic'},
-	cli.Flag{name: 'save-bc', short: '', kind: .value, help: 'save the compiled bytecode to the path'},
-	cli.Flag{name: 'load-bc', short: '', kind: .value, help: 'run bytecode saved with `-save-bc`'},
-	cli.Flag{name: 'no-dot-w', short: '', kind: .toggle, help: 'disable all `.w` file processing'},
-}
-
-// set sets option of the flag named `name` (a `c_flags` name) to `value`.
+// set sets option of the flag named `name` (a `wlang.flags` name) to `value`.
 fn (o &Options) set(name string, value string, al mem.Allocator) {
 	if name == 'help' {
 		o.help = true
@@ -183,15 +148,6 @@ struct CLI {
 	rest        []string // everything after the sub command (or from the first non flag on), `wlang` does not parse it
 }
 
-// flag_table returns `c_flags` as an array for `cli`.
-fn flag_table(al mem.Allocator) []cli.Flag {
-	out := []cli.Flag{cap: c_flags.len, @allocator: al}
-	for f in c_flags {
-		out << f
-	}
-	return out
-}
-
 fn w_sub_commands(alloc mem.Allocator) []string {
 	a :: __pick_allocator(alloc, context.@allocator)
 	sub_commands := []string{@allocator: a}
@@ -199,6 +155,9 @@ fn w_sub_commands(alloc mem.Allocator) []string {
 	sub_commands << 'test'
 	sub_commands << 'fmt'
 	sub_commands << 'self'
+	for name in wlang.names(a) {
+		sub_commands << name
+	}
 	return sub_commands
 }
 
@@ -220,7 +179,7 @@ fn parse_cli(args []string, dot_w_flags []string, al mem.Allocator) !CLI {
 	for arg in args {
 		all << arg
 	}
-	p :: cli.parse(all, flag_table(al), sub_commands: c_sub_commands, program: exe.name(al), allocator: al)!
+	p :: cli.parse(all, wlang.flag_table(al), sub_commands: c_sub_commands, program: exe.name(al), allocator: al)!
 	c := CLI{
 		opts:        Options{
 			load:   []string{@allocator: al}
@@ -265,7 +224,7 @@ fn with_dot_w(path string, prod bool, args []string, al mem.Allocator) !CLI {
 	dot_w_file := dotw.load(path, al)!
 	flags := dot_w_file.flags(prod, al)
 	dot_w_file.free()
-	p := cli.parse(flags, flag_table(al), program: exe.name(al), allocator: al) or {
+	p := cli.parse(flags, wlang.flag_table(al), program: exe.name(al), allocator: al) or {
 		return error('dot w file ${path}: ${err.msg()}'@error)
 	}
 	if p.rest.len > 0 {
@@ -288,42 +247,27 @@ fn usage(al mem.Allocator) string {
        ${exe_name} fmt [-w | -verify] <file.w | dir> ...
        ${exe_name} [flags] self  (rebuild `${exe_name}` itself from `wlang.w`)
        ${exe_name} [flags]  (REPL)
+       ${exe_name} complete setup <bash|zsh|fish|powershell>  (shell completion script)
+       ${exe_name} [flags] -os <target> [-o <package>] [run] <input> [app flags]  (app builds)
+       ${exe_name} <target> help  (sub commands and app flags of a target: ${wlang.names(al).join(', ', al)})
 
-Flags (also read from `W_FLAGS`, a repeated flag takes the last value):', flag_table(al), al)
+Flags (also read from `W_FLAGS`, a repeated flag takes the last value):', wlang.flag_table(al), al)
 }
 
 // run_test_sub_command runs `cmd/wtest` (building it first if needed) with the arguments after `test`.
 fn run_test_sub_command(cl &CLI, al mem.Allocator) ! {
-	wlang := exe.w(allocator: al)!
+	wlang_exe := exe.w(allocator: al)!
 
-	root := exe.root(allocator: al) or { os.getwd(al) }
-	cmd_dirs :: [os.dir(wlang, al), os.join_path(os.getwd(al), 'cmd', al), os.join_path(root, 'cmd', al)]
-	cmd_dir := ''
-	for d in cmd_dirs {
-		if os.is_file(os.join_path(d, 'wtest.w', al), al) {
-			cmd_dir = d
-			break
-		}
-	}
-	if cmd_dir == '' {
-		return error('`wtest.w` not found beside `${exe.name(al)}`, in `./cmd` or in `${root}/cmd`'@error)
-	}
+	cmd_dir := find_cmd_dir(wlang_exe, 'wtest.w', al)!
 	wtest_src := os.join_path(cmd_dir, 'wtest.w', al)
 	wtest := os.join_path(cmd_dir, 'wtest', al)
 	sources := os.walk_ext(os.join_path(cmd_dir, '..', 'modules', 'w', 'test', al), '.w', allocator: al)
-	sources << wlang
+	sources << wlang_exe
 	sources << wtest_src
-	wtest_mod :: if os.exists(wtest, al) { os.file_last_mod_unix(wtest, al) } else { i64(0) }
-	outdated := false
-	for src in sources {
-		if os.file_last_mod_unix(src, al) > wtest_mod {
-			outdated = true
-		}
-	}
-	if outdated {
+	if is_outdated(wtest, sources, al) {
 		// `cmd/wtest` is built with the C compiler the tests use
 		build := []string{@allocator: al}
-		build << wlang
+		build << wlang_exe
 		if cl.opts.cc != '' {
 			build << '-cc'
 			build << cl.opts.cc
@@ -359,10 +303,83 @@ fn run_test_sub_command(cl &CLI, al mem.Allocator) ! {
 	os.execvp(wtest, cl.rest, al)!
 }
 
-fn self_source(wlang string, al mem.Allocator) !string {
-	src := os.join_path(os.dir(wlang, al), 'wlang.w', al)
+// find_cmd_dir returns the directory of the source `file` of a tool of `wlang`: beside `wlang`, in `./cmd` or in
+// `<root>/cmd`.
+fn find_cmd_dir(wlang_exe string, file string, al mem.Allocator) !string {
+	root := exe.root(allocator: al) or { os.getwd(al) }
+	cmd_dirs :: [os.dir(wlang_exe, al), os.join_path(os.getwd(al), 'cmd', al), os.join_path(root, 'cmd', al)]
+	for d in cmd_dirs {
+		if os.is_file(os.join_path(d, file, al), al) {
+			return d
+		}
+	}
+	return error('`${file}` not found beside `${exe.name(al)}`, in `./cmd` or in `${root}/cmd`'@error)
+}
+
+// is_outdated returns `true` if the executable `path` does not exist or one of `sources` is newer.
+fn is_outdated(path string, sources []string, al mem.Allocator) bool {
+	mod :: if os.exists(path, al) { os.file_last_mod_unix(path, al) } else { i64(0) }
+	for src in sources {
+		if os.file_last_mod_unix(src, al) > mod {
+			return true
+		}
+	}
+	return false
+}
+
+// is_for_wbuild returns `true` if `cmd/wbuild` runs the command line `cl`: `wlang <target> ...` or an app build.
+fn is_for_wbuild(cl &CLI, al mem.Allocator) bool {
+	if cl.sub_command in wlang.names(al) {
+		return true
+	}
+	if t := wlang.target_of(cl.opts.os, al) {
+		return t.is_app_build(cl.opts.output, cl.sub_command == 'run')
+	}
+	return false
+}
+
+// run_wbuild runs `cmd/wbuild` (building it first if needed) with the command line `args` of `wlang`.
+fn run_wbuild(args []string, al mem.Allocator) ! {
+	wlang_exe := exe.w(allocator: al)!
+	cmd_dir := find_cmd_dir(wlang_exe, 'wbuild.w', al)!
+	wbuild_src := os.join_path(cmd_dir, 'wbuild.w', al)
+	wbuild := os.join_path(cmd_dir, 'wbuild', al)
+	// `w.build`, its targets and the plugins shipped with W are compiled into `wbuild`
+	sources := os.walk_ext(os.join_path(cmd_dir, '..', 'modules', al), '.w', allocator: al)
+	sources << wlang_exe
+	sources << wbuild_src
+	if is_outdated(wbuild, sources, al) {
+		// built beside it and moved, other `wlang`s may run `wbuild` meanwhile
+		tmp := '${wbuild}_${os.getpid()}'@(al)
+		w_flags := os.getenv('W_FLAGS', al) or { '' }
+		os.unsetenv('W_FLAGS')
+		res :: os.run([wlang_exe, '-no-dot-w', '-b', 'c', '-o', tmp, wbuild_src], allocator: al)
+		if w_flags != '' {
+			os.setenv('W_FLAGS', w_flags, true)
+		}
+		if res.exit_code != 0 {
+			os.rm(tmp, al) or {}
+			return error('building ${wbuild} failed:\n${res.output}'@error)
+		}
+		os.mv(tmp, wbuild, al)!
+	}
+	os.execvp(wbuild, args.slice_clone(1, args.len, al), al)!
+}
+
+@[noreturn]
+fn exit_with_cli_error(msg string, args []string, al mem.Allocator) {
+	if msg.contains('unknown flag') {
+		run_wbuild(args, al) or { eprintln('${msg}\n(${err.msg()})'@(al)) }
+	} else {
+		eprintln(msg)
+	}
+	exit(exit_code_cli_usage_error)
+}
+
+fn self_source(wlang_exe string, al mem.Allocator) !string {
+	src := os.join_path(os.dir(wlang_exe, al), 'wlang.w', al)
 	if !os.is_file(src, al) {
-		return error('`${exe.name(al)} self`: `${src}` not found beside `${wlang}`'@error)
+		return error('`${exe.name(al)} self`: `${src}` not found beside `${wlang_exe}`'@error)
 	}
 	return src
 }
@@ -449,18 +466,24 @@ fn main() {
 	exe.root(setenv: true, allocator: al) or { '' }
 
 	args := arguments(al)
+	// shell completion, app builds and app flags are for `cmd/wbuild`
+	if args.len > 1 && args[1] == 'complete' {
+		// TODO: move `wlang`s own completion out of wbuild
+		run_wbuild(args, al) or {
+			eprintln(err.msg())
+			exit(1)
+		}
+		return
+	}
 	cl := parse_cli(args.slice_view(1, args.len), []string{}, al) or {
-		eprintln(err.msg())
-		exit(exit_code_cli_usage_error)
+		exit_with_cli_error(err.msg(), args, al)
 		return
 	}
 
-	// Locate any `.w` files next to the input
 	dot_w := find_dot_w(&cl, al)
 	if dot_w != '' {
 		cl = with_dot_w(dot_w, cl.opts.prod, args.slice_view(1, args.len), al) or {
-			eprintln(err.msg())
-			exit(exit_code_cli_usage_error)
+			exit_with_cli_error(err.msg(), args, al)
 			return
 		}
 	}
@@ -472,6 +495,13 @@ fn main() {
 	if opt.help {
 		println(usage(al))
 		exit(0)
+	}
+	if is_for_wbuild(&cl, al) {
+		run_wbuild(args, al) or {
+			eprintln(err.msg())
+			exit(1)
+		}
+		return
 	}
 	if dot_w != '' {
 		// NOTE: `.w` files ares hidden so if one is used it should ALWAYS notify users somehow
@@ -936,7 +966,7 @@ fn run_wasm_file(path string, arg0 string, args []string, al mem.Allocator) !int
 		return error('running a `wasm` module needs `node` in `PATH`'@error)
 	}
 	script := 'const{WASI}=require("node:wasi");const w=new WASI({version:"preview1",args:process.argv.slice(2),env:process.env,returnOnExit:true});WebAssembly.instantiate(require("fs").readFileSync(process.argv[1]),w.getImportObject()).then(r=>{process.exitCode=w.start(r.instance)}).catch(e=>{console.error(e.message);process.exitCode=1})'
-	cmd := [
+	command := [
 		os.quoted_path(node, al),
 		'--no-warnings',
 		'--stack-size=8192',
@@ -946,9 +976,9 @@ fn run_wasm_file(path string, arg0 string, args []string, al mem.Allocator) !int
 		os.quoted_path(arg0, al),
 	]
 	for a in args {
-		cmd << os.quoted_path(a, al)
+		command << os.quoted_path(a, al)
 	}
-	return os.system(cmd.join(' ', al), al)
+	return os.system(command.join(' ', al), al)
 }
 
 fn run(input w.Input, config VMConfig) ! {

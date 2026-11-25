@@ -1,6 +1,7 @@
 $import mem
 $import os
 $import w.exe
+$import w.wlang
 $import w.build.targets
 
 fn test_shipped_plugins_are_compiled_in() ! {
@@ -20,5 +21,16 @@ fn test_shipped_plugins_are_compiled_in() ! {
 				assert path in compiled_in, '${path} is not compiled in, add it to `w.build.targets`'
 			}
 		}
+	}
+}
+
+fn test_wlang_knows_the_targets() {
+	a := mem.default_allocator()
+	all := targets.list(a)
+	app_targets := wlang.targets(a)
+	assert app_targets.len == all.len, 'add the targets of `w.build.targets` to `wlang.targets`'
+	for i, t in all {
+		at := app_targets[i]
+		assert at.name == t.name && at.package_exts == t.package_exts && at.apps_only == t.apps_only, '`wlang.targets` has a different `${t.name}`'
 	}
 }

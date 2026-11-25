@@ -7,7 +7,7 @@ $import w.cc
 
 // NOTE: a target has its own plugin API, a plugin of a module is `<module dir>/platforms/<target>/<target>.w`.
 // The native code of all targets is `NativeRequest` and `Native`.
-// CompiledInPlugin is a plugin shipped with W, compiled into `wlang` (`w.build.targets` lists them) so it runs as native
+// CompiledInPlugin is a plugin shipped with W, compiled into `cmd/wbuild` (`w.build.targets`) so it runs as native
 // code. Other plugins run on the VM of `wlang`.
 
 pub struct CompiledInPlugin {

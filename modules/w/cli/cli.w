@@ -10,10 +10,11 @@ pub enum FlagKind {
 }
 
 pub struct Flag {
-	name  string
-	short string
-	kind  FlagKind
-	help  string
+	name     string
+	short    string
+	kind     FlagKind
+	help     string
+	complete string // shell completion of value, e.g. `vm|c` or `*.png`, see `complete.parse_arg`
 }
 
 pub struct Value {

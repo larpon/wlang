@@ -32,4 +32,10 @@ fn test_dot_w_flags_come_first() {
 	}
 	wrong := os.execute('"${wlang}" -b vm run "${input}"'@(a), a)
 	assert wrong.exit_code != 0 && wrong.output.contains('unknown flag `-device`'), wrong.output
+
+	os.write_file(os.join_path_single(dir, '.w', a), "w :: DotW{\n\tw_flags: WFlags{\n\t\tall: ['-d', 'from_dot', '-d', 'mode=ios']\n\t}\n\tios:     IOS{\n\t\tany_field: 1\n\t}\n}\n", a) or {
+		panic(err.msg())
+	}
+	section := os.execute('"${wlang}" -b vm run "${input}"'@(a), a)
+	assert section.exit_code == 0 && section.output.ends_with('ios\n'), section.output
 }
