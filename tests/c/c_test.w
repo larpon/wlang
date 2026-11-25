@@ -7,6 +7,7 @@ $test {
 $import os
 $import w.cc
 $import w.exe
+$import w.util.jobs
 
 // NOTE: This test is for testing C backend programs with gcc or clang *ONLY*.
 //
@@ -28,16 +29,22 @@ fn test_c_gcc_or_clang_backend_only_programs() {
 
 	cc_arg :: ' -cc "${cc_prod} -Werror=implicit-function-declaration"'@(a)
 
-	failures := []string{@allocator: a}
-	// TODO: execute in parallel ...
+	programs := []string{@allocator: a}
+	cmds := []string{@allocator: a}
 	for file in files {
 		if file.ends_with('_test.w') {
 			continue
 		}
-		eprintln('[INFO] running ${file}')
-		res :: os.execute('"${w_bin}"${cc_arg} -b c run "${file}"'@(a), a)
+		programs << file
+		cmds << '"${w_bin}"${cc_arg} -b c run "${file}"'@(a)
+	}
+	eprintln('[INFO] running ${programs.len} programs')
+	results :: jobs.execute(cmds, allocator: a)
+
+	failures := []string{@allocator: a}
+	for i, res in results {
 		if res.exit_code != 0 {
-			failures << '${file} exited ${res.exit_code}:\n${res.output}'@(a)
+			failures << '${programs[i]} exited ${res.exit_code}:\n${res.output}'@(a)
 		}
 	}
 
