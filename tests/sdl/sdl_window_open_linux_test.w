@@ -7,6 +7,7 @@ $test {
 
 $import w
 $import w.code
+$import w.test.defines
 
 c_sdl_window_w_source :: "
 libsdl :: \$library './libSDL3.so'
@@ -78,6 +79,6 @@ fn interpret_code(source string) ! {
 }
 
 fn test_sdl_window_opens() ! {
-	test.require_display()!
+	defines.set_headless_env()
 	interpret_code(c_sdl_window_w_source) or { panic(err.msg()) }
 }

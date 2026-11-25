@@ -39,7 +39,7 @@ c_skip :: [26]string{
 	'tests/leak/leak_str_join_test.w', // runs slower ASan / leak tests
 	'tests/leak/vm_gc_none_leak_1_test.w', // imports/loads compiler/parts + runs W VM pipeline
 	'tests/leak/vm_gc_none_leak_2_test.w', // imports/loads compiler/parts + runs W VM pipeline
-	'modules/gfx/tests/compile_time_invaders_linux_test.w', // runs `wlang` on a `gfx` example (opens a window)
+	'modules/gfx/tests/compile_time_invaders_test.w', // runs `wlang` on a `gfx` example
 	'tests/sdl/sdl_window_open_linux_test.w', // imports/loads compiler/parts + opens an SDL window
 	'tests/unused/unused_test.w', // imports/loads compiler/parts
 	'modules/gfx/tests/backend_dx_test.w', // builds `wlang` and runs the `gfx` DirectX examples
@@ -162,6 +162,7 @@ fn check(runs []FileRuns, a mem.Allocator) []string {
 }
 
 fn test_wbc_all_w_files() {
+	defines.set_headless_env()
 	a := context.temp_allocator
 	root := os.dir(@w.modules, a)
 	bin := build_wbc_run(root, a)

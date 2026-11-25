@@ -579,9 +579,14 @@ $load './pipeline.w'
 $load './term.w'
 
 // Linux windows use Wayland, or X11 with `-d gfx_window=x11`, Windows windows Win32. `-d gfx_window=none` has no windows.
+// `-d gfx_window=virtual` has windows on a 1920x1080 display that no window system shows (for tests),
+// `-d gfx_window=virtual:1280x720,1600x1200@2` on the listed `WxH[@scale]` displays.
 // TODO: macOS misses windows / gamepads...
 $load './window_common.w'
-$if @os.linux && !(@d.gfx_window && @d.gfx_window == 'none') {
+$if @d.gfx_window && @d.gfx_window != 'none' && @d.gfx_window != 'x11' {
+	$load './window_virtual.w'
+	$load './gamepad_none.w'
+} $else $if @os.linux && !(@d.gfx_window && @d.gfx_window == 'none') {
 	$if @d.gfx_window {
 		$if @d.gfx_window == 'x11' {
 			$load './window_x11.w'
@@ -597,6 +602,7 @@ $if @os.linux && !(@d.gfx_window && @d.gfx_window == 'none') {
 	$load './gamepad_xinput.w'
 } $else {
 	$load './window_none.w'
+	$load './gamepad_none.w'
 }
 
 // `-d gfx_backend=<name>` selects the *compiled* `backend_<name>.w`, which implements the `backend_*` fns.

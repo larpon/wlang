@@ -65,6 +65,7 @@ fn c_skip(rel string) bool {
 }
 
 fn test_c_backend_matches_vm_on_suite() {
+	defines.set_headless_env()
 	a := context.temp_allocator
 	w_bin := exe.w(allocator: a) or {
 		assert false, 'failed to find the W executable: ${err.msg()}'

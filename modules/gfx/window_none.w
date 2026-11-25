@@ -7,8 +7,6 @@ c_window_none_error :: 'gfx: no window system on this platform'
 
 fn (c &Context) window_shutdown() {}
 
-fn (c &Context) gamepad_shutdown() {}
-
 pub fn (c &Context) make_window(desc WindowDesc) !Window {
 	return error(c_window_none_error)
 }
@@ -86,21 +84,3 @@ pub fn (c &Context) window_display(window Window) Display {
 pub fn (c &Context) poll_event(event &input.Event) bool {
 	return false
 }
-
-pub fn (c &Context) open_gamepads() int {
-	return 0
-}
-
-pub fn (c &Context) gamepad_count() int {
-	return 0
-}
-
-pub fn (c &Context) is_gamepad_connected(index int) bool {
-	return false
-}
-
-pub fn (c &Context) poll_gamepad(event &input.Event) bool {
-	return false
-}
-
-pub fn (c &Context) close_gamepads() {}

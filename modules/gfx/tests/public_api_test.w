@@ -25,6 +25,7 @@ fn test_all_backends_have_same_public_api() {
 		'-cc cc -d gfx_backend=dx',
 		'-d gfx_window=x11',
 		'-d gfx_window=none',
+		'-d gfx_window=virtual',
 	]
 	cmds := []string{@allocator: a}
 	for flags in variants {
