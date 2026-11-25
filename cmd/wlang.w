@@ -14,6 +14,8 @@ $import w.cli
 $import w.dotw
 $import w.exe
 $import readline
+$import term
+$import term.message
 $import time
 $import w.ast
 $import w.lexer
@@ -473,7 +475,7 @@ fn main() {
 	}
 	if dot_w != '' {
 		// NOTE: `.w` files ares hidden so if one is used it should ALWAYS notify users somehow
-		eprintln('note: using dot w file ${dot_w}\n      flags: ${cl.dot_w_flags.join(' ', al)}'@(al))
+		message.eprintln(.note, 'using dot w file ${dot_w}\n      flags: ${cl.dot_w_flags.join(' ', al)}'@(al))
 	}
 	if cl.sub_command == 'fmt' {
 		run_fmt_sub_command(cl.rest, al) or {
@@ -899,6 +901,7 @@ fn run_jit(input w.Input, config VMConfig) ! {
 		prod:                 config.prod
 		comptime_backend:     config.comptime_backend
 		has_comptime_backend: config.has_comptime_backend
+		is_colored:           term.can_show_color_on_stderr()
 		allocator:            config.allocator
 	)!
 }
@@ -911,6 +914,7 @@ fn compile_wasm(input w.Input, config VMConfig) ![]u8 {
 		prod:                 config.prod
 		comptime_backend:     config.comptime_backend
 		has_comptime_backend: config.has_comptime_backend
+		is_colored:           term.can_show_color_on_stderr()
 		allocator:            config.allocator
 	)
 }
@@ -956,6 +960,7 @@ fn run(input w.Input, config VMConfig) ! {
 		prod:                 config.prod
 		comptime_backend:     config.comptime_backend
 		has_comptime_backend: config.has_comptime_backend
+		is_colored:           term.can_show_color_on_stderr()
 		vm_config:            vm.Config{
 			enable_backtrace: config.backtrace
 			allocator:        al
@@ -965,7 +970,7 @@ fn run(input w.Input, config VMConfig) ! {
 	if i.vm.errors.len > 0 {
 		w_errors := ''
 		for werr in i.vm.errors {
-			pretty :: errors.pretty(i.facts, werr, al)
+			pretty :: errors.pretty(i.facts, werr, term.can_show_color_on_stderr(), al)
 			w_errors = '${w_errors}${pretty}\n'@(al)
 		}
 		return error(w_errors)
@@ -1003,6 +1008,7 @@ fn build_c(input w.Input, config CConfig) !string {
 		cc:                   config.cc
 		comptime_backend:     config.comptime_backend
 		has_comptime_backend: config.has_comptime_backend
+		is_colored:           term.can_show_color_on_stderr()
 		vm_config:            vm.Config{
 			enable_backtrace: config.backtrace
 		}
@@ -1108,6 +1114,7 @@ fn build_to_output(input w.Input, config OutputConfig) ! {
 			cc:                   config.cc
 			comptime_backend:     config.comptime_backend
 			has_comptime_backend: config.has_comptime_backend
+			is_colored:           term.can_show_color_on_stderr()
 			vm_config:            vm.Config{
 				enable_backtrace: config.backtrace
 			}
@@ -1119,7 +1126,7 @@ fn build_to_output(input w.Input, config OutputConfig) ! {
 		os.write_file(out, res.source, al)!
 		flags := res.cc_flags(&config.flags, config.defines[w.c_target_os_define] or { '' }, al)
 		if flags.len > 0 {
-			eprintln('note: compiling ${out} needs: ${flags.join(' ', al)}')
+			message.eprintln(.note, 'compiling ${out} needs: ${flags.join(' ', al)}'@(al))
 		}
 		return
 	}
@@ -1217,6 +1224,7 @@ fn save_bc(input w.Input, out_uri string, config VMConfig) ! {
 		prod:                 config.prod
 		comptime_backend:     config.comptime_backend
 		has_comptime_backend: config.has_comptime_backend
+		is_colored:           term.can_show_color_on_stderr()
 		vm_config:            vm.Config{
 			enable_backtrace: config.backtrace
 		}
@@ -1374,7 +1382,7 @@ fn format_w_file(path string, al mem.Allocator) !string {
 	if l.errors.len > 0 {
 		w_errors := ''
 		for werr in l.errors {
-			w_errors = '${w_errors}${errors.pretty(f, werr, al)}\n'@(al)
+			w_errors = '${w_errors}${errors.pretty(f, werr, term.can_show_color_on_stderr(), al)}\n'@(al)
 		}
 		return error(w_errors.trim('\n', al))
 	}
@@ -1391,7 +1399,7 @@ fn format_w_file(path string, al mem.Allocator) !string {
 	if p.errors.len > 0 {
 		w_errors := ''
 		for werr in p.errors {
-			w_errors = '${w_errors}${errors.pretty(f, werr, al)}\n'@(al)
+			w_errors = '${w_errors}${errors.pretty(f, werr, term.can_show_color_on_stderr(), al)}\n'@(al)
 		}
 		return error(w_errors.trim('\n', al))
 	}

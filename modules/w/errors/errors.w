@@ -2,19 +2,24 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 $import mem
 $import os
+$import term
+$import term.message
 $import w
 $import w.util
 $import w.facts
 
-pub fn pretty(f &facts.Facts, werr w.WError, a mem.Allocator) string {
+// pretty returns `werr` as `file:line:col: error: text`, the source lines around it and its details.
+pub fn pretty(f &facts.Facts, werr w.WError, is_colored bool, a mem.Allocator) string {
 	assert f != nil
 	text := ''
 	pos := werr.pos
+	ta :: context.temp_allocator
+	error_label :: message.label(.error, is_colored, ta)
 	if input := f.get_input(pos.input_id) {
 		if input.type == .code {
 			bytes := input.source.bytes(a)
-			excerpt := make_excerpt(bytes, pos, a)
-			text = '<memory>:${pos.line}:${pos.col}: error: ${werr.text}\n${excerpt}'@(a)
+			excerpt := make_excerpt(bytes, pos, is_colored, a)
+			text = '${location('<memory>', pos, is_colored)} ${error_label} ${werr.text}\n${excerpt}'@(a)
 			free_str(excerpt, a)
 			bytes.free()
 		} else if input.type == .file {
@@ -23,22 +28,22 @@ pub fn pretty(f &facts.Facts, werr w.WError, a mem.Allocator) string {
 				panic('pretty failed reading file "${input.source}"')
 			}
 			name := os.file_name(input.source, a)
-			excerpt := make_excerpt(bytes, pos, a)
-			text = '${name}:${pos.line}:${pos.col}: error: ${werr.text}\n${excerpt}'@(a)
+			excerpt := make_excerpt(bytes, pos, is_colored, a)
+			text = '${location(name, pos, is_colored)} ${error_label} ${werr.text}\n${excerpt}'@(a)
 			free_str(excerpt, a)
 			free_str(name, a)
 			bytes.free()
 		} else {
-			excerpt := make_excerpt(input.buffer_u8, pos, a)
-			text = '<memory>:${pos.line}:${pos.col}: error: ${werr.text}\n${excerpt}'@(a)
+			excerpt := make_excerpt(input.buffer_u8, pos, is_colored, a)
+			text = '${location('<memory>', pos, is_colored)} ${error_label} ${werr.text}\n${excerpt}'@(a)
 			free_str(excerpt, a)
 		}
 	} else {
-		text = '<memory>:${pos.line}:${pos.col}: error: ${werr.text}'@(a)
+		text = '${location('<memory>', pos, is_colored)} ${error_label} ${werr.text}'@(a)
 	}
 
 	if werr.details.text != '' {
-		with_details :: '${text}\ndetails:\n${werr.details.text}'@(a)
+		with_details :: '${text}\n${message.label(.details, is_colored, ta)}\n${werr.details.text}'@(a)
 		free_str(text, a)
 		text = with_details
 	}
@@ -46,6 +51,11 @@ pub fn pretty(f &facts.Facts, werr w.WError, a mem.Allocator) string {
 }
 
 c_render_tab_as :: '  '
+
+fn location(name string, pos w.Pos, is_colored bool) string {
+	text :: '${name}:${pos.line}:${pos.col}:'@temp
+	return if is_colored { term.bold(text, context.temp_allocator) } else { text }
+}
 
 // free_str frees `s` if `a` allocated it (an empty string is a literal).
 fn free_str(s string, a mem.Allocator) {
@@ -64,7 +74,7 @@ fn clamped_str(source []u8, start int, end int, a mem.Allocator) string {
 	return string{str: &u8(source.data) + s, len: u32(e - s)}.clone(a)
 }
 
-fn make_excerpt(source []u8, pos w.Pos, a mem.Allocator) string {
+fn make_excerpt(source []u8, pos w.Pos, is_colored bool, a mem.Allocator) string {
 	if source.len > 0 {
 		index := if pos.index >= source.len { source.len - 1 } else { pos.index }
 		// TODO: yuk-sauce, does not work with unicode but good enough for now
@@ -96,7 +106,7 @@ fn make_excerpt(source []u8, pos w.Pos, a mem.Allocator) string {
 				pad = grown
 			}
 			underline_len := if index + int(pos.len) > index_of_eol { index_of_eol - index } else { int(pos.len) }
-			tildes := '~'.repeat(underline_len, a)
+			tildes := message.color(.error, '~'.repeat(underline_len, context.temp_allocator), is_colored, a)
 			grown := '${excerpt}${excerpt_mid}\n${pad}${tildes}'@(a)
 			free_str(excerpt, a)
 			excerpt = grown

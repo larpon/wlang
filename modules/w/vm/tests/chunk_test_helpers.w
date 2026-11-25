@@ -41,7 +41,7 @@ fn (p &CompiledProgram) run() {
 		a := context.temp_allocator
 		msg := ''
 		for werr in p.vm.errors {
-			pretty :: errors.pretty(p.compiled.facts, werr, a)
+			pretty :: errors.pretty(p.compiled.facts, werr, false, a)
 			msg = '${msg}${pretty}\n'@(a)
 		}
 		panic('run did not succeed (${res}): ${msg}')

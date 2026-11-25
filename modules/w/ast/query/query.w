@@ -290,7 +290,7 @@ fn (d &Doc) pretty_errors(errs []w.WError) string {
 	a := d.allocator
 	out := []string{@allocator: a}
 	for werr in errs {
-		out << errors.pretty(d.facts, werr, a)
+		out << errors.pretty(d.facts, werr, false, a)
 	}
 	return '${out.join('\n', a)}'@error
 }

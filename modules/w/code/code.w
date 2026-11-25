@@ -35,6 +35,7 @@ pub struct Config {
 	cc                   string // C compiler
 	has_comptime_backend bool
 	collect_meta         bool // collect meta data of C transpiles (see other `collect_meta`)
+	is_colored           bool // color the errors with `term.message` colors
 	allocator            mem.Allocator
 }
 
@@ -139,7 +140,7 @@ pub fn compile(config Config) !CompileRetRes {
 	l := lexer.make(input_id: input_id, buffer: src_buf, wtrace: wtrace, keep_ignored: keep_ignored, allocator: al)
 	tokens := l.lex_all()
 	if l.errors.len > 0 {
-		return error(errors_text(f, l.errors, al))
+		return error(errors_text(f, l.errors, config.is_colored, al))
 	}
 	l.free()
 
@@ -157,10 +158,10 @@ pub fn compile(config Config) !CompileRetRes {
 	)
 	p.parse()
 	if p.errors.len > 0 {
-		return error(errors_text(f, p.errors, al))
+		return error(errors_text(f, p.errors, config.is_colored, al))
 	}
 	if code_ast.errors.len > 0 {
-		return error(errors_text(f, code_ast.errors, al))
+		return error(errors_text(f, code_ast.errors, config.is_colored, al))
 	}
 	p.free()
 	token.free_lexemes(tokens, src_buf, al)
@@ -168,7 +169,7 @@ pub fn compile(config Config) !CompileRetRes {
 
 	acat.finalize(code_ast, config.to_finalize_config())
 	if code_ast.errors.len > 0 {
-		return error(errors_text(f, code_ast.errors, al))
+		return error(errors_text(f, code_ast.errors, config.is_colored, al))
 	}
 	acat.free()
 
@@ -189,7 +190,7 @@ pub fn compile(config Config) !CompileRetRes {
 	num_locals :: c.get_peak_symbol_definitions()
 	chunk :: c.chunk()
 	if c.errors.len > 0 {
-		msg := errors_text(f, c.errors, al)
+		msg := errors_text(f, c.errors, config.is_colored, al)
 		c.shutdown()
 		return error(msg)
 	}
@@ -303,7 +304,7 @@ fn transpile_c_pass(config Config, exec_results &cat.ComptimeExecResults) !cgen.
 	l := lexer.make(input_id: input_id, buffer: src_buf, wtrace: wtrace, keep_ignored: keep_ignored, allocator: al)
 	tokens := l.lex_all()
 	if l.errors.len > 0 {
-		return error(errors_text(f, l.errors, al))
+		return error(errors_text(f, l.errors, config.is_colored, al))
 	}
 	l.free()
 
@@ -321,10 +322,10 @@ fn transpile_c_pass(config Config, exec_results &cat.ComptimeExecResults) !cgen.
 	)
 	p.parse()
 	if p.errors.len > 0 {
-		return error(errors_text(f, p.errors, al))
+		return error(errors_text(f, p.errors, config.is_colored, al))
 	}
 	if code_ast.errors.len > 0 {
-		return error(errors_text(f, code_ast.errors, al))
+		return error(errors_text(f, code_ast.errors, config.is_colored, al))
 	}
 	p.free()
 	token.free_lexemes(tokens, src_buf, al)
@@ -333,7 +334,7 @@ fn transpile_c_pass(config Config, exec_results &cat.ComptimeExecResults) !cgen.
 	acat.finalize(code_ast, config.to_finalize_config())
 	// NOTE: fails some tests: defer { unsafe { acat.free() } }
 	if code_ast.errors.len > 0 {
-		return error(errors_text(f, code_ast.errors, al))
+		return error(errors_text(f, code_ast.errors, config.is_colored, al))
 	}
 	meta := acat.meta.clone(al)
 	acat.free()
@@ -402,7 +403,7 @@ fn check(config Config, backend w.Backend, exec_results &cat.ComptimeExecResults
 	l := lexer.make(input_id: input_id, buffer: src_buf, wtrace: wtrace, keep_ignored: keep_ignored, allocator: al)
 	tokens := l.lex_all()
 	if l.errors.len > 0 {
-		return error(errors_text(f, l.errors, al))
+		return error(errors_text(f, l.errors, config.is_colored, al))
 	}
 	l.free()
 	acat.pre_parse(include_builtin: true)!
@@ -418,17 +419,17 @@ fn check(config Config, backend w.Backend, exec_results &cat.ComptimeExecResults
 	)
 	p.parse()
 	if p.errors.len > 0 {
-		return error(errors_text(f, p.errors, al))
+		return error(errors_text(f, p.errors, config.is_colored, al))
 	}
 	if code_ast.errors.len > 0 {
-		return error(errors_text(f, code_ast.errors, al))
+		return error(errors_text(f, code_ast.errors, config.is_colored, al))
 	}
 	p.free()
 	token.free_lexemes(tokens, src_buf, al)
 	tokens.free()
 	acat.finalize(code_ast, config.to_finalize_config())
 	if code_ast.errors.len > 0 {
-		return error(errors_text(f, code_ast.errors, al))
+		return error(errors_text(f, code_ast.errors, config.is_colored, al))
 	}
 	acat.free()
 	return Checked{
@@ -609,10 +610,10 @@ fn parse_mode(input w.Input, tokens []token.Token) !parser.Mode {
 	return .test
 }
 
-fn errors_text(f &facts.Facts, errs []w.WError, al mem.Allocator) string {
+fn errors_text(f &facts.Facts, errs []w.WError, is_colored bool, al mem.Allocator) string {
 	w_errors := ''
 	for werr in errs {
-		pretty :: errors.pretty(f, werr, al)
+		pretty :: errors.pretty(f, werr, is_colored, al)
 		w_errors = '${w_errors}${pretty}\n'@(al)
 	}
 	return w_errors.trim('\n', al)

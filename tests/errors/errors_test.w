@@ -45,7 +45,7 @@ fn run_lexer(file string, a mem.Allocator) ![]w.WError {
 	for werr in l.errors {
 		w_errors << w.WError{
 			...werr
-			text: errors.pretty(f, werr, a)
+			text: errors.pretty(f, werr, false, a)
 		}
 	}
 	return w_errors
@@ -73,7 +73,7 @@ fn run_parser(file string, a mem.Allocator) ![]w.WError {
 	if l.errors.len > 0 {
 		w_errors := ''
 		for werr in l.errors {
-			w_errors = '${w_errors}${errors.pretty(f, werr, a)}\n'@(a)
+			w_errors = '${w_errors}${errors.pretty(f, werr, false, a)}\n'@(a)
 		}
 		return error(w_errors.trim('\n', a))
 	}
@@ -109,7 +109,7 @@ fn run_parser(file string, a mem.Allocator) ![]w.WError {
 	for werr in parse_errors {
 		w_errors << w.WError{
 			...werr
-			text: errors.pretty(f, werr, a)
+			text: errors.pretty(f, werr, false, a)
 		}
 	}
 	return w_errors
@@ -150,7 +150,7 @@ fn run_cat(file string, target_os string, a mem.Allocator) ![]w.WError {
 	if l.errors.len > 0 {
 		w_errors := ''
 		for werr in l.errors {
-			w_errors = '${w_errors}${errors.pretty(f, werr, a)}\n'@(a)
+			w_errors = '${w_errors}${errors.pretty(f, werr, false, a)}\n'@(a)
 		}
 		return error(w_errors.trim('\n', a))
 	}
@@ -176,7 +176,7 @@ fn run_cat(file string, target_os string, a mem.Allocator) ![]w.WError {
 	if p.errors.len > 0 {
 		w_errors := ''
 		for werr in p.errors {
-			w_errors = '${w_errors}${errors.pretty(f, werr, a)}\n'@(a)
+			w_errors = '${w_errors}${errors.pretty(f, werr, false, a)}\n'@(a)
 		}
 		return error(w_errors.trim('\n', a))
 	}
@@ -195,7 +195,7 @@ fn run_cat(file string, target_os string, a mem.Allocator) ![]w.WError {
 	for werr in code_ast.errors {
 		w_errors << w.WError{
 			...werr
-			text: errors.pretty(f, werr, a)
+			text: errors.pretty(f, werr, false, a)
 		}
 	}
 	return w_errors
