@@ -72,3 +72,9 @@ On the VM a native function can only take primitives and references (`&void`), n
 
 Use attribute `@[jni_export: 'io.example.Foo.bar']` on functions to export as `Java_io_example_Foo_bar` (C backend),
 this works for libraries loaded with `System.loadLibrary`, like on Android.
+
+## Android
+
+`jni.android` has `use_app_class_loader` (bindings find app classes on native threads).
+Use `run_on_ui_thread` to run methods on the UI thread.
+It uses an `UIPost` the Android runtime sets with `set_ui_post`.
