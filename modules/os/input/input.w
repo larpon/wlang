@@ -42,6 +42,11 @@ pub enum EventType {
 	display_added // display of id `num` connected
 	display_removed // display of id `num` disconnected
 	display_changed // bounds, usable bounds, mode, scale, primary flag or name of display of id `num` changed
+	drag_enter // drag entered the window at (`x`, `y`)
+	drag_move // drag moved to (`x`, `y`)
+	drag_leave // drag files left the window without a drop
+	drop_file // file of path id `num` was dropped at (`x`, `y`) NOTE: `gfx` returns path from `dropped_path(num)`
+	drop_complete // drop of `num` at (`x`, `y`) ended after all `drop_file` events
 }
 
 // Key represents a *physical* keyboard key
@@ -408,15 +413,16 @@ pub enum MouseButton {
 // Event represents one input event.
 // `window` is an opaque source window id (e.g. `gfx` use `Window.id`), `0` == no window.
 pub struct Event {
-	type    EventType
-	window  u32
-	x       f32
-	y       f32
-	button  MouseButton // mouse events only
-	keycode Keycode // key events: symbol (filled by `Input.push` if `0`)
-	key     Key // key events: physical key
-	num     int // gamepad button/axis number, or touch point id
-	pad     int // gamepad index (0-based) for `pad_*` events
+	type      EventType
+	window    u32
+	x         f32
+	y         f32
+	button    MouseButton // mouse events only
+	keycode   Keycode // key events: symbol (filled by `Input.push` if `0`)
+	key       Key // key events: physical key
+	num       int // gamepad button/axis number, touch point id, display id, dropped path id or dropped file count
+	pad       int // gamepad index (0-based) for `pad_*` events
+	is_repeat bool // key events: a `key_down` of a held key, repeated by the keyboard auto-repeat
 }
 
 c_max_keys :: 256
@@ -533,7 +539,7 @@ fn (i &Input) apply_state(ev Event) {
 			return
 		}
 		if ev.type == .key_down {
-			if !i.keys[k] {
+			if !i.keys[k] && !ev.is_repeat {
 				i.keys_p[k] = true
 			}
 			i.keys[k] = true
@@ -565,9 +571,24 @@ pub fn (i &Input) poll(e &Event) bool {
 	e.key = i.events[i.head].key
 	e.num = i.events[i.head].num
 	e.pad = i.events[i.head].pad
+	e.is_repeat = i.events[i.head].is_repeat
 	i.head = (i.head + 1) % i.events.len
 	i.count--
 	return true
+}
+
+// reserve grows the event queue to fit at least `count` more events.
+pub fn (i &Input) reserve(count int) {
+	if i.events.len - i.count >= count {
+		return
+	}
+	events := []Event{len: i.count + count, @allocator: i.allocator}
+	for k := 0; k < i.count; k++ {
+		events[k] = i.events[(i.head + k) % i.events.len]
+	}
+	i.events.free()
+	i.events = events
+	i.head = 0
 }
 
 // pending returns the number of queued events.

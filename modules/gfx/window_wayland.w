@@ -5,6 +5,7 @@ $import mem
 $import os.input
 $import os
 $import encoding.binary
+$import time
 
 @[typedef]
 struct sockaddr_un {
@@ -57,6 +58,8 @@ fn wl_close(fd int) int $foreign libc_wl 'close'
 fn wl_memfd_create(name &char, flags u32) int $foreign libc_wl 'memfd_create'
 fn wl_ftruncate(fd int, length i64) int $foreign libc_wl 'ftruncate'
 fn wl_poll(fds &pollfd, nfds u64, timeout int) int $foreign libc_wl 'poll'
+fn wl_pipe2(fds &i32, flags int) int $foreign libc_wl 'pipe2'
+fn wl_read(fd int, buf &void, len usize) isize $foreign libc_wl 'read'
 
 c_af_unix :: 1
 c_sock_stream :: 1
@@ -68,7 +71,19 @@ c_scm_rights :: 1
 c_wl_decoration_client_side :: u32(1)
 c_wl_decoration_server_side :: u32(2)
 
+c_wl_format_argb8888 :: u32(0) // wl_shm ARGB8888 with premultiplied alpha, bytes `b g r a`
 c_wl_format_xrgb8888 :: u32(1) // wl_shm XRGB8888, a little endian `x r g b` u32 with bytes `b g r x`
+c_wl_server_id_min :: u32(0xff000000) // ids of objects the compositor creates start here
+c_wl_uri_list_mime :: 'text/uri-list'
+c_wl_dnd_action_copy :: u32(1)
+c_wl_dnd_action_move :: u32(2)
+c_wl_o_cloexec :: 0x80000
+c_wl_drop_read_timeout_ms :: 2000 // max wait for more bytes of dropped data
+c_wl_toplevel_state_fullscreen :: u32(2) // `xdg_toplevel.state` fullscreen
+c_wl_default_repeat_rate :: 25 // key repeats per second of a `wl_keyboard` without `repeat_info`
+c_wl_default_repeat_delay_ms :: 600
+c_wl_max_repeat_catch_up :: 8 // max repeats queued at once after `poll_event` was not called for a while
+c_wl_max_icon_sizes :: 16 // icon sizes beyond it are left out
 
 enum WaylandObjectKind {
 	unused
@@ -90,6 +105,24 @@ enum WaylandObjectKind {
 	decoration
 	output
 	xdg_output
+	data_device
+}
+
+// WaylandDataOffer is a `wl_data_offer` of the compositor, the data of a drag or the selection.
+struct WaylandDataOffer {
+	id           u32
+	has_uri_list bool // `text/uri-list` is one of the offered mime types
+}
+
+// WaylandIcon is the `xdg_toplevel_icon_v1` of a window with its shm buffers, one per icon size.
+struct WaylandIcon {
+	icon         u32
+	pool         u32
+	buffers      [c_wl_max_icon_sizes]u32
+	buffer_count int
+	fd           int = -1
+	data         &u8
+	size         int
 }
 
 struct WaylandOutput {
@@ -136,57 +169,78 @@ struct WindowSlot {
 	is_vsync          bool // `present` waits for the frame callback
 	frame_callback    u32 // pending wl_surface.frame callback id, `0` if none
 	output            u32 // wl_output the surface entered last, `0` if none
+	icon              WaylandIcon
+	is_fullscreen     bool // the last toplevel configure has state `fullscreen`
+	windowed_width    int // size before fullscreen, restored if the compositor leaves the size to the client
+	windowed_height   int
 	is_configured     bool
 	should_close      bool
 }
 
 struct WaylandState {
-	socket_fd                      int
-	next_object_id                 u32
-	registry                       u32
-	compositor                     u32
-	shm                            u32
-	wm_base                        u32
-	compositor_global_name         u32
-	compositor_version             u32
-	shm_global_name                u32
-	wm_base_global_name            u32
-	decoration_manager             u32 // zxdg_decoration_manager_v1, `0` if compositor does not have one
-	decoration_manager_global_name u32
-	has_decoration_manager         bool
-	plasma_shell                   u32 // org_kde_plasma_shell of KWin, places windows
-	plasma_shell_global_name       u32
-	has_plasma_shell               bool
-	xdg_output_manager             u32 // zxdg_output_manager_v1, `0` if compositor does not have one
-	xdg_output_manager_global_name u32
-	xdg_output_manager_version     u32
-	last_input_serial              u32
-	seat                           u32
-	pointer                        u32
-	keyboard                       u32
-	touch                          u32
-	seat_global_name               u32
-	has_compositor                 bool
-	has_shm                        bool
-	has_wm_base                    bool
-	has_seat                       bool
-	pointer_focus_slot             int // `-1` if none
-	keyboard_focus_slot            int // `-1` if none
-	pointer_x                      f32
-	pointer_y                      f32
-	kind_by_object_id              []u8 // `WaylandObjectKind` values
-	owner_slot_by_object_id        []u16
-	receive_buffer                 []u8
-	received_len                   int
-	readback_scratch               []u8
-	released_object_ids            []u32
-	events                         &input.Input
-	windows                        []WindowSlot
-	outputs                        []WaylandOutput
-	display_infos                  []DisplayInfo // outputs with `done`
-	are_display_events_on          bool // initial outputs are known, changes will queue display events
-	is_dead                        bool
-	dead_reason                    string
+	socket_fd                       int
+	next_object_id                  u32
+	registry                        u32
+	compositor                      u32
+	shm                             u32
+	wm_base                         u32
+	compositor_global_name          u32
+	compositor_version              u32
+	shm_global_name                 u32
+	wm_base_global_name             u32
+	decoration_manager              u32 // zxdg_decoration_manager_v1, `0` if compositor does not have one
+	decoration_manager_global_name  u32
+	has_decoration_manager          bool
+	plasma_shell                    u32 // org_kde_plasma_shell of KWin, places windows
+	plasma_shell_global_name        u32
+	has_plasma_shell                bool
+	xdg_output_manager              u32 // zxdg_output_manager_v1, `0` if compositor does not have one
+	xdg_output_manager_global_name  u32
+	xdg_output_manager_version      u32
+	icon_manager                    u32 // xdg_toplevel_icon_manager_v1, `0` if compositor does not have one
+	icon_manager_global_name        u32
+	data_device_manager             u32 // wl_data_device_manager, `0` if compositor does not have one
+	data_device_manager_global_name u32
+	data_device_manager_version     u32
+	data_device                     u32
+	data_offers                     []WaylandDataOffer
+	drag_offer                      u32 // offer of the drag over a window, `0` if none
+	drag_slot                       int // window slot of the drag carrying files, `-1` if none
+	drag_x                          f32
+	drag_y                          f32
+	last_input_serial               u32
+	seat                            u32
+	pointer                         u32
+	keyboard                        u32
+	touch                           u32
+	seat_global_name                u32
+	seat_version                    u32
+	repeat_rate                     int // key repeats per second, `0` disables repeats
+	repeat_delay_ms                 int
+	repeat_key                      input.Key // last pressed key, it repeats while held, `.key_none` if none
+	repeat_slot                     int
+	next_repeat_ns                  u64 // monotonic
+	has_compositor                  bool
+	has_shm                         bool
+	has_wm_base                     bool
+	has_seat                        bool
+	pointer_focus_slot              int // `-1` if none
+	keyboard_focus_slot             int // `-1` if none
+	pointer_x                       f32
+	pointer_y                       f32
+	kind_by_object_id               []u8 // `WaylandObjectKind` values
+	owner_slot_by_object_id         []u16
+	receive_buffer                  []u8
+	received_len                    int
+	readback_scratch                []u8
+	released_object_ids             []u32
+	events                          &input.Input
+	windows                         []WindowSlot
+	outputs                         []WaylandOutput
+	display_infos                   []DisplayInfo // outputs with `done`
+	are_display_events_on           bool // initial outputs are known, changes will queue display events
+	is_dead                         bool
+	dead_reason                     string
 }
 
 fn (c &Context) window_shutdown() {
@@ -209,6 +263,7 @@ fn (c &Context) window_shutdown() {
 		wayland.readback_scratch.free()
 	}
 	wayland.released_object_ids.free()
+	wayland.data_offers.free()
 	wayland.events.free()
 	wayland.windows.free()
 	wayland.outputs.free()
@@ -227,13 +282,13 @@ fn (c &Context) wl_state() !&WaylandState {
 		}
 		return wayland
 	}
-	display :: os.getenv('WAYLAND_DISPLAY', c.allocator) or {
+	display :: os.getenv('WAYLAND_DISPLAY', context.temp_allocator) or {
 		return error('gfx: WAYLAND_DISPLAY is not set - no Wayland compositor to connect to'@error)
 	}
-	runtime_dir :: os.getenv('XDG_RUNTIME_DIR', c.allocator) or {
+	runtime_dir :: os.getenv('XDG_RUNTIME_DIR', context.temp_allocator) or {
 		return error('gfx: XDG_RUNTIME_DIR is not set - can not locate the Wayland socket'@error)
 	}
-	socket_path :: '${runtime_dir}/${display}'
+	socket_path :: '${runtime_dir}/${display}'@temp
 	socket_fd :: wl_socket(c_af_unix, c_sock_stream, 0)
 	if socket_fd < 0 {
 		return error('gfx: can not create a unix socket for the Wayland connection'@error)
@@ -260,11 +315,15 @@ fn (c &Context) wl_state() !&WaylandState {
 		windows:                 []WindowSlot{len: c_max_windows, @allocator: c.allocator}
 		outputs:                 []WaylandOutput{@allocator: c.allocator}
 		display_infos:           []DisplayInfo{@allocator: c.allocator}
+		data_offers:             []WaylandDataOffer{@allocator: c.allocator}
 		@allocator:              c.allocator
 	}
 	wayland.kind_by_object_id[1] = u8(WaylandObjectKind.display)
 	wayland.pointer_focus_slot = -1
 	wayland.keyboard_focus_slot = -1
+	wayland.drag_slot = -1
+	wayland.repeat_rate = c_wl_default_repeat_rate
+	wayland.repeat_delay_ms = c_wl_default_repeat_delay_ms
 	c.window_state = wayland
 	// find globals wl_compositor, wl_shm and xdg_wm_base, then create their objects
 	wayland.registry = wayland.alloc_id(.registry, 0)
@@ -281,7 +340,20 @@ fn (c &Context) wl_state() !&WaylandState {
 	wayland.bind(wayland.wm_base_global_name, 'xdg_wm_base', u32(1), wayland.wm_base)
 	if wayland.has_seat {
 		wayland.seat = wayland.alloc_id(.seat, 0)
-		wayland.bind(wayland.seat_global_name, 'wl_seat', u32(1), wayland.seat)
+		// version 4 has `wl_keyboard.repeat_info`, 5 the pointer `frame` events, which are ignored
+		wayland.bind(wayland.seat_global_name, 'wl_seat', wl_min_u32(wayland.seat_version, u32(5)), wayland.seat)
+		// drag and drop arrives at the `wl_data_device` of the seat
+		if wayland.data_device_manager_global_name != u32(0) {
+			wayland.data_device_manager = wayland.alloc_id(.unused, 0)
+			wayland.data_device_manager_version = wl_min_u32(wayland.data_device_manager_version, u32(3))
+			wayland.bind(wayland.data_device_manager_global_name, 'wl_data_device_manager', wayland.data_device_manager_version, wayland.data_device_manager)
+			wayland.data_device = wayland.alloc_id(.data_device, 0)
+			wayland.request_uu(wayland.data_device_manager, 1, wayland.data_device, wayland.seat) // get_data_device
+		}
+	}
+	if wayland.icon_manager_global_name != u32(0) {
+		wayland.icon_manager = wayland.alloc_id(.unused, 0)
+		wayland.bind(wayland.icon_manager_global_name, 'xdg_toplevel_icon_manager_v1', u32(1), wayland.icon_manager)
 	}
 	// without server side decorations an xdg_toplevel draws its own frame
 	if wayland.has_decoration_manager {
@@ -324,6 +396,7 @@ pub fn (c &Context) make_window(desc WindowDesc) !Window {
 	if desc.width <= 0 || desc.height <= 0 {
 		return error('gfx: make_window needs positive dimensions, got ${desc.width}x${desc.height}'@error)
 	}
+	check_window_icons(desc.icons)!
 	wayland := c.wl_state()!
 	for slot := 0; slot < wayland.windows.len; slot++ {
 		if wayland.windows[slot].state == .free {
@@ -355,6 +428,9 @@ fn (c &Context) wl_open_window(wayland &WaylandState, slot int, desc WindowDesc)
 	window_slot.requested_y = 0
 	window_slot.output = u32(0)
 	window_slot.is_configured = false
+	window_slot.is_fullscreen = false
+	window_slot.windowed_width = desc.width
+	window_slot.windowed_height = desc.height
 	window_slot.should_close = false
 	// surface + xdg role
 	window_slot.surface = wayland.alloc_id(.surface, slot)
@@ -365,6 +441,10 @@ fn (c &Context) wl_open_window(wayland &WaylandState, slot int, desc WindowDesc)
 	wayland.request_u(window_slot.xdg_surface, 1, window_slot.toplevel) // get_toplevel
 	title :: if desc.title.len > 0 { desc.title } else { 'W gfx' }
 	wayland.request_s(window_slot.toplevel, 2, title) // set_title
+	// an icon is best effort, a compositor without the icon protocol shows its own
+	if desc.icons.len > 0 && wayland.icon_manager != u32(0) {
+		c.wl_set_icon(wayland, slot, desc.icons)!
+	}
 	// ask the compositor to draw the frame, or for client side mode if `d.is_decorated` is off, which
 	// draws nothing and leaves the window borderless
 	window_slot.is_decorated = false
@@ -383,6 +463,9 @@ fn (c &Context) wl_open_window(wayland &WaylandState, slot int, desc WindowDesc)
 		pos_y :: window_place_coord(desc.y, place_bounds.y, place_bounds.h, desc.height)
 		c.wl_set_position(wayland, slot, pos_x, pos_y) or {}
 	}
+	if desc.is_fullscreen {
+		wayland.request_u(window_slot.toplevel, 11, u32(0)) // set_fullscreen(output null)
+	}
 	wayland.request(window_slot.surface, 6) // commit
 	// the first configure must arrive and be acked before a buffer attach
 	for attempt := 0; attempt < 100 && !window_slot.is_configured; attempt++ {
@@ -391,6 +474,18 @@ fn (c &Context) wl_open_window(wayland &WaylandState, slot int, desc WindowDesc)
 	if !window_slot.is_configured {
 		return error('gfx: the compositor never configured the window'@error)
 	}
+	// the first configure may already have a size, like the size of the display for a fullscreen window
+	if window_slot.pending_width > 0 && window_slot.pending_height > 0 {
+		image_slot := c.image_slot(window_slot.image)!
+		c.backend_discard_image(image_slot)
+		image_slot.desc.width = window_slot.pending_width
+		image_slot.desc.height = window_slot.pending_height
+		c.backend_make_image(image_slot)!
+		window_slot.width = window_slot.pending_width
+		window_slot.height = window_slot.pending_height
+	}
+	window_slot.pending_width = 0
+	window_slot.pending_height = 0
 	c.wl_make_buffers(wayland, slot)!
 }
 
@@ -480,6 +575,10 @@ fn (c &Context) wl_resize_window(wayland &WaylandState, slot int) {
 fn (c &Context) wl_destroy_window(wayland &WaylandState, slot int) {
 	window_slot := &wayland.windows[slot]
 	wayland.drop_buffers(slot)
+	wayland.drop_icon(&window_slot.icon)
+	if wayland.drag_slot == slot {
+		wayland.drag_slot = -1
+	}
 	if window_slot.frame_callback != u32(0) {
 		wayland.forget_id(window_slot.frame_callback)
 		window_slot.frame_callback = u32(0)
@@ -625,6 +724,159 @@ fn (c &Context) wl_wait_frame(wayland &WaylandState, slot int) ! {
 		c.wl_dispatch(wayland, false)!
 	}
 	window_slot.frame_callback = u32(0)
+}
+
+// set_window_title sets the title of `window`.
+pub fn (c &Context) set_window_title(window Window, title string) ! {
+	slot :: c.window_index(window)!
+	wayland := &WaylandState(c.window_state)
+	wayland.request_s(wayland.windows[slot].toplevel, 2, title) // xdg_toplevel.set_title
+	c.wl_dispatch(wayland, false)!
+}
+
+// set_window_fullscreen asks the compositor to show `window` on a whole output if `is_fullscreen`, or to restore it.
+// The compositor resizes the window, a `resize` event follows.
+pub fn (c &Context) set_window_fullscreen(window Window, is_fullscreen bool) ! {
+	slot :: c.window_index(window)!
+	wayland := &WaylandState(c.window_state)
+	window_slot := &wayland.windows[slot]
+	if is_fullscreen {
+		if !window_slot.is_fullscreen {
+			window_slot.windowed_width = window_slot.width
+			window_slot.windowed_height = window_slot.height
+		}
+		wayland.request_u(window_slot.toplevel, 11, u32(0)) // set_fullscreen(output null)
+	} else {
+		wayland.request(window_slot.toplevel, 12) // unset_fullscreen
+	}
+	c.wl_roundtrip(wayland)!
+}
+
+// is_window_fullscreen returns `true` if the compositor shows `window` fullscreen.
+pub fn (c &Context) is_window_fullscreen(window Window) bool {
+	slot :: c.window_index(window) or { return false }
+	wayland :: &WaylandState(c.window_state)
+	return wayland.windows[slot].is_fullscreen
+}
+
+// set_window_icon sets the icon of `window` to the sizes in `icons`, an empty `icons` gives it the default icon.
+// It needs compositor protocol `xdg_toplevel_icon_manager_v1` and returns an error without it.
+pub fn (c &Context) set_window_icon(window Window, icons []WindowIcon) ! {
+	slot :: c.window_index(window)!
+	check_window_icons(icons)!
+	wayland := &WaylandState(c.window_state)
+	if wayland.icon_manager == u32(0) {
+		return error('gfx: the compositor has no xdg_toplevel_icon_manager_v1, it can not show window icons'@error)
+	}
+	c.wl_set_icon(wayland, slot, icons)!
+	wayland.request(wayland.windows[slot].surface, 6) // commit, the icon applies with the surface state
+	c.wl_dispatch(wayland, false)!
+}
+
+// wl_set_icon makes an `xdg_toplevel_icon_v1` of `icons` and sets it on window `slot`, releasing the icon before.
+// An icon buffer must be square, so a rectangular icon is centered on a transparent square.
+fn (c &Context) wl_set_icon(wayland &WaylandState, slot int, icons []WindowIcon) ! {
+	window_slot := &wayland.windows[slot]
+	old_icon := window_slot.icon
+	window_slot.icon = WaylandIcon{}
+	if icons.len == 0 {
+		wayland.request_uu(wayland.icon_manager, 2, window_slot.toplevel, u32(0)) // set_icon(toplevel, null)
+		wayland.drop_icon(&old_icon)
+		return
+	}
+	icon_count :: if icons.len < c_wl_max_icon_sizes { icons.len } else { c_wl_max_icon_sizes }
+	pool_size := 0
+	for i := 0; i < icon_count; i++ {
+		side :: wl_icon_side(icons[i])
+		pool_size += side * side * 4
+	}
+	icon := &window_slot.icon
+	icon.fd = wl_memfd_create(&char('w-gfx-icon'.str), u32(1)) // MFD_CLOEXEC
+	if icon.fd < 0 {
+		wayland.drop_icon(&old_icon)
+		return error('gfx: memfd_create for the window icon failed'@error)
+	}
+	if wl_ftruncate(icon.fd, i64(pool_size)) != 0 {
+		wayland.drop_icon(&old_icon)
+		wayland.drop_icon(icon)
+		return error('gfx: sizing the window icon buffers to ${pool_size} bytes failed'@error)
+	}
+	icon.data = &u8(mem.map_pages(usize(pool_size), mem.c_map_read | mem.c_map_write, mem.c_map_shared, icon.fd, i64(0)))
+	if icon.data == nil {
+		wayland.drop_icon(&old_icon)
+		wayland.drop_icon(icon)
+		return error('gfx: mapping the ${pool_size} byte window icon buffers failed'@error)
+	}
+	icon.size = pool_size
+	icon.pool = wayland.alloc_id(.unused, slot)
+	wayland.create_pool(icon.pool, icon.fd, pool_size)!
+	icon.icon = wayland.alloc_id(.unused, slot)
+	wayland.request_u(wayland.icon_manager, 1, icon.icon) // create_icon
+	offset := 0
+	for i := 0; i < icon_count; i++ {
+		side :: wl_icon_side(icons[i])
+		wl_write_icon_pixels(icon.data + offset, side, icons[i])
+		buffer :: wayland.alloc_id(.unused, slot)
+		// wl_shm_pool.create_buffer(new_id, offset, w, h, stride, format)
+		wayland.request_u5(icon.pool, 0, buffer, u32(offset), u32(side), u32(side), u32(side * 4), c_wl_format_argb8888)
+		wayland.request_uu(icon.icon, 2, buffer, u32(1)) // add_buffer(buffer, scale)
+		icon.buffers[icon.buffer_count] = buffer
+		icon.buffer_count++
+		offset += side * side * 4
+	}
+	wayland.request_uu(wayland.icon_manager, 2, window_slot.toplevel, icon.icon) // set_icon
+	wayland.drop_icon(&old_icon)
+}
+
+// wl_icon_side returns the side length of the square icon buffer of `icon`.
+fn wl_icon_side(icon WindowIcon) int {
+	return if icon.width > icon.height { icon.width } else { icon.height }
+}
+
+// wl_write_icon_pixels writes `icon` centered on a transparent `side` x `side` square of premultiplied
+// ARGB8888 pixels at `dst`.
+fn wl_write_icon_pixels(dst &u8, side int, icon WindowIcon) {
+	mem.memset(dst, 0, isize(side * side * 4))
+	left :: (side - icon.width) / 2
+	top :: (side - icon.height) / 2
+	for y := 0; y < icon.height; y++ {
+		for x := 0; x < icon.width; x++ {
+			src_offset :: ((y * icon.width) + x) * 4
+			dst_offset :: (((top + y) * side) + left + x) * 4
+			alpha :: u32(icon.pixels[src_offset + 3])
+			dst[dst_offset] = u8(((u32(icon.pixels[src_offset + 2]) * alpha) + 127) / 255)
+			dst[dst_offset + 1] = u8(((u32(icon.pixels[src_offset + 1]) * alpha) + 127) / 255)
+			dst[dst_offset + 2] = u8(((u32(icon.pixels[src_offset]) * alpha) + 127) / 255)
+			dst[dst_offset + 3] = u8(alpha)
+		}
+	}
+}
+
+// drop_icon destroys the protocol objects of `icon` and frees its shared memory.
+fn (s &WaylandState) drop_icon(icon &WaylandIcon) {
+	if icon.icon != u32(0) {
+		s.request(icon.icon, 0) // xdg_toplevel_icon_v1.destroy
+		s.forget_id(icon.icon)
+		icon.icon = u32(0)
+	}
+	for i := 0; i < icon.buffer_count; i++ {
+		s.request(icon.buffers[i], 0) // wl_buffer.destroy
+		s.forget_id(icon.buffers[i])
+	}
+	icon.buffer_count = 0
+	if icon.pool != u32(0) {
+		s.request(icon.pool, 1) // wl_shm_pool.destroy
+		s.forget_id(icon.pool)
+		icon.pool = u32(0)
+	}
+	if icon.data != nil {
+		mem.unmap_pages(icon.data, usize(icon.size))
+		icon.data = nil
+	}
+	if icon.fd >= 0 {
+		wl_close(icon.fd)
+		icon.fd = -1
+	}
 }
 
 // set_vsync turns frame pacing of `window` on or off. With vsync on, `present` waits for the frame callback
@@ -850,7 +1102,14 @@ pub fn (c &Context) poll_event(event &input.Event) bool {
 		return false
 	}
 	c.wl_dispatch(wayland, false) or { return false }
-	return wayland.events.poll(event)
+	wayland.queue_key_repeats()
+	return c.window_poll(wayland.events, event)
+}
+
+// window_events returns the event queue of `window`.
+fn (c &Context) window_events(window Window) !&input.Input {
+	c.window_index(window)!
+	return (&WaylandState(c.window_state)).events
 }
 
 fn (s &WaylandState) push_event(event input.Event) {
@@ -1022,15 +1281,22 @@ fn (s &WaylandState) create_pool(new_id u32, shm_fd int, pool_size int) ! {
 	binary.write_le_u32_ptr(&request[0], 4, (u32(16) << u32(16)) | u32(0))
 	binary.write_le_u32_ptr(&request[0], 8, new_id)
 	binary.write_le_u32_ptr(&request[0], 12, u32(pool_size))
+	s.send_with_fd(&request[0], 16, shm_fd) or {
+		return error('gfx: passing the shm shm_fd to the compositor failed'@error)
+	}
+}
+
+// send_with_fd sends request `bytes` of `size` bytes with file descriptor `fd` as SCM_RIGHTS ancillary data.
+fn (s &WaylandState) send_with_fd(bytes &u8, size int, fd int) ! {
 	// cmsg is len(u64) level(int) type(int) fd(int) and pad, 24 bytes space and 20 bytes len
 	control_message := [24]u8{}
 	binary.write_le_u64_ptr(&control_message[0], 0, u64(20))
 	binary.write_le_u32_ptr(&control_message[0], 8, u32(c_sol_socket))
 	binary.write_le_u32_ptr(&control_message[0], 12, u32(c_scm_rights))
-	binary.write_le_u32_ptr(&control_message[0], 16, u32(shm_fd))
+	binary.write_le_u32_ptr(&control_message[0], 16, u32(fd))
 	io_vector := iovec{
-		iov_base: &request[0]
-		iov_len:  usize(16)
+		iov_base: bytes
+		iov_len:  usize(size)
 	}
 	message_header := msghdr{
 		msg_name:       nil
@@ -1042,8 +1308,22 @@ fn (s &WaylandState) create_pool(new_id u32, shm_fd int, pool_size int) ! {
 		msg_flags:      0
 	}
 	if wl_sendmsg(s.socket_fd, &message_header, 0) < 0 {
-		return error('gfx: passing the shm shm_fd to the compositor failed'@error)
+		return error('gfx: sendmsg with a file descriptor failed'@error)
 	}
+}
+
+// request_us sends a request with a u32 and a string argument, an empty `text` is a null string.
+fn (s &WaylandState) request_us(object u32, opcode int, arg1 u32, text string) {
+	string_wire_len :: if text.len > 0 { int(text.len) + 1 } else { 0 }
+	message_size :: 8 + 4 + 4 + wl_padded_len(string_wire_len)
+	message := []u8{len: message_size}
+	binary.write_le_u32(&message, 0, object)
+	binary.write_le_u32(&message, 4, (u32(message_size) << u32(16)) | u32(opcode))
+	binary.write_le_u32(&message, 8, arg1)
+	binary.write_le_u32(&message, 12, u32(string_wire_len))
+	mem.memcpy(&u8(message.data) + 16, text.str, isize(text.len))
+	s.send_raw(&u8(message.data), message_size)
+	message.free()
 }
 
 // wait_readable waits up to `timeout_ms` for compositor bytes. Returns `> 0`
@@ -1131,6 +1411,10 @@ fn (c &Context) wl_parse_messages(wayland &WaylandState, awaited_callback u32) b
 
 // wl_handle_event handles one protocol event. Returns `true` if it was `awaited_callback`.
 fn (c &Context) wl_handle_event(wayland &WaylandState, object u32, opcode int, args &u8, args_len int, awaited_callback u32) bool {
+	if object >= c_wl_server_id_min {
+		wayland.handle_data_offer_event(object, opcode, args, args_len)
+		return false
+	}
 	kind := WaylandObjectKind.unused
 	owner := 0
 	if int(object) < wayland.kind_by_object_id.len {
@@ -1142,7 +1426,7 @@ fn (c &Context) wl_handle_event(wayland &WaylandState, object u32, opcode int, a
 			// wl_display.error(object, code, message)
 			wayland.is_dead = true
 			error_code :: binary.read_le_u32_ptr(args, 4)
-			wayland.dead_reason = 'wl_display error error_code ${error_code}'
+			wayland.dead_reason = 'wl_display error error_code ${error_code}'@error
 		}
 		if opcode == 1 && args_len >= 4 {
 			// delete_id(id), the compositor destroyed the object and the id is reusable
@@ -1193,6 +1477,7 @@ fn (c &Context) wl_handle_event(wayland &WaylandState, object u32, opcode int, a
 			if wl_is_interface(args, 8, interface_wire_len, 'wl_seat') {
 				wayland.has_seat = true
 				wayland.seat_global_name = name
+				wayland.seat_version = version
 			}
 			if wl_is_interface(args, 8, interface_wire_len, 'zxdg_decoration_manager_v1') {
 				wayland.has_decoration_manager = true
@@ -1215,6 +1500,13 @@ fn (c &Context) wl_handle_event(wayland &WaylandState, object u32, opcode int, a
 				if wayland.xdg_output_manager != u32(0) {
 					wayland.make_xdg_output(wayland.outputs.len - 1)
 				}
+			}
+			if wl_is_interface(args, 8, interface_wire_len, 'wl_data_device_manager') {
+				wayland.data_device_manager_global_name = name
+				wayland.data_device_manager_version = version
+			}
+			if wl_is_interface(args, 8, interface_wire_len, 'xdg_toplevel_icon_manager_v1') {
+				wayland.icon_manager_global_name = name
 			}
 			if wl_is_interface(args, 8, interface_wire_len, 'zxdg_output_manager_v1') {
 				wayland.xdg_output_manager_global_name = name
@@ -1339,14 +1631,26 @@ fn (c &Context) wl_handle_event(wayland &WaylandState, object u32, opcode int, a
 		wayland.handle_touch_event(opcode, args, args_len)
 		return false
 	}
+	if kind == .data_device {
+		c.wl_handle_data_device_event(wayland, opcode, args, args_len)
+		return false
+	}
 	if kind == .toplevel {
 		if opcode == 0 && args_len >= 8 {
 			// configure(width, height, states) - `0` means the client decides
 			width :: int(binary.read_le_u32_ptr(args, 0))
 			height :: int(binary.read_le_u32_ptr(args, 4))
-			if owner >= 0 && owner < wayland.windows.len && width > 0 && height > 0 {
-				wayland.windows[owner].pending_width = width
-				wayland.windows[owner].pending_height = height
+			if owner >= 0 && owner < wayland.windows.len {
+				window_slot := &wayland.windows[owner]
+				was_fullscreen :: window_slot.is_fullscreen
+				window_slot.is_fullscreen = wl_has_toplevel_state(args, args_len, c_wl_toplevel_state_fullscreen)
+				if width > 0 && height > 0 {
+					window_slot.pending_width = width
+					window_slot.pending_height = height
+				} else if was_fullscreen && !window_slot.is_fullscreen {
+					window_slot.pending_width = window_slot.windowed_width
+					window_slot.pending_height = window_slot.windowed_height
+				}
 			}
 		}
 		if opcode == 1 {
@@ -1545,7 +1849,39 @@ fn (s &WaylandState) handle_pointer_event(opcode int, args &u8, args_len int) {
 	}
 }
 
+// queue_key_repeats queues the due `key_down` repeats of the held key. Wayland leaves key repeat to the client.
+fn (s &WaylandState) queue_key_repeats() {
+	if s.repeat_key == .key_none || s.repeat_rate <= 0 {
+		return
+	}
+	now :: time.sys_mono_now()
+	interval_ns :: u64(1000000000 / s.repeat_rate)
+	for count := 0; now >= s.next_repeat_ns; count++ {
+		if count == c_wl_max_repeat_catch_up {
+			s.next_repeat_ns = now + interval_ns
+			break
+		}
+		if s.repeat_slot < 0 || s.repeat_slot >= s.windows.len || s.windows[s.repeat_slot].state != .alive {
+			s.repeat_key = .key_none
+			return
+		}
+		s.push_event(input.Event{
+			type:      .key_down
+			window:    (u32(s.windows[s.repeat_slot].generation) << u32(16)) | u32(s.repeat_slot + 1)
+			key:       s.repeat_key
+			is_repeat: true
+		})
+		s.next_repeat_ns += interval_ns
+	}
+}
+
 fn (s &WaylandState) handle_keyboard_event(opcode int, args &u8, args_len int) {
+	if opcode == 5 && args_len >= 8 {
+		// repeat_info(rate, delay), a rate of `0` turns repeats off
+		s.repeat_rate = int(i32(binary.read_le_u32_ptr(args, 0)))
+		s.repeat_delay_ms = int(i32(binary.read_le_u32_ptr(args, 4)))
+		return
+	}
 	if opcode == 1 && args_len >= 8 {
 		// enter(serial, surface, keys)
 		s.keyboard_focus_slot = s.surface_window(binary.read_le_u32_ptr(args, 4))
@@ -1556,6 +1892,7 @@ fn (s &WaylandState) handle_keyboard_event(opcode int, args &u8, args_len int) {
 		// leave(serial, surface)
 		s.push_window_event(s.keyboard_focus_slot, .focus_out, 0.0, 0.0, .mouse_none, .key_none, 0)
 		s.keyboard_focus_slot = -1
+		s.repeat_key = .key_none
 		return
 	}
 	if opcode == 3 && args_len >= 16 {
@@ -1563,9 +1900,197 @@ fn (s &WaylandState) handle_keyboard_event(opcode int, args &u8, args_len int) {
 		key_code :: int(binary.read_le_u32_ptr(args, 8))
 		is_pressed :: binary.read_le_u32_ptr(args, 12) == u32(1)
 		event_type :: if is_pressed { input.EventType.key_down } else { .key_up }
-		s.push_window_event(s.keyboard_focus_slot, event_type, 0.0, 0.0, .mouse_none, input.key_from_code(key_code), 0)
+		key :: input.key_from_code(key_code)
+		s.push_window_event(s.keyboard_focus_slot, event_type, 0.0, 0.0, .mouse_none, key, 0)
+		// only the last pressed key repeats
+		if is_pressed && s.repeat_rate > 0 {
+			s.repeat_key = key
+			s.repeat_slot = s.keyboard_focus_slot
+			s.next_repeat_ns = time.sys_mono_now() + (u64(s.repeat_delay_ms) * u64(1000000))
+		} else if !is_pressed && key == s.repeat_key {
+			s.repeat_key = .key_none
+		}
 	}
-	// keymap(0), modifiers(4) and repeat_info(5) are ignored
+	// keymap(0) and modifiers(4) are ignored
+}
+
+// handle_data_offer_event handles the `offer` event of a `wl_data_offer`, `source_actions` and `action` are ignored.
+fn (s &WaylandState) handle_data_offer_event(object u32, opcode int, args &u8, args_len int) {
+	index :: s.data_offer_index(object)
+	if index < 0 || opcode != 0 || args_len < 4 {
+		return
+	}
+	// offer(mime_type)
+	if wl_is_interface(args, 4, int(binary.read_le_u32_ptr(args, 0)), c_wl_uri_list_mime) {
+		s.data_offers[index].has_uri_list = true
+	}
+}
+
+// data_offer_index returns the index of `wl_data_offer` `id` in `data_offers`, or `-1`.
+fn (s &WaylandState) data_offer_index(id u32) int {
+	for i, offer in s.data_offers {
+		if offer.id == id {
+			return i
+		}
+	}
+	return -1
+}
+
+// destroy_data_offer destroys `wl_data_offer` `id` and removes it from `data_offers`.
+fn (s &WaylandState) destroy_data_offer(id u32) {
+	index :: s.data_offer_index(id)
+	if index < 0 {
+		return
+	}
+	s.request(id, 2) // wl_data_offer.destroy
+	s.data_offers.delete(index)
+	if s.drag_offer == id {
+		s.drag_offer = u32(0)
+	}
+}
+
+// wl_handle_data_device_event handles the drag and drop events of the `wl_data_device`. Only drags offering
+// `text/uri-list` over a window are accepted, their drop queues the dropped files.
+fn (c &Context) wl_handle_data_device_event(wayland &WaylandState, opcode int, args &u8, args_len int) {
+	if opcode == 0 && args_len >= 4 {
+		// data_offer(id), the `offer` events of its mime types follow
+		wayland.data_offers << WaylandDataOffer{
+			id: binary.read_le_u32_ptr(args, 0)
+		}
+		return
+	}
+	if opcode == 1 && args_len >= 20 {
+		// enter(serial, surface, x, y, id)
+		serial :: binary.read_le_u32_ptr(args, 0)
+		slot :: wayland.surface_window(binary.read_le_u32_ptr(args, 4))
+		offer :: binary.read_le_u32_ptr(args, 16)
+		if wayland.drag_offer != u32(0) && wayland.drag_offer != offer {
+			wayland.destroy_data_offer(wayland.drag_offer)
+		}
+		wayland.drag_offer = offer
+		wayland.drag_slot = -1
+		offer_index :: wayland.data_offer_index(offer)
+		if offer_index < 0 {
+			return
+		}
+		if slot < 0 || !wayland.data_offers[offer_index].has_uri_list {
+			wayland.request_us(offer, 0, serial, '') // accept(serial, null), nothing to drop here
+			return
+		}
+		wayland.request_us(offer, 0, serial, c_wl_uri_list_mime) // accept
+		if wayland.data_device_manager_version >= u32(3) {
+			// set_actions(dnd_actions, preferred_action), a file manager may only offer to move files
+			wayland.request_uu(offer, 4, c_wl_dnd_action_copy | c_wl_dnd_action_move, c_wl_dnd_action_copy)
+		}
+		wayland.drag_slot = slot
+		wayland.drag_x = wl_fixed_to_f32(binary.read_le_u32_ptr(args, 8))
+		wayland.drag_y = wl_fixed_to_f32(binary.read_le_u32_ptr(args, 12))
+		wayland.push_window_event(slot, .drag_enter, wayland.drag_x, wayland.drag_y, .mouse_none, .key_none, 0)
+		return
+	}
+	if opcode == 2 {
+		// leave(), also after a drop, which ends the drag itself
+		if wayland.drag_slot >= 0 {
+			wayland.push_window_event(wayland.drag_slot, .drag_leave, wayland.drag_x, wayland.drag_y, .mouse_none, .key_none, 0)
+			wayland.drag_slot = -1
+		}
+		if wayland.drag_offer != u32(0) {
+			wayland.destroy_data_offer(wayland.drag_offer)
+		}
+		return
+	}
+	if opcode == 3 && args_len >= 12 {
+		// motion(time, x, y)
+		if wayland.drag_slot >= 0 {
+			wayland.drag_x = wl_fixed_to_f32(binary.read_le_u32_ptr(args, 4))
+			wayland.drag_y = wl_fixed_to_f32(binary.read_le_u32_ptr(args, 8))
+			wayland.push_window_event(wayland.drag_slot, .drag_move, wayland.drag_x, wayland.drag_y, .mouse_none, .key_none, 0)
+		}
+		return
+	}
+	if opcode == 4 {
+		// drop()
+		c.wl_receive_drop(wayland)
+		return
+	}
+	if opcode == 5 && args_len >= 4 {
+		// selection(id), the clipboard is not used
+		selection :: binary.read_le_u32_ptr(args, 0)
+		if selection != u32(0) && selection != wayland.drag_offer {
+			wayland.destroy_data_offer(selection)
+		}
+	}
+}
+
+// wl_receive_drop reads the `text/uri-list` of the dropped offer through a pipe and queues the dropped files.
+fn (c &Context) wl_receive_drop(wayland &WaylandState) {
+	slot :: wayland.drag_slot
+	offer :: wayland.drag_offer
+	wayland.drag_slot = -1
+	if slot < 0 || offer == u32(0) {
+		return
+	}
+	uri_list := c.wl_read_offer(wayland, offer, c_wl_uri_list_mime)
+	if wayland.data_device_manager_version >= u32(3) {
+		wayland.request(offer, 3) // finish
+	}
+	wayland.destroy_data_offer(offer)
+	paths := file_uri_list_paths(uri_list, c.allocator)
+	c.allocator.free(uri_list.str)
+	window :: (u32(wayland.windows[slot].generation) << u32(16)) | u32(slot + 1)
+	c.queue_drop(wayland.events, window, wayland.drag_x, wayland.drag_y, paths)
+	paths.free()
+}
+
+// wl_read_offer returns the data of `wl_data_offer` `offer` as `mime_type`, or an empty string if the source
+// sends none in time.
+fn (c &Context) wl_read_offer(wayland &WaylandState, offer u32, mime_type string) string {
+	pipe_fds := [2]i32{}
+	if wl_pipe2(&pipe_fds[0], c_wl_o_cloexec) != 0 {
+		return ''
+	}
+	read_fd :: int(pipe_fds[0])
+	write_fd :: int(pipe_fds[1])
+	// receive(mime_type, fd), the source writes to the pipe and closes it
+	string_wire_len :: int(mime_type.len) + 1
+	message_size :: 8 + 4 + wl_padded_len(string_wire_len)
+	message := []u8{len: message_size, @allocator: c.allocator}
+	binary.write_le_u32(&message, 0, offer)
+	binary.write_le_u32(&message, 4, (u32(message_size) << u32(16)) | u32(1))
+	binary.write_le_u32(&message, 8, u32(string_wire_len))
+	mem.memcpy(&u8(message.data) + 12, mime_type.str, isize(mime_type.len))
+	wayland.send_with_fd(&u8(message.data), message_size, write_fd) or {}
+	message.free()
+	wl_close(write_fd)
+	data := []u8{len: 4096, @allocator: c.allocator}
+	data_len := 0
+	for {
+		poll_request := pollfd{
+			fd:     read_fd
+			events: i16(1) // POLLIN
+		}
+		if wl_poll(&poll_request, u64(1), c_wl_drop_read_timeout_ms) <= 0 {
+			break
+		}
+		if data_len == data.len {
+			bigger := []u8{len: data.len * 2, @allocator: c.allocator}
+			mem.memcpy(bigger.data, data.data, isize(data_len))
+			data.free()
+			data = bigger
+		}
+		received :: int(wl_read(read_fd, &u8(data.data) + data_len, usize(data.len - data_len)))
+		if received <= 0 {
+			break
+		}
+		data_len += received
+	}
+	wl_close(read_fd)
+	text :: string{
+		str: &u8(data.data)
+		len: u32(data_len)
+	}.clone(c.allocator)
+	data.free()
+	return text
 }
 
 // surface_window returns the window slot index owning wl_surface `surface`, or `-1`.
@@ -1608,6 +2133,20 @@ fn wl_is_interface(args &u8, string_offset int, string_wire_len int, name string
 		return false
 	}
 	return mem.memcmp(args + string_offset, name.str, isize(name.len)) == 0
+}
+
+// wl_has_toplevel_state returns `true` if the `states` array of `xdg_toplevel.configure` arguments `args` has `state`.
+fn wl_has_toplevel_state(args &u8, args_len int, state u32) bool {
+	if args_len < 12 {
+		return false
+	}
+	states_len :: int(binary.read_le_u32_ptr(args, 8))
+	for offset := 12; offset + 4 <= args_len && offset + 4 <= 12 + states_len; offset += 4 {
+		if binary.read_le_u32_ptr(args, offset) == state {
+			return true
+		}
+	}
+	return false
 }
 
 // wl_padded_len returns the wire length of a string argument of `wire_len` bytes, padded to 4 bytes.

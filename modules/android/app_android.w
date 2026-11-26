@@ -762,6 +762,15 @@ pub fn show_keyboard() ! {
 	call_activity_method('showSoftKeyboard', '()V', nil)!
 }
 
+// set_fullscreen hides the status and navigation bars if `is_fullscreen` (immersive mode), or shows them, through
+// `WActivity.setFullscreen`.
+pub fn set_fullscreen(is_fullscreen bool) ! {
+	// one `jboolean` `jvalue`
+	args := [1]i64{}
+	args[0] = if is_fullscreen { 1 } else { 0 }
+	call_activity_method('setFullscreen', '(Z)V', &args[0])!
+}
+
 // hide_keyboard hides the soft keyboard through `WActivity.hideSoftKeyboard`.
 pub fn hide_keyboard() ! {
 	call_activity_method('hideSoftKeyboard', '()V', nil)!

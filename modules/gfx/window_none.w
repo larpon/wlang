@@ -81,6 +81,26 @@ pub fn (c &Context) window_display(window Window) Display {
 	return Display{}
 }
 
+pub fn (c &Context) set_window_title(window Window, title string) ! {
+	return error(c_window_none_error)
+}
+
+pub fn (c &Context) set_window_icon(window Window, icons []WindowIcon) ! {
+	return error(c_window_none_error)
+}
+
+pub fn (c &Context) set_window_fullscreen(window Window, is_fullscreen bool) ! {
+	return error(c_window_none_error)
+}
+
+pub fn (c &Context) is_window_fullscreen(window Window) bool {
+	return false
+}
+
+fn (c &Context) window_events(window Window) !&input.Input {
+	return error(c_window_none_error)
+}
+
 pub fn (c &Context) poll_event(event &input.Event) bool {
 	return false
 }

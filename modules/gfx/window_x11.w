@@ -37,6 +37,9 @@ c_x_map_window :: u8(8)
 c_x_configure_window :: u8(12)
 c_x_intern_atom :: u8(16)
 c_x_change_property :: u8(18)
+c_x_delete_property :: u8(19)
+c_x_convert_selection :: u8(24)
+c_x_translate_coordinates :: u8(40)
 c_x_send_event :: u8(25)
 c_x_change_window_attributes :: u8(2)
 c_x_get_atom_name :: u8(17)
@@ -55,6 +58,7 @@ c_x_motion_notify :: 6
 c_x_expose :: 12
 c_x_configure_notify :: 22
 c_x_property_notify :: 28
+c_x_selection_notify :: 31
 c_x_client_message :: 33
 
 // X11 predefined atoms
@@ -64,6 +68,7 @@ c_x_atom_string :: u32(31)
 c_x_atom_wm_name :: u32(39)
 c_x_atom_wm_normal_hints :: u32(40)
 c_x_atom_wm_size_hints :: u32(41)
+c_x_atom_window :: u32(33)
 
 c_x_recv_buffer_size :: 262144
 
@@ -81,40 +86,83 @@ struct XWinSlot {
 	is_decorated        bool
 	is_vsync            bool
 	next_present_ns     u64 // monotonic, `0` presents at once
+	is_fullscreen       bool
+	is_fullscreen_stale bool // `_NET_WM_STATE` changed, `poll_event` reads it again
+	windowed            Rect // position and size before a fullscreen without window manager
 	should_close        bool
+}
+
+// XDragState is the XDND drag over a window, with the steps `poll_event` still has to answer.
+struct XDragState {
+	source               u32 // window of the drag source, `0` if there is no drag
+	version              int
+	slot_index           int = -1
+	has_uri_list         bool
+	needs_type_list      bool // the source has more than 3 types, they are in its `XdndTypeList`
+	has_entered          bool // `drag_enter` is queued
+	is_position_pending  bool
+	is_drop_pending      bool
+	is_selection_pending bool // the `text/uri-list` of a drop is requested
+	is_selection_ready   bool
+	selection_property   u32
+	root_x               int
+	root_y               int
+	x                    f32
+	y                    f32
+	drop_time            u32
 }
 
 // XState is the per `Context` state of the pure W X11 window backend, which uses the X11 core wire protocol
 // over the display socket without libX11/xcb.
 struct XState {
-	socket_fd                int
-	resource_id_base         u32
-	resource_id_mask         u32
-	next_resource_id         u32
-	root_window              u32
-	root_visual              u32
-	root_depth               u8
-	root_width               int
-	root_height              int
-	displays                 []DisplayInfo
-	randr_opcode             u8 // major opcode of RandR 1.5, `0` if server does not have one
-	randr_first_event        int
-	net_workarea_atom        u32
-	net_current_desktop_atom u32
-	are_displays_stale       bool // a display or work area change arrived, `poll_event` reads the displays again
-	wm_protocols_atom        u32
-	wm_delete_window_atom    u32
-	net_wm_moveresize_atom   u32
-	motif_wm_hints_atom      u32
-	pointer_root_x           int
-	pointer_root_y           int
-	receive_buffer           []u8
-	received_len             int
-	readback_scratch         []u8
-	events                   &input.Input
-	windows                  []XWinSlot
-	is_dead                  bool
-	dead_reason              string
+	socket_fd                    int
+	resource_id_base             u32
+	resource_id_mask             u32
+	next_resource_id             u32
+	root_window                  u32
+	root_visual                  u32
+	root_depth                   u8
+	root_width                   int
+	root_height                  int
+	displays                     []DisplayInfo
+	randr_opcode                 u8 // major opcode of RandR 1.5, `0` if server does not have one
+	randr_first_event            int
+	net_workarea_atom            u32
+	net_current_desktop_atom     u32
+	are_displays_stale           bool // a display or work area change arrived, `poll_event` reads the displays again
+	wm_protocols_atom            u32
+	wm_delete_window_atom        u32
+	net_wm_moveresize_atom       u32
+	motif_wm_hints_atom          u32
+	net_wm_name_atom             u32
+	utf8_string_atom             u32
+	net_wm_icon_atom             u32
+	net_wm_state_atom            u32
+	net_wm_state_fullscreen_atom u32
+	net_supporting_wm_check_atom u32
+	xdnd_aware_atom              u32
+	xdnd_enter_atom              u32
+	xdnd_position_atom           u32
+	xdnd_status_atom             u32
+	xdnd_leave_atom              u32
+	xdnd_drop_atom               u32
+	xdnd_finished_atom           u32
+	xdnd_selection_atom          u32
+	xdnd_type_list_atom          u32
+	xdnd_action_copy_atom        u32
+	uri_list_atom                u32
+	drag                         XDragState
+	max_request_bytes            int
+	held_keys                    [256]bool // key codes of held keys, a press of a held key is an auto-repeat
+	pointer_root_x               int
+	pointer_root_y               int
+	receive_buffer               []u8
+	received_len                 int
+	readback_scratch             []u8
+	events                       &input.Input
+	windows                      []XWinSlot
+	is_dead                      bool
+	dead_reason                  string
 }
 
 fn (c &Context) window_shutdown() {
@@ -155,13 +203,16 @@ fn (c &Context) x_state() !&XState {
 	}
 	display_number :: x_display_number(display)
 	if display_number < 0 {
-		return error('gfx: can not parse DISPLAY "${display}"'@error)
+		message :: 'gfx: can not parse DISPLAY "${display}"'@error
+		c.allocator.free(display.str)
+		return error(message)
 	}
+	c.allocator.free(display.str)
 	socket_fd :: x_socket(c_x_af_unix, c_x_sock_stream, 0)
 	if socket_fd < 0 {
 		return error('gfx: can not create a unix socket for the X connection'@error)
 	}
-	socket_path :: '/tmp/.X11-unix/X${display_number}'
+	socket_path :: '/tmp/.X11-unix/X${display_number}'@temp
 	socket_address := x_sockaddr_un{
 		sun_family: u16(c_x_af_unix)
 	}
@@ -188,6 +239,26 @@ fn (c &Context) x_state() !&XState {
 	x11.net_wm_moveresize_atom = c.x_intern_atom(x11, '_NET_WM_MOVERESIZE')!
 	x11.net_workarea_atom = c.x_intern_atom(x11, '_NET_WORKAREA')!
 	x11.net_current_desktop_atom = c.x_intern_atom(x11, '_NET_CURRENT_DESKTOP')!
+	x11.net_wm_name_atom = c.x_intern_atom(x11, '_NET_WM_NAME')!
+	x11.utf8_string_atom = c.x_intern_atom(x11, 'UTF8_STRING')!
+	x11.net_wm_icon_atom = c.x_intern_atom(x11, '_NET_WM_ICON')!
+	x11.net_wm_state_atom = c.x_intern_atom(x11, '_NET_WM_STATE')!
+	x11.net_wm_state_fullscreen_atom = c.x_intern_atom(x11, '_NET_WM_STATE_FULLSCREEN')!
+	x11.net_supporting_wm_check_atom = c.x_intern_atom(x11, '_NET_SUPPORTING_WM_CHECK')!
+	x11.xdnd_aware_atom = c.x_intern_atom(x11, 'XdndAware')!
+	x11.xdnd_enter_atom = c.x_intern_atom(x11, 'XdndEnter')!
+	x11.xdnd_position_atom = c.x_intern_atom(x11, 'XdndPosition')!
+	x11.xdnd_status_atom = c.x_intern_atom(x11, 'XdndStatus')!
+	x11.xdnd_leave_atom = c.x_intern_atom(x11, 'XdndLeave')!
+	x11.xdnd_drop_atom = c.x_intern_atom(x11, 'XdndDrop')!
+	x11.xdnd_finished_atom = c.x_intern_atom(x11, 'XdndFinished')!
+	x11.xdnd_selection_atom = c.x_intern_atom(x11, 'XdndSelection')!
+	x11.xdnd_type_list_atom = c.x_intern_atom(x11, 'XdndTypeList')!
+	x11.xdnd_action_copy_atom = c.x_intern_atom(x11, 'XdndActionCopy')!
+	x11.uri_list_atom = c.x_intern_atom(x11, 'text/uri-list')!
+	x11.drag.slot_index = -1
+	// without detectable auto-repeat a held key repeats as release and press pairs
+	c.x_enable_detectable_repeat(x11) or {}
 	c.x_watch_displays(x11)
 	x11.displays.free()
 	x11.displays = c.x_read_displays(x11)
@@ -367,6 +438,7 @@ fn (c &Context) x_handshake(x11 &XState, display_number int) ! {
 	}
 	x11.resource_id_base = binary.read_le_u32_ptr(reply, 12)
 	x11.resource_id_mask = binary.read_le_u32_ptr(reply, 16)
+	x11.max_request_bytes = int(binary.read_le_u16_ptr(reply, 26)) * 4
 	vendor_len :: int(binary.read_le_u16_ptr(reply, 24))
 	pixmap_format_count :: int(reply[29])
 	// the first screen follows the 40 byte header, the padded vendor and the 8 byte pixmap formats
@@ -399,6 +471,7 @@ pub fn (c &Context) make_window(desc WindowDesc) !Window {
 	if desc.width <= 0 || desc.height <= 0 {
 		return error('gfx: make_window needs positive dimensions, got ${desc.width}x${desc.height}'@error)
 	}
+	check_window_icons(desc.icons)!
 	x11 := c.x_state()!
 	for i := 0; i < x11.windows.len; i++ {
 		if x11.windows[i].state == .free {
@@ -426,12 +499,14 @@ fn (c &Context) x_open_window(x11 &XState, slot_index int, desc WindowDesc) ! {
 	window.is_vsync = desc.is_vsync
 	window.next_present_ns = u64(0)
 	window.should_close = false
+	window.is_fullscreen = false
+	window.is_fullscreen_stale = false
 	x_window_id :: x_new_resource_id(x11)
 	window.x_window_id = x_window_id
 	place_bounds :: c.window_place_bounds(desc)
 	window.screen_x = window_place_coord(desc.x, place_bounds.x, place_bounds.w, desc.width)
 	window.screen_y = window_place_coord(desc.y, place_bounds.y, place_bounds.h, desc.height)
-	event_mask :: c_x_exposure_mask | c_x_key_press_mask | c_x_key_release_mask | c_x_button_press_mask | c_x_button_release_mask | c_x_pointer_motion_mask | c_x_structure_notify_mask
+	event_mask :: c_x_exposure_mask | c_x_key_press_mask | c_x_key_release_mask | c_x_button_press_mask | c_x_button_release_mask | c_x_pointer_motion_mask | c_x_structure_notify_mask | c_x_property_change_mask
 	// CreateWindow with a single CWEventMask value
 	request := [36]u8{}
 	request[0] = c_x_create_window
@@ -449,8 +524,20 @@ fn (c &Context) x_open_window(x11 &XState, slot_index int, desc WindowDesc) ! {
 	binary.write_le_u32_ptr(&request[0], 28, u32(0x00000800)) // value mask CWEventMask
 	binary.write_le_u32_ptr(&request[0], 32, event_mask)
 	x_send_raw(x11, &request[0], 36)
-	x_set_title(x11, x_window_id, if desc.title.len > 0 { desc.title } else { 'W gfx' }, c.allocator)
+	x_set_title(x11, x_window_id, if desc.title.len > 0 { desc.title } else { 'W gfx' })
 	x_set_wm_protocols(x11, x_window_id)
+	// XDND version 5
+	xdnd_version := u32(5)
+	x_change_property(x11, x_window_id, x11.xdnd_aware_atom, c_x_atom_atom, 32, &u8(&xdnd_version), 1)
+	if desc.icons.len > 0 {
+		c.x_set_icon(x11, x_window_id, desc.icons)
+	}
+	// a window manager reads the state of a window on map
+	has_window_manager :: c.x_has_window_manager(x11)
+	if desc.is_fullscreen && has_window_manager {
+		x_change_property(x11, x_window_id, x11.net_wm_state_atom, c_x_atom_atom, 32, &u8(&x11.net_wm_state_fullscreen_atom), 1)
+		window.is_fullscreen = true
+	}
 	// without position hint window managers place windows themselves
 	if desc.x != c_window_pos_auto || desc.y != c_window_pos_auto {
 		x_set_position_hint(x11, x_window_id, window.screen_x, window.screen_y)
@@ -467,6 +554,9 @@ fn (c &Context) x_open_window(x11 &XState, slot_index int, desc WindowDesc) ! {
 	binary.write_le_u16_ptr(&map_request[0], 2, u16(2))
 	binary.write_le_u32_ptr(&map_request[0], 4, x_window_id)
 	x_send_raw(x11, &map_request[0], 8)
+	if desc.is_fullscreen && !has_window_manager {
+		c.x_cover_display(x11, slot_index, true)!
+	}
 	c.x_flush_reads(x11)
 }
 
@@ -476,6 +566,11 @@ fn (c &Context) x_destroy_window(x11 &XState, slot_index int) {
 		c.destroy_image(window.image)
 		window.image = Image{
 			id: u32(0)
+		}
+	}
+	if x11.drag.slot_index == slot_index {
+		x11.drag = XDragState{
+			slot_index: -1
 		}
 	}
 	if window.x_window_id != u32(0) {
@@ -625,6 +720,53 @@ pub fn (c &Context) set_vsync(window Window, is_vsync bool) ! {
 pub fn (c &Context) is_vsync(window Window) bool {
 	slot :: c.x_window(window) or { return false }
 	return slot.is_vsync
+}
+
+// set_window_title sets the title of `window`, `_NET_WM_NAME` and `WM_NAME`.
+pub fn (c &Context) set_window_title(window Window, title string) ! {
+	slot :: c.x_window(window)!
+	x11 := &XState(c.window_state)
+	x_set_title(x11, slot.x_window_id, title)
+	c.x_flush_reads(x11)
+}
+
+// set_window_icon sets `_NET_WM_ICON` of `window` to the sizes in `icons`, an empty `icons` removes it.
+pub fn (c &Context) set_window_icon(window Window, icons []WindowIcon) ! {
+	slot :: c.x_window(window)!
+	check_window_icons(icons)!
+	x11 := &XState(c.window_state)
+	c.x_set_icon(x11, slot.x_window_id, icons)
+	c.x_flush_reads(x11)
+}
+
+// set_window_fullscreen asks the window manager through `_NET_WM_STATE` to show `window` fullscreen if `is_fullscreen`,
+// or to restore it. Without a window manager the window covers its display itself. A `resize` event follows.
+pub fn (c &Context) set_window_fullscreen(window Window, is_fullscreen bool) ! {
+	slot_index :: c.window_index(window)!
+	x11 := &XState(c.window_state)
+	slot := &x11.windows[slot_index]
+	if !c.x_has_window_manager(x11) {
+		c.x_cover_display(x11, slot_index, is_fullscreen)!
+		c.x_flush_reads(x11)
+		return
+	}
+	// `_NET_WM_STATE` client message of action remove (0) or add (1), the first property and source application (1)
+	action :: if is_fullscreen { u32(1) } else { u32(0) }
+	x_send_client_message(x11, x11.root_window, c_x_substructure_notify_mask | c_x_substructure_redirect_mask, slot.x_window_id, x11.net_wm_state_atom, [5]u32{action, x11.net_wm_state_fullscreen_atom, 0, 1, 0})
+	slot.is_fullscreen = is_fullscreen
+	c.x_flush_reads(x11)
+}
+
+// is_window_fullscreen returns `true` if `window` is fullscreen.
+pub fn (c &Context) is_window_fullscreen(window Window) bool {
+	slot :: c.x_window(window) or { return false }
+	return slot.is_fullscreen
+}
+
+// window_events returns the event queue of `window`.
+fn (c &Context) window_events(window Window) !&input.Input {
+	c.window_index(window)!
+	return (&XState(c.window_state)).events
 }
 
 // window_should_close returns `true` after the user asked `window` to close.

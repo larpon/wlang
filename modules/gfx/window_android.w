@@ -30,6 +30,7 @@ fn ANativeWindow_unlockAndPost(window &void) i32 $foreign libandroid_window
 fn AInputEvent_getType(event &void) i32 $foreign libandroid_window
 fn AKeyEvent_getAction(event &void) i32 $foreign libandroid_window
 fn AKeyEvent_getKeyCode(event &void) i32 $foreign libandroid_window
+fn AKeyEvent_getRepeatCount(event &void) i32 $foreign libandroid_window
 fn AMotionEvent_getAction(event &void) i32 $foreign libandroid_window
 fn AMotionEvent_getButtonState(event &void) i32 $foreign libandroid_window
 fn AMotionEvent_getPointerCount(event &void) usize $foreign libandroid_window
@@ -74,6 +75,7 @@ struct AndroidWindowState {
 	native_window    &void // `nil` while Java/Android activity has no window
 	egl_surface      &void
 	is_vsync         bool
+	is_fullscreen    bool
 	should_close     bool
 	button_state     i32
 	readback_scratch []u8
@@ -119,9 +121,14 @@ pub fn (c &Context) make_window(desc WindowDesc) !Window {
 	if !c.valid {
 		return error('gfx: make_window called on an invalid context'@error)
 	}
+	check_window_icons(desc.icons)!
 	state := c.android_state()!
 	if state.is_open {
 		return error('gfx: Android activity has only one window'@error)
+	}
+	if desc.is_fullscreen {
+		android.set_fullscreen(true)!
+		state.is_fullscreen = true
 	}
 	app_event := android.Event{}
 	for android.window() == nil {
@@ -308,7 +315,12 @@ fn (s &AndroidWindowState) handle_input_event(input_event &void) bool {
 			return false
 		}
 		key_event_type :: if action == c_android_key_down { input.EventType.key_down } else { .key_up }
-		s.push_window_event(key_event_type, 0.0, 0.0, .mouse_none, key, 0)
+		s.events.push(input.Event{
+			type:      key_event_type
+			window:    s.window().id
+			key:       key
+			is_repeat: key_event_type == .key_down && AKeyEvent_getRepeatCount(input_event) > 0
+		})
 		return true
 	}
 	if event_type != c_android_input_motion {
@@ -477,6 +489,38 @@ pub fn (c &Context) is_window_decorated(window Window) bool {
 	return false
 }
 
+// set_window_title checks `window`. An Android window has no title, the app label of the manifest is shown.
+pub fn (c &Context) set_window_title(window Window, title string) ! {
+	c.android_check_window(window)!
+}
+
+// set_window_icon checks `window` and `icons`. The launcher icon of the APK is the icon of an Android app.
+pub fn (c &Context) set_window_icon(window Window, icons []WindowIcon) ! {
+	c.android_check_window(window)!
+	check_window_icons(icons)!
+}
+
+// set_window_fullscreen hides the status and navigation bars (immersive mode) if `is_fullscreen`, or shows them.
+// A `resize` event follows if the native window changes size.
+pub fn (c &Context) set_window_fullscreen(window Window, is_fullscreen bool) ! {
+	c.android_check_window(window)!
+	android.set_fullscreen(is_fullscreen)!
+	state := &AndroidWindowState(c.window_state)
+	state.is_fullscreen = is_fullscreen
+}
+
+// is_window_fullscreen returns `true` if `window` hides the system bars.
+pub fn (c &Context) is_window_fullscreen(window Window) bool {
+	c.android_check_window(window) or { return false }
+	return (&AndroidWindowState(c.window_state)).is_fullscreen
+}
+
+// window_events returns the event queue of `window`.
+fn (c &Context) window_events(window Window) !&input.Input {
+	c.android_check_window(window)!
+	return (&AndroidWindowState(c.window_state)).events
+}
+
 pub fn (c &Context) set_window_pos(window Window, x int, y int) ! {
 	return error('gfx: an Android window can not be moved'@error)
 }
@@ -541,7 +585,7 @@ pub fn (c &Context) window_display(window Window) Display {
 pub fn (c &Context) poll_event(event &input.Event) bool {
 	state := c.android_state() or { return false }
 	c.android_pump(state)
-	return state.events.poll(event)
+	return c.window_poll(state.events, event)
 }
 
 // android_set_soft_keyboard shows or hides the soft keyboard through `WActivity`.

@@ -8,6 +8,7 @@ user32 :: $system_library 'user32'
 gdi32 :: $system_library 'gdi32'
 dwmapi :: $system_library 'dwmapi'
 shcore :: $system_library 'shcore'
+shell32 :: $system_library 'shell32'
 
 $c kernel32 {
 	#define WIN32_LEAN_AND_MEAN
@@ -33,6 +34,12 @@ $c dwmapi {
 $c shcore {
 	#include <shellscalingapi.h>
 	$flag .ld -lshcore
+}
+
+$c shell32 {
+	#include <windows.h>
+	#include <shellapi.h>
+	$flag .ld -lshell32
 }
 
 @[foreign: user32; typedef; size: 16]
@@ -73,6 +80,15 @@ struct WNDCLASSEXW {
 	lpszMenuName  &u16
 	lpszClassName &u16
 	hIconSm       &void
+}
+
+@[foreign: user32; typedef; size: 32]
+struct ICONINFO {
+	fIcon    i32
+	xHotspot u32
+	yHotspot u32
+	hbmMask  &void
+	hbmColor &void
 }
 
 @[foreign: user32; typedef; size: 104]
@@ -130,6 +146,18 @@ fn SetProcessDpiAwarenessContext(dpi_context &void) int $foreign user32
 fn SetDIBitsToDevice(hdc &void, x i32, y i32, width u32, height u32, src_x i32, src_y i32, start_line u32, line_count u32, bits &void, info &BITMAPINFOHEADER, usage u32) i32 $foreign gdi32
 fn DwmFlush() i32 $foreign dwmapi
 fn GetDpiForMonitor(monitor &void, dpi_type i32, dpi_x &u32, dpi_y &u32) i32 $foreign shcore
+fn SetWindowTextW(hwnd &void, text &u16) int $foreign user32
+fn GetSystemMetrics(index i32) i32 $foreign user32
+fn CreateIconIndirect(info &ICONINFO) &void $foreign user32
+fn DestroyIcon(icon &void) int $foreign user32
+fn MonitorFromWindow(hwnd &void, flags u32) &void $foreign user32
+fn CreateDIBSection(hdc &void, info &BITMAPINFOHEADER, usage u32, bits &&void, section &void, offset u32) &void $foreign gdi32
+fn CreateBitmap(width i32, height i32, planes u32, bit_count u32, bits &void) &void $foreign gdi32
+fn DeleteObject(object &void) int $foreign gdi32
+fn DragAcceptFiles(hwnd &void, is_accept int) $foreign shell32
+fn DragQueryFileW(drop &void, index u32, file &u16, file_len u32) u32 $foreign shell32
+fn DragQueryPoint(drop &void, point &POINT) int $foreign shell32
+fn DragFinish(drop &void) $foreign shell32
 
 // window messages
 c_win_wm_move :: u32(0x0003)
@@ -160,6 +188,13 @@ c_win_wm_pointerupdate :: u32(0x0245)
 c_win_wm_pointerdown :: u32(0x0246)
 c_win_wm_pointerup :: u32(0x0247)
 c_win_wm_dpichanged :: u32(0x02E0)
+c_win_wm_seticon :: u32(0x0080)
+c_win_wm_dropfiles :: u32(0x0233)
+c_win_icon_small :: u64(0)
+c_win_icon_big :: u64(1)
+c_win_sm_cxicon :: i32(11)
+c_win_sm_cxsmicon :: i32(49)
+c_win_monitor_defaulttonearest :: u32(2)
 
 c_win_ws_overlappedwindow :: u32(0x00CF0000) // title bar, borders and system menu
 c_win_ws_popup :: u32(0x80000000) // borderless
@@ -185,18 +220,22 @@ c_win_class_name :: 'W gfx'
 
 // WinSlot is one preallocated Win32 window pool entry.
 struct WinSlot {
-	generation   u16
-	state        ResourceState
-	width        int
-	height       int
-	image        Image
-	hwnd         &void
-	client_x     int // screen position of the client area
-	client_y     int
-	style        u32
-	is_decorated bool
-	is_vsync     bool
-	should_close bool
+	generation    u16
+	state         ResourceState
+	width         int
+	height        int
+	image         Image
+	hwnd          &void
+	client_x      int // screen position of the client area
+	client_y      int
+	style         u32
+	is_decorated  bool
+	is_vsync      bool
+	big_icon      &void // HICON of `WM_SETICON`, `nil` if none
+	small_icon    &void
+	is_fullscreen bool
+	windowed      Rect // client area before fullscreen
+	should_close  bool
 }
 
 // WinState is the per `Context` state of the Win32 window backend.
@@ -296,6 +335,7 @@ pub fn (c &Context) make_window(desc WindowDesc) !Window {
 	if desc.width <= 0 || desc.height <= 0 {
 		return error('gfx: make_window needs positive dimensions, got ${desc.width}x${desc.height}'@error)
 	}
+	check_window_icons(desc.icons)!
 	win := c.win_state()!
 	for i := 0; i < win.windows.len; i++ {
 		if win.windows[i].state == .free {
@@ -339,9 +379,17 @@ fn (c &Context) win_open_window(win &WinState, slot_index int, desc WindowDesc) 
 		return error('gfx: CreateWindowExW failed'@error)
 	}
 	window.hwnd = hwnd
+	window.is_fullscreen = false
 	SetWindowLongPtrW(hwnd, c_win_gwlp_userdata, i64(usize(&void(win))))
+	DragAcceptFiles(hwnd, 1)
+	if desc.icons.len > 0 {
+		win_set_icons(window, desc.icons)!
+	}
 	ShowWindow(hwnd, c_win_sw_show)
 	win.read_client_pos(slot_index)
+	if desc.is_fullscreen {
+		c.win_set_fullscreen(window, true)
+	}
 	c.win_pump_messages()
 }
 
@@ -378,6 +426,7 @@ fn (c &Context) win_destroy_window(win &WinState, slot_index int) {
 		DestroyWindow(window.hwnd)
 		window.hwnd = nil
 	}
+	win_destroy_icons(window)
 	window.state = .free
 	window.generation++
 	if window.generation == u16(0) {
@@ -513,9 +562,152 @@ fn win_hit_test_code(edge ResizeEdge) u64 {
 pub fn (c &Context) set_window_decorated(window Window, is_decorated bool) ! {
 	slot := c.win_window(window)!
 	slot.style = if is_decorated { c_win_ws_overlappedwindow } else { c_win_ws_popup }
+	slot.is_decorated = is_decorated
+	// a fullscreen window gets the style back on leaving fullscreen
+	if slot.is_fullscreen {
+		return
+	}
 	SetWindowLongPtrW(slot.hwnd, c_win_gwl_style, i64(slot.style | c_win_ws_visible))
 	slot.is_decorated = is_decorated
 	c.win_set_outer_rect(slot, slot.client_x, slot.client_y, c_win_swp_framechanged)
+}
+
+// set_window_title sets the title of `window`.
+pub fn (c &Context) set_window_title(window Window, title string) ! {
+	slot :: c.win_window(window)!
+	wide_title :: title.to_wide(allocator: c.allocator)
+	SetWindowTextW(slot.hwnd, wide_title)
+	c.allocator.free(wide_title)
+}
+
+// set_window_icon sets the big and small icon of `window` to the sizes in `icons` closest to the system icon sizes,
+// an empty `icons` gives it the default icon.
+pub fn (c &Context) set_window_icon(window Window, icons []WindowIcon) ! {
+	slot := c.win_window(window)!
+	check_window_icons(icons)!
+	win_set_icons(slot, icons)!
+}
+
+// win_set_icons sends `WM_SETICON` of the icons in `icons` closest to the system icon sizes to the window of `slot`.
+fn win_set_icons(slot &WinSlot, icons []WindowIcon) ! {
+	old_big_icon :: slot.big_icon
+	old_small_icon :: slot.small_icon
+	slot.big_icon = nil
+	slot.small_icon = nil
+	if icons.len > 0 {
+		slot.big_icon = win_create_icon(icons[closest_window_icon(icons, int(GetSystemMetrics(c_win_sm_cxicon)))])
+		slot.small_icon = win_create_icon(icons[closest_window_icon(icons, int(GetSystemMetrics(c_win_sm_cxsmicon)))])
+		if slot.big_icon == nil || slot.small_icon == nil {
+			win_destroy_icons(slot)
+			slot.big_icon = old_big_icon
+			slot.small_icon = old_small_icon
+			return error('gfx: CreateIconIndirect failed'@error)
+		}
+	}
+	SendMessageW(slot.hwnd, c_win_wm_seticon, c_win_icon_big, i64(usize(slot.big_icon)))
+	SendMessageW(slot.hwnd, c_win_wm_seticon, c_win_icon_small, i64(usize(slot.small_icon)))
+	if old_big_icon != nil {
+		DestroyIcon(old_big_icon)
+	}
+	if old_small_icon != nil {
+		DestroyIcon(old_small_icon)
+	}
+}
+
+fn win_destroy_icons(slot &WinSlot) {
+	if slot.big_icon != nil {
+		DestroyIcon(slot.big_icon)
+		slot.big_icon = nil
+	}
+	if slot.small_icon != nil {
+		DestroyIcon(slot.small_icon)
+		slot.small_icon = nil
+	}
+}
+
+// win_create_icon returns an HICON of `icon`, a 32 bit BGRA bitmap with alpha and an opaque mask, or `nil`.
+fn win_create_icon(icon WindowIcon) &void {
+	// a negative height is a top-down DIB
+	header := BITMAPINFOHEADER{
+		biSize:     u32($sizeof(BITMAPINFOHEADER))
+		biWidth:    i32(icon.width)
+		biHeight:   i32(-icon.height)
+		biPlanes:   u16(1)
+		biBitCount: u16(32)
+	}
+	bits := &void(nil)
+	color :: CreateDIBSection(nil, &header, 0, &bits, nil, 0)
+	if color == nil {
+		return nil
+	}
+	bgra := &u8(bits)
+	for i := 0; i < icon.width * icon.height * 4; i += 4 {
+		bgra[i] = icon.pixels[i + 2]
+		bgra[i + 1] = icon.pixels[i + 1]
+		bgra[i + 2] = icon.pixels[i]
+		bgra[i + 3] = icon.pixels[i + 3]
+	}
+	// the 1 bit mask rows are 2 byte aligned, all 0 bits are opaque and the alpha of `color` applies
+	mask_bits := []u8{len: (((icon.width + 15) / 16) * 2) * icon.height}
+	mask :: CreateBitmap(i32(icon.width), i32(icon.height), 1, 1, mask_bits.data)
+	mask_bits.free()
+	info := ICONINFO{
+		fIcon:    1
+		hbmMask:  mask
+		hbmColor: color
+	}
+	hicon :: CreateIconIndirect(&info)
+	DeleteObject(color)
+	if mask != nil {
+		DeleteObject(mask)
+	}
+	return hicon
+}
+
+// set_window_fullscreen makes `window` a borderless window covering its monitor if `is_fullscreen`, or restores its
+// style, position and size. A `resize` event follows.
+pub fn (c &Context) set_window_fullscreen(window Window, is_fullscreen bool) ! {
+	slot := c.win_window(window)!
+	c.win_set_fullscreen(slot, is_fullscreen)
+}
+
+fn (c &Context) win_set_fullscreen(slot &WinSlot, is_fullscreen bool) {
+	if slot.is_fullscreen == is_fullscreen {
+		return
+	}
+	slot.is_fullscreen = is_fullscreen
+	if is_fullscreen {
+		slot.windowed = Rect{
+			x: slot.client_x
+			y: slot.client_y
+			w: slot.width
+			h: slot.height
+		}
+		monitor_info := MONITORINFOEXW{
+			cbSize: u32($sizeof(MONITORINFOEXW))
+		}
+		GetMonitorInfoW(MonitorFromWindow(slot.hwnd, c_win_monitor_defaulttonearest), &monitor_info)
+		bounds :: win_rect(monitor_info.rcMonitor)
+		SetWindowLongPtrW(slot.hwnd, c_win_gwl_style, i64(c_win_ws_popup | c_win_ws_visible))
+		SetWindowPos(slot.hwnd, nil, i32(bounds.x), i32(bounds.y), i32(bounds.w), i32(bounds.h), c_win_swp_framechanged | c_win_swp_noactivate)
+	} else {
+		SetWindowLongPtrW(slot.hwnd, c_win_gwl_style, i64(slot.style | c_win_ws_visible))
+		outer :: win_outer_rect(slot.style, slot.windowed.x, slot.windowed.y, slot.windowed.w, slot.windowed.h)
+		SetWindowPos(slot.hwnd, nil, outer.left, outer.top, outer.right - outer.left, outer.bottom - outer.top, c_win_swp_framechanged | c_win_swp_nozorder | c_win_swp_noactivate)
+	}
+	c.win_pump_messages()
+}
+
+// is_window_fullscreen returns `true` if `window` covers its monitor.
+pub fn (c &Context) is_window_fullscreen(window Window) bool {
+	slot :: c.win_window(window) or { return false }
+	return slot.is_fullscreen
+}
+
+// window_events returns the event queue of `window`.
+fn (c &Context) window_events(window Window) !&input.Input {
+	c.win_window(window)!
+	return (&WinState(c.window_state)).events
 }
 
 // is_window_decorated returns `true` if `window` has a title bar and borders.
@@ -683,7 +875,7 @@ pub fn (c &Context) poll_event(event &input.Event) bool {
 	if win.are_displays_stale {
 		c.win_update_displays(win)
 	}
-	return win.events.poll(event)
+	return c.window_poll(win.events, event)
 }
 
 // win_window_proc is the window procedure of all windows. It queues their events.
@@ -740,7 +932,15 @@ fn win_window_proc(hwnd &void, message u32, w_param u64, l_param i64) i64 {
 		} else {
 			.key_up
 		}
-		win.queue_event(slot_index, event_type, 0.0, 0.0, .mouse_none, input.key_from_win_scancode(scan_code, is_extended), 0)
+
+		// lParam bit 30 is the previous key state, set for an auto-repeat
+		win.events.push(input.Event{
+			type:      event_type
+			window:    win_window_handle(win, slot_index).id
+			key:       input.key_from_win_scancode(scan_code, is_extended)
+			is_repeat: event_type == .key_down && ((l_param >> 30) & 1) != 0
+		})
+
 		// system keys go on to `DefWindowProcW`, so Alt+F4 still closes the window
 		if message == c_win_wm_syskeydown || message == c_win_wm_syskeyup {
 			return DefWindowProcW(hwnd, message, w_param, l_param)
@@ -796,6 +996,10 @@ fn win_window_proc(hwnd &void, message u32, w_param u64, l_param i64) i64 {
 		win.queue_event(slot_index, event_type, f32(point.x), f32(point.y), .mouse_none, .key_none, int(pointer_id))
 		return 0
 	}
+	if message == c_win_wm_dropfiles {
+		win.queue_dropped_files(slot_index, &void(usize(w_param)))
+		return 0
+	}
 	if message == c_win_wm_displaychange || message == c_win_wm_dpichanged {
 		win.are_displays_stale = true
 		return 0
@@ -807,6 +1011,25 @@ fn win_window_proc(hwnd &void, message u32, w_param u64, l_param i64) i64 {
 		return DefWindowProcW(hwnd, message, w_param, l_param)
 	}
 	return DefWindowProcW(hwnd, message, w_param, l_param)
+}
+
+// queue_dropped_files queues the files of `WM_DROPFILES` handle `drop` dropped on window `slot_index` and frees it.
+fn (win &WinState) queue_dropped_files(slot_index int, drop &void) {
+	c :: win.context
+	file_count :: int(DragQueryFileW(drop, u32(0xffffffff), nil, 0))
+	paths := []string{cap: file_count, @allocator: c.allocator}
+	for i := 0; i < file_count; i++ {
+		wide_len :: int(DragQueryFileW(drop, u32(i), nil, 0))
+		wide_path := []u16{len: wide_len + 1, @allocator: c.allocator}
+		DragQueryFileW(drop, u32(i), &u16(wide_path.data), u32(wide_len + 1))
+		paths << string_from_wide2(&u16(wide_path.data), wide_len, c.allocator)
+		wide_path.free()
+	}
+	point := POINT{}
+	DragQueryPoint(drop, &point)
+	DragFinish(drop)
+	c.queue_drop(win.events, win_window_handle(win, slot_index).id, f32(point.x), f32(point.y), paths)
+	paths.free()
 }
 
 // win_mouse_button returns the button of mouse button message `message`.

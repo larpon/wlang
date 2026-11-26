@@ -150,3 +150,37 @@ fn test_key_from_usb_hid() {
 	assert input.key_from_usb_hid(-1) == .key_none
 	assert input.key_from_usb_hid(4096) == .key_none
 }
+
+fn test_reserve_queued_events() {
+	inp := input.new(event_queue_size: 2) or { panic(err.msg()) }
+	inp.send_key(.key_1, true)
+	inp.send_key(.key_2, true)
+	ev := input.Event{}
+	assert inp.poll(&ev) && ev.key == .key_1
+	inp.send_key(.key_3, true) // wraps around the ring
+	inp.reserve(3)
+	inp.send_key(.key_4, true)
+	inp.send_key(.key_5, true)
+	inp.send_key(.key_6, true)
+	assert inp.pending() == 5
+	expected :: [input.Key.key_2, .key_3, .key_4, .key_5, .key_6]
+	for key in expected {
+		assert inp.poll(&ev) && ev.key == key
+	}
+	assert !inp.poll(&ev)
+	inp.free()
+}
+
+fn test_repeat_is_no_new_press() {
+	inp := input.new() or { panic(err.msg()) }
+	inp.push(input.Event{
+		type:      .key_down
+		key:       .key_a
+		is_repeat: true
+	})
+	assert inp.key_down(.key_a)
+	assert !inp.key_pressed(.key_a)
+	ev := input.Event{}
+	assert inp.poll(&ev) && ev.is_repeat
+	inp.free()
+}

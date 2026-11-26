@@ -219,7 +219,8 @@ pub fn manifest_xml(opt &Options, extras &PackageExtras) !string {
 	x.start_element('activity')!
 	x.attribute('android:name', activity_class(opt, extras))!
 	if 'android:configChanges' !in extras.activity_attrs {
-		x.attribute('android:configChanges', 'orientation|screenSize|screenLayout|keyboard|keyboardHidden')!
+		// the native window gets resized instead of the activity being recreated, which would restart the program
+		x.attribute('android:configChanges', 'layoutDirection|locale|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation')!
 	}
 	if 'android:launchMode' !in extras.activity_attrs {
 		x.attribute('android:launchMode', 'singleTask')!

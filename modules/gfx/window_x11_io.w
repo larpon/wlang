@@ -19,6 +19,11 @@ c_x_substructure_notify_mask :: u32(0x00080000)
 c_x_substructure_redirect_mask :: u32(0x00100000)
 
 c_x_prop_mode_replace :: u8(0)
+c_x_prop_mode_append :: u8(2)
+c_x_selection_chunk_words :: 16384 // 4 byte words per GetProperty of dropped data
+c_x_xkb_use_extension :: u8(0)
+c_x_xkb_per_client_flags :: u8(21)
+c_x_xkb_detectable_auto_repeat :: u32(1)
 // RandR minor opcodes
 c_x_randr_query_version :: u8(0)
 c_x_randr_select_input :: u8(4)
@@ -291,17 +296,410 @@ fn (c &Context) x_read_workarea(x11 &XState) !Rect {
 // x_get_cardinal_property requests `length` CARDINALs from `offset` of root window property `property` and
 // returns the byte length of the reply, read to the start of the receive buffer.
 fn (c &Context) x_get_cardinal_property(x11 &XState, property u32, offset int, length int) !int {
+	return c.x_get_property(x11, x11.root_window, property, c_x_atom_cardinal, offset, length)
+}
+
+// x_get_property requests `length` 4 byte words from word `offset` of property `property` of type `type` (`0` for
+// all types) of `x_window_id` and returns the byte length of the reply, read to the start of the receive buffer.
+fn (c &Context) x_get_property(x11 &XState, x_window_id u32, property u32, type u32, offset int, length int) !int {
 	request := [24]u8{}
 	request[0] = c_x_get_property
 	request[1] = u8(0) // delete = false
 	binary.write_le_u16_ptr(&request[0], 2, u16(6))
-	binary.write_le_u32_ptr(&request[0], 4, x11.root_window)
+	binary.write_le_u32_ptr(&request[0], 4, x_window_id)
 	binary.write_le_u32_ptr(&request[0], 8, property)
-	binary.write_le_u32_ptr(&request[0], 12, c_x_atom_cardinal)
+	binary.write_le_u32_ptr(&request[0], 12, type)
 	binary.write_le_u32_ptr(&request[0], 16, u32(offset))
 	binary.write_le_u32_ptr(&request[0], 20, u32(length))
 	x_send_raw(x11, &request[0], 24)
 	return c.x_read_reply(x11, 'GetProperty')
+}
+
+// x_change_property sets property `property` of `x_window_id` to `unit_count` values of `format` bits at `data`.
+// Values beyond the max request length are appended by more requests.
+fn x_change_property(x11 &XState, x_window_id u32, property u32, type u32, format int, data &u8, unit_count int) {
+	unit_bytes :: format / 8
+	max_request_bytes :: if x11.max_request_bytes > 24 { x11.max_request_bytes } else { 16384 }
+	chunk_units :: (((max_request_bytes - 24) / unit_bytes) / 4) * 4
+	sent_units := 0
+	for {
+		units := unit_count - sent_units
+		if units > chunk_units {
+			units = chunk_units
+		}
+		data_len :: units * unit_bytes
+		padded_data_len :: ((data_len + 3) / 4) * 4
+		header := [24]u8{}
+		header[0] = c_x_change_property
+		header[1] = if sent_units == 0 { c_x_prop_mode_replace } else { c_x_prop_mode_append }
+		binary.write_le_u16_ptr(&header[0], 2, u16((24 + padded_data_len) / 4))
+		binary.write_le_u32_ptr(&header[0], 4, x_window_id)
+		binary.write_le_u32_ptr(&header[0], 8, property)
+		binary.write_le_u32_ptr(&header[0], 12, type)
+		header[16] = u8(format)
+		binary.write_le_u32_ptr(&header[0], 20, u32(units))
+		x_send_raw(x11, &header[0], 24)
+		x_send_raw(x11, data + (sent_units * unit_bytes), data_len)
+		if padded_data_len > data_len {
+			padding := [4]u8{}
+			x_send_raw(x11, &padding[0], padded_data_len - data_len)
+		}
+		sent_units += units
+		if sent_units >= unit_count {
+			break
+		}
+	}
+}
+
+fn x_delete_property(x11 &XState, x_window_id u32, property u32) {
+	request := [12]u8{}
+	request[0] = c_x_delete_property
+	binary.write_le_u16_ptr(&request[0], 2, u16(3))
+	binary.write_le_u32_ptr(&request[0], 4, x_window_id)
+	binary.write_le_u32_ptr(&request[0], 8, property)
+	x_send_raw(x11, &request[0], 12)
+}
+
+// x_send_client_message sends a 32 bit format ClientMessage of `type` about `x_window_id` with `data` to window
+// `destination`, to the clients selecting `event_mask` on it (`0` for its owner).
+fn x_send_client_message(x11 &XState, destination u32, event_mask u32, x_window_id u32, type u32, data [5]u32) {
+	request := [44]u8{}
+	request[0] = c_x_send_event
+	request[1] = u8(0) // propagate = false
+	binary.write_le_u16_ptr(&request[0], 2, u16(11))
+	binary.write_le_u32_ptr(&request[0], 4, destination)
+	binary.write_le_u32_ptr(&request[0], 8, event_mask)
+	request[12] = u8(c_x_client_message)
+	request[13] = u8(32) // format
+	binary.write_le_u32_ptr(&request[0], 16, x_window_id)
+	binary.write_le_u32_ptr(&request[0], 20, type)
+	for i := 0; i < 5; i++ {
+		binary.write_le_u32_ptr(&request[0], 24 + (i * 4), data[i])
+	}
+	x_send_raw(x11, &request[0], 44)
+}
+
+// x_has_window_manager returns `true` if an EWMH window manager runs, it sets `_NET_SUPPORTING_WM_CHECK` on the root.
+fn (c &Context) x_has_window_manager(x11 &XState) bool {
+	reply_len :: c.x_get_property(x11, x11.root_window, x11.net_supporting_wm_check_atom, c_x_atom_window, 0, 1) or {
+		return false
+	}
+	has_check_window :: x_property_value_count(&u8(x11.receive_buffer.data)) >= 1
+	x_consume_bytes(x11, reply_len)
+	return has_check_window
+}
+
+// x_cover_display moves window `slot_index` over its whole display if `is_fullscreen`, or back to its position and
+// size before. It is fullscreen without a window manager.
+fn (c &Context) x_cover_display(x11 &XState, slot_index int, is_fullscreen bool) ! {
+	window := &x11.windows[slot_index]
+	if window.is_fullscreen == is_fullscreen {
+		return
+	}
+	bounds := window.windowed
+	if is_fullscreen {
+		window.windowed = Rect{
+			x: window.screen_x
+			y: window.screen_y
+			w: window.width
+			h: window.height
+		}
+		info :: c.display_info(c.window_display(x_window_handle(x11, slot_index))) or {
+			c.display_info(c.primary_display())!
+		}
+		bounds = info.bounds
+	}
+	// ConfigureWindow of x, y, width, height and stack mode Above
+	request := [32]u8{}
+	request[0] = c_x_configure_window
+	binary.write_le_u16_ptr(&request[0], 2, u16(8)) // 3 fixed words + 5 values
+	binary.write_le_u32_ptr(&request[0], 4, window.x_window_id)
+	binary.write_le_u16_ptr(&request[0], 8, u16(0x004f))
+	binary.write_le_u32_ptr(&request[0], 12, u32(bounds.x))
+	binary.write_le_u32_ptr(&request[0], 16, u32(bounds.y))
+	binary.write_le_u32_ptr(&request[0], 20, u32(bounds.w))
+	binary.write_le_u32_ptr(&request[0], 24, u32(bounds.h))
+	binary.write_le_u32_ptr(&request[0], 28, u32(0))
+	x_send_raw(x11, &request[0], 32)
+	if is_fullscreen {
+		x_change_property(x11, window.x_window_id, x11.net_wm_state_atom, c_x_atom_atom, 32, &u8(&x11.net_wm_state_fullscreen_atom), 1)
+	} else {
+		x_delete_property(x11, window.x_window_id, x11.net_wm_state_atom)
+	}
+	window.is_fullscreen = is_fullscreen
+}
+
+// x_read_fullscreen sets `is_fullscreen` of window `slot_index` from its `_NET_WM_STATE`.
+fn (c &Context) x_read_fullscreen(x11 &XState, slot_index int) {
+	window := &x11.windows[slot_index]
+	window.is_fullscreen_stale = false
+	reply_len :: c.x_get_property(x11, window.x_window_id, x11.net_wm_state_atom, c_x_atom_atom, 0, 64) or { return }
+	reply :: &u8(x11.receive_buffer.data)
+	is_fullscreen := false
+	for i := 0; i < x_property_value_count(reply) && c_x_event_size + (i * 4) + 4 <= reply_len; i++ {
+		if binary.read_le_u32_ptr(reply, c_x_event_size + (i * 4)) == x11.net_wm_state_fullscreen_atom {
+			is_fullscreen = true
+		}
+	}
+	x_consume_bytes(x11, reply_len)
+	window.is_fullscreen = is_fullscreen
+}
+
+// x_enable_detectable_repeat asks XKB for detectable auto-repeat, a held key repeats as presses only.
+fn (c &Context) x_enable_detectable_repeat(x11 &XState) ! {
+	name :: 'XKEYBOARD'
+	request := [20]u8{}
+	request[0] = c_x_query_extension
+	binary.write_le_u16_ptr(&request[0], 2, u16(5)) // 2 fixed words + padded name
+	binary.write_le_u16_ptr(&request[0], 4, u16(name.len))
+	mem.memcpy(&request[8], name.str, isize(name.len))
+	x_send_raw(x11, &request[0], 20)
+	reply_len :: c.x_read_reply(x11, 'QueryExtension')!
+	is_present :: x11.receive_buffer[8] != u8(0)
+	opcode :: x11.receive_buffer[9]
+	x_consume_bytes(x11, reply_len)
+	if !is_present {
+		return error('gfx: no XKEYBOARD extension'@error)
+	}
+	// XkbUseExtension(1, 0) must come first
+	use_request := [8]u8{}
+	use_request[0] = opcode
+	use_request[1] = c_x_xkb_use_extension
+	binary.write_le_u16_ptr(&use_request[0], 2, u16(2))
+	binary.write_le_u16_ptr(&use_request[0], 4, u16(1))
+	x_send_raw(x11, &use_request[0], 8)
+	x_consume_bytes(x11, c.x_read_reply(x11, 'XkbUseExtension')!)
+	// XkbPerClientFlags of the core keyboard (0x100), change and value DetectableAutoRepeat
+	flags_request := [28]u8{}
+	flags_request[0] = opcode
+	flags_request[1] = c_x_xkb_per_client_flags
+	binary.write_le_u16_ptr(&flags_request[0], 2, u16(7))
+	binary.write_le_u16_ptr(&flags_request[0], 4, u16(0x100))
+	binary.write_le_u32_ptr(&flags_request[0], 8, c_x_xkb_detectable_auto_repeat)
+	binary.write_le_u32_ptr(&flags_request[0], 12, c_x_xkb_detectable_auto_repeat)
+	x_send_raw(x11, &flags_request[0], 28)
+	x_consume_bytes(x11, c.x_read_reply(x11, 'XkbPerClientFlags')!)
+}
+
+// x_set_icon sets `_NET_WM_ICON` of `x_window_id`, width, height and the ARGB pixels of all icons in `icons`.
+fn (c &Context) x_set_icon(x11 &XState, x_window_id u32, icons []WindowIcon) {
+	if icons.len == 0 {
+		x_delete_property(x11, x_window_id, x11.net_wm_icon_atom)
+		return
+	}
+	value_count := 0
+	for icon in icons {
+		value_count += 2 + (icon.width * icon.height)
+	}
+	values := []u8{len: value_count * 4, @allocator: c.allocator}
+	offset := 0
+	for icon in icons {
+		binary.write_le_u32(&values, offset, u32(icon.width))
+		binary.write_le_u32(&values, offset + 4, u32(icon.height))
+		offset += 8
+		for i := 0; i < icon.width * icon.height; i++ {
+			// rgba8 to little endian `a r g b`, bytes `b g r a`
+			values[offset] = icon.pixels[(i * 4) + 2]
+			values[offset + 1] = icon.pixels[(i * 4) + 1]
+			values[offset + 2] = icon.pixels[i * 4]
+			values[offset + 3] = icon.pixels[(i * 4) + 3]
+			offset += 4
+		}
+	}
+	x_change_property(x11, x_window_id, x11.net_wm_icon_atom, c_x_atom_cardinal, 32, &u8(values.data), value_count)
+	values.free()
+}
+
+// x_process_drag answers the XDND messages `x_handle_drag_message` saved, `XdndStatus` to positions,
+// the `text/uri-list` request of a drop and `XdndFinished` once its files are queued.
+fn (c &Context) x_process_drag(x11 &XState) {
+	drag := &x11.drag
+	if drag.source == u32(0) || drag.slot_index < 0 {
+		return
+	}
+	window := &x11.windows[drag.slot_index]
+	if drag.needs_type_list {
+		drag.needs_type_list = false
+		reply_len :: c.x_get_property(x11, drag.source, x11.xdnd_type_list_atom, c_x_atom_atom, 0, 1024) or { 0 }
+		if reply_len > 0 {
+			reply :: &u8(x11.receive_buffer.data)
+			for i := 0; i < x_property_value_count(reply) && c_x_event_size + (i * 4) + 4 <= reply_len; i++ {
+				if binary.read_le_u32_ptr(reply, c_x_event_size + (i * 4)) == x11.uri_list_atom {
+					drag.has_uri_list = true
+				}
+			}
+			x_consume_bytes(x11, reply_len)
+		}
+	}
+	window_id :: x_window_handle(x11, drag.slot_index).id
+	if drag.is_position_pending {
+		drag.is_position_pending = false
+		c.x_translate_drag_position(x11, window.x_window_id)
+		if drag.has_uri_list {
+			event_type :: if drag.has_entered { input.EventType.drag_move } else { .drag_enter }
+			x11.events.push(input.Event{
+				type:   event_type
+				window: window_id
+				x:      drag.x
+				y:      drag.y
+			})
+			drag.has_entered = true
+		}
+		// XdndStatus(target, flags accept and send all positions, no rectangle, action)
+		accept_flags :: if drag.has_uri_list { u32(3) } else { u32(2) }
+		action :: if drag.has_uri_list { x11.xdnd_action_copy_atom } else { u32(0) }
+		x_send_client_message(x11, drag.source, 0, drag.source, x11.xdnd_status_atom, [5]u32{window.x_window_id, accept_flags, 0, 0, action})
+	}
+	if drag.is_drop_pending {
+		drag.is_drop_pending = false
+		if !drag.has_uri_list {
+			c.x_finish_drag(x11, false)
+			return
+		}
+		// ConvertSelection(requestor, selection, target, property, time), a SelectionNotify answers
+		request := [24]u8{}
+		request[0] = c_x_convert_selection
+		binary.write_le_u16_ptr(&request[0], 2, u16(6))
+		binary.write_le_u32_ptr(&request[0], 4, window.x_window_id)
+		binary.write_le_u32_ptr(&request[0], 8, x11.xdnd_selection_atom)
+		binary.write_le_u32_ptr(&request[0], 12, x11.uri_list_atom)
+		binary.write_le_u32_ptr(&request[0], 16, x11.xdnd_selection_atom)
+		binary.write_le_u32_ptr(&request[0], 20, drag.drop_time)
+		x_send_raw(x11, &request[0], 24)
+		drag.is_selection_pending = true
+	}
+	if drag.is_selection_ready {
+		drag.is_selection_ready = false
+		drag.is_selection_pending = false
+		uri_list := c.x_read_selection(x11, window.x_window_id, drag.selection_property)
+		paths := file_uri_list_paths(uri_list, c.allocator)
+		c.allocator.free(uri_list.str)
+		c.queue_drop(x11.events, window_id, drag.x, drag.y, paths)
+		paths.free()
+		c.x_finish_drag(x11, true)
+	}
+}
+
+// x_translate_drag_position sets the window position of the drag from its root window position.
+fn (c &Context) x_translate_drag_position(x11 &XState, x_window_id u32) {
+	request := [16]u8{}
+	request[0] = c_x_translate_coordinates
+	binary.write_le_u16_ptr(&request[0], 2, u16(4))
+	binary.write_le_u32_ptr(&request[0], 4, x11.root_window)
+	binary.write_le_u32_ptr(&request[0], 8, x_window_id)
+	binary.write_le_u16_ptr(&request[0], 12, u16(x11.drag.root_x))
+	binary.write_le_u16_ptr(&request[0], 14, u16(x11.drag.root_y))
+	x_send_raw(x11, &request[0], 16)
+	reply_len :: c.x_read_reply(x11, 'TranslateCoordinates') or { return }
+	x11.drag.x = f32(x_read_le_i16(&u8(x11.receive_buffer.data), 12))
+	x11.drag.y = f32(x_read_le_i16(&u8(x11.receive_buffer.data), 14))
+	x_consume_bytes(x11, reply_len)
+}
+
+// x_read_selection returns the converted selection in property `property` of `x_window_id` and deletes it, or an
+// empty string if the conversion failed.
+// NOTE: data larger than a request (an INCR transfer) is not read
+fn (c &Context) x_read_selection(x11 &XState, x_window_id u32, property u32) string {
+	data := []u8{@allocator: c.allocator}
+	if property != u32(0) {
+		offset := 0
+		for {
+			reply_len :: c.x_get_property(x11, x_window_id, property, 0, offset, c_x_selection_chunk_words) or { break }
+			reply :: &u8(x11.receive_buffer.data)
+			format :: int(reply[1])
+			bytes_after :: int(binary.read_le_u32_ptr(reply, 12))
+			byte_count :: int(binary.read_le_u32_ptr(reply, 16)) * (format / 8)
+			is_incr :: binary.read_le_u32_ptr(reply, 8) != x11.uri_list_atom
+			if format == 8 && !is_incr && c_x_event_size + byte_count <= reply_len {
+				for i := 0; i < byte_count; i++ {
+					data << reply[c_x_event_size + i]
+				}
+			}
+			x_consume_bytes(x11, reply_len)
+			offset += byte_count / 4
+			if bytes_after == 0 || byte_count == 0 || is_incr {
+				break
+			}
+		}
+		x_delete_property(x11, x_window_id, property)
+	}
+	text :: string{
+		str: &u8(data.data)
+		len: u32(data.len)
+	}.clone(c.allocator)
+	data.free()
+	return text
+}
+
+// x_finish_drag sends `XdndFinished` to the drag source and ends the drag.
+fn (c &Context) x_finish_drag(x11 &XState, is_accepted bool) {
+	window := &x11.windows[x11.drag.slot_index]
+	accepted_flag :: if is_accepted { u32(1) } else { u32(0) }
+	action :: if is_accepted { x11.xdnd_action_copy_atom } else { u32(0) }
+	x_send_client_message(x11, x11.drag.source, 0, x11.drag.source, x11.xdnd_finished_atom, [5]u32{window.x_window_id, accepted_flag, action, 0, 0})
+	if !is_accepted && x11.drag.has_entered {
+		x_queue_event(x11, x11.drag.slot_index, .drag_leave, x11.drag.x, x11.drag.y, .mouse_none, .key_none)
+	}
+	x11.drag = XDragState{
+		slot_index: -1
+	}
+}
+
+// x_handle_drag_message saves the state of XDND client message `event` of `type` for `x_process_drag`.
+fn x_handle_drag_message(x11 &XState, event &u8, type u32) {
+	drag := &x11.drag
+	source :: binary.read_le_u32_ptr(event, 12)
+	if type == x11.xdnd_enter_atom {
+		slot_index :: x_window_slot_index(x11, binary.read_le_u32_ptr(event, 4))
+		if slot_index < 0 {
+			return
+		}
+		flags :: binary.read_le_u32_ptr(event, 16)
+		*drag = XDragState{
+			source:          source
+			version:         int(flags >> u32(24))
+			slot_index:      slot_index
+			needs_type_list: (flags & u32(1)) != u32(0)
+		}
+		for i := 0; i < 3; i++ {
+			if binary.read_le_u32_ptr(event, 20 + (i * 4)) == x11.uri_list_atom {
+				drag.has_uri_list = true
+			}
+		}
+		return
+	}
+	if source != drag.source || drag.slot_index < 0 {
+		return
+	}
+	if type == x11.xdnd_position_atom {
+		root_position :: binary.read_le_u32_ptr(event, 20)
+		drag.root_x = x_read_le_i16(&u8(&root_position), 2)
+		drag.root_y = x_read_le_i16(&u8(&root_position), 0)
+		drag.is_position_pending = true
+		return
+	}
+	if type == x11.xdnd_drop_atom {
+		drag.drop_time = binary.read_le_u32_ptr(event, 20)
+		drag.is_drop_pending = true
+		return
+	}
+	if type == x11.xdnd_leave_atom {
+		if drag.has_entered {
+			x_queue_event(x11, drag.slot_index, .drag_leave, drag.x, drag.y, .mouse_none, .key_none)
+		}
+		*drag = XDragState{
+			slot_index: -1
+		}
+	}
+}
+
+// x_is_repeat_release returns `true` if KeyRelease `event` is followed by `next_event`, a KeyPress of the same key
+// at the same time. Without detectable auto-repeat that pair is a key repeat.
+fn x_is_repeat_release(event &u8, next_event &u8) bool {
+	if next_event == nil || (int(event[0]) & 0x7f) != c_x_key_release || (int(next_event[0]) & 0x7f) != c_x_key_press {
+		return false
+	}
+	return event[1] == next_event[1] && binary.read_le_u32_ptr(event, 4) == binary.read_le_u32_ptr(next_event, 4)
 }
 
 // x_property_value_count returns the 32 bit value count of GetProperty reply `reply`, or `0` for another format.
@@ -326,21 +724,10 @@ fn rect_intersection(a Rect, b Rect) Rect {
 	}
 }
 
-fn x_set_title(x11 &XState, x_window_id u32, title string, allocator mem.Allocator) {
-	title_len :: int(title.len)
-	request_len :: 24 + (((title_len + 3) / 4) * 4)
-	request := []u8{len: request_len, @allocator: allocator}
-	request[0] = c_x_change_property
-	request[1] = c_x_prop_mode_replace
-	binary.write_le_u16(&request, 2, u16(request_len / 4))
-	binary.write_le_u32(&request, 4, x_window_id)
-	binary.write_le_u32(&request, 8, c_x_atom_wm_name)
-	binary.write_le_u32(&request, 12, c_x_atom_string)
-	request[16] = u8(8) // format
-	binary.write_le_u32(&request, 20, u32(title_len))
-	mem.memcpy(&u8(request.data) + 24, title.str, isize(title_len))
-	x_send_raw(x11, &u8(request.data), request_len)
-	request.free()
+// x_set_title sets UTF-8 `_NET_WM_NAME` and `WM_NAME` of `x_window_id` to `title`.
+fn x_set_title(x11 &XState, x_window_id u32, title string) {
+	x_change_property(x11, x_window_id, x11.net_wm_name_atom, x11.utf8_string_atom, 8, title.str, int(title.len))
+	x_change_property(x11, x_window_id, c_x_atom_wm_name, c_x_atom_string, 8, title.str, int(title.len))
 }
 
 // x_set_wm_protocols registers WM_DELETE_WINDOW, so the close button arrives as a ClientMessage.
@@ -585,7 +972,13 @@ pub fn (c &Context) poll_event(event &input.Event) bool {
 	if x11.are_displays_stale {
 		c.x_update_displays(x11)
 	}
-	return x11.events.poll(event)
+	for i := 0; i < x11.windows.len; i++ {
+		if x11.windows[i].state == .alive && x11.windows[i].is_fullscreen_stale {
+			c.x_read_fullscreen(x11, i)
+		}
+	}
+	c.x_process_drag(x11)
+	return c.window_poll(x11.events, event)
 }
 
 // x_flush_reads reads all pending bytes and handles complete 32 byte events.
@@ -605,7 +998,12 @@ fn (c &Context) x_flush_reads(x11 &XState) {
 	// memmove the buffer once per event of a motion flood
 	handled_len := 0
 	for x11.received_len - handled_len >= c_x_event_size {
-		c.x_handle_event(x11, &u8(x11.receive_buffer.data) + handled_len)
+		event :: &u8(x11.receive_buffer.data) + handled_len
+		next_event :: if x11.received_len - handled_len >= 2 * c_x_event_size { event + c_x_event_size } else { &u8(nil) }
+		// the key stays held, so the press after the release is a repeat
+		if !x_is_repeat_release(event, next_event) {
+			c.x_handle_event(x11, event)
+		}
 		handled_len += c_x_event_size
 	}
 	if handled_len > 0 {
@@ -628,10 +1026,30 @@ fn (c &Context) x_handle_event(x11 &XState, event &u8) {
 		if property_atom == x11.net_workarea_atom || property_atom == x11.net_current_desktop_atom {
 			x11.are_displays_stale = true
 		}
+		if property_atom == x11.net_wm_state_atom {
+			slot_index :: x_window_slot_index(x11, binary.read_le_u32_ptr(event, 4))
+			if slot_index >= 0 {
+				x11.windows[slot_index].is_fullscreen_stale = true
+			}
+		}
+		return
+	}
+	if event_code == c_x_selection_notify {
+		// SelectionNotify(time, requestor, selection, target, property), property `0` if the conversion failed
+		if binary.read_le_u32_ptr(event, 12) == x11.xdnd_selection_atom && x11.drag.is_selection_pending {
+			x11.drag.selection_property = binary.read_le_u32_ptr(event, 20)
+			x11.drag.is_selection_ready = true
+		}
 		return
 	}
 	if event_code == c_x_client_message {
 		x_window_id :: binary.read_le_u32_ptr(event, 4)
+		message_type :: binary.read_le_u32_ptr(event, 8)
+		if message_type == x11.xdnd_enter_atom || message_type == x11.xdnd_position_atom || message_type == x11.xdnd_drop_atom
+			|| message_type == x11.xdnd_leave_atom {
+			x_handle_drag_message(x11, event, message_type)
+			return
+		}
 		protocol_atom :: binary.read_le_u32_ptr(event, 12)
 		if protocol_atom == x11.wm_delete_window_atom {
 			slot_index :: x_window_slot_index(x11, x_window_id)
@@ -726,10 +1144,18 @@ fn (c &Context) x_handle_event(x11 &XState, event &u8) {
 		x_window_id :: binary.read_le_u32_ptr(event, 12)
 		keycode :: int(event[1])
 		slot_index :: x_window_slot_index(x11, x_window_id)
+		// a press of a held key is an auto-repeat
+		is_repeat :: event_code == c_x_key_press && x11.held_keys[keycode]
+		x11.held_keys[keycode] = event_code == c_x_key_press
 		if slot_index >= 0 {
 			evdev_keycode :: keycode - 8
 			event_type :: if event_code == c_x_key_press { input.EventType.key_down } else { .key_up }
-			x_queue_event(x11, slot_index, event_type, 0.0, 0.0, .mouse_none, input.key_from_code(evdev_keycode))
+			x11.events.push(input.Event{
+				type:      event_type
+				window:    x_window_handle(x11, slot_index).id
+				key:       input.key_from_code(evdev_keycode)
+				is_repeat: is_repeat
+			})
 		}
 		return
 	}

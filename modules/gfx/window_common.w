@@ -64,15 +64,220 @@ fn (d &DisplayInfo) set_name(bytes &u8, byte_count int) {
 // WindowDesc configures `make_window`.
 @[params]
 pub struct WindowDesc {
-	width        int
-	height       int
-	x            int = c_window_pos_auto // screen position, `c_window_pos_auto` or `c_window_pos_centered`
-	y            int = c_window_pos_auto
-	display      Display // display of `c_window_pos_auto` and `c_window_pos_centered`, 0 for display of the pointer
-	title        string
-	is_decorated bool = true // ask window system for title bar and borders
-	sample_count int = 1 // MSAA samples of the window render target, 1, 2, 4, 8 or 16
-	is_vsync     bool = true // pace `present` to the display, see `set_vsync`
+	width         int
+	height        int
+	x             int = c_window_pos_auto // screen position, `c_window_pos_auto` or `c_window_pos_centered`
+	y             int = c_window_pos_auto
+	display       Display // display of `c_window_pos_auto` and `c_window_pos_centered`, 0 for display of the pointer
+	title         string
+	is_decorated  bool = true // ask window system for title bar and borders
+	sample_count  int = 1 // MSAA samples of the window render target, 1, 2, 4, 8 or 16
+	is_vsync      bool = true // pace `present` to the display, see `set_vsync`
+	icons         []WindowIcon // sizes of the window icon, see `set_window_icon`
+	is_fullscreen bool // cover the display, see `set_window_fullscreen`
+}
+
+// WindowIcon is one size of a window icon, `width * height * 4` bytes of rgba8 `pixels`, rows top to bottom.
+pub struct WindowIcon {
+	width  int
+	height int
+	pixels []u8
+}
+
+// check_window_icons returns an error if an icon in `icons` has no size or too few pixels.
+fn check_window_icons(icons []WindowIcon) ! {
+	for icon in icons {
+		if icon.width <= 0 || icon.height <= 0 {
+			return error('gfx: a window icon needs positive dimensions, got ${icon.width}x${icon.height}'@error)
+		}
+		if icon.pixels.len < icon.width * icon.height * 4 {
+			return error('gfx: a ${icon.width}x${icon.height} window icon needs ${icon.width * icon.height * 4} bytes, pixels holds ${icon.pixels.len}'@error)
+		}
+	}
+}
+
+// largest_window_icon returns the index of the icon in `icons` with the most pixels, or `-1` for no icons.
+fn largest_window_icon(icons []WindowIcon) int {
+	largest := -1
+	for i, icon in icons {
+		if largest < 0 || icon.width * icon.height > icons[largest].width * icons[largest].height {
+			largest = i
+		}
+	}
+	return largest
+}
+
+// closest_window_icon returns the index of the icon in `icons` with a width closest to `size`, larger icons
+// before smaller ones, or `-1` for no icons.
+fn closest_window_icon(icons []WindowIcon, size int) int {
+	closest := -1
+	closest_distance := 0
+	for i, icon in icons {
+		// a smaller icon scales up blurry, so it counts as twice as far
+		distance :: if icon.width >= size { icon.width - size } else { (size - icon.width) * 2 }
+		if closest < 0 || distance < closest_distance {
+			closest = i
+			closest_distance = distance
+		}
+	}
+	return closest
+}
+
+// DropStore contains the paths of dropped files, path id `first_id + i` is `paths[i]`.
+struct DropStore {
+	paths        []string
+	first_id     int
+	polled_count int = -1 // `paths.len` at the last `false` of `poll_event`, `-1` after an event
+}
+
+// dropped_path returns the path of file `id`, the `num` of a `drop_file` event, or an empty string for an unknown id.
+// NOTE: the path is valid until `poll_event` is called after a `poll_event` returned `false`, do not free it
+pub fn (c &Context) dropped_path(id int) string {
+	index :: id - c.drops.first_id
+	if index < 0 || index >= c.drops.paths.len {
+		return ''
+	}
+	return c.drops.paths[index]
+}
+
+// send_drop queues a programmatic drop of files `paths` on `window` at (`x`, `y`), like a drop from the window system.
+pub fn (c &Context) send_drop(window Window, x f32, y f32, paths []string) ! {
+	events := c.window_events(window)!
+	owned_paths := []string{cap: paths.len, @allocator: c.allocator}
+	for path in paths {
+		owned_paths << path.clone(c.allocator)
+	}
+	c.queue_drop(events, window.id, x, y, owned_paths)
+	owned_paths.free()
+}
+
+// queue_drop queues one `drop_file` event per path of `paths` and a `drop_complete` event. The drop store
+// takes the strings of `paths`.
+fn (c &Context) queue_drop(events &input.Input, window u32, x f32, y f32, paths []string) {
+	events.reserve(paths.len + 1)
+	for path in paths {
+		events.push(input.Event{
+			type:   .drop_file
+			window: window
+			x:      x
+			y:      y
+			num:    c.drops.first_id + c.drops.paths.len
+		})
+		c.drops.paths << path
+	}
+	events.push(input.Event{
+		type:   .drop_complete
+		window: window
+		x:      x
+		y:      y
+		num:    paths.len
+	})
+}
+
+// window_poll pops the next event of `events` into `event` and returns `false` if there is none.
+// The paths of drops polled before the last `false` are freed.
+fn (c &Context) window_poll(events &input.Input, event &input.Event) bool {
+	if c.drops.polled_count >= 0 {
+		freed_count :: c.drops.polled_count
+		for i := 0; i < freed_count; i++ {
+			c.allocator.free(c.drops.paths[i].str)
+		}
+		for i := freed_count; i < c.drops.paths.len; i++ {
+			c.drops.paths[i - freed_count] = c.drops.paths[i]
+		}
+		c.drops.paths.trim(c.drops.paths.len - freed_count)
+		c.drops.first_id += freed_count
+		c.drops.polled_count = -1
+	}
+	if events.poll(event) {
+		return true
+	}
+	c.drops.polled_count = c.drops.paths.len
+	return false
+}
+
+// free_dropped_paths frees all dropped paths.
+fn (c &Context) free_dropped_paths() {
+	for path in c.drops.paths {
+		c.allocator.free(path.str)
+	}
+	c.drops.paths.clear()
+	c.drops.polled_count = -1
+}
+
+// file_uri_list_paths returns the local paths of the `file:` URIs in `text/uri-list` text `uri_list` (RFC 2483),
+// percent decoded and allocated via `a`. URIs of other schemes and hosts other than `localhost` are skipped.
+pub fn file_uri_list_paths(uri_list string, a mem.Allocator) []string {
+	paths := []string{@allocator: a}
+	line_start := 0
+	for line_start < int(uri_list.len) {
+		line_end := line_start
+		for line_end < int(uri_list.len) && uri_list[line_end] != `\n` && uri_list[line_end] != `\r` {
+			line_end++
+		}
+		path :: file_uri_path(uri_list, line_start, line_end, a)
+		if path.len > 0 {
+			paths << path
+		}
+		line_start = line_end + 1
+	}
+	return paths
+}
+
+// file_uri_path returns the percent decoded path of `file:` URI `text[start..end]`, or an empty string.
+fn file_uri_path(text string, start int, end int, a mem.Allocator) string {
+	scheme :: 'file:'
+	if end - start <= int(scheme.len) || text[start] == `#` {
+		return ''
+	}
+	for i := 0; i < int(scheme.len); i++ {
+		if text[start + i] | u8(0x20) != scheme[i] {
+			return ''
+		}
+	}
+	path_start := start + int(scheme.len)
+	if path_start + 1 < end && text[path_start] == `/` && text[path_start + 1] == `/` {
+		// `file://host/path`, only the local host has the files
+		host_start :: path_start + 2
+		host_end := host_start
+		for host_end < end && text[host_end] != `/` {
+			host_end++
+		}
+		host_len :: host_end - host_start
+		is_localhost :: host_len == 9 && mem.memcmp(text.str + host_start, 'localhost'.str, 9) == 0
+		if host_len != 0 && !is_localhost {
+			return ''
+		}
+		path_start = host_end
+	}
+	if path_start >= end || text[path_start] != `/` {
+		return ''
+	}
+	decoded := &u8(a.alloc(u64(end - path_start + 1)))
+	decoded_len := 0
+	i := path_start
+	for i < end {
+		if text[i] == `%` && i + 2 < end && text[i + 1].is_hex_digit() && text[i + 2].is_hex_digit() {
+			decoded[decoded_len] = (hex_digit_value(text[i + 1]) << 4) | hex_digit_value(text[i + 2])
+			i += 3
+		} else {
+			decoded[decoded_len] = text[i]
+			i++
+		}
+		decoded_len++
+	}
+	decoded[decoded_len] = u8(0)
+	return string{
+		str: decoded
+		len: u32(decoded_len)
+	}
+}
+
+fn hex_digit_value(digit u8) u8 {
+	if digit >= `0` && digit <= `9` {
+		return digit - `0`
+	}
+	return (digit | u8(0x20)) - `a` + 10
 }
 
 // set_soft_keyboard shows or hides the on screen keyboard of `window`.

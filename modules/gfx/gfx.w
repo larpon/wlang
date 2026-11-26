@@ -213,6 +213,7 @@ pub struct Context {
 	gamepad_state         &void // independent of window
 	backend_state         &void // like EGL context of gl backend
 	frame_count           u64
+	drops                 DropStore // paths of dropped files
 	label                 string
 }
 
@@ -235,6 +236,9 @@ pub fn new(desc Desc) !&Context {
 		uniforms:    Uniforms{
 			mvp:  mat4_identity()
 			tint: rgb(255, 255, 255)
+		}
+		drops:       DropStore{
+			paths: []string{@allocator: allocator}
 		}
 		label:       desc.label
 		@allocator:  allocator
@@ -281,6 +285,7 @@ pub fn (c &Context) shutdown() {
 	}
 	c.gamepad_shutdown()
 	c.window_shutdown()
+	c.free_dropped_paths()
 	c.backend_shutdown()
 	c.valid = false
 }
@@ -294,6 +299,7 @@ pub fn (c &Context) free() {
 	c.pipelines.free()
 	c.samplers.free()
 	c.state_stack.free()
+	c.drops.paths.free()
 	c.allocator.free(c)
 }
 

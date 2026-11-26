@@ -35,6 +35,11 @@ fn test_manifest_xml() {
 	activity := application.find_child('activity')?
 	assert activity.attribute_value('android:name')? == 'io.w.android.WActivity'
 	assert activity.attribute_value('android:exported')? == 'true'
+	// rotations, split screen resizes and theme changes resize the window instead of recreating the activity
+	config_changes := activity.attribute_value('android:configChanges')?
+	for change in ['orientation', 'screenSize', 'smallestScreenSize', 'screenLayout', 'uiMode'] {
+		assert change in config_changes.split('|'), change
+	}
 	meta := activity.find_child('meta-data')?
 	assert meta.attribute_value('android:value')? == 'game'
 	assert activity.find_children('intent-filter', a).len == 2
