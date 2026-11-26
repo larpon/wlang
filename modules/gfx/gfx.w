@@ -2,7 +2,7 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 
 // `gfx` module serves as a low level layer above the OS graphics APIs.
-// Use `-d gfx_backend=<name>` to select between backends at compile time (default `soft`!)
+// Use `-d gfx_backend=<name>` to select between backends at compile time (default `soft`, `gl` on Android)
 // `soft` is a pure W software renderer.
 //
 // All graphics state is centralized in the `Context` (created with `gfx.new()`). `gfx` has no globals.
@@ -578,13 +578,19 @@ $load './shader_glsl.w'
 $load './pipeline.w'
 $load './term.w'
 
-// Linux windows use Wayland, or X11 with `-d gfx_window=x11`, Windows windows Win32. `-d gfx_window=none` has no windows.
-// `-d gfx_window=virtual` has windows on a 1920x1080 display that no window system shows (for tests),
-// `-d gfx_window=virtual:1280x720,1600x1200@2` on the listed `WxH[@scale]` displays.
+// A window on Android is the Java/Android Activity window.
+// Linux windows use Wayland, or X11 with `-d gfx_window=x11`
+// Windows use windows Win32
+// Use `-d gfx_window=none` to disable windows (not the OS, unfortunately, hehe)
+// Use `-d gfx_window=virtual` for rendering to virtual software windows, default is a 1920x1080 display, useful for headless tests/CI etc.
+// Use `-d gfx_window=virtual:1280x720,1600x1200@2` to add available virtual display sizes to the listed `WxH[@scale]` displays.
 // TODO: macOS misses windows / gamepads...
 $load './window_common.w'
 $if @d.gfx_window && @d.gfx_window != 'none' && @d.gfx_window != 'x11' {
 	$load './window_virtual.w'
+	$load './gamepad_none.w'
+} $else $if @os.android && !(@d.gfx_window && @d.gfx_window == 'none') {
+	$load './window_android.w'
 	$load './gamepad_none.w'
 } $else $if @os.linux && !(@d.gfx_window && @d.gfx_window == 'none') {
 	$if @d.gfx_window {
@@ -623,6 +629,8 @@ $if @d.gfx_backend {
 	} $else {
 		$error('gfx: unknown `-d gfx_backend=...` (implemented: soft, gl, vulkan, webgpu, dx; planned: metal)')
 	}
+} $else $if @os.android {
+	$load './backend_gl.w'
 } $else {
 	$load './backend_soft.w'
 }

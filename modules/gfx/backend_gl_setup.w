@@ -12,16 +12,20 @@ fn (c &Context) backend_setup() ! {
 	display := egl_get_display(c_egl_default_display)
 	if display == nil || egl_initialize(display, &egl_major, &egl_minor) == u32(0) {
 		// default display of Wayland or X11 session needs a native connection - others do not
-		display = egl_get_platform_display(c_egl_platform_surfaceless, c_egl_default_display, nil)
+		$if !@os.android {
+			display = egl_get_platform_display(c_egl_platform_surfaceless, c_egl_default_display, nil)
+		}
 		if display == nil || egl_initialize(display, &egl_major, &egl_minor) == u32(0) {
 			c.allocator.free(gl)
 			return error('gfx: eglInitialize failed (egl error ${egl_get_error()})'@error)
 		}
 	}
 	egl_bind_api(c_egl_opengl_es_api)
+	// Android window surfaces use the context config apparently...
+	surface_bits :: $if @os.android { c_egl_pbuffer_bit | c_egl_window_bit } $else { c_egl_pbuffer_bit }
 	config_attrs := [
 		c_egl_surface_type,
-		c_egl_pbuffer_bit,
+		surface_bits,
 		c_egl_renderable_type,
 		c_egl_opengl_es3_bit,
 		c_egl_red_size,
@@ -60,6 +64,7 @@ fn (c &Context) backend_setup() ! {
 	}
 	gl.egl_display = display
 	gl.egl_context = egl_context
+	gl.egl_config = config
 	gl.egl_surface = surface
 	c.backend_state = gl
 	// tightly packed rgba8 up- and downloads

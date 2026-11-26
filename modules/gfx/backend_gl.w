@@ -26,10 +26,16 @@ fn egl_make_current(display &void, draw &void, read &void, egl_context &void) u3
 fn egl_destroy_context(display &void, egl_context &void) u32 $foreign libegl 'eglDestroyContext'
 fn egl_destroy_surface(display &void, surface &void) u32 $foreign libegl 'eglDestroySurface'
 fn egl_get_error() int $foreign libegl 'eglGetError'
+fn egl_get_config_attrib(display &void, config &void, attribute int, value &int) u32 $foreign libegl 'eglGetConfigAttrib'
+fn egl_create_window_surface(display &void, config &void, native_window &void, attributes &int) &void $foreign libegl 'eglCreateWindowSurface'
+fn egl_swap_buffers(display &void, surface &void) u32 $foreign libegl 'eglSwapBuffers'
+fn egl_swap_interval(display &void, interval int) u32 $foreign libegl 'eglSwapInterval'
 
 c_egl_default_display :: &void(0)
 c_egl_no_context :: &void(0)
 c_egl_pbuffer_bit :: 1
+c_egl_window_bit :: 4
+c_egl_native_visual_id :: 0x302E
 c_egl_opengl_es_api :: u32(0x30A0)
 c_egl_opengl_es3_bit :: 0x40
 c_egl_none :: 0x3038
@@ -179,6 +185,7 @@ c_gl_all_barrier_bits :: u32(0xFFFFFFFF)
 struct GLState {
 	egl_display         &void
 	egl_context         &void
+	egl_config          &void
 	egl_surface         &void
 	color_program       u32
 	texture_program     u32

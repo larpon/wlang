@@ -75,6 +75,15 @@ pub struct WindowDesc {
 	is_vsync     bool = true // pace `present` to the display, see `set_vsync`
 }
 
+// set_soft_keyboard shows or hides the on screen keyboard of `window`.
+// set_soft_keyboard is a NO-OP on platforms that does not support software keyboards.
+pub fn (c &Context) set_soft_keyboard(window Window, is_visible bool) ! {
+	// `window_android.w` is not loaded with `-d gfx_window=none`
+	$if @os.android && !(@d.gfx_window && @d.gfx_window == 'none') {
+		c.android_set_soft_keyboard(window, is_visible)!
+	}
+}
+
 // window_grow_scratch grows `scratch` to at least `byte_count` bytes, freeing the old memory if it reallocates.
 fn (c &Context) window_grow_scratch(scratch &[]u8, byte_count int) {
 	if scratch.len >= byte_count {

@@ -12,6 +12,8 @@ c_gfx_suite_skipped_tests :: [
 	'window_x11_test.w', 'window_virtual_test.w', 'public_api_test.w',
 	// runs `wlang` on example with the default backend
 	'compile_time_invaders_test.w',
+	// runs `wlang -os android -d gfx_window=none` to transpile a program
+	'android_window_none_test.w',
 ]
 
 fn run_gfx_suite(w_bin string, w_flags string, root string, a mem.Allocator) []string {
