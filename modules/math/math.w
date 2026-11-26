@@ -21,6 +21,18 @@ pub fn max(a $T, b $T) $T {
 	return if a > b { a } else { b }
 }
 
+// clamp returns `x` clamped to `lo`..`hi`
+@[inline]
+pub fn clamp(x $T, lo $T, hi $T) $T {
+	return if x < lo {
+		lo
+	} else if x > hi {
+		hi
+	} else {
+		x
+	}
+}
+
 pub fn abs(num f64) f64 {
 	if num < 0 {
 		return -num
