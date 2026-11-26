@@ -5,10 +5,13 @@
 libc :: $system_library 'libc'
 $c libc {
 	#include <errno.h>
+	#include <fcntl.h>
 }
 
 $if @os.linux {
 	errno :int: $foreign libc fn '__errno_location'
+} $else $if @os.android {
+	errno :int: $foreign libc fn '__errno'
 } $else $if @os.macos {
 	errno :int: $foreign libc fn '__error'
 } $else $if @os.windows {
