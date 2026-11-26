@@ -17,6 +17,7 @@ $import audio
 $import gfx
 $import math
 $import os.input
+$import time
 
 c_sample_rate :: 48000 // PCM frames per second
 c_low_frequency :: f32(110.0) // pitch at the left edge, A2
@@ -72,17 +73,22 @@ fn main() {
 		data_callback: render
 		user_data:     &synth
 	) or {
+		// the colors still follow the finger without audio
 		println('touch_synth: no audio: ${err.msg()}')
-		return
+		nil
 	}
-	println('touch_synth: audio on ${device.context.backend_name()}')
-	device.start() or { panic(err.msg()) }
+	if device != nil {
+		println('touch_synth: audio on ${device.context.backend_name()}')
+		device.start() or { panic(err.msg()) }
+	}
 
 	ctx := gfx.new() or { panic(err.msg()) }
 	window := ctx.make_window(width: c_window_width, height: c_window_height, title: 'W touch synth', sample_count: 1) or {
 		println('touch_synth: no window: ${err.msg()}')
 		ctx.free()
-		device.free()
+		if device != nil {
+			device.free()
+		}
 		return
 	}
 	width := f32(c_window_width)
@@ -90,7 +96,13 @@ fn main() {
 	is_mouse_down := false
 	finger := -1 // play touch / point
 	event := input.Event{}
+	run_time := time.new_stopwatch()
 	for !ctx.window_should_close(window) {
+		$if @d.auto_quit {
+			if run_time.elapsed().seconds() >= f64(@d.auto_quit) {
+				break
+			}
+		}
 		for ctx.poll_event(&event) {
 			match event.type {
 				.resize {
@@ -131,10 +143,14 @@ fn main() {
 					finger = -1
 					is_mouse_down = false
 					synth.target_amplitude = 0.0
-					device.stop() or { println('touch_synth: ${err.msg()}') }
+					if device != nil {
+						device.stop() or { println('touch_synth: ${err.msg()}') }
+					}
 				}
 				.focus_in {
-					device.start() or { println('touch_synth: ${err.msg()}') }
+					if device != nil {
+						device.start() or { println('touch_synth: ${err.msg()}') }
+					}
 				}
 				else {}
 			}
@@ -147,6 +163,8 @@ fn main() {
 	}
 	ctx.close_window(window)
 	ctx.free()
-	device.free()
+	if device != nil {
+		device.free()
+	}
 	println('touch_synth: done')
 }

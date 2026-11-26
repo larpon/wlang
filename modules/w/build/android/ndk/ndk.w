@@ -332,6 +332,7 @@ pub enum Tool {
 	ar
 	strip
 	readelf
+	nm
 }
 
 // tool returns the path of `tool` in NDK `ndk_version`.
@@ -342,6 +343,7 @@ pub fn (n &NDK) tool(tool Tool, ndk_version string, arch string) !string {
 		.ar { 'llvm-ar' }
 		.strip { 'llvm-strip' }
 		.readelf { 'llvm-readelf' }
+		.nm { 'llvm-nm' }
 	}
 
 	// Try `llvm-*` which was introduced as default in NDK r22 (https://github.com/android/ndk/wiki/Changelog-r22)

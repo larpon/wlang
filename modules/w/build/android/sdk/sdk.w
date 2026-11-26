@@ -36,6 +36,7 @@ fn possible_sdk_paths(a mem.Allocator) []string {
 		paths << os.join_path(home, 'Library', 'Android', 'sdk', a)
 	} else if uos == 'linux' {
 		paths << os.join_path(home, 'Android', 'Sdk', a)
+		paths << os.join_path(home, 'env', 'Android', 'android-sdk-linux', a)
 		paths << '/usr/local/lib/android/sdk'
 	}
 	return paths
