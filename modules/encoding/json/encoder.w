@@ -15,7 +15,7 @@ struct Encoder {
 }
 
 fn make_encoder(a mem.Allocator, pretty bool) Encoder {
-	alloc := if a.on_alloc != nil { a } else { context.@allocator }
+	alloc := __pick_allocator(a, context.@allocator)
 	return Encoder{
 		sb:        strings.new_builder(256, alloc)
 		allocator: alloc
@@ -209,10 +209,10 @@ fn (e &Encoder) write_any(value &Any) {
 			e.sb.write_string(if value.bool_value { 'true' } else { 'false' })
 		}
 		.number {
-			e.sb.write_string(if value.text.len > 0 { value.text } else { '0' })
+			e.sb.write_string(if value.text_value.len > 0 { value.text_value } else { '0' })
 		}
 		.string {
-			e.write_string(value.text)
+			e.write_string(value.text_value)
 		}
 		.array {
 			e.open_container(`[`)
@@ -302,8 +302,7 @@ fn (e &Encoder) encode_value(value $T) {
 		e.close_container(`}`, is_first)
 	} $else $if $typeof(T).kind == TypeInfoKind.struct {
 		$if $typeof(T).has_method('to_json') {
-			text := value.to_json()
-			e.sb.write_string(text)
+			e.sb.write_string(custom_json_text(value))
 		} $else {
 			e.open_container(`{`)
 			is_first := true
@@ -319,6 +318,15 @@ fn (e &Encoder) encode_value(value $T) {
 	} $else {
 		$error('json.encode: type `${$typeof(T).name}` is not supported')
 	}
+}
+
+// custom_json_text returns the text of the custom `to_json` method of `value` allocated by `context.temp_allocator`.
+fn custom_json_text(value $T) string {
+	push_context {
+		context.@allocator = context.temp_allocator
+		return value.to_json()
+	}
+	return ''
 }
 
 // utf8_rune_text returns `r` UTF-8 encoded in the 4 bytes at `buf`.

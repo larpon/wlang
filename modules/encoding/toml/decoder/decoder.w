@@ -62,7 +62,7 @@ pub fn decode_quoted_escapes(q &ast.Quoted) ! {
 		return
 	}
 	s := scanner.make_simple_text(q.text)
-	decoded := strings.new_builder(int(q.text.len))
+	decoded := strings.new_builder(int(q.text.len), context.temp_allocator)
 	eat_whitespace := false
 	for ch := s.next(); ch != scanner.end_of_text; ch = s.next() {
 		ch_byte := u8(ch)
@@ -105,8 +105,7 @@ pub fn decode_quoted_escapes(q &ast.Quoted) ! {
 		}
 		decoded.write_u8(ch_byte)
 	}
-	q.text = decoded.clone()
-	decoded.free()
+	q.text = decoded.clone(context.@allocator)
 }
 
 fn is_hex_digits(text string, start int, count int) bool {

@@ -9,7 +9,7 @@ $import w.cc
 $import w.exe
 $import w.util.jobs
 
-c_examples :: [13]string{
+c_programs_to_test_for_leaks :: [17]string{
 	'leak_str_join_default',
 	'leak_str_join_arena',
 	'leak_array_str_arena',
@@ -23,6 +23,10 @@ c_examples :: [13]string{
 	'leak_str_inter_at_temp',
 	'leak_str_inter_at_error',
 	'leak_str_inter_print',
+	'leak_toml_doc',
+	'leak_toml_any',
+	'leak_json_any',
+	'leak_for_in_literal_and_allocator_fallback',
 }
 
 c_default_allocator_label :: 'w-default'
@@ -72,12 +76,12 @@ fn vm_errors(name string, vm os.Result, traced os.Result, a mem.Allocator) []str
 	return errs
 }
 
-// test_str_join_no_leak tests interpolation and `join()` do not leak:
+// test_no_leak tests programs in c_programs_to_test_for_leaks does not leak:
 //   1. the `-b c` binary under AddressSanitizer/LeakSanitizer reports zero leaked bytes,
 //   2. the same program runs to completion on the VM, and
 //   3. every default allocator allocation done via the VM is freed again
 // NOTE: this is not about testing if the VM lifecycle (init/run/shutdown) *itself* leaks
-fn test_str_join_no_leak() {
+fn test_no_leak() {
 	a := context.temp_allocator
 	asan_cc :: cc.cc_command('', .asan, a) or {
 		assert false, err.msg()
@@ -86,7 +90,7 @@ fn test_str_join_no_leak() {
 	w_bin :: exe.w(allocator: a) or { panic(err.msg()) }
 
 	cmds := []string{@allocator: a}
-	for name in c_examples {
+	for name in c_programs_to_test_for_leaks {
 		w_file :: os.join_path(@code.dir, '${name}.w'@(a), a)
 		cmds << '"${w_bin}" -cc \'${asan_cc} -fsanitize=address,leak -g\' -b c run "${w_file}"'@(a)
 		cmds << '"${w_bin}" -b vm run "${w_file}"'@(a)
@@ -95,7 +99,7 @@ fn test_str_join_no_leak() {
 	results :: jobs.execute(cmds, allocator: a)
 
 	errs := []string{@allocator: a}
-	for i, name in c_examples {
+	for i, name in c_programs_to_test_for_leaks {
 		for e in asan_errors(name, results[i * 3], a) {
 			errs << e
 		}

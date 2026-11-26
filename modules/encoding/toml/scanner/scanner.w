@@ -90,7 +90,11 @@ pub fn (s &Scanner) scan() !token.Token {
 			s.inc_line_number()
 			return s.make_token(.eof, '', 1)
 		}
-		ascii := byte_c.ascii_str()
+		// a view of the character in `s.text`, tokens of single characters are not part of the AST
+		ascii := string{
+			str: s.text.str + (s.pos - 1)
+			len: 1
+		}
 		if byte_c == u8(0x0) {
 			s.reset()
 			return error(s.error_near('toml.scanner.Scanner.scan NULL control character `${c.hex()}` is not allowed'@temp))
@@ -317,7 +321,7 @@ fn (s &Scanner) extract_string() !string {
 	if s.peek(1) == quote && s.peek(2) == quote {
 		return s.extract_multiline_string()
 	}
-	lit := strings.new_builder(32)
+	lit := strings.new_builder(32, context.temp_allocator)
 	lit.write_u8(quote)
 	for {
 		s.pos++
@@ -345,20 +349,17 @@ fn (s &Scanner) extract_string() !string {
 			s.pos++
 			s.col++
 			lit.write_u8(quote)
-			defer {
-				lit.free()
-			}
-			return lit.clone()
+			return lit.clone(context.@allocator)
 		}
 		lit.write_u8(c)
 	}
-	return lit.clone()
+	return lit.clone(context.@allocator)
 }
 
 fn (s &Scanner) extract_multiline_string() !string {
 	quote := u8(s.at())
 	start := s.pos
-	lit := strings.new_builder(64)
+	lit := strings.new_builder(64, context.temp_allocator)
 	lit.write_u8(quote)
 	lit.write_u8(quote)
 	lit.write_u8(quote)
@@ -399,16 +400,13 @@ fn (s &Scanner) extract_multiline_string() !string {
 					lit.write_u8(quote)
 					lit.write_u8(quote)
 					lit.write_u8(quote)
-					defer {
-						lit.free()
-					}
-					return lit.clone()
+					return lit.clone(context.@allocator)
 				}
 			}
 		}
 		lit.write_u8(c)
 	}
-	return lit.clone()
+	return lit.clone(context.@allocator)
 }
 
 struct Escape {

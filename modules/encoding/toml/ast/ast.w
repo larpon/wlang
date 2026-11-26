@@ -64,22 +64,24 @@ pub struct Value {
 
 // make_table returns an empty `.table` value.
 pub fn make_table(a mem.Allocator) Value {
+	alloc := __pick_allocator(a, context.@allocator)
 	return Value{
 		kind:  .table
 		table: &Table{
-			values:     #[string]Value{@allocator: a}
-			@allocator: a
+			values:     #[string]Value{@allocator: alloc}
+			@allocator: alloc
 		}
 	}
 }
 
 // make_array returns an empty `.array` value.
 pub fn make_array(a mem.Allocator) Value {
+	alloc := __pick_allocator(a, context.@allocator)
 	return Value{
 		kind:  .array
 		array: &Array{
-			values:     []Value{@allocator: a}
-			@allocator: a
+			values:     []Value{@allocator: alloc}
+			@allocator: alloc
 		}
 	}
 }
@@ -99,7 +101,7 @@ pub fn (v &Value) str(a mem.Allocator) string {
 			return '"${v.text}"'@(a)
 		}
 		.table {
-			sb := strings.new_builder(64, a)
+			sb := strings.new_builder(64, context.temp_allocator)
 			sb.write_string('{')
 			i := 0
 			for key, val in v.table.values {
@@ -111,13 +113,10 @@ pub fn (v &Value) str(a mem.Allocator) string {
 				i++
 			}
 			sb.write_string(' }')
-			defer {
-				sb.free()
-			}
-			return sb.clone(a)
+			return sb.clone(__pick_allocator(a, context.@allocator))
 		}
 		.array {
-			sb := strings.new_builder(64, a)
+			sb := strings.new_builder(64, context.temp_allocator)
 			sb.write_string('[')
 			for i, val in v.array.values {
 				if i > 0 {
@@ -127,10 +126,7 @@ pub fn (v &Value) str(a mem.Allocator) string {
 				sb.write_string(' ${val_str}'@temp)
 			}
 			sb.write_string(' ]')
-			defer {
-				sb.free()
-			}
-			return sb.clone(a)
+			return sb.clone(__pick_allocator(a, context.@allocator))
 		}
 		else {
 			return v.text.clone(a)

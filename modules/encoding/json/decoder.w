@@ -576,7 +576,7 @@ fn (d &Decoder) push_value(key string) ! {
 		}
 		`"` {
 			text := d.copy_text(d.string_view()!)
-			d.push(.string, key).text = text
+			d.push(.string, key).text_value = text
 		}
 		`t` {
 			d.literal('true')!
@@ -596,7 +596,7 @@ fn (d &Decoder) push_value(key string) ! {
 			}
 			span := d.number()!
 			text := d.copy_text(d.span_text(span))
-			d.push(.number, key).text = text
+			d.push(.number, key).text_value = text
 		}
 	}
 }
@@ -612,7 +612,7 @@ fn (d &Decoder) push(kind AnyKind, key string) &Any {
 	slot.kind = kind
 	slot.bool_value = false
 	slot.key = key
-	slot.text = ''
+	slot.text_value = ''
 	slot.items = d.no_items
 	d.stack.len++
 	return slot
@@ -718,6 +718,7 @@ fn (d &Decoder) decode_value(dst &$T) ! {
 				value := Any{}
 				d.any_value(&value)!
 				dst.from_json(value)
+				value.free(context.@allocator)
 			} $else {
 				d.decode_struct(dst)!
 			}

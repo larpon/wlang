@@ -41,7 +41,7 @@ fn is_any_eq(a json.Any, b json.Any) bool {
 			return a.bool_value == b.bool_value
 		}
 		.number, .string {
-			return a.text == b.text
+			return a.text() == b.text()
 		}
 		.array, .map {
 			if a.items.len != b.items.len {

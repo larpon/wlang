@@ -81,10 +81,10 @@ fn canonical_json(node &json.Any) string {
 			return if node.bool_value { 'true' } else { 'false' }
 		}
 		.number {
-			return node.text.f64().str()
+			return node.text().f64().str()
 		}
 		.string {
-			return to.json_string(node.text)
+			return to.json_string(node.text())
 		}
 		.array {
 			parts := []string{}
@@ -99,8 +99,8 @@ fn canonical_json(node &json.Any) string {
 				typ := node.get('type') or { json.null }
 				value := node.get('value') or { json.null }
 				if typ.kind == .string && value.kind == .string {
-					normalized := normalize_value(typ.text, value.text)
-					return '{"type":${to.json_string(typ.text)},"value":${to.json_string(normalized)}}'
+					normalized := normalize_value(typ.text(), value.text())
+					return '{"type":${to.json_string(typ.text())},"value":${to.json_string(normalized)}}'
 				}
 			}
 			parts := []string{}

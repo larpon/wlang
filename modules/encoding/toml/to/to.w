@@ -6,21 +6,21 @@ $import encoding.toml
 
 // json returns the TOML document `doc` as a JSON encoded string.
 pub fn json(doc toml.Doc, a mem.Allocator) string {
-	return json_any(toml.ast_to_any(doc.ast.table), a)
+	return json_any(doc.root, a)
 }
 
 // json_any returns the `toml.Any` `value` as a JSON encoded string.
 pub fn json_any(value toml.Any, a mem.Allocator) string {
 	sb := strings.new_builder(256, context.temp_allocator)
 	write_json(sb, value)
-	return sb.clone(a)
+	return sb.clone(__pick_allocator(a, context.@allocator))
 }
 
 // json_string returns `s` as a quoted and escaped JSON string.
 pub fn json_string(s string, a mem.Allocator) string {
 	sb := strings.new_builder(int(s.len) + 2, context.temp_allocator)
 	write_json_string(sb, s)
-	return sb.clone(a)
+	return sb.clone(__pick_allocator(a, context.@allocator))
 }
 
 fn write_json(sb strings.Builder, value toml.Any) {
@@ -29,7 +29,7 @@ fn write_json(sb strings.Builder, value toml.Any) {
 			sb.write_string('null')
 		}
 		.string, .date, .time, .date_time {
-			write_json_string(sb, value.text)
+			write_json_string(sb, value.text_value)
 		}
 		.map {
 			sb.write_u8(`{`)

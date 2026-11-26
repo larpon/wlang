@@ -243,9 +243,21 @@ fn test_any() {
 	doc.value_opt('a.missing') or {
 		assert err.msg() == 'json: no value for key `a.missing`'
 	}
-	assert doc.value('a').as_map().value('b[2].c').string() == 'x'
-	assert doc.value('a.b').array().value('[2].c').string() == 'x'
-	assert doc.value('a.b').as_map()['1'].int() == 2
+	a_map := doc.value('a').as_map()
+	assert a_map.value('b[2].c').text() == 'x'
+	assert a_map.value('b.c').kind == .null
+	assert a_map.value('[0]').kind == .null
+	a_map.free()
+	assert doc.value('a.b').array().value('[2].c').text() == 'x'
+	assert doc.value('a.b').as_map().len == 0
+	assert doc.value('a').array().len == 0
+	assert doc.value('a').members().len == 1
+	assert doc.value('a').members()[0].key == 'b'
+	assert doc.value('a.b').members().len == 0
+	assert doc.value('a.b[0]').text() == '1'
+	assert doc.value('s').text() == '7'
+	assert doc.value('"d.e"').text() == ''
+	assert doc.value('a.b').text() == ''
 	assert doc.value('a.b').array().as_strings() == ['1', '2', '{"c":"x"}']
 	assert doc.value('a.b[2]').as_map().as_strings()['c'] == 'x'
 	assert doc.to_json() == '{"a":{"b":[1,2,{"c":"x"}]},"d.e":true,"big":123456789012345678901234567890,"f":-2.5,"s":"7","n":null}'
@@ -279,7 +291,7 @@ fn test_free() {
 	assert value.to_json() == '{"a":["x",1.5,{"":""}],"b":null}'
 	value.free()
 	doc := json.parse('"text"') or { panic(err.msg()) }
-	assert doc.root.text == 'text'
+	assert doc.root.text() == 'text'
 	doc.free()
 }
 

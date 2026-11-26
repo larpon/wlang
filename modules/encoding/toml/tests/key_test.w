@@ -13,10 +13,10 @@ fn test_keys() {
 	out_file_json := os.read_file(os.join_path(c_testdata_dir, 'key_test.txt')) or { panic(err.msg()) }
 	assert toml_json == out_file_json
 	toml_doc.value_opt('unknown key') or {
-		assert err.msg() == 'no value for key'
+		assert err.msg() == 'toml: no value for key `unknown key`'
 	}
 	toml_doc.value_opt("'a") or {
-		assert err.msg() == 'invalid dotted key'
+		assert err.msg() == "toml: no value for key `'a`"
 	}
 }
 
