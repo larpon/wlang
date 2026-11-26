@@ -3,10 +3,6 @@
 $import mem
 $import time
 
-$if @os.android {
-	$import android
-}
-
 // Unix (libc)
 fn c_access(path &char, mode int) int $foreign libc 'access'
 
@@ -1273,8 +1269,20 @@ fn xdg_home_folder(ename string, lpath string, a mem.Allocator) string {
 	return folder
 }
 
+app_data_dir := '' // private data dir of an Android app, see `set_app_data_dir`
+
+// set_app_data_dir sets the private data dir of an Android app, which `config_dir` returns.
+// The `android` app glue sets it to the internal data path of the activity before `main` runs.
+pub fn set_app_data_dir(path string) {
+	alloc :: mem.default_allocator()
+	if app_data_dir.len > 0 {
+		alloc.free(app_data_dir.str)
+	}
+	app_data_dir = if path.len > 0 { path.clone(alloc) } else { '' }
+}
+
 // config_dir returns the path to the user configuration directory, or an error if it can not be found.
-// It is `%AppData%` on Windows, `$HOME/Library/Application Support` on macOS, the private app data dir on Android
+// It is `%AppData%` on Windows, `$HOME/Library/Application Support` on macOS, the private data dir of Android apps
 // and `$XDG_CONFIG_HOME` or `$HOME/.config` on other platforms.
 // NOTE: The directory is not created if it does not exist
 pub fn config_dir(a mem.Allocator) !string {
@@ -1289,12 +1297,12 @@ pub fn config_dir(a mem.Allocator) !string {
 		if home.len > 0 {
 			return join_path_single(home, 'Library/Application Support', alloc)
 		}
-	} $else $if @os.android {
-		data_path :: android.internal_data_path()
-		if data_path.len > 0 {
-			return data_path.clone(alloc)
-		}
 	} $else {
+		$if @os.android {
+			if app_data_dir.len > 0 {
+				return app_data_dir.clone(alloc)
+			}
+		}
 		xdg_config :: getenv('XDG_CONFIG_HOME', alloc) or { ''.clone(alloc) }
 		if xdg_config.len > 0 {
 			return xdg_config

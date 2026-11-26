@@ -63,6 +63,10 @@ fn test_config_dir() {
 		orig_config :: os.getenv('XDG_CONFIG_HOME', a) or { ''.clone(a) }
 		os.setenv('XDG_CONFIG_HOME', '/w/config/test', true)
 		assert os.config_dir(a)! == '/w/config/test'
+		// the data dir of an Android app is only used on Android
+		os.set_app_data_dir('/w/app/files')
+		assert os.config_dir(a)! == '/w/config/test'
+		os.set_app_data_dir('')
 		os.unsetenv('XDG_CONFIG_HOME')
 		assert os.config_dir(a)! == os.join_path_single(os.home_dir(a), '.config', a)
 		restore_env('XDG_CONFIG_HOME', had_config, orig_config)

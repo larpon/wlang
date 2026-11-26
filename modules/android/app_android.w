@@ -2,6 +2,7 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 
 $import mem
+$import os
 
 libandroid :: $system_library 'libandroid'
 $c libandroid {
@@ -216,6 +217,7 @@ fn on_create(activity &ANativeActivity, saved_state &void, saved_state_size usiz
 	// NOTE: a process can create the activity again after `main` returned
 	app = App{}
 	app.activity = activity
+	os.set_app_data_dir(c_string_view(activity.internalDataPath))
 	pthread_mutex_init(&app.mutex[0], nil)
 	pthread_cond_init(&app.cond[0], nil)
 	if saved_state != nil && saved_state_size > usize(0) {
