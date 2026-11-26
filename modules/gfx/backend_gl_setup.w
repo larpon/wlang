@@ -23,7 +23,7 @@ fn (c &Context) backend_setup() ! {
 	egl_bind_api(c_egl_opengl_es_api)
 	// Android window surfaces use the context config apparently...
 	surface_bits :: $if @os.android { c_egl_pbuffer_bit | c_egl_window_bit } $else { c_egl_pbuffer_bit }
-	config_attrs := [
+	config_attrs := [15]int{
 		c_egl_surface_type,
 		surface_bits,
 		c_egl_renderable_type,
@@ -39,7 +39,7 @@ fn (c &Context) backend_setup() ! {
 		c_egl_depth_size,
 		16,
 		c_egl_none,
-	]
+	}
 	config := &void(0)
 	config_count := 0
 	if egl_choose_config(display, &config_attrs[0], &config, 1, &config_count) == u32(0) || config_count < 1 {
@@ -47,9 +47,9 @@ fn (c &Context) backend_setup() ! {
 		c.allocator.free(gl)
 		return error('gfx: eglChooseConfig found no RGBA8 pbuffer config'@error)
 	}
-	pbuffer_attrs := [c_egl_width, 16, c_egl_height, 16, c_egl_none]
+	pbuffer_attrs := [5]int{c_egl_width, 16, c_egl_height, 16, c_egl_none}
 	surface :: egl_create_pbuffer_surface(display, config, &pbuffer_attrs[0])
-	context_attrs := [c_egl_context_client_version, 3, c_egl_none]
+	context_attrs := [3]int{c_egl_context_client_version, 3, c_egl_none}
 	egl_context :: egl_create_context(display, config, c_egl_no_context, &context_attrs[0])
 	if egl_context == nil {
 		egl_terminate(display)
