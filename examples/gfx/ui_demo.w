@@ -188,8 +188,8 @@ fn (a &App) run_window() {
 	a.image_device = paint.new_image_device(a.ctx, a.ctx.window_image(window) or { panic(err.msg()) }, context.@allocator)
 	a.painter.device = a.image_device.device()
 	a.element_scale = c_window_scale
-	font_path :: system_font.default(filter: system_font.filter_fn_is_ttf, allocator: context.temp_allocator)
-	text_font := font.load_from_file(font_path, context.@allocator) or { nil }
+	font_path :: system_font.default(filter: system_font.filter_fn_is_ttf, allocator: context.temp_allocator) or { '' }
+	text_font := if font_path != '' { font.load_from_file(font_path, context.@allocator) or { nil } } else { nil }
 	if text_font != nil {
 		a.painter.set_font(text_font)
 	}

@@ -315,7 +315,9 @@ fn parse_seconds(text string) int {
 }
 
 fn main() {
-	font_path :: system_font.default(filter: system_font.filter_fn_is_ttf, allocator: context.temp_allocator)
+	font_path :: system_font.default(filter: system_font.filter_fn_is_ttf, allocator: context.temp_allocator) or {
+		panic(err.msg())
+	}
 	is_terminal := false
 	is_vsync := true
 	run_seconds := c_auto_quit_seconds

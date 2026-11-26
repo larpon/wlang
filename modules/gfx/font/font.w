@@ -1,7 +1,7 @@
 // Copyright(C) 2026 Lars Pontoppidan. All rights reserved.
 // Use of this source code is governed by an MIT license file distributed with this software package
 
-// `gfx.font` is a pure W font engine. It parses TrueType (`.ttf`) files, read glyph data and rasterizes it
+// `gfx.font` is a pure W font engine. It parses TrueType (`.ttf`) files, read glyph data and kerning and rasterizes it
 // as antialiased 8-bit data maps.
 //
 // ```w
@@ -16,22 +16,29 @@ $import encoding.binary
 
 // Font is a parsed TrueType font
 pub struct Font {
-	data                 []u8
-	is_data_owned        bool
-	allocator            mem.Allocator
-	units_per_em         int
-	num_glyphs           int
-	glyph_offset_format  GlyphOffsetFormat
-	loca_offset          int
-	glyf_offset          int
-	head_offset          int
-	hhea_offset          int
-	hmtx_offset          int
-	cmap_subtable_offset int
-	num_hmetrics         int
-	ascent               int
-	descent              int
-	line_gap             int
+	data                       []u8
+	is_data_owned              bool
+	allocator                  mem.Allocator
+	units_per_em               int
+	num_glyphs                 int
+	glyph_offset_format        GlyphOffsetFormat
+	loca_offset                int
+	glyf_offset                int
+	head_offset                int
+	hhea_offset                int
+	hmtx_offset                int
+	cmap_subtable_offset       int
+	num_hmetrics               int
+	ascent                     int
+	descent                    int
+	line_gap                   int
+	kerning_source             KerningSource
+	kern_lookups               []KernLookup
+	kern_pair_subtables        []int // Pair Adjustment subtable offsets of `kern_lookups`
+	kern_table_subtables       []KernTableSubtable
+	gdef_glyph_class_def       int
+	gdef_mark_attach_class_def int
+	gdef_mark_glyph_sets       int
 }
 
 // Glyph is a rasterized glyph
@@ -146,17 +153,23 @@ pub fn load_from_bytes(data []u8, a mem.Allocator) !&Font {
 	}
 	num_tables :: int(binary.read_be_u16(data, 4))
 	parsed_font := &Font{
-		data:        data
-		allocator:   a
-		loca_offset: -1
-		glyf_offset: -1
-		head_offset: -1
-		hhea_offset: -1
-		hmtx_offset: -1
-		@allocator:  a
+		data:                       data
+		allocator:                  a
+		loca_offset:                -1
+		glyf_offset:                -1
+		head_offset:                -1
+		hhea_offset:                -1
+		hmtx_offset:                -1
+		gdef_glyph_class_def:       -1
+		gdef_mark_attach_class_def: -1
+		gdef_mark_glyph_sets:       -1
+		@allocator:                 a
 	}
 	maxp_offset := -1
 	cmap_offset := -1
+	gpos_offset := -1
+	gdef_offset := -1
+	kern_offset := -1
 	for table_index := 0; table_index < num_tables; table_index++ {
 		table :: table_entry(data, table_index) or { break }
 		table_tag :: table.tag
@@ -181,6 +194,15 @@ pub fn load_from_bytes(data []u8, a mem.Allocator) !&Font {
 		}
 		if table_tag == pack_font_tag('cmap') {
 			cmap_offset = table_offset
+		}
+		if table_tag == pack_font_tag('GPOS') {
+			gpos_offset = table_offset
+		}
+		if table_tag == pack_font_tag('GDEF') {
+			gdef_offset = table_offset
+		}
+		if table_tag == pack_font_tag('kern') {
+			kern_offset = table_offset
 		}
 	}
 	if parsed_font.head_offset < 0 || maxp_offset < 0 || parsed_font.loca_offset < 0 || parsed_font.glyf_offset < 0
@@ -217,6 +239,10 @@ pub fn load_from_bytes(data []u8, a mem.Allocator) !&Font {
 		parsed_font.free()
 		return error('font: no usable unicode cmap subtable (need format 4 or 12)'@error)
 	}
+	if gdef_offset >= 0 {
+		parsed_font.index_gdef(gdef_offset)
+	}
+	parsed_font.index_kerning(gpos_offset, kern_offset, a)
 	return parsed_font
 }
 
@@ -225,6 +251,9 @@ pub fn (f &Font) free() {
 	if f.is_data_owned {
 		f.data.free()
 	}
+	f.kern_lookups.free()
+	f.kern_pair_subtables.free()
+	f.kern_table_subtables.free()
 	f.allocator.free(f)
 }
 
@@ -243,6 +272,16 @@ pub fn (f &Font) ascent_pixels(px f32) f32 {
 	return f32(f.ascent) * f.scale_for_pixels(px)
 }
 
+// descent_pixels returns the baseline-to-bottom descent at `px` pixels, a negative value below the baseline.
+pub fn (f &Font) descent_pixels(px f32) f32 {
+	return f32(f.descent) * f.scale_for_pixels(px)
+}
+
+// line_gap_pixels returns the extra space between lines at `px` pixels.
+pub fn (f &Font) line_gap_pixels(px f32) f32 {
+	return f32(f.line_gap) * f.scale_for_pixels(px)
+}
+
 // glyph_index returns the glyph id for unicode `codepoint`, or `0` (.notdef).
 pub fn (f &Font) glyph_index(codepoint int) int {
 	cmap :CMap: f.data
@@ -255,7 +294,8 @@ pub fn (f &Font) advance_pixels(codepoint int, px f32) f32 {
 	return f32(f.glyph_advance_units(glyph_id)) * f.scale_for_pixels(px)
 }
 
-fn (f &Font) glyph_advance_units(glyph_id int) int {
+// glyph_advance_units returns the horizontal advance of glyph `glyph_id` in font units.
+pub fn (f &Font) glyph_advance_units(glyph_id int) int {
 	if f.hmtx_offset < 0 || f.num_hmetrics == 0 {
 		return f.units_per_em / 2
 	}
@@ -282,3 +322,4 @@ $load './cmap.w'
 $load './outline.w'
 $load './raster.w'
 $load './draw.w'
+$load './kern.w'

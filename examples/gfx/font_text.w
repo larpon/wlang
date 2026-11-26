@@ -55,7 +55,9 @@ fn (a &App) render() ! {
 }
 
 fn main() {
-	font_path :: system_font.default(filter: system_font.filter_fn_is_ttf, allocator: context.temp_allocator)
+	font_path :: system_font.default(filter: system_font.filter_fn_is_ttf, allocator: context.temp_allocator) or {
+		panic(err.msg())
+	}
 	app := new_app(font_path) or { panic(err.msg()) }
 	app.render() or { panic(err.msg()) }
 	ansi_frame := app.ctx.term_string(app.target) or { panic(err.msg()) }
