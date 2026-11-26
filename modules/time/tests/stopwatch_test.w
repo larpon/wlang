@@ -1,4 +1,5 @@
 $import time
+$import mem
 
 fn test_stopwatch() {
 	sw := time.new_stopwatch()
@@ -41,4 +42,16 @@ fn test_stopwatch() {
 
 	assert time.Duration(time.nanosecond * 1).debug() == 'Duration: 1ns'
 	assert time.Duration(time.hour * 169 + time.minute * 5 + time.second * 7).debug() == 'Duration: 7days, 1h, 5m, 7s'
+}
+
+fn test_duration_strings_use_the_given_allocator() {
+	arena := mem.make_arena(cap: 1024)
+	a := arena.allocator()
+	s := time.Duration(time.second * 61 + time.millisecond * 5).string(a)
+	assert s == '1:01.005'
+	assert u64(s.str) >= u64(arena.base) && u64(s.str) < u64(arena.base) + u64(1024)
+	d := time.Duration(time.hour * 25 + time.second * 3).debug(a)
+	assert d == 'Duration: 1days, 1h, 3s'
+	assert u64(d.str) >= u64(arena.base) && u64(d.str) < u64(arena.base) + u64(1024)
+	arena.free()
 }

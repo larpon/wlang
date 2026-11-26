@@ -140,7 +140,7 @@ pub fn (d Duration) seconds() f64 {
 
 // string pretty-prints the duration (h:m:s / m:s.ms / s.ms s / ms.us ms / us.ns us / ns).
 pub fn (d Duration) string(a mem.Allocator) string {
-	// TODO:push_context { context.@allocator = al; ... } here?
+	alloc :: __pick_allocator(a, context.@allocator)
 	sign := ''
 	t := i64(d)
 	if t < 0 {
@@ -159,26 +159,29 @@ pub fn (d Duration) string(a mem.Allocator) string {
 	t = t - us * microsecond
 	ns :: t
 	if hh > 0 {
-		return '${sign}${hh}:${mm:02d}:${ss:02d}'
+		return '${sign}${hh}:${mm:02d}:${ss:02d}'@(alloc)
 	}
 	if mm > 0 {
-		return '${sign}${mm}:${ss:02d}.${ms:03d}'
+		return '${sign}${mm}:${ss:02d}.${ms:03d}'@(alloc)
 	}
 	if ss > 0 {
-		return '${sign}${ss}.${ms:03d}s'
+		return '${sign}${ss}.${ms:03d}s'@(alloc)
 	}
 	if ms > 0 {
-		return '${sign}${ms}.${us:03d}ms'
+		return '${sign}${ms}.${us:03d}ms'@(alloc)
 	}
 	if us > 0 {
-		return '${sign}${us}.${ns:03d}us'
+		return '${sign}${us}.${ns:03d}us'@(alloc)
 	}
-	return '${sign}${ns}ns'
+	return '${sign}${ns}ns'@(alloc)
 }
 
 // debug returns a detailed breakdown of the duration, e.g. 'Duration: 7days, 1h, 5m, 7s'.
 pub fn (d Duration) debug(a mem.Allocator) string {
-	res := []string{@allocator: a}
+	alloc :: __pick_allocator(a, context.@allocator)
+	// the parts only live until they are joined
+	ta :: context.temp_allocator
+	res := []string{@allocator: ta}
 	x := i64(d)
 	sign := ''
 	if x < 0 {
@@ -189,37 +192,37 @@ pub fn (d Duration) debug(a mem.Allocator) string {
 	if x > day {
 		xx := x / day
 		x = x % day
-		res << '${xx}days'
+		res << '${xx}days'@(ta)
 	}
 	if x > hour {
 		xx := x / hour
 		x = x % hour
-		res << '${xx}h'
+		res << '${xx}h'@(ta)
 	}
 	if x > minute {
 		xx := x / minute
 		x = x % minute
-		res << '${xx}m'
+		res << '${xx}m'@(ta)
 	}
 	if x > second {
 		xx := x / second
 		x = x % second
-		res << '${xx}s'
+		res << '${xx}s'@(ta)
 	}
 	if x > millisecond {
 		xx := x / millisecond
 		x = x % millisecond
-		res << '${xx}ms'
+		res << '${xx}ms'@(ta)
 	}
 	if x > microsecond {
 		xx :: x / microsecond
 		x = x % microsecond
-		res << '${xx}us'
+		res << '${xx}us'@(ta)
 	}
 	if x > 0 {
-		res << '${x}ns'
+		res << '${x}ns'@(ta)
 	}
-	return 'Duration: ${sign}${res.join(', ', a)}'
+	return 'Duration: ${sign}${res.join(', ', ta)}'@(alloc)
 }
 
 // some *nix system functions (e.g. `C.poll()`, C.epoll_wait()) accept an `int`
