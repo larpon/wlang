@@ -3,6 +3,7 @@ $import encoding.binary
 $import os
 $import strings
 $import w.build.android.dex
+$import w.build.android.env
 
 struct Tools {
 	javac        string
@@ -13,46 +14,25 @@ struct Tools {
 	has_tools    bool
 }
 
-fn newest_dir(dir string, file string, a mem.Allocator) string {
-	entries := os.ls(dir, a) or { return '' }
-	entries.sort()
-	for i := entries.len - 1; i >= 0; i-- {
-		path :: os.join_path(dir, entries[i], file, a)
-		if os.exists(path, a) {
-			return os.join_path_single(dir, entries[i], a)
-		}
-	}
-	return ''
-}
-
 fn find_tools(a mem.Allocator) Tools {
-	// TODO: use functionality of `android.sdk` / `jni` when we add it
+	host := env.detect(a)
 	t := Tools{}
-	java_home :: os.getenv('JAVA_HOME', a) or { '' }
-	t.javac = if java_home != '' { os.join_path(java_home, 'bin', 'javac', a) } else { 'javac' }
-	if java_home != '' {
-		os.setenv('PATH', '${java_home}/bin:${os.getenv_or('PATH', '', a)}'@(a), true)
-	}
-	if os.execute('${t.javac} -version'@(a), a).exit_code != 0 {
+	javac := host.jdk.tool('javac') or { return t }
+	build_tools := host.sdk.default_build_tools_version()
+	api := host.sdk.default_api_level()
+	if build_tools == '' || api == 0 {
 		return t
 	}
-	sdk := os.getenv_or('ANDROID_HOME', '', a)
-	if sdk == '' {
-		sdk = os.getenv_or('ANDROID_SDK_ROOT', '', a)
+	// `d8` is a script that runs the `java` in `PATH`
+	for name, value in host.jdk.java_env() {
+		os.setenv(name, value, true)
 	}
-	if sdk == '' {
-		return t
-	}
-	build_tools :: newest_dir(os.join_path_single(sdk, 'build-tools', a), 'dexdump', a)
-	platform :: newest_dir(os.join_path_single(sdk, 'platforms', a), 'android.jar', a)
-	if build_tools == '' || platform == '' {
-		return t
-	}
-	t.android_jar = os.join_path_single(platform, 'android.jar', a)
-	t.lambda_stubs = os.join_path_single(build_tools, 'core-lambda-stubs.jar', a)
-	t.d8 = os.join_path_single(build_tools, 'd8', a)
-	t.dexdump = os.join_path_single(build_tools, 'dexdump', a)
-	t.has_tools = os.exists(t.lambda_stubs, a) && os.exists(t.d8, a)
+	t.javac = javac
+	t.android_jar = host.sdk.android_jar(api)
+	t.lambda_stubs = os.join_path(host.sdk.build_tools_root(), build_tools, 'core-lambda-stubs.jar', a)
+	t.d8 = host.sdk.build_tool(build_tools, 'd8', true)
+	t.dexdump = host.sdk.build_tool(build_tools, 'dexdump', false)
+	t.has_tools = os.exists(t.android_jar, a) && os.exists(t.lambda_stubs, a) && os.exists(t.d8, a)
 	return t
 }
 
@@ -156,7 +136,7 @@ fn test_corpus() ! {
 	}
 	a :: arena.allocator()
 	t :: find_tools(a)
-	assert t.has_tools, 'no JDK (JAVA_HOME) or Android SDK (ANDROID_HOME) found'
+	assert t.has_tools, 'no JDK or Android SDK found, see `wlang android doctor`'
 	root :: os.join_path_single(os.w_tmp_dir(a), 'w_app_android_dex_${os.getpid()}'@(a), a)
 	defer {
 		os.rmdir_all(root, a) or {}
