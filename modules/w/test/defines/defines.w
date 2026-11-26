@@ -11,7 +11,7 @@ pub struct FileDefines {
 }
 
 // c_faster_exits are the defines of the programs that otherwise run long or until closed.
-pub c_faster_exits :: [14]FileDefines{
+pub c_faster_exits :: [16]FileDefines{
 	FileDefines{root_relative_path: 'examples/sdl/sdl_brick_breaker.w', defines: 'auto_quit=0.2'},
 	FileDefines{root_relative_path: 'examples/sdl/sdl_demoscene.w', defines: 'auto_quit=0.2'},
 	FileDefines{root_relative_path: 'examples/sdl/sdl_crypt.w', defines: 'auto_quit=0.2'},
@@ -24,6 +24,8 @@ pub c_faster_exits :: [14]FileDefines{
 	FileDefines{root_relative_path: 'examples/gfx/comptime_click_game_result.w', defines: 'gfx_window=virtual deadline=0.2'},
 	FileDefines{root_relative_path: 'examples/gfx/indexed_sprite.w', defines: 'gfx_window=virtual auto_quit=0.2'},
 	FileDefines{root_relative_path: 'examples/gfx/x11_window.w', defines: 'gfx_window=virtual auto_quit=0.2'},
+	FileDefines{root_relative_path: 'examples/gfx/drop_files.w', defines: 'gfx_window=virtual auto_quit=0.2'},
+	FileDefines{root_relative_path: 'examples/audio/touch_synth.w', defines: 'gfx_window=virtual auto_quit=0.2'},
 	FileDefines{root_relative_path: 'tests/leak/leak_sdl_gameplay.w', defines: 'auto_quit=0.2'},
 	// `$test { w_flags: -no-bounds-checking }`
 	FileDefines{root_relative_path: 'tests/common/no_bounds_checking_test.w', defines: 'no_bounds_checking=true'},

@@ -15,7 +15,7 @@ c_walker_dirs :: [4]string{'tests', 'examples', 'modules/flag/tests', 'modules/g
 // NOTE: both stdout and stderr is compared
 
 // TODO: bring this list down... and add JIT to the test "matrix"
-c_w_c_vs_vm_ignore_file :: [19]string{
+c_w_c_vs_vm_ignore_file :: [20]string{
 	// Works but prints OS thread ids which differ between each run/backend
 	'examples/introduction/09_threads.w',
 	// Has `$if @backend.vm` so output differs
@@ -46,6 +46,8 @@ c_w_c_vs_vm_ignore_file :: [19]string{
 	'modules/gfx/tests/testdata/display_events.w',
 	// A Windows program, see `modules/gfx/tests/window_win32_test.w`
 	'modules/gfx/tests/testdata/window_win32.w',
+	// Prints tried audio backends which may be different, also C backend only currently
+	'examples/audio/touch_synth.w',
 }
 
 fn testsuite_begin() {
