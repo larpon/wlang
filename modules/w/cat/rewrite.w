@@ -1612,11 +1612,37 @@ fn (c &Cat) move_incr_into_prelude(sid ast.StmtId, incr_pre []ast.StmtId, pos w.
 	for_ref.data.for.incr = ast.c_nothing
 }
 
+// rewrite_for_in_array_literal_to_fixed rewrites the array literal of `for x in [a, b]` to a fixed array literal.
+fn (c &Cat) rewrite_for_in_array_literal_to_fixed(id ast.ExprId) {
+	// dynamic array literals are not automatically freed - but since it's a litral we can just use a fixed-size array instead
+	a := c.fn_ctx.unit.code_ast
+	e :: a.expr(id)
+	if e.kind != .array_init {
+		return
+	}
+	init :: e.data.array_ini
+	// literal has elements so parser sets `len`
+	if init.is_fixed || init.exprs.len == 0 || init.init_id != ast.c_nothing || init.cap_id != ast.c_nothing
+		|| init.alloc_id != ast.c_nothing {
+		return
+	}
+	tid :: c.type_of(id)
+	base :: c.type_of_unaliased(tid)
+	if c.type_ref_count(tid) > 0 || c.ts.kind_of(base) != .array {
+		return
+	}
+	fixed_tid :: c.ts.add_fixed_array(c.type_of_elem(base), int(init.exprs.len), u32(0))
+	a.expr_ref(id).data.array_ini.is_fixed = true
+	a.expr_ref(id).data.array_ini.tid = fixed_tid
+	c.set_type(id, fixed_tid)
+}
+
 // rewrite_for_in rewrites `for k, v in x { }` into an index loop over `x`.
 fn (c &Cat) rewrite_for_in(sid ast.StmtId, st ast.Stmt) {
 	a := c.fn_ctx.unit.code_ast
 	for_data := st.data.for
 	pos := st.pos
+	c.rewrite_for_in_array_literal_to_fixed(for_data.cond)
 	c.rewrite_expr(for_data.cond)
 	iter_type := c.type_of(for_data.cond)
 	base := c.type_of_unaliased(c.ts.with_refs(iter_type, 0))
