@@ -92,8 +92,9 @@ pub struct map {
 // __new_map_alloc builds an empty map that allocates via `allocator`.
 // empty maps does not allocate anything until the first `__map_set` (`__map_ensure_buffers`).
 // NOTE: declared before `__new_map` so script mode declaration order works.
-fn __new_map_alloc(key_bytes int, value_bytes int, key_kind int, allocator mem.Allocator) map {
+fn __new_map_alloc(key_bytes int, value_bytes int, key_kind int, given mem.Allocator) map {
 	init_capacity :: u32(32)
+	allocator :: __pick_allocator(given, context.@allocator)
 	return map{
 		key_bytes:       key_bytes
 		value_bytes:     value_bytes

@@ -158,9 +158,8 @@ pub fn (b Builder) clear() {
 // NOTE: The returned string is independent of `b`
 @[shadow]
 pub fn (b Builder) clone(allocator mem.Allocator) string {
-	// TODO: find a nice `if allocator { ... } else { context.@allocator ... }` scheme, apply everywhere...
-	// alloc :: __pick_allocator(allocator, context.@allocator)
-	new_str := allocator.alloc(u64(b.len + 1))
+	alloc :: __pick_allocator(allocator, context.@allocator)
+	new_str := alloc.alloc(u64(b.len + 1))
 	if b.len > 0 {
 		mem.memcpy(new_str, b.data, isize(b.len))
 	}

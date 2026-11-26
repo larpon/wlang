@@ -62,8 +62,9 @@ fn __array_fill(a &array, mylen int, init &void) {
 
 // __new_array_init_alloc is `__new_array_init` but allocates via `allocator` instead of `context.@allocator`.
 // NOTE: Used as desugar call in CAT for `[]Type{len:, cap:, init:, @allocator:}`.
-fn __new_array_init_alloc(mylen int, mycap int, elem_size int, elem_type int, init &void, allocator mem.Allocator) array {
+fn __new_array_init_alloc(mylen int, mycap int, elem_size int, elem_type int, init &void, given mem.Allocator) array {
 	actual_cap := if mycap < mylen { mylen } else { mycap }
+	allocator :: __pick_allocator(given, context.@allocator)
 	a := array{
 		data:      if actual_cap > 0 { allocator.alloc(u64(actual_cap) * u64(elem_size)) } else { nil }
 		len:       mylen
