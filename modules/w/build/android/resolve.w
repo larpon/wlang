@@ -197,7 +197,7 @@ pub fn resolve(opt &Options, host &env.Env, exe_name string) ! {
 				continue
 			}
 			abi := arch_to_abi(name) or {
-				return error('arch "${name}" is not a supported Android CPU architecture, use any of ${ndk.supported_archs} or arm64, arm32, i386, amd64'@error)
+				return error('arch "${name}" is not a supported Android CPU architecture, use any of ${ndk.supported_archs} or ${supported_archs}'@error)
 			}
 			if abi !in archs {
 				archs << abi
