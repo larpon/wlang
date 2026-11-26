@@ -71,6 +71,12 @@ fn test_arch_names() {
 	assert android.arch_to_abi('arm64')? == 'arm64-v8a'
 	assert android.arch_to_abi('armeabi-v7a')? == 'armeabi-v7a'
 	assert android.abi_to_arch('x86') == 'i386'
+	assert android.arch_to_abi('x86_64')? == 'x86_64'
+	assert (android.arch_to_abi('riscv64') or { '' }) == ''
+	for i, arch in android.supported_archs {
+		assert android.arch_to_abi(arch)? == ndk.supported_archs[i]
+		assert android.abi_to_arch(ndk.supported_archs[i]) == arch
+	}
 	assert ndk.compiler_triplet('armeabi-v7a') == 'armv7a-linux-androideabi'
 	assert ndk.lib_triplet('armeabi-v7a') == 'arm-linux-androideabi'
 	assert ndk.target('x86_64', 21) == '--target=x86_64-linux-android21'

@@ -1,5 +1,6 @@
 // Copyright(C) 2019-2026 Lars Pontoppidan. All rights reserved.
 // Use of this source code is governed by an MIT license file distributed with this software package
+$import w.build.android.ndk
 
 // The defaults can be changed when `wlang` is built, with `-d app_default_<name>=<value>`.
 // `default_min_sdk` is 21, the lowest API level supported of ~recent/current NDKs.
@@ -16,35 +17,28 @@ pub default_min_sdk :: $if @d.app_default_min_sdk { @d.app_default_min_sdk } $el
 pub target_name :: 'android' // `-os` name of the target, the plugin file of a module is `platforms/android/android.w`
 
 pub supported_package_formats :: [2]string{'apk', 'aab'} // `-package` values
+pub supported_archs :: [4]string{'arm64', 'arm32', 'i386', 'amd64'} // `-arch` names of `ndk.supported_archs`, same order
 pub supported_lib_folders :: [5]string{'armeabi', 'arm64-v8a', 'armeabi-v7a', 'x86', 'x86_64'} // `lib/<abi>` dirs of a package
 pub mipmap_icon_sizes :: [5]int{192, 144, 96, 72, 48} // xxxhdpi, xxhdpi, xhdpi, hdpi, mdpi
 
 // arch_to_abi returns the Android ABI name of the W arch or ABI name `arch`, or `none`.
 pub fn arch_to_abi(arch string) ?string {
-	if arch in ['arm64', 'arm64-v8a'] {
-		return 'arm64-v8a'
-	}
-	if arch in ['arm32', 'armeabi-v7a'] {
-		return 'armeabi-v7a'
-	}
-	if arch in ['i386', 'x86'] {
-		return 'x86'
-	}
-	if arch in ['amd64', 'x86_64'] {
-		return 'x86_64'
+	for i, abi in ndk.supported_archs {
+		if arch == supported_archs[i] || arch == abi {
+			return abi
+		}
 	}
 	return none
 }
 
 // abi_to_arch returns the W arch name (`-arch`) of the Android ABI `abi`.
 pub fn abi_to_arch(abi string) string {
-	return match abi {
-		'arm64-v8a' { 'arm64' }
-		'armeabi-v7a' { 'arm32' }
-		'x86' { 'i386' }
-		'x86_64' { 'amd64' }
-		else { '' }
+	for i, name in ndk.supported_archs {
+		if abi == name {
+			return supported_archs[i]
+		}
 	}
+	return ''
 }
 
 // `Options`, `flags_list`, `all_flags`, `make_options`
