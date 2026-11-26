@@ -66,13 +66,14 @@ pub fn (r CResult) clone(al mem.Allocator) CResult {
 
 // free frees `r`, allocated via `al` (see `transpile`).
 pub fn (r &CResult) free(al mem.Allocator) {
-	free_nonempty(r.source, al)
+	alloc :: __pick_allocator(al, context.@allocator)
+	free_nonempty(r.source, alloc)
 	for p in r.parts {
-		free_nonempty(p, al)
+		free_nonempty(p, alloc)
 	}
 	r.parts.free()
-	r.flags.free(al)
-	r.meta.free(al)
+	r.flags.free(alloc)
+	r.meta.free(alloc)
 }
 
 // free_nonempty frees `s` via `al` unless it is empty (an empty clone can be a static string).
@@ -271,62 +272,63 @@ fn transpile_with(code_ast &ast.Ast, code_facts &facts.Facts, config TranspileCo
 
 // new_gen returns a new heapo allocated generator for the program `code_ast`, allocated via `al`.
 pub fn new_gen(code_ast &ast.Ast, code_facts &facts.Facts, al mem.Allocator) &Gen {
+	alloc :: __pick_allocator(al, context.@allocator)
 	g := &Gen{
 		a:                   code_ast
 		facts:               code_facts
 		types_reg:           code_facts.types_reg
 		inferrer:            infer.make_infer(code_facts, code_facts.types_reg)
-		allocator:           al
-		defines_b:           strings.new_builder(256, al)
-		prologue:            strings.new_builder(1024, al)
-		types_b:             strings.new_builder(1024, al)
-		protos:              strings.new_builder(1024, al)
-		globals:             strings.new_builder(1024, al)
-		fns:                 strings.new_builder(4096, al)
-		init_b:              strings.new_builder(1024, al)
-		main_b:              strings.new_builder(256, al)
-		code_init_b:         strings.new_builder(1024, al)
-		pending:             strings.new_builder(256, al)
-		ref_assigns:         #[string]RefAssign{@allocator: al}
-		ref_tmps:            []string{@allocator: al}
-		fn_keys:             #[string]bool{@allocator: al}
-		fn_names:            #[string]bool{@allocator: al}
-		loop_labels:         #[string]string{@allocator: al}
-		suffix_keys:         #[string]string{@allocator: al}
-		type_scopes:         #[string]string{@allocator: al}
-		enum_c_names:        #[string]string{@allocator: al}
-		emitted:             #[string]bool{@allocator: al}
-		struct_decls:        #[string]TypeDeclAt{@allocator: al}
-		enum_decls:          #[string]TypeDeclAt{@allocator: al}
-		alias_decls:         #[string]TypeDeclAt{@allocator: al}
-		elem_types:          []types.TypeId{@allocator: al}
-		all_asts:            []&ast.Ast{@allocator: al}
-		fn_defs:             #[string]FnDef{@allocator: al}
-		nested_fns:          []FnDef{@allocator: al}
-		deferred_fns:        []FnDef{@allocator: al}
-		foreign_vars:        #[string]ForeignVar{@allocator: al}
-		foreign_types:       #[string]bool{@allocator: al}
-		foreign_type_libs:   #[string]string{@allocator: al}
-		typedef_types:       #[string]bool{@allocator: al}
-		foreign_c_names:     #[string]string{@allocator: al}
-		clashing_type_names: #[string]bool{@allocator: al}
-		clash_c_names:       #[string]string{@allocator: al}
-		fn_c_names:          #[string]string{@allocator: al}
-		fn_c_keys:           #[string]string{@allocator: al}
-		local_types:         #[string]types.TypeId{@allocator: al}
-		global_types:        #[string]types.TypeId{@allocator: al}
-		global_c_names:      #[string]string{@allocator: al}
-		global_idents:       #[string]bool{@allocator: al}
-		var_mangles:         #[string]string{@allocator: al}
-		type_mangles:        #[string]string{@allocator: al}
-		global_c_keys:       #[string]string{@allocator: al}
-		ref_params:          #[string]bool{@allocator: al}
-		used_foreign_libs:   #[string]bool{@allocator: al}
-		declared_scopes:     []#[string]bool{cap: 16, @allocator: al}
-		goto_labels:         #[string]bool{@allocator: al}
-		closure_envs:        #[string][]types.TypeId{@allocator: al}
-		cur_captures:        #[string]bool{@allocator: al}
-		@allocator:          al
+		allocator:           alloc
+		defines_b:           strings.new_builder(256, alloc)
+		prologue:            strings.new_builder(1024, alloc)
+		types_b:             strings.new_builder(1024, alloc)
+		protos:              strings.new_builder(1024, alloc)
+		globals:             strings.new_builder(1024, alloc)
+		fns:                 strings.new_builder(4096, alloc)
+		init_b:              strings.new_builder(1024, alloc)
+		main_b:              strings.new_builder(256, alloc)
+		code_init_b:         strings.new_builder(1024, alloc)
+		pending:             strings.new_builder(256, alloc)
+		ref_assigns:         #[string]RefAssign{@allocator: alloc}
+		ref_tmps:            []string{@allocator: alloc}
+		fn_keys:             #[string]bool{@allocator: alloc}
+		fn_names:            #[string]bool{@allocator: alloc}
+		loop_labels:         #[string]string{@allocator: alloc}
+		suffix_keys:         #[string]string{@allocator: alloc}
+		type_scopes:         #[string]string{@allocator: alloc}
+		enum_c_names:        #[string]string{@allocator: alloc}
+		emitted:             #[string]bool{@allocator: alloc}
+		struct_decls:        #[string]TypeDeclAt{@allocator: alloc}
+		enum_decls:          #[string]TypeDeclAt{@allocator: alloc}
+		alias_decls:         #[string]TypeDeclAt{@allocator: alloc}
+		elem_types:          []types.TypeId{@allocator: alloc}
+		all_asts:            []&ast.Ast{@allocator: alloc}
+		fn_defs:             #[string]FnDef{@allocator: alloc}
+		nested_fns:          []FnDef{@allocator: alloc}
+		deferred_fns:        []FnDef{@allocator: alloc}
+		foreign_vars:        #[string]ForeignVar{@allocator: alloc}
+		foreign_types:       #[string]bool{@allocator: alloc}
+		foreign_type_libs:   #[string]string{@allocator: alloc}
+		typedef_types:       #[string]bool{@allocator: alloc}
+		foreign_c_names:     #[string]string{@allocator: alloc}
+		clashing_type_names: #[string]bool{@allocator: alloc}
+		clash_c_names:       #[string]string{@allocator: alloc}
+		fn_c_names:          #[string]string{@allocator: alloc}
+		fn_c_keys:           #[string]string{@allocator: alloc}
+		local_types:         #[string]types.TypeId{@allocator: alloc}
+		global_types:        #[string]types.TypeId{@allocator: alloc}
+		global_c_names:      #[string]string{@allocator: alloc}
+		global_idents:       #[string]bool{@allocator: alloc}
+		var_mangles:         #[string]string{@allocator: alloc}
+		type_mangles:        #[string]string{@allocator: alloc}
+		global_c_keys:       #[string]string{@allocator: alloc}
+		ref_params:          #[string]bool{@allocator: alloc}
+		used_foreign_libs:   #[string]bool{@allocator: alloc}
+		declared_scopes:     []#[string]bool{cap: 16, @allocator: alloc}
+		goto_labels:         #[string]bool{@allocator: alloc}
+		closure_envs:        #[string][]types.TypeId{@allocator: alloc}
+		cur_captures:        #[string]bool{@allocator: alloc}
+		@allocator:          alloc
 	}
 	g.layout = code_facts.data_layout()
 	return g

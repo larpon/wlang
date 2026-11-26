@@ -73,18 +73,19 @@ pub fn is_flag(name string) bool {
 
 // make_options returns `Options` with defaults.
 pub fn make_options(a mem.Allocator) Options {
+	alloc :: __pick_allocator(a, context.@allocator)
 	return Options{
 		// one work dir per process so builds running at the same time does not remove eachother's files
-		work_dir:        os.join_path(os.w_tmp_dir(a), 'app', os.getpid().str(), a)
-		assets:          []string{@allocator: a}
-		archs:           []string{@allocator: a}
-		flags:           cc.make_flags(a)
-		arch_flags:      #[string]cc.Flags{@allocator: a}
-		defines:         []string{@allocator: a}
-		plugins:         []string{@allocator: a}
-		plugin_args:     []string{@allocator: a}
-		allowed_plugins: []string{@allocator: a}
-		allocator:       a
+		work_dir:        os.join_path(os.w_tmp_dir(alloc), 'app', os.getpid().str(), alloc)
+		assets:          []string{@allocator: alloc}
+		archs:           []string{@allocator: alloc}
+		flags:           cc.make_flags(alloc)
+		arch_flags:      #[string]cc.Flags{@allocator: alloc}
+		defines:         []string{@allocator: alloc}
+		plugins:         []string{@allocator: alloc}
+		plugin_args:     []string{@allocator: alloc}
+		allowed_plugins: []string{@allocator: alloc}
+		allocator:       alloc
 	}
 }
 

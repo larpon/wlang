@@ -347,13 +347,14 @@ pub fn make(kind Kind, lexeme string, pos w.Pos) Token {
 // free_lexemes frees the lexemes the tokens of `tokens` own: a lexeme is a view into
 // source buffer `buf`, except the lexer's `$c` block clones - the ones outside `buf`.
 pub fn free_lexemes(tokens []Token, buf []u8, al mem.Allocator) {
+	alloc :: __pick_allocator(al, context.@allocator)
 	lo :: u64(buf.data)
 	hi :: lo + u64(buf.len)
 	for t in tokens {
 		if t.kind == .string && t.lexeme.len > 0 {
 			at :: u64(t.lexeme.str)
 			if at < lo || at >= hi {
-				al.free(t.lexeme.str)
+				alloc.free(t.lexeme.str)
 			}
 		}
 	}

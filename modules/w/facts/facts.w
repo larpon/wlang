@@ -202,38 +202,39 @@ pub struct Facts {
 
 // new_facts returns a heap allocated `Facts` with the `global` scope and the builtin types pre-registered.
 pub fn new_facts(types_reg &types.Types, allocator mem.Allocator) &Facts {
+	alloc :: __pick_allocator(allocator, context.@allocator)
 	f := &Facts{
 		types_reg:          types_reg
-		inputs:             []w.Input{cap: 4, @allocator: allocator}
-		modules:            #[string]ModuleAst{@allocator: allocator}
-		scopes:             []Scope{cap: 32, @allocator: allocator}
-		scope_pos:          #[string]int{@allocator: allocator}
-		scope_ids:          []string{cap: 32, @allocator: allocator}
-		scope_id_pos:       #[string]int{@allocator: allocator}
-		key:                []string{cap: 8, @allocator: allocator}
-		c_flags:            []CFlag{@allocator: allocator}
-		addr_taken:         #[string]bool{@allocator: allocator}
-		alias_names:        #[string]bool{@allocator: allocator}
-		recognized_defines: #[string]bool{@allocator: allocator}
-		foreign_layouts:    #[string]target.CLayout{@allocator: allocator}
-		access_table:       #[string]&AccessTable{@allocator: allocator}
-		solver:             dag.make(allocator)
-		nested_resolved:    #[string]types.TypeId{@allocator: allocator}
-		nested_resolving:   []string{cap: c_resolve_nested_max_depth, @allocator: allocator}
-		nested_cut:         #[types.TypeId]bool{@allocator: allocator}
-		allocator:          allocator
-		@allocator:         allocator
+		inputs:             []w.Input{cap: 4, @allocator: alloc}
+		modules:            #[string]ModuleAst{@allocator: alloc}
+		scopes:             []Scope{cap: 32, @allocator: alloc}
+		scope_pos:          #[string]int{@allocator: alloc}
+		scope_ids:          []string{cap: 32, @allocator: alloc}
+		scope_id_pos:       #[string]int{@allocator: alloc}
+		key:                []string{cap: 8, @allocator: alloc}
+		c_flags:            []CFlag{@allocator: alloc}
+		addr_taken:         #[string]bool{@allocator: alloc}
+		alias_names:        #[string]bool{@allocator: alloc}
+		recognized_defines: #[string]bool{@allocator: alloc}
+		foreign_layouts:    #[string]target.CLayout{@allocator: alloc}
+		access_table:       #[string]&AccessTable{@allocator: alloc}
+		solver:             dag.make(alloc)
+		nested_resolved:    #[string]types.TypeId{@allocator: alloc}
+		nested_resolving:   []string{cap: c_resolve_nested_max_depth, @allocator: alloc}
+		nested_cut:         #[types.TypeId]bool{@allocator: alloc}
+		allocator:          alloc
+		@allocator:         alloc
 	}
 
 	// the host's `c_default_key`: the program is the `main` module
 	f.key << w.c_global_ident
 	f.key << w.c_main_fn_ident
-	f.key_id = f.intern(w.c_main_fn_scope.clone(allocator))
+	f.key_id = f.intern(w.c_main_fn_scope.clone(alloc))
 	f.scopes << Scope{
 		name:    w.c_global_ident
-		objects: []ObjectRec{cap: 16, @allocator: allocator}
-		obj_pos: #[string]int{@allocator: allocator}
-		imports: #[string]string{@allocator: allocator}
+		objects: []ObjectRec{cap: 16, @allocator: alloc}
+		obj_pos: #[string]int{@allocator: alloc}
+		imports: #[string]string{@allocator: alloc}
 	}
 	f.scope_pos[w.c_global_ident] = f.scopes.len
 	f.init_builtin_types()

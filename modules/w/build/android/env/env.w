@@ -16,12 +16,13 @@ pub struct Env {
 
 // detect returns the `Env` of the host.
 pub fn detect(a mem.Allocator) Env {
-	found_sdk := sdk.find(a)
+	alloc :: __pick_allocator(a, context.@allocator)
+	found_sdk := sdk.find(alloc)
 	return Env{
 		sdk:       found_sdk
-		ndk:       ndk.find(found_sdk.root, a)
-		jdk:       java.find(a)
-		allocator: a
+		ndk:       ndk.find(found_sdk.root, alloc)
+		jdk:       java.find(alloc)
+		allocator: alloc
 	}
 }
 

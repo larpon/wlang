@@ -90,31 +90,32 @@ pub struct IRGen {
 }
 
 pub fn new_irgen(code_ast &ast.Ast, code_facts &facts.Facts, al mem.Allocator) &IRGen {
-	resolver := cgen.new_gen(code_ast, code_facts, al)
+	alloc :: __pick_allocator(al, context.@allocator)
+	resolver := cgen.new_gen(code_ast, code_facts, alloc)
 	resolver.prepare()
 	g := &IRGen{
 		resolver:       resolver
 		facts:          code_facts
 		ts:             code_facts.types_reg
 		layout:         code_facts.data_layout()
-		al:             al
-		fns:            []FnEntry{@allocator: al}
-		fn_index:       #[string]int{@allocator: al}
-		worklist:       []int{@allocator: al}
-		data:           []u8{cap: 4096, @allocator: al}
-		string_offsets: #[string]int{@allocator: al}
-		global_offsets: #[string]int{@allocator: al}
-		global_types:   #[string]types.TypeId{@allocator: al}
-		field_offs:     #[int][]int{@allocator: al}
-		externs:        #[string]u64{@allocator: al}
-		lib_handles:    #[string]&void{@allocator: al}
-		foreign_vars:   #[string]ForeignVar{@allocator: al}
-		capture_types:  #[string]#[string]types.TypeId{@allocator: al}
-		missing_syms:   #[string]string{@allocator: al}
-		errors:         []string{@allocator: al}
-		scopes:         []#[string]Local{@allocator: al}
-		loops:          []Loop{@allocator: al}
-		@allocator:     al
+		al:             alloc
+		fns:            []FnEntry{@allocator: alloc}
+		fn_index:       #[string]int{@allocator: alloc}
+		worklist:       []int{@allocator: alloc}
+		data:           []u8{cap: 4096, @allocator: alloc}
+		string_offsets: #[string]int{@allocator: alloc}
+		global_offsets: #[string]int{@allocator: alloc}
+		global_types:   #[string]types.TypeId{@allocator: alloc}
+		field_offs:     #[int][]int{@allocator: alloc}
+		externs:        #[string]u64{@allocator: alloc}
+		lib_handles:    #[string]&void{@allocator: alloc}
+		foreign_vars:   #[string]ForeignVar{@allocator: alloc}
+		capture_types:  #[string]#[string]types.TypeId{@allocator: alloc}
+		missing_syms:   #[string]string{@allocator: alloc}
+		errors:         []string{@allocator: alloc}
+		scopes:         []#[string]Local{@allocator: alloc}
+		loops:          []Loop{@allocator: alloc}
+		@allocator:     alloc
 	}
 	g.ierror_tid = g.resolver.resolve_type(code_facts.find_type(w.c_builtin_ierror_ident, w.c_global_ident))
 	g.context_tid = g.resolver.resolve_type(code_facts.find_type(w.c_builtin_context_ident, w.c_global_ident))

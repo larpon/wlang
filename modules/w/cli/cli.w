@@ -39,9 +39,10 @@ pub struct ParseConfig {
 
 // find returns the `Flag` `arg` of `flags`, or `none`.
 pub fn find(flags []Flag, arg string, a mem.Allocator) ?Flag {
-	name := arg.substr(1, int(arg.len), a)
+	alloc :: __pick_allocator(a, context.@allocator)
+	name := arg.substr(1, int(arg.len), alloc)
 	defer {
-		a.free(name.str)
+		alloc.free(name.str)
 	}
 	for f in flags {
 		if name == f.name || (f.short != '' && name == f.short) {

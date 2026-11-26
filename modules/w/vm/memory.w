@@ -323,13 +323,14 @@ pub fn (m &Memory) value_add(l bytecode.Value, r bytecode.Value) bytecode.Value 
 }
 
 pub fn new_memory(types_reg &types.Types, allocator mem.Allocator) &Memory {
+	alloc :: __pick_allocator(allocator, context.@allocator)
 	return &Memory{
-		blocks:     []&void{cap: 32, @allocator: allocator}
-		fn_refs:    []&void{cap: 32, @allocator: allocator}
-		cstrings:   #[u64]string{@allocator: allocator}
-		rt_types:   bytecode.make_rt_type_table(types_reg, allocator)
-		allocator:  allocator
-		@allocator: allocator
+		blocks:     []&void{cap: 32, @allocator: alloc}
+		fn_refs:    []&void{cap: 32, @allocator: alloc}
+		cstrings:   #[u64]string{@allocator: alloc}
+		rt_types:   bytecode.make_rt_type_table(types_reg, alloc)
+		allocator:  alloc
+		@allocator: alloc
 	}
 }
 

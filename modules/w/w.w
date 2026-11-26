@@ -542,8 +542,9 @@ pub struct ParseIntegerLiteralRetRes {
 // `0x` / `0b` / `0o` prefixes plus an optional leading `-`) into a signed value, its
 // magnitude and the sign.
 pub fn parse_integer_literal(s string, a mem.Allocator) ?ParseIntegerLiteralRetRes {
+	alloc :: __pick_allocator(a, context.@allocator)
 	negative :: s.starts_with('-')
-	digits := if negative { s.trim_string_left('-', a) } else { s }
+	digits := if negative { s.trim_string_left('-', alloc) } else { s }
 
 	base := if digits.starts_with('0x') || digits.starts_with('0X') || digits.starts_with('0b') || digits.starts_with('0B')
 		|| digits.starts_with('0o') || digits.starts_with('0O') {
@@ -553,7 +554,7 @@ pub fn parse_integer_literal(s string, a mem.Allocator) ?ParseIntegerLiteralRetR
 	}
 	r :: strconv.common_parse_uint2(digits, base, 64)
 	if negative {
-		a.free(digits.str)
+		alloc.free(digits.str)
 	}
 	if r.err != 0 {
 		return none

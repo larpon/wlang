@@ -37,10 +37,11 @@ pub struct ComptimeExecResults {
 }
 
 pub fn new_comptime_exec_results(allocator mem.Allocator) &ComptimeExecResults {
+	alloc :: __pick_allocator(allocator, context.@allocator)
 	results :: &ComptimeExecResults{
-		@allocator: allocator
-		values:     []ComptimeRunResult{@allocator: allocator}
-		allocator:  allocator
+		@allocator: alloc
+		values:     []ComptimeRunResult{@allocator: alloc}
+		allocator:  alloc
 	}
 	return results
 }

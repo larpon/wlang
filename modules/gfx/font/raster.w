@@ -15,17 +15,18 @@ pub fn (f &Font) rasterize(codepoint int, px f32, a mem.Allocator) !Glyph {
 
 // rasterize_glyph renders glyph `glyph_id` at a `px` pixel em size into a `Glyph`.
 pub fn (f &Font) rasterize_glyph(glyph_id int, px f32, a mem.Allocator) !Glyph {
+	alloc :: __pick_allocator(a, context.@allocator)
 	scale :: f.scale_for_pixels(px)
 	advance :: f32(f.glyph_advance_units(glyph_id)) * scale
-	outline := f.glyph_outline(glyph_id, a)!
+	outline := f.glyph_outline(glyph_id, alloc)!
 	if outline.is_empty || outline.edges.len == 0 {
 		outline.edges.free()
 		return Glyph{
 			w:         0
 			h:         0
-			alpha:     []u8{@allocator: a}
+			alpha:     []u8{@allocator: alloc}
 			advance:   advance
-			allocator: a
+			allocator: alloc
 		}
 	}
 	// font units are y up and the bitmap is y down... confusing
@@ -38,13 +39,13 @@ pub fn (f &Font) rasterize_glyph(glyph_id int, px f32, a mem.Allocator) !Glyph {
 	if width <= 0 || height <= 0 || width > c_font_max_bitmap_size || height > c_font_max_bitmap_size {
 		outline.edges.free()
 		return Glyph{
-			alpha:     []u8{@allocator: a}
+			alpha:     []u8{@allocator: alloc}
 			advance:   advance
-			allocator: a
+			allocator: alloc
 		}
 	}
-	alpha := []u8{len: width * height, @allocator: a}
-	bitmap_edges := []FontEdge{cap: outline.edges.len, @allocator: a}
+	alpha := []u8{len: width * height, @allocator: alloc}
+	bitmap_edges := []FontEdge{cap: outline.edges.len, @allocator: alloc}
 	for i := 0; i < outline.edges.len; i++ {
 		edge :: outline.edges[i]
 		bitmap_edges << FontEdge{
@@ -55,8 +56,8 @@ pub fn (f &Font) rasterize_glyph(glyph_id int, px f32, a mem.Allocator) !Glyph {
 		}
 	}
 	outline.edges.free()
-	row_alpha := []f32{len: width, @allocator: a}
-	crossings := []FontCrossing{len: bitmap_edges.len, @allocator: a}
+	row_alpha := []f32{len: width, @allocator: alloc}
+	crossings := []FontCrossing{len: bitmap_edges.len, @allocator: alloc}
 	// edge antialiasing
 	for row := 0; row < height; row++ {
 		for column := 0; column < width; column++ {
@@ -89,7 +90,7 @@ pub fn (f &Font) rasterize_glyph(glyph_id int, px f32, a mem.Allocator) !Glyph {
 		left:      bitmap_left
 		top:       bitmap_top
 		advance:   advance
-		allocator: a
+		allocator: alloc
 	}
 }
 

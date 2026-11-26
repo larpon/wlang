@@ -205,10 +205,11 @@ pub fn (f &Flags) clone(a mem.Allocator) Flags {
 
 // free frees `f`, allocated via `a` (see `clone`).
 pub fn (f &Flags) free(a mem.Allocator) {
+	alloc :: __pick_allocator(a, context.@allocator)
 	for list in [f.include_dirs, f.defines, f.sources, f.cflags, f.lib_dirs, f.libs, f.ldflags] {
 		for s in list {
 			if s.len > 0 {
-				a.free(s.str)
+				alloc.free(s.str)
 			}
 		}
 		list.free()

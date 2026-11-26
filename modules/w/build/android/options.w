@@ -111,17 +111,18 @@ pub fn is_flag(name string) bool {
 
 // make_options returns `Options` with defaults.
 pub fn make_options(a mem.Allocator) Options {
+	alloc :: __pick_allocator(a, context.@allocator)
 	return Options{
-		common:                build.make_options(a)
-		log_tags:              []string{@allocator: a}
-		libs:                  []string{@allocator: a}
-		permissions:           []string{@allocator: a}
-		features:              []string{@allocator: a}
+		common:                build.make_options(alloc)
+		log_tags:              []string{@allocator: alloc}
+		libs:                  []string{@allocator: alloc}
+		permissions:           []string{@allocator: alloc}
+		features:              []string{@allocator: alloc}
 		signer:                'w'
 		dexer:                 'w'
 		default_package_id:    default_package_id
 		default_activity_name: default_activity_name
-		allocator:             a
+		allocator:             alloc
 	}
 }
 

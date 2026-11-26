@@ -14,23 +14,24 @@ pub struct JDK {
 
 // find returns the Java JDK of the host: `JAVA_HOME`, else two levels above the real path of `javac` in `PATH`.
 pub fn find(a mem.Allocator) JDK {
-	java_home := build.env_path('JAVA_HOME', a)
+	alloc :: __pick_allocator(a, context.@allocator)
+	java_home := build.env_path('JAVA_HOME', alloc)
 	if java_home != '' {
 		return JDK{
-			allocator: a
-			root:      java_home.trim_right('/\\', a)
+			allocator: alloc
+			root:      java_home.trim_right('/\\', alloc)
 			source:    'env JAVA_HOME'
 		}
 	}
-	possible_symlink := os.find_abs_path_of_executable('javac${build.dot_exe}', a) or {
+	possible_symlink := os.find_abs_path_of_executable('javac${build.dot_exe}', alloc) or {
 		return JDK{
-			allocator: a
+			allocator: alloc
 		}
 	}
-	root := os.real_path(os.join_path(os.dir(os.real_path(possible_symlink, a), a), '..', a), a)
+	root := os.real_path(os.join_path(os.dir(os.real_path(possible_symlink, alloc), alloc), '..', alloc), alloc)
 	return JDK{
-		allocator: a
-		root:      root.trim_right('/\\', a)
+		allocator: alloc
+		root:      root.trim_right('/\\', alloc)
 		source:    'found via `javac` in PATH'
 	}
 }

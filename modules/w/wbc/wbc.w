@@ -645,28 +645,29 @@ fn (ctx &SaveCtx) prewalk_type(tid types.TypeId) {
 
 // save saves a compiled program closure to `.wbc` bytes
 pub fn save(closure bytecode.Closure, has_context bool, memory &vm.Memory, al mem.Allocator) !WByteCode {
+	alloc :: __pick_allocator(al, context.@allocator)
 	ctx := &SaveCtx{
 		mem:        memory
 		ts:         memory.rt_types.types_reg
-		strt_index: #[string]int{@allocator: al}
-		strt_order: []string{@allocator: al}
-		idnt_index: #[string]int{@allocator: al}
-		idnt_order: []string{@allocator: al}
-		lib_index:  #[string]int{@allocator: al}
-		lib_order:  []Lib{@allocator: al}
-		ffi_index:  #[string]int{@allocator: al}
-		ffi_order:  []&bytecode.FFISymbol{@allocator: al}
-		fn_index:   #[u64]int{@allocator: al}
-		fn_order:   []&bytecode.Fn{@allocator: al}
-		fns_blobs:  []WByteCode{@allocator: al}
-		allocator:  al
-		@allocator: al
+		strt_index: #[string]int{@allocator: alloc}
+		strt_order: []string{@allocator: alloc}
+		idnt_index: #[string]int{@allocator: alloc}
+		idnt_order: []string{@allocator: alloc}
+		lib_index:  #[string]int{@allocator: alloc}
+		lib_order:  []Lib{@allocator: alloc}
+		ffi_index:  #[string]int{@allocator: alloc}
+		ffi_order:  []&bytecode.FFISymbol{@allocator: alloc}
+		fn_index:   #[u64]int{@allocator: alloc}
+		fn_order:   []&bytecode.Fn{@allocator: alloc}
+		fns_blobs:  []WByteCode{@allocator: alloc}
+		allocator:  alloc
+		@allocator: alloc
 	}
 	fun := closure.fun
 	ctx.root_idx = ctx.intern_fn(&fun)!
 
 	// RTTY: runtime type table
-	rtty := new_wbytecode(al)
+	rtty := new_wbytecode(alloc)
 	rtty.write_varint(u64(memory.globals_data_size))
 	rtty.write_varint(u64(memory.rt_types.types.len))
 	for i, rt in memory.rt_types.types {
@@ -686,11 +687,11 @@ pub fn save(closure bytecode.Closure, has_context bool, memory &vm.Memory, al me
 			rtty.write_varint(u64(f.offset))
 		}
 	}
-	out := new_wbytecode(al)
+	out := new_wbytecode(alloc)
 	out.write_header(has_context)
 
 	// STRT
-	strt := new_wbytecode(al)
+	strt := new_wbytecode(alloc)
 	strt.write_varint(u64(ctx.strt_order.len))
 	for s in ctx.strt_order {
 		strt.write_varint(u64(s.len))
@@ -701,7 +702,7 @@ pub fn save(closure bytecode.Closure, has_context bool, memory &vm.Memory, al me
 	out.write_section(c_tag_strt, strt)
 
 	// IDNT
-	idnt := new_wbytecode(al)
+	idnt := new_wbytecode(alloc)
 	idnt.write_varint(u64(ctx.idnt_order.len))
 	for s in ctx.idnt_order {
 		idnt.write_varint(u64(s.len))
@@ -715,7 +716,7 @@ pub fn save(closure bytecode.Closure, has_context bool, memory &vm.Memory, al me
 
 	// LIBS (optional)
 	if ctx.lib_order.len > 0 {
-		libs := new_wbytecode(al)
+		libs := new_wbytecode(alloc)
 		libs.write_varint(u64(ctx.lib_order.len))
 		for lib in ctx.lib_order {
 			t := if lib.is_system { 0 } else { 1 }
@@ -731,7 +732,7 @@ pub fn save(closure bytecode.Closure, has_context bool, memory &vm.Memory, al me
 
 	// FFIS (optional)
 	if ctx.ffi_order.len > 0 {
-		ffis := new_wbytecode(al)
+		ffis := new_wbytecode(alloc)
 		ffis.write_varint(u64(ctx.ffi_order.len))
 		for fs in ctx.ffi_order {
 			name_idx := ctx.intern_idnt(fs.name)
@@ -747,7 +748,7 @@ pub fn save(closure bytecode.Closure, has_context bool, memory &vm.Memory, al me
 	}
 
 	// FNS
-	fns := new_wbytecode(al)
+	fns := new_wbytecode(alloc)
 	fns.write_varint(u64(ctx.fns_blobs.len))
 	for blob in ctx.fns_blobs {
 		fns.write_varint(u64(blob.len))
@@ -756,12 +757,12 @@ pub fn save(closure bytecode.Closure, has_context bool, memory &vm.Memory, al me
 	out.write_section(c_tag_fns_, fns)
 
 	// ROOT
-	root := new_wbytecode(al)
+	root := new_wbytecode(alloc)
 	root.write_varint(u64(ctx.root_idx))
 	out.write_section(c_tag_root, root)
 
 	// END
-	out.write_section(c_tag_end_, new_wbytecode(al))
+	out.write_section(c_tag_end_, new_wbytecode(alloc))
 
 	return out
 }
@@ -801,9 +802,10 @@ pub struct LoadedProgram {
 
 // load consumes a `.wbc` byte buffer into a runnable closure. `memory` must outlive the closure.
 pub fn load(buf WByteCode, memory &vm.Memory, al mem.Allocator) !LoadedProgram {
+	alloc :: __pick_allocator(al, context.@allocator)
 	r := Reader{
 		buf:       buf
-		allocator: al
+		allocator: alloc
 	}
 	magic :: r.read_u32()!
 	if magic != c_magic {
@@ -825,14 +827,14 @@ pub fn load(buf WByteCode, memory &vm.Memory, al mem.Allocator) !LoadedProgram {
 	ctx := &LoadCtx{
 		mem:        memory
 		ts:         memory.rt_types.types_reg
-		strt:       []string{@allocator: al}
-		idnt:       []string{@allocator: al}
-		libs:       []types.TypeId{@allocator: al}
-		ffis:       []bytecode.FFISymbol{@allocator: al}
-		allocator:  al
-		@allocator: al
+		strt:       []string{@allocator: alloc}
+		idnt:       []string{@allocator: alloc}
+		libs:       []types.TypeId{@allocator: alloc}
+		ffis:       []bytecode.FFISymbol{@allocator: alloc}
+		allocator:  alloc
+		@allocator: alloc
 	}
-	fns_payload := new_wbytecode(al)
+	fns_payload := new_wbytecode(alloc)
 	fns_count := -1
 	root_idx := -1
 
@@ -841,9 +843,9 @@ pub fn load(buf WByteCode, memory &vm.Memory, al mem.Allocator) !LoadedProgram {
 		ln := r.read_u32()!
 		section := r.read_bytes(int(ln))!
 		if tag == c_tag_strt {
-			ctx.strt = section.read_string_pool(al)!
+			ctx.strt = section.read_string_pool(alloc)!
 		} else if tag == c_tag_idnt {
-			ctx.idnt = section.read_string_pool(al)!
+			ctx.idnt = section.read_string_pool(alloc)!
 		} else if tag == c_tag_libs {
 			ctx.libs = section.read_libs(ctx)!
 		} else if tag == c_tag_ffis {
@@ -854,13 +856,13 @@ pub fn load(buf WByteCode, memory &vm.Memory, al mem.Allocator) !LoadedProgram {
 			fns_payload = section
 			fr := Reader{
 				buf:       fns_payload
-				allocator: al
+				allocator: alloc
 			}
 			fns_count = int(fr.read_varint()!)
 		} else if tag == c_tag_root {
 			rr := Reader{
 				buf:       section
-				allocator: al
+				allocator: alloc
 			}
 			root_idx = int(rr.read_varint()!)
 		} else if tag == c_tag_end_ {
@@ -877,10 +879,10 @@ pub fn load(buf WByteCode, memory &vm.Memory, al mem.Allocator) !LoadedProgram {
 		return error('(${@code.file}:${@code.line}) ROOT (${root_idx}) out of bounds (FNS count ${fns_count})'@error)
 	}
 
-	fns := []bytecode.Fn{cap: fns_count, @allocator: al}
+	fns := []bytecode.Fn{cap: fns_count, @allocator: alloc}
 	fr := Reader{
 		buf:       fns_payload
-		allocator: al
+		allocator: alloc
 	}
 	_ = fr.read_varint()! // re-read count for position
 	for _ in 0..fns_count {

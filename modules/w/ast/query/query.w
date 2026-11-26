@@ -72,9 +72,10 @@ pub fn parse_text(text string, config Config) !&Doc {
 
 // decode returns W code `text` decoded as a `T`. Its top-level declarations are the fields of `T`, see `Node.decode`.
 pub fn decode.<$T>(text string, a mem.Allocator) !T {
+	alloc := __pick_allocator(a, context.@allocator)
 	push_context {
-		context.@allocator = a
-		doc := parse_text(text, allocator: a)!
+		context.@allocator = alloc
+		doc := parse_text(text, allocator: alloc)!
 		defer {
 			doc.free()
 		}

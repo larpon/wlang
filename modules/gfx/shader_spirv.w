@@ -5,14 +5,15 @@ $import mem
 
 // __spirv_debug_compile compiles WSL `src` and returns its SPIR-V words, or an empty array on a compile error.
 pub fn __spirv_debug_compile(src string, a mem.Allocator) []u32 {
-	prog :: compile_shader(src, a)
+	alloc :: __pick_allocator(a, context.@allocator)
+	prog :: compile_shader(src, alloc)
 	if !prog.valid {
-		return []u32{@allocator: a}
+		return []u32{@allocator: alloc}
 	}
 	if prog.kind == .compute {
-		return shader_to_spirv_compute(&prog, a)
+		return shader_to_spirv_compute(&prog, alloc)
 	}
-	return shader_to_spirv_fragment(&prog, a)
+	return shader_to_spirv_fragment(&prog, alloc)
 }
 
 // Fixed SPIR-V result ids, `alloc_id` continues at `c_spv_id_first_free`.

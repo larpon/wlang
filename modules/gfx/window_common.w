@@ -209,14 +209,15 @@ fn (c &Context) free_dropped_paths() {
 // file_uri_list_paths returns the local paths of the `file:` URIs in `text/uri-list` text `uri_list` (RFC 2483),
 // percent decoded and allocated via `a`. URIs of other schemes and hosts other than `localhost` are skipped.
 pub fn file_uri_list_paths(uri_list string, a mem.Allocator) []string {
-	paths := []string{@allocator: a}
+	alloc :: __pick_allocator(a, context.@allocator)
+	paths := []string{@allocator: alloc}
 	line_start := 0
 	for line_start < int(uri_list.len) {
 		line_end := line_start
 		for line_end < int(uri_list.len) && uri_list[line_end] != `\n` && uri_list[line_end] != `\r` {
 			line_end++
 		}
-		path :: file_uri_path(uri_list, line_start, line_end, a)
+		path :: file_uri_path(uri_list, line_start, line_end, alloc)
 		if path.len > 0 {
 			paths << path
 		}

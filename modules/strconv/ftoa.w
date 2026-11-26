@@ -445,6 +445,7 @@ fn (d Dec64) __get_string_64(neg bool, i_n_digit int, i_pad_digit int, a mem.All
 }
 
 pub fn (d Dec32) get_string_32(neg bool, i_n_digit int, i_pad_digit int, a mem.Allocator) string {
+	alloc :: __pick_allocator(a, context.@allocator)
 	n_digit :: i_n_digit + 1
 	pad_digit :: i_pad_digit + 1
 	out := d.m
@@ -456,7 +457,7 @@ pub fn (d Dec32) get_string_32(neg bool, i_n_digit int, i_pad_digit int, a mem.A
 		fw_zeros = pad_digit - out_len
 	}
 
-	buf := a.alloc(u64(out_len + fw_zeros + 16)) // &u8
+	buf := alloc.alloc(u64(out_len + fw_zeros + 16)) // &u8
 	i := 0
 
 	if neg {
@@ -835,6 +836,7 @@ fn __f32_to_decimal(mant u32, exp u32) Dec32 {
 
 // f64_to_str returns `f` as a `string` in scientific notation with max `n_digit` after the dot.
 pub fn f64_to_str(f f64, n_digit int, a mem.Allocator) string {
+	alloc :: __pick_allocator(a, context.@allocator)
 	u :: __f64_bits(f)
 
 	neg :: (u >> (mantbits64 + expbits64)) != 0
@@ -843,7 +845,7 @@ pub fn f64_to_str(f f64, n_digit int, a mem.Allocator) string {
 
 	// Exit early for easy cases.
 	if exp == u64(maxexp64) || (exp == 0 && mant == 0) {
-		return __get_string_special(neg, exp == 0, mant == 0, a)
+		return __get_string_special(neg, exp == 0, mant == 0, alloc)
 	}
 
 	res :: __f64_to_decimal_exact_int(mant, exp)
@@ -851,11 +853,12 @@ pub fn f64_to_str(f f64, n_digit int, a mem.Allocator) string {
 	if !res.ok {
 		d = __f64_to_decimal(mant, exp)
 	}
-	return d.__get_string_64(neg, n_digit, 0, a)
+	return d.__get_string_64(neg, n_digit, 0, alloc)
 }
 
 // f32_to_str returns a `string` in scientific notation with max `n_digit` after the dot.
 pub fn f32_to_str(f f32, n_digit int, a mem.Allocator) string {
+	alloc :: __pick_allocator(a, context.@allocator)
 	u :: __f32_bits(f)
 
 	neg :: (u >> (mantbits32 + expbits32)) != 0
@@ -864,7 +867,7 @@ pub fn f32_to_str(f f32, n_digit int, a mem.Allocator) string {
 
 	// Exit early for easy cases.
 	if exp == u32(maxexp32) || (exp == 0 && mant == 0) {
-		return __get_string_special(neg, exp == 0, mant == 0, a)
+		return __get_string_special(neg, exp == 0, mant == 0, alloc)
 	}
 
 	res :: __f32_to_decimal_exact_int(mant, exp)
@@ -872,14 +875,15 @@ pub fn f32_to_str(f f32, n_digit int, a mem.Allocator) string {
 	if !res.ok {
 		d = __f32_to_decimal(mant, exp)
 	}
-	return d.get_string_32(neg, n_digit, 0, a)
+	return d.get_string_32(neg, n_digit, 0, alloc)
 }
 
 // fxx_to_str_l_parse returns a decimal-notation `string` from a scientific-notation `string`.
 pub fn fxx_to_str_l_parse(s string, a mem.Allocator) string {
+	alloc :: __pick_allocator(a, context.@allocator)
 	// check for +inf -inf Nan
 	if s.len > 2 && (s.str[0] == u8(`n`) || s.str[1] == u8(`i`)) {
-		return s.clone(a)
+		return s.clone(alloc)
 	}
 
 	sgn := 1
@@ -914,7 +918,7 @@ pub fn fxx_to_str_l_parse(s string, a mem.Allocator) string {
 			i++
 			break
 		} else {
-			return 'Float conversion error!!'.clone(a)
+			return 'Float conversion error!!'.clone(alloc)
 		}
 	}
 	b[i1] = 0
@@ -934,7 +938,7 @@ pub fn fxx_to_str_l_parse(s string, a mem.Allocator) string {
 		ci++
 	}
 
-	res := a.alloc(u64(exp + 32)) // &u8
+	res := alloc.alloc(u64(exp + 32)) // &u8
 	r_i := 0 // result string buffer index
 	dot_written := false
 
@@ -1002,17 +1006,19 @@ pub fn fxx_to_str_l_parse(s string, a mem.Allocator) string {
 
 // f64_to_str_l returns `f` as a decimal notation `string` (max 18 digits after the dot).
 pub fn f64_to_str_l(f f64, a mem.Allocator) string {
-	s :: f64_to_str(f, 18, a)
-	r :: fxx_to_str_l_parse(s, a)
-	a.free(s.str) // free the intermediate scientific notation string
+	alloc :: __pick_allocator(a, context.@allocator)
+	s :: f64_to_str(f, 18, alloc)
+	r :: fxx_to_str_l_parse(s, alloc)
+	alloc.free(s.str) // free the intermediate scientific notation string
 	return r
 }
 
 // f32_to_str_l returns `f` as a decimal-notation `string` (max 8 digits after the dot).
 pub fn f32_to_str_l(f f32, a mem.Allocator) string {
-	s :: f32_to_str(f, 8, a)
-	r :: fxx_to_str_l_parse(s, a)
-	a.free(s.str) // free the intermediate scientific notation string
+	alloc :: __pick_allocator(a, context.@allocator)
+	s :: f32_to_str(f, 8, alloc)
+	r :: fxx_to_str_l_parse(s, alloc)
+	alloc.free(s.str) // free the intermediate scientific notation string
 	return r
 }
 

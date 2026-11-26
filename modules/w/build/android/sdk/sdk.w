@@ -43,14 +43,15 @@ fn possible_sdk_paths(a mem.Allocator) []string {
 
 // find returns the Android SDK of the host.
 pub fn find(a mem.Allocator) SDK {
+	alloc :: __pick_allocator(a, context.@allocator)
 	for name in ['ANDROID_SDK_ROOT', 'ANDROID_HOME'] {
-		root := build.env_path(name, a)
+		root := build.env_path(name, alloc)
 		if root != '' {
-			if os.is_dir(root, a) {
+			if os.is_dir(root, alloc) {
 				return SDK{
-					allocator: a
-					root:      root.trim_right('/\\', a)
-					source:    'env ${name}'@(a)
+					allocator: alloc
+					root:      root.trim_right('/\\', alloc)
+					source:    'env ${name}'@(alloc)
 				}
 			}
 			$if @d.debug_sdk {
@@ -58,39 +59,39 @@ pub fn find(a mem.Allocator) SDK {
 			}
 		}
 	}
-	for dir in possible_sdk_paths(a) {
-		if os.is_dir(dir, a) {
+	for dir in possible_sdk_paths(alloc) {
+		if os.is_dir(dir, alloc) {
 			return SDK{
-				allocator: a
+				allocator: alloc
 				root:      dir
 				source:    'default path'
 			}
 		}
 	}
 	// Try and detect by getting path to 'adb'
-	adb_path := os.find_abs_path_of_executable('adb${build.dot_exe}', a) or { '' }
+	adb_path := os.find_abs_path_of_executable('adb${build.dot_exe}', alloc) or { '' }
 	if adb_path != '' {
 		// adb normally reside in 'path/to/sdk_root/platform-tools/'
-		root := os.real_path(os.join_path(os.dir(os.real_path(adb_path, a), a), '..', a), a)
-		if os.is_dir(os.join_path_single(root, 'platform-tools', a), a) {
+		root := os.real_path(os.join_path(os.dir(os.real_path(adb_path, alloc), alloc), '..', alloc), alloc)
+		if os.is_dir(os.join_path_single(root, 'platform-tools', alloc), alloc) {
 			return SDK{
-				allocator: a
+				allocator: alloc
 				root:      root
 				source:    'found via `adb` in PATH'
 			}
 		}
 	}
 	// Check the `sdkmanager` bootstrapped by `wlang android install`
-	cached := cache_dir(a)
-	if os.is_executable(os.join_path(cached, 'cmdline-tools', 'tools', 'bin', 'sdkmanager${build.dot_bat}', a), a) {
+	cached := cache_dir(alloc)
+	if os.is_executable(os.join_path(cached, 'cmdline-tools', 'tools', 'bin', 'sdkmanager${build.dot_bat}', alloc), alloc) {
 		return SDK{
-			allocator: a
+			allocator: alloc
 			root:      cached
 			source:    'W cache'
 		}
 	}
 	// Try and detect by getting path to 'sdkmanager'
-	sdkm_path := os.find_abs_path_of_executable('sdkmanager${build.dot_bat}', a) or { '' }
+	sdkm_path := os.find_abs_path_of_executable('sdkmanager${build.dot_bat}', alloc) or { '' }
 	if sdkm_path != '' {
 		// sdkmanager used to reside in 'path/to/sdk_root/cmdline-tools/tools/bin'
 		// but in older setups it could reside in 'path/to/sdk_root/tools/bin'
@@ -99,22 +100,22 @@ pub fn find(a mem.Allocator) SDK {
 		// ... Android development is a complete mess. *sigh* ...
 		// For help and updates, please see
 		// https://stackoverflow.com/a/61176718
-		bin := os.dir(os.real_path(sdkm_path, a), a)
+		bin := os.dir(os.real_path(sdkm_path, alloc), alloc)
 		root := if bin.contains('cmdline-tools') {
-			os.real_path(os.join_path(bin, '..', '..', '..', a), a)
+			os.real_path(os.join_path(bin, '..', '..', '..', alloc), alloc)
 		} else {
-			os.real_path(os.join_path(bin, '..', '..', a), a)
+			os.real_path(os.join_path(bin, '..', '..', alloc), alloc)
 		}
-		if os.is_dir(root, a) {
+		if os.is_dir(root, alloc) {
 			return SDK{
-				allocator: a
+				allocator: alloc
 				root:      root
 				source:    'found via `sdkmanager` in PATH'
 			}
 		}
 	}
 	return SDK{
-		allocator: a
+		allocator: alloc
 	}
 }
 

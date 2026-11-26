@@ -87,7 +87,8 @@ pub fn find(input string, a mem.Allocator) string {
 // load reads the `.w` file `path`, allocated by `a`. The known fields of its `DotW{...}` value, the official ones of
 // `DotW`, are decoded into `DotWFile.dot_w`, other fields are read with `field`.
 // NOTE: a `.w` file is W code, the values that are decoded must be literals
-pub fn load(path string, a mem.Allocator) !DotWFile {
+pub fn load(path string, al mem.Allocator) !DotWFile {
+	a := __pick_allocator(al, context.@allocator)
 	doc := query.parse_file(path, allocator: a) or { return error('invalid dot w file ${path}:\n${err.msg()}'@error) }
 	real_path := os.real_path(path, a)
 	defer {

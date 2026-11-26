@@ -65,19 +65,21 @@ fn convert_bytes_in(names []string, classes [][]u8, opts Options, alloc mem.Allo
 
 // write_files writes dexed `files` to directory `dir`.
 pub fn write_files(files []DexFile, dir string, a mem.Allocator) ! {
+	alloc :: __pick_allocator(a, context.@allocator)
 	for f in files {
-		path :: os.join_path_single(dir, f.name, a)
+		path :: os.join_path_single(dir, f.name, alloc)
 		defer {
-			a.free(path.str)
+			alloc.free(path.str)
 		}
-		os.write_bytes(path, f.data, a)!
+		os.write_bytes(path, f.data, alloc)!
 	}
 }
 
 // free_files frees dex `files` allocated via `a`.
 pub fn free_files(files []DexFile, a mem.Allocator) {
+	alloc :: __pick_allocator(a, context.@allocator)
 	for f in files {
-		a.free(f.name.str)
+		alloc.free(f.name.str)
 		f.data.free()
 	}
 	files.free()

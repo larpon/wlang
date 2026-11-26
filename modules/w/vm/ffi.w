@@ -62,22 +62,23 @@ c_dl_open_issue_msg :: 'could not open dynamic library'
 // user_lib_paths returns a list of paths to places `<lib>` in `$library <lib>` could be found.
 // Paths are allocated via `allocator`.
 pub fn user_lib_paths(lib string, allocator mem.Allocator) []string {
-	paths := []string{cap: 3, @allocator: allocator}
+	alloc :: __pick_allocator(allocator, context.@allocator)
+	paths := []string{cap: 3, @allocator: alloc}
 	if os.is_abs_path(lib) {
-		paths << lib.clone(allocator)
+		paths << lib.clone(alloc)
 		return paths
 	}
-	wd := os.getwd(allocator)
-	root := exe.root(allocator: allocator) or { wd.clone(allocator) }
+	wd := os.getwd(alloc)
+	root := exe.root(allocator: alloc) or { wd.clone(alloc) }
 	defer {
-		allocator.free(wd.str)
-		allocator.free(root.str)
+		alloc.free(wd.str)
+		alloc.free(root.str)
 	}
-	base := os.base(lib, allocator)
-	paths << os.join_path(wd, lib, allocator)
-	root_path :: os.join_path(root, base, allocator)
+	base := os.base(lib, alloc)
+	paths << os.join_path(wd, lib, alloc)
+	root_path :: os.join_path(root, base, alloc)
 	if root_path in paths {
-		allocator.free(root_path.str)
+		alloc.free(root_path.str)
 	} else {
 		paths << root_path
 	}
@@ -587,13 +588,14 @@ fn (f &FFI) intercept_libc_dl(m &Memory, ffi_fn &bytecode.FFISymbol) ?bytecode.V
 c_ffi_type_struct :: 13
 
 pub fn make_ffi(allocator mem.Allocator, user_lib_resolver FFIUserLibResolver) FFI {
+	alloc :: __pick_allocator(allocator, context.@allocator)
 	return FFI{
-		callbacks:         #[u64]u64{@allocator: allocator}
-		system_libs:       #[string]u64{@allocator: allocator}
-		user_libs:         #[string]u64{@allocator: allocator}
-		struct_type_cache: #[string]FFIStructTypeDesc{@allocator: allocator}
+		callbacks:         #[u64]u64{@allocator: alloc}
+		system_libs:       #[string]u64{@allocator: alloc}
+		user_libs:         #[string]u64{@allocator: alloc}
+		struct_type_cache: #[string]FFIStructTypeDesc{@allocator: alloc}
 		user_lib_resolver: user_lib_resolver
-		allocator:         allocator
+		allocator:         alloc
 	}
 }
 

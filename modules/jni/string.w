@@ -100,6 +100,7 @@ pub fn (env &Env) string_length(s String) int {
 
 // read_string returns Java string `s` as UTF-8. A lone surrogate becomes U+FFFD.
 pub fn (env &Env) read_string(s String, a mem.Allocator) !string {
+	alloc :: __pick_allocator(a, context.@allocator)
 	if s.ref == nil {
 		return error('jni: read_string of `null`', code: c_error_jni)
 	}
@@ -119,7 +120,7 @@ pub fn (env &Env) read_string(s String, a mem.Allocator) !string {
 	FnV_piip(fn_at(env, 220))(env, s.ref, 0, i32(n), &void(units))
 	env.check()!
 	// a UTF-16 unit is at most 3 UTF-8 bytes, a surrogate pair 4
-	out := &u8(a.alloc(u64(n) * 3 + 1))
+	out := &u8(alloc.alloc(u64(n) * 3 + 1))
 	len := 0
 	i := 0
 	for i < n {

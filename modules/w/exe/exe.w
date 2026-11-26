@@ -51,11 +51,12 @@ pub fn w(config WEXEConfig) !string {
 
 // name returns the file name of the W executable without `.exe`, or `wlang` if none is found.
 pub fn name(a mem.Allocator) string {
-	path := w(allocator: a) or { return 'wlang'.clone(a) }
-	file := os.file_name(path, a)
-	a.free(path.str)
-	res :: file.trim_string_right('.exe', a)
-	a.free(file.str)
+	alloc :: __pick_allocator(a, context.@allocator)
+	path := w(allocator: alloc) or { return 'wlang'.clone(alloc) }
+	file := os.file_name(path, alloc)
+	alloc.free(path.str)
+	res :: file.trim_string_right('.exe', alloc)
+	alloc.free(file.str)
 	return res
 }
 
@@ -102,9 +103,10 @@ pub fn root(config WEXEConfig) !string {
 
 // module_roots returns directories searched for `$import`ed modules (allocated via `a`), `<root>/modules`.
 pub fn module_roots(a mem.Allocator) []string {
-	roots := []string{cap: 1, @allocator: a}
-	r := root(allocator: a) or { return roots }
-	roots << os.join_path(r, 'modules', a)
-	a.free(r.str)
+	alloc :: __pick_allocator(a, context.@allocator)
+	roots := []string{cap: 1, @allocator: alloc}
+	r := root(allocator: alloc) or { return roots }
+	roots << os.join_path(r, 'modules', alloc)
+	alloc.free(r.str)
 	return roots
 }

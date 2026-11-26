@@ -12,11 +12,12 @@ pub struct Solver {
 
 // make returns a `Solver` allocating via `allocator`.
 pub fn make(allocator mem.Allocator) Solver {
+	alloc :: __pick_allocator(allocator, context.@allocator)
 	return Solver{
-		graph:     #[string][]string{@allocator: allocator}
-		resolved:  []string{@allocator: allocator}
-		state:     #[string]u8{@allocator: allocator}
-		allocator: allocator
+		graph:     #[string][]string{@allocator: alloc}
+		resolved:  []string{@allocator: alloc}
+		state:     #[string]u8{@allocator: alloc}
+		allocator: alloc
 	}
 }
 

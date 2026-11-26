@@ -225,8 +225,9 @@ pub fn user(username string, a mem.Allocator) Userinfo {
 
 // free frees the strings of `u`, which were allocated via `a`.
 pub fn (u &Userinfo) free(a mem.Allocator) {
-	free_str(u.username, a)
-	free_str(u.password, a)
+	alloc :: __pick_allocator(a, context.@allocator)
+	free_str(u.username, alloc)
+	free_str(u.password, alloc)
 	u.username = string{}
 	u.password = string{}
 	u.has_password = false

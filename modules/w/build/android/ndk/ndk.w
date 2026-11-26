@@ -26,15 +26,16 @@ pub struct NDK {
 
 // find returns the Android NDK of the host, `sdk_root` is the SDK it may be installed in.
 pub fn find(sdk_root string, a mem.Allocator) NDK {
+	alloc :: __pick_allocator(a, context.@allocator)
 	for name in ['ANDROID_NDK_ROOT', 'ANDROID_NDK_HOME'] {
-		root := build.env_path(name, a)
+		root := build.env_path(name, alloc)
 		if root != '' {
-			if os.is_dir(root, a) {
+			if os.is_dir(root, alloc) {
 				return NDK{
 					sdk_root:  sdk_root
-					allocator: a
-					root:      root.trim_right('/\\', a)
-					source:    'env ${name}'@(a)
+					allocator: alloc
+					root:      root.trim_right('/\\', alloc)
+					source:    'env ${name}'@(alloc)
 				}
 			}
 			$if @d.debug_ndk {
@@ -44,26 +45,26 @@ pub fn find(sdk_root string, a mem.Allocator) NDK {
 	}
 	if sdk_root != '' {
 		for dir in ['ndk', 'ndk-bundle'] {
-			path := os.join_path_single(sdk_root, dir, a)
-			if os.is_dir(path, a) {
+			path := os.join_path_single(sdk_root, dir, alloc)
+			if os.is_dir(path, alloc) {
 				return NDK{
 					sdk_root:  sdk_root
-					allocator: a
+					allocator: alloc
 					root:      path
-					source:    'SDK `${dir}` dir'@(a)
+					source:    'SDK `${dir}` dir'@(alloc)
 				}
 			}
 		}
 	}
 	// Try if ndk-which is in path
-	ndk_which := os.find_abs_path_of_executable('ndk-which', a) or { '' }
+	ndk_which := os.find_abs_path_of_executable('ndk-which', alloc) or { '' }
 	if ndk_which != '' {
 		// ndk-which reside in some ndk roots
-		root := os.real_path(os.dir(os.real_path(ndk_which, a), a), a)
-		if os.is_dir(root, a) {
+		root := os.real_path(os.dir(os.real_path(ndk_which, alloc), alloc), alloc)
+		if os.is_dir(root, alloc) {
 			return NDK{
 				sdk_root:  sdk_root
-				allocator: a
+				allocator: alloc
 				root:      root
 				source:    'found via `ndk-which` in PATH'
 			}
@@ -71,7 +72,7 @@ pub fn find(sdk_root string, a mem.Allocator) NDK {
 	}
 	return NDK{
 		sdk_root:  sdk_root
-		allocator: a
+		allocator: alloc
 	}
 }
 

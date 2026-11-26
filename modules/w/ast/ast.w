@@ -51,20 +51,21 @@ pub fn (a &Ast) stmt_end_line(id StmtId, default_line int) int {
 
 // new_ast returns a heap allocated `Ast` with sentinel error nodes at index 0.
 pub fn new_ast(allocator mem.Allocator) &Ast {
+	alloc :: __pick_allocator(allocator, context.@allocator)
 	a := &Ast{
-		body:              []StmtId{cap: 32, @allocator: allocator}
-		comments:          []Comment{@allocator: allocator}
-		stmt_end_lines:    #[StmtId]int{@allocator: allocator}
-		errors:            []w.WError{@allocator: allocator}
-		exprs:             []Expr{cap: 128, @allocator: allocator}
-		stmts:             []Stmt{cap: 64, @allocator: allocator}
-		fn_datas:          []FnExprData{cap: 16, @allocator: allocator}
-		sinter_datas:      []StringInterData{cap: 16, @allocator: allocator}
-		struct_decl_datas: []StructDeclData{cap: 8, @allocator: allocator}
-		enum_decl_datas:   []EnumDeclData{cap: 8, @allocator: allocator}
-		arena:             mem.make_arena(cap: 65536, grow: true, allocator: allocator)
-		base_allocator:    allocator
-		@allocator:        allocator
+		body:              []StmtId{cap: 32, @allocator: alloc}
+		comments:          []Comment{@allocator: alloc}
+		stmt_end_lines:    #[StmtId]int{@allocator: alloc}
+		errors:            []w.WError{@allocator: alloc}
+		exprs:             []Expr{cap: 128, @allocator: alloc}
+		stmts:             []Stmt{cap: 64, @allocator: alloc}
+		fn_datas:          []FnExprData{cap: 16, @allocator: alloc}
+		sinter_datas:      []StringInterData{cap: 16, @allocator: alloc}
+		struct_decl_datas: []StructDeclData{cap: 8, @allocator: alloc}
+		enum_decl_datas:   []EnumDeclData{cap: 8, @allocator: alloc}
+		arena:             mem.make_arena(cap: 65536, grow: true, allocator: alloc)
+		base_allocator:    alloc
+		@allocator:        alloc
 	}
 	a.allocator = a.arena.allocator()
 	a.exprs << Expr{kind: .error_expr}

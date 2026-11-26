@@ -36,10 +36,11 @@ pub struct AccessTable {
 
 // new_access_table returns a heap allocated `AccessTable`.
 pub fn new_access_table(allocator mem.Allocator) &AccessTable {
+	alloc :: __pick_allocator(allocator, context.@allocator)
 	return &AccessTable{
-		access:     #[ast.ExprId]Access{@allocator: allocator}
-		allocator:  allocator
-		@allocator: allocator
+		access:     #[ast.ExprId]Access{@allocator: alloc}
+		allocator:  alloc
+		@allocator: alloc
 	}
 }
 

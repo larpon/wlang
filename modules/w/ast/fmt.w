@@ -896,25 +896,27 @@ fn is_wfmt_mark_line(line []u8, mark string) bool {
 
 // format formats `code_ast`. `source` is the source code / buffer the AST was parsed from.
 pub fn format(code_ast &Ast, ts &types.Types, source []u8, a mem.Allocator) string {
+	alloc :: __pick_allocator(a, context.@allocator)
 	f := Fmt{
-		comments:   []Comment{@allocator: a}
-		wfmt_spans: []WfmtSpan{@allocator: a}
-		newlines:   []int{@allocator: a}
+		comments:   []Comment{@allocator: alloc}
+		wfmt_spans: []WfmtSpan{@allocator: alloc}
+		newlines:   []int{@allocator: alloc}
 		types_reg:  ts
-		allocator:  a
+		allocator:  alloc
 	}
 	return f.format(code_ast, source)
 }
 
 // format_expr formats expression `id` of `code_ast`, without comments. `source` is the source code the AST was parsed from.
 pub fn format_expr(code_ast &Ast, ts &types.Types, source []u8, id ExprId, a mem.Allocator) string {
+	alloc :: __pick_allocator(a, context.@allocator)
 	f := Fmt{
-		comments:   []Comment{@allocator: a}
-		wfmt_spans: []WfmtSpan{@allocator: a}
-		newlines:   []int{@allocator: a}
+		comments:   []Comment{@allocator: alloc}
+		wfmt_spans: []WfmtSpan{@allocator: alloc}
+		newlines:   []int{@allocator: alloc}
 		source:     source
 		types_reg:  ts
-		allocator:  a
+		allocator:  alloc
 	}
 	f.build_newline_cache()
 	return f.expr(code_ast, id)
@@ -922,26 +924,28 @@ pub fn format_expr(code_ast &Ast, ts &types.Types, source []u8, id ExprId, a mem
 
 // format_stmt formats statement `id` of `code_ast`, without comments. `source` is the source code the AST was parsed from.
 pub fn format_stmt(code_ast &Ast, ts &types.Types, source []u8, id StmtId, a mem.Allocator) string {
+	alloc :: __pick_allocator(a, context.@allocator)
 	f := Fmt{
-		comments:   []Comment{@allocator: a}
-		wfmt_spans: []WfmtSpan{@allocator: a}
-		newlines:   []int{@allocator: a}
+		comments:   []Comment{@allocator: alloc}
+		wfmt_spans: []WfmtSpan{@allocator: alloc}
+		newlines:   []int{@allocator: alloc}
 		source:     source
 		types_reg:  ts
-		allocator:  a
+		allocator:  alloc
 	}
 	f.build_newline_cache()
-	return f.walk(code_ast, id).trim_right('\n', a)
+	return f.walk(code_ast, id).trim_right('\n', alloc)
 }
 
 // format_type returns type `tid` formatted as W code.
 pub fn format_type(code_ast &Ast, ts &types.Types, tid types.TypeId, a mem.Allocator) string {
+	alloc :: __pick_allocator(a, context.@allocator)
 	f := Fmt{
-		comments:   []Comment{@allocator: a}
-		wfmt_spans: []WfmtSpan{@allocator: a}
-		newlines:   []int{@allocator: a}
+		comments:   []Comment{@allocator: alloc}
+		wfmt_spans: []WfmtSpan{@allocator: alloc}
+		newlines:   []int{@allocator: alloc}
 		types_reg:  ts
-		allocator:  a
+		allocator:  alloc
 	}
 	return f.type(code_ast, tid)
 }

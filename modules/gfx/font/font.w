@@ -143,6 +143,7 @@ fn read_horizontal_header(data []u8, offset int) !HorizontalHeader {
 // load_from_bytes loads and parses TrueType face from `data`.
 // NOTE: caller of load_from_bytes should own `data` bytes and `data` must outlive `Font`.
 pub fn load_from_bytes(data []u8, a mem.Allocator) !&Font {
+	alloc :: __pick_allocator(a, context.@allocator)
 	if data.len < 12 {
 		return error('font: the data is too small to be a TrueType file'@error)
 	}
@@ -154,7 +155,7 @@ pub fn load_from_bytes(data []u8, a mem.Allocator) !&Font {
 	num_tables :: int(binary.read_be_u16(data, 4))
 	parsed_font := &Font{
 		data:                       data
-		allocator:                  a
+		allocator:                  alloc
 		loca_offset:                -1
 		glyf_offset:                -1
 		head_offset:                -1
@@ -163,7 +164,7 @@ pub fn load_from_bytes(data []u8, a mem.Allocator) !&Font {
 		gdef_glyph_class_def:       -1
 		gdef_mark_attach_class_def: -1
 		gdef_mark_glyph_sets:       -1
-		@allocator:                 a
+		@allocator:                 alloc
 	}
 	maxp_offset := -1
 	cmap_offset := -1
@@ -242,7 +243,7 @@ pub fn load_from_bytes(data []u8, a mem.Allocator) !&Font {
 	if gdef_offset >= 0 {
 		parsed_font.index_gdef(gdef_offset)
 	}
-	parsed_font.index_kerning(gpos_offset, kern_offset, a)
+	parsed_font.index_kerning(gpos_offset, kern_offset, alloc)
 	return parsed_font
 }
 

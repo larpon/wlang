@@ -7,6 +7,7 @@ $import w.vm
 $import w.iostream
 
 pub fn load_stream(s &iostream.IOStream, memory &vm.Memory, al mem.Allocator) !LoadedProgram {
+	alloc :: __pick_allocator(al, context.@allocator)
 	header :WByteCode= s.read_exact(24)!
 	magic :: header.u32_be(0)
 	ver_major :: header.u16_be(4)
@@ -25,14 +26,14 @@ pub fn load_stream(s &iostream.IOStream, memory &vm.Memory, al mem.Allocator) !L
 	ctx := &LoadCtx{
 		mem:        memory
 		ts:         memory.rt_types.types_reg
-		strt:       []string{@allocator: al}
-		idnt:       []string{@allocator: al}
-		libs:       []types.TypeId{@allocator: al}
-		ffis:       []bytecode.FFISymbol{@allocator: al}
-		allocator:  al
-		@allocator: al
+		strt:       []string{@allocator: alloc}
+		idnt:       []string{@allocator: alloc}
+		libs:       []types.TypeId{@allocator: alloc}
+		ffis:       []bytecode.FFISymbol{@allocator: alloc}
+		allocator:  alloc
+		@allocator: alloc
 	}
-	fns := []bytecode.Fn{@allocator: al}
+	fns := []bytecode.Fn{@allocator: alloc}
 	root_idx := -1
 	got_root := false
 
@@ -45,10 +46,10 @@ pub fn load_stream(s &iostream.IOStream, memory &vm.Memory, al mem.Allocator) !L
 		len_bytes.free()
 		if tag == c_tag_strt {
 			payload :WByteCode: s.read_exact(ln)!
-			ctx.strt = payload.read_string_pool(al)!
+			ctx.strt = payload.read_string_pool(alloc)!
 		} else if tag == c_tag_idnt {
 			payload :WByteCode: s.read_exact(ln)!
-			ctx.idnt = payload.read_string_pool(al)!
+			ctx.idnt = payload.read_string_pool(alloc)!
 		} else if tag == c_tag_libs {
 			payload :WByteCode: s.read_exact(ln)!
 			ctx.libs = payload.read_libs(ctx)!
@@ -75,7 +76,7 @@ pub fn load_stream(s &iostream.IOStream, memory &vm.Memory, al mem.Allocator) !L
 		} else if tag == c_tag_root {
 			rr := Reader{
 				buf:       s.read_exact(ln)!
-				allocator: al
+				allocator: alloc
 			}
 			root_idx = int(rr.read_varint()!)
 			got_root = true

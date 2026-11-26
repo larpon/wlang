@@ -20,9 +20,10 @@ pub fn (m ProgramMetaData) clone(al mem.Allocator) ProgramMetaData {
 
 // free frees `m`, allocated via `al` (see `clone`).
 pub fn (m &ProgramMetaData) free(al mem.Allocator) {
+	alloc :: __pick_allocator(al, context.@allocator)
 	for f in m.modules {
 		if f.len > 0 {
-			al.free(f.str)
+			alloc.free(f.str)
 		}
 	}
 	m.modules.free()
