@@ -4,7 +4,7 @@
 // ```w
 // $import os.font
 //
-// path :: font.default()
+// path :: font.default()!
 // bold :: font.get_path_variant(path, .bold)
 // ```
 $import mem
@@ -39,11 +39,11 @@ pub fn filter_fn_is_ttf(path string) bool {
 	return path.ends_with('.ttf')
 }
 
-// default returns an absolute path the default system TTF font.
+// default returns an absolute path of the default system TTF font, or an error if no font is found.
 // If the env variable `W_DEFAULT_FONT` is set this is used instead.
 // NOTE: the returned path is allocated via `config.allocator`.
 // NOTE: that, in some cases, the function calls out to external OS programs so running this in a hot loop is not advised.
-pub fn default(config DefaultConfig) string {
+pub fn default(config DefaultConfig) !string {
 	alloc :: __pick_allocator(config.allocator, context.@allocator)
 	env_font :: os.getenv('W_DEFAULT_FONT', alloc) or { ''.clone(alloc) }
 	if env_font != '' && os.exists(env_font, alloc) {
@@ -119,6 +119,9 @@ pub fn default(config DefaultConfig) string {
 			}
 		}
 	}
+	os.find_abs_path_of_executable('fc-match', context.temp_allocator) or {
+		return error('os.font: no default font found, and `fc-match` is not available')
+	}
 	fm := os.execute("fc-match --format='%{file}\n' -s", alloc)
 	res := ''
 	if fm.exit_code == 0 {
@@ -131,14 +134,16 @@ pub fn default(config DefaultConfig) string {
 			}
 		}
 		__free_lines(&lines, alloc)
-	} else {
-		panic('fc-match failed to fetch system font')
 	}
+	exit_code :: fm.exit_code
 	__free_str(fm.output, alloc)
 	if res != '' {
 		return res
 	}
-	panic('failed to init the font')
+	if exit_code != 0 {
+		return error('os.font: `fc-match` failed with exit code ${exit_code}'@error)
+	}
+	return error('os.font: no default font found')
 }
 
 // get_path_variant returns the `font_path` file name replaced with the
