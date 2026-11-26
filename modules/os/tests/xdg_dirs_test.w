@@ -55,3 +55,16 @@ fn test_xdg_dirs() {
 	restore_env('XDG_STATE_HOME', had_state, orig_state)
 	restore_env('LOCAL_BIN_DIR', had_bin, orig_bin)
 }
+
+fn test_config_dir() {
+	$if @os.linux {
+		a := context.@allocator
+		had_config :: os.issetenv('XDG_CONFIG_HOME')
+		orig_config :: os.getenv('XDG_CONFIG_HOME', a) or { ''.clone(a) }
+		os.setenv('XDG_CONFIG_HOME', '/w/config/test', true)
+		assert os.config_dir(a)! == '/w/config/test'
+		os.unsetenv('XDG_CONFIG_HOME')
+		assert os.config_dir(a)! == os.join_path_single(os.home_dir(a), '.config', a)
+		restore_env('XDG_CONFIG_HOME', had_config, orig_config)
+	}
+}

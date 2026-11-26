@@ -3,6 +3,10 @@
 $import mem
 $import time
 
+$if @os.android {
+	$import android
+}
+
 // Unix (libc)
 fn c_access(path &char, mode int) int $foreign libc 'access'
 
@@ -1267,6 +1271,40 @@ fn xdg_home_folder(ename string, lpath string, a mem.Allocator) string {
 	folder :: if xdg_folder != '' { xdg_folder } else { join_path_single(home_dir(alloc), lpath, alloc) }
 	__create_folder_when_it_does_not_exist(folder, alloc)
 	return folder
+}
+
+// config_dir returns the path to the user configuration directory, or an error if it can not be found.
+// It is `%AppData%` on Windows, `$HOME/Library/Application Support` on macOS, the private app data dir on Android
+// and `$XDG_CONFIG_HOME` or `$HOME/.config` on other platforms.
+// NOTE: The directory is not created if it does not exist
+pub fn config_dir(a mem.Allocator) !string {
+	alloc :: __pick_allocator(a, context.@allocator)
+	$if @os.windows {
+		app_data :: getenv('AppData', alloc) or { ''.clone(alloc) }
+		if app_data.len > 0 {
+			return app_data
+		}
+	} $else $if @os.macos || @os.ios {
+		home :: home_dir(alloc)
+		if home.len > 0 {
+			return join_path_single(home, 'Library/Application Support', alloc)
+		}
+	} $else $if @os.android {
+		data_path :: android.internal_data_path()
+		if data_path.len > 0 {
+			return data_path.clone(alloc)
+		}
+	} $else {
+		xdg_config :: getenv('XDG_CONFIG_HOME', alloc) or { ''.clone(alloc) }
+		if xdg_config.len > 0 {
+			return xdg_config
+		}
+		home :: home_dir(alloc)
+		if home.len > 0 {
+			return join_path_single(home, '.config', alloc)
+		}
+	}
+	return error('os: can not find the config directory')
 }
 
 // cache_dir returns the path to a *writable* user-specific folder, suitable for writing non-essential data.
