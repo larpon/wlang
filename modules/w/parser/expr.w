@@ -570,11 +570,10 @@ fn (p &Parser) literal_raw(lexeme string) string {
 }
 
 // at_string_marker returns `true` when `tok` is directly followed by a postfix `@`.
-// NOTE: `@` must be adjacent (no space) and on the same source line as the string literal :/ FFS language design is hard...
+// NOTE: `@` must be adjacent (no space) to the end of the string literal which can span several lines :/ FFS language design is hard...
 fn (p &Parser) at_string_marker(tok token.Token) bool {
 	at := p.peek(1)
-	tp :: tok.pos
-	return at.kind == .at && at.pos.line == tp.line && at.pos.index == tp.index + int(tok.lexeme.len)
+	return at.kind == .at && at.pos.input_id == tok.pos.input_id && at.pos.index == tok.pos.index + int(tok.lexeme.len)
 }
 
 // string_at_marker parses postfix `@(<allocator>)`, `@temp`, `@error` or `@comptime`.
