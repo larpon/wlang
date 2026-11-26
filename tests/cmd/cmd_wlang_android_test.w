@@ -95,25 +95,24 @@ fn test_android_cross_builds() {
 	os.rm(program, a) or {}
 }
 
-// TODO: enable this
-// fn test_android_app_library() {
-// 	a := context.temp_allocator
-// 	clang := find_ndk_clang(a) or { panic('no Android NDK found, see `wlang android doctor`') }
-// 	w_bin := exe.w(allocator: a) or { panic(err.msg()) }
-// 	program := os.join_path(os.dir(@w.modules, a), 'examples', 'android', 'hello', 'main.w', a)
-// 	tmp := os.w_tmp_dir(a)
-// 	c_file := os.join_path(tmp, 'w_android_app_${os.getpid()}.c'@(a), a)
-// 	lib := os.join_path(tmp, 'libw_android_app_${os.getpid()}.so'@(a), a)
-// 	res := os.execute('"${w_bin}" -shared -os android -arch arm64 -o "${c_file}" "${program}"'@(a), a)
-// 	assert res.exit_code == 0, res.output
-// 	cc := os.execute('"${clang}" --target=aarch64-linux-android${c_min_sdk} -shared -fPIC -o "${lib}" "${c_file}" -llog -landroid -lEGL -lGLESv3 -lm'@(a), a)
-// 	os.rm(c_file, a) or {}
-// 	assert cc.exit_code == 0, cc.output
-// 	nm := os.join_path(os.dir(clang, a), 'llvm-nm', a)
-// 	syms := os.execute('"${nm}" -D --defined-only "${lib}"'@(a), a)
-// 	os.rm(lib, a) or {}
-// 	assert syms.exit_code == 0, syms.output
-// 	assert syms.output.contains(' T ANativeActivity_onCreate'), syms.output
-// 	assert syms.output.contains(' T __w_main'), syms.output
-// 	println('ok')
-// }
+fn test_android_app_library() {
+	a := context.temp_allocator
+	clang := find_ndk_clang(a) or { panic('no Android NDK found, see `wlang android doctor`') }
+	w_bin := exe.w(allocator: a) or { panic(err.msg()) }
+	program := os.join_path(os.dir(@w.modules, a), 'examples', 'android', 'hello', 'main.w', a)
+	tmp := os.w_tmp_dir(a)
+	c_file := os.join_path(tmp, 'w_android_app_${os.getpid()}.c'@(a), a)
+	lib := os.join_path(tmp, 'libw_android_app_${os.getpid()}.so'@(a), a)
+	res := os.execute('"${w_bin}" -shared -os android -arch arm64 -o "${c_file}" "${program}"'@(a), a)
+	assert res.exit_code == 0, res.output
+	cc := os.execute('"${clang}" --target=aarch64-linux-android${c_min_sdk} -shared -fPIC -o "${lib}" "${c_file}" -llog -landroid -lEGL -lGLESv3 -lm'@(a), a)
+	os.rm(c_file, a) or {}
+	assert cc.exit_code == 0, cc.output
+	nm := os.join_path(os.dir(clang, a), 'llvm-nm', a)
+	syms := os.execute('"${nm}" -D --defined-only "${lib}"'@(a), a)
+	os.rm(lib, a) or {}
+	assert syms.exit_code == 0, syms.output
+	assert syms.output.contains(' T ANativeActivity_onCreate'), syms.output
+	assert syms.output.contains(' T __w_main'), syms.output
+	println('ok')
+}

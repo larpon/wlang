@@ -39,3 +39,25 @@ A: Here is a few guidelines:
    * Comments like "// -----------" for e.g. "header" sections are annoying and just noise.
    * Naming things is hard. Try hard to name things so everyone understand the role, meaning and intentions.
    * `__` prefixes is often *meh*. Use W's `pub fn` for public and `fn` for private.
+
+Q: `wlang` can't find my Android SDK/NDK/JAVA_HOME?
+A: Run `wlang android doctor` to see what `wlang` does, and does not, know (env variables, default paths, `PATH`, etc.).
+   Set `ANDROID_SDK_ROOT`, `ANDROID_NDK_ROOT` and `JAVA_HOME` to full paths (`~` is expanded to user `$HOME`).
+   If you feel confident you can use `wlang android install auto` to install and cache everything (SDK and NDK) that W
+   needs to build Android apps.
+
+Q: `wlang` can't find my Android device when deploying?
+A: You [need to enable debugging](https://developer.android.com/studio/command-line/adb#Enabling) on your device.
+   `wlang` uses the `adb` (SDK) tool under the hood. Check if it works with e.g. `wlang android list devices`.
+
+Q: The Android app force closes/crashes when I start it?
+A: Make sure the device has an API level >= the minimum SDK version the app is built with (`-min-sdk`, default 21).
+   Connect the device and run with `-log` (`wlang -os android run -device auto -log app/`) to view device logs.
+   `wlang` also dumps the device crash buffer after a run/deploy. Use `-log-clear` to clear old logs first.
+
+Q: How do I include `.so` libraries I built myself in the Android package?
+A: Use `-libs <dir>` (can be provided multiple times). Libraries need to be in a directory named after the
+   architecture they are compiled for, e.g. `/tmp/libs/arm64-v8a/libfoo.so`, just like other Android build systems expects.
+
+Q: How do I get the `mipmap-xxxhdpi` etc. launcher icons in the Android package?
+A: Pass `-icon-mipmaps` (and `-icon icon.png`), the mipmaps are generated from the argument to `-icon`.

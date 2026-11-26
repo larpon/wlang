@@ -5,6 +5,8 @@ $import os
 $import w
 $import w.cli
 
+// TODO: figure out another name/setup for this having two wlang.w is confusing
+
 // `w.wlang` is a place for gathering `wlang` common info, it useful for other modules and programs that (re-)use
 // `wlang` flags or calls, like the app builder `cmd/wbuild`
 
@@ -72,6 +74,11 @@ pub struct AppTarget {
 
 pub fn targets(a mem.Allocator) []AppTarget {
 	out := []AppTarget{@allocator: a}
+	out << AppTarget{
+		name:         'android'
+		package_exts: ['apk', 'aab']
+		apps_only:    true
+	}
 	out << AppTarget{
 		name:         'ios'
 		package_exts: ['ipa', 'app']

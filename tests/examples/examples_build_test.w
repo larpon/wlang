@@ -17,6 +17,27 @@ c_errors :: [1]FileError{
 	FileError{root_relative_path: 'examples/gfx/compile_time_invaders.w', expected_error: 'error: MISSION FAILED: The invaders win.'},
 }
 
+struct SourceBuild {
+	root_relative_path string
+	flags              string // C source build flags
+	vm                 bool // also build for VM
+}
+
+// programs where C builds can not be fully tested, because of some reason or limitation, like libraries or OS are not on every host etc.
+c_source_builds :: [1]SourceBuild{
+	SourceBuild{root_relative_path: 'examples/android/jni_toast/main.w', flags: '-os android -shared -arch arm64'},
+}
+
+// source_build_of returns the `c_source_builds` entry of `program` or a normal VM and C build if it has none.
+fn source_build_of(program string) SourceBuild {
+	for sb in c_source_builds {
+		if sb.root_relative_path == program {
+			return sb
+		}
+	}
+	return SourceBuild{vm: true}
+}
+
 // is_built returns true if `res` is a successful build of `program` (or ends with expected `$error`).
 fn is_built(program string, res os.Result) bool {
 	if res.exit_code == 0 {
@@ -63,6 +84,8 @@ fn test_examples_build() {
 
 	programs := []string{@allocator: a}
 	cmds := []string{@allocator: a}
+	vm_cmds := []int{@allocator: a} // index in `cmds` of the VM build of each program, -1 if it has none
+	c_cmds := []int{@allocator: a} // index in `cmds` of the C build of each program
 	for file in files {
 		if os.real_path(file, a) in loaded {
 			continue
@@ -71,26 +94,45 @@ fn test_examples_build() {
 		program := file.substr(int(root.len) + 1, int(file.len), a)
 		flags :: defines.faster_exits(program, as_d_flags: true, allocator: a)
 		programs << program
-		cmds << '"${w_bin}" ${flags} -o "${out}.wbc" "${file}"'@(a)
-		cmds << '"${w_bin}" ${flags} -b c -o "${out}" "${file}"'@(a)
+		sb := source_build_of(program)
+		if sb.vm {
+			vm_cmds << cmds.len
+			cmds << '"${w_bin}" ${flags} -o "${out}.wbc" "${file}"'@(a)
+		} else {
+			vm_cmds << -1
+		}
+		c_cmds << cmds.len
+		if sb.root_relative_path != '' {
+			cmds << '"${w_bin}" ${flags} ${sb.flags} -b c -o "${out}.c" "${file}"'@(a)
+		} else {
+			cmds << '"${w_bin}" ${flags} -b c -o "${out}" "${file}"'@(a)
+		}
 	}
 	assert programs.len > 0, 'no programs found in examples/'
 	for fe in c_errors {
 		assert fe.root_relative_path in programs, '${fe.root_relative_path} is in `c_errors` but not encountered in examples/ it should be removed from `c_errors`'
 	}
+	for sb in c_source_builds {
+		assert sb.root_relative_path in programs, '${sb.root_relative_path} is in `c_source_builds` but not encountered in examples/ it should be removed from `c_source_builds`'
+	}
 
 	results :: jobs.execute(cmds, allocator: a)
 	errs := []string{@allocator: a}
 	for i, program in programs {
-		vm := results[i * 2]
-		c := results[i * 2 + 1]
-		vm_built :: is_built(program, vm)
-		c_built := is_built(program, c)
-		if !vm_built {
-			errs << '${program}: VM build exit ${vm.exit_code} `${cmds[i * 2]}`\n${vm.output}'@(a)
+		vm_i := vm_cmds[i]
+		c_i := c_cmds[i]
+		vm_built := true
+		if vm_i >= 0 {
+			vm := results[vm_i]
+			vm_built = is_built(program, vm)
+			if !vm_built {
+				errs << '${program}: VM build exit ${vm.exit_code} `${cmds[vm_i]}`\n${vm.output}'@(a)
+			}
 		}
+		c := results[c_i]
+		c_built := is_built(program, c)
 		if !c_built {
-			errs << '${program}: C build exit ${c.exit_code} `${cmds[i * 2 + 1]}`\n${c.output}'@(a)
+			errs << '${program}: C build exit ${c.exit_code} `${cmds[c_i]}`\n${c.output}'@(a)
 		}
 		if vm_built && c_built {
 			eprintln('[OK] ${program}'@(a))

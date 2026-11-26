@@ -2,10 +2,12 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 $import mem
 $import w.build
+$import w.build.android
 
 // list returns the targets of app builds `cmd/wbuild` has, with the plugins shipped with W compiled in.
 pub fn list(a mem.Allocator) []build.Target {
 	out := []build.Target{@allocator: a}
+	out << android.target([]build.CompiledInPlugin{})
 	out << build.Target{
 		name:         'ios'
 		package_exts: ['ipa', 'app']

@@ -2150,6 +2150,50 @@ Channels are implemented in the `async.sync` module (`sync.Chan.<T>`), with `syn
 NOTE: The bytecode VM and the `jit` backend currently do not support threads, so on them a channel transfer that has to
 wait for another thread waits forever.
 
+## Android apps
+
+`wlang` builds, packages, signs, deploys and runs W programs as Android apps (`.apk` and `.aab`).
+**NOTE** You do NOT need the colossal Android Studio installed. You do need, though, the Android SDK, and NDK and
+will also need a Java JDK (for `javac`).
+Use `wlang android doctor` to view information about the status of `wlang` ability to produce Android apps.
+(The `doctor` is also useful for bug reports)
+
+```bash
+# Build an APK of a file or a directory with `.w` files (all four Android ABIs by default)
+wlang -os android -o game.apk examples/dogfight
+
+# Build a release bundle for Google Play, signed with `release.keystore`
+KEYSTORE_PASSWORD=... wlang -prod -os android -o game.aab -keystore release.keystore -keystore-alias upload game/
+
+# Build, install and start on the first connected device and show its log
+wlang -os android run -device auto -log game/
+
+wlang android doctor
+wlang android install "platforms;android-35,build-tools;35.0.0"
+wlang android list devices
+wlang android screenshot -device auto shot.png
+wlang android keystore new release.keystore -alias upload
+```
+
+When building an Android app the W program is built as a shared library (`-shared`) for each ABI with
+the Android NDK `clang` compiler. The minimum SDK level (`-min-sdk`) required is currently 21.
+W programs built for Android, using `println`, will go to the device logs (`adb logcat`, `wlang android log`).
+If the W program needs external assets they can be placed in an `assets` directory next to the main input.
+Use `w.asset` to read the bundled assets on the actual device.
+
+App flags (see `wlang android help`) can also be set in fields `app` and `android` in the `DotW{...}` section
+in a ["dot w" / `.w` file](#dot-w-files-w).
+
+Any fields in `android: Android{...}` are located in `w.dotw.Android`.
+(`version_code: 3`, `archs: ['arm64-v8a']`,`keystore: Keystore{path: 'release.keystore', alias: 'upload'}`, ...).
+
+Use `-package-id`, `-version-name`, `-app-id` and `-app-version` explicitly to use those values for build.
+
+Package base files (`AndroidManifest.xml` is generated, the Java activity, resources) are in `platforms/android`
+located in the root of the W distribution. To make your own overrides or custom Activity,
+place your files in a `platforms/android` directory of your project (or `-platform-dir`) and `wlang` will use/override
+with those instead.
+
 ## What W does not have
 
 To set expectations, some things common in other languages are not in W:

@@ -12,6 +12,41 @@ pub file_name :: '.w'
 pub struct DotW {
 	w_flags WFlags
 	app     App
+	android Android // app builds of the Android target
+}
+
+// TODO: load from `w.build.android` or ???
+// Android is the field `android` of `DotW`, the options of app builds of the Android target.
+pub struct Android {
+	app_name      string
+	package_id    string
+	activity_name string
+	version_code  int
+	version_name  string
+	min_sdk       int
+	api           int
+	build_tools   string
+	ndk           string
+	archs         []string
+	package       string
+	icon          string // path relative to the `.w` file
+	icon_mipmaps  bool
+	assets        []string // paths relative to the `.w` file
+	libs          []string // paths relative to the `.w` file
+	platform_dir  string // path relative to the `.w` file
+	// passwords are never in a `.w` file, they come from `KEYSTORE_PASSWORD` and `KEYSTORE_ALIAS_PASSWORD`
+	keystore      Keystore
+	prod_keystore Keystore // keystore of `-prod` builds
+	plugins       []string
+	log_tags      []string
+	permissions   []string
+	features      []string
+}
+
+// Keystore is a keystore to sign packages with.
+pub struct Keystore {
+	path  string // path relative to the `.w` file
+	alias string
 }
 
 pub struct WFlags {
@@ -74,13 +109,7 @@ pub fn load(path string, a mem.Allocator) !DotWFile {
 // free frees `f` and its `dot_w`.
 pub fn (f &DotWFile) free() {
 	a := f.allocator
-	free_strings(&f.dot_w.w_flags.all, a)
-	free_strings(&f.dot_w.w_flags.prod, a)
-	free_strings(&f.dot_w.app.assets, a)
-	free_text(f.dot_w.app.name, a)
-	free_text(f.dot_w.app.id, a)
-	free_text(f.dot_w.app.version, a)
-	free_text(f.dot_w.app.icon, a)
+	free_value(&f.dot_w, a)
 	free_text(f.path, a)
 	free_text(f.dir, a)
 	f.doc.free()
@@ -160,11 +189,24 @@ fn (f &DotWFile) error_at(value &query.Node, msg string) string {
 	return 'invalid dot w file ${f.path}:${value.pos().line}: ${msg}'@error
 }
 
-fn free_strings(texts &[]string, a mem.Allocator) {
-	for text in texts {
-		free_text(text, a)
+// free_value frees the strings and arrays of `value` and of its fields, allocated by `a`.
+fn free_value(value &$T, a mem.Allocator) {
+	$if $typeof(T).kind == TypeInfoKind.string {
+		free_text(*value, a)
+	} $else $if $typeof(T).kind == TypeInfoKind.array {
+		free_items(value, a)
+	} $else $if $typeof(T).kind == TypeInfoKind.struct {
+		$for field in $typeof(T).fields {
+			free_value(&value.$(field.name), a)
+		}
 	}
-	texts.free()
+}
+
+fn free_items(items &[]$E, a mem.Allocator) {
+	for i in 0..items.len {
+		free_value(&(*items)[i], a)
+	}
+	items.free()
 }
 
 fn free_text(text string, a mem.Allocator) {

@@ -33,3 +33,11 @@ fn test_complete() {
 	assert usage.exit_code == 64
 	assert usage.output.contains(' complete setup [bash|zsh|fish|powershell]')
 }
+
+fn test_complete_android() {
+	a := context.temp_allocator
+	w_bin := build.w(name: 'w_complete_test', allocator: a) or { panic(err.msg()) }
+	assert complete_words(w_bin, ['android', 'li']) == 'list\tlist NDKs, API levels, build-tools, devices or AVDs\n:none\n'
+	assert complete_words(w_bin, ['android', 'list', 'a']) == 'apis\navds\n:none\n'
+	assert complete_words(w_bin, ['android', 'sign', '']) == ':files .apk .aab\n'
+}
