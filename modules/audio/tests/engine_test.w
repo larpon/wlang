@@ -133,6 +133,44 @@ fn test_files_and_streams() {
 	e.read(out.data, 10)
 	assert out[5] == f32(0.25)
 	e.free()
+	check_memory_sounds(path)
 	os.rm(path) or {}
 	out.free()
+}
+
+fn check_memory_sounds(path string) {
+	data := os.read_bytes(path) or { panic(err.msg()) }
+	e := audio.new_engine(no_device: true, channels: 1, sample_rate: 48000) or { panic(err.msg()) }
+	out := []f32{len: 4096}
+	for cfg in [
+		audio.SoundConfig{},
+		audio.SoundConfig{decode: true},
+		audio.SoundConfig{decode: true, async: true},
+		audio.SoundConfig{stream: true},
+	] {
+		s := e.new_sound_from_memory('constant.wav', data, cfg) or { panic(err.msg()) }
+		copy := e.new_sound_from_memory('constant.wav', data, cfg) or { panic(err.msg()) }
+		assert s.get_length() == i64(5000)
+		assert copy.get_length() == i64(5000)
+		s.set_spatialization_enabled(false)
+		s.wait_loaded() or { panic(err.msg()) }
+		s.start()
+		e.read(out.data, 1000)
+		assert out[999] == f32(0.25), 'config ${cfg.stream} ${cfg.decode} ${cfg.async}'
+		e.read(out.data, 4096)
+		e.read(out.data, 100)
+		assert s.has_ended()
+		copy.free()
+		s.free()
+	}
+	e.play_sound_from_memory('constant.wav', data, nil) or { panic(err.msg()) }
+	e.read(out.data, 10)
+	assert out[5] == f32(0.25)
+	e.new_sound_from_memory('broken.wav', [u8(1), 2, 3], audio.SoundConfig{}) or {
+		e.free()
+		data.free()
+		out.free()
+		return
+	}
+	assert false, 'broken data must not load'
 }

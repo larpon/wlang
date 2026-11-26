@@ -389,22 +389,47 @@ pub struct Sound {
 
 // new_sound_from_file returns a sound of the file at `path` loaded by the resource manager.
 pub fn (e &Engine) new_sound_from_file(path string, cfg SoundConfig) !&Sound {
+	return e.new_sound_of(path, []u8{}, false, cfg)
+}
+
+// new_sound_from_memory returns a sound of encoded `data` loaded by the resource manager. `data` is copied, sounds
+// of same `name` share decoded data like sounds of same file path.
+pub fn (e &Engine) new_sound_from_memory(name string, data []u8, cfg SoundConfig) !&Sound {
+	return e.new_sound_of(name, data, true, cfg)
+}
+
+fn (e &Engine) new_sound_of(path string, data []u8, is_in_memory bool, cfg SoundConfig) !&Sound {
 	s := e.alloc_sound(cfg, false)
 	if cfg.stream {
-		s.stream = e.resources.new_stream(path, cfg.looping) or {
-			e.allocator.free(s)
-			return err
+		if is_in_memory {
+			s.stream = e.resources.new_stream_from_memory(data, cfg.looping) or {
+				e.allocator.free(s)
+				return err
+			}
+		} else {
+			s.stream = e.resources.new_stream(path, cfg.looping) or {
+				e.allocator.free(s)
+				return err
+			}
 		}
 		s.owned_source = s.stream.data_source()
 	} else {
-		s.buffer = e.resources.load_buffer(path,
+		load_cfg :: LoadConfig{
 			decode:    cfg.decode || cfg.async
 			async:     cfg.async
 			on_ready:  if cfg.async { sound_loaded } else { nil }
 			user_data: s
-		) or {
-			e.allocator.free(s)
-			return err
+		}
+		if is_in_memory {
+			s.buffer = e.resources.load_buffer_from_memory(path, data, load_cfg) or {
+				e.allocator.free(s)
+				return err
+			}
+		} else {
+			s.buffer = e.resources.load_buffer(path, load_cfg) or {
+				e.allocator.free(s)
+				return err
+			}
 		}
 		s.cursor = s.buffer.new_cursor() or {
 			e.resources.release_buffer(s.buffer)
@@ -483,6 +508,16 @@ pub fn (e &Engine) new_sound_group(cfg SoundConfig) !&Sound {
 pub fn (e &Engine) play_sound(path string, group &Sound) ! {
 	e.free_inlined_sounds()
 	s := e.new_sound_from_file(path, decode: true, group: group, no_spatialization: true)!
+	s.is_inlined = true
+	s.start()
+}
+
+// play_sound_from_memory plays encoded `data` shared under `name` *once* in `group`, or at endpoint if `group` is
+// `nil`. `data` is copied.
+// NOTE: Oneshot. The sound frees itself after it ends
+pub fn (e &Engine) play_sound_from_memory(name string, data []u8, group &Sound) ! {
+	e.free_inlined_sounds()
+	s := e.new_sound_from_memory(name, data, decode: true, group: group, no_spatialization: true)!
 	s.is_inlined = true
 	s.start()
 }

@@ -60,6 +60,7 @@ pub struct DataBuffer {
 pub struct DataStream {
 	manager      &ResourceManager
 	decoder      &Decoder
+	encoded      []u8 // data of a stream of memory, empty for a file
 	ring         &RingBuffer
 	scratch      []f32
 	channels     int
@@ -179,6 +180,17 @@ fn (rm &ResourceManager) decoder_config() DecoderConfig {
 // load_buffer returns buffer of file at `path`. The file is loaded if no buffer of same path (and mode) exists.
 // NOTE: release returned buffer with `release_buffer`
 pub fn (rm &ResourceManager) load_buffer(path string, cfg LoadConfig) !&DataBuffer {
+	return rm.load_buffer_of(path, []u8{}, false, cfg)
+}
+
+// load_buffer_from_memory returns buffer of encoded `data` shared under `name`. `data` is copied and decoded if no
+// buffer of same name (and mode) exists.
+// NOTE: release returned buffer with `release_buffer`
+pub fn (rm &ResourceManager) load_buffer_from_memory(name string, data []u8, cfg LoadConfig) !&DataBuffer {
+	return rm.load_buffer_of(name, data, true, cfg)
+}
+
+fn (rm &ResourceManager) load_buffer_of(path string, data []u8, is_in_memory bool, cfg LoadConfig) !&DataBuffer {
 	alloc :: rm.allocator
 	key :: '${path}|${cfg.decode}'@(alloc)
 	rm.mutex.lock()
@@ -203,7 +215,13 @@ pub fn (rm &ResourceManager) load_buffer(path string, cfg LoadConfig) !&DataBuff
 		user_data:   cfg.user_data
 		@allocator:  alloc
 	}
-	rm.open_buffer(b, cfg) or {
+	if is_in_memory {
+		b.encoded = data.clone(alloc)
+	}
+	rm.open_buffer(b, is_in_memory, cfg) or {
+		if b.encoded.len > 0 {
+			b.encoded.free()
+		}
 		alloc.free(b.path.str)
 		alloc.free(key.str)
 		alloc.free(b)
@@ -215,13 +233,20 @@ pub fn (rm &ResourceManager) load_buffer(path string, cfg LoadConfig) !&DataBuff
 	return b
 }
 
-fn (rm &ResourceManager) open_buffer(b &DataBuffer, cfg LoadConfig) ! {
+// open_buffer reads the header of `b` and its frames now or on job thread. The encoded data of `b` is set if
+// `is_in_memory`.
+fn (rm &ResourceManager) open_buffer(b &DataBuffer, is_in_memory bool, cfg LoadConfig) ! {
 	alloc :: rm.allocator
 	if !cfg.decode {
 		// keep encoded in memory so each sound decodes it on audio thread
-		b.encoded = os.read_bytes(b.path, alloc)!
+		if !is_in_memory {
+			b.encoded = os.read_bytes(b.path, alloc)!
+		}
 		d := new_decoder_from_memory(b.encoded, rm.decoder_config()) or {
-			b.encoded.free()
+			if !is_in_memory {
+				b.encoded.free()
+				b.encoded = []u8{}
+			}
 			return err
 		}
 		b.channels = d.output.channels
@@ -231,8 +256,12 @@ fn (rm &ResourceManager) open_buffer(b &DataBuffer, cfg LoadConfig) ! {
 		b.finish(.ready)
 		return
 	}
-	// read header now and frames now or on job thread
-	d := new_decoder_from_file(b.path, rm.decoder_config())!
+	// the encoded data of a decoded buffer lives until decoding ends
+	d := if is_in_memory {
+		new_decoder_from_memory(b.encoded, rm.decoder_config())!
+	} else {
+		new_decoder_from_file(b.path, rm.decoder_config())!
+	}
 	b.channels = d.output.channels
 	b.sample_rate = d.output.sample_rate
 	b.pcm_frames = d.length()
@@ -242,6 +271,7 @@ fn (rm &ResourceManager) open_buffer(b &DataBuffer, cfg LoadConfig) ! {
 			return err
 		}
 		d.free()
+		b.release_encoded()
 		b.pcm = all.data
 		all.owns_data = false
 		all.free()
@@ -252,6 +282,14 @@ fn (rm &ResourceManager) open_buffer(b &DataBuffer, cfg LoadConfig) ! {
 	}
 	b.pcm = []f32{len: int(b.pcm_frames) * b.channels, @allocator: alloc}
 	b.decoder = d
+}
+
+// release_encoded frees the encoded data a decoded buffer keeps while it decodes.
+fn (b &DataBuffer) release_encoded() {
+	if b.is_decoded && b.encoded.len > 0 {
+		b.encoded.free()
+		b.encoded = []u8{}
+	}
 }
 
 // decode_step decodes next chunk of asynchronously loading buffer.
@@ -266,6 +304,7 @@ fn (rm &ResourceManager) decode_step(b &DataBuffer) {
 		b.pcm_frames = done + i64(got)
 		b.decoder.free()
 		b.decoder = nil
+		b.release_encoded()
 		b.finish(.ready)
 	}
 }
@@ -326,7 +365,8 @@ pub fn (rm &ResourceManager) release_buffer(b &DataBuffer) {
 	}
 	if b.is_decoded {
 		b.pcm.free()
-	} else {
+	}
+	if b.encoded.len > 0 {
 		b.encoded.free()
 	}
 	alloc.free(b.path.str)
@@ -417,16 +457,36 @@ pub fn (c &BufferCursor) data_source() DataSource {
 // new_stream returns a stream of file at `path`.
 // NOTE: free returned stream with `free_stream`
 pub fn (rm &ResourceManager) new_stream(path string, looping bool) !&DataStream {
-	alloc :: rm.allocator
 	d := new_decoder_from_file(path, rm.decoder_config())!
+	return rm.new_stream_of(d, []u8{}, looping)
+}
+
+// new_stream_from_memory returns a stream of encoded `data`. `data` is copied.
+// NOTE: free returned stream with `free_stream`
+pub fn (rm &ResourceManager) new_stream_from_memory(data []u8, looping bool) !&DataStream {
+	encoded := data.clone(rm.allocator)
+	d := new_decoder_from_memory(encoded, rm.decoder_config()) or {
+		encoded.free()
+		return err
+	}
+	return rm.new_stream_of(d, encoded, looping)
+}
+
+// new_stream_of returns a stream of decoder `d` that decodes `encoded`, or a file if `encoded` is empty.
+fn (rm &ResourceManager) new_stream_of(d &Decoder, encoded []u8, looping bool) !&DataStream {
+	alloc :: rm.allocator
 	page :: d.output.sample_rate * rm.config.stream_page_ms / 1000
 	s := &DataStream{
 		manager:     rm
 		decoder:     d
 		ring:        new_ring_buffer(page * 2, d.output.channels, alloc) or {
 			d.free()
+			if encoded.len > 0 {
+				alloc.free(encoded.data)
+			}
 			return err
 		}
+		encoded:     encoded
 		scratch:     []f32{len: c_block_pcm_frames * d.output.channels, @allocator: alloc}
 		channels:    d.output.channels
 		sample_rate: d.output.sample_rate
@@ -456,6 +516,9 @@ pub fn (rm &ResourceManager) free_stream(s &DataStream) {
 	}
 	rm.mutex.unlock()
 	s.decoder.free()
+	if s.encoded.len > 0 {
+		s.encoded.free()
+	}
 	s.ring.free()
 	s.scratch.free()
 	s.mutex.destroy()
