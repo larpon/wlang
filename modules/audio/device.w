@@ -277,13 +277,15 @@ pub fn new_device(cfg DeviceConfig) !&Device {
 		return error(c_no_backend_msg)
 	}
 	errors := []string{@allocator: context.temp_allocator}
+	single_backend := []BackendKind{len: 1, @allocator: context.temp_allocator}
 	for kind in backends {
-		ctx := new_context(backends: [kind]) or {
-			errors << err.msg().all_after('audio: ')
+		single_backend[0] = kind
+		ctx := new_context(backends: single_backend) or {
+			errors << err.msg().all_after('audio: ', context.temp_allocator)
 			continue
 		}
 		d := ctx.new_device(cfg) or {
-			errors << err.msg().all_after('audio: ')
+			errors << err.msg().all_after('audio: ', context.temp_allocator)
 			ctx.free()
 			continue
 		}
@@ -427,7 +429,7 @@ pub fn (d &Device) free() {
 	d.stop() or {}
 	d.context.vtable.device_uninit_(d)
 	alloc :: d.context.allocator
-	for s in [&d.playback, &d.capture] {
+	for s in [2]&DeviceStream{&d.playback, &d.capture} {
 		if s.converter != nil {
 			s.converter.free()
 			s.client_buffer.free()

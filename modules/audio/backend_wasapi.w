@@ -97,7 +97,7 @@ fn wasapi_backend() BackendVTable {
 		device_uninit_:  wasapi_device_uninit
 		device_start_:   fn(d &Device) string {
 			wd :: &WASAPIDevice(d.backend_data)
-			for stream in [wd.capture_stream, wd.playback_stream] {
+			for stream in [2]&void{wd.capture_stream, wd.playback_stream} {
 				if stream != nil {
 					hr :: wasapi_start(stream)
 					if hr < 0 {
@@ -109,7 +109,7 @@ fn wasapi_backend() BackendVTable {
 		}
 		device_stop_:    fn(d &Device) string {
 			wd :: &WASAPIDevice(d.backend_data)
-			for stream in [wd.capture_stream, wd.playback_stream] {
+			for stream in [2]&void{wd.capture_stream, wd.playback_stream} {
 				if stream != nil {
 					wasapi_stop(stream)
 				}
@@ -171,7 +171,7 @@ fn win_set_stream(d &Device, s &DeviceStream, info &WinStreamInfo) {
 }
 
 fn win_free_names(d &Device) {
-	for s in [&d.playback, &d.capture] {
+	for s in [2]&DeviceStream{&d.playback, &d.capture} {
 		if s.name.len > 0 {
 			d.context.allocator.free(s.name.str)
 			s.name = ''

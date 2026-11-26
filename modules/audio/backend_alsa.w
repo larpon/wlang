@@ -13,6 +13,7 @@ alsa_c :: $system_library 'libc'
 $if @backend.c {
 	$c alsa_c {
 		#include <stdlib.h>
+		#define w_alsa_i(f) (((int (*)(void))(f))())
 		#define w_alsa_ip(f, a) (((int (*)(void*))(f))(a))
 		#define w_alsa_ipp(f, a, b) (((int (*)(void*, void*))(f))(a, b))
 		#define w_alsa_ippi(f, a, b, c) (((int (*)(void*, void*, int))(f))(a, b, c))
@@ -26,6 +27,8 @@ $if @backend.c {
 		#define w_alsa_pi(f, a) (((void* (*)(int))(f))(a))
 		#define w_alsa_ppp(f, a, b) (((void* (*)(void*, void*))(f))(a, b))
 	}
+
+	fn alsa_i(f &void) int $foreign alsa_c 'w_alsa_i'
 
 	fn alsa_ip(f &void, a &void) int $foreign alsa_c 'w_alsa_ip'
 
@@ -51,6 +54,10 @@ $if @backend.c {
 
 	fn alsa_ppp(f &void, a &void, b &void) &void $foreign alsa_c 'w_alsa_ppp'
 } $else {
+	fn alsa_i(f &void) int {
+		return c_int(c_call(f))
+	}
+
 	fn alsa_ip(f &void, a &void) int {
 		return c_int(c_call(f, c_ptr(a)))
 	}
@@ -145,6 +152,7 @@ struct ALSALib {
 	name_get_hint           &void = nil
 	name_free_hint          &void = nil
 	error_set_handler       &void = nil
+	config_free_global      &void = nil // `snd_config_update_free_global`, `nil` if libasound has none
 }
 
 // ALSADevice is the state of an ALSA device.
@@ -224,18 +232,27 @@ fn alsa_context_init(ctx &Context) string {
 	lib.name_get_hint = alsa_sym(lib, 'snd_device_name_get_hint')
 	lib.name_free_hint = alsa_sym(lib, 'snd_device_name_free_hint')
 	lib.error_set_handler = alsa_sym(lib, 'snd_lib_error_set_handler')
+	lib.config_free_global = dl.sym(handle, 'snd_config_update_free_global')
 	msg := if lib.missing != '' { 'libasound has no `${lib.missing}`'@(context.temp_allocator) } else { '' }
 	if msg == '' && !alsa_has_default_device(lib) {
 		// try next backend, like OSS or null, if ALSA has no device
 		msg = 'no default ALSA device'
 	}
 	if msg != '' {
-		dl.close(handle)
-		ctx.allocator.free(lib)
+		alsa_close(lib, ctx.allocator)
 		return msg
 	}
 	ctx.backend_data = lib
 	return ''
+}
+
+// alsa_close frees the configuration libasound reads on the first `snd_pcm_open`, closes and frees `lib`.
+fn alsa_close(lib &ALSALib, alloc mem.Allocator) {
+	if lib.config_free_global != nil {
+		alsa_i(lib.config_free_global)
+	}
+	dl.close(lib.handle)
+	alloc.free(lib)
 }
 
 fn alsa_silent_error(file &char, line int, function &char, err int, fmt &char) {}
@@ -257,9 +274,7 @@ fn alsa_has_default_device(lib &ALSALib) bool {
 }
 
 fn alsa_context_uninit(ctx &Context) {
-	lib := &ALSALib(ctx.backend_data)
-	dl.close(lib.handle)
-	ctx.allocator.free(lib)
+	alsa_close(&ALSALib(ctx.backend_data), ctx.allocator)
 }
 
 fn alsa_error(lib &ALSALib, what string, code int) string {
@@ -407,7 +422,7 @@ fn alsa_open_stream(d &Device, lib &ALSALib, s &DeviceStream, stream_cfg DeviceS
 		&& alsa_ippi(lib.hw_params_test_format, pcm, hw, alsa_format(stream_cfg.format)) == 0 {
 		format = stream_cfg.format
 	} else {
-		for candidate in [Format.f32, .s32, .s16, .s24, .u8] {
+		for candidate in [5]Format{.f32, .s32, .s16, .s24, .u8} {
 			if alsa_ippi(lib.hw_params_test_format, pcm, hw, alsa_format(candidate)) == 0 {
 				format = candidate
 				break

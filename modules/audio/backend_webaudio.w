@@ -141,7 +141,7 @@ fn webaudio_open(d &Device, s &DeviceStream, stream_cfg DeviceStreamConfig, is_c
 
 fn webaudio_poll(d &Device) {
 	wa := &WebAudioDevice(d.backend_data)
-	for id in [wa.playback_id, wa.capture_id] {
+	for id in [2]int{wa.playback_id, wa.capture_id} {
 		if id > 0 {
 			webaudio_notify(d, w_audio_event(id))
 		}

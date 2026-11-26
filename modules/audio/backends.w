@@ -141,26 +141,26 @@ pub fn default_backends(a mem.Allocator) []BackendKind {
 	out := []BackendKind{@allocator: alloc}
 	$if @d.audio_backend {
 		name :: @d.audio_backend
-		for kind in [
-			BackendKind.wasapi, .dsound, .winmm, .coreaudio, .sndio,
+		for kind in [15]BackendKind{
+			.wasapi, .dsound, .winmm, .coreaudio, .sndio,
 			.audio4, .oss, .pulseaudio, .alsa, .jack,
 			.aaudio, .opensl, .webaudio, .emscripten, .null,
-		] {
+		} {
 			if backend_vtable(kind).name == name {
 				out << kind
 			}
 		}
 		return out
 	}
-	for kind in [
-		BackendKind.wasapi, .dsound,
+	for kind in [14]BackendKind{
+		.wasapi, .dsound,
 		.winmm, .coreaudio,
 		.sndio, .audio4,
 		.oss, .pulseaudio,
 		.alsa, .jack,
 		.aaudio, .opensl,
 		.webaudio, .emscripten,
-	] {
+	} {
 		$if @os.linux {
 			if kind == .oss {
 				continue

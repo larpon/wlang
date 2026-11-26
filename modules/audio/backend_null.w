@@ -30,7 +30,7 @@ fn null_backend() BackendVTable {
 			cfg :: d.config
 			rate :: if cfg.sample_rate > 0 { cfg.sample_rate } else { c_default_sample_rate }
 			period :: if cfg.period_pcm_frames > 0 { cfg.period_pcm_frames } else { rate * cfg.period_ms / 1000 }
-			for s in [&d.playback, &d.capture] {
+			for s in [2]&DeviceStream{&d.playback, &d.capture} {
 				s.internal_format = .f32
 				s.internal_channels = if s.channels > 0 { s.channels } else { c_default_channels }
 				s.internal_sample_rate = rate

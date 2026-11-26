@@ -78,7 +78,7 @@ fn dsound_backend() BackendVTable {
 		device_uninit_: dsound_device_uninit
 		device_start_:  fn(d &Device) string {
 			dd :: &DSoundDevice(d.backend_data)
-			for stream in [dd.capture_stream, dd.playback_stream] {
+			for stream in [2]&void{dd.capture_stream, dd.playback_stream} {
 				if stream != nil {
 					hr :: dsound_start(stream)
 					if hr < 0 {
@@ -90,7 +90,7 @@ fn dsound_backend() BackendVTable {
 		}
 		device_stop_:   fn(d &Device) string {
 			dd :: &DSoundDevice(d.backend_data)
-			for stream in [dd.capture_stream, dd.playback_stream] {
+			for stream in [2]&void{dd.capture_stream, dd.playback_stream} {
 				if stream != nil {
 					dsound_stop(stream)
 				}
