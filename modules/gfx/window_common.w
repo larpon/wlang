@@ -64,17 +64,18 @@ fn (d &DisplayInfo) set_name(bytes &u8, byte_count int) {
 // WindowDesc configures `make_window`.
 @[params]
 pub struct WindowDesc {
-	width         int
-	height        int
-	x             int = c_window_pos_auto // screen position, `c_window_pos_auto` or `c_window_pos_centered`
-	y             int = c_window_pos_auto
-	display       Display // display of `c_window_pos_auto` and `c_window_pos_centered`, 0 for display of the pointer
-	title         string
-	is_decorated  bool = true // ask window system for title bar and borders
-	sample_count  int = 1 // MSAA samples of the window render target, 1, 2, 4, 8 or 16
-	is_vsync      bool = true // pace `present` to the display, see `set_vsync`
-	icons         []WindowIcon // sizes of the window icon, see `set_window_icon`
-	is_fullscreen bool // cover the display, see `set_window_fullscreen`
+	width               int
+	height              int
+	x                   int = c_window_pos_auto // screen position, `c_window_pos_auto` or `c_window_pos_centered`
+	y                   int = c_window_pos_auto
+	display             Display // display of `c_window_pos_auto` and `c_window_pos_centered`, 0 for display of the pointer
+	title               string
+	is_decorated        bool = true // ask window system for title bar and borders
+	sample_count        int = 1 // MSAA samples of the window render target, 1, 2, 4, 8 or 16
+	is_vsync            bool = true // pace `present` to the display, see `set_vsync`
+	icons               []WindowIcon // sizes of the window icon, see `set_window_icon`
+	is_fullscreen       bool // cover the display, see `set_window_fullscreen`
+	is_back_key_handled bool // the program handles the Back key, see `set_back_key_handled`
 }
 
 // WindowIcon is one size of a window icon, `width * height * 4` bytes of rgba8 `pixels`, rows top to bottom.
@@ -286,6 +287,25 @@ pub fn (c &Context) set_soft_keyboard(window Window, is_visible bool) ! {
 	// `window_android.w` is not loaded with `-d gfx_window=none`
 	$if @os.android && !(@d.gfx_window && @d.gfx_window == 'none') {
 		c.android_set_soft_keyboard(window, is_visible)!
+	}
+}
+
+// set_back_key_handled sets a "Back" key press in window as handled.
+// set_back_key_handled is useful for programs that want to avoid closing the app on a Back key press on e.g. Android.
+// NOTE: Currently only Android has system Back action on other platforms this is a no-op
+pub fn (c &Context) set_back_key_handled(window Window, is_handled bool) ! {
+	// the Android window layer is loaded without `-d gfx_window` or with `-d gfx_window=x11`, see `gfx.w`
+	$if @os.android && (!@d.gfx_window || @d.gfx_window == 'x11') {
+		c.android_set_back_key_handled(window, is_handled)!
+	}
+}
+
+// is_back_key_handled returns `true` if the program handles the Back key of `window`, see `set_back_key_handled`.
+pub fn (c &Context) is_back_key_handled(window Window) bool {
+	$if @os.android && (!@d.gfx_window || @d.gfx_window == 'x11') {
+		return c.android_is_back_key_handled(window)
+	} $else {
+		return false
 	}
 }
 

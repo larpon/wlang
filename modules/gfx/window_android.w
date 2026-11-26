@@ -66,20 +66,21 @@ c_android_absent_window_wait_ms :: 100 // `present` wait for activity events whi
 // AndroidWindowState represents one Activity window.
 // NOTE: `ANativeWindow` comes and goes with `window_created` and `window_destroyed` events but render target `image` stays
 struct AndroidWindowState {
-	events           &input.Input
-	generation       u16 = 1
-	is_open          bool
-	image            Image
-	width            int
-	height           int
-	native_window    &void // `nil` while Java/Android activity has no window
-	egl_surface      &void
-	is_vsync         bool
-	is_fullscreen    bool
-	should_close     bool
-	button_state     i32
-	readback_scratch []u8
-	display_infos    []DisplayInfo // actual screen
+	events              &input.Input
+	generation          u16 = 1
+	is_open             bool
+	image               Image
+	width               int
+	height              int
+	native_window       &void // `nil` while Java/Android activity has no window
+	egl_surface         &void
+	is_vsync            bool
+	is_fullscreen       bool
+	is_back_key_handled bool // a Back key press is not passed on to the system, which would close the activity
+	should_close        bool
+	button_state        i32
+	readback_scratch    []u8
+	display_infos       []DisplayInfo // actual screen
 }
 
 fn (c &Context) window_shutdown() {
@@ -130,6 +131,7 @@ pub fn (c &Context) make_window(desc WindowDesc) !Window {
 		android.set_fullscreen(true)!
 		state.is_fullscreen = true
 	}
+	state.is_back_key_handled = desc.is_back_key_handled
 	app_event := android.Event{}
 	for android.window() == nil {
 		if android.is_destroy_requested() {
@@ -321,6 +323,10 @@ fn (s &AndroidWindowState) handle_input_event(input_event &void) bool {
 			key:       key
 			is_repeat: key_event_type == .key_down && AKeyEvent_getRepeatCount(input_event) > 0
 		})
+		if key == .key_back {
+			// an unhandled Back key press gets the default handling of the system, which closes the activity
+			return s.is_back_key_handled
+		}
 		return true
 	}
 	if event_type != c_android_input_motion {
@@ -507,6 +513,19 @@ pub fn (c &Context) set_window_fullscreen(window Window, is_fullscreen bool) ! {
 	android.set_fullscreen(is_fullscreen)!
 	state := &AndroidWindowState(c.window_state)
 	state.is_fullscreen = is_fullscreen
+}
+
+// android_set_back_key_handled sets if Back key presses of `window` are passed on to the system.
+fn (c &Context) android_set_back_key_handled(window Window, is_handled bool) ! {
+	c.android_check_window(window)!
+	state := &AndroidWindowState(c.window_state)
+	state.is_back_key_handled = is_handled
+}
+
+// android_is_back_key_handled returns `true` if Back key presses of `window` are not passed on to the system.
+fn (c &Context) android_is_back_key_handled(window Window) bool {
+	c.android_check_window(window) or { return false }
+	return (&AndroidWindowState(c.window_state)).is_back_key_handled
 }
 
 // is_window_fullscreen returns `true` if `window` hides the system bars.
