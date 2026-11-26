@@ -28,10 +28,10 @@ fn main() {
 }
 '
 
-c_min_sdk :: 21 // default min SDK of Android apps
+c_min_sdk :: 21 // default min SDK of all Android apps // TODO: should be in `android` module if it is what W's minimum supported level
 
 c_targets :: [4][2]string{
-	// `-arch`, clang target triple (without API level)
+	// `-arch`, clang target triple (excl. API level)
 	[2]string{'arm64', 'aarch64-linux-android'},
 	[2]string{'arm32', 'armv7a-linux-androideabi'},
 	[2]string{'amd64', 'x86_64-linux-android'},
@@ -40,7 +40,6 @@ c_targets :: [4][2]string{
 
 c_symbols_not_in_bionic :: [3]string{'__errno_location', 'stdout', 'getrandom'}
 
-// find_ndk_clang returns the `clang` of the newest NDK, or `none` if there is no NDK.
 fn find_ndk_clang(a mem.Allocator) ?string {
 	// TODO: fix this. find reliable way to get path to Android NDK - fix with TODO below!!!
 	ndk := os.getenv_or('ANDROID_NDK_ROOT', '', a)
@@ -67,7 +66,6 @@ fn find_ndk_clang(a mem.Allocator) ?string {
 	return clang
 }
 
-// check_android_build checks that `program` transpiles for `-arch` `arch` and builds with the NDK `clang`.
 fn check_android_build(w_bin string, clang string, program string, arch string, triple string, flags string) {
 	a := context.temp_allocator
 	tmp := os.w_tmp_dir(a)
@@ -86,10 +84,7 @@ fn check_android_build(w_bin string, clang string, program string, arch string, 
 
 fn test_android_cross_builds() {
 	a := context.temp_allocator
-	clang := find_ndk_clang(a) or {
-		println('skipped, no Android NDK found') // TODO: assert false, 'no Android NDK found'
-		return
-	}
+	clang := find_ndk_clang(a) or { panic('no Android NDK found, see `wlang android doctor`') }
 	w_bin := exe.w(allocator: a) or { panic(err.msg()) }
 	program := os.join_path(os.w_tmp_dir(a), 'w_android_${os.getpid()}.w'@(a), a)
 	os.write_file(program, c_program, a) or { panic(err.msg()) }
@@ -99,3 +94,26 @@ fn test_android_cross_builds() {
 	check_android_build(w_bin, clang, program, 'arm64', 'aarch64-linux-android', '-backtrace -d android_no_log_redirect')
 	os.rm(program, a) or {}
 }
+
+// TODO: enable this
+// fn test_android_app_library() {
+// 	a := context.temp_allocator
+// 	clang := find_ndk_clang(a) or { panic('no Android NDK found, see `wlang android doctor`') }
+// 	w_bin := exe.w(allocator: a) or { panic(err.msg()) }
+// 	program := os.join_path(os.dir(@w.modules, a), 'examples', 'android', 'hello', 'main.w', a)
+// 	tmp := os.w_tmp_dir(a)
+// 	c_file := os.join_path(tmp, 'w_android_app_${os.getpid()}.c'@(a), a)
+// 	lib := os.join_path(tmp, 'libw_android_app_${os.getpid()}.so'@(a), a)
+// 	res := os.execute('"${w_bin}" -shared -os android -arch arm64 -o "${c_file}" "${program}"'@(a), a)
+// 	assert res.exit_code == 0, res.output
+// 	cc := os.execute('"${clang}" --target=aarch64-linux-android${c_min_sdk} -shared -fPIC -o "${lib}" "${c_file}" -llog -landroid -lEGL -lGLESv3 -lm'@(a), a)
+// 	os.rm(c_file, a) or {}
+// 	assert cc.exit_code == 0, cc.output
+// 	nm := os.join_path(os.dir(clang, a), 'llvm-nm', a)
+// 	syms := os.execute('"${nm}" -D --defined-only "${lib}"'@(a), a)
+// 	os.rm(lib, a) or {}
+// 	assert syms.exit_code == 0, syms.output
+// 	assert syms.output.contains(' T ANativeActivity_onCreate'), syms.output
+// 	assert syms.output.contains(' T __w_main'), syms.output
+// 	println('ok')
+// }

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- the app builder writes the values of the app -->
+<resources>
+	<string name="w_app_name">W App</string>
+	<string name="w_lib_name">main</string>
+	<string name="w_package_name">io.w.android.app</string>
+</resources>
