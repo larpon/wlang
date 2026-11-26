@@ -2,8 +2,16 @@ $import mem
 $import os
 $import encoding.binary
 $import archive.zip
+$import w.build.android.env
 
-c_zipalign :: 'TODO /path/to/android-sdk-linux/build-tools/33.0.2/zipalign' // TODO: fix this. find reliable way to get path to Android SDK `zipalign`
+fn find_zipalign(a mem.Allocator) string {
+	host := env.detect(a)
+	version := host.sdk.default_build_tools_version()
+	if version == '' {
+		return ''
+	}
+	return host.sdk.build_tool(version, 'zipalign', false)
+}
 
 fn payload(n int, seed int, al mem.Allocator) []u8 {
 	b := []u8{len: n, @allocator: al}
@@ -23,7 +31,6 @@ fn text(n int, al mem.Allocator) []u8 {
 	return b
 }
 
-// android_align_of returns the alignment in the Android extra field of the local header of entry `i`, or `0`.
 fn android_align_of(buf []u8, r &zip.Reader, i int) int {
 	e :: r.entry(i) or { return -1 }
 	at :: int(e.local_offset)
@@ -238,8 +245,9 @@ fn test_copy_entries() ! {
 
 fn test_zipalign_accepts_archive() ! {
 	al := mem.default_allocator()
-	if !os.exists(c_zipalign, al) {
-		println('skipping, ${c_zipalign} not found')
+	zipalign := find_zipalign(context.temp_allocator)
+	if zipalign == '' || !os.exists(zipalign, al) {
+		panic('no Android SDK `zipalign` found, see `wlang android doctor`')
 		return
 	}
 	w := write_sample(zip.Options{
@@ -258,9 +266,9 @@ fn test_zipalign_accepts_archive() ! {
 	}
 
 	// `-p` checks `.so` entries at 4 KiB, `-P 16` (build-tools >= 35) at 16 KiB
-	res :: os.execute('${c_zipalign} -c -p 4 ${path}'@(al), al)
+	res :: os.execute('${zipalign} -c -p 4 ${path}'@(al), al)
 	assert res.exit_code == 0, res.output
-	res16 :: os.execute('${c_zipalign} -c -P 16 4 ${path}'@(al), al)
+	res16 :: os.execute('${zipalign} -c -P 16 4 ${path}'@(al), al)
 	if !res16.output.contains('Usage') && !res16.output.contains('invalid option') {
 		assert res16.exit_code == 0, res16.output
 	}
