@@ -8,7 +8,7 @@ $import mem
 // The XAdvance of the first glyph of a pair is the kerning value. Placement values, the values of the second
 // glyph and device tables are not applied. Contextual (`GPOS` lookup type 7 and 8) kerning is not supported.
 
-pub c_font_kerning_run_max :: 8 // max glyphs `KerningRun` looks back to find the left glyph of a pair
+pub c_font_kerning_run_max :: 8
 
 // GPOS lookup flags
 c_font_lookup_ignore_base_glyphs :: 0x0002
