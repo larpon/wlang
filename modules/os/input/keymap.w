@@ -349,6 +349,10 @@ pub fn key_from_android_keycode(code int) Key {
 	if code == 93 {
 		return .key_pagedown
 	}
+	if code == 4 {
+		// AKEYCODE_BACK
+		return .key_back
+	}
 	if code == 111 {
 		return .key_esc
 	}

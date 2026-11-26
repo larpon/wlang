@@ -209,7 +209,7 @@ pub enum Key {
 	key_mail             = 155
 	key_156              = 156
 	key_computer         = 157
-	key_158              = 158
+	key_back             = 158 // Back key on Android and some mice and keyboards
 	key_159              = 159
 	key_closecd          = 160
 	key_ejectcd          = 161

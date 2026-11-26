@@ -184,3 +184,15 @@ fn test_repeat_is_no_new_press() {
 	assert inp.poll(&ev) && ev.is_repeat
 	inp.free()
 }
+
+fn test_key_from_android_keycode() {
+	assert input.key_from_android_keycode(29) == .key_a
+	assert input.key_from_android_keycode(7) == .key_0
+	assert input.key_from_android_keycode(66) == .key_enter
+	assert input.key_from_android_keycode(67) == .key_backspace
+	assert input.key_from_android_keycode(111) == .key_esc
+	// AKEYCODE_BACK is the evdev KEY_BACK
+	assert input.key_from_android_keycode(4) == .key_back
+	assert int(input.Key.key_back) == 158
+	assert input.key_from_android_keycode(0) == .key_none
+}
