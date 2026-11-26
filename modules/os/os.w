@@ -2,7 +2,10 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 libc :: $system_library 'libc'
 $c libc {
+	// 32-bit Android has 64 bit `off_t` functions (`fseeko`, ...) from API level 24 only, older levels keep 32 bit
+	#if !(defined(__ANDROID__) && !defined(__LP64__) && __ANDROID_API__ < 24)
 	#define _FILE_OFFSET_BITS 64
+	#endif
 	#include <unistd.h>
 	#include <fcntl.h>
 	#ifndef _WIN32
