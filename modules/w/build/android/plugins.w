@@ -107,7 +107,7 @@ fn (ps &Plugins) activate(inv &build.Invocation, opt &Options, path string) !boo
 	if ap.plugin.name != '' {
 		ap.name = ap.plugin.name
 	}
-	message.eprintln(.note, 'plugin ${ap.name} ${ap.plugin.version} (${path}, ${ap.source}) active'@(a))
+	message.eprintln(.notice, 'plugin ${ap.name} ${ap.plugin.version} (${path}, ${ap.source}) active'@(a))
 	ps.active << ap
 	if ap.plugin.describe != nil {
 		req := ps.make_request(inv, opt, &ap)

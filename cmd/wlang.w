@@ -505,7 +505,7 @@ fn main() {
 	}
 	if dot_w != '' {
 		// NOTE: `.w` files ares hidden so if one is used it should ALWAYS notify users somehow
-		message.eprintln(.note, 'using dot w file ${dot_w}\n      flags: ${cl.dot_w_flags.join(' ', al)}'@(al))
+		message.eprintln(.notice, 'using dot w file ${dot_w}\n      flags: ${cl.dot_w_flags.join(' ', al)}'@(al))
 	}
 	if cl.sub_command == 'fmt' {
 		run_fmt_sub_command(cl.rest, al) or {
@@ -1156,7 +1156,7 @@ fn build_to_output(input w.Input, config OutputConfig) ! {
 		os.write_file(out, res.source, al)!
 		flags := res.cc_flags(&config.flags, config.defines[w.c_target_os_define] or { '' }, al)
 		if flags.len > 0 {
-			message.eprintln(.note, 'compiling ${out} needs: ${flags.join(' ', al)}'@(al))
+			message.eprintln(.notice, 'compiling ${out} needs: ${flags.join(' ', al)}'@(al))
 		}
 		return
 	}

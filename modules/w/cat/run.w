@@ -623,7 +623,7 @@ fn (c &Cat) run_program(tid types.TypeId, fn_name string, pos w.Pos) !&u8 {
 	}
 	if c.comptime_backend == .c {
 		bin := c.build_run_c(tid) or {
-			message.eprintln(.note, 'compile time `\$run` of "${fn_name}" is not built with C, falling back to VM comptime backend: ${err.msg()}'@temp)
+			message.eprintln(.notice, 'compile time `\$run` of "${fn_name}" is not built with C, falling back to VM comptime backend: ${err.msg()}'@temp)
 			''
 		}
 		if bin != '' {

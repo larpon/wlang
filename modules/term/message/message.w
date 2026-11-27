@@ -14,7 +14,6 @@ pub enum Kind {
 	error
 	warning
 	notice
-	note
 	details
 }
 
@@ -55,7 +54,6 @@ pub fn label(kind Kind, is_colored bool, a mem.Allocator) string {
 		.error { 'error:' }
 		.warning { 'warning:' }
 		.notice { 'notice:' }
-		.note { 'note:' }
 		.details { 'details:' }
 	}
 	if !is_colored {
@@ -73,7 +71,6 @@ pub fn color(kind Kind, text string, is_colored bool, a mem.Allocator) string {
 		.error { term.red(text, a) }
 		.warning { term.yellow(text, a) }
 		.notice { term.magenta(text, a) }
-		.note { text.clone(a) }
 		.details { term.bright_blue(text, a) }
 	}
 }

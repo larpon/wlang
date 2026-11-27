@@ -401,7 +401,7 @@ fn load_dot_w_flags(cl &CLI, al mem.Allocator) DotWFlags {
 			flags = dot_w_flags(&dot_w_file, selected, cl_copy.opts.prod, al)
 		}
 	}
-	message.eprintln(.note, 'using dot w file ${path}\n      flags: ${flags.join(' ', al)}'@(al))
+	message.eprintln(.notice, 'using dot w file ${path}\n      flags: ${flags.join(' ', al)}'@(al))
 	return DotWFlags{
 		path:  path
 		flags: flags

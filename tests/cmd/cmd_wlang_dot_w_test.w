@@ -20,7 +20,7 @@ fn test_dot_w_flags_come_first() {
 	os.write_file(input, 'fn main() {\n\t\$if @d.from_dot {\n\t\tprintln(@d.mode)\n\t}\n}\n', a) or { panic(err.msg()) }
 	res := os.execute('"${wlang}" -b vm run "${input}"'@(a), a)
 	assert res.exit_code == 0 && res.output.ends_with('dot\n'), res.output
-	assert res.output.contains('note: using dot w file'), res.output
+	assert res.output.contains('notice: using dot w file'), res.output
 	env := os.execute('W_FLAGS="-d mode=env" "${wlang}" -b vm run "${input}"'@(a), a)
 	assert env.output.ends_with('env\n'), env.output
 	cli := os.execute('W_FLAGS="-d mode=env" "${wlang}" -d mode=cli -b vm run "${input}"'@(a), a)
