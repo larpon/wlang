@@ -87,6 +87,20 @@ pub fn targets(a mem.Allocator) []AppTarget {
 	return out
 }
 
+pub c_sub_commands :: [5]string{'run', 'test', 'fmt', 'self', 'doctor'} // wlang builtin sub commands (*besides* app targets)
+
+// sub_commands returns `c_sub_commands` and names of app targets.
+pub fn sub_commands(a mem.Allocator) []string {
+	out := []string{@allocator: a}
+	for name in c_sub_commands {
+		out << name
+	}
+	for name in names(a) {
+		out << name
+	}
+	return out
+}
+
 pub fn names(a mem.Allocator) []string {
 	out := []string{@allocator: a}
 	for t in targets(a) {

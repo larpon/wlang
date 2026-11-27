@@ -27,6 +27,7 @@ fn test_complete() {
 	assert complete_words(w_bin, ['run', 'x.w', '-']) == ':files\n'
 	assert complete_words(w_bin, ['fmt', '-']) == '-w\twrite the formatted code to the files\n-verify\texit with 1 if a file is not formatted\n-help\tshow the help\n-h\tshow the help\n:none\n'
 	assert complete_words(w_bin, ['-prod', 'fmt', '-p']) == ':none\n'
+	assert complete_words(w_bin, ['doctor', '-j']) == '-json\tprint the information as JSON\n:none\n'
 
 	setup := os.run([w_bin, 'complete', 'setup', 'bash'], allocator: a)
 	assert setup.exit_code == 0, setup.output

@@ -3,6 +3,7 @@
 $import mem
 $import w.build
 $import w.cc
+$import w.doctor
 
 // Plugin is an app builder plugin: hooks the builder calls at defined points, they return typed contributions.
 // A plugin of a module is `<module dir>/platforms/<target>/<target>.w` with `pub fn plugin() Plugin`, active if
@@ -13,7 +14,7 @@ pub struct Plugin {
 	name     string
 	version  string
 	describe fn (req &Request) !Describe = nil // flags, defaults and log tags
-	doctor   fn (req &Request) !build.Section = nil // a section of `doctor`
+	doctor   fn (req &Request) !doctor.Section = nil // a section of `doctor`
 	resolve  fn (req &Request) !Resolve = nil // requirements, called after the options are resolved
 	native   fn (req &NativeRequest) !build.Native = nil // builds third party code for one arch
 	package  fn (req &Request) !Package = nil // Java sources, resources, assets, manifest parts

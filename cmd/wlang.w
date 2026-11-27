@@ -14,6 +14,7 @@ $import w.cli
 $import w.dotw
 $import w.exe
 $import w.wlang
+$import w.doctor
 $import complete
 $import readline
 $import term
@@ -28,8 +29,6 @@ $import w.types
 version_info :: $run wlang.version_string()
 exit_code_cli_usage_error :: 64 // "Command-line usage error"
 c_default_backend :: w.Backend.c // backend used if `-b` is not passed explicitly
-
-c_sub_commands :: w_sub_commands() // TODO: currently cleaned up by OS we need a strategy for these...
 
 @[params]
 struct VMConfig {
@@ -149,19 +148,6 @@ struct CLI {
 	rest        []string // everything after the sub command (or from the first non flag on), `wlang` does not parse it
 }
 
-fn w_sub_commands(alloc mem.Allocator) []string {
-	a :: __pick_allocator(alloc, context.@allocator)
-	sub_commands := []string{@allocator: a}
-	sub_commands << 'run'
-	sub_commands << 'test'
-	sub_commands << 'fmt'
-	sub_commands << 'self'
-	for name in wlang.names(a) {
-		sub_commands << name
-	}
-	return sub_commands
-}
-
 // parse_cli parses `args` and any `dot_w_flags`/`.w` file directives, `W_FLAGS` and the command line `args` (minus executable).
 // parse_cli resolves flags in the following order, this means *later* occuring flags will override any *earlier* occuring flags:
 // * flags provided in "dot W" / `.w` files
@@ -180,7 +166,7 @@ fn parse_cli(args []string, dot_w_flags []string, al mem.Allocator) !CLI {
 	for arg in args {
 		all << arg
 	}
-	p :: cli.parse(all, wlang.flag_table(al), sub_commands: c_sub_commands, program: exe.name(al), allocator: al)!
+	p :: cli.parse(all, wlang.flag_table(al), sub_commands: wlang.sub_commands(al), program: exe.name(al), allocator: al)!
 	c := CLI{
 		opts:        Options{
 			load:   []string{@allocator: al}
@@ -203,7 +189,7 @@ fn parse_cli(args []string, dot_w_flags []string, al mem.Allocator) !CLI {
 
 // find_dot_w returns the `.w` file "closest" to input (`cl.input`), or an empty string.
 fn find_dot_w(cl &CLI, al mem.Allocator) string {
-	if cl.opts.no_dot_w || cl.opts.interpret || cl.sub_command in ['fmt', 'test', 'self'] || '-no-dot-w' in cl.rest {
+	if cl.opts.no_dot_w || cl.opts.interpret || '-no-dot-w' in cl.rest {
 		return ''
 	}
 	input := if cl.sub_command == 'run' && cl.rest.len > 0 {
@@ -247,6 +233,7 @@ fn usage(al mem.Allocator) string {
        ${exe_name} [flags] test [test runner flags] <dirs or files>
        ${exe_name} fmt [-w | -verify] <file.w | dir> ...
        ${exe_name} [flags] self  (rebuild `${exe_name}` itself from `wlang.w`)
+       ${exe_name} doctor [-json] [-strict]  (information about `${exe_name}` and the tools it uses)
        ${exe_name} [flags]  (REPL)
        ${exe_name} complete setup <bash|zsh|fish|powershell>  (shell completion script)
        ${exe_name} [flags] -os <target> [-o <package>] [run] <input> [app flags]  (app builds)
@@ -382,6 +369,7 @@ fn completion(al mem.Allocator) complete.Command {
 			complete.Command{name: 'test', help: 'run `_test.w` files', args: w_files},
 			complete.Command{name: 'fmt', help: 'format W code', flags: [complete.Flag{name: '-w', help: 'write the formatted code to the files'}, complete.Flag{name: '-verify', help: 'exit with 1 if a file is not formatted'}, complete.Flag{name: '-help', short: '-h', help: 'show the help'}], args: w_files},
 			complete.Command{name: 'self', help: 'rebuild `wlang` itself'},
+			complete.Command{name: 'doctor', help: 'display information about `wlang` and the tools it uses', flags: [complete.Flag{name: '-json', help: 'print the information as JSON'}, complete.Flag{name: '-strict', help: 'exit with 1 if an error is found'}]},
 		]
 		args:     w_files
 	}
@@ -568,6 +556,13 @@ fn main() {
 	if dot_w != '' {
 		// NOTE: `.w` files ares hidden so if one is used it should ALWAYS notify users somehow
 		message.eprintln(.notice, 'using dot w file ${dot_w}\n      flags: ${cl.dot_w_flags.join(' ', al)}'@(al))
+	}
+	if cl.sub_command == 'doctor' {
+		run_doctor_sub_command(cl.rest, al) or {
+			eprintln(err.msg())
+			exit(1)
+		}
+		return
 	}
 	if cl.sub_command == 'fmt' {
 		run_fmt_sub_command(cl.rest, al) or {
@@ -1397,6 +1392,82 @@ fn run_repl(opt Options, al mem.Allocator) ! {
 		}
 		source << line.trim_space(al)
 	}
+}
+
+// run_doctor_sub_command prints `wlang doctor [-json] [-strict]`, information useful for bug reports.
+fn run_doctor_sub_command(args []string, al mem.Allocator) ! {
+	for arg in args {
+		if arg !in ['-json', '-strict'] {
+			return error('unknown argument `${arg}`. Usage: ${exe.name(al)} doctor [-json] [-strict]'@error)
+		}
+	}
+	r := doctor_report(al)
+	if '-json' in args {
+		print(r.to_json(al))
+	} else {
+		print(r.text(al))
+	}
+	if '-strict' in args && r.has_errors() {
+		return error('`doctor` found errors')
+	}
+}
+
+// doctor_report returns information about `wlang` and the tools it uses.
+fn doctor_report(al mem.Allocator) doctor.Report {
+	r := doctor.Report{}
+	r.section(exe.name(al))
+	r.add('Version', version_info, doctor.Item{})
+	wlang_exe := exe.w(allocator: al) or { '' }
+	r.add('Path', '"${wlang_exe}"'@(al), doctor.Item{
+		status: if wlang_exe == '' { .error } else { .ok }
+	})
+	root := exe.root(allocator: al) or { '' }
+	r.add('Root', '"${root}"'@(al), doctor.Item{})
+	modules_dir := os.join_path(root, 'modules', al)
+	has_modules := os.is_dir(modules_dir, al)
+	r.add('Modules', '"${modules_dir}"'@(al), doctor.Item{
+		status: if has_modules { .ok } else { .error }
+		remedy: if has_modules { '' } else { 'the W modules are missing, reinstall W or set `W_ROOT`' }
+	})
+	r.add('Host', '${os.user_os()} ${doctor.host_arch()}'@(al), doctor.Item{})
+
+	r.section('C compilers')
+	add_default_cc(&r, 'Default', .any, al)
+	add_default_cc(&r, 'Default -prod', .prod, al)
+	for name in ['tcc', 'gcc', 'clang', 'cc'] {
+		path := os.find_abs_path_of_executable(name, al) or {
+			r.add(name, 'not found', doctor.Item{})
+			continue
+		}
+		r.add(name, '"${path}" ${cc.compiler_version(path, al)}'@(al), doctor.Item{})
+	}
+
+	r.section('Tools')
+	git := os.find_abs_path_of_executable('git', al) or { '' }
+	r.add('git', if git == '' { 'not found' } else { '"${git}"'@(al) }, doctor.Item{
+		status: if git == '' { .notice } else { .ok }
+		remedy: if git == '' { 'needed for the commit in the version' } else { '' }
+	})
+
+	r.section('env')
+	// `W_EXE` and `W_ROOT` are set by `wlang` itself
+	for name in ['W_FLAGS', 'W_TMP'] {
+		value := os.getenv(name, al) or { continue }
+		r.add(name, value, doctor.Item{})
+	}
+	return r
+}
+
+// add_default_cc adds the C compiler `wlang` uses for `kind` builds to `r`.
+fn add_default_cc(r &doctor.Report, key string, kind cc.CCKind, al mem.Allocator) {
+	argv := cc.cc_command('', kind, al) or {
+		r.add(key, 'not found', doctor.Item{
+			status: .error
+			remedy: 'install `gcc`, `clang` or `tcc`, or select a C compiler with `-cc`'
+		})
+		return
+	}
+	r.add(key, '"${argv[0]}"'@(al), doctor.Item{})
 }
 
 // run_fmt_sub_command runs `wlang fmt [-w | -verify] <file.w | dir | . | ..> ...`.

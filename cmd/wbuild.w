@@ -137,17 +137,6 @@ fn complete_target(request []string, al mem.Allocator) !string {
 	return target_completion.complete(request, allocator: al)
 }
 
-fn sub_commands(al mem.Allocator) []string {
-	out := []string{@allocator: al}
-	for name in ['run', 'test', 'fmt', 'self'] {
-		out << name
-	}
-	for name in targets.names(al) {
-		out << name
-	}
-	return out
-}
-
 fn parse_cli(args []string, al mem.Allocator) !CLI {
 	all := []string{@allocator: al}
 	for f in w_flags(al) {
@@ -156,7 +145,7 @@ fn parse_cli(args []string, al mem.Allocator) !CLI {
 	for arg in args {
 		all << arg
 	}
-	p :: cli.parse(all, all_targets_flag_table(al), sub_commands: sub_commands(al), program: exe.name(al), allocator: al)!
+	p :: cli.parse(all, all_targets_flag_table(al), sub_commands: wlang.sub_commands(al), program: exe.name(al), allocator: al)!
 	c := CLI{
 		flags:       p.flags
 		values:      p.values
@@ -169,7 +158,7 @@ fn parse_cli(args []string, al mem.Allocator) !CLI {
 	}
 
 	if t := app_target_of(&c, al) {
-		cli.parse(all, target_flag_table(&t, al), sub_commands: sub_commands(al), program: exe.name(al), allocator: al) or {
+		cli.parse(all, target_flag_table(&t, al), sub_commands: wlang.sub_commands(al), program: exe.name(al), allocator: al) or {
 			return error('${err.msg()}, the app flags of `-os ${t.name}` are in `${exe.name(al)} ${t.name} help`'@error)
 		}
 	}
@@ -397,8 +386,7 @@ fn input_of(cl &CLI) string {
 }
 
 fn load_dot_w_flags(cl &CLI, al mem.Allocator) DotWFlags {
-	if cl.opts.no_dot_w || '-no-dot-w' in cl.rest || '-no-dot-w' in cl.opts.paths
-		|| cl.sub_command in ['fmt', 'test', 'self'] {
+	if cl.opts.no_dot_w || '-no-dot-w' in cl.rest || '-no-dot-w' in cl.opts.paths {
 		return DotWFlags{}
 	}
 	input := input_of(cl)

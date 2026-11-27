@@ -6,6 +6,7 @@ $import semver
 $import term.message
 $import w.build
 $import w.build.android as build_android
+$import w.doctor
 
 default_sdl_version :: '3.4.18' // SDL3 version built if `-plugin-arg sdl:version=<version>` is not given
 
@@ -39,7 +40,7 @@ pub fn plugin() build_android.Plugin {
 		name:     'sdl'
 		version:  default_sdl_version
 		describe: describe
-		doctor:   doctor
+		doctor:   doctor_section
 		resolve:  resolve
 		native:   native
 		package:  package
@@ -73,14 +74,14 @@ fn resolve(req &build_android.Request) !build_android.Resolve {
 	}
 }
 
-fn doctor(req &build_android.Request) !build.Section {
+fn doctor_section(req &build_android.Request) !doctor.Section {
 	a := context.@allocator
-	section := build.Section{
+	section := doctor.Section{
 		title: 'SDL'
-		items: []build.Item{@allocator: a}
+		items: []doctor.Item{@allocator: a}
 	}
 	version := req.arg('version', default_sdl_version)
-	section.items << build.Item{
+	section.items << doctor.Item{
 		key:    'Version'
 		value:  version
 		source: if version == default_sdl_version { 'default' } else { '-plugin-arg sdl:version' }
@@ -88,7 +89,7 @@ fn doctor(req &build_android.Request) !build.Section {
 	home := os.getenv('SDL_HOME', a) or { '' }
 	if home != '' {
 		src := sdl_source_of(home, a) or {
-			section.items << build.Item{
+			section.items << doctor.Item{
 				key:    'Source'
 				value:  home
 				status: .error
@@ -97,14 +98,14 @@ fn doctor(req &build_android.Request) !build.Section {
 			}
 			return section
 		}
-		section.items << build.Item{
+		section.items << doctor.Item{
 			key:    'Source'
 			value:  '${src.root} (${src.version})'@(a)
 			source: 'env SDL_HOME'
 		}
 	} else {
 		sha := release_sha256(version)
-		section.items << build.Item{
+		section.items << doctor.Item{
 			key:    'Source'
 			value:  os.join_path(req.cache_dir, 'src', 'SDL3', version, a)
 			status: if sha == '' { .error } else { .ok }
@@ -112,7 +113,7 @@ fn doctor(req &build_android.Request) !build.Section {
 			remedy: if sha == '' { 'use one of ${supported_versions(a)}'@(a) } else { '' }
 		}
 	}
-	section.items << build.Item{
+	section.items << doctor.Item{
 		key:   'Cache'
 		value: req.cache_dir
 	}

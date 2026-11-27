@@ -10,7 +10,6 @@ pub enum Status {
 	error
 }
 
-// TODO: rename - this got a bit too generic
 pub struct Item {
 	key    string
 	value  string
@@ -19,7 +18,6 @@ pub struct Item {
 	remedy string // what to do about a status other than `.ok`
 }
 
-// TODO: rename??? - this got a bit too generic - this a "section" of the doctor report...
 pub struct Section {
 	title string
 	items []Item
@@ -92,6 +90,22 @@ pub fn (r &Report) text(a mem.Allocator) string {
 	return b.clone(a)
 }
 
+// host_arch returns the CPU architecture of the running program.
+pub fn host_arch() string {
+	$if @arch.amd64 {
+		return 'amd64'
+	} $else $if @arch.arm64 {
+		return 'arm64'
+	} $else $if @arch.arm32 {
+		return 'arm32'
+	} $else $if @arch.i386 {
+		return 'i386'
+	} $else {
+		return 'unknown'
+	}
+}
+
+// to_json returns `r` as JSON.
 pub fn (r &Report) to_json(a mem.Allocator) string {
 	// TODO: use the generic `encoding.json`
 	b := strings.new_builder(4096, a)
@@ -105,12 +119,21 @@ pub fn (r &Report) to_json(a mem.Allocator) string {
 			if j > 0 {
 				b.write_string(',')
 			}
-			b.write_string('\n    {"key": ${json_string(it.key, a)}, "value": ${json_string(it.value, a)}, "status": "${it.status}", "source": ${json_string(it.source, a)}, "remedy": ${json_string(it.remedy, a)}}'@(a))
+			b.write_string('\n    {"key": ${json_string(it.key, a)}, "value": ${json_string(it.value, a)}, "status": "${status_name(it.status)}", "source": ${json_string(it.source, a)}, "remedy": ${json_string(it.remedy, a)}}'@(a))
 		}
 		b.write_string(']}')
 	}
 	b.write_string('\n]}\n')
 	return b.clone(a)
+}
+
+fn status_name(status Status) string {
+	return match status {
+		.ok { 'ok' }
+		.notice { 'notice' }
+		.warning { 'warning' }
+		.error { 'error' }
+	}
 }
 
 fn json_string(s string, a mem.Allocator) string {

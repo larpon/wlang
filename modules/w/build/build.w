@@ -19,9 +19,6 @@ $load './path.w'
 // `Options`, `flags_list`, `make_options`, `lib_name_of`
 $load './options.w'
 
-// `Report`, `Section`, `Item`, `Status`
-$load './doctor.w'
-
 // `download`, `downloads_dir`
 $load './download.w'
 

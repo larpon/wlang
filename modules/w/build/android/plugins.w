@@ -7,6 +7,7 @@ $import w.build
 $import w.vm
 $import w.vm.host as vm_host
 $import w.build.android.env
+$import w.doctor
 
 // ActivePlugin is a plugin taking part in a build.
 pub struct ActivePlugin {
@@ -178,11 +179,11 @@ fn (p &ActivePlugin) call_describe(req &Request) !Describe {
 }
 
 // call_doctor calls the `doctor` hook of `p`, compiled in or on the VM.
-fn (p &ActivePlugin) call_doctor(req &Request) !build.Section {
+fn (p &ActivePlugin) call_doctor(req &Request) !doctor.Section {
 	if p.program == nil {
 		return p.plugin.doctor(req)
 	}
-	return p.program.caller.call.<build.Section>(p.hooks.doctor, vm.host_arg(req))
+	return p.program.caller.call.<doctor.Section>(p.hooks.doctor, vm.host_arg(req))
 }
 
 // call_resolve calls the `resolve` hook of `p`, compiled in or on the VM.
@@ -389,14 +390,14 @@ pub fn (ps &Plugins) package_extras(inv &build.Invocation, opt &Options) !Packag
 }
 
 // doctor adds the sections of the plugins to `r`.
-pub fn (ps &Plugins) doctor(inv &build.Invocation, opt &Options, r &build.Report) {
+pub fn (ps &Plugins) doctor(inv &build.Invocation, opt &Options, r &doctor.Report) {
 	a := inv.allocator
 	r.section('Plugins')
-	r.add('Installed', '${build.installed_plugins(a).len}'@(a), build.Item{
+	r.add('Installed', '${build.installed_plugins(a).len}'@(a), doctor.Item{
 		source: build.plugins_dir(a)
 	})
 	for p in ps.active {
-		r.add(p.name, '${p.plugin.version} ${p.source}'@(a), build.Item{
+		r.add(p.name, '${p.plugin.version} ${p.source}'@(a), doctor.Item{
 			source: p.path
 		})
 	}
@@ -406,7 +407,7 @@ pub fn (ps &Plugins) doctor(inv &build.Invocation, opt &Options, r &build.Report
 		}
 		req := ps.make_request(inv, opt, &p)
 		s := p.call_doctor(&req) or {
-			r.add(p.name, 'doctor failed: ${err.msg()}'@(a), build.Item{
+			r.add(p.name, 'doctor failed: ${err.msg()}'@(a), doctor.Item{
 				status: .warning
 			})
 			continue

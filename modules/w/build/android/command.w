@@ -370,7 +370,7 @@ fn cmd_doctor(inv &build.Invocation, host &env.Env, opt &Options, args []string)
 	opt.resolve_output()
 	resolve(opt, host, inv.exe_name) or { message.println(.notice, err.msg()) }
 	opt.ensure_launch_fields()
-	r := doctor(host, opt, DoctorInfo{
+	r := doctor_report(host, opt, DoctorInfo{
 		exe_name:   inv.exe_name
 		version:    inv.version
 		exe_path:   inv.wlang
