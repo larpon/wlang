@@ -36,7 +36,7 @@ c_skip :: [26]string{
 	'tests/types/types_struct_types_facts_test.w', // imports/loads compiler/parts
 	'tests/types/types_top_level_reverse_order_var_ref_chain_facts_test.w', // imports/loads compiler/parts
 	'tests/iostream/iostream_test.w', // imports/loads compiler/parts + run `.wbc` streams via VM
-	'tests/leak/leak_str_join_test.w', // runs slower ASan / leak tests
+	'tests/leak/leak_test.w', // runs slower ASan / leak tests
 	'tests/leak/vm_gc_none_leak_1_test.w', // imports/loads compiler/parts + runs W VM pipeline
 	'tests/leak/vm_gc_none_leak_2_test.w', // imports/loads compiler/parts + runs W VM pipeline
 	'modules/gfx/tests/compile_time_invaders_test.w', // runs `wlang` on a `gfx` example
