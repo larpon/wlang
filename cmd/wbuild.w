@@ -125,41 +125,16 @@ fn add_flag_once(flags &[]cli.Flag, f cli.Flag) {
 	flags << f
 }
 
-// completion returns the shell completion of `wlang` arguments.
-fn completion(al mem.Allocator) complete.Command {
-	w_files := complete.Arg{
-		extensions: ['.w']
+// complete_target returns completions for `wlang complete -- <target> <words>`. I.e. the words after a <target> sub command.
+fn complete_target(request []string, al mem.Allocator) !string {
+	if request.len < 2 || request[0] != '--' {
+		return error('usage: ${exe.name(al)} complete -- <target> <words>'@error)
 	}
-	out := complete.Command{
-		name:     exe.name(al)
-		flags:    []complete.Flag{@allocator: al}
-		commands: [
-			complete.Command{name: 'run', help: 'run a W program', args: w_files},
-			complete.Command{name: 'test', help: 'run `_test.w` files', args: w_files},
-			complete.Command{name: 'fmt', help: 'format W code', flags: [complete.Flag{name: '-w'}, complete.Flag{name: '-verify'}], args: w_files},
-			complete.Command{name: 'self', help: 'rebuild `wlang` itself'},
-		]
-		args:     w_files
+	t := build.target_of(targets.list(al), request[1]) or {
+		return error('`${request[1]}` is not an app target of ${targets.names(al)}'@error)
 	}
-	for f in all_targets_flag_table(al) {
-		out.flags << complete.Flag{
-			name:    '-${f.name}'@(al)
-			short:   if f.short != '' { '-${f.short}'@(al) } else { '' }
-			help:    f.help
-			has_arg: f.kind != .toggle
-			arg:     complete.parse_arg(f.complete, al)
-		}
-	}
-	for t in targets.list(al) {
-		if t.completion != nil {
-			out.commands << t.completion(al)
-		} else {
-			out.commands << complete.Command{
-				name: t.name
-			}
-		}
-	}
-	return out
+	target_completion := if t.completion != nil { t.completion(al) } else { complete.Command{name: t.name} }
+	return target_completion.complete(request, allocator: al)
 }
 
 fn sub_commands(al mem.Allocator) []string {
@@ -252,8 +227,7 @@ fn main() {
 	args := arguments(al)
 
 	if request := complete.request_args(args, allocator: al) {
-		wlang_completion := completion(al)
-		println(wlang_completion.complete(request, allocator: al) or {
+		println(complete_target(request, al) or {
 			eprintln(err.msg())
 			exit(exit_code_cli_usage_error)
 			return

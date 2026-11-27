@@ -14,6 +14,7 @@ $import w.cli
 $import w.dotw
 $import w.exe
 $import w.wlang
+$import complete
 $import readline
 $import term
 $import term.message
@@ -366,6 +367,71 @@ fn run_wbuild(args []string, al mem.Allocator) ! {
 	os.execvp(wbuild, args.slice_clone(1, args.len, al), al)!
 }
 
+// completion returns the shell completion of `wlang` own arguments.
+// NOTE: sub commands complete themselves via `handle_completions`
+fn completion(al mem.Allocator) complete.Command {
+	w_files := complete.Arg{
+		extensions: ['.w']
+	}
+	out := complete.Command{
+		name:     exe.name(al)
+		flags:    []complete.Flag{@allocator: al}
+		commands: [
+			complete.Command{name: 'run', help: 'run a W program', args: w_files},
+			complete.Command{name: 'test', help: 'run `_test.w` files', args: w_files},
+			complete.Command{name: 'fmt', help: 'format W code', flags: [complete.Flag{name: '-w'}, complete.Flag{name: '-verify'}], args: w_files},
+			complete.Command{name: 'self', help: 'rebuild `wlang` itself'},
+		]
+		args:     w_files
+	}
+	for f in wlang.flags {
+		out.flags << complete.Flag{
+			name:    '-${f.name}'@(al)
+			short:   if f.short != '' { '-${f.short}'@(al) } else { '' }
+			help:    f.help
+			has_arg: f.kind != .toggle
+			arg:     complete.parse_arg(f.complete, al)
+		}
+	}
+	for name in wlang.names(al) {
+		out.commands << complete.Command{
+			name: name
+			help: 'sub commands of `${name}` app builds'@(al)
+		}
+	}
+	return out
+}
+
+// handle_completions handles incoming completion requests of `wlang complete <request>`.
+// `cmd/wbuild` completes words after an app target sub command.
+fn handle_completions(exe_path string, request []string, al mem.Allocator) {
+	wlang_completion := completion(al)
+	if request.len > 0 && request[0] == '--' {
+		words := request.slice_view(1, request.len)
+		if index := wlang_completion.sub_command_index(words, allocator: al) {
+			if words[index] in wlang.names(al) {
+				wbuild_args := []string{@allocator: al}
+				wbuild_args << exe_path
+				wbuild_args << 'complete'
+				wbuild_args << '--'
+				for i in index..words.len {
+					wbuild_args << words[i]
+				}
+				run_wbuild(wbuild_args, al) or {
+					eprintln(err.msg())
+					exit(1)
+				}
+				return
+			}
+		}
+	}
+	println(wlang_completion.complete(request, allocator: al) or {
+		eprintln(err.msg())
+		exit(exit_code_cli_usage_error)
+		return
+	})
+}
+
 @[noreturn]
 fn exit_with_cli_error(msg string, args []string, al mem.Allocator) {
 	if msg.contains('unknown flag') {
@@ -466,13 +532,8 @@ fn main() {
 	exe.root(setenv: true, allocator: al) or { '' }
 
 	args := arguments(al)
-	// shell completion, app builds and app flags are for `cmd/wbuild`
-	if args.len > 1 && args[1] == 'complete' {
-		// TODO: move `wlang`s own completion out of wbuild
-		run_wbuild(args, al) or {
-			eprintln(err.msg())
-			exit(1)
-		}
+	if request := complete.request_args(args, allocator: al) {
+		handle_completions(args[0], request, al)
 		return
 	}
 	cl := parse_cli(args.slice_view(1, args.len), []string{}, al) or {

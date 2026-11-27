@@ -194,3 +194,22 @@ fn test_lookup() {
 	assert app_completion.complete(['--', 'app', 'install', ''], config)! == 'pixel\tdevice\ntablet\tdevice\nall\n:none'
 	assert app_completion.complete(['--', 'app', 'install', 'p'], config)! == 'pixel\tdevice\n:none'
 }
+
+fn test_sub_command_index() {
+	app_completion := demo_command()
+	index := app_completion.sub_command_index(['demo', '']) or { -1 }
+	assert index == -1
+	index = app_completion.sub_command_index(['demo', 'run', '']) or { -1 }
+	assert index == 1
+	index = app_completion.sub_command_index(['demo', '-os', 'run', '']) or { -1 }
+	assert index == -1
+	index = app_completion.sub_command_index(['demo', '-v', '-o', 'x', 'android', 'install', '']) or { -1 }
+	assert index == 5
+	index = app_completion.sub_command_index(['demo', 'x.w', 'run', '']) or { -1 }
+	assert index == -1
+	index = app_completion.sub_command_index(['demo', '--', 'run', '']) or { -1 }
+	assert index == -1
+	// the word being completed is not a sub command
+	index = app_completion.sub_command_index(['demo', 'run']) or { -1 }
+	assert index == -1
+}

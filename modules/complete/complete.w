@@ -180,47 +180,21 @@ pub fn parse_arg(spec string, a mem.Allocator) Arg {
 	return arg
 }
 
+// sub_command_index returns index of the last sub command in `words`, or `none`.
+// `words` are like in `Query.words`, the last word is the one being completed.
+pub fn (c &Command) sub_command_index(words []string, config Config) ?int {
+	a :: __pick_allocator(config.allocator, context.@allocator)
+	walk := c.walk(words, a)
+	if walk.sub_command_index < 0 {
+		return none
+	}
+	return walk.sub_command_index
+}
+
 // completion returns completions of (last) word in `words`.
 pub fn (c &Command) completion(words []string, config Config) Completion {
 	a :: __pick_allocator(config.allocator, context.@allocator)
-	cmd := c
-	flags :Flags= []Flag{@allocator: a}
-	for f in c.flags {
-		flags << f
-	}
-
-	arg_flag_index := -1
-	is_after_dash_dash := false
-	arg_count := 0
-	for i := 1; i < words.len - 1; i++ {
-		word := words[i]
-		if arg_flag_index >= 0 {
-			arg_flag_index = -1
-			continue
-		}
-		if !is_after_dash_dash && word == '--' {
-			is_after_dash_dash = true
-			continue
-		}
-		if !is_after_dash_dash && is_flag(word) {
-			if index := flags.index_of(word) {
-				if flags[index].has_arg && !word.contains('=') {
-					arg_flag_index = index
-				}
-			}
-			continue
-		}
-		if !is_after_dash_dash && arg_count == 0 {
-			if index := cmd.sub_command_index(word) {
-				cmd = &cmd.commands[index]
-				for f in cmd.flags {
-					flags << f
-				}
-				continue
-			}
-		}
-		arg_count++
-	}
+	walk := c.walk(words, a)
 	current := if words.len > 1 { words[words.len - 1] } else { '' }
 	query := Query{
 		words:     words
@@ -232,25 +206,25 @@ pub fn (c &Command) completion(words []string, config Config) Completion {
 		candidates: []Candidate{@allocator: a}
 		extensions: []string{@allocator: a}
 	}
-	if arg_flag_index >= 0 {
-		out.add_arg(flags[arg_flag_index].arg, query, '')
+	if walk.arg_flag_index >= 0 {
+		out.add_arg(walk.flags[walk.arg_flag_index].arg, query, '')
 		return out
 	}
-	if !is_after_dash_dash && current.starts_with('-') {
+	if !walk.is_after_dash_dash && current.starts_with('-') {
 		if eq_pos := current.index('=') {
 			name := current.substr(0, eq_pos, a)
-			if index := flags.index_of(name) {
-				if flags[index].has_arg {
+			if index := walk.flags.index_of(name) {
+				if walk.flags[index].has_arg {
 					arg_query := Query{
 						...query
 						current: current.substr(eq_pos + 1, int(current.len), a)
 					}
-					out.add_arg(flags[index].arg, arg_query, current.substr(0, eq_pos + 1, a))
+					out.add_arg(walk.flags[index].arg, arg_query, current.substr(0, eq_pos + 1, a))
 				}
 			}
 			return out
 		}
-		for f in flags {
+		for f in walk.flags {
 			for name in [f.name, f.short] {
 				if name != '' && name.starts_with(current) && !has_candidate(out.candidates, name) {
 					out.candidates << Candidate{
@@ -262,8 +236,8 @@ pub fn (c &Command) completion(words []string, config Config) Completion {
 		}
 		return out
 	}
-	if !is_after_dash_dash && arg_count == 0 {
-		for sub in cmd.commands {
+	if !walk.is_after_dash_dash && walk.arg_count == 0 {
+		for sub in walk.cmd.commands {
 			if sub.name.starts_with(current) {
 				out.candidates << Candidate{
 					word: sub.name
@@ -272,7 +246,7 @@ pub fn (c &Command) completion(words []string, config Config) Completion {
 			}
 		}
 	}
-	out.add_arg(cmd.args, query, '')
+	out.add_arg(walk.cmd.args, query, '')
 	return out
 }
 
@@ -308,6 +282,59 @@ pub fn (c &Completion) format(a mem.Allocator) string {
 	return lines.join('\n', a)
 }
 
+struct Walk {
+	cmd                &Command
+	flags              Flags
+	arg_flag_index     int // flag of the word being completed, or `-1`
+	is_after_dash_dash bool
+	arg_count          int
+	sub_command_index  int // index in `words` of the last sub command, or `-1`
+}
+
+// walk returns state of `words` before the word being completed.
+fn (c &Command) walk(words []string, a mem.Allocator) Walk {
+	out := Walk{
+		cmd:               c
+		flags:             []Flag{@allocator: a}
+		arg_flag_index:    -1
+		sub_command_index: -1
+	}
+	for f in c.flags {
+		out.flags << f
+	}
+	for i := 1; i < words.len - 1; i++ {
+		word := words[i]
+		if out.arg_flag_index >= 0 {
+			out.arg_flag_index = -1
+			continue
+		}
+		if !out.is_after_dash_dash && word == '--' {
+			out.is_after_dash_dash = true
+			continue
+		}
+		if !out.is_after_dash_dash && is_flag(word) {
+			if index := out.flags.index_of(word) {
+				if out.flags[index].has_arg && !word.contains('=') {
+					out.arg_flag_index = index
+				}
+			}
+			continue
+		}
+		if !out.is_after_dash_dash && out.arg_count == 0 {
+			if index := out.cmd.command_index_of(word) {
+				out.cmd = &out.cmd.commands[index]
+				for f in out.cmd.flags {
+					out.flags << f
+				}
+				out.sub_command_index = i
+				continue
+			}
+		}
+		out.arg_count++
+	}
+	return out
+}
+
 fn is_flag(word string) bool {
 	return word.len > 1 && word.starts_with('-')
 }
@@ -328,7 +355,7 @@ fn (f Flags) index_of(word string) ?int {
 	return none
 }
 
-fn (c &Command) sub_command_index(word string) ?int {
+fn (c &Command) command_index_of(word string) ?int {
 	for i, sub in c.commands {
 		if sub.name == word {
 			return i
