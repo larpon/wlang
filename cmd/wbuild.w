@@ -164,6 +164,9 @@ fn parse_cli(args []string, al mem.Allocator) !CLI {
 		rest:        p.rest
 	}
 	c.set_options(al)
+	if t := build.target_of(targets.list(al), c.sub_command) {
+		c.parse_target_args(&t, al)!
+	}
 
 	if t := app_target_of(&c, al) {
 		cli.parse(all, target_flag_table(&t, al), sub_commands: sub_commands(al), program: exe.name(al), allocator: al) or {
@@ -171,6 +174,58 @@ fn parse_cli(args []string, al mem.Allocator) !CLI {
 		}
 	}
 	return c
+}
+
+// parse_target_args parses arguments after sub command `t`, a sub command of `t` or an app build.
+// `wlang <target> [flags] [run] <input>` builds like `wlang [flags] -os <target> [run] <input>`.
+fn (c &CLI) parse_target_args(t &build.Target, al mem.Allocator) ! {
+	commands := target_commands(t, al)
+	if c.rest.len == 0 || c.rest[0] == '-h' || c.rest[0] in commands {
+		return
+	}
+	target_sub_commands := []string{@allocator: al}
+	target_sub_commands << 'run'
+	for name in commands {
+		target_sub_commands << name
+	}
+	p := cli.parse(c.rest, target_flag_table(t, al), sub_commands: target_sub_commands, program: exe.name(al), allocator: al) or {
+		return error('${err.msg()}, the app flags of `${t.name}` are in `${exe.name(al)} ${t.name} help`'@error)
+	}
+	for f in p.flags {
+		c.flags << f
+	}
+	for v in p.values {
+		c.values << v
+	}
+	if p.sub_command in commands {
+		rest := []string{@allocator: al}
+		rest << p.sub_command
+		for arg in p.rest {
+			rest << arg
+		}
+		c.rest = rest
+	} else {
+		c.flags << '-os'
+		c.flags << t.name
+		c.values << cli.Value{
+			name:  'os'
+			value: t.name
+		}
+		c.sub_command = p.sub_command
+		c.rest = p.rest
+	}
+	c.set_options(al)
+}
+
+// target_commands returns names of sub commands of target `t`, like `doctor` of `wlang android doctor`.
+fn target_commands(t &build.Target, al mem.Allocator) []string {
+	out := []string{@allocator: al}
+	if t.completion != nil {
+		for command in t.completion(al).commands {
+			out << command.name
+		}
+	}
+	return out
 }
 
 fn w_flags(al mem.Allocator) []string {

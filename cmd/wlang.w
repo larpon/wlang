@@ -250,6 +250,7 @@ fn usage(al mem.Allocator) string {
        ${exe_name} [flags]  (REPL)
        ${exe_name} complete setup <bash|zsh|fish|powershell>  (shell completion script)
        ${exe_name} [flags] -os <target> [-o <package>] [run] <input> [app flags]  (app builds)
+       ${exe_name} <target> [flags] [app flags] [run] <input>  (app builds, same as `-os <target>`)
        ${exe_name} <target> help  (sub commands and app flags of a target: ${wlang.names(al).join(', ', al)})
 
 Flags (also read from `W_FLAGS`, a repeated flag takes the last value):', wlang.flag_table(al), al)

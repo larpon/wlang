@@ -319,6 +319,7 @@ fn app_args(inv &build.Invocation, args []string) !cli.Parsed {
 pub fn platform_usage(exe_name string, a mem.Allocator) string {
 	lines := []string{@allocator: a}
 	lines << 'Usage: ${exe_name} [flags] -os android [-o <app.apk|app.aab>] [run] <input> [app flags]'@(a)
+	lines << '       ${exe_name} android [flags] [app flags] [run] <input>  (same as `-os android`)'@(a)
 	lines << '       ${exe_name} android <sub command> [args]'@(a)
 	lines << ''
 	lines << 'Sub commands:'
