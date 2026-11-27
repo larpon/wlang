@@ -40,10 +40,10 @@ fn test_sub_commands_and_args() {
 fn test_flags() {
 	assert complete_words(['demo', '-']) == '-v\tverbose output\n-V\tverbose output\n-os\ttarget OS\n-o\n:none'
 	assert complete_words(['demo', '-o']) == '-os\ttarget OS\n-o\n:none'
-	// flags of command apply to sub commands
+	// flags of a command do not apply to its sub commands
 	assert complete_words(['demo', 'run', '-w']) == '-watch\n:none'
 	assert complete_words(['demo', '-w']) == ':none'
-	assert complete_words(['demo', 'run', '-v']) == '-v\tverbose output\n:none'
+	assert complete_words(['demo', 'run', '-v']) == ':none'
 }
 
 fn test_flag_args() {
@@ -55,7 +55,8 @@ fn test_flag_args() {
 	// flag value is not sub command
 	assert complete_words(['demo', '-os', 'run', '']) == 'run\trun a program\nandroid\nself\n:none'
 	assert complete_words(['demo', '-os=linux', 'r']) == 'run\trun a program\n:none'
-	assert complete_words(['demo', '-v', 'run', '-os', 'l']) == 'linux\n:none'
+	assert complete_words(['demo', '-v', '-os', 'l']) == 'linux\n:none'
+	assert complete_words(['demo', '-os', 'linux', 'run', '-os', 'l']) == ':files .w'
 	// value flag without value at term cursor
 	assert complete_words(['demo', '-v=']) == ':none'
 }
@@ -212,4 +213,20 @@ fn test_sub_command_index() {
 	// the word being completed is not a sub command
 	index = app_completion.sub_command_index(['demo', 'run']) or { -1 }
 	assert index == -1
+}
+
+fn test_program_args() {
+	app_completion := complete.Command{
+		name:     'demo'
+		commands: [
+			complete.Command{name: 'run', flags: [complete.Flag{name: '-watch'}], args: complete.Arg{extensions: ['.w']}, has_program_args: true},
+		]
+	}
+	assert app_completion.complete(['--', 'demo', 'run', '']) or { panic(err.msg()) } == ':files .w'
+	assert app_completion.complete(['--', 'demo', 'run', '-w']) or { panic(err.msg()) } == '-watch\n:none'
+	assert app_completion.complete(['--', 'demo', 'run', 'x.w', '']) or { panic(err.msg()) } == ':files'
+	assert app_completion.complete(['--', 'demo', 'run', 'x.w', '-w']) or { panic(err.msg()) } == ':files'
+	assert app_completion.complete(['--', 'demo', 'run', 'x.w', 'a', '-watch', 'b']) or { panic(err.msg()) } == ':files'
+	index := app_completion.sub_command_index(['demo', 'run', 'x.w', 'run', '']) or { -1 }
+	assert index == 1
 }

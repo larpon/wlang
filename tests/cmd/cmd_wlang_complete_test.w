@@ -23,6 +23,10 @@ fn test_complete() {
 
 	assert complete_words(w_bin, ['-h']) == '-help\tshow this help\n-h\tshow this help\n:none\n'
 	assert complete_words(w_bin, ['run', '']) == ':files .w\n'
+	assert complete_words(w_bin, ['run', 'x.w', '']) == ':files\n'
+	assert complete_words(w_bin, ['run', 'x.w', '-']) == ':files\n'
+	assert complete_words(w_bin, ['fmt', '-']) == '-w\twrite the formatted code to the files\n-verify\texit with 1 if a file is not formatted\n-help\tshow the help\n-h\tshow the help\n:none\n'
+	assert complete_words(w_bin, ['-prod', 'fmt', '-p']) == ':none\n'
 
 	setup := os.run([w_bin, 'complete', 'setup', 'bash'], allocator: a)
 	assert setup.exit_code == 0, setup.output
@@ -40,5 +44,5 @@ fn test_complete_android() {
 	assert complete_words(w_bin, ['android', 'list', 'a']) == 'apis\navds\n:none\n'
 	assert complete_words(w_bin, ['android', 'sign', '']) == ':files .apk .aab\n'
 	assert complete_words(w_bin, ['-prod', '-b', 'c', 'android', 'li']) == 'list\tlist NDKs, API levels, build-tools, devices or AVDs\n:none\n'
-	assert complete_words(w_bin, ['run', 'android', '']) == ':files .w\n'
+	assert complete_words(w_bin, ['run', 'android', '']) == ':files\n'
 }

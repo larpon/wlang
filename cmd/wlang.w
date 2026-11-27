@@ -377,9 +377,9 @@ fn completion(al mem.Allocator) complete.Command {
 		name:     exe.name(al)
 		flags:    []complete.Flag{@allocator: al}
 		commands: [
-			complete.Command{name: 'run', help: 'run a W program', args: w_files},
+			complete.Command{name: 'run', help: 'run a W program', args: w_files, has_program_args: true},
 			complete.Command{name: 'test', help: 'run `_test.w` files', args: w_files},
-			complete.Command{name: 'fmt', help: 'format W code', flags: [complete.Flag{name: '-w'}, complete.Flag{name: '-verify'}], args: w_files},
+			complete.Command{name: 'fmt', help: 'format W code', flags: [complete.Flag{name: '-w', help: 'write the formatted code to the files'}, complete.Flag{name: '-verify', help: 'exit with 1 if a file is not formatted'}, complete.Flag{name: '-help', short: '-h', help: 'show the help'}], args: w_files},
 			complete.Command{name: 'self', help: 'rebuild `wlang` itself'},
 		]
 		args:     w_files

@@ -87,11 +87,12 @@ pub struct Flag {
 }
 
 pub struct Command {
-	name     string
-	help     string
-	flags    []Flag
-	commands []Command
-	args     Arg
+	name             string
+	help             string
+	flags            []Flag // flags of this command only, sub commands do not have them
+	commands         []Command
+	args             Arg
+	has_program_args bool // arguments after the first s for another program, complete as files
 }
 
 pub struct Candidate {
@@ -205,6 +206,10 @@ pub fn (c &Command) completion(words []string, config Config) Completion {
 	out := Completion{
 		candidates: []Candidate{@allocator: a}
 		extensions: []string{@allocator: a}
+	}
+	if walk.cmd.has_program_args && walk.arg_count > 0 {
+		out.paths = .files
+		return out
 	}
 	if walk.arg_flag_index >= 0 {
 		out.add_arg(walk.flags[walk.arg_flag_index].arg, query, '')
@@ -323,6 +328,7 @@ fn (c &Command) walk(words []string, a mem.Allocator) Walk {
 		if !out.is_after_dash_dash && out.arg_count == 0 {
 			if index := out.cmd.command_index_of(word) {
 				out.cmd = &out.cmd.commands[index]
+				out.flags = []Flag{@allocator: a}
 				for f in out.cmd.flags {
 					out.flags << f
 				}
@@ -331,6 +337,10 @@ fn (c &Command) walk(words []string, a mem.Allocator) Walk {
 			}
 		}
 		out.arg_count++
+		if out.cmd.has_program_args {
+			// assume rest of words are arguments of another program
+			return out
+		}
 	}
 	return out
 }
