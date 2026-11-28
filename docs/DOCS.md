@@ -6,7 +6,7 @@ W is still WIP (work in progress).
 
 W is a fairly small programming language inspired by Monkey, Go, V and Jai. W programs can be run
 via a bytecode virtual machine, a C (C99) backend (transpiles W to C, then that C is compiled by
-a C compiler), the `jit` backend (compiles W to amd64 or arm32 machine code in memory and runs it) or the `wasm`
+a C compiler), the `jit` backend (compiles W to amd64, arm32 or arm64 (Linux) machine code in memory and runs it) or the `wasm`
 backend (writes a WebAssembly module of WASI preview1).
 
 W is manually memory managed. There is no garbage collector, which means *you* decide when memory

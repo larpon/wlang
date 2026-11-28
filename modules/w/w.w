@@ -321,7 +321,7 @@ pub fn (h Hints) clear(flag Hints) Hints {
 pub enum Backend {
 	vm // software bytecode VM (default)
 	c // C99 transpiler (cgen)
-	jit // amd64 or arm32 machine code that `w.jit` compiles and runs in process
+	jit // amd64, arm32 or arm64 machine code that `w.jit` compiles and runs in process
 	wasm // WASI preview1 module that `w.wasm` generates, `-o x.wasm`
 }
 

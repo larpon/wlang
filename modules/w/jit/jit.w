@@ -10,6 +10,7 @@ $load './asm.w'
 $load './codegen.w'
 $load './win64.w'
 $load './arm32.w'
+$load './arm64.w'
 $load './regalloc.w'
 $load './runtime.w'
 
@@ -39,8 +40,10 @@ pub fn run_comptime(code_ast &ast.Ast, code_facts &facts.Facts, tid types.TypeId
 // compile_program compiles the program `code_ast`, or a compile time program if `comptime_tid` is set. `al` allocates the program memory.
 // NOTE: The compiler use a memory arena that is freed *before* the program runs.
 fn compile_program(code_ast &ast.Ast, code_facts &facts.Facts, comptime_tid types.TypeId, al mem.Allocator) !Program {
-	$if !@arch.amd64 && !@arch.arm32 {
-		return error('the `jit` backend needs an amd64 or arm32 host'@error)
+	$if !@arch.amd64 && !@arch.arm32 && !@arch.arm64 {
+		return error('the `jit` backend needs an amd64, arm32 or arm64 host'@error)
+	} $else $if @arch.arm64 && !@os.linux {
+		return error('the `jit` backend on arm64 needs a Linux host'@error)
 	} $else {
 		return compile_on_host(code_ast, code_facts, comptime_tid, al)
 	}

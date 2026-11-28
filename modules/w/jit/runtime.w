@@ -62,10 +62,20 @@ fn protect_code(p &void, size usize) bool {
 	}
 }
 
+@[c_abi]
+alias ClearCacheFn = fn (start &void, end &void)
+
 // flush_code makes the instruction cache see the `size` bytes of new machine code at `p`.
-fn flush_code(p &void, size usize) {
+fn flush_code(p &void, size usize) ! {
 	$if @arch.arm32 {
 		syscall(c_arm_cacheflush, usize(p), usize(p) + size, 0)
+	} $else $if @arch.arm64 {
+		lib := dl.open('libgcc_s.so.1', dl.c_rtld_now)
+		clear_cache := if lib == nil { &void(nil) } else { dl.sym(lib, '__clear_cache') }
+		if clear_cache == nil {
+			return error('jit: the arm64 code needs `__clear_cache` of `libgcc_s.so.1`'@error)
+		}
+		ClearCacheFn(clear_cache)(p, &void(usize(p) + size))
 	}
 }
 
@@ -96,6 +106,17 @@ fn compile(g &ir.IRGen) !Program {
 			}
 		}
 		ag := gen_arm32(g, data, globals)!
+		return load_code(g, ag.out.code, ag.fn_offsets, entry, globals, data)
+	}
+	$if @arch.arm64 {
+		$if @d.jit_dump {
+			for fe in g.fns {
+				if fe.func != nil {
+					eprintln(fe.func.dump())
+				}
+			}
+		}
+		ag := gen_arm64(g, data, globals)!
 		return load_code(g, ag.out.code, ag.fn_offsets, entry, globals, data)
 	}
 	cg := CodeGen{
@@ -131,7 +152,7 @@ fn load_code(g &ir.IRGen, code_bytes []u8, fn_offsets []int, entry int, globals 
 		return error('jit: no memory for the machine code'@error)
 	}
 	mem.memcpy(code, code_bytes.data, isize(code_bytes.len))
-	flush_code(code, size)
+	flush_code(code, size)!
 	if !protect_code(code, size) {
 		return error('jit: the machine code can not be made executable'@error)
 	}
@@ -152,6 +173,15 @@ fn load_code(g &ir.IRGen, code_bytes []u8, fn_offsets []int, entry int, globals 
 	stubs := alloc_code(usize(c_stub_memory_size), true)
 	if stubs == nil {
 		return error('jit: no memory for the code stubs'@error)
+	}
+	$if @arch.arm64 {
+		// all stubs have the same instructions, so `new_stub` only writes data
+		for at := 0; at < c_stub_memory_size; at += c_stub_size {
+			for k, x in c_a64_stub_code {
+				*&u32(&void(u64(stubs) + u64(at + 4 * k))) = x
+			}
+		}
+		flush_code(stubs, usize(c_stub_memory_size))!
 	}
 	*&usize(&void(u64(globals) + u64(stub_next_off(g)))) = usize(stubs)
 	*&usize(&void(u64(globals) + u64(stub_base_off(g)))) = usize(stubs)
@@ -203,7 +233,7 @@ fn write_perf_map(g &ir.IRGen, code u64, offsets []int, code_len int) {
 	os.write_file(path, '${prev}${b.clone(g.al)}'@(g.al), g.al) or {}
 }
 
-c_stub_size :: 24 // size in bytes of a code stub of a closure or a callback
+c_stub_size :: $if @arch.arm64 { 32 } $else { 24 } // size in bytes of a code stub of a closure or a callback
 
 // rtld_default returns the `dlsym` handle that searches all loaded libraries.
 fn rtld_default() &void {
@@ -295,10 +325,13 @@ fn stub_base_off(g &ir.IRGen) int {
 fn free_stub(g &ir.IRGen, p int, trap int) {
 	f := g.f
 	env_at := 2 // see `new_stub`
+	code_at := 12
 	$if @arch.arm32 {
 		env_at = 8
+	} $else $if @arch.arm64 {
+		env_at = 16
+		code_at = 24
 	}
-	code_at :: 12
 	base := f.new_reg(.gp)
 	f.emit(ir.Inst{
 		op:  .global_addr
@@ -320,7 +353,8 @@ fn free_stub(g &ir.IRGen, p int, trap int) {
 }
 
 // new_stub returns a new code stub in the stub memory, see `ir.StubMaker`. On amd64 the stub is `mov r11, env`,
-// `mov rax, code`, `jmp rax`. On arm32 it is `ldr ip, env` and `ldr pc, code`.
+// `mov rax, code`, `jmp rax`. On arm32 it is `ldr ip, env` and `ldr pc, code`. On arm64 it is `ldr x16, env`,
+// `ldr x17, code` and `br x17`.
 fn new_stub(g &ir.IRGen, env int, code int) int {
 	f := g.f
 	next := f.new_reg(.gp)
@@ -338,6 +372,11 @@ fn new_stub(g &ir.IRGen, env int, code int) int {
 		f.store(p, 12, code, 4)
 		// the instruction cache does not see the new stub before the flush
 		g.extern_call('syscall', [f.iconst(c_arm_cacheflush), p, f.binop(.add, p, f.iconst(16)), f.iconst(0)], .gp)
+		return p
+	}
+	$if @arch.arm64 {
+		f.store(p, 16, env, 8)
+		f.store(p, 24, code, 8)
 		return p
 	}
 	f.store(p, 0, f.iconst(0xbb49), 2) // mov r11, imm64
