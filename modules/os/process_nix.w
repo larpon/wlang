@@ -28,15 +28,29 @@ fn c_kill(pid int, sig int) int $foreign libc 'kill'
 
 fn c_waitpid(pid int, wstatus &int, options int) int $foreign libc 'waitpid'
 
-// fn c_posix_spawn(pid &int, path &char, file_actions &void, attrp &void, argv &&char, envp &&char) int $foreign libc 'posix_spawn'
+fn c_posix_spawn(pid &int, path &char, file_actions &&void, attrp &&void, argv &&char, envp &&char) int $foreign libc 'posix_spawn'
 
-// fn c_posix_spawn_file_actions_init(fa &void) int $foreign libc 'posix_spawn_file_actions_init'
+fn c_posix_spawnattr_init(attr &&void) int $foreign libc 'posix_spawnattr_init'
 
-// fn c_posix_spawn_file_actions_adddup2(fa &void, fd int, newfd int) int $foreign libc 'posix_spawn_file_actions_adddup2'
+fn c_posix_spawnattr_destroy(attr &&void) int $foreign libc 'posix_spawnattr_destroy'
 
-// fn c_posix_spawn_file_actions_addclose(fa &void, fd int) int $foreign libc 'posix_spawn_file_actions_addclose'
+fn c_posix_spawnattr_setflags(attr &&void, flags i16) int $foreign libc 'posix_spawnattr_setflags'
 
-// fn c_posix_spawn_file_actions_destroy(fa &void) int $foreign libc 'posix_spawn_file_actions_destroy'
+fn c_posix_spawnattr_setpgroup(attr &&void, pgroup int) int $foreign libc 'posix_spawnattr_setpgroup'
+
+fn c_posix_spawnattr_setsigmask(attr &&void, mask &SigSet) int $foreign libc 'posix_spawnattr_setsigmask'
+
+fn c_posix_spawnattr_setsigdefault(attr &&void, signals &SigSet) int $foreign libc 'posix_spawnattr_setsigdefault'
+
+fn c_posix_spawn_file_actions_init(actions &&void) int $foreign libc 'posix_spawn_file_actions_init'
+
+fn c_posix_spawn_file_actions_destroy(actions &&void) int $foreign libc 'posix_spawn_file_actions_destroy'
+
+fn c_posix_spawn_file_actions_adddup2(actions &&void, fd int, new_fd int) int $foreign libc 'posix_spawn_file_actions_adddup2'
+
+fn c_posix_spawn_file_actions_addinherit_np(actions &&void, fd int) int $foreign libc 'posix_spawn_file_actions_addinherit_np'
+
+fn c_posix_spawn_file_actions_addchdir_np(actions &&void, path &char) int $foreign libc 'posix_spawn_file_actions_addchdir_np'
 
 // c_spawn_file_actions_size is the size reserved for a C `posix_spawn_file_actions_t`, 80 bytes with glibc.
 // c_spawn_file_actions_size :: 256
@@ -67,6 +81,10 @@ c_sc_open_max :: $if @os.linux { 4 } $else $if @os.android { 11 } $else { 5 } //
 c_fd_limit_unknown :: 1048576 // descriptors closed in the child if `sysconf` knows no limit
 c_spawn_stage_chdir :: 1 // the child failed to change folder
 c_spawn_stage_exec :: 2 // the child failed to `execve`
+c_spawn_setpgroup :: 0x2 // macOS `POSIX_SPAWN_SETPGROUP`
+c_spawn_setsigdef :: 0x4 // macOS `POSIX_SPAWN_SETSIGDEF`
+c_spawn_setsigmask :: 0x8 // macOS `POSIX_SPAWN_SETSIGMASK`
+c_spawn_cloexec_default :: 0x4000 // macOS `POSIX_SPAWN_CLOEXEC_DEFAULT`, closes all descriptors without file action
 c_spawn_failed_code :: 127 // exit code of a child that could not run its program, as in shells
 
 // SigSet is the memory of a C `sigset_t`, 128 bytes with glibc and musl, less on the BSDs.
@@ -144,6 +162,10 @@ fn (p &Process) unix_spawn_process() int {
 			}
 		}
 	}
+	$if @os.macos {
+		// NOTE: `fork` child of multi threaded parent can deadlock in dyld's lazy binding of libc functions
+		return p.macos_spawn_process(cargv, cenvs, pipeset)
+	}
 	status_fds := [2]int{}
 	if !open_cloexec_pipe(&status_fds[0]) {
 		p.err = 'pipe() failed: ${posix_get_error_msg(*errno_ptr(), t)}'@(t)
@@ -220,6 +242,65 @@ fn (p &Process) unix_spawn_process() int {
 	}
 	p.status = .exited
 	p.code = c_spawn_failed_code
+	return pid
+}
+
+// macos_spawn_process starts the child with `posix_spawn` and returns its pid, or `-1`.
+fn (p &Process) macos_spawn_process(cargv []&char, cenvs []&char, pipeset [6]int) int {
+	t := p.arena.allocator()
+	attr := &void(nil)
+	actions := &void(nil)
+	c_posix_spawnattr_init(&attr)
+	c_posix_spawn_file_actions_init(&actions)
+	flags := c_spawn_setsigmask | c_spawn_setsigdef | c_spawn_cloexec_default
+	if p.use_pgroup {
+		flags |= c_spawn_setpgroup
+		c_posix_spawnattr_setpgroup(&attr, 0)
+	}
+	c_posix_spawnattr_setflags(&attr, i16(flags))
+	empty_mask := SigSet{}
+	c_sigemptyset(&empty_mask)
+	c_posix_spawnattr_setsigmask(&attr, &empty_mask)
+	default_signals := SigSet{}
+	c_sigemptyset(&default_signals)
+	c_sigaddset(&default_signals, c_sigpipe)
+	c_posix_spawnattr_setsigdefault(&attr, &default_signals)
+	if p.use_stdio_ctl {
+		c_posix_spawn_file_actions_adddup2(&actions, pipeset[0], 0)
+		c_posix_spawn_file_actions_adddup2(&actions, pipeset[3], 1)
+		c_posix_spawn_file_actions_adddup2(&actions, pipeset[5], 2)
+	} else {
+		for fd in 0..3 {
+			c_posix_spawn_file_actions_addinherit_np(&actions, fd)
+		}
+	}
+	if p.work_folder != '' {
+		c_posix_spawn_file_actions_addchdir_np(&actions, &char(p.work_folder.str))
+	}
+	pid := 0
+	res :: c_posix_spawn(&pid, cargv[0], &actions, &attr, &&char(cargv.data), &&char(cenvs.data))
+	c_posix_spawn_file_actions_destroy(&actions)
+	c_posix_spawnattr_destroy(&attr)
+	if p.use_stdio_ctl {
+		// the parent keeps the write end of child's in, the read ends of child's out and err
+		p.stdio_fd[0] = pipeset[1]
+		p.stdio_fd[1] = pipeset[2]
+		p.stdio_fd[2] = pipeset[4]
+		fd_close(pipeset[0])
+		fd_close(pipeset[3])
+		fd_close(pipeset[5])
+	}
+	if res != 0 {
+		reason :: posix_get_error_msg(res, t)
+		p.err = if p.work_folder != '' && !is_dir(p.work_folder, t) {
+			'cannot change to folder `${p.work_folder}`: ${reason}'@(t)
+		} else {
+			'cannot run `${p.filename}`: ${reason}'@(t)
+		}
+		p.status = .exited
+		p.code = c_spawn_failed_code
+		return -1
+	}
 	return pid
 }
 
