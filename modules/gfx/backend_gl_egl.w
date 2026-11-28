@@ -17,7 +17,7 @@ $c libgles {
 
 // EGL handles are opaque pointers, EGLint is `int`, EGLenum and EGLBoolean are `u32`.
 fn egl_get_display(display_id &void) &void $foreign libegl 'eglGetDisplay'
-fn egl_get_platform_display(platform u32, native_display &void, attributes &i64) &void $foreign libegl 'eglGetPlatformDisplay'
+fn egl_get_proc_address(name &char) &void $foreign libegl 'eglGetProcAddress'
 fn egl_initialize(display &void, major &int, minor &int) u32 $foreign libegl 'eglInitialize'
 fn egl_terminate(display &void) u32 $foreign libegl 'eglTerminate'
 fn egl_bind_api(api u32) u32 $foreign libegl 'eglBindAPI'
@@ -125,6 +125,24 @@ fn gl_gen_vertex_arrays(count int, ids &u32) $foreign libgles 'glGenVertexArrays
 fn gl_bind_vertex_array(vertex_array u32) $foreign libgles 'glBindVertexArray'
 fn gl_delete_vertex_arrays(count int, vertex_arrays &u32) $foreign libgles 'glDeleteVertexArrays'
 
+// EGLGetPlatformDisplayFn is `eglGetPlatformDisplay` of EGL 1.5 or `eglGetPlatformDisplayEXT`.
+@[c_abi]
+alias EGLGetPlatformDisplayFn = fn (platform u32, native_display &void, attributes &void) &void
+
+// egl_get_platform_display returns display of `platform`, or `nil` if EGL (< 1.5) has no platform displays.
+fn egl_get_platform_display(platform u32, native_display &void) &void {
+	// EGL 1.4 libraries do not export `eglGetPlatformDisplay`
+	sym := egl_get_proc_address(&char('eglGetPlatformDisplay'.str))
+	if sym == nil {
+		sym = egl_get_proc_address(&char('eglGetPlatformDisplayEXT'.str))
+	}
+	if sym == nil {
+		return nil
+	}
+	get_platform_display := EGLGetPlatformDisplayFn(sym)
+	return get_platform_display(platform, native_display, nil)
+}
+
 // GLPlatform is the EGL part of `GLState`, a headless pbuffer context.
 struct GLPlatform {
 	egl_display &void
@@ -141,7 +159,7 @@ fn gl_platform_setup(gl &GLState, allocator mem.Allocator) ! {
 	if display == nil || egl_initialize(display, &egl_major, &egl_minor) == u32(0) {
 		// default display of Wayland or X11 session needs a native connection - others do not
 		$if !@os.android {
-			display = egl_get_platform_display(c_egl_platform_surfaceless, c_egl_default_display, nil)
+			display = egl_get_platform_display(c_egl_platform_surfaceless, c_egl_default_display)
 		}
 		if display == nil || egl_initialize(display, &egl_major, &egl_minor) == u32(0) {
 			return error('gfx: eglInitialize failed (egl error ${egl_get_error()})'@error)

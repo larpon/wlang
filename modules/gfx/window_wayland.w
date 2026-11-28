@@ -55,7 +55,8 @@ fn wl_send(fd int, buf &void, len usize, flags int) isize $foreign libc_wl 'send
 fn wl_recv(fd int, buf &void, len usize, flags int) isize $foreign libc_wl 'recv'
 fn wl_sendmsg(fd int, msg &msghdr, flags int) isize $foreign libc_wl 'sendmsg'
 fn wl_close(fd int) int $foreign libc_wl 'close'
-fn wl_memfd_create(name &char, flags u32) int $foreign libc_wl 'memfd_create'
+// wl_syscall_memfd_create is `syscall(SYS_memfd_create, name, flags)`, glibc < 2.27 has no `memfd_create`.
+fn wl_syscall_memfd_create(nr isize, name &char, flags u32) isize $foreign libc_wl 'syscall'
 fn wl_ftruncate(fd int, length i64) int $foreign libc_wl 'ftruncate'
 fn wl_poll(fds &pollfd, nfds u64, timeout int) int $foreign libc_wl 'poll'
 fn wl_pipe2(fds &i32, flags int) int $foreign libc_wl 'pipe2'
@@ -66,6 +67,12 @@ c_sock_stream :: 1
 c_msg_dontwait :: 0x40
 c_sol_socket :: 1
 c_scm_rights :: 1
+c_sys_memfd_create :: $if @arch.arm64 { 279 } $else $if @arch.arm32 { 385 } $else $if @arch.i386 { 356 } $else { 319 } // Linux `SYS_memfd_create`
+
+// wl_memfd_create returns a new anonymous memory file descriptor, or `-1` on error.
+fn wl_memfd_create(name &char, flags u32) int {
+	return int(wl_syscall_memfd_create(c_sys_memfd_create, name, flags))
+}
 
 // zxdg_toplevel_decoration_v1 modes.
 c_wl_decoration_client_side :: u32(1)
