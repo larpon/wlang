@@ -103,6 +103,42 @@ fn main() {
 	assert res_d.output.contains('value: 3'), 'expected the -cflags define, got:\n${res_d.output}'
 }
 
+fn test_cflags_reach_the_comptime_c_build() {
+	a := context.temp_allocator
+	w_bin := build.w(name: 'w_cc_flag_test', allocator: a) or { panic(err.msg()) }
+	prog := os.join_path(os.w_tmp_dir(a), 'w_cc_comptime_define_${os.getpid()}.w'@(a), a)
+	src := r"libc :: $system_library 'libc'
+$c libc {
+	#ifndef W_COMPTIME_VALUE
+	#define W_COMPTIME_VALUE 7
+	#endif
+	#define w_comptime_value() W_COMPTIME_VALUE
+}
+
+fn comptime_value() int $foreign libc 'w_comptime_value'
+
+fn value() int {
+	return comptime_value()
+}
+
+baked :: $run value()
+
+fn main() {
+	println('baked: ${baked}')
+}
+"
+	os.write_file(prog, src, a) or { panic(err.msg()) }
+	defer {
+		os.rm(prog, a) or {}
+	}
+
+	res := os.execute('${w_bin} -b c -comptime-backend c run ${prog}'@(a), a)
+	assert res.output.contains('baked: 7'), 'expected the `#ifndef` default in the `\$run` value, got:\n${res.output}'
+	// test cache invalidation for same C source but other flags
+	res_d := os.execute('${w_bin} -cflags -DW_COMPTIME_VALUE=3 -b c -comptime-backend c run ${prog}'@(a), a)
+	assert res_d.output.contains('baked: 3'), 'expected the -cflags define in the `\$run` value, got:\n${res_d.output}'
+}
+
 fn test_guarded_c_block_define_goes_before_includes() {
 	a := context.temp_allocator
 	w_bin := build.w(name: 'w_cc_flag_test', allocator: a) or { panic(err.msg()) }

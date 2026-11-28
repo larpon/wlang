@@ -3,6 +3,7 @@
 $import mem
 $import w
 $import w.ast
+$import w.cc
 $import w.facts
 $import w.target
 $import w.types
@@ -50,6 +51,7 @@ pub struct CatConfig {
 	wtrace                w.Trace
 	comptime_backend      w.Backend
 	comptime_cc           string
+	comptime_flags        cc.Flags // user flags of `comptime_cc`
 	comptime_exec_results &ComptimeExecResults = nil
 	collect_meta          bool // collect `Cat.meta`
 	types_reg             &types.Types
@@ -89,6 +91,7 @@ pub struct Cat {
 	keep_pub_fns          bool
 	comptime_backend      w.Backend
 	comptime_cc           string
+	comptime_flags        cc.Flags
 	comptime_exec_results &ComptimeExecResults = nil
 	allocator             mem.Allocator // allocator of `arena`
 	parent_allocator      mem.Allocator // allocator the CAT was made with, contains `arena`
@@ -211,6 +214,7 @@ pub fn make(config CatConfig) Cat {
 		build_env:             config.facts.env
 		comptime_backend:      config.comptime_backend
 		comptime_cc:           config.comptime_cc
+		comptime_flags:        config.comptime_flags
 		comptime_exec_results: config.comptime_exec_results
 		collect_meta:          config.collect_meta
 		allocator:             allocator

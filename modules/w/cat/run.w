@@ -633,8 +633,7 @@ fn (c &Cat) run_program(tid types.TypeId, fn_name string, pos w.Pos) !&u8 {
 	return c.run_vm_result(tid, pos)
 }
 
-// build_run_c transpiles program with `$run` bodies to C and returns path of its binary. Binaries are named by a
-// hash of their C source and reused.
+// build_run_c transpiles program with `$run` bodies to C and returns path of its binary.
 fn (c &Cat) build_run_c(tid types.TypeId) !string {
 	allocator := c.allocator
 	for unit in c.units {
@@ -644,9 +643,12 @@ fn (c &Cat) build_run_c(tid types.TypeId) !string {
 	defer {
 		res.free(allocator)
 	}
+	toolchain := '${c.comptime_cc}\n${c.comptime_flags}'@(allocator)
+	hash :: fnv1a.sum64_string(res.source) ^ fnv1a.sum64_string(toolchain)
 	return cgen.build(res,
-		base:      'w_comptime_${fnv1a.sum64_string(res.source).hex(allocator)}'@(allocator)
+		base:      'w_comptime_${hash.hex(allocator)}'@(allocator)
 		cc:        c.comptime_cc
+		flags:     c.comptime_flags
 		reuse:     true
 		allocator: allocator
 	)

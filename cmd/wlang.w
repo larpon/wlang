@@ -1100,6 +1100,7 @@ fn build_c(input w.Input, config CConfig) !string {
 		parallel:             !config.no_parallel
 		prod:                 config.prod
 		cc:                   config.cc
+		cc_flags:             config.flags
 		comptime_backend:     config.comptime_backend
 		has_comptime_backend: config.has_comptime_backend
 		is_colored:           term.can_show_color_on_stderr()
@@ -1206,6 +1207,7 @@ fn build_to_output(input w.Input, config OutputConfig) ! {
 			parallel:             !config.no_parallel
 			prod:                 config.prod
 			cc:                   config.cc
+			cc_flags:             config.flags
 			comptime_backend:     config.comptime_backend
 			has_comptime_backend: config.has_comptime_backend
 			is_colored:           term.can_show_color_on_stderr()

@@ -11,6 +11,7 @@ $import w.errors
 $import w.wbc
 $import w.iostream
 $import w.cgen
+$import w.cc
 $import w.jit
 $import w.wasm
 $import mem
@@ -33,6 +34,7 @@ pub struct Config {
 	prod                 bool
 	comptime_backend     w.Backend // backend that runs `$run`/`$if` comptime code (defaults to the target backend)
 	cc                   string // C compiler
+	cc_flags             cc.Flags // user flags of `cc` (`-cflags`, `-ldflags`)
 	has_comptime_backend bool
 	collect_meta         bool // collect meta data of C transpiles (see other `collect_meta`)
 	is_colored           bool // color the errors with `term.message` colors
@@ -121,6 +123,7 @@ pub fn compile(config Config) !CompileRetRes {
 		wtrace:           wtrace
 		comptime_backend: if config.has_comptime_backend { config.comptime_backend } else { .vm }
 		comptime_cc:      config.cc
+		comptime_flags:   config.cc_flags
 		types_reg:        ts
 		facts:            f
 		allocator:        al
@@ -251,6 +254,7 @@ pub fn transpile_c_host(config Config) &cat.ComptimeExecResults {
 		...config
 		defines:   host_defines
 		cc:        ''
+		cc_flags:  cc.Flags{}
 		allocator: host_arena.allocator()
 	}, exec_results) or { cgen.CResult{} }
 	host_arena.free()
@@ -264,7 +268,8 @@ pub fn transpile_c_host(config Config) &cat.ComptimeExecResults {
 pub fn transpile_c_target(config Config, exec_results &cat.ComptimeExecResults) !cgen.CResult {
 	return transpile_c_pass(Config{
 		...config
-		cc: ''
+		cc:       ''
+		cc_flags: cc.Flags{}
 	}, exec_results)
 }
 
@@ -288,6 +293,7 @@ fn transpile_c_pass(config Config, exec_results &cat.ComptimeExecResults) !cgen.
 		wtrace:                wtrace
 		comptime_backend:      if config.has_comptime_backend { config.comptime_backend } else { .c }
 		comptime_cc:           config.cc
+		comptime_flags:        config.cc_flags
 		comptime_exec_results: exec_results
 		collect_meta:          config.collect_meta
 		types_reg:             ts
@@ -391,6 +397,7 @@ fn check(config Config, backend w.Backend, exec_results &cat.ComptimeExecResults
 			w.Backend.vm
 		}
 		comptime_cc:           config.cc
+		comptime_flags:        config.cc_flags
 		comptime_exec_results: exec_results
 		types_reg:             ts
 		facts:                 f
