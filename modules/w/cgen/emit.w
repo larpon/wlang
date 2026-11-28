@@ -370,7 +370,7 @@ fn (g &Gen) emit_global_decl(st ast.Stmt) {
 					ctype:     ct
 					lib:       s.foreign_lib
 				}
-				g.protos.writeln('extern ${ct} ${cname} __asm__("${sym}");')
+				g.protos.writeln('extern ${ct} ${cname} __asm__(${c_asm_sym}("${sym}"));')
 			}
 		}
 		return

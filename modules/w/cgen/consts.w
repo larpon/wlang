@@ -32,6 +32,19 @@ c_noreturn_c :: '#if defined(__STDC_VERSION__) && __STDC_VERSION__ >= 201112L
 #else
 #define W_NORETURN
 #endif'
+
+// c_asm_sym is the C macro making assembler name string of C symbol name string, defined by `c_asm_sym_c`
+c_asm_sym :: 'W_ASM_SYM'
+c_asm_sym_c :: '#if defined(__USER_LABEL_PREFIX__)
+#define W_ASM_PREFIX __USER_LABEL_PREFIX__
+#elif defined(__APPLE__)
+#define W_ASM_PREFIX _
+#else
+#define W_ASM_PREFIX
+#endif
+#define W_ASM_STR_(x) #x
+#define W_ASM_STR(x) W_ASM_STR_(x)
+#define W_ASM_SYM(s) W_ASM_STR(W_ASM_PREFIX) s'
 c_kw_union :: 'union'
 
 c_ty_string :: 'w_string'

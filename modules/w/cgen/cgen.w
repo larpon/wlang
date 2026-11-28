@@ -345,6 +345,7 @@ fn (g &Gen) run() CResult {
 	g.prologue.writeln('#include <string.h>')
 	g.prologue.writeln('#define W_STR(s, n) ((w_string){ .str = (uint8_t*)(s), .len = (n) })') // W string literal
 	g.prologue.writeln(c_noreturn_c)
+	g.prologue.writeln(c_asm_sym_c)
 	if g.facts.env.has_define(w.c_backtrace_define) {
 		g.prologue.writeln(c_print_backtrace_c)
 	}
