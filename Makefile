@@ -15,7 +15,7 @@ seed:
 
 # bootstrap `cmd/wlang` from C seed (`cmd/tools/wseed.w` generates a new seed)
 wlang:
-	$(CC) $(CFLAGS) -std=gnu11 -w -o cmd/w0wlang seed/wlang_$(W_SEED_OS)_$(W_SEED_ARCH).c -lffi -ldl $(LDFLAGS)
+	$(CC) $(CFLAGS) -std=gnu11 -w -o cmd/w0wlang seed/wlang_$(W_SEED_OS)_$(W_SEED_ARCH).c -lffi -ldl -lpthread $(LDFLAGS)
 	cmd/w0wlang $(W_CC_FLAG) -b c -o cmd/w1wlang cmd/wlang.w
 	cmd/w1wlang $(W_CC_FLAG) -b c -o cmd/wlang cmd/wlang.w
 	rm cmd/w0wlang cmd/w1wlang
