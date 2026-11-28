@@ -227,8 +227,8 @@ fn with_dot_w(path string, prod bool, args []string, al mem.Allocator) !CLI {
 // usage returns the `wlang -h` text.
 fn usage(al mem.Allocator) string {
 	exe_name :: exe.name(al)
-	return cli.usage('Usage: ${exe_name} [flags] run <file.w> [program arguments]
-       ${exe_name} [flags] -o <output> <file.w>
+	return cli.usage('Usage: ${exe_name} [flags] run <file.w | dir> [program arguments]
+       ${exe_name} [flags] -o <output> <file.w | dir>
        ${exe_name} [flags] -e <code> [program arguments]
        ${exe_name} [flags] test [test runner flags] <dirs or files>
        ${exe_name} fmt [-w | -verify] <file.w | dir> ...
@@ -709,6 +709,13 @@ fn main() {
 		}
 		file_path_or_code = opt.paths[0]
 		program_args = opt.paths.slice_clone(1, opt.paths.len, al)
+	}
+	if !opt.interpret && os.is_dir(file_path_or_code, al) {
+		file_path_or_code = wlang.find_main_file(file_path_or_code, al) or {
+			eprintln(err.msg())
+			exit(exit_code_cli_usage_error)
+			return
+		}
 	}
 	backend := c_default_backend
 	if opt.backend != '' {

@@ -34,5 +34,5 @@ $load './target.w'
 // `copy_assets`
 $load './assets.w'
 
-// `find_main_file`, `transpile`, `NativeBuild`, `ArchBuild`, `compile_native`, ...
+// `transpile`, `NativeBuild`, `ArchBuild`, `compile_native`, ...
 $load './compile.w'

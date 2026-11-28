@@ -4,6 +4,7 @@ $import mem
 $import os
 $import w
 $import w.cli
+$import w.dotw
 
 // TODO: figure out another name/setup for this having two wlang.w is confusing
 
@@ -87,7 +88,7 @@ pub fn targets(a mem.Allocator) []AppTarget {
 	return out
 }
 
-pub c_sub_commands :: [5]string{'run', 'test', 'fmt', 'self', 'doctor'} // wlang builtin sub commands (*besides* app targets)
+pub c_sub_commands :: [5]string{'run', 'test', 'fmt', 'self', 'doctor'} // wlang builtin sub commands (*besides* app `targets`)
 
 // sub_commands returns `c_sub_commands` and names of app targets.
 pub fn sub_commands(a mem.Allocator) []string {
@@ -132,4 +133,37 @@ pub fn (t &AppTarget) is_app_build(output string, is_run bool) bool {
 		return false
 	}
 	return is_run || output == '' || os.is_dir(output, context.temp_allocator)
+}
+
+// find_main_file returns the W file to compile for `input`.
+// * `input` if it is a file
+// * `main.w` or the only `.w` file with a `fn main` if a directory.
+pub fn find_main_file(input string, a mem.Allocator) !string {
+	if !os.is_dir(input, a) {
+		return input
+	}
+	main_w := os.join_path_single(input, 'main.w', a)
+	if os.is_file(main_w, a) {
+		return main_w
+	}
+	candidates := []string{@allocator: a}
+	entries := os.ls(input, a)!
+	entries.sort()
+	for entry in entries {
+		if !entry.ends_with('.w') || entry == dotw.file_name || entry.ends_with('_test.w') {
+			continue
+		}
+		path := os.join_path_single(input, entry, a)
+		text := os.read_file(path, a) or { continue }
+		if text.contains('fn main()') {
+			candidates << path
+		}
+	}
+	if candidates.len == 1 {
+		return candidates[0]
+	}
+	if candidates.len == 0 {
+		return error('no `main.w` or `.w` file with a `fn main()` found in "${input}"'@error)
+	}
+	return error('several `.w` files with a `fn main()` found in "${input}": ${candidates}, add a `main.w` or let input be a specific .w file'@error)
 }

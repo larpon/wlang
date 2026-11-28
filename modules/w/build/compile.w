@@ -6,40 +6,7 @@ $import w
 $import w.code
 $import w.cc
 $import w.cgen
-$import w.dotw
-
-// find_main_file returns the W file to compile for `input`.
-// * `input` if it is a file
-// * `main.w` or the only `.w` file with a `fn main` if a directory.
-pub fn find_main_file(input string, a mem.Allocator) !string {
-	if !os.is_dir(input, a) {
-		return input
-	}
-	main_w := os.join_path_single(input, 'main.w', a)
-	if os.is_file(main_w, a) {
-		return main_w
-	}
-	candidates := []string{@allocator: a}
-	entries := os.ls(input, a)!
-	entries.sort()
-	for entry in entries {
-		if !entry.ends_with('.w') || entry == dotw.file_name || entry.ends_with('_test.w') {
-			continue
-		}
-		path := os.join_path_single(input, entry, a)
-		text := os.read_file(path, a) or { continue }
-		if text.contains('fn main()') {
-			candidates << path
-		}
-	}
-	if candidates.len == 1 {
-		return candidates[0]
-	}
-	if candidates.len == 0 {
-		return error('no `main.w` or `.w` file with a `fn main()` found in "${input}"'@error)
-	}
-	return error('several `.w` files with a `fn main()` found in "${input}": ${candidates}, add a `main.w`'@error)
-}
+$import w.wlang
 
 pub struct TranspileConfig {
 	target_os string
@@ -57,7 +24,7 @@ pub struct Transpiled {
 // transpile transpiles the W program of `opt.input` to C for all archs of `config`.
 pub fn transpile(opt &Options, config TranspileConfig) !Transpiled {
 	a := opt.allocator
-	main_file := find_main_file(opt.input, a)!
+	main_file := wlang.find_main_file(opt.input, a)!
 	if opt.verbosity > 0 {
 		println('Compiling W to C for ${config.archs}')
 	}
