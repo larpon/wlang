@@ -4,7 +4,11 @@ $import dl
 
 libffi :: $system_library 'libffi'
 $c libffi {
+	#if defined(__APPLE__)
+	#include <ffi/ffi.h>
+	#else
 	#include <ffi.h>
+	#endif
 	$flag .ld -lffi
 }
 
