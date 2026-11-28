@@ -194,6 +194,7 @@ pub c_attr_shadow :: 'shadow' // `@[shadow]` allows an `alias` method to shadow 
 pub c_attr_size :: 'size' // `@[size: <bytes>]` C size of a `@[foreign]` struct/union
 pub c_attr_align :: 'align' // `@[align: <bytes>]` C alignment of a `@[foreign]` struct/union
 pub c_attr_noreturn :: 'noreturn' // `@[noreturn]` fn that never returns to its caller
+pub c_attr_no_macro :: 'no_macro' // `@[no_macro]` `$foreign` fn called as `(sym)(...)` (avoid calling macro with same name)
 pub c_attr_inline :: 'inline' // `@[inline]` asks the C compiler to inline the fn
 pub c_attr_export :: 'export' // `@[export: 'name']` C backend fn callable from C as `name`
 pub c_attr_c_abi :: 'c_abi' // `@[c_abi]` alias of a fn type called with the C ABI, without `context`

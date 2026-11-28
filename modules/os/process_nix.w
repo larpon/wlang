@@ -83,8 +83,10 @@ struct PipePollFd {
 
 fn c_pipe_poll(fds &PipePollFd, nfds u64, timeout int) int $foreign libc 'poll'
 
+@[no_macro]
 fn c_sigaddset(set &SigSet, sig int) int $foreign libc 'sigaddset'
 
+@[no_macro]
 fn c_sigismember(set &SigSet, sig int) int $foreign libc 'sigismember'
 
 fn c_sigpending(set &SigSet) int $foreign libc 'sigpending'
@@ -99,6 +101,7 @@ fn c_syscall_close_range(number int, first u32, last u32, flags u32) int $foreig
 
 fn c_signal(sig int, handler &void) &void $foreign libc 'signal'
 
+@[no_macro]
 fn c_sigemptyset(set &SigSet) int $foreign libc 'sigemptyset'
 
 fn c_pthread_sigmask(how int, set &SigSet, old &SigSet) int $foreign libpthread 'pthread_sigmask'

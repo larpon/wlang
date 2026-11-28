@@ -1,0 +1,4 @@
+error_attribute_no_macro_not_foreign.w:2:1: error: `@[no_macro]` is only for `$foreign` functions
+@[no_macro]
+fn add(x int, y int) int {
+~~

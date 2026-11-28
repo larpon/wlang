@@ -1731,6 +1731,14 @@ fn power(x f64, y f64) f64 $foreign libm 'pow' // W name -> C symbol
 A foreign function has no body. The declaration is the whole definition. If you do not give an
 explicit C symbol name, the W function name is used.
 
+C headers can define functions also as function-like macros (`sigemptyset` on macOS).
+Use `@[no_macro]` to make the C backend select the function and not the macro:
+
+```w
+@[no_macro]
+fn sigemptyset(set &SigSet) int $foreign libc
+```
+
 External C variables use the `name :type:` form:
 
 ```w

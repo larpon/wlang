@@ -1086,6 +1086,10 @@ fn (g &Gen) emit_resolved_call(key string, arg_ids []ast.ExprId) string {
 			args.write_string(g.gen_expr(arg))
 		}
 	}
+	if f.attributes.has(w.c_attr_no_macro) {
+		// parenthesized name does not expand a C function like macro
+		return '${cast}(${name})(${args.clone(al)})'@(al)
+	}
 	return '${cast}${name}(${args.clone(al)})'@(al)
 }
 
