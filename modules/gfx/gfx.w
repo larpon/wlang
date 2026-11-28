@@ -61,6 +61,7 @@ pub enum Backend {
 	vulkan
 	webgpu
 	dx
+	metal
 }
 
 // PixelFormat is memory layout of one pixel.
@@ -159,6 +160,9 @@ struct ImageSlot {
 	wgpu_depth_texture    &void
 	wgpu_depth_view       &void
 	dx_texture            &void // ID3D12Resource
+	mtl_texture           &void // `MTLTexture`
+	mtl_msaa_texture      &void // resolved into `mtl_texture`
+	mtl_depth_texture     &void
 }
 
 // Rect is an integer pixel rectangle.
@@ -582,6 +586,10 @@ $load './math3d.w'
 $load './shader.w'
 $load './shader_glsl.w'
 $load './pipeline.w'
+$if @os.macos {
+	// Objective-C runtime of the Cocoa window and the Metal backend
+	$load './objc.w'
+}
 $load './term.w'
 
 // A window on Android is the Java/Android Activity window.
@@ -630,13 +638,17 @@ $if @d.gfx_backend {
 	} $else $if @d.gfx_backend == 'vulkan' {
 		$load './backend_vk.w'
 	} $else $if @d.gfx_backend == 'metal' {
-		$error('gfx: the `metal` backend (macOS) is not implemented yet - use `soft` or `gl`')
+		$if @os.macos {
+			$load './backend_metal.w'
+		} $else {
+			$error('gfx: the `metal` backend needs macOS')
+		}
 	} $else $if @d.gfx_backend == 'dx' {
 		$load './backend_dx.w'
 	} $else $if @d.gfx_backend == 'webgpu' {
 		$load './backend_webgpu.w'
 	} $else {
-		$error('gfx: unknown `-d gfx_backend=...` (implemented: soft, gl, vulkan, webgpu, dx; planned: metal)')
+		$error('gfx: unknown `-d gfx_backend=...` (implemented: soft, gl, vulkan, webgpu, dx, metal)')
 	}
 } $else $if @os.android {
 	$load './backend_gl.w'

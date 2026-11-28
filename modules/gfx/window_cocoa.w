@@ -1,12 +1,11 @@
 // Copyright(C) 2026 Lars Pontoppidan. All rights reserved.
 // Use of this source code is governed by an MIT license file distributed with this software package
 
-$import dl
 $import os.input
 
-// The Cocoa window backend calls AppKit through the Objective-C runtime and all C functions come from `dl.sym`.
+// The Cocoa window backend calls AppKit through the Objective-C runtime of `objc.w`, CoreGraphics functions come from
+// `dl.sym` too.
 
-c_cocoa_objc_path :: '/usr/lib/libobjc.A.dylib'
 c_cocoa_appkit_path :: '/System/Library/Frameworks/AppKit.framework/AppKit'
 c_cocoa_core_graphics_path :: '/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics'
 c_cocoa_core_foundation_path :: '/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation'
@@ -47,79 +46,10 @@ c_cocoa_flag_command :: u64(1) << 20
 c_cocoa_scroll_pixels_per_step :: 10.0 // trackpad scroll pixels counted as one wheel step
 
 @[c_abi]
-alias CocoaPtrFn = fn () &void
-
-@[c_abi]
-alias CocoaPtrOfPtrFn = fn (arg &void) &void
-
-@[c_abi]
-alias CocoaReleaseFn = fn (arg &void)
-
-@[c_abi]
-alias CocoaAllocateClassFn = fn (super_class &void, name &char, extra_bytes usize) &void
-
-@[c_abi]
-alias CocoaAddMethodFn = fn (class &void, selector &void, imp &void, types &char) i8
-
-@[c_abi]
 alias CocoaDataCreateFn = fn (allocator &void, bytes &u8, length isize) &void
 
 @[c_abi]
 alias CocoaImageCreateFn = fn (width usize, height usize, bits_per_component usize, bits_per_pixel usize, bytes_per_row usize, color_space &void, bitmap_info u32, provider &void, decode &void, should_interpolate i8, intent i32) &void
-
-// `objc_msgSend` signatures, the receiver and selector first
-@[c_abi]
-alias CocoaSendFn = fn (receiver &void, selector &void) &void
-
-@[c_abi]
-alias CocoaSendPtrFn = fn (receiver &void, selector &void, arg &void) &void
-
-@[c_abi]
-alias CocoaSendPtrPtrFn = fn (receiver &void, selector &void, arg &void, arg2 &void) &void
-
-@[c_abi]
-alias CocoaSendPtrU64Fn = fn (receiver &void, selector &void, arg &void, arg2 u64) &void
-
-@[c_abi]
-alias CocoaSendU64Fn = fn (receiver &void, selector &void, arg u64) &void
-
-@[c_abi]
-alias CocoaSendBoolFn = fn (receiver &void, selector &void, arg i8) &void
-
-@[c_abi]
-alias CocoaSendF64Fn = fn (receiver &void, selector &void, arg f64) &void
-
-@[c_abi]
-alias CocoaSendPairFn = fn (receiver &void, selector &void, a f64, b f64) &void
-
-@[c_abi]
-alias CocoaSendPtrPairFn = fn (receiver &void, selector &void, arg &void, a f64, b f64) &void
-
-@[c_abi]
-alias CocoaGetU64Fn = fn (receiver &void, selector &void) u64
-
-@[c_abi]
-alias CocoaGetU64OfPtrFn = fn (receiver &void, selector &void, arg &void) u64
-
-@[c_abi]
-alias CocoaGetF64Fn = fn (receiver &void, selector &void) f64
-
-@[c_abi]
-alias CocoaNextEventFn = fn (receiver &void, selector &void, mask u64, until_date &void, mode &void, is_dequeue i8) &void
-
-// CocoaRect mirrors `NSRect`, origin at the bottom left of the primary display.
-struct CocoaRect {
-	x f64
-	y f64
-	w f64
-	h f64
-}
-
-// CocoaPoint mirrors `NSPoint`.
-struct CocoaPoint {
-	x f64
-	y f64
-}
 
 // CocoaSlot is one preallocated Cocoa window pool entry.
 struct CocoaSlot {
@@ -142,44 +72,25 @@ struct CocoaSlot {
 
 // CocoaState is the per `Context` state of the Cocoa window backend.
 struct CocoaState {
-	context           &Context
-	events            &input.Input
-	windows           []CocoaSlot
-	displays          []DisplayInfo
-	display_numbers   []u32 // `NSScreenNumber` of all displays seen, the index + 1 is the display id
-	readback_scratch  []u8
-	app               &void // `NSApplication`
-	window_class      &void // `NSWindow` subclass that can become key without a title bar
-	delegate          &void // `NSWindowDelegate` of all windows
-	distant_past      &void
-	run_loop_mode     &void
-	color_space       &void
-	get_class         CocoaPtrOfPtrFn
-	register_selector CocoaPtrOfPtrFn
-	allocate_class    CocoaAllocateClassFn
-	add_method        CocoaAddMethodFn
-	register_class    CocoaReleaseFn
-	pool_push         CocoaPtrFn
-	pool_pop          CocoaReleaseFn
-	cf_data_create    CocoaDataCreateFn
-	cf_release        CocoaReleaseFn
-	provider_create   CocoaPtrOfPtrFn
-	provider_release  CocoaReleaseFn
-	image_create      CocoaImageCreateFn
-	image_release     CocoaReleaseFn
-	send              CocoaSendFn
-	send_ptr          CocoaSendPtrFn
-	send_ptr_ptr      CocoaSendPtrPtrFn
-	send_ptr_u64      CocoaSendPtrU64Fn
-	send_u64          CocoaSendU64Fn
-	send_bool         CocoaSendBoolFn
-	send_f64          CocoaSendF64Fn
-	send_pair         CocoaSendPairFn
-	send_ptr_pair     CocoaSendPtrPairFn
-	get_u64           CocoaGetU64Fn
-	get_u64_of_ptr    CocoaGetU64OfPtrFn
-	get_f64           CocoaGetF64Fn
-	next_event        CocoaNextEventFn
+	context          &Context
+	events           &input.Input
+	windows          []CocoaSlot
+	displays         []DisplayInfo
+	display_numbers  []u32 // `NSScreenNumber` of all displays seen, the index + 1 is the display id
+	readback_scratch []u8
+	app              &void // `NSApplication`
+	window_class     &void // `NSWindow` subclass that can become key without a title bar
+	delegate         &void // `NSWindowDelegate` of all windows
+	distant_past     &void
+	run_loop_mode    &void
+	color_space      &void
+	objc             ObjC
+	cf_data_create   CocoaDataCreateFn
+	cf_release       ObjCReleaseFn
+	provider_create  ObjCPtrOfPtrFn
+	provider_release ObjCReleaseFn
+	image_create     CocoaImageCreateFn
+	image_release    ObjCReleaseFn
 }
 
 // __cocoa_state is the state the Objective-C method callbacks of the window delegate reach.
@@ -190,17 +101,17 @@ fn (c &Context) window_shutdown() {
 		return
 	}
 	cs := &CocoaState(c.window_state)
-	pool :: cs.pool_push()
+	pool :: cs.objc.pool_push()
 	for i := 0; i < cs.windows.len; i++ {
 		if cs.windows[i].state == .alive {
 			c.cocoa_destroy_window(cs, i)
 		}
 	}
-	cs.send(cs.delegate, cs.sel('release'))
-	cs.send(cs.distant_past, cs.sel('release'))
-	cs.send(cs.run_loop_mode, cs.sel('release'))
+	cs.objc.send(cs.delegate, cs.objc.sel('release'))
+	cs.objc.send(cs.distant_past, cs.objc.sel('release'))
+	cs.objc.send(cs.run_loop_mode, cs.objc.sel('release'))
 	cs.cf_release(cs.color_space)
-	cs.pool_pop(pool)
+	cs.objc.pool_pop(pool)
 	if cs.readback_scratch.len > 0 {
 		cs.readback_scratch.free()
 	}
@@ -215,80 +126,43 @@ fn (c &Context) window_shutdown() {
 	c.window_state = nil
 }
 
-fn cocoa_open_library(path string) !&void {
-	handle :: dl.open(path, dl.c_rtld_now)
-	if handle == nil {
-		return error('gfx: can not load ${path}'@error)
-	}
-	return handle
-}
-
-fn cocoa_symbol(handle &void, name string) !&void {
-	address :: dl.sym(handle, name)
-	if address == nil {
-		return error('gfx: Cocoa symbol `${name}` not found'@error)
-	}
-	return address
-}
-
 // cocoa_state returns the window system state, starting the shared `NSApplication` on first use.
 fn (c &Context) cocoa_state() !&CocoaState {
 	if c.window_state != nil {
 		return &CocoaState(c.window_state)
 	}
-	objc :: cocoa_open_library(c_cocoa_objc_path)!
-	cocoa_open_library(c_cocoa_appkit_path)!
-	cocoa_open_library(c_cocoa_quartz_core_path)!
-	core_graphics :: cocoa_open_library(c_cocoa_core_graphics_path)!
-	core_foundation :: cocoa_open_library(c_cocoa_core_foundation_path)!
-	msg_send :: cocoa_symbol(objc, 'objc_msgSend')!
+	objc_open_library(c_cocoa_appkit_path)!
+	objc_open_library(c_cocoa_quartz_core_path)!
+	core_graphics :: objc_open_library(c_cocoa_core_graphics_path)!
+	core_foundation :: objc_open_library(c_cocoa_core_foundation_path)!
 	cs := &CocoaState{
-		context:           c
-		events:            input.new(event_queue_size: c_event_queue_capacity, allocator: c.allocator)!
-		windows:           []CocoaSlot{len: c_max_windows, @allocator: c.allocator}
-		displays:          []DisplayInfo{@allocator: c.allocator}
-		display_numbers:   []u32{@allocator: c.allocator}
-		get_class:         CocoaPtrOfPtrFn(cocoa_symbol(objc, 'objc_getClass')!)
-		register_selector: CocoaPtrOfPtrFn(cocoa_symbol(objc, 'sel_registerName')!)
-		allocate_class:    CocoaAllocateClassFn(cocoa_symbol(objc, 'objc_allocateClassPair')!)
-		add_method:        CocoaAddMethodFn(cocoa_symbol(objc, 'class_addMethod')!)
-		register_class:    CocoaReleaseFn(cocoa_symbol(objc, 'objc_registerClassPair')!)
-		pool_push:         CocoaPtrFn(cocoa_symbol(objc, 'objc_autoreleasePoolPush')!)
-		pool_pop:          CocoaReleaseFn(cocoa_symbol(objc, 'objc_autoreleasePoolPop')!)
-		cf_data_create:    CocoaDataCreateFn(cocoa_symbol(core_foundation, 'CFDataCreate')!)
-		cf_release:        CocoaReleaseFn(cocoa_symbol(core_foundation, 'CFRelease')!)
-		provider_create:   CocoaPtrOfPtrFn(cocoa_symbol(core_graphics, 'CGDataProviderCreateWithCFData')!)
-		provider_release:  CocoaReleaseFn(cocoa_symbol(core_graphics, 'CGDataProviderRelease')!)
-		image_create:      CocoaImageCreateFn(cocoa_symbol(core_graphics, 'CGImageCreate')!)
-		image_release:     CocoaReleaseFn(cocoa_symbol(core_graphics, 'CGImageRelease')!)
-		send:              CocoaSendFn(msg_send)
-		send_ptr:          CocoaSendPtrFn(msg_send)
-		send_ptr_ptr:      CocoaSendPtrPtrFn(msg_send)
-		send_ptr_u64:      CocoaSendPtrU64Fn(msg_send)
-		send_u64:          CocoaSendU64Fn(msg_send)
-		send_bool:         CocoaSendBoolFn(msg_send)
-		send_f64:          CocoaSendF64Fn(msg_send)
-		send_pair:         CocoaSendPairFn(msg_send)
-		send_ptr_pair:     CocoaSendPtrPairFn(msg_send)
-		get_u64:           CocoaGetU64Fn(msg_send)
-		get_u64_of_ptr:    CocoaGetU64OfPtrFn(msg_send)
-		get_f64:           CocoaGetF64Fn(msg_send)
-		next_event:        CocoaNextEventFn(msg_send)
-		@allocator:        c.allocator
+		context:          c
+		events:           input.new(event_queue_size: c_event_queue_capacity, allocator: c.allocator)!
+		windows:          []CocoaSlot{len: c_max_windows, @allocator: c.allocator}
+		displays:         []DisplayInfo{@allocator: c.allocator}
+		display_numbers:  []u32{@allocator: c.allocator}
+		objc:             objc_load(c.allocator)!
+		cf_data_create:   CocoaDataCreateFn(objc_symbol(core_foundation, 'CFDataCreate')!)
+		cf_release:       ObjCReleaseFn(objc_symbol(core_foundation, 'CFRelease')!)
+		provider_create:  ObjCPtrOfPtrFn(objc_symbol(core_graphics, 'CGDataProviderCreateWithCFData')!)
+		provider_release: ObjCReleaseFn(objc_symbol(core_graphics, 'CGDataProviderRelease')!)
+		image_create:     CocoaImageCreateFn(objc_symbol(core_graphics, 'CGImageCreate')!)
+		image_release:    ObjCReleaseFn(objc_symbol(core_graphics, 'CGImageRelease')!)
+		@allocator:       c.allocator
 	}
-	color_space_create :: CocoaPtrFn(cocoa_symbol(core_graphics, 'CGColorSpaceCreateDeviceRGB')!)
+	color_space_create :: ObjCPtrFn(objc_symbol(core_graphics, 'CGColorSpaceCreateDeviceRGB')!)
 	cs.color_space = color_space_create()
-	pool :: cs.pool_push()
-	cs.app = cs.send(cs.class_of('NSApplication'), cs.sel('sharedApplication'))
+	pool :: cs.objc.pool_push()
+	cs.app = cs.objc.send(cs.objc.class_of('NSApplication'), cs.objc.sel('sharedApplication'))
 	// a program started from a terminal has no bundle, the regular policy gives it a Dock icon and keyboard focus
-	cs.send_u64(cs.app, cs.sel('setActivationPolicy:'), c_cocoa_activation_regular)
-	cs.send(cs.app, cs.sel('finishLaunching'))
-	cs.send_bool(cs.app, cs.sel('activateIgnoringOtherApps:'), i8(1))
-	cs.distant_past = cs.send(cs.send(cs.class_of('NSDate'), cs.sel('distantPast')), cs.sel('retain'))
-	cs.run_loop_mode = cs.send(cs.ns_string('kCFRunLoopDefaultMode'), cs.sel('retain'))
+	cs.objc.send_u64(cs.app, cs.objc.sel('setActivationPolicy:'), c_cocoa_activation_regular)
+	cs.objc.send(cs.app, cs.objc.sel('finishLaunching'))
+	cs.objc.send_bool(cs.app, cs.objc.sel('activateIgnoringOtherApps:'), i8(1))
+	cs.distant_past = cs.objc.send(cs.objc.send(cs.objc.class_of('NSDate'), cs.objc.sel('distantPast')), cs.objc.sel('retain'))
+	cs.run_loop_mode = cs.objc.send(cs.objc.ns_string('kCFRunLoopDefaultMode'), cs.objc.sel('retain'))
 	cs.window_class = cs.make_window_class()
-	cs.delegate = cs.send(cs.send(cs.make_delegate_class(), cs.sel('alloc')), cs.sel('init'))
-	cs.pool_pop(pool)
+	cs.delegate = cs.objc.send(cs.objc.send(cs.make_delegate_class(), cs.objc.sel('alloc')), cs.objc.sel('init'))
+	cs.objc.pool_pop(pool)
 	c.window_state = cs
 	__cocoa_state = cs
 	cs.displays.free()
@@ -297,26 +171,26 @@ fn (c &Context) cocoa_state() !&CocoaState {
 }
 
 fn (cs &CocoaState) make_window_class() &void {
-	class := cs.class_of('WGfxWindow')
+	class := cs.objc.class_of('WGfxWindow')
 	if class != nil {
 		return class
 	}
-	class = cs.allocate_class(cs.class_of('NSWindow'), c'WGfxWindow', 0)
+	class = cs.objc.allocate_class(cs.objc.class_of('NSWindow'), c'WGfxWindow', 0)
 	// a borderless `NSWindow` can not become key and gets no key events
-	cs.add_method(class, cs.sel('canBecomeKeyWindow'), &void(cocoa_return_yes), c'c@:')
-	cs.add_method(class, cs.sel('canBecomeMainWindow'), &void(cocoa_return_yes), c'c@:')
-	cs.register_class(class)
+	cs.objc.add_method(class, cs.objc.sel('canBecomeKeyWindow'), &void(cocoa_return_yes), c'c@:')
+	cs.objc.add_method(class, cs.objc.sel('canBecomeMainWindow'), &void(cocoa_return_yes), c'c@:')
+	cs.objc.register_class(class)
 	return class
 }
 
 fn (cs &CocoaState) make_delegate_class() &void {
-	class := cs.class_of('WGfxWindowDelegate')
+	class := cs.objc.class_of('WGfxWindowDelegate')
 	if class != nil {
 		return class
 	}
-	class = cs.allocate_class(cs.class_of('NSObject'), c'WGfxWindowDelegate', 0)
-	cs.add_method(class, cs.sel('windowShouldClose:'), &void(cocoa_window_should_close), c'c@:@')
-	cs.register_class(class)
+	class = cs.objc.allocate_class(cs.objc.class_of('NSObject'), c'WGfxWindowDelegate', 0)
+	cs.objc.add_method(class, cs.objc.sel('windowShouldClose:'), &void(cocoa_window_should_close), c'c@:@')
+	cs.objc.register_class(class)
 	return class
 }
 
@@ -339,53 +213,13 @@ fn cocoa_window_should_close(receiver &void, selector &void, sender &void) i8 {
 	return i8(0)
 }
 
-fn (cs &CocoaState) class_of(name string) &void {
-	return cs.get_class(&char(name.str))
-}
-
-fn (cs &CocoaState) sel(name string) &void {
-	return cs.register_selector(&char(name.str))
-}
-
-// ns_string returns an autoreleased `NSString` of `text`.
-fn (cs &CocoaState) ns_string(text string) &void {
-	c_text :: text.clone(cs.context.allocator)
-	ns_text :: cs.send_ptr(cs.class_of('NSString'), cs.sel('stringWithUTF8String:'), &void(c_text.str))
-	cs.context.allocator.free(c_text.str)
-	return ns_text
-}
-
-// is_true returns `true` if `BOOL` method `selector` of `receiver` returns `YES`.
-fn (cs &CocoaState) is_true(receiver &void, selector string) bool {
-	// only the low byte of a returned `BOOL` is set
-	return (cs.get_u64(receiver, cs.sel(selector)) & u64(0xff)) != u64(0)
-}
-
-fn (cs &CocoaState) rect_of(receiver &void, key string) CocoaRect {
-	rect := CocoaRect{}
-	value :: cs.send_ptr(receiver, cs.sel('valueForKey:'), cs.ns_string(key))
-	if value != nil {
-		cs.send_ptr_u64(value, cs.sel('getValue:size:'), &void(&rect), u64($sizeof(CocoaRect)))
-	}
-	return rect
-}
-
-fn (cs &CocoaState) point_of(receiver &void, key string) CocoaPoint {
-	point := CocoaPoint{}
-	value :: cs.send_ptr(receiver, cs.sel('valueForKey:'), cs.ns_string(key))
-	if value != nil {
-		cs.send_ptr_u64(value, cs.sel('getValue:size:'), &void(&point), u64($sizeof(CocoaPoint)))
-	}
-	return point
-}
-
 // primary_height returns the height of the primary display in points, the flip of the bottom left origin of Cocoa.
 fn (cs &CocoaState) primary_height() f64 {
-	screens :: cs.send(cs.class_of('NSScreen'), cs.sel('screens'))
-	if cs.get_u64(screens, cs.sel('count')) == u64(0) {
+	screens :: cs.objc.send(cs.objc.class_of('NSScreen'), cs.objc.sel('screens'))
+	if cs.objc.get_u64(screens, cs.objc.sel('count')) == u64(0) {
 		return 0.0
 	}
-	return cs.rect_of(cs.send_u64(screens, cs.sel('objectAtIndex:'), 0), 'frame').h
+	return cs.objc.rect_of(cs.objc.send_u64(screens, cs.objc.sel('objectAtIndex:'), 0), 'frame').h
 }
 
 fn cocoa_window_handle(cs &CocoaState, slot_index int) Window {
@@ -409,13 +243,13 @@ pub fn (c &Context) make_window(desc WindowDesc) !Window {
 			if cs.windows[i].generation == u16(0) {
 				cs.windows[i].generation = u16(1)
 			}
-			pool :: cs.pool_push()
+			pool :: cs.objc.pool_push()
 			c.cocoa_open_window(cs, i, desc) or {
 				c.cocoa_destroy_window(cs, i)
-				cs.pool_pop(pool)
+				cs.objc.pool_pop(pool)
 				return err
 			}
-			cs.pool_pop(pool)
+			cs.objc.pool_pop(pool)
 			cs.windows[i].state = .alive
 			return cocoa_window_handle(cs, i)
 		}
@@ -432,63 +266,63 @@ fn (c &Context) cocoa_open_window(cs &CocoaState, slot_index int, desc WindowDes
 	slot.is_vsync = desc.is_vsync
 	slot.is_focused = false
 	slot.should_close = false
-	window :: cs.send(cs.send(cs.window_class, cs.sel('alloc')), cs.sel('init'))
+	window :: cs.objc.send(cs.objc.send(cs.window_class, cs.objc.sel('alloc')), cs.objc.sel('init'))
 	if window == nil {
 		return error('gfx: creating an NSWindow failed'@error)
 	}
 	slot.window = window
-	cs.send_u64(window, cs.sel('setStyleMask:'), if desc.is_decorated {
+	cs.objc.send_u64(window, cs.objc.sel('setStyleMask:'), if desc.is_decorated {
 		c_cocoa_style_decorated
 	} else {
 		c_cocoa_style_borderless
 	})
 
 	// `close_window` releases the window
-	cs.send_bool(window, cs.sel('setReleasedWhenClosed:'), i8(0))
-	cs.send_bool(window, cs.sel('setAcceptsMouseMovedEvents:'), i8(1))
-	cs.send_u64(window, cs.sel('setCollectionBehavior:'), c_cocoa_collection_fullscreen_primary)
-	cs.send_ptr(window, cs.sel('setDelegate:'), cs.delegate)
-	cs.send_ptr(window, cs.sel('setTitle:'), cs.ns_string(if desc.title.len > 0 { desc.title } else { 'W gfx' }))
-	slot.scale = cs.get_f64(window, cs.sel('backingScaleFactor'))
+	cs.objc.send_bool(window, cs.objc.sel('setReleasedWhenClosed:'), i8(0))
+	cs.objc.send_bool(window, cs.objc.sel('setAcceptsMouseMovedEvents:'), i8(1))
+	cs.objc.send_u64(window, cs.objc.sel('setCollectionBehavior:'), c_cocoa_collection_fullscreen_primary)
+	cs.objc.send_ptr(window, cs.objc.sel('setDelegate:'), cs.delegate)
+	cs.objc.send_ptr(window, cs.objc.sel('setTitle:'), cs.objc.ns_string(if desc.title.len > 0 { desc.title } else { 'W gfx' }))
+	slot.scale = cs.objc.get_f64(window, cs.objc.sel('backingScaleFactor'))
 	if slot.scale <= 0.0 {
 		slot.scale = 1.0
 	}
-	cs.send_pair(window, cs.sel('setContentSize:'), f64(desc.width) / slot.scale, f64(desc.height) / slot.scale)
-	slot.view = cs.send(window, cs.sel('contentView'))
-	cs.send_bool(slot.view, cs.sel('setWantsLayer:'), i8(1))
-	slot.layer = cs.send(slot.view, cs.sel('layer'))
-	cs.send_f64(slot.layer, cs.sel('setContentsScale:'), slot.scale)
+	cs.objc.send_pair(window, cs.objc.sel('setContentSize:'), f64(desc.width) / slot.scale, f64(desc.height) / slot.scale)
+	slot.view = cs.objc.send(window, cs.objc.sel('contentView'))
+	cs.objc.send_bool(slot.view, cs.objc.sel('setWantsLayer:'), i8(1))
+	slot.layer = cs.objc.send(slot.view, cs.objc.sel('layer'))
+	cs.objc.send_f64(slot.layer, cs.objc.sel('setContentsScale:'), slot.scale)
 	if desc.x != c_window_pos_auto || desc.y != c_window_pos_auto || desc.display.id != u32(0) {
 		place_bounds :: c.window_place_bounds(desc)
 		x :: window_place_coord(desc.x, place_bounds.x, place_bounds.w, int(f64(desc.width) / slot.scale))
 		y :: window_place_coord(desc.y, place_bounds.y, place_bounds.h, int(f64(desc.height) / slot.scale))
 		cs.set_content_pos(slot, x, y)
 	} else {
-		cs.send(window, cs.sel('center'))
+		cs.objc.send(window, cs.objc.sel('center'))
 	}
 	if desc.icons.len > 0 {
 		cs.set_app_icon(desc.icons)!
 	}
-	cs.send_ptr(window, cs.sel('makeKeyAndOrderFront:'), nil)
+	cs.objc.send_ptr(window, cs.objc.sel('makeKeyAndOrderFront:'), nil)
 	cs.read_content_pos(slot)
 	if desc.is_fullscreen {
-		cs.send_ptr(window, cs.sel('toggleFullScreen:'), nil)
+		cs.objc.send_ptr(window, cs.objc.sel('toggleFullScreen:'), nil)
 	}
 	c.cocoa_pump_events(cs)
 }
 
 // set_content_pos moves the window of `slot` so its content area is at screen position (`x`, `y`) in points.
 fn (cs &CocoaState) set_content_pos(slot &CocoaSlot, x int, y int) {
-	frame :: cs.rect_of(slot.window, 'frame')
-	content :: cs.rect_of(slot.view, 'frame')
+	frame :: cs.objc.rect_of(slot.window, 'frame')
+	content :: cs.objc.rect_of(slot.view, 'frame')
 	// the title bar is the part of the frame above the content view
 	title_height :: frame.h - content.h
-	cs.send_pair(slot.window, cs.sel('setFrameTopLeftPoint:'), f64(x), cs.primary_height() - f64(y) + title_height)
+	cs.objc.send_pair(slot.window, cs.objc.sel('setFrameTopLeftPoint:'), f64(x), cs.primary_height() - f64(y) + title_height)
 }
 
 fn (cs &CocoaState) read_content_pos(slot &CocoaSlot) {
-	frame :: cs.rect_of(slot.window, 'frame')
-	content :: cs.rect_of(slot.view, 'frame')
+	frame :: cs.objc.rect_of(slot.window, 'frame')
+	content :: cs.objc.rect_of(slot.view, 'frame')
 	// the content view is at the bottom of the frame
 	slot.client_x = int(frame.x)
 	slot.client_y = int(cs.primary_height() - (frame.y + content.h))
@@ -503,10 +337,10 @@ fn (c &Context) cocoa_destroy_window(cs &CocoaState, slot_index int) {
 		}
 	}
 	if slot.window != nil {
-		cs.send_ptr(slot.window, cs.sel('setDelegate:'), nil)
-		cs.send_ptr(slot.window, cs.sel('orderOut:'), nil)
-		cs.send(slot.window, cs.sel('close'))
-		cs.send(slot.window, cs.sel('release'))
+		cs.objc.send_ptr(slot.window, cs.objc.sel('setDelegate:'), nil)
+		cs.objc.send_ptr(slot.window, cs.objc.sel('orderOut:'), nil)
+		cs.objc.send(slot.window, cs.objc.sel('close'))
+		cs.objc.send(slot.window, cs.objc.sel('release'))
 		slot.window = nil
 		slot.view = nil
 		slot.layer = nil
@@ -525,9 +359,9 @@ pub fn (c &Context) close_window(window Window) {
 	}
 	cs := &CocoaState(c.window_state)
 	slot_index :: c.window_index(window) or { return }
-	pool :: cs.pool_push()
+	pool :: cs.objc.pool_push()
 	c.cocoa_destroy_window(cs, slot_index)
-	cs.pool_pop(pool)
+	cs.objc.pool_pop(pool)
 	cs.events.drop_window(window.id)
 }
 
@@ -576,18 +410,18 @@ pub fn (c &Context) present(window Window) ! {
 		c.window_grow_scratch(&cs.readback_scratch, width * height * 4)
 	}
 	rgba_pixels :: c.window_present_pixels(slot.image, cs.readback_scratch)!
-	pool :: cs.pool_push()
+	pool :: cs.objc.pool_push()
 	image :: cs.make_cg_image(rgba_pixels, width, height, c_cocoa_image_alpha_none_skip_last)
 	if image != nil {
-		transaction :: cs.class_of('CATransaction')
-		cs.send(transaction, cs.sel('begin'))
+		transaction :: cs.objc.class_of('CATransaction')
+		cs.objc.send(transaction, cs.objc.sel('begin'))
 		// a new layer contents fades in by default
-		cs.send_bool(transaction, cs.sel('setDisableActions:'), i8(1))
-		cs.send_ptr(slot.layer, cs.sel('setContents:'), image)
-		cs.send(transaction, cs.sel('commit'))
+		cs.objc.send_bool(transaction, cs.objc.sel('setDisableActions:'), i8(1))
+		cs.objc.send_ptr(slot.layer, cs.objc.sel('setContents:'), image)
+		cs.objc.send(transaction, cs.objc.sel('commit'))
 		cs.image_release(image)
 	}
-	cs.pool_pop(pool)
+	cs.objc.pool_pop(pool)
 	c.cocoa_pump_events(cs)
 }
 
@@ -624,11 +458,11 @@ pub fn (c &Context) is_vsync(window Window) bool {
 pub fn (c &Context) start_window_move(window Window) ! {
 	slot :: c.cocoa_window(window)!
 	cs := &CocoaState(c.window_state)
-	event :: cs.send(cs.app, cs.sel('currentEvent'))
+	event :: cs.objc.send(cs.app, cs.objc.sel('currentEvent'))
 	if event == nil {
 		return error('gfx: start_window_move needs a current mouse event'@error)
 	}
-	cs.send_ptr(slot.window, cs.sel('performWindowDragWithEvent:'), event)
+	cs.objc.send_ptr(slot.window, cs.objc.sel('performWindowDragWithEvent:'), event)
 }
 
 // start_window_resize returns an error, Cocoa has no interactive resize of a program chosen edge.
@@ -642,14 +476,14 @@ pub fn (c &Context) start_window_resize(window Window, edge ResizeEdge) ! {
 pub fn (c &Context) set_window_decorated(window Window, is_decorated bool) ! {
 	slot := c.cocoa_window(window)!
 	cs := &CocoaState(c.window_state)
-	pool :: cs.pool_push()
-	cs.send_u64(slot.window, cs.sel('setStyleMask:'), if is_decorated {
+	pool :: cs.objc.pool_push()
+	cs.objc.send_u64(slot.window, cs.objc.sel('setStyleMask:'), if is_decorated {
 		c_cocoa_style_decorated
 	} else {
 		c_cocoa_style_borderless
 	})
-	cs.send_pair(slot.window, cs.sel('setContentSize:'), f64(slot.width) / slot.scale, f64(slot.height) / slot.scale)
-	cs.pool_pop(pool)
+	cs.objc.send_pair(slot.window, cs.objc.sel('setContentSize:'), f64(slot.width) / slot.scale, f64(slot.height) / slot.scale)
+	cs.objc.pool_pop(pool)
 	slot.is_decorated = is_decorated
 }
 
@@ -663,10 +497,10 @@ pub fn (c &Context) is_window_decorated(window Window) bool {
 pub fn (c &Context) set_window_pos(window Window, x int, y int) ! {
 	slot := c.cocoa_window(window)!
 	cs := &CocoaState(c.window_state)
-	pool :: cs.pool_push()
+	pool :: cs.objc.pool_push()
 	cs.set_content_pos(slot, x, y)
 	cs.read_content_pos(slot)
-	cs.pool_pop(pool)
+	cs.objc.pool_pop(pool)
 }
 
 // window_x returns the screen x position of the content area of `window`, or `0` for a stale handle.
@@ -701,10 +535,10 @@ fn (c &Context) display_infos() []DisplayInfo {
 // pointer_display returns the display the pointer is on, or 0 `Display`.
 pub fn (c &Context) pointer_display() Display {
 	cs :: c.cocoa_state() or { return Display{} }
-	pool :: cs.pool_push()
-	location :: cs.point_of(cs.class_of('NSEvent'), 'mouseLocation')
+	pool :: cs.objc.pool_push()
+	location :: cs.objc.point_of(cs.objc.class_of('NSEvent'), 'mouseLocation')
 	top :: cs.primary_height()
-	cs.pool_pop(pool)
+	cs.objc.pool_pop(pool)
 	return c.display_at(int(location.x), int(top - location.y))
 }
 
@@ -716,18 +550,18 @@ pub fn (c &Context) window_display(window Window) Display {
 
 fn (cs &CocoaState) read_displays() []DisplayInfo {
 	infos := []DisplayInfo{@allocator: cs.context.allocator}
-	pool :: cs.pool_push()
-	screens :: cs.send(cs.class_of('NSScreen'), cs.sel('screens'))
-	screen_count :: int(cs.get_u64(screens, cs.sel('count')))
+	pool :: cs.objc.pool_push()
+	screens :: cs.objc.send(cs.objc.class_of('NSScreen'), cs.objc.sel('screens'))
+	screen_count :: int(cs.objc.get_u64(screens, cs.objc.sel('count')))
 	top := 0.0
 	for i := 0; i < screen_count; i++ {
-		screen :: cs.send_u64(screens, cs.sel('objectAtIndex:'), u64(i))
-		frame :: cs.rect_of(screen, 'frame')
+		screen :: cs.objc.send_u64(screens, cs.objc.sel('objectAtIndex:'), u64(i))
+		frame :: cs.objc.rect_of(screen, 'frame')
 		if i == 0 {
 			top = frame.h
 		}
-		visible :: cs.rect_of(screen, 'visibleFrame')
-		scale :: cs.get_f64(screen, cs.sel('backingScaleFactor'))
+		visible :: cs.objc.rect_of(screen, 'visibleFrame')
+		scale :: cs.objc.get_f64(screen, cs.objc.sel('backingScaleFactor'))
 		info := DisplayInfo{
 			bounds:        cocoa_flip_rect(frame, top)
 			usable_bounds: cocoa_flip_rect(visible, top)
@@ -736,11 +570,11 @@ fn (cs &CocoaState) read_displays() []DisplayInfo {
 			scale:         f32(scale)
 			is_primary:    i == 0
 		}
-		description :: cs.send(screen, cs.sel('deviceDescription'))
-		number :: cs.send_ptr(description, cs.sel('objectForKey:'), cs.ns_string('NSScreenNumber'))
-		info.display = cs.display_by_number(u32(cs.get_u64(number, cs.sel('unsignedIntValue')) & u64(0xffffffff)))
-		if (cs.get_u64_of_ptr(screen, cs.sel('respondsToSelector:'), cs.sel('localizedName')) & u64(0xff)) != u64(0) {
-			name :: &u8(cs.send(cs.send(screen, cs.sel('localizedName')), cs.sel('UTF8String')))
+		description :: cs.objc.send(screen, cs.objc.sel('deviceDescription'))
+		number :: cs.objc.send_ptr(description, cs.objc.sel('objectForKey:'), cs.objc.ns_string('NSScreenNumber'))
+		info.display = cs.display_by_number(u32(cs.objc.get_u64(number, cs.objc.sel('unsignedIntValue')) & u64(0xffffffff)))
+		if (cs.objc.get_u64_of_ptr(screen, cs.objc.sel('respondsToSelector:'), cs.objc.sel('localizedName')) & u64(0xff)) != u64(0) {
+			name :: &u8(cs.objc.send(cs.objc.send(screen, cs.objc.sel('localizedName')), cs.objc.sel('UTF8String')))
 			if name != nil {
 				name_len := 0
 				for name_len < c_display_name_max && name[name_len] != u8(0) {
@@ -751,12 +585,12 @@ fn (cs &CocoaState) read_displays() []DisplayInfo {
 		}
 		infos << info
 	}
-	cs.pool_pop(pool)
+	cs.objc.pool_pop(pool)
 	return infos
 }
 
 // cocoa_flip_rect returns `rect` with a top left origin, `top` is the height of the primary display.
-fn cocoa_flip_rect(rect CocoaRect, top f64) Rect {
+fn cocoa_flip_rect(rect ObjCRect, top f64) Rect {
 	return Rect{
 		x: int(rect.x)
 		y: int(top - (rect.y + rect.h))
@@ -784,9 +618,9 @@ fn (cs &CocoaState) display_by_number(number u32) Display {
 pub fn (c &Context) set_window_title(window Window, title string) ! {
 	slot :: c.cocoa_window(window)!
 	cs := &CocoaState(c.window_state)
-	pool :: cs.pool_push()
-	cs.send_ptr(slot.window, cs.sel('setTitle:'), cs.ns_string(title))
-	cs.pool_pop(pool)
+	pool :: cs.objc.pool_push()
+	cs.objc.send_ptr(slot.window, cs.objc.sel('setTitle:'), cs.objc.ns_string(title))
+	cs.objc.pool_pop(pool)
 }
 
 // set_window_icon sets the Dock icon of the program to the largest icon in `icons`, macOS windows have no icons.
@@ -795,18 +629,18 @@ pub fn (c &Context) set_window_icon(window Window, icons []WindowIcon) ! {
 	c.cocoa_window(window)!
 	check_window_icons(icons)!
 	cs := &CocoaState(c.window_state)
-	pool :: cs.pool_push()
+	pool :: cs.objc.pool_push()
 	cs.set_app_icon(icons) or {
-		cs.pool_pop(pool)
+		cs.objc.pool_pop(pool)
 		return err
 	}
-	cs.pool_pop(pool)
+	cs.objc.pool_pop(pool)
 }
 
 // set_app_icon sets the Dock icon to the largest icon in `icons`, or the default icon if `icons` is empty.
 fn (cs &CocoaState) set_app_icon(icons []WindowIcon) ! {
 	if icons.len == 0 {
-		cs.send_ptr(cs.app, cs.sel('setApplicationIconImage:'), nil)
+		cs.objc.send_ptr(cs.app, cs.objc.sel('setApplicationIconImage:'), nil)
 		return
 	}
 	icon :: icons[largest_window_icon(icons)]
@@ -814,10 +648,10 @@ fn (cs &CocoaState) set_app_icon(icons []WindowIcon) ! {
 	if image == nil {
 		return error('gfx: CGImageCreate of the window icon failed'@error)
 	}
-	ns_image :: cs.send(cs.class_of('NSImage'), cs.sel('alloc'))
-	cs.send_ptr_pair(ns_image, cs.sel('initWithCGImage:size:'), image, f64(icon.width), f64(icon.height))
-	cs.send_ptr(cs.app, cs.sel('setApplicationIconImage:'), ns_image)
-	cs.send(ns_image, cs.sel('release'))
+	ns_image :: cs.objc.send(cs.objc.class_of('NSImage'), cs.objc.sel('alloc'))
+	cs.objc.send_ptr_pair(ns_image, cs.objc.sel('initWithCGImage:size:'), image, f64(icon.width), f64(icon.height))
+	cs.objc.send_ptr(cs.app, cs.objc.sel('setApplicationIconImage:'), ns_image)
+	cs.objc.send(ns_image, cs.objc.sel('release'))
 	cs.image_release(image)
 }
 
@@ -827,7 +661,7 @@ pub fn (c &Context) set_window_fullscreen(window Window, is_fullscreen bool) ! {
 	slot :: c.cocoa_window(window)!
 	if c.is_window_fullscreen(window) != is_fullscreen {
 		cs := &CocoaState(c.window_state)
-		cs.send_ptr(slot.window, cs.sel('toggleFullScreen:'), nil)
+		cs.objc.send_ptr(slot.window, cs.objc.sel('toggleFullScreen:'), nil)
 	}
 }
 
@@ -835,7 +669,7 @@ pub fn (c &Context) set_window_fullscreen(window Window, is_fullscreen bool) ! {
 pub fn (c &Context) is_window_fullscreen(window Window) bool {
 	slot :: c.cocoa_window(window) or { return false }
 	cs := &CocoaState(c.window_state)
-	return (cs.get_u64(slot.window, cs.sel('styleMask')) & c_cocoa_style_fullscreen) != u64(0)
+	return (cs.objc.get_u64(slot.window, cs.objc.sel('styleMask')) & c_cocoa_style_fullscreen) != u64(0)
 }
 
 fn (c &Context) window_events(window Window) !&input.Input {
@@ -860,46 +694,46 @@ pub fn (c &Context) poll_event(event &input.Event) bool {
 }
 
 fn (c &Context) cocoa_pump_events(cs &CocoaState) {
-	pool :: cs.pool_push()
-	selector :: cs.sel('nextEventMatchingMask:untilDate:inMode:dequeue:')
+	pool :: cs.objc.pool_push()
+	selector :: cs.objc.sel('nextEventMatchingMask:untilDate:inMode:dequeue:')
 	for {
-		event :: cs.next_event(cs.app, selector, c_cocoa_event_mask_any, cs.distant_past, cs.run_loop_mode, i8(1))
+		event :: cs.objc.next_event(cs.app, selector, c_cocoa_event_mask_any, cs.distant_past, cs.run_loop_mode, i8(1))
 		if event == nil {
 			break
 		}
 		if cs.queue_ns_event(event) {
-			cs.send_ptr(cs.app, cs.sel('sendEvent:'), event)
+			cs.objc.send_ptr(cs.app, cs.objc.sel('sendEvent:'), event)
 		}
 	}
-	cs.send(cs.app, cs.sel('updateWindows'))
+	cs.objc.send(cs.app, cs.objc.sel('updateWindows'))
 	for i := 0; i < cs.windows.len; i++ {
 		if cs.windows[i].state == .alive {
 			c.cocoa_check_window(cs, i)
 		}
 	}
-	cs.pool_pop(pool)
+	cs.objc.pool_pop(pool)
 }
 
 // cocoa_check_window queues `resize`, `focus_in` and `focus_out` events of changes of window `slot_index`.
 fn (c &Context) cocoa_check_window(cs &CocoaState, slot_index int) {
 	slot := &cs.windows[slot_index]
-	scale := cs.get_f64(slot.window, cs.sel('backingScaleFactor'))
+	scale := cs.objc.get_f64(slot.window, cs.objc.sel('backingScaleFactor'))
 	if scale <= 0.0 {
 		scale = 1.0
 	}
-	bounds :: cs.rect_of(slot.view, 'bounds')
+	bounds :: cs.objc.rect_of(slot.view, 'bounds')
 	width :: int(bounds.w * scale + 0.5)
 	height :: int(bounds.h * scale + 0.5)
 	if scale != slot.scale {
 		slot.scale = scale
-		cs.send_f64(slot.layer, cs.sel('setContentsScale:'), scale)
+		cs.objc.send_f64(slot.layer, cs.objc.sel('setContentsScale:'), scale)
 	}
 	// a minimized window keeps its size
 	if width > 0 && height > 0 && (width != slot.width || height != slot.height) {
 		c.cocoa_resize_window(cs, slot_index, width, height)
 	}
 	cs.read_content_pos(slot)
-	is_focused :: cs.is_true(slot.window, 'isKeyWindow')
+	is_focused :: cs.objc.is_true(slot.window, 'isKeyWindow')
 	if is_focused != slot.is_focused {
 		slot.is_focused = is_focused
 		cs.queue_event(slot_index, if is_focused { .focus_in } else { .focus_out }, 0.0, 0.0, .mouse_none, .key_none, 0)
@@ -919,37 +753,37 @@ fn (c &Context) cocoa_resize_window(cs &CocoaState, slot_index int, width int, h
 
 // queue_ns_event queues the events of `NSEvent` `event` and returns `true` if Cocoa handles it too.
 fn (cs &CocoaState) queue_ns_event(event &void) bool {
-	event_type :: cs.get_u64(event, cs.sel('type'))
-	slot_index :: cs.slot_index_of(cs.send(event, cs.sel('window')))
+	event_type :: cs.objc.get_u64(event, cs.objc.sel('type'))
+	slot_index :: cs.slot_index_of(cs.objc.send(event, cs.objc.sel('window')))
 	if slot_index < 0 {
 		return true
 	}
 	slot :: &cs.windows[slot_index]
 	if event_type == c_cocoa_event_key_down || event_type == c_cocoa_event_key_up {
-		key_code :: int(cs.get_u64(event, cs.sel('keyCode')) & u64(0xffff))
+		key_code :: int(cs.objc.get_u64(event, cs.objc.sel('keyCode')) & u64(0xffff))
 		cs.events.push(input.Event{
 			type:      if event_type == c_cocoa_event_key_down { .key_down } else { .key_up }
 			window:    cocoa_window_handle(cs, slot_index).id
 			key:       input.key_from_mac_keycode(key_code)
-			is_repeat: event_type == c_cocoa_event_key_down && cs.is_true(event, 'isARepeat')
+			is_repeat: event_type == c_cocoa_event_key_down && cs.objc.is_true(event, 'isARepeat')
 		})
 
 		// a key without a responder beeps, gfx windows have no text views
 		return false
 	}
 	if event_type == c_cocoa_event_flags_changed {
-		key_code :: int(cs.get_u64(event, cs.sel('keyCode')) & u64(0xffff))
+		key_code :: int(cs.objc.get_u64(event, cs.objc.sel('keyCode')) & u64(0xffff))
 		flag :: cocoa_modifier_flag(key_code)
 		if flag != u64(0) {
-			is_down :: (cs.get_u64(event, cs.sel('modifierFlags')) & flag) != u64(0)
+			is_down :: (cs.objc.get_u64(event, cs.objc.sel('modifierFlags')) & flag) != u64(0)
 			cs.queue_event(slot_index, if is_down { .key_down } else { .key_up }, 0.0, 0.0, .mouse_none, input.key_from_mac_keycode(key_code), 0)
 		}
 		return true
 	}
 	if event_type == c_cocoa_event_scroll_wheel {
-		steps_x := cs.get_f64(event, cs.sel('scrollingDeltaX'))
-		steps_y := cs.get_f64(event, cs.sel('scrollingDeltaY'))
-		if cs.is_true(event, 'hasPreciseScrollingDeltas') {
+		steps_x := cs.objc.get_f64(event, cs.objc.sel('scrollingDeltaX'))
+		steps_y := cs.objc.get_f64(event, cs.objc.sel('scrollingDeltaY'))
+		if cs.objc.is_true(event, 'hasPreciseScrollingDeltas') {
 			steps_x /= c_cocoa_scroll_pixels_per_step
 			steps_y /= c_cocoa_scroll_pixels_per_step
 		}
@@ -969,11 +803,11 @@ fn (cs &CocoaState) queue_ns_event(event &void) bool {
 		button = .mouse_right
 	} else if event_type == c_cocoa_event_other_down || event_type == c_cocoa_event_other_up {
 		event_kind = if event_type == c_cocoa_event_other_down { .mouse_down } else { .mouse_up }
-		button = cocoa_other_button(int(cs.get_u64(event, cs.sel('buttonNumber'))))
+		button = cocoa_other_button(int(cs.objc.get_u64(event, cs.objc.sel('buttonNumber'))))
 	}
 	if event_kind != .none {
 		// window coordinates have the origin at the bottom left of the content view
-		location :: cs.point_of(event, 'locationInWindow')
+		location :: cs.objc.point_of(event, 'locationInWindow')
 		x :: f32(location.x * slot.scale)
 		y :: f32(f64(slot.height) - location.y * slot.scale)
 		cs.queue_event(slot_index, event_kind, x, y, button, .key_none, 0)

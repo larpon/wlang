@@ -7,65 +7,10 @@ fn (c &Context) backend_setup() ! {
 	gl := &GLState{
 		@allocator: c.allocator
 	}
-	egl_major := 0
-	egl_minor := 0
-	display := egl_get_display(c_egl_default_display)
-	if display == nil || egl_initialize(display, &egl_major, &egl_minor) == u32(0) {
-		// default display of Wayland or X11 session needs a native connection - others do not
-		$if !@os.android {
-			display = egl_get_platform_display(c_egl_platform_surfaceless, c_egl_default_display, nil)
-		}
-		if display == nil || egl_initialize(display, &egl_major, &egl_minor) == u32(0) {
-			c.allocator.free(gl)
-			return error('gfx: eglInitialize failed (egl error ${egl_get_error()})'@error)
-		}
-	}
-	egl_bind_api(c_egl_opengl_es_api)
-	// Android window surfaces use the context config apparently...
-	surface_bits :: $if @os.android { c_egl_pbuffer_bit | c_egl_window_bit } $else { c_egl_pbuffer_bit }
-	config_attrs := [15]int{
-		c_egl_surface_type,
-		surface_bits,
-		c_egl_renderable_type,
-		c_egl_opengl_es3_bit,
-		c_egl_red_size,
-		8,
-		c_egl_green_size,
-		8,
-		c_egl_blue_size,
-		8,
-		c_egl_alpha_size,
-		8,
-		c_egl_depth_size,
-		16,
-		c_egl_none,
-	}
-	config := &void(0)
-	config_count := 0
-	if egl_choose_config(display, &config_attrs[0], &config, 1, &config_count) == u32(0) || config_count < 1 {
-		egl_terminate(display)
+	gl_platform_setup(gl) or {
 		c.allocator.free(gl)
-		return error('gfx: eglChooseConfig found no RGBA8 pbuffer config'@error)
+		return err
 	}
-	pbuffer_attrs := [5]int{c_egl_width, 16, c_egl_height, 16, c_egl_none}
-	surface :: egl_create_pbuffer_surface(display, config, &pbuffer_attrs[0])
-	context_attrs := [3]int{c_egl_context_client_version, 3, c_egl_none}
-	egl_context :: egl_create_context(display, config, c_egl_no_context, &context_attrs[0])
-	if egl_context == nil {
-		egl_terminate(display)
-		c.allocator.free(gl)
-		return error('gfx: eglCreateContext failed (egl error ${egl_get_error()})'@error)
-	}
-	if egl_make_current(display, surface, surface, egl_context) == u32(0) {
-		egl_destroy_context(display, egl_context)
-		egl_terminate(display)
-		c.allocator.free(gl)
-		return error('gfx: eglMakeCurrent failed (egl error ${egl_get_error()})'@error)
-	}
-	gl.egl_display = display
-	gl.egl_context = egl_context
-	gl.egl_config = config
-	gl.egl_surface = surface
 	c.backend_state = gl
 	// tightly packed rgba8 up- and downloads
 	gl_pixel_store_i(c_gl_unpack_alignment, 1)
@@ -74,14 +19,21 @@ fn (c &Context) backend_setup() ! {
 	gl_minor := 0
 	gl_get_integer_v(c_gl_major_version, &gl_major)
 	gl_get_integer_v(c_gl_minor_version, &gl_minor)
-	gl.has_compute_shaders = gl_major > 3 || (gl_major == 3 && gl_minor >= 1)
+	// OpenGL ES 3.1 has compute shaders, OpenGL 4.1 Core of macOS has none
+	$if !@os.macos {
+		gl.has_compute_shaders = gl_major > 3 || (gl_major == 3 && gl_minor >= 1)
+	}
 	max_samples := 0
 	gl_get_integer_v(c_gl_max_samples, &max_samples)
 	gl.max_samples = max_samples
-	gl.color_program = gl_build_program(gl_color_vertex_source(), gl_color_fragment_source()) or {
+	vertex_array := u32(0)
+	gl_gen_vertex_arrays(1, &vertex_array)
+	gl_bind_vertex_array(vertex_array)
+	gl.vertex_array = vertex_array
+	gl.color_program = c.gl_build_generated_program(gl_color_vertex_source(gl.glsl, c.allocator), gl_color_fragment_source(gl.glsl, c.allocator)) or {
 		return error('gfx: building the gl color program failed: ${err.msg()}'@error)
 	}
-	gl.texture_program = gl_build_program(gl_texture_vertex_source(), gl_texture_fragment_source()) or {
+	gl.texture_program = c.gl_build_generated_program(gl_texture_vertex_source(gl.glsl, c.allocator), gl_texture_fragment_source(gl.glsl, c.allocator)) or {
 		return error('gfx: building the gl texture program failed: ${err.msg()}'@error)
 	}
 	primitive_buffer := u32(0)
@@ -94,16 +46,19 @@ fn (c &Context) backend_shutdown() {
 		return
 	}
 	gl := c.gl_state()
-	if gl.egl_display != nil {
-		egl_make_current(gl.egl_display, nil, nil, nil)
-		if gl.egl_context != nil {
-			egl_destroy_context(gl.egl_display, gl.egl_context)
-		}
-		if gl.egl_surface != nil {
-			egl_destroy_surface(gl.egl_display, gl.egl_surface)
-		}
-		egl_terminate(gl.egl_display)
+	if gl.primitive_buffer != u32(0) {
+		gl_delete_buffers(1, &gl.primitive_buffer)
 	}
+	if gl.texture_program != u32(0) {
+		gl_delete_program(gl.texture_program)
+	}
+	if gl.color_program != u32(0) {
+		gl_delete_program(gl.color_program)
+	}
+	if gl.vertex_array != u32(0) {
+		gl_delete_vertex_arrays(1, &gl.vertex_array)
+	}
+	gl_platform_shutdown(gl)
 	c.allocator.free(gl)
 	c.backend_state = nil
 }
@@ -118,8 +73,13 @@ fn (c &Context) backend_make_image(slot &ImageSlot) ! {
 	texture := u32(0)
 	gl_gen_textures(1, &texture)
 	gl_bind_texture(c_gl_texture_2d, texture)
-	// immutable storage allows compute image stores
-	gl_tex_storage_2d(c_gl_texture_2d, 1, c_gl_rgba8, slot.desc.width, slot.desc.height)
+	$if @os.macos {
+		// OpenGL 4.1 has no immutable textures
+		gl_tex_image_2d(c_gl_texture_2d, 0, int(c_gl_rgba8), slot.desc.width, slot.desc.height, 0, c_gl_rgba, c_gl_unsigned_byte, nil)
+	} $else {
+		// immutable storage allows compute image stores
+		gl_tex_storage_2d(c_gl_texture_2d, 1, c_gl_rgba8, slot.desc.width, slot.desc.height)
+	}
 	gl_tex_parameter_i(c_gl_texture_2d, c_gl_texture_min_filter, c_gl_nearest)
 	gl_tex_parameter_i(c_gl_texture_2d, c_gl_texture_mag_filter, c_gl_nearest)
 	gl_tex_parameter_i(c_gl_texture_2d, c_gl_texture_wrap_s, c_gl_clamp_to_edge)
@@ -321,16 +281,11 @@ fn (c &Context) backend_make_shader(slot &ShaderSlot) ! {
 		return error('gfx: shader compile failed: ${program.err}'@error)
 	}
 	slot.program = program
-	if program.kind == .compute && !c.gl_state().has_compute_shaders {
-		return error('gfx: compute shaders need GL ES 3.1'@error)
-	}
 	if program.kind == .fragment {
-		glsl :: shader_to_glsl_fragment(&program, c.allocator)
-		slot.gl_program = gl_build_program(gl_texture_vertex_source(), glsl) or {
-			c.allocator.free(glsl.str)
+		gl :: c.gl_state()
+		slot.gl_program = c.gl_build_generated_program(gl_texture_vertex_source(gl.glsl, c.allocator), shader_to_glsl_fragment(&program, gl.glsl, c.allocator)) or {
 			return error('gfx: translating the shader to GLSL failed: ${err.msg()}'@error)
 		}
-		c.allocator.free(glsl.str)
 	}
 }
 
@@ -343,6 +298,15 @@ fn (c &Context) backend_discard_shader(slot &ShaderSlot) {
 		program_free(&slot.program)
 		slot.program.valid = false
 	}
+}
+
+// gl_build_generated_program links a program of `vertex_source` and `fragment_source` and frees both sources.
+fn (c &Context) gl_build_generated_program(vertex_source string, fragment_source string) !u32 {
+	defer {
+		c.allocator.free(vertex_source.str)
+		c.allocator.free(fragment_source.str)
+	}
+	return gl_build_program(vertex_source, fragment_source)
 }
 
 fn gl_build_program(vertex_source string, fragment_source string) !u32 {

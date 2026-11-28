@@ -210,17 +210,17 @@ fn (c &Context) android_attach_surface(state &AndroidWindowState) ! {
 	$if !@d.gfx_backend || @d.gfx_backend == 'gl' {
 		gl :: c.gl_state()
 		visual_id := 0
-		egl_get_config_attrib(gl.egl_display, gl.egl_config, c_egl_native_visual_id, &visual_id)
+		egl_get_config_attrib(gl.platform.egl_display, gl.platform.egl_config, c_egl_native_visual_id, &visual_id)
 		ANativeWindow_setBuffersGeometry(native_window, 0, 0, i32(visual_id))
-		surface :: egl_create_window_surface(gl.egl_display, gl.egl_config, native_window, nil)
+		surface :: egl_create_window_surface(gl.platform.egl_display, gl.platform.egl_config, native_window, nil)
 		if surface == nil {
 			return error('gfx: eglCreateWindowSurface failed (egl error ${egl_get_error()})'@error)
 		}
-		if egl_make_current(gl.egl_display, surface, surface, gl.egl_context) == u32(0) {
-			egl_destroy_surface(gl.egl_display, surface)
+		if egl_make_current(gl.platform.egl_display, surface, surface, gl.platform.egl_context) == u32(0) {
+			egl_destroy_surface(gl.platform.egl_display, surface)
 			return error('gfx: eglMakeCurrent of the window surface failed (egl error ${egl_get_error()})'@error)
 		}
-		egl_swap_interval(gl.egl_display, if state.is_vsync { 1 } else { 0 })
+		egl_swap_interval(gl.platform.egl_display, if state.is_vsync { 1 } else { 0 })
 		state.egl_surface = surface
 	} $else {
 		ANativeWindow_setBuffersGeometry(native_window, 0, 0, c_android_format_rgba8)
@@ -235,8 +235,8 @@ fn (c &Context) android_detach_surface(state &AndroidWindowState) {
 	$if !@d.gfx_backend || @d.gfx_backend == 'gl' {
 		if state.egl_surface != nil {
 			gl :: c.gl_state()
-			egl_make_current(gl.egl_display, gl.egl_surface, gl.egl_surface, gl.egl_context)
-			egl_destroy_surface(gl.egl_display, state.egl_surface)
+			egl_make_current(gl.platform.egl_display, gl.platform.egl_surface, gl.platform.egl_surface, gl.platform.egl_context)
+			egl_destroy_surface(gl.platform.egl_display, state.egl_surface)
 			state.egl_surface = nil
 		}
 	}
@@ -440,7 +440,7 @@ pub fn (c &Context) present(window Window) ! {
 		gl_bind_framebuffer(c_gl_draw_framebuffer, 0)
 		gl_blit_framebuffer(0, 0, state.width, state.height, 0, 0, state.width, state.height, c_gl_color_buffer_bit, u32(c_gl_nearest))
 		gl_bind_framebuffer(c_gl_framebuffer, 0)
-		if egl_swap_buffers(gl.egl_display, state.egl_surface) == u32(0) {
+		if egl_swap_buffers(gl.platform.egl_display, state.egl_surface) == u32(0) {
 			return error('gfx: eglSwapBuffers failed (egl error ${egl_get_error()})'@error)
 		}
 	} $else {
@@ -468,7 +468,7 @@ pub fn (c &Context) set_vsync(window Window, is_vsync bool) ! {
 	state.is_vsync = is_vsync
 	$if !@d.gfx_backend || @d.gfx_backend == 'gl' {
 		if state.egl_surface != nil {
-			egl_swap_interval(c.gl_state().egl_display, if is_vsync { 1 } else { 0 })
+			egl_swap_interval(c.gl_state().platform.egl_display, if is_vsync { 1 } else { 0 })
 		}
 	}
 }

@@ -142,6 +142,7 @@ struct BufferSlot {
 	vk_memory   &void
 	wgpu_buffer &void
 	dx_buffer   &void // ID3D12Resource
+	mtl_buffer  &void // `MTLBuffer`
 }
 
 // ShaderDesc configures `make_shader`.
@@ -196,6 +197,9 @@ struct PipelineSlot {
 	wgpu_sample_count      int // of `wgpu_pipeline` and `wgpu_textured_pipeline`
 	wgpu_bind_group        &void // bind group of the shared uniform buffer
 	dx_pipeline            &void // PSO, built lazily
+	mtl_pipeline           &void // `MTLRenderPipelineState`, built lazily
+	mtl_textured_pipeline  &void // built on the first textured draw
+	mtl_sample_count       int // of `mtl_pipeline` and `mtl_textured_pipeline`
 }
 
 // Uniforms is the uniform data `draw` reads. An unset `mvp` is the zero matrix and draws nothing,

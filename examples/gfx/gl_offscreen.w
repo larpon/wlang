@@ -33,7 +33,6 @@ fn main() {
 	ctx.read_pixels(target, pixels) or { panic(err.msg()) }
 	assert pixel_at(pixels, 8, 8) == gfx.rgb(30, 60, 90)
 
-	// a full clip space quad, red on the left edge and green on the right
 	gradient_vertices := [
 		f32(-1.0), -1.0, 1.0, 0.0, 0.0, 1.0,
 		1.0, -1.0, 0.0, 1.0, 0.0, 1.0,
@@ -62,7 +61,7 @@ fn main() {
 	assert left_edge.r > 200 && left_edge.g < 60
 	assert right_edge.g > 200 && right_edge.r < 60
 
-	// a 2x2 texture (red, green / blue, white) stretched over the quad
+	// 2x2 texture (red, green / blue, white) stretched over quad
 	texture := ctx.make_image(width: 2, height: 2, usage: .dynamic) or { panic(err.msg()) }
 	texels := [u8(255), 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255]
 	ctx.update_image(texture, texels) or { panic(err.msg()) }
@@ -90,7 +89,7 @@ fn main() {
 	assert pixel_at(pixels, 12, 3).g > 200
 	assert pixel_at(pixels, 3, 12).b > 200
 
-	// a W shader dialect fragment translated to GLSL, ignoring the vertex color
+	// W shader dialect fragment translated to GLSL
 	magenta_shader := ctx.make_shader(source: 'fragment { out_color = vec4(1.0, 0.0, 1.0, 1.0); }') or {
 		panic(err.msg())
 	}

@@ -8,7 +8,7 @@ $import w.util.jobs
 c_gfx_suite_skipped_tests :: [
 	// builds `wlang` + run the gfx suite
 	'backend_dx_test.w', 'backend_gl_test.w',
-	'backend_vk_test.w', 'backend_webgpu_test.w',
+	'backend_vk_test.w', 'backend_webgpu_test.w', 'backend_metal_test.w',
 	'window_x11_test.w', 'window_virtual_test.w', 'public_api_test.w',
 	// runs `wlang` on example with the default backend
 	'compile_time_invaders_test.w',

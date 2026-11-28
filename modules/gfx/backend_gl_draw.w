@@ -1,39 +1,43 @@
 // Copyright(C) 2026 Lars Pontoppidan. All rights reserved.
 // Use of this source code is governed by an MIT license file distributed with this software package
 
-fn gl_color_vertex_source() string {
-	return 'attribute vec4 a_pos;
-attribute vec4 a_color;
+$import mem
+
+// gl_color_vertex_source returns the vertex color vertex shader in `dialect`, it maps the 0 to 1 depth of `u_mvp` onto
+// the -1 to 1 depth of GL clip space.
+fn gl_color_vertex_source(dialect GLSLDialect, allocator mem.Allocator) string {
+	return '${dialect.version}${dialect.vertex_input} vec4 a_pos;
+${dialect.vertex_input} vec4 a_color;
 uniform mat4 u_mvp;
-varying vec4 v_color;
+${dialect.vertex_output} vec4 v_color;
 void main() {
 	v_color = a_color;
 	gl_Position = u_mvp * a_pos;
 	gl_Position.z = (2.0 * gl_Position.z) - gl_Position.w;
 	gl_PointSize = 1.0;
 }
-'
+'@(allocator)
 }
 
-fn gl_color_fragment_source() string {
-	return 'precision highp float;
-varying vec4 v_color;
+fn gl_color_fragment_source(dialect GLSLDialect, allocator mem.Allocator) string {
+	return '${dialect.version}${dialect.fragment_precision}${dialect.fragment_input} vec4 v_color;
 uniform vec4 u_tint;
-void main() {
-	gl_FragColor = v_color * u_tint;
+${dialect.fragment_output}void main() {
+	${dialect.fragment_color} = v_color * u_tint;
 }
-'
+'@(allocator)
 }
 
-// gl_texture_vertex_source returns the textured vertex shader, `u_uv_flip` is `1.0` for a render target texture, its GL rows are bottom-up.
-fn gl_texture_vertex_source() string {
-	return 'attribute vec4 a_pos;
-attribute vec4 a_color;
-attribute vec2 a_uv;
+// gl_texture_vertex_source returns the textured vertex shader in `dialect`, `u_uv_flip` is `1.0` for a render target
+// texture, its GL rows are bottom-up.
+fn gl_texture_vertex_source(dialect GLSLDialect, allocator mem.Allocator) string {
+	return '${dialect.version}${dialect.vertex_input} vec4 a_pos;
+${dialect.vertex_input} vec4 a_color;
+${dialect.vertex_input} vec2 a_uv;
 uniform mat4 u_mvp;
 uniform float u_uv_flip;
-varying vec4 v_color;
-varying vec2 v_uv;
+${dialect.vertex_output} vec4 v_color;
+${dialect.vertex_output} vec2 v_uv;
 void main() {
 	v_color = a_color;
 	v_uv = vec2(a_uv.x, mix(a_uv.y, 1.0 - a_uv.y, u_uv_flip));
@@ -41,19 +45,28 @@ void main() {
 	gl_Position.z = (2.0 * gl_Position.z) - gl_Position.w;
 	gl_PointSize = 1.0;
 }
-'
+'@(allocator)
 }
 
-fn gl_texture_fragment_source() string {
-	return 'precision highp float;
-varying vec4 v_color;
-varying vec2 v_uv;
+fn gl_texture_fragment_source(dialect GLSLDialect, allocator mem.Allocator) string {
+	return '${dialect.version}${dialect.fragment_precision}${dialect.fragment_input} vec4 v_color;
+${dialect.fragment_input} vec2 v_uv;
 uniform vec4 u_tint;
 uniform sampler2D u_tex;
-void main() {
-	gl_FragColor = texture2D(u_tex, v_uv) * v_color * u_tint;
+${dialect.fragment_output}void main() {
+	${dialect.fragment_color} = ${dialect.texture_fn}(u_tex, v_uv) * v_color * u_tint;
 }
-'
+'@(allocator)
+}
+
+// gl_fullscreen_vertex_source returns the vertex shader of a compute fragment pass in `dialect`, `a_pos` is in clip
+// space.
+fn gl_fullscreen_vertex_source(dialect GLSLDialect, allocator mem.Allocator) string {
+	return '${dialect.version}${dialect.vertex_input} vec2 a_pos;
+void main() {
+	gl_Position = vec4(a_pos, 0.0, 1.0);
+}
+'@(allocator)
 }
 
 // gl_custom_program returns the translated GL program of the shader of `pipeline`, or `0`.
@@ -267,23 +280,79 @@ fn gl_uniform_location(program u32, name string) int {
 // backend_discard_pipeline does nothing, GL programs belong to shaders.
 fn (c &Context) backend_discard_pipeline(slot &PipelineSlot) {}
 
+// backend_dispatch runs compute shader `shader` for all pixels of `slot`, as a compute program if the context has
+// compute shaders, else as a fragment pass over the image.
 fn (c &Context) backend_dispatch(shader &ShaderProgram, slot &ImageSlot) ! {
-	glsl :: shader_to_glsl_compute(shader, c.allocator)
-	if glsl == '' {
-		return error('gfx: gl could not translate the compute shader to GLSL'@error)
+	$if !@os.macos {
+		if c.gl_state().has_compute_shaders {
+			c.gl_dispatch_compute_program(shader, slot)!
+			return
+		}
 	}
-	compute_program :: gl_build_compute_program(glsl) or {
+	c.gl_dispatch_fragment_pass(shader, slot)!
+}
+
+// OpenGL 4.1 Core of macOS has no compute shaders and no image stores
+$if !@os.macos {
+	fn (c &Context) gl_dispatch_compute_program(shader &ShaderProgram, slot &ImageSlot) ! {
+		glsl :: shader_to_glsl_compute(shader, c.allocator)
+		if glsl == '' {
+			return error('gfx: gl could not translate the compute shader to GLSL'@error)
+		}
+		compute_program :: gl_build_compute_program(glsl) or {
+			c.allocator.free(glsl.str)
+			return error('gfx: gl compute shader build failed: ${err.msg()}'@error)
+		}
 		c.allocator.free(glsl.str)
-		return error('gfx: gl compute shader build failed: ${err.msg()}'@error)
+		gl_use_program(compute_program)
+		gl_bind_image_texture(u32(0), slot.gl_texture, 0, u8(0), 0, c_gl_write_only, c_gl_rgba8)
+		is_bottom_up :: if gl_is_bottom_up(slot) { 1 } else { 0 }
+		gl_uniform1i(gl_uniform_location(compute_program, 'u_is_bottom_up'), is_bottom_up)
+		gl_dispatch_compute(u32(slot.desc.width), u32(slot.desc.height), u32(1))
+		gl_memory_barrier(c_gl_all_barrier_bits)
+		gl_delete_program(compute_program)
 	}
-	c.allocator.free(glsl.str)
-	gl_use_program(compute_program)
-	gl_bind_image_texture(u32(0), slot.gl_texture, 0, u8(0), 0, c_gl_write_only, c_gl_rgba8)
+}
+
+// gl_dispatch_fragment_pass computes `shader` for all pixels of `slot` with a fragment shader over one triangle
+// covering the image, writing the result without blending.
+fn (c &Context) gl_dispatch_fragment_pass(shader &ShaderProgram, slot &ImageSlot) ! {
+	gl :: c.gl_state()
+	program :: c.gl_build_generated_program(gl_fullscreen_vertex_source(gl.glsl, c.allocator), shader_to_glsl_compute_fragment(shader, gl.glsl, c.allocator)) or {
+		return error('gfx: gl compute fragment shader build failed: ${err.msg()}'@error)
+	}
+
+	// a dynamic image has no framebuffer, its GL rows are top-down
+	framebuffer := slot.gl_framebuffer
+	if framebuffer == u32(0) {
+		gl_gen_framebuffers(1, &framebuffer)
+		gl_bind_framebuffer(c_gl_framebuffer, framebuffer)
+		gl_framebuffer_texture_2d(c_gl_framebuffer, c_gl_color_attachment0, c_gl_texture_2d, slot.gl_texture, 0)
+	}
+	gl_bind_framebuffer(c_gl_framebuffer, framebuffer)
+	gl_viewport(0, 0, slot.desc.width, slot.desc.height)
+	gl_disable(c_gl_scissor_test)
+	gl_disable(c_gl_depth_test)
+	gl_disable(c_gl_blend)
+	gl_use_program(program)
+	gl_uniform2f(gl_uniform_location(program, 'u_dims'), f32(slot.desc.width), f32(slot.desc.height))
 	is_bottom_up :: if gl_is_bottom_up(slot) { 1 } else { 0 }
-	gl_uniform1i(gl_uniform_location(compute_program, 'u_is_bottom_up'), is_bottom_up)
-	gl_dispatch_compute(u32(slot.desc.width), u32(slot.desc.height), u32(1))
-	gl_memory_barrier(c_gl_all_barrier_bits)
-	gl_delete_program(compute_program)
+	gl_uniform1i(gl_uniform_location(program, 'u_is_bottom_up'), is_bottom_up)
+	// one triangle covers the clip space square
+	triangle := [6]f32{-1.0, -1.0, 3.0, -1.0, -1.0, 3.0}
+	gl_bind_buffer(c_gl_array_buffer, gl.primitive_buffer)
+	gl_buffer_data(c_gl_array_buffer, isize(6 * 4), &triangle[0], c_gl_dynamic_draw)
+	position_location :: gl_get_attrib_location(program, &char('a_pos'.str))
+	gl_enable_vertex_attrib_array(u32(position_location))
+	gl_vertex_attrib_pointer(u32(position_location), 2, c_gl_float, u8(0), 2 * 4, &void(usize(0)))
+	gl_draw_arrays(c_gl_triangles, 0, 3)
+	gl_disable_vertex_attrib_array(u32(position_location))
+	gl_bind_framebuffer(c_gl_framebuffer, 0)
+	if framebuffer != slot.gl_framebuffer {
+		gl_delete_framebuffers(1, &framebuffer)
+	}
+	gl_delete_program(program)
+	gl_finish()
 }
 
 fn (c &Context) backend_draw_geometry(topology PrimitiveType, vertices []f32, vertex_count int) {
