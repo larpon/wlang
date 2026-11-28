@@ -102,3 +102,41 @@ fn main() {
 	res_d := os.execute('${w_bin} -cflags -DW_GUARDED_VALUE=3 -b c run ${prog}'@(a), a)
 	assert res_d.output.contains('value: 3'), 'expected the -cflags define, got:\n${res_d.output}'
 }
+
+fn test_guarded_c_block_define_goes_before_includes() {
+	a := context.temp_allocator
+	w_bin := build.w(name: 'w_cc_flag_test', allocator: a) or { panic(err.msg()) }
+	prog := os.join_path(os.w_tmp_dir(a), 'w_cc_guarded_feature_${os.getpid()}.w'@(a), a)
+	src := r"libc :: $system_library 'libc'
+$c libc {
+	#if !defined(W_NO_FEATURE)
+	#define W_FEATURE_MACRO 1
+	#endif
+	#ifndef _WIN32
+	#include <errno.h>
+	#endif
+	#define w_feature_value() W_FEATURE_MACRO
+}
+
+fn feature_value() int $foreign libc 'w_feature_value'
+
+fn main() {
+	println('value: ${feature_value()}')
+}
+"
+	os.write_file(prog, src, a) or { panic(err.msg()) }
+	out_c := os.join_path(os.w_tmp_dir(a), 'w_cc_guarded_feature_${os.getpid()}.c'@(a), a)
+	defer {
+		os.rm(prog, a) or {}
+		os.rm(out_c, a) or {}
+	}
+
+	res := os.execute('${w_bin} -o ${out_c} ${prog}'@(a), a)
+	assert res.exit_code == 0, 'expected success writing C source, got:\n${res.output}'
+	c_src := os.read_file(out_c, a) or { panic(err.msg()) }
+	stdio_pos := c_src.index('#include <stdio.h>') or { -1 }
+	define_pos := c_src.index('#define W_FEATURE_MACRO') or { -1 }
+	errno_pos := c_src.index('#include <errno.h>') or { -1 }
+	assert define_pos >= 0 && define_pos < stdio_pos, 'expected the guarded `#define` before the includes'
+	assert errno_pos > stdio_pos, 'expected the guarded `#include` after the prologue includes'
+}

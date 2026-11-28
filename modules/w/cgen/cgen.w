@@ -809,6 +809,8 @@ fn (g &Gen) collect_flags() cc.Flags {
 	al := g.allocator
 	flags := cc.make_flags(al)
 	cond_depth := 0 // nesting of `#if`/`#ifdef`/`#ifndef` in the `$c` lines
+	group := strings.new_builder(256, al) // lines of the open top level `#if` group
+	group_has_code := false
 	for f in g.facts.c_flags {
 		if f.lib !in g.used_foreign_libs {
 			continue
@@ -823,19 +825,40 @@ fn (g &Gen) collect_flags() cc.Flags {
 			}
 			.line {
 				directive :: c_directive(text, al)
-				if directive == 'if' || directive == 'ifdef' || directive == 'ifndef' {
+				is_cond_open :: directive == 'if' || directive == 'ifdef' || directive == 'ifndef'
+				if is_cond_open {
 					cond_depth++
 				} else if directive == 'endif' {
 					cond_depth--
 				}
-				if directive == 'define' && cond_depth == 0 {
-					g.defines_b.writeln(text)
+				if cond_depth == 0 && !is_cond_open && directive != 'endif' {
+					if directive == 'define' {
+						g.defines_b.writeln(text)
+					} else {
+						g.prologue.writeln(text) // #include / raw C line
+					}
 				} else {
-					g.prologue.writeln(text) // #include / raw C line
+					// put top level `#if` group of solely conditionals + `#define`/`#undef` lines before
+					// includes so feature macros like `_FILE_OFFSET_BITS` can be conditional...
+					group.writeln(text)
+					if !is_cond_open && directive !in ['elif', 'else', 'endif', 'define', 'undef'] {
+						group_has_code = true
+					}
+					if cond_depth <= 0 {
+						if group_has_code {
+							g.prologue.write_bytes(group)
+						} else {
+							g.defines_b.write_bytes(group)
+						}
+						group.clear()
+						group_has_code = false
+					}
 				}
 			}
 		}
 	}
+	g.prologue.write_bytes(group) // an unclosed `#if` group
+	group.free()
 	return flags
 }
 
