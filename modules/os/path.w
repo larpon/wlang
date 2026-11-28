@@ -56,6 +56,10 @@ fn c_chmod(path &char, mode u32) int $foreign libc 'chmod'
 fn c_chdir(path &char) int $foreign libc 'chdir'
 
 $if @os.macos {
+	$c libc {
+		#include <libproc.h>
+	}
+
 	fn proc_pidpath(pid int, buf &void, size u32) int $foreign libc
 }
 

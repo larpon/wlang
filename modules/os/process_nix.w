@@ -28,6 +28,12 @@ fn c_kill(pid int, sig int) int $foreign libc 'kill'
 
 fn c_waitpid(pid int, wstatus &int, options int) int $foreign libc 'waitpid'
 
+$if @os.macos {
+	$c libc {
+		#include <spawn.h>
+	}
+}
+
 fn c_posix_spawn(pid &int, path &char, file_actions &&void, attrp &&void, argv &&char, envp &&char) int $foreign libc 'posix_spawn'
 
 fn c_posix_spawnattr_init(attr &&void) int $foreign libc 'posix_spawnattr_init'
