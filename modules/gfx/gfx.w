@@ -590,7 +590,7 @@ $load './term.w'
 // Use `-d gfx_window=none` to disable windows (not the OS, unfortunately, hehe)
 // Use `-d gfx_window=virtual` for rendering to virtual software windows, default is a 1920x1080 display, useful for headless tests/CI etc.
 // Use `-d gfx_window=virtual:1280x720,1600x1200@2` to add available virtual display sizes to the listed `WxH[@scale]` displays.
-// TODO: macOS misses windows / gamepads...
+// TODO: macOS misses gamepads...
 $load './window_common.w'
 $if @d.gfx_window && @d.gfx_window != 'none' && @d.gfx_window != 'x11' {
 	$load './window_virtual.w'
@@ -612,6 +612,9 @@ $if @d.gfx_window && @d.gfx_window != 'none' && @d.gfx_window != 'x11' {
 } $else $if @os.windows && !(@d.gfx_window && @d.gfx_window == 'none') {
 	$load './window_win32.w'
 	$load './gamepad_xinput.w'
+} $else $if @os.macos && !(@d.gfx_window && @d.gfx_window == 'none') {
+	$load './window_cocoa.w'
+	$load './gamepad_none.w'
 } $else {
 	$load './window_none.w'
 	$load './gamepad_none.w'
