@@ -20,10 +20,7 @@ fn pixel_at(pixels []u8, x int, y int) gfx.Color {
 }
 
 fn main() {
-	ctx := gfx.new() or {
-		println('gl offscreen skipped: ${err.msg()}')
-		return
-	}
+	ctx := gfx.new() or { panic('gl offscreen: gfx.new failed: ${err.msg()}') }
 	target := ctx.make_image(width: c_target_size, height: c_target_size) or { panic(err.msg()) }
 	pixels := []u8{len: c_target_size * c_target_size * 4}
 

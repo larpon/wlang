@@ -19,10 +19,6 @@ fn test_dx_offscreen() {
 		assert false, 'directx backend unavailable (exit ${res.exit_code}):\n${res.output}'
 		return
 	}
-	if res.output.contains('no DirectX device') {
-		assert false, res.output.trim_space(a)
-		return
-	}
 	assert res.output.contains('dx offscreen ok'), 'directx backend did not render:\n${res.output}'
 
 	eprintln('[OK] directx backend rendered offscreen (clear + readback + triangle + primitives + custom HLSL shader)')

@@ -18,10 +18,6 @@ fn test_metal_offscreen() {
 		assert false, 'metal backend unavailable (exit ${res.exit_code}):\n${res.output}'
 		return
 	}
-	if res.output.contains('metal offscreen skipped') {
-		assert false, res.output.trim_space(a)
-		return
-	}
 	assert res.output.contains('metal offscreen ok'), 'metal backend did not render:\n${res.output}'
 	eprintln('[OK] metal backend rendered offscreen (clear + readback + triangles + texture + MSL shaders)')
 }

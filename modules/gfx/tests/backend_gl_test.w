@@ -16,10 +16,6 @@ fn test_gl_offscreen() {
 		assert false, 'gl backend unavailable (exit ${res.exit_code}):\n${res.output}'
 		return
 	}
-	if res.output.contains('gl offscreen skipped') {
-		assert false, res.output.trim_space(a)
-		return
-	}
 	assert res.output.contains('gl offscreen ok'), 'gl backend did not render:\n${res.output}'
 	eprintln('[OK] gl backend rendered offscreen via EGL')
 }

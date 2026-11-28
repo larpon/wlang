@@ -18,10 +18,6 @@ fn test_vk_offscreen() {
 		assert false, 'vulkan backend unavailable (exit ${res.exit_code}):\n${res.output}'
 		return
 	}
-	if res.output.contains('no Vulkan device') {
-		assert false, res.output.trim_space(a)
-		return
-	}
 	assert res.output.contains('vk offscreen ok'), 'vulkan backend did not render:\n${res.output}'
 	eprintln('[OK] vulkan backend rendered offscreen (clear + readback + triangle + primitives + custom SPIR-V shader)')
 }

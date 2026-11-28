@@ -20,10 +20,7 @@ fn pixel_at(pixels []u8, width int, x int, y int) gfx.Color {
 }
 
 fn main() {
-	ctx := gfx.new() or {
-		println('no Vulkan device: skipping (${err.msg()})')
-		return
-	}
+	ctx := gfx.new() or { panic('vulkan offscreen: gfx.new failed: ${err.msg()}') }
 	background :: gfx.rgb(30, 60, 90)
 
 	clear_target := ctx.make_image(width: 16, height: 16) or { panic(err.msg()) }

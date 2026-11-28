@@ -18,10 +18,6 @@ fn test_webgpu_offscreen() {
 		assert false, 'webgpu backend unavailable (exit ${res.exit_code}):\n${res.output}'
 		return
 	}
-	if res.output.contains('no WebGPU device') {
-		assert false, res.output.trim_space(a)
-		return
-	}
 	assert res.output.contains('webgpu offscreen ok'), 'webgpu backend did not render:\n${res.output}'
 	eprintln('[OK] webgpu backend rendered offscreen (clear + texture readback + triangle + primitives)')
 }
