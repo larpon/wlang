@@ -54,3 +54,63 @@ fn test_callback_uses_context() {
 	assert words[1] == 'to'
 	assert words[2] == 'three'
 }
+
+struct Counter {
+	n int
+}
+
+fn (c &Counter) compare_desc(a &int, b &int) int {
+	c.n++
+	return *b - *a
+}
+
+fn (c &Counter) add(amount int) int {
+	c.n += amount
+	return c.n
+}
+
+@[c_abi]
+alias CounterAddFn = fn (counter &void, amount int) int
+
+fn add_via_method_callback.<$T>(counter &$T, amount int) int {
+	add := CounterAddFn(&void(T.add))
+	return add(&void(counter), amount)
+}
+
+fn test_method_value_callback_gets_its_receiver() {
+	counter := Counter{}
+	add := CounterAddFn(&void(Counter.add))
+	assert add(&void(&counter), 3) == 3
+	assert add(&void(&counter), 4) == 7
+	assert counter.n == 7
+}
+
+fn test_method_value_callback_of_a_poly_fn() {
+	counter := Counter{}
+	assert add_via_method_callback(&counter, 5) == 5
+	assert counter.n == 5
+}
+
+enum StepResult {
+	running
+	done
+}
+
+fn (c &Counter) step(limit int) StepResult {
+	c.n++
+	return if c.n >= limit { .done } else { .running }
+}
+
+@[c_abi]
+alias CounterStepFn = fn (counter &void, limit int) StepResult
+
+fn test_method_value_callback_returns_an_enum() {
+	counter := Counter{}
+	step := CounterStepFn(&void(Counter.step))
+	result := StepResult.running
+	for result == .running {
+		result = step(&void(&counter), 4)
+	}
+	assert counter.n == 4
+	assert result == .done
+}

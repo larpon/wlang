@@ -71,9 +71,15 @@ fn (g &Gen) gen_expr(id ast.ExprId) string {
 fn (g &Gen) gen_cast(e &ast.Expr) string {
 	ct := g.c_type(e.data.group.tid)
 	inner :: g.a.expr(e.data.group.left)
-	if inner.kind == .ident && g.types_reg.is_ref(g.unalias_type(g.resolve_type(e.data.group.tid))) {
-		if key := g.resolve_fn_key(inner.data.ident.value, inner.data.ident.scope_id) {
-			if inner.data.ident.value !in g.local_types {
+	if g.types_reg.is_ref(g.unalias_type(g.resolve_type(e.data.group.tid))) {
+		if inner.kind == .ident {
+			if key := g.resolve_fn_key(inner.data.ident.value, inner.data.ident.scope_id) {
+				if inner.data.ident.value !in g.local_types {
+					return g.c_callback(key, ct)
+				}
+			}
+		} else if inner.kind == .member {
+			if key := g.method_value_key(e.data.group.left) {
 				return g.c_callback(key, ct)
 			}
 		}
@@ -1309,6 +1315,14 @@ fn (g &Gen) foreign_symbol(ident string, scope_id string) ?string {
 		return none
 	}
 	return if fe.foreign_symbol != '' { fe.foreign_symbol } else { fe.value }
+}
+
+pub fn (g &Gen) method_value_key(id ast.ExprId) ?string {
+	access := g.facts.access_table.access_of(g.a.scope_id, id) or { return none }
+	if access.kind == .method && g.fn_keys[access.method_scope_id] {
+		return access.method_scope_id
+	}
+	return none
 }
 
 pub fn (g &Gen) member_call_key(id ast.ExprId, e &ast.Expr) ?string {

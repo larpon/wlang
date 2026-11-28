@@ -1260,6 +1260,14 @@ fn (g &IRGen) cast(e &ast.Expr) Val {
 			}
 		}
 	}
+	if inner.kind == .member && g.ts.is_ref(g.resolver.unalias_type(t)) {
+		if key := g.resolver.method_value_key(e.data.group.left) {
+			return Val{
+				reg: g.c_callback(key)
+				tid: t
+			}
+		}
+	}
 	v := g.expr(e.data.group.left)
 	if v.is_addr || g.is_aggregate(t) {
 		return Val{

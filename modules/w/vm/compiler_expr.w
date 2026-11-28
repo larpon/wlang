@@ -1928,37 +1928,53 @@ fn (c &Compiler) c_callback_sig(expr ast.Expr) ?string {
 		return none
 	}
 	inner := c.ast.expr(expr.data.group.left)
-	if inner.kind != .ident {
+	ft := types.TypeId(0)
+	type_scope_id := inner.data.ident.scope_id
+	if inner.kind == .member {
+		access := c.facts().access_table.access_of(c.ast.scope_id, expr.data.group.left) or { return none }
+		if access.kind != .method {
+			return none
+		}
+		type_scope_id = facts.parent_scope_id(access.method_scope_id)
+		ft = c.facts().find_fn_tid(access.method_scope_id.all_after_last('.'), type_scope_id)
+		if ft <= 0 {
+			return none
+		}
+	} else if inner.kind == .ident {
+		ft = c.infer.infer_type_of_expr(c.ast, inner.data.ident.scope_id, inner) or { return none }
+	} else {
 		return none
 	}
-	ft := c.infer.infer_type_of_expr(c.ast, inner.data.ident.scope_id, inner) or { return none }
 	frec :: ts.get(ft)
 	if frec.kind != .fn_type || frec.refs > 0 || frec.data.fnt.is_c_abi {
 		return none
 	}
 	sig := []u8{cap: frec.data.fnt.params.len + 1, @allocator: c.config.allocator}
 	if frec.data.fnt.return_type != 0 {
-		sig << c.c_callback_sig_byte(frec.data.fnt.return_type, inner) or { return none }
+		sig << c.c_callback_sig_byte(frec.data.fnt.return_type, type_scope_id, inner) or { return none }
 	} else {
 		sig << u8(types.Prim.unknown)
 	}
 	for p in frec.data.fnt.params {
-		sig << c.c_callback_sig_byte(p.tid, inner) or { return none }
+		sig << c.c_callback_sig_byte(p.tid, type_scope_id, inner) or { return none }
 	}
 	return sig.bytestr(c.config.allocator)
 }
 
-// c_callback_sig_byte returns the `c_callback` signature byte of `t`.
-fn (c &Compiler) c_callback_sig_byte(t types.TypeId, ident ast.Expr) ?u8 {
+// c_callback_sig_byte returns the `c_callback` signature byte of `t` declared in `type_scope_id`.
+fn (c &Compiler) c_callback_sig_byte(t types.TypeId, type_scope_id string, ident ast.Expr) ?u8 {
 	ts := c.types_reg()
-	rec := ts.get(ts.unwrap_alias(resolve_type_ref(c.facts(), t, ident.data.ident.scope_id)))
+	rec := ts.get(ts.unwrap_alias(resolve_type_ref(c.facts(), t, type_scope_id)))
 	if rec.refs > 0 {
 		return bytecode.c_callback_ptr
 	}
 	if rec.kind == .primitive && rec.data.prim.prim.is_typed() {
 		return u8(rec.data.prim.prim)
 	}
-	c.error('(${@code.file}:${@code.line}) `${ident.data.ident.value}` can not be a C callback, `${ts.ident(t)}` is not a primitive or a reference'@error,
+	if rec.kind == .enum_type {
+		return u8(rec.data.en.as_prim)
+	}
+	c.error('(${@code.file}:${@code.line}) `${ident.data.ident.value}` can not be a C callback, `${ts.ident(t)}` is not a primitive, an enum or a reference'@error,
 		pos: ident.pos
 	)
 	return none
