@@ -22,6 +22,13 @@ fn c_stat(path &char, buf &void) int $foreign libc 'stat'
 
 fn c_lstat(path &char, buf &void) int $foreign libc 'lstat'
 
+// c_stat_inode64 is the VM's `stat` on amd64 macOS. It fills `struct stat` with 64-bit `ino_t`, like the C backend's
+// `stat` (`stat$INODE64` in `<sys/stat.h>`). Symbol `stat` uses the old layout with 32-bit `ino_t`.
+fn c_stat_inode64(path &char, buf &void) int $foreign libc 'stat$INODE64'
+
+// c_lstat_inode64 is the VM's `lstat` on amd64 macOS, see `c_stat_inode64`.
+fn c_lstat_inode64(path &char, buf &void) int $foreign libc 'lstat$INODE64'
+
 fn c_symlink(origin &char, link_path &char) int $foreign libc 'symlink'
 
 // c_syscall_path_buf is `syscall(nr, path, buf)`, used for `stat64`/`lstat64` on 32-bit Linux. Old glibc (< 2.33)
@@ -66,6 +73,13 @@ fn c_opendir(path &char) &void $foreign libc 'opendir'
 
 fn c_readdir(dir &void) &void $foreign libc 'readdir'
 
+// c_opendir_inode64 is the VM's `opendir` on amd64 macOS for `c_readdir_inode64`.
+fn c_opendir_inode64(path &char) &void $foreign libc 'opendir$INODE64'
+
+// c_readdir_inode64 is the VM's `readdir` on amd64 macOS. It returns `struct dirent` with 64-bit `ino_t`, like the C
+// backend's `readdir` (`readdir$INODE64` in `<dirent.h>`).
+fn c_readdir_inode64(dir &void) &void $foreign libc 'readdir$INODE64'
+
 // c_readdir64 is the VM's `readdir` on 32-bit Linux: the C backend's `readdir` is `readdir64`
 // (`_FILE_OFFSET_BITS` and `<dirent.h>`), and both have to read the same `struct dirent64` layout.
 fn c_readdir64(dir &void) &void $foreign libc 'readdir64'
@@ -75,7 +89,18 @@ fn __readdir(dir &void) &void {
 	$if @os.linux && (@arch.arm32 || @arch.i386) && !@backend.c {
 		return c_readdir64(dir)
 	}
+	$if @os.macos && @arch.amd64 && !@backend.c {
+		return c_readdir_inode64(dir)
+	}
 	return c_readdir(dir)
+}
+
+// __opendir returns the C `DIR` of folder `path` for `__readdir`, or `nil`.
+fn __opendir(path &char) &void {
+	$if @os.macos && @arch.amd64 && !@backend.c {
+		return c_opendir_inode64(path)
+	}
+	return c_opendir(path)
 }
 
 // __stat calls C's `stat` (`lstat` if `follow_links` is `false`) and returns its result.
@@ -83,6 +108,12 @@ fn __stat(path &char, buf &void, follow_links bool) int {
 	$if @os.linux && (@arch.arm32 || @arch.i386) {
 		nr :: if follow_links { c_sys_stat64 } else { c_sys_lstat64 }
 		return int(c_syscall_path_buf(isize(nr), path, buf))
+	}
+	$if @os.macos && @arch.amd64 && !@backend.c {
+		if follow_links {
+			return c_stat_inode64(path, buf)
+		}
+		return c_lstat_inode64(path, buf)
 	}
 	if follow_links {
 		return c_stat(path, buf)
@@ -865,7 +896,7 @@ pub fn ls(path string, a mem.Allocator) ![]string {
 		FindClose(handle)
 		alloc.free(data)
 	} $else {
-		handle :: c_opendir(&char(path.str))
+		handle :: __opendir(&char(path.str))
 		if handle == nil {
 			return error('ls cannot open the folder "${path}"'@error)
 		}
