@@ -509,4 +509,7 @@ fn (c &Context) wgpu_state() &WGPUState {
 $load './shader_wgsl.w'
 $load './backend_webgpu_setup.w'
 $load './backend_webgpu_draw.w'
+$if @os.windows {
+	$load './backend_webgpu_win32.w'
+}
 $load './geometry_2d.w'

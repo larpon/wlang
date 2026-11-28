@@ -5,6 +5,8 @@ $if @os.windows {
 	libvulkan :: $system_library 'vulkan-1'
 
 	$c libvulkan {
+		// declares the Win32 surface of `backend_vk_win32.w`
+		#define VK_USE_PLATFORM_WIN32_KHR
 		#include <vulkan/vulkan.h>
 		$flag .ld -lvulkan-1
 	}
@@ -32,10 +34,14 @@ struct VkApplicationInfo {
 
 @[foreign: libvulkan; size: 64]
 struct VkInstanceCreateInfo {
-	sType            u32
-	pNext            &void
-	flags            u32
-	pApplicationInfo &VkApplicationInfo
+	sType                   u32
+	pNext                   &void
+	flags                   u32
+	pApplicationInfo        &VkApplicationInfo
+	enabledLayerCount       u32
+	ppEnabledLayerNames     &void
+	enabledExtensionCount   u32
+	ppEnabledExtensionNames &void
 }
 
 @[foreign: libvulkan; size: 40]
@@ -50,11 +56,21 @@ struct VkDeviceQueueCreateInfo {
 
 @[foreign: libvulkan; size: 72]
 struct VkDeviceCreateInfo {
-	sType                u32
-	pNext                &void
-	flags                u32
-	queueCreateInfoCount u32
-	pQueueCreateInfos    &VkDeviceQueueCreateInfo
+	sType                   u32
+	pNext                   &void
+	flags                   u32
+	queueCreateInfoCount    u32
+	pQueueCreateInfos       &VkDeviceQueueCreateInfo
+	enabledLayerCount       u32
+	ppEnabledLayerNames     &void
+	enabledExtensionCount   u32
+	ppEnabledExtensionNames &void
+}
+
+@[foreign: libvulkan; size: 260]
+struct VkExtensionProperties {
+	extensionName [256]u8
+	specVersion   u32
 }
 
 @[foreign: libvulkan; size: 12]
@@ -153,13 +169,15 @@ struct VkCommandBuffer_T {}
 
 @[foreign: libvulkan; size: 72]
 struct VkSubmitInfo {
-	sType              u32
-	pNext              &void
-	waitSemaphoreCount u32
-	pWaitSemaphores    &void
-	pWaitDstStageMask  &void
-	commandBufferCount u32
-	pCommandBuffers    &&VkCommandBuffer_T
+	sType                u32
+	pNext                &void
+	waitSemaphoreCount   u32
+	pWaitSemaphores      &void
+	pWaitDstStageMask    &void
+	commandBufferCount   u32
+	pCommandBuffers      &&VkCommandBuffer_T
+	signalSemaphoreCount u32
+	pSignalSemaphores    &void
 }
 
 @[foreign: libvulkan; size: 12]
@@ -823,6 +841,8 @@ fn vk_cmd_copy_image_to_buffer(command_buffer &void, image &void, layout u32, bu
 fn vk_cmd_copy_buffer_to_image(command_buffer &void, buffer &void, image &void, layout u32, region_count u32, regions &VkBufferImageCopy) $foreign libvulkan 'vkCmdCopyBufferToImage'
 fn vk_queue_submit(queue &void, count u32, submits &VkSubmitInfo, fence &void) int $foreign libvulkan 'vkQueueSubmit'
 fn vk_queue_wait_idle(queue &void) int $foreign libvulkan 'vkQueueWaitIdle'
+fn vk_enumerate_instance_extension_properties(layer &char, count &u32, properties &VkExtensionProperties) int $foreign libvulkan 'vkEnumerateInstanceExtensionProperties'
+fn vk_enumerate_device_extension_properties(physical_device &void, layer &char, count &u32, properties &VkExtensionProperties) int $foreign libvulkan 'vkEnumerateDeviceExtensionProperties'
 fn vk_create_buffer(device &void, info &VkBufferCreateInfo, allocator &void, out &&void) int $foreign libvulkan 'vkCreateBuffer'
 fn vk_destroy_buffer(device &void, buffer &void, allocator &void) $foreign libvulkan 'vkDestroyBuffer'
 fn vk_get_buffer_memory_requirements(device &void, buffer &void, out &VkMemoryRequirements) $foreign libvulkan 'vkGetBufferMemoryRequirements'
@@ -859,6 +879,8 @@ struct VkState {
 	immediate_pipeline_points        &void
 	immediate_pipeline_lines         &void
 	immediate_pipeline_triangles     &void
+	has_win32_surface                bool // `VK_KHR_surface` and `VK_KHR_win32_surface` are enabled
+	has_swapchain                    bool // `VK_KHR_swapchain` is enabled
 }
 
 fn backend_kind() Backend {
@@ -873,4 +895,7 @@ $load './shader_spirv.w'
 $load './backend_vk_spirv.w'
 $load './backend_vk_setup.w'
 $load './backend_vk_draw.w'
+$if @os.windows {
+	$load './backend_vk_win32.w'
+}
 $load './geometry_2d.w'

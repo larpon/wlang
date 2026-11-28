@@ -236,6 +236,7 @@ struct WinSlot {
 	is_fullscreen bool
 	windowed      Rect // client area before fullscreen
 	should_close  bool
+	surface       &void // GPU presentation, `VkWindowSwapchain` of the vulkan or `WGPUWindowSurface` of the webgpu backend
 }
 
 // WinState is the per `Context` state of the Win32 window backend.
@@ -386,11 +387,37 @@ fn (c &Context) win_open_window(win &WinState, slot_index int, desc WindowDesc) 
 		win_set_icons(window, desc.icons)!
 	}
 	ShowWindow(hwnd, c_win_sw_show)
+	c.win_attach_presentation(win, window)
 	win.read_client_pos(slot_index)
 	if desc.is_fullscreen {
 		c.win_set_fullscreen(window, true)
 	}
 	c.win_pump_messages()
+}
+
+// win_attach_presentation gives `window` the GPU presentation of the vulkan and webgpu backends. A window the driver
+// can not present to shows CPU copies of its frames, like with the other backends.
+fn (c &Context) win_attach_presentation(win &WinState, window &WinSlot) {
+	$if @d.gfx_backend && @d.gfx_backend == 'vulkan' {
+		window.surface = c.vk_make_window_swapchain(win.instance, window.hwnd, window.width, window.height, window.is_vsync) or {
+			vk_trace('gfx: the window presents CPU copies: ${err.msg()}'@temp)
+			nil
+		}
+	} $else $if @d.gfx_backend && @d.gfx_backend == 'webgpu' {
+		window.surface = c.wgpu_make_window_surface(win.instance, window.hwnd, window.is_vsync) or { nil }
+	}
+}
+
+fn (c &Context) win_detach_presentation(window &WinSlot) {
+	if window.surface == nil {
+		return
+	}
+	$if @d.gfx_backend && @d.gfx_backend == 'vulkan' {
+		c.vk_discard_window_swapchain(window.surface)
+	} $else $if @d.gfx_backend && @d.gfx_backend == 'webgpu' {
+		c.wgpu_discard_window_surface(window.surface)
+	}
+	window.surface = nil
 }
 
 // win_outer_rect returns the window rect of a client area of `width` x `height` at (`x`, `y`) with window style `style`.
@@ -421,6 +448,7 @@ fn (c &Context) win_destroy_window(win &WinState, slot_index int) {
 			id: u32(0)
 		}
 	}
+	c.win_detach_presentation(window)
 	if window.hwnd != nil {
 		SetWindowLongPtrW(window.hwnd, c_win_gwlp_userdata, 0)
 		DestroyWindow(window.hwnd)
@@ -479,11 +507,25 @@ pub fn (c &Context) window_should_close(window Window) bool {
 	return slot.should_close
 }
 
-// present copies the rendered image of `window` to its client area. With vsync it waits for the
-// next frame of the desktop compositor first.
+// present copies the rendered image of `window` to its client area. The vulkan and webgpu backends copy it into the
+// swapchain of the window on the GPU, paced to the display with vsync. The other backends copy it on the CPU, with
+// vsync after waiting for the next frame of the desktop compositor.
 pub fn (c &Context) present(window Window) ! {
 	slot := c.win_window(window)!
 	win := &WinState(c.window_state)
+	$if @d.gfx_backend && @d.gfx_backend == 'vulkan' {
+		if slot.surface != nil {
+			c.vk_present_window_swapchain(slot.surface, slot.image, slot.width, slot.height)!
+			c.win_pump_messages()
+			return
+		}
+	} $else $if @d.gfx_backend && @d.gfx_backend == 'webgpu' {
+		if slot.surface != nil {
+			c.wgpu_present_window_surface(slot.surface, slot.image, slot.width, slot.height)!
+			c.win_pump_messages()
+			return
+		}
+	}
 	if slot.is_vsync {
 		DwmFlush()
 	}
@@ -519,6 +561,15 @@ pub fn (c &Context) present(window Window) ! {
 pub fn (c &Context) set_vsync(window Window, is_vsync bool) ! {
 	slot := c.win_window(window)!
 	slot.is_vsync = is_vsync
+	$if @d.gfx_backend && @d.gfx_backend == 'vulkan' {
+		if slot.surface != nil {
+			c.vk_set_window_swapchain_vsync(slot.surface, is_vsync)
+		}
+	} $else $if @d.gfx_backend && @d.gfx_backend == 'webgpu' {
+		if slot.surface != nil {
+			c.wgpu_set_window_surface_vsync(slot.surface, is_vsync)
+		}
+	}
 }
 
 // is_vsync returns `true` if `present` of `window` waits for the compositor frame, or `false` for a stale handle.

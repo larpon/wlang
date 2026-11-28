@@ -11,9 +11,21 @@ fn (c &Context) backend_setup() ! {
 		sType:      c_vk_structure_type_application_info
 		apiVersion: c_vk_api_version_1_1
 	}
+	extension_names := [2]&char{}
+	extension_count := 0
+	$if @os.windows {
+		// window swapchains need the surface extensions, offscreen rendering does not
+		if c.vk_has_instance_extension('VK_KHR_surface') && c.vk_has_instance_extension('VK_KHR_win32_surface') {
+			extension_names[0] = c'VK_KHR_surface'
+			extension_names[1] = c'VK_KHR_win32_surface'
+			extension_count = 2
+		}
+	}
 	instance_info := VkInstanceCreateInfo{
-		sType:            c_vk_structure_type_instance_create_info
-		pApplicationInfo: &app_info
+		sType:                   c_vk_structure_type_instance_create_info
+		pApplicationInfo:        &app_info
+		enabledExtensionCount:   u32(extension_count)
+		ppEnabledExtensionNames: &void(&extension_names[0])
 	}
 	instance := &void(0)
 	if vk_create_instance(&instance_info, nil, &instance) != c_vk_success {
@@ -21,6 +33,7 @@ fn (c &Context) backend_setup() ! {
 		return error('gfx: vkCreateInstance failed (no Vulkan driver? set VK_ICD_FILENAMES to lavapipe for headless)'@error)
 	}
 	vk_state.instance = instance
+	vk_state.has_win32_surface = extension_count == 2
 	// loader rejects handles in vkCreateDevice so all devices are enumerated
 	device_count := u32(0)
 	vk_enumerate_physical_devices(instance, &device_count, nil)
@@ -48,11 +61,13 @@ fn (c &Context) backend_setup() ! {
 			if family < 0 || c.vk_device_rank(physical_devices[i]) != rank {
 				continue
 			}
-			opened_device :: vk_open_device(physical_devices[i], u32(family))
+			has_swapchain :: vk_state.has_win32_surface && c.vk_has_device_extension(physical_devices[i], 'VK_KHR_swapchain')
+			opened_device :: vk_open_device(physical_devices[i], u32(family), has_swapchain)
 			if opened_device != nil {
 				physical_device = physical_devices[i]
 				queue_family = u32(family)
 				device = opened_device
+				vk_state.has_swapchain = has_swapchain
 			}
 		}
 	}
@@ -97,7 +112,9 @@ fn (c &Context) backend_setup() ! {
 	}
 }
 
-fn vk_open_device(physical_device &void, queue_family u32) &void {
+// vk_open_device returns a new device of `physical_device` with one queue of `queue_family`, `VK_KHR_swapchain` enabled
+// if `has_swapchain`, or `nil`.
+fn vk_open_device(physical_device &void, queue_family u32, has_swapchain bool) &void {
 	priority := f32(1.0)
 	queue_info := VkDeviceQueueCreateInfo{
 		sType:            c_vk_structure_type_device_queue_create_info
@@ -105,16 +122,59 @@ fn vk_open_device(physical_device &void, queue_family u32) &void {
 		queueCount:       u32(1)
 		pQueuePriorities: &priority
 	}
+	swapchain_extension := c'VK_KHR_swapchain'
 	device_info := VkDeviceCreateInfo{
-		sType:                c_vk_structure_type_device_create_info
-		queueCreateInfoCount: u32(1)
-		pQueueCreateInfos:    &queue_info
+		sType:                   c_vk_structure_type_device_create_info
+		queueCreateInfoCount:    u32(1)
+		pQueueCreateInfos:       &queue_info
+		enabledExtensionCount:   if has_swapchain { u32(1) } else { u32(0) }
+		ppEnabledExtensionNames: &void(&swapchain_extension)
 	}
 	device := &void(0)
 	if vk_create_device(physical_device, &device_info, nil, &device) != c_vk_success {
 		return nil
 	}
 	return device
+}
+
+// vk_has_instance_extension returns `true` if the Vulkan loader offers instance extension `name`.
+fn (c &Context) vk_has_instance_extension(name string) bool {
+	count := u32(0)
+	vk_enumerate_instance_extension_properties(nil, &count, nil)
+	properties := []VkExtensionProperties{len: int(count), @allocator: c.allocator}
+	defer {
+		properties.free()
+	}
+	if count == u32(0) {
+		return false
+	}
+	vk_enumerate_instance_extension_properties(nil, &count, &properties[0])
+	return vk_extensions_contain(properties, int(count), name)
+}
+
+// vk_has_device_extension returns `true` if `physical_device` offers device extension `name`.
+fn (c &Context) vk_has_device_extension(physical_device &void, name string) bool {
+	count := u32(0)
+	vk_enumerate_device_extension_properties(physical_device, nil, &count, nil)
+	properties := []VkExtensionProperties{len: int(count), @allocator: c.allocator}
+	defer {
+		properties.free()
+	}
+	if count == u32(0) {
+		return false
+	}
+	vk_enumerate_device_extension_properties(physical_device, nil, &count, &properties[0])
+	return vk_extensions_contain(properties, int(count), name)
+}
+
+fn vk_extensions_contain(properties []VkExtensionProperties, count int, name string) bool {
+	for i := 0; i < count; i++ {
+		extension_name :: &properties[i].extensionName[0]
+		if int(mem.strlen(extension_name)) == int(name.len) && mem.memcmp(extension_name, name.str, isize(name.len)) == 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // vk_graphics_queue_family returns a graphics queue family index of `physical_device`, or `-1`
