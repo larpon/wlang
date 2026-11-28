@@ -2,11 +2,13 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 
 $import dl
+$import mem
 
 // The CGL platform of the OpenGL backend loads OpenGL.framework with `dl`, so it needs no headers or link flags and
 // works the same on all W backends. The GL fns of the backend call the loaded functions of `__gl_functions`.
 
 c_cgl_opengl_path :: '/System/Library/Frameworks/OpenGL.framework/OpenGL'
+c_cgl_pfa_double_buffer :: 5 // `kCGLPFADoubleBuffer`
 c_cgl_pfa_accelerated :: 73 // `kCGLPFAAccelerated`
 c_cgl_pfa_allow_offline_renderers :: 96 // `kCGLPFAAllowOfflineRenderers`
 c_cgl_pfa_opengl_profile :: 99 // `kCGLPFAOpenGLProfile`
@@ -292,11 +294,15 @@ struct GLFunctions {
 
 // GLPlatform is the CGL part of `GLState`, a context of the OpenGL 4.1 Core profile without a drawable.
 struct GLPlatform {
-	library             &void
-	cgl_context         &void
-	set_current_context CGLObjectFn
-	destroy_context     CGLObjectFn
-	functions           GLFunctions
+	library              &void
+	cgl_context          &void
+	view_pixel_format    &void // double buffered `CGLPixelFormatObj` of window view contexts
+	ns_context           &void // `NSOpenGLContext` of `cgl_context`, the share context of window view contexts
+	objc                 ObjC
+	set_current_context  CGLObjectFn
+	destroy_context      CGLObjectFn
+	destroy_pixel_format CGLObjectFn
+	functions            GLFunctions
 }
 
 // __gl_functions is the GL functions of the current CGL context, a thread has one current GL context.
@@ -312,7 +318,7 @@ fn gl_cgl_symbol(library &void, name string) !&void {
 
 // gl_platform_setup makes an OpenGL 4.1 Core context current, render targets are framebuffers. A hardware renderer
 // is preferred over the software renderer.
-fn gl_platform_setup(gl &GLState) ! {
+fn gl_platform_setup(gl &GLState, allocator mem.Allocator) ! {
 	library :: dl.open(c_cgl_opengl_path, dl.c_rtld_now)
 	if library == nil {
 		return error('gfx: can not load ${c_cgl_opengl_path}'@error)
@@ -338,6 +344,18 @@ fn gl_platform_setup(gl &GLState) ! {
 	cgl_context := &void(nil)
 	create_error :: create_context(pixel_format, nil, &cgl_context)
 	destroy_pixel_format(pixel_format)
+	// window view contexts share the textures, their swapped back buffer needs a double buffered pixel format
+	view_attributes := [7]int{
+		c_cgl_pfa_opengl_profile,
+		c_cgl_opengl_core_profile,
+		c_cgl_pfa_allow_offline_renderers,
+		c_cgl_pfa_double_buffer,
+		attributes[3],
+		0,
+		0,
+	}
+	view_pixel_format := &void(nil)
+	choose_pixel_format(&view_attributes[0], &view_pixel_format, &pixel_format_count)
 	if create_error != 0 || cgl_context == nil {
 		return error('gfx: CGLCreateContext failed (CGL error ${create_error})'@error)
 	}
@@ -347,8 +365,11 @@ fn gl_platform_setup(gl &GLState) ! {
 	}
 	gl.platform.library = library
 	gl.platform.cgl_context = cgl_context
+	gl.platform.view_pixel_format = view_pixel_format
+	gl.platform.objc = objc_load(allocator)!
 	gl.platform.set_current_context = set_current_context
 	gl.platform.destroy_context = destroy_context
+	gl.platform.destroy_pixel_format = destroy_pixel_format
 	gl.platform.functions = GLFunctions{
 		gen_textures:                     GLGenTexturesFn(gl_cgl_symbol(library, 'glGenTextures')!)
 		bind_texture:                     GLBindTextureFn(gl_cgl_symbol(library, 'glBindTexture')!)
@@ -425,6 +446,14 @@ fn gl_platform_shutdown(gl &GLState) {
 	if gl.platform.cgl_context == nil {
 		return
 	}
+	if gl.platform.ns_context != nil {
+		gl.platform.objc.send(gl.platform.ns_context, gl.platform.objc.sel('release'))
+		gl.platform.ns_context = nil
+	}
+	if gl.platform.view_pixel_format != nil {
+		gl.platform.destroy_pixel_format(gl.platform.view_pixel_format)
+		gl.platform.view_pixel_format = nil
+	}
 	gl.platform.set_current_context(nil)
 	gl.platform.destroy_context(gl.platform.cgl_context)
 	gl.platform.cgl_context = nil
@@ -432,6 +461,8 @@ fn gl_platform_shutdown(gl &GLState) {
 		__gl_functions = nil
 	}
 }
+
+$load './backend_gl_cgl_view.w'
 
 // GL fns of the backend, the same as the `$foreign` fns of `backend_gl_egl.w`
 fn gl_gen_textures(count int, ids &u32) {

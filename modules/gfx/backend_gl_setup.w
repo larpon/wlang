@@ -7,7 +7,7 @@ fn (c &Context) backend_setup() ! {
 	gl := &GLState{
 		@allocator: c.allocator
 	}
-	gl_platform_setup(gl) or {
+	gl_platform_setup(gl, c.allocator) or {
 		c.allocator.free(gl)
 		return err
 	}

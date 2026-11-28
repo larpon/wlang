@@ -107,7 +107,8 @@ struct MetalVertexLayout {
 
 // MetalState is the per `Context` state of the Metal backend. Images are textures with the top row first, render
 // targets have a depth texture and, with MSAA, a multisampled color texture resolved at the end of a pass. A pass is
-// one command buffer, committed and waited for in `backend_end_pass`.
+// one command buffer, committed without waiting in `backend_end_pass`. The CPU waits for the GPU before it reads or
+// writes memory the GPU uses (`wait_for_gpu`).
 struct MetalState {
 	objc                    ObjC
 	device                  &void // `MTLDevice`
@@ -119,6 +120,8 @@ struct MetalState {
 	geometry_sample_count   int
 	command_buffer          &void // `MTLCommandBuffer` of the current pass
 	encoder                 &void // `MTLRenderCommandEncoder` of the current pass
+	last_command_buffer     &void // the last committed `MTLCommandBuffer`, the queue runs them in commit order
+	present_pipeline        &void // `MTLRenderPipelineState` of the window image copy into a drawable, built lazily
 	pass_buffers            []&void // `MTLBuffer` of `backend_draw_geometry`, released in `backend_end_pass`
 	has_raster_sample_count bool // `MTLRenderPipelineDescriptor` has `rasterSampleCount`, macOS 10.15+
 }
@@ -134,4 +137,5 @@ fn (c &Context) mtl_state() &MetalState {
 $load './shader_msl.w'
 $load './backend_metal_setup.w'
 $load './backend_metal_draw.w'
+$load './backend_metal_view.w'
 $load './geometry_2d.w'

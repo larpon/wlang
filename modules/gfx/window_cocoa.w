@@ -61,7 +61,8 @@ struct CocoaSlot {
 	image        Image
 	window       &void // `NSWindow`
 	view         &void // content `NSView`
-	layer        &void // `CALayer` of `view`
+	layer        &void // `CALayer` of `view` showing CPU presented frames, `nil` with `surface`
+	surface      &void // GPU presentation of `view`, the `CAMetalLayer` of the metal backend or `GLViewContext` of gl
 	client_x     int // screen position of the content area in points, top left origin
 	client_y     int
 	is_decorated bool
@@ -289,9 +290,7 @@ fn (c &Context) cocoa_open_window(cs &CocoaState, slot_index int, desc WindowDes
 	}
 	cs.objc.send_pair(window, cs.objc.sel('setContentSize:'), f64(desc.width) / slot.scale, f64(desc.height) / slot.scale)
 	slot.view = cs.objc.send(window, cs.objc.sel('contentView'))
-	cs.objc.send_bool(slot.view, cs.objc.sel('setWantsLayer:'), i8(1))
-	slot.layer = cs.objc.send(slot.view, cs.objc.sel('layer'))
-	cs.objc.send_f64(slot.layer, cs.objc.sel('setContentsScale:'), slot.scale)
+	c.cocoa_attach_presentation(cs, slot)!
 	if desc.x != c_window_pos_auto || desc.y != c_window_pos_auto || desc.display.id != u32(0) {
 		place_bounds :: c.window_place_bounds(desc)
 		x :: window_place_coord(desc.x, place_bounds.x, place_bounds.w, int(f64(desc.width) / slot.scale))
@@ -309,6 +308,32 @@ fn (c &Context) cocoa_open_window(cs &CocoaState, slot_index int, desc WindowDes
 		cs.objc.send_ptr(window, cs.objc.sel('toggleFullScreen:'), nil)
 	}
 	c.cocoa_pump_events(cs)
+}
+
+// cocoa_attach_presentation gives the view of `slot` the GPU presentation of the metal and gl backends, or a layer
+// showing the CPU copies of the frames of the other backends.
+fn (c &Context) cocoa_attach_presentation(cs &CocoaState, slot &CocoaSlot) ! {
+	$if @d.gfx_backend && @d.gfx_backend == 'metal' {
+		slot.surface = c.mtl_make_view_layer(slot.view, slot.width, slot.height, slot.scale, slot.is_vsync)!
+	} $else $if @d.gfx_backend && @d.gfx_backend == 'gl' {
+		slot.surface = c.gl_make_view_context(slot.view, slot.is_vsync)!
+	} $else {
+		cs.objc.send_bool(slot.view, cs.objc.sel('setWantsLayer:'), i8(1))
+		slot.layer = cs.objc.send(slot.view, cs.objc.sel('layer'))
+		cs.objc.send_f64(slot.layer, cs.objc.sel('setContentsScale:'), slot.scale)
+	}
+}
+
+fn (c &Context) cocoa_detach_presentation(slot &CocoaSlot) {
+	if slot.surface == nil {
+		return
+	}
+	$if @d.gfx_backend && @d.gfx_backend == 'metal' {
+		c.mtl_discard_view_layer(slot.surface)
+	} $else $if @d.gfx_backend && @d.gfx_backend == 'gl' {
+		c.gl_discard_view_context(slot.surface)
+	}
+	slot.surface = nil
 }
 
 // set_content_pos moves the window of `slot` so its content area is at screen position (`x`, `y`) in points.
@@ -336,6 +361,7 @@ fn (c &Context) cocoa_destroy_window(cs &CocoaState, slot_index int) {
 			id: u32(0)
 		}
 	}
+	c.cocoa_detach_presentation(slot)
 	if slot.window != nil {
 		cs.objc.send_ptr(slot.window, cs.objc.sel('setDelegate:'), nil)
 		cs.objc.send_ptr(slot.window, cs.objc.sel('orderOut:'), nil)
@@ -399,10 +425,20 @@ pub fn (c &Context) window_should_close(window Window) bool {
 	return slot.should_close
 }
 
-// present shows the rendered image of `window` as the contents of its layer.
+// present shows the rendered image of `window`. The metal and gl backends copy it into the view on the GPU, paced to
+// the display with vsync, the other backends show a CPU copy as the contents of the view layer.
 pub fn (c &Context) present(window Window) ! {
 	slot := c.cocoa_window(window)!
 	cs := &CocoaState(c.window_state)
+	$if @d.gfx_backend && @d.gfx_backend == 'metal' {
+		c.mtl_present_view_layer(slot.surface, slot.image)!
+		c.cocoa_pump_events(cs)
+		return
+	} $else $if @d.gfx_backend && @d.gfx_backend == 'gl' {
+		c.gl_present_view_context(slot.surface, slot.image, slot.width, slot.height)!
+		c.cocoa_pump_events(cs)
+		return
+	}
 	image_slot :: c.image_slot(slot.image)!
 	width :: slot.width
 	height :: slot.height
@@ -441,11 +477,16 @@ fn (cs &CocoaState) make_cg_image(pixels &u8, width int, height int, alpha_info 
 	return image
 }
 
-// set_vsync sets the vsync flag of `window`.
-// NOTE: `present` does not wait for the display yet
+// set_vsync turns pacing of `present` to the display on or off.
+// NOTE: only the metal and gl backends pace `present`, the CPU copies of the other backends are shown at once
 pub fn (c &Context) set_vsync(window Window, is_vsync bool) ! {
 	slot := c.cocoa_window(window)!
 	slot.is_vsync = is_vsync
+	$if @d.gfx_backend && @d.gfx_backend == 'metal' {
+		c.mtl_set_view_layer_vsync(slot.surface, is_vsync)
+	} $else $if @d.gfx_backend && @d.gfx_backend == 'gl' {
+		c.gl_set_view_context_vsync(slot.surface, is_vsync)
+	}
 }
 
 // is_vsync returns the vsync flag of `window`, or `false` for a stale handle.
@@ -726,7 +767,9 @@ fn (c &Context) cocoa_check_window(cs &CocoaState, slot_index int) {
 	height :: int(bounds.h * scale + 0.5)
 	if scale != slot.scale {
 		slot.scale = scale
-		cs.objc.send_f64(slot.layer, cs.objc.sel('setContentsScale:'), scale)
+		if slot.layer != nil {
+			cs.objc.send_f64(slot.layer, cs.objc.sel('setContentsScale:'), scale)
+		}
 	}
 	// a minimized window keeps its size
 	if width > 0 && height > 0 && (width != slot.width || height != slot.height) {
@@ -748,6 +791,9 @@ fn (c &Context) cocoa_resize_window(cs &CocoaState, slot_index int, width int, h
 	c.backend_make_image(image_slot) or { return }
 	cs.windows[slot_index].width = width
 	cs.windows[slot_index].height = height
+	$if @d.gfx_backend && @d.gfx_backend == 'metal' {
+		c.mtl_resize_view_layer(cs.windows[slot_index].surface, width, height, cs.windows[slot_index].scale)
+	}
 	cs.queue_event(slot_index, .resize, f32(width), f32(height), .mouse_none, .key_none, 0)
 }
 

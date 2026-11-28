@@ -308,7 +308,8 @@ fn (c &Context) backend_draw(base int, count int) {
 	o.pool_pop(pool)
 }
 
-// backend_dispatch runs compute shader `program` for all pixels of `slot` in thread groups of 8 x 8 and waits for it.
+// backend_dispatch runs compute shader `program` for all pixels of `slot` in thread groups of 8 x 8, without waiting
+// for it.
 fn (c &Context) backend_dispatch(program &ShaderProgram, slot &ImageSlot) ! {
 	m := c.mtl_state()
 	o := &m.objc
@@ -346,12 +347,9 @@ fn (c &Context) backend_dispatch(program &ShaderProgram, slot &ImageSlot) ! {
 	args := [c_objc_invoke_args_max]&void{&void(&group_count), &void(&group_size)}
 	o.invoke(encoder, 'dispatchThreadgroups:threadsPerThreadgroup:', args, 2)
 	o.send(encoder, o.sel('endEncoding'))
-	o.send(command_buffer, o.sel('commit'))
-	o.send(command_buffer, o.sel('waitUntilCompleted'))
+	// the command buffer keeps the pipeline state while it runs
+	m.commit(command_buffer)
 	m.release(state)
-	if o.get_u64(command_buffer, o.sel('status')) == c_mtl_command_buffer_status_error {
-		return error('gfx: the Metal compute command buffer failed'@error)
-	}
 }
 
 // backend_draw_geometry draws `vertex_count` pixel space x,y,r,g,b,a vertices of `vertices` with the builtin color

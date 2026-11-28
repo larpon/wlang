@@ -1,6 +1,8 @@
 // Copyright(C) 2026 Lars Pontoppidan. All rights reserved.
 // Use of this source code is governed by an MIT license file distributed with this software package
 
+$import mem
+
 libegl :: $system_library 'libEGL'
 libgles :: $system_library 'libGLESv2'
 
@@ -132,7 +134,7 @@ struct GLPlatform {
 }
 
 // gl_platform_setup makes an OpenGL ES 3 context on a 16 x 16 pbuffer current, render targets are framebuffers.
-fn gl_platform_setup(gl &GLState) ! {
+fn gl_platform_setup(gl &GLState, allocator mem.Allocator) ! {
 	egl_major := 0
 	egl_minor := 0
 	display := egl_get_display(c_egl_default_display)

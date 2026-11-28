@@ -64,6 +64,8 @@ fn (c &Context) backend_shutdown() {
 		return
 	}
 	m := c.mtl_state()
+	m.wait_for_gpu()
+	m.release(m.present_pipeline)
 	for i := 0; i < c_mtl_depth_state_count; i++ {
 		m.release(m.depth_states[i])
 	}
@@ -83,6 +85,24 @@ fn (m &MetalState) release(object &void) {
 	if object != nil {
 		m.objc.send(object, m.objc.sel('release'))
 	}
+}
+
+// commit commits `command_buffer` without waiting for it, as the last command buffer of the queue.
+fn (m &MetalState) commit(command_buffer &void) {
+	o :: &m.objc
+	o.send(command_buffer, o.sel('commit'))
+	m.release(m.last_command_buffer)
+	m.last_command_buffer = o.send(command_buffer, o.sel('retain'))
+}
+
+// wait_for_gpu waits until the GPU has run all committed command buffers.
+fn (m &MetalState) wait_for_gpu() {
+	if m.last_command_buffer == nil {
+		return
+	}
+	m.objc.send(m.last_command_buffer, m.objc.sel('waitUntilCompleted'))
+	m.release(m.last_command_buffer)
+	m.last_command_buffer = nil
 }
 
 // make_texture returns a new 2D `MTLTexture`, or `nil`. It needs an autorelease pool.
@@ -164,6 +184,7 @@ fn (c &Context) backend_discard_image(slot &ImageSlot) {
 // backend_update_image uploads top-down rgba8 `src` into the texture.
 fn (c &Context) backend_update_image(slot &ImageSlot, src []u8) ! {
 	m :: c.mtl_state()
+	m.wait_for_gpu()
 	pool :: m.objc.pool_push()
 	m.replace_region(slot.mtl_texture, slot.desc.width, slot.desc.height, &u8(src.data))
 	m.objc.pool_pop(pool)
@@ -187,8 +208,10 @@ fn (c &Context) backend_read_region(slot &ImageSlot, x int, y int, width int, he
 	blit_encoder :: o.send(command_buffer, o.sel('blitCommandEncoder'))
 	o.send_ptr(blit_encoder, o.sel('synchronizeResource:'), slot.mtl_texture)
 	o.send(blit_encoder, o.sel('endEncoding'))
+	// the queue runs the passes rendering the image before the synchronization
 	o.send(command_buffer, o.sel('commit'))
 	o.send(command_buffer, o.sel('waitUntilCompleted'))
+	m.wait_for_gpu()
 	if o.get_u64(command_buffer, o.sel('status')) == c_mtl_command_buffer_status_error {
 		return error('gfx: synchronizing the Metal texture failed'@error)
 	}
@@ -250,8 +273,8 @@ fn (c &Context) backend_begin_pass(slot &ImageSlot, pass Pass) {
 	m.encoder = o.send(o.send_ptr(m.command_buffer, o.sel('renderCommandEncoderWithDescriptor:'), descriptor), o.sel('retain'))
 }
 
-// backend_end_pass ends the render encoder, commits the command buffer of the pass and waits for it, which resolves
-// MSAA samples.
+// backend_end_pass ends the render encoder and commits the command buffer of the pass, which resolves MSAA samples,
+// without waiting for it.
 fn (c &Context) backend_end_pass() {
 	m := c.mtl_state()
 	o := &m.objc
@@ -259,8 +282,7 @@ fn (c &Context) backend_end_pass() {
 		return
 	}
 	o.send(m.encoder, o.sel('endEncoding'))
-	o.send(m.command_buffer, o.sel('commit'))
-	o.send(m.command_buffer, o.sel('waitUntilCompleted'))
+	m.commit(m.command_buffer)
 	m.release(m.encoder)
 	m.release(m.command_buffer)
 	m.encoder = nil
@@ -289,9 +311,11 @@ fn (c &Context) backend_make_buffer(slot &BufferSlot) ! {
 	slot.mtl_buffer = buffer
 }
 
-// backend_update_buffer copies `size` bytes of `data` into the shared memory of the buffer.
+// backend_update_buffer copies `size` bytes of `data` into the shared memory of the buffer, after the GPU is done
+// with it.
 fn (c &Context) backend_update_buffer(slot &BufferSlot, data &void, size int) {
 	m :: c.mtl_state()
+	m.wait_for_gpu()
 	contents :: m.objc.send(slot.mtl_buffer, m.objc.sel('contents'))
 	mem.memcpy(contents, data, isize(size))
 }
