@@ -26,7 +26,7 @@ pub enum EventType {
 	mouse_move
 	mouse_down
 	mouse_up
-	scroll
+	scroll // scrolled `x` and `y` steps (wheel notches - up/right is positive)
 	key_down
 	key_up
 	focus_in // the window gained keyboard focus

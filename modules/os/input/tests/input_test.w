@@ -196,3 +196,22 @@ fn test_key_from_android_keycode() {
 	assert int(input.Key.key_back) == 158
 	assert input.key_from_android_keycode(0) == .key_none
 }
+
+fn test_key_from_dom_code() {
+	assert input.key_from_dom_code('KeyA') == .key_a
+	assert input.key_from_dom_code('KeyZ') == .key_z
+	assert input.key_from_dom_code('Digit0') == .key_0
+	assert input.key_from_dom_code('Escape') == .key_esc
+	assert input.key_from_dom_code('Space') == .key_space
+	assert input.key_from_dom_code('ArrowLeft') == .key_left
+	assert input.key_from_dom_code('ArrowUp') == .key_up
+	assert input.key_from_dom_code('Numpad5') == .key_kp5
+	assert input.key_from_dom_code('NumpadEnter') == .key_kpenter
+	assert input.key_from_dom_code('ShiftLeft') == .key_leftshift
+	assert input.key_from_dom_code('MetaRight') == .key_rightmeta
+	assert input.key_from_dom_code('F12') == .key_f12
+	assert input.key_from_dom_code('F24') == .key_f24
+	assert input.key_from_dom_code('IntlBackslash') == .key_102nd
+	assert input.key_from_dom_code('') == .key_none
+	assert input.key_from_dom_code('NoSuchKey') == .key_none
+}
