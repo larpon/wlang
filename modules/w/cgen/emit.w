@@ -417,6 +417,23 @@ fn (g &Gen) emit_fn(fe ast.Expr) {
 	key := ast.fn_scope_id(ts, g.a.fn_data(fe))
 	cname := g.unique_fn_c_name(key)
 	if f.foreign_lib != '' {
+		foreign_sym :: if f.foreign_symbol != '' { f.foreign_symbol } else { f.value }
+		if !is_c_ident(foreign_sym) {
+			if !g.emitted[cname] {
+				g.emitted[cname] = true
+				ret := if f.return_tid != types.c_tid_nothing { g.c_type(f.return_tid) } else { c_ty_void }
+				ps := strings.new_builder(64, al)
+				for i, p in f.params {
+					if i > 0 {
+						ps.write_string(', ')
+					}
+					ps.write_string(g.c_type(p.tid))
+				}
+				pstr := if f.params.len == 0 { c_ty_void } else { ps.clone(al) }
+				g.protos.writeln('extern ${ret} ${cname}(${pstr}) __asm__(${c_asm_sym}("${foreign_sym}"));')
+			}
+			return
+		}
 		if g.foreign_lib_is_user(f.foreign_lib, f.scope_id) && !g.foreign_lib_has_include(f.foreign_lib) {
 			sym :: if f.foreign_symbol != '' { f.foreign_symbol } else { f.value }
 			fkey := 'F:${sym}'@(al)
@@ -1148,4 +1165,17 @@ fn (g &Gen) gen_for_body(b strings.Builder, body_id ast.StmtId, c_label string) 
 		g.flush_pending(b)
 		g.line(b, '${continue_label}: ;'@(g.allocator))
 	}
+}
+
+// is_c_ident returns `true` if `name` is a valid C identifier.
+fn is_c_ident(name string) bool {
+	if name.len == 0 || name[0].is_digit() {
+		return false
+	}
+	for ch in name {
+		if !ch.is_letter() && !ch.is_digit() && ch != `_` {
+			return false
+		}
+	}
+	return true
 }

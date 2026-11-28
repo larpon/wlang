@@ -1052,8 +1052,11 @@ fn (g &Gen) emit_resolved_call(key string, arg_ids []ast.ExprId) string {
 	from_header := false
 	if f.foreign_lib != '' {
 		g.used_foreign_libs[f.foreign_lib] = true
-		name = if f.foreign_symbol != '' { f.foreign_symbol } else { f.value }
-		if g.foreign_lib_has_include(f.foreign_lib) {
+		foreign_sym :: if f.foreign_symbol != '' { f.foreign_symbol } else { f.value }
+		if is_c_ident(foreign_sym) {
+			name = foreign_sym
+		}
+		if is_c_ident(foreign_sym) && g.foreign_lib_has_include(f.foreign_lib) {
 			from_header = true
 			if f.return_tid != types.c_tid_nothing {
 				ct :: g.c_type(f.return_tid)

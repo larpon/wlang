@@ -1,8 +1,18 @@
-libsdl :: $library 'libSDL3.so'
+libsdl :: $system_library 'libSDL3'
 
-$c libsdl {
-	#include <SDL3/SDL.h>
-	$flag .ld -lSDL3
+$if @os.macos {
+	// SDL builds install to `/usr/local`
+	$c libsdl {
+		#include <SDL3/SDL.h>
+		$flag .c -I/usr/local/include
+		$flag .ld -L/usr/local/lib
+		$flag .ld -lSDL3
+	}
+} $else {
+	$c libsdl {
+		#include <SDL3/SDL.h>
+		$flag .ld -lSDL3
+	}
 }
 
 @[foreign: libsdl; typedef]

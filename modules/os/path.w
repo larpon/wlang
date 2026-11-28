@@ -22,11 +22,11 @@ fn c_stat(path &char, buf &void) int $foreign libc 'stat'
 
 fn c_lstat(path &char, buf &void) int $foreign libc 'lstat'
 
-// c_stat_inode64 is the VM's `stat` on amd64 macOS. It fills `struct stat` with 64-bit `ino_t`, like the C backend's
-// `stat` (`stat$INODE64` in `<sys/stat.h>`). Symbol `stat` uses the old layout with 32-bit `ino_t`.
+// c_stat_inode64 is `stat` on amd64 macOS, the symbol `<sys/stat.h>` binds. It fills `struct stat` with 64-bit `ino_t`,
+// symbol `stat` uses the old layout with 32-bit `ino_t`.
 fn c_stat_inode64(path &char, buf &void) int $foreign libc 'stat$INODE64'
 
-// c_lstat_inode64 is the VM's `lstat` on amd64 macOS, see `c_stat_inode64`.
+// c_lstat_inode64 is `lstat` on amd64 macOS, see `c_stat_inode64`.
 fn c_lstat_inode64(path &char, buf &void) int $foreign libc 'lstat$INODE64'
 
 fn c_symlink(origin &char, link_path &char) int $foreign libc 'symlink'
@@ -73,11 +73,11 @@ fn c_opendir(path &char) &void $foreign libc 'opendir'
 
 fn c_readdir(dir &void) &void $foreign libc 'readdir'
 
-// c_opendir_inode64 is the VM's `opendir` on amd64 macOS for `c_readdir_inode64`.
+// c_opendir_inode64 is `opendir` on amd64 macOS for `c_readdir_inode64`.
 fn c_opendir_inode64(path &char) &void $foreign libc 'opendir$INODE64'
 
-// c_readdir_inode64 is the VM's `readdir` on amd64 macOS. It returns `struct dirent` with 64-bit `ino_t`, like the C
-// backend's `readdir` (`readdir$INODE64` in `<dirent.h>`).
+// c_readdir_inode64 is `readdir` on amd64 macOS, the symbol `<dirent.h>` binds. It returns `struct dirent` with 64-bit
+// `ino_t`.
 fn c_readdir_inode64(dir &void) &void $foreign libc 'readdir$INODE64'
 
 // c_readdir64 is the VM's `readdir` on 32-bit Linux: the C backend's `readdir` is `readdir64`
@@ -89,7 +89,7 @@ fn __readdir(dir &void) &void {
 	$if @os.linux && (@arch.arm32 || @arch.i386) && !@backend.c {
 		return c_readdir64(dir)
 	}
-	$if @os.macos && @arch.amd64 && !@backend.c {
+	$if @os.macos && @arch.amd64 {
 		return c_readdir_inode64(dir)
 	}
 	return c_readdir(dir)
@@ -97,7 +97,7 @@ fn __readdir(dir &void) &void {
 
 // __opendir returns the C `DIR` of folder `path` for `__readdir`, or `nil`.
 fn __opendir(path &char) &void {
-	$if @os.macos && @arch.amd64 && !@backend.c {
+	$if @os.macos && @arch.amd64 {
 		return c_opendir_inode64(path)
 	}
 	return c_opendir(path)
@@ -109,7 +109,7 @@ fn __stat(path &char, buf &void, follow_links bool) int {
 		nr :: if follow_links { c_sys_stat64 } else { c_sys_lstat64 }
 		return int(c_syscall_path_buf(isize(nr), path, buf))
 	}
-	$if @os.macos && @arch.amd64 && !@backend.c {
+	$if @os.macos && @arch.amd64 {
 		if follow_links {
 			return c_stat_inode64(path, buf)
 		}
