@@ -1103,11 +1103,12 @@ fn (c &Context) x_handle_event(x11 &XState, event &u8) {
 				if button_code == 5 {
 					scroll_y = -1.0
 				}
+				// button 6 scrolls left, scrolling right is positive, like on the other window systems
 				if button_code == 6 {
-					scroll_x = 1.0
+					scroll_x = -1.0
 				}
 				if button_code == 7 {
-					scroll_x = -1.0
+					scroll_x = 1.0
 				}
 				x_queue_event(x11, slot_index, .scroll, scroll_x, scroll_y, .mouse_none, .key_none)
 			}

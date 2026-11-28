@@ -283,7 +283,7 @@ fn (c &Context) backend_discard_pipeline(slot &PipelineSlot) {}
 // backend_dispatch runs compute shader `shader` for all pixels of `slot`, as a compute program if the context has
 // compute shaders, else as a fragment pass over the image.
 fn (c &Context) backend_dispatch(shader &ShaderProgram, slot &ImageSlot) ! {
-	$if !@os.macos {
+	$if !@os.macos && !@os.wasm32_emcc {
 		if c.gl_state().has_compute_shaders {
 			c.gl_dispatch_compute_program(shader, slot)!
 			return
@@ -292,8 +292,8 @@ fn (c &Context) backend_dispatch(shader &ShaderProgram, slot &ImageSlot) ! {
 	c.gl_dispatch_fragment_pass(shader, slot)!
 }
 
-// OpenGL 4.1 Core of macOS has no compute shaders and no image stores
-$if !@os.macos {
+// OpenGL 4.1 Core of macOS and WebGL 2 have no compute shaders and no image stores
+$if !@os.macos && !@os.wasm32_emcc {
 	fn (c &Context) gl_dispatch_compute_program(shader &ShaderProgram, slot &ImageSlot) ! {
 		glsl :: shader_to_glsl_compute(shader, c.allocator)
 		if glsl == '' {

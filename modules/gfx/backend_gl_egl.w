@@ -15,6 +15,25 @@ $c libgles {
 	$flag .ld -lGLESv2
 }
 
+$if @os.wasm32_emcc {
+	// OpenGL ES 3 is WebGL 2 in a browser
+	$c libgles {
+		$flag .ld -sMIN_WEBGL_VERSION=2
+		$flag .ld -sMAX_WEBGL_VERSION=2
+	}
+
+	libgl_emscripten :: $system_library 'emscripten'
+
+	$c libgl_emscripten {
+		#include "@code.dir/backend_gl_emscripten_shim.h"
+		$flag .c @code.dir/backend_gl_emscripten_shim.c
+	}
+
+	fn w_gfx_em_gl_canvas_init() int $foreign libgl_emscripten
+	// egl_create_canvas_surface returns the surface of `Module.canvas`, `EGLNativeWindowType` is an `int` and unused
+	fn egl_create_canvas_surface(display &void, config &void, native_window int, attributes &int) &void $foreign libegl 'eglCreateWindowSurface'
+}
+
 // EGL handles are opaque pointers, EGLint is `int`, EGLenum and EGLBoolean are `u32`.
 fn egl_get_display(display_id &void) &void $foreign libegl 'eglGetDisplay'
 fn egl_get_proc_address(name &char) &void $foreign libegl 'eglGetProcAddress'
@@ -151,8 +170,14 @@ struct GLPlatform {
 	egl_surface &void
 }
 
-// gl_platform_setup makes an OpenGL ES 3 context on a 16 x 16 pbuffer current, render targets are framebuffers.
+// gl_platform_setup makes an OpenGL ES 3 context on a 16 x 16 pbuffer current, or in a browser on the canvas of the
+// page, render targets are framebuffers.
 fn gl_platform_setup(gl &GLState, allocator mem.Allocator) ! {
+	$if @os.wasm32_emcc {
+		if w_gfx_em_gl_canvas_init() == 0 {
+			return error('gfx: the gl backend needs a web page for its canvas'@error)
+		}
+	}
 	egl_major := 0
 	egl_minor := 0
 	display := egl_get_display(c_egl_default_display)
@@ -167,7 +192,16 @@ fn gl_platform_setup(gl &GLState, allocator mem.Allocator) ! {
 	}
 	egl_bind_api(c_egl_opengl_es_api)
 	// Android window surfaces use the context config apparently...
-	surface_bits :: $if @os.android { c_egl_pbuffer_bit | c_egl_window_bit } $else { c_egl_pbuffer_bit }
+	// WebGL contexts has no pbuffers (canvas) ...
+	surface_bits :: $if @os.android {
+		c_egl_pbuffer_bit | c_egl_window_bit
+	} $else $if @os.wasm32_emcc {
+		c_egl_window_bit
+	} $else {
+		c_egl_pbuffer_bit
+	}
+	alpha_size :: $if @os.wasm32_emcc { 0 } $else { 8 }
+	depth_size :: $if @os.wasm32_emcc { 0 } $else { 16 }
 	config_attrs := [15]int{
 		c_egl_surface_type,
 		surface_bits,
@@ -180,19 +214,24 @@ fn gl_platform_setup(gl &GLState, allocator mem.Allocator) ! {
 		c_egl_blue_size,
 		8,
 		c_egl_alpha_size,
-		8,
+		alpha_size,
 		c_egl_depth_size,
-		16,
+		depth_size,
 		c_egl_none,
 	}
 	config := &void(0)
 	config_count := 0
 	if egl_choose_config(display, &config_attrs[0], &config, 1, &config_count) == u32(0) || config_count < 1 {
 		egl_terminate(display)
-		return error('gfx: eglChooseConfig found no RGBA8 pbuffer config'@error)
+		return error('gfx: eglChooseConfig found no RGBA8 config'@error)
 	}
-	pbuffer_attrs := [5]int{c_egl_width, 16, c_egl_height, 16, c_egl_none}
-	surface :: egl_create_pbuffer_surface(display, config, &pbuffer_attrs[0])
+	surface := &void(0)
+	$if @os.wasm32_emcc {
+		surface = egl_create_canvas_surface(display, config, 0, nil)
+	} $else {
+		pbuffer_attrs := [5]int{c_egl_width, 16, c_egl_height, 16, c_egl_none}
+		surface = egl_create_pbuffer_surface(display, config, &pbuffer_attrs[0])
+	}
 	context_attrs := [3]int{c_egl_context_client_version, 3, c_egl_none}
 	egl_context :: egl_create_context(display, config, c_egl_no_context, &context_attrs[0])
 	if egl_context == nil {

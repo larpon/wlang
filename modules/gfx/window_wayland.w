@@ -1845,11 +1845,12 @@ fn (s &WaylandState) handle_pointer_event(opcode int, args &u8, args_len int) {
 		return
 	}
 	if opcode == 4 && args_len >= 12 {
-		// axis(time, axis, value), axis 0 is vertical and 1 horizontal
+		// axis(time, axis, value), axis 0 is vertical and 1 horizontal, a positive value scrolls down or right
 		axis :: binary.read_le_u32_ptr(args, 4)
 		scroll_steps :: wl_fixed_to_f32(binary.read_le_u32_ptr(args, 8)) / 10.0
 		if axis == u32(0) {
-			s.push_window_event(s.pointer_focus_slot, .scroll, 0.0, scroll_steps, .mouse_none, .key_none, 0)
+			// scrolling up is positive, like on the other window systems
+			s.push_window_event(s.pointer_focus_slot, .scroll, 0.0, -scroll_steps, .mouse_none, .key_none, 0)
 		} else {
 			s.push_window_event(s.pointer_focus_slot, .scroll, scroll_steps, 0.0, .mouse_none, .key_none, 0)
 		}

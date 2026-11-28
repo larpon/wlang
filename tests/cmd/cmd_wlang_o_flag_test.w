@@ -155,3 +155,70 @@ fn test_o_c_source_wasm32_emcc_uses_run_results_of_host() {
 	assert source.contains('-123457')
 	assert source.contains('7002')
 }
+
+fn test_o_wasm32_emcc_writes_its_files_next_to_the_output() {
+	a := context.temp_allocator
+	emcc :: os.find_abs_path_of_executable('emcc', a) or {
+		assert false, '`emcc` of Emscripten is not in PATH'
+		return
+	}
+	node :: os.find_abs_path_of_executable('node', a) or {
+		assert false, '`node` is not in PATH'
+		return
+	}
+	w_bin := build.w(name: 'w_o_flag_test', allocator: a) or { panic(err.msg()) }
+	prog := write_prog('emcc_out.w', a)
+	data_dir :: os.join_path(work_dir(a), 'emcc_data', a)
+	os.mkdir_all(data_dir, allocator: a) or { panic(err.msg()) }
+	os.write_file(os.join_path(data_dir, 'x.txt', a), 'x', a) or { panic(err.msg()) }
+	out := os.join_path(work_dir(a), 'emcc_out.js', a)
+	res := os.execute('${w_bin} -os wasm32_emcc -cc "${emcc}" -ldflags "--preload-file ${data_dir}@/data" -o ${out} ${prog}'@(a), a)
+	assert res.exit_code == 0, 'emcc build failed:\n${res.output}'
+	// the `.js` loads the `.wasm` and the `.data`
+	assert os.is_file(out, a)
+	assert os.is_file(os.join_path(work_dir(a), 'emcc_out.wasm', a), a)
+	assert os.is_file(os.join_path(work_dir(a), 'emcc_out.data', a), a)
+	// Node.js loads the `.data` from the current directory
+	run := os.execute('cd ${work_dir(a)} && "${node}" ${out}'@(a), a)
+	assert run.exit_code == 0, 'node run failed:\n${run.output}'
+	assert run.output.contains('hi from -o'), 'unexpected output:\n${run.output}'
+}
+
+fn test_o_wasm32_emcc_html_uses_the_page_template() {
+	a := context.temp_allocator
+	emcc :: os.find_abs_path_of_executable('emcc', a) or {
+		assert false, '`emcc` of Emscripten is not in PATH'
+		return
+	}
+	w_bin := build.w(name: 'w_o_flag_test', allocator: a) or { panic(err.msg()) }
+	project :: os.join_path(work_dir(a), 'page_project', a)
+	os.mkdir_all(project, allocator: a) or { panic(err.msg()) }
+	os.write_file(os.join_path(project, 'page.w', a), 'fn main() {\n\tprintln("hi from a page")\n}\n', a) or {
+		panic(err.msg())
+	}
+	page := os.join_path(project, 'page.html', a)
+	cmd :: '${w_bin} -os wasm32_emcc -cc "${emcc}"'@(a)
+
+	// W's HTML page template / `platforms/emscripten/shell.html`
+	res := os.execute('${cmd} -o ${page} ${project}'@(a), a)
+	assert res.exit_code == 0, 'emcc build failed:\n${res.output}'
+	html := os.read_file(page, a) or { panic(err.msg()) }
+	assert html.contains('<canvas id="w_gfx_canvas" tabindex="0">'), 'expected the page template of W:\n${html}'
+
+	// Custom project HTML page template
+	project_platform :: os.join_path(project, 'platforms', 'emscripten', a)
+	os.mkdir_all(project_platform, allocator: a) or { panic(err.msg()) }
+	os.write_file(os.join_path(project_platform, 'shell.html', a), '<p>project page</p>\n{{{ SCRIPT }}}\n', a) or {
+		panic(err.msg())
+	}
+	res_project := os.execute('${cmd} -o ${page} ${project}'@(a), a)
+	assert res_project.exit_code == 0, 'emcc build failed:\n${res_project.output}'
+	assert (os.read_file(page, a) or { '' }).contains('project page'), 'expected the page template of the project'
+
+	// User provided `--shell-file` should be used if provided
+	own_page :: os.join_path(work_dir(a), 'own_shell.html', a)
+	os.write_file(own_page, '<p>own page</p>\n{{{ SCRIPT }}}\n', a) or { panic(err.msg()) }
+	res_own := os.execute('${cmd} -ldflags "--shell-file ${own_page}" -o ${page} ${project}'@(a), a)
+	assert res_own.exit_code == 0, 'emcc build failed:\n${res_own.output}'
+	assert (os.read_file(page, a) or { '' }).contains('own page'), 'expected the `--shell-file` page'
+}

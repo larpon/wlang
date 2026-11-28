@@ -2,7 +2,7 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 
 // `gfx` module serves as a low level layer above the OS graphics APIs.
-// Use `-d gfx_backend=<name>` to select between backends at compile time (default `soft`, `gl` on Android)
+// Use `-d gfx_backend=<name>` to select between backends at compile time (default `soft`, `gl` on Android and in browsers)
 // `soft` is a pure W software renderer.
 //
 // All graphics state is centralized in the `Context` (created with `gfx.new()`). `gfx` has no globals.
@@ -582,6 +582,7 @@ pub fn public_api(a mem.Allocator) []string {
 	return api
 }
 
+$load './app.w'
 $load './math3d.w'
 $load './shader.w'
 $load './shader_glsl.w'
@@ -595,6 +596,7 @@ $load './term.w'
 // A window on Android is the Java/Android Activity window.
 // Linux windows use Wayland, or X11 with `-d gfx_window=x11`
 // Windows use windows Win32
+// A window in a browser (`-os wasm32_emcc`) is the canvas of the web page, frames are animation frames of `run`
 // Use `-d gfx_window=none` to disable windows (not the OS, unfortunately, hehe)
 // Use `-d gfx_window=virtual` for rendering to virtual software windows, default is a 1920x1080 display, useful for headless tests/CI etc.
 // Use `-d gfx_window=virtual:1280x720,1600x1200@2` to add available virtual display sizes to the listed `WxH[@scale]` displays.
@@ -623,6 +625,9 @@ $if @d.gfx_window && @d.gfx_window != 'none' && @d.gfx_window != 'x11' {
 } $else $if @os.macos && !(@d.gfx_window && @d.gfx_window == 'none') {
 	$load './window_cocoa.w'
 	$load './gamepad_none.w'
+} $else $if @os.wasm32_emcc && !(@d.gfx_window && @d.gfx_window == 'none') {
+	$load './window_emscripten.w'
+	$load './gamepad_emscripten.w'
 } $else {
 	$load './window_none.w'
 	$load './gamepad_none.w'
@@ -650,7 +655,7 @@ $if @d.gfx_backend {
 	} $else {
 		$error('gfx: unknown `-d gfx_backend=...` (implemented: soft, gl, vulkan, webgpu, dx, metal)')
 	}
-} $else $if @os.android {
+} $else $if @os.android || @os.wasm32_emcc {
 	$load './backend_gl.w'
 } $else {
 	$load './backend_soft.w'

@@ -137,3 +137,12 @@ $load './run.w'
 
 // `os.shell_words`, `os.shell_text`, `os.ShellWordsConfig`
 $load './shell.w'
+
+$if @os.wasm32_emcc {
+	// the home directory persists in the IndexedDB of the web page, see `persist_emscripten.js`
+	$c libc {
+		$flag .ld -lidbfs.js
+		$flag .ld --js-library @code.dir/persist_emscripten.js
+		$flag .ld -sDEFAULT_LIBRARY_FUNCS_TO_INCLUDE=w_os_em_persist
+	}
+}

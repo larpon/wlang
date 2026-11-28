@@ -101,7 +101,8 @@ pub fn new_resource_manager(cfg ResourceManagerConfig) !&ResourceManager {
 		allocator:  alloc
 		@allocator: alloc
 	}
-	$if @backend.c {
+
+	$if @backend.c && !@os.wasm32_emcc {
 		if !cfg.no_threading {
 			atomic.store_u32(&rm.running, u32(1))
 			rm.worker = spawn rm.run_jobs()

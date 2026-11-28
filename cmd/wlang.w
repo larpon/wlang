@@ -1118,10 +1118,19 @@ fn build_c(input w.Input, config CConfig) !string {
 	} else {
 		'w_program'
 	}
+	flags := config.flags
+	is_emscripten_page :: (config.defines[w.c_target_os_define] or { '' }) == w.c_os_wasm32_emcc && config.output.ends_with('.html')
+	if is_emscripten_page {
+		shell_file :: emscripten_shell_file(input, &config.flags, al)
+		if shell_file != '' {
+			flags = config.flags.clone(al)
+			flags.add_args(['--shell-file', shell_file], .link, al)
+		}
+	}
 	return cgen.build(res,
 		base:      base
 		cc:        config.cc
-		flags:     config.flags
+		flags:     flags
 		show_cc:   config.show_cc
 		prod:      config.prod
 		target_os: config.defines[w.c_target_os_define] or { '' }
@@ -1129,6 +1138,25 @@ fn build_c(input w.Input, config CConfig) !string {
 		output:    config.output
 		allocator: al
 	)
+}
+
+// emscripten_shell_file returns the page template of an `.html` Emscripten build of `input`, the
+// `platforms/emscripten/shell.html` of the project or of W, or `''` if `flags` has a `--shell-file`.
+fn emscripten_shell_file(input w.Input, flags &cc.Flags, al mem.Allocator) string {
+	for arg in flags.ldflags {
+		if arg == '--shell-file' || arg.starts_with('--shell-file=') {
+			return ''
+		}
+	}
+	if input.type == .file {
+		input_dir :: if os.is_dir(input.source, al) { input.source } else { os.dir(input.source, al) }
+		project_shell :: os.join_path(input_dir, 'platforms', 'emscripten', 'shell.html', al)
+		if os.is_file(project_shell, al) {
+			return project_shell
+		}
+	}
+	w_root :: exe.root(allocator: al) or { return '' }
+	return os.join_path(w_root, 'platforms', 'emscripten', 'shell.html', al)
 }
 
 // run_c builds `input` to a C binary and runs it and exits with the exit code from the run program.

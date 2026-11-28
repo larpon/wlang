@@ -8,6 +8,14 @@ $c libc {
 	$flag .ld -lc
 }
 
+$if @os.wasm32_emcc {
+	// memory of W programs grows like on other systems. So in the browser with add a 8 MB stack like a Linux thread
+	$c libc {
+		$flag .ld -sALLOW_MEMORY_GROWTH=1
+		$flag .ld -sSTACK_SIZE=8MB
+	}
+}
+
 fn sleep(seconds u32) u32 $foreign libc
 
 @[noreturn]

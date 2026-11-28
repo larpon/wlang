@@ -19,8 +19,8 @@ fn (c &Context) backend_setup() ! {
 	gl_minor := 0
 	gl_get_integer_v(c_gl_major_version, &gl_major)
 	gl_get_integer_v(c_gl_minor_version, &gl_minor)
-	// OpenGL ES 3.1 has compute shaders, OpenGL 4.1 Core of macOS has none
-	$if !@os.macos {
+	// OpenGL ES 3.1 has compute shaders, OpenGL 4.1 Core of macOS and WebGL 2 have none
+	$if !@os.macos && !@os.wasm32_emcc {
 		gl.has_compute_shaders = gl_major > 3 || (gl_major == 3 && gl_minor >= 1)
 	}
 	max_samples := 0
