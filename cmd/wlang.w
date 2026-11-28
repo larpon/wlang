@@ -57,6 +57,7 @@ struct CConfig {
 	has_comptime_backend bool
 	bake_args            bool = true // bake `__w_args` (false for `-o` binaries that use *runtime* C argv/argc)
 	lib_name             string // `-shared` library file name
+	output               string // path of the binary (`-o`), `''` builds in the work directory
 	allocator            mem.Allocator
 }
 
@@ -1125,6 +1126,7 @@ fn build_c(input w.Input, config CConfig) !string {
 		prod:      config.prod
 		target_os: config.defines[w.c_target_os_define] or { '' }
 		lib_name:  config.lib_name
+		output:    config.output
 		allocator: al
 	)
 }
@@ -1242,14 +1244,11 @@ fn build_to_output(input w.Input, config OutputConfig) ! {
 			has_comptime_backend: config.has_comptime_backend
 			bake_args:            false
 			lib_name:             if w.c_shared_define in config.defines { os.file_name(out, al) } else { '' }
+			output:               out
 			allocator:            al
 		)!
-		os.mv(bin_path, out, al) or {
-			os.cp(bin_path, out, allocator: al)!
-			os.rm(bin_path, al) or {}
-		}
 		if config.is_run {
-			run_argv := [os.real_path(out, al)]
+			run_argv := [bin_path]
 			for a in config.program_args {
 				run_argv << a
 			}

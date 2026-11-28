@@ -28,6 +28,7 @@ pub struct BuildConfig {
 	prod      bool
 	target_os string // `-os <target_os>`, empty for host compiles
 	lib_name  string // `-shared` library file name
+	output    string // path of the binary, `''` builds in the work directory
 	allocator mem.Allocator
 }
 
@@ -91,10 +92,14 @@ pub fn build(res CResult, config BuildConfig) !string {
 		allocator: al
 	)
 	b.c_name = config.base
-	b.output_name = '${config.base}_${pid}${exe_ext}'@(al)
 	b.work_dir = pid_dir
-	// the output goes straight to `work`, with the files the compiler writes next to it (`.wasm` of `emcc`)
-	b.output_dir = work
+	if config.output != '' {
+		b.output_name = os.file_name(config.output, al)
+		b.output_dir = os.real_path(os.dir(config.output, al), al)
+	} else {
+		b.output_name = '${config.base}_${pid}${exe_ext}'@(al)
+		b.output_dir = work
+	}
 	cc_jobs := cc.c_jobs(&b, al)!
 	cc.run_c_jobs([cc_jobs], show_cc: config.show_cc, allocator: al)!
 	bin_path := cc_jobs.output
