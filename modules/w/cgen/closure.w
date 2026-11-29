@@ -23,7 +23,7 @@ c_closure_new_fn :: '__w_closure_new'
 c_closure_env_var :: '__w_env'
 c_closure_env_prefix :: '__w_env_' // C struct of captured values
 
-// c_closure_prologue_c is the C header part of the closure runtime.
+// c_closure_prologue_c C header part of closure runtime
 c_closure_prologue_c :: '#if defined(__EMSCRIPTEN__)
 #error "W: capturing closures are not supported on Emscripten"
 #endif

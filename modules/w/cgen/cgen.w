@@ -11,7 +11,7 @@ $import w.facts
 $import w.target
 $import w.infer
 
-// c_print_backtrace_c is the C of the builtin `w_print_backtrace` (`-backtrace`), tcc's `-bt`, glibc's `backtrace` or Android's `_Unwind_Backtrace` (logcat).
+// c_print_backtrace_c is C for builtin `w_print_backtrace` (`-backtrace`), tcc's `-bt`, glibc's `backtrace` or Android's `_Unwind_Backtrace` (logcat).
 c_print_backtrace_c :: '#if defined(__TINYC__)
 int tcc_backtrace(const char *fmt, ...);
 static void w_print_backtrace(void) { tcc_backtrace("backtrace"); }
