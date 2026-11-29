@@ -1,4 +1,6 @@
 // Script-mode form of `compile_time_if_else_top_level_const_visible_test.w`.
+expected :: $if @os.linux { 'hello-linux' } $else { 'hello-other' }
+
 $if @os.linux {
 	greeting :: 'hello-linux'
 } $else {
@@ -6,4 +8,4 @@ $if @os.linux {
 }
 
 println(greeting)
-assert greeting == 'hello-linux'
+assert greeting == expected

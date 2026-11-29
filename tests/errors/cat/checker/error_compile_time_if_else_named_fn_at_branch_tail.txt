@@ -1,5 +1,5 @@
 error_compile_time_if_else_named_fn_at_branch_tail.w:2:3: error: `$if` expression branches should end with *anonymous* fn expressions
-pick :: $if @os.linux {
+pick :: $if !@d.w_never_defined {
   fn pick() int {
   ~~
 details:

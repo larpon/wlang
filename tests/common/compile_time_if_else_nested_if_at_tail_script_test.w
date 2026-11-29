@@ -1,4 +1,6 @@
 // Script-mode form of `compile_time_if_else_nested_if_at_tail_with_main_test.w`.
+expected :: $if @os.linux { 11 } $else { 14 }
+
 pick :: $if @os.linux {
 	$if @os.linux {
 		fn(n int) int {
@@ -23,4 +25,4 @@ pick :: $if @os.linux {
 
 v := pick(10)
 println(v)
-assert v == 11
+assert v == expected

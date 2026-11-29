@@ -1,5 +1,5 @@
 // w:fmt off
-x :: $if @os.linux {
+x :: $if !@d.w_never_defined {
 	a := 1
 	'abc'
 } $else {

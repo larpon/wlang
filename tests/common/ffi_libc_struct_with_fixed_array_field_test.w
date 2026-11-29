@@ -6,12 +6,24 @@ $c libc {
 	$flag .ld -lc
 }
 
-@[typedef]
-struct c_sockaddr_in {
-	sin_family u16
-	sin_port   u16
-	sin_addr   [4]u8
-	sin_zero   [8]u8
+$if @os.macos || @os.ios || @os.freebsd || @os.openbsd {
+	// the BSDs start with the length
+	@[typedef]
+	struct c_sockaddr_in {
+		sin_len    u8
+		sin_family u8
+		sin_port   u16
+		sin_addr   [4]u8
+		sin_zero   [8]u8
+	}
+} $else {
+	@[typedef]
+	struct c_sockaddr_in {
+		sin_family u16
+		sin_port   u16
+		sin_addr   [4]u8
+		sin_zero   [8]u8
+	}
 }
 
 fn c_socket(domain int, type int, protocol int) int $foreign libc 'socket'

@@ -1,4 +1,4 @@
-pick :: $if @os.linux {
+pick :: $if !@d.w_never_defined {
 	fn pick() int {
 		return 1
 	}
