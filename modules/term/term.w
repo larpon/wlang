@@ -18,6 +18,7 @@ $if @os.windows {
 		#include <termios.h>
 		#include <poll.h>
 		#include <unistd.h>
+		#include <sys/ioctl.h>
 		$flag .ld -lc
 	}
 }

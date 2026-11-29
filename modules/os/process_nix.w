@@ -34,6 +34,12 @@ $if @os.macos {
 	}
 }
 
+$if !@os.windows {
+	$c libc {
+		#include <poll.h>
+	}
+}
+
 fn c_posix_spawn(pid &int, path &char, file_actions &&void, attrp &&void, argv &&char, envp &&char) int $foreign libc 'posix_spawn'
 
 fn c_posix_spawnattr_init(attr &&void) int $foreign libc 'posix_spawnattr_init'
