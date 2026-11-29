@@ -367,9 +367,9 @@ pub fn (p &Parser) ident_expr() ast.ExprId {
 			&& (p.peek_kind(3) == .lcbr || (p.peek_kind(3) == .dot && p.peek_kind(4) == .lt)) {
 			return p.union_or_struct_init_expr()
 		}
-		// `<mod>.<Type>{<field>: ...}` with `<mod>` not `$import`ed in this file: `<field>:` can only start a struct init
-		if p.peek_kind(2) == .ident && p.peek_kind(3) == .lcbr && p.peek_kind(4) == .ident && p.peek_kind(5) == .colon
-			&& p.peek_kind(6) != .key_for && p.is_type_ident(p.peek(2).lexeme) && !p.is_import(ident) {
+		// `<mod>.<Type>{<field>: ...}` or `<mod>.<Type>{}` with `<mod>` not `$import`ed in this file starts a struct init
+		if p.peek_kind(2) == .ident && p.peek_kind(3) == .lcbr && p.is_type_ident(p.peek(2).lexeme) && !p.is_import(ident)
+			&& ((p.peek_kind(4) == .ident && p.peek_kind(5) == .colon && p.peek_kind(6) != .key_for) || p.peek_kind(4) == .rcbr) {
 			p.record_error('(${@code.file}:${@code.line}) unknown module "${ident}", did you `\$import ${ident}`?'@error,
 				pos: tok.pos
 			)

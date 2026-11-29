@@ -1,0 +1,4 @@
+error_unknown_module_empty_struct_init.w:3:10: error: (expr.w:374) unknown module "pcg32", did you `$import pcg32`?
+fn main() {
+  gen := &pcg32.PCG32RNG{}
+         ~~~~~
