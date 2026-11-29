@@ -27,10 +27,6 @@ fn add(a int, b int) int {
   return a + b
 }
 
-sub :: fn (a int, b int) int {
-  return a - b
-}
-
 struct User {
   name string
 }
@@ -39,22 +35,19 @@ fn (u &User) change_name(new_name string) string {
   u.name = new_name
 }
 
-constant :: 40 // "::" declare constant at both *compile time* and *run time*
-constant_value :: $add(2, constant / 2) // 2 + (40 / 2) == 22, call "add" function at *compile time* and declare constant with the output as value
+constant :: 40 // "::" a constant available at both *compile time* and *run time*
+constant_value :: $run add(2, constant / 2) // call "add" function at *compile time*, constant_value get the output as a const value
 
-constant_with_explicit_type :u8: 40 // *compile time* and *run time* constant of type `u8`
-constant_empty_array :: []int{} // constant empty array of `int`s
-constant_empty_map :: #[string]int{} // constant empty map of `string` keys to `int` values
-
-variable_with_explicit_type :f32= 40 // mutable variable of type `f32`
-variable_with_explicit_array := []int{} // mutable empty array of `int`s
-variable_with_explicit_map_type := #[int]u16{} // mutable empty map of `int` keys to `u16` values
-
-// mutable map of `string` keys to values of a map of `int` keys to `u8` values
-variable_with_map_to_map_type := #[string]#[int]u8{}
-// In V this would look like `mut x := map[string]map[int]u8{}`
+constant_with_explicit_type :u8: 40 // *compile time* and *run time* constant of type `u8` (`u8` is a byte in W)
 
 fn main() {
+  variable_with_explicit_type :f32= 40 // mutable variable of type `f32`
+  variable_with_explicit_array := []int{} // mutable empty array of integers
+  variable_with_explicit_map_type := #[int]u16{} // mutable empty map of `int` keys to `u16` values
+
+  // mutable map of `string` keys to values of a map of `int` keys to `u8` values
+  variable_with_map_to_map_type := #[string]#[int]u8{}
+
   variable := 2 // ":=" declare variable at *run time*
   assert add(constant, variable) == 42 // call "add" function at *run time*
   assert add(constant_value, 2) == 24
@@ -70,31 +63,3 @@ fn main() {
   assert user.name == 'Amy'
 }
 ```
-
-### Threads
-
-The `spawn` keyword spawns an OS thread and returns a `thread` handle (the bytecode VM runs the
-call at the `spawn` itself, see [the docs](docs/DOCS.md#backends)).
-`thread` handles makes it easy to, for example, collect threads and wait for all of them to finish:
-
-```w
-// main.w
-$import time
-
-fn work(n int) int {
-  time.sleep(time.millisecond * 10)
-  return n * n
-}
-
-fn main() {
-  ts := []thread int{}
-  for i in 0 .. 4 {
-    ts << spawn work(i)
-  }
-  squares := ts.wait() // [0, 1, 4, 9]
-  assert squares[3] == 9
-}
-```
-
-The `async` module also has threading primitives like `Mutex`, `RwMutex`, `WaitGroup`, `Once`.
-See also: [the docs](docs/DOCS.md#concurrency) and [examples/introduction/10_threads.w](examples/introduction/10_threads.w).
