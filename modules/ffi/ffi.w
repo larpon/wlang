@@ -14,6 +14,8 @@ $c libffi {
 
 fn c_ffi_prep_cif(cif &void, abi int, nargs u32, rtype &void, atypes &void) int $foreign libffi 'ffi_prep_cif'
 
+fn c_ffi_prep_cif_var(cif &void, abi int, nfixed u32, ntotal u32, rtype &void, atypes &void) int $foreign libffi 'ffi_prep_cif_var'
+
 fn c_ffi_call(cif &void, fn_ptr &void, rvalue &void, avalue &void) $foreign libffi 'ffi_call'
 
 fn c_ffi_closure_alloc(size usize, code &&void) &void $foreign libffi 'ffi_closure_alloc'
@@ -80,6 +82,12 @@ pub fn type_ref(symbol string) &void {
 // descriptors (see `type_ref`). Returns `c_ok` on success.
 pub fn prep_cif(cif &void, abi int, nargs u32, rtype &void, atypes &void) int {
 	return c_ffi_prep_cif(cif, abi, nargs, rtype, atypes)
+}
+
+// prep_cif_var prepares `cif` like `prep_cif` for a variadic C fn with `nfixed` fixed and `ntotal` arguments.
+// It returns `c_ok` on success.
+pub fn prep_cif_var(cif &void, abi int, nfixed u32, ntotal u32, rtype &void, atypes &void) int {
+	return c_ffi_prep_cif_var(cif, abi, nfixed, ntotal, rtype, atypes)
 }
 
 // call invokes the function at `fn_ptr` using the interface prepared in `cif`. `rvalue`
