@@ -1,0 +1,78 @@
+name: macOS arm64
+
+on:
+  workflow_dispatch:
+    inputs:
+      backends:
+        description: 'wlang test -backend (vm, c, jit or a comma separated list)'
+        default: 'vm,c'
+      paths:
+        description: 'wlang test paths (space separated)'
+        default: '.'
+  push:
+    branches:
+      - 'ci/macos/**'
+
+concurrency:
+  group: macos-arm64-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  seed:
+    name: generate macOS arm64 seed
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: install libffi
+        run: sudo apt-get update && sudo apt-get install -y libffi-dev
+      - name: bootstrap wlang from the Linux seed
+        run: make
+      - name: generate seed/wlang_macos_arm64.c
+        run: cmd/wlang -os macos -arch arm64 -o wlang_macos_arm64.c cmd/wlang.w
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wlang-seed-macos-arm64
+          path: wlang_macos_arm64.c
+          retention-days: 7
+
+  test:
+    name: macos-15 arm64
+    needs: seed
+    runs-on: macos-15
+    timeout-minutes: 90
+    env:
+      BACKENDS: ${{ inputs.backends || 'vm,c' }}
+      TEST_PATHS: ${{ inputs.paths || '.' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: wlang-seed-macos-arm64
+          path: seed
+      - name: system info
+        run: |
+          uname -a
+          sw_vers
+          cc --version
+          sysctl -n machdep.cpu.brand_string hw.ncpu hw.pagesize
+      - name: bootstrap wlang from the generated seed
+        run: make wlang
+      - name: smoke test
+        run: |
+          printf "fn main() {\n\tprintln('hello \${6 * 7}')\n}\n" > "$RUNNER_TEMP/hello.w"
+          cmd/wlang -b vm run "$RUNNER_TEMP/hello.w"
+          cmd/wlang -b c run "$RUNNER_TEMP/hello.w"
+      - name: jit smoke test (macOS arm64 is not supported yet)
+        continue-on-error: true
+        run: cmd/wlang -b jit run "$RUNNER_TEMP/hello.w"
+      - name: wlang test -backend ${{ env.BACKENDS }} ${{ env.TEST_PATHS }}
+        run: |
+          set -o pipefail
+          cmd/wlang test -backend "$BACKENDS" $TEST_PATHS 2>&1 | tee "$RUNNER_TEMP/test.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: macos-arm64-test-log
+          path: ${{ runner.temp }}/test.log
+          if-no-files-found: ignore
