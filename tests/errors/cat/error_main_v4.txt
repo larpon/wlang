@@ -1,0 +1,3 @@
+error_main_v4.w:1:1: error: (cat.w:455) function "main" can not return an option or a result
+fn main() ! {
+~~

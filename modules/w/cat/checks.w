@@ -427,6 +427,8 @@ fn (c &Cat) check_fn_signature(unit &Unit, st ast.Stmt, fn_data &ast.FnExprData)
 			c.main_error(.closure, st.pos.with_len(2))
 		} else if fn_data.params.len > 0 {
 			c.main_error(.params, st.pos.with_len(2))
+		} else if fn_data.return_tid != 0 && c.is_option_or_result(fn_data.return_tid) {
+			c.main_error(.option_or_result, st.pos.with_len(2))
 		}
 	}
 	if !unit.is_program && !fn_data.is_method && fn_data.value == w.c_main_fn_ident && fn_data.foreign_lib == '' {

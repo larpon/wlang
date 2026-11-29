@@ -443,6 +443,7 @@ enum MainError {
 	redeclared
 	closure
 	params
+	option_or_result
 }
 
 // main_error adds error `kind` for a wrong declaration of `main` at `pos`.
@@ -451,6 +452,7 @@ fn (c &Cat) main_error(kind MainError, pos w.Pos) {
 		.redeclared { c.error('(${@code.file}:${@code.line}) function "main" can only be declared once in a program'@error, pos) }
 		.closure { c.error('(${@code.file}:${@code.line}) function "main" can not be a closure and may thus not capture variables'@error, pos) }
 		.params { c.error('(${@code.file}:${@code.line}) function "main" can not take parameters'@error, pos) }
+		.option_or_result { c.error('(${@code.file}:${@code.line}) function "main" can not return an option or a result'@error, pos) }
 	}
 }
 
