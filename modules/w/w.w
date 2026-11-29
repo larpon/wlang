@@ -623,3 +623,13 @@ pub fn jni_export_name(class_method string, a mem.Allocator) string {
 		len: u32(sb.len)
 	}
 }
+
+// c_variadic_fixed_args returns the number of fixed parameters of `sym`.
+pub fn c_variadic_fixed_args(sym string) int {
+	return match sym {
+		'printf', 'scanf', 'syscall', 'prctl' { 1 }
+		'fprintf', 'sprintf', 'dprintf', 'sscanf', 'fscanf', 'open', 'fcntl', 'ioctl', 'execl', 'execlp' { 2 }
+		'snprintf', 'openat' { 3 }
+		else { -1 }
+	}
+}

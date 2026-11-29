@@ -65,10 +65,20 @@ fn protect_code(p &void, size usize) bool {
 @[c_abi]
 alias ClearCacheFn = fn (start &void, end &void)
 
+$if @os.macos && @arch.arm64 {
+	$c libc {
+		#include <libkern/OSCacheControl.h>
+	}
+
+	fn sys_icache_invalidate(start &void, size usize) $foreign libc
+}
+
 // flush_code makes the instruction cache see the `size` bytes of new machine code at `p`.
 fn flush_code(p &void, size usize) ! {
 	$if @arch.arm32 {
 		syscall(c_arm_cacheflush, usize(p), usize(p) + size, 0)
+	} $else $if @arch.arm64 && @os.macos {
+		sys_icache_invalidate(p, size)
 	} $else $if @arch.arm64 {
 		lib := dl.open('libgcc_s.so.1', dl.c_rtld_now)
 		clear_cache := if lib == nil { &void(nil) } else { dl.sym(lib, '__clear_cache') }
@@ -170,18 +180,23 @@ fn load_code(g &ir.IRGen, code_bytes []u8, fn_offsets []int, entry int, globals 
 			}
 		}
 	}
-	stubs := alloc_code(usize(c_stub_memory_size), true)
+
+	// on arm64 the stub code is executable and read only and the data after it writable, so `new_stub` only writes data
+	stubs := alloc_code(usize(c_stub_memory_size), !@arch.arm64)
 	if stubs == nil {
 		return error('jit: no memory for the code stubs'@error)
 	}
 	$if @arch.arm64 {
-		// all stubs have the same instructions, so `new_stub` only writes data
-		for at := 0; at < c_stub_memory_size; at += c_stub_size {
-			for k, x in c_a64_stub_code {
-				*&u32(&void(u64(stubs) + u64(at + 4 * k))) = x
+		for at := 0; at < c_stub_code_size; at += c_stub_size {
+			pc := u64(stubs) + u64(at)
+			for k, x in a64_stub_code(pc, pc + u64(c_stub_code_size)) {
+				*&u32(&void(pc + u64(4 * k))) = x
 			}
 		}
-		flush_code(stubs, usize(c_stub_memory_size))!
+		flush_code(stubs, usize(c_stub_code_size))!
+		if !protect_code(stubs, usize(c_stub_code_size)) {
+			return error('jit: the code stubs can not be made executable'@error)
+		}
 	}
 	*&usize(&void(u64(globals) + u64(stub_next_off(g)))) = usize(stubs)
 	*&usize(&void(u64(globals) + u64(stub_base_off(g)))) = usize(stubs)
@@ -233,7 +248,8 @@ fn write_perf_map(g &ir.IRGen, code u64, offsets []int, code_len int) {
 	os.write_file(path, '${prev}${b.clone(g.al)}'@(g.al), g.al) or {}
 }
 
-c_stub_size :: $if @arch.arm64 { 32 } $else { 24 } // size in bytes of a code stub of a closure or a callback
+c_stub_size :: $if @arch.arm64 { 16 } $else { 24 } // size in bytes of a code stub of a closure or a callback
+c_stub_code_size :: $if @arch.arm64 { c_stub_memory_size / 2 } $else { c_stub_memory_size } // bytes of the stubs, on arm64 the env and code addresses follow
 
 // rtld_default returns the `dlsym` handle that searches all loaded libraries.
 fn rtld_default() &void {
@@ -329,8 +345,8 @@ fn free_stub(g &ir.IRGen, p int, trap int) {
 	$if @arch.arm32 {
 		env_at = 8
 	} $else $if @arch.arm64 {
-		env_at = 16
-		code_at = 24
+		env_at = c_stub_code_size
+		code_at = c_stub_code_size + 8
 	}
 	base := f.new_reg(.gp)
 	f.emit(ir.Inst{
@@ -339,7 +355,7 @@ fn free_stub(g &ir.IRGen, p int, trap int) {
 		imm: stub_base_off(g)
 	})
 	done := f.new_label()
-	f.jz(f.setcc(.ult, f.binop(.sub, p, f.load(.gp, base, 0, g.ptr_size(), false)), f.iconst(c_stub_memory_size)), done)
+	f.jz(f.setcc(.ult, f.binop(.sub, p, f.load(.gp, base, 0, g.ptr_size(), false)), f.iconst(c_stub_code_size)), done)
 	env := f.load(.gp, p, env_at, g.ptr_size(), false)
 	freed := f.new_label()
 	f.jz(env, freed)
@@ -353,8 +369,8 @@ fn free_stub(g &ir.IRGen, p int, trap int) {
 }
 
 // new_stub returns a new code stub in the stub memory, see `ir.StubMaker`. On amd64 the stub is `mov r11, env`,
-// `mov rax, code`, `jmp rax`. On arm32 it is `ldr ip, env` and `ldr pc, code`. On arm64 it is `ldr x16, env`,
-// `ldr x17, code` and `br x17`.
+// `mov rax, code`, `jmp rax`. On arm32 it is `ldr ip, env` and `ldr pc, code`. On arm64 the stub loads `env` and
+// `code` from `c_stub_code_size` bytes after it to `x16` and `x17` and branches to `x17`.
 fn new_stub(g &ir.IRGen, env int, code int) int {
 	f := g.f
 	next := f.new_reg(.gp)
@@ -375,8 +391,8 @@ fn new_stub(g &ir.IRGen, env int, code int) int {
 		return p
 	}
 	$if @arch.arm64 {
-		f.store(p, 16, env, 8)
-		f.store(p, 24, code, 8)
+		f.store(p, c_stub_code_size, env, 8)
+		f.store(p, c_stub_code_size + 8, code, 8)
 		return p
 	}
 	f.store(p, 0, f.iconst(0xbb49), 2) // mov r11, imm64

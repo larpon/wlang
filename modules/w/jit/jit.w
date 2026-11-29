@@ -42,8 +42,8 @@ pub fn run_comptime(code_ast &ast.Ast, code_facts &facts.Facts, tid types.TypeId
 fn compile_program(code_ast &ast.Ast, code_facts &facts.Facts, comptime_tid types.TypeId, al mem.Allocator) !Program {
 	$if !@arch.amd64 && !@arch.arm32 && !@arch.arm64 {
 		return error('the `jit` backend needs an amd64, arm32 or arm64 host'@error)
-	} $else $if @arch.arm64 && !@os.linux {
-		return error('the `jit` backend on arm64 needs a Linux host'@error)
+	} $else $if @arch.arm64 && !@os.linux && !@os.macos {
+		return error('the `jit` backend on arm64 needs a Linux or macOS host'@error)
 	} $else {
 		return compile_on_host(code_ast, code_facts, comptime_tid, al)
 	}

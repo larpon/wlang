@@ -105,9 +105,10 @@ fn (g &IRGen) call_arg(v Val, t types.TypeId) CallArg {
 		}
 	}
 	return CallArg{
-		reg:      g.convert(v, t).reg
-		kind:     kind
-		is_64bit: g.is_64bit_int(kind, t)
+		reg:         g.convert(v, t).reg
+		kind:        kind
+		is_64bit:    g.is_64bit_int(kind, t)
+		scalar_size: g.scalar(t).size
 	}
 }
 
@@ -189,7 +190,8 @@ fn (g &IRGen) resolved_call(key string, arg_ids []ast.ExprId) CallRes {
 			kind:        .extern
 			addr:        g.fns[idx].addr
 			is_c:        true
-			is_variadic: arg_ids.len > fe.params.len || sym in c_variadic_syms
+			is_variadic: arg_ids.len > fe.params.len || w.c_variadic_fixed_args(sym) >= 0
+			fixed_n:     if arg_ids.len > fe.params.len { fe.params.len } else { w.c_variadic_fixed_args(sym) }
 			sym:         sym
 			lib:         g.foreign_of(fe.value, fe.scope_id).lib
 		}, args, fe.return_tid)
@@ -227,26 +229,6 @@ fn (g &IRGen) call_key_vals(key string, vals []Val) Val {
 		kind:     .direct
 		fn_index: idx
 	}, args, fe.return_tid).val
-}
-
-// c_variadic_syms are the variadic C fns that W declares with fixed parameters.
-c_variadic_syms :: [16]string{
-	'printf',
-	'fprintf',
-	'sprintf',
-	'snprintf',
-	'dprintf',
-	'sscanf',
-	'fscanf',
-	'scanf',
-	'syscall',
-	'open',
-	'openat',
-	'fcntl',
-	'ioctl',
-	'execl',
-	'execlp',
-	'prctl',
 }
 
 // extern_call calls the C fn `sym` with the integer arguments `regs`.
@@ -812,10 +794,11 @@ fn (g &IRGen) callback_fn(key string, fe &ast.FnExprData, idx int) int {
 		size := if kind == .mem { g.size_of(pt) } else { 8 }
 		slot := f.new_slot(if size < 8 { 8 } else { size }, if kind == .mem { g.align_of(pt) } else { 8 })
 		f.params << Param{
-			kind:     kind
-			slot:     slot
-			agg:      if kind == .mem { g.agg_abi(pt) } else { AggAbi{} }
-			is_64bit: g.is_64bit_int(kind, pt)
+			kind:        kind
+			slot:        slot
+			agg:         if kind == .mem { g.agg_abi(pt) } else { AggAbi{} }
+			is_64bit:    g.is_64bit_int(kind, pt)
+			scalar_size: if kind == .mem { 0 } else { g.scalar(pt).size }
 		}
 		args << g.call_arg(g.load_val(f.slot_addr(slot), 0, pt), pt)
 	}

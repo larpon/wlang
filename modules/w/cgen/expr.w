@@ -101,7 +101,12 @@ fn (g &Gen) gen_assign_expr(e &ast.Expr) string {
 	} else {
 		g.gen_expr(e.data.infix.right)
 	}
-	return '(${g.gen_expr(e.data.infix.left)} ${e.data.infix.operator.lexeme} ${right})'@(g.allocator)
+	target := g.gen_expr(e.data.infix.left)
+	if g.expr_has_call(e.data.infix.left) && g.expr_has_call(e.data.infix.right) {
+		tmp := g.new_tmp()
+		return '({ __typeof__(${target})* ${tmp} = &(${target}); *${tmp} ${e.data.infix.operator.lexeme} ${right}; })'@(g.allocator)
+	}
+	return '(${target} ${e.data.infix.operator.lexeme} ${right})'@(g.allocator)
 }
 
 // gen_comptime_expr emits a C form of a compile-time expression.
@@ -210,16 +215,55 @@ fn (g &Gen) gen_infix(e &ast.Expr) string {
 		chain << inner
 		node = inner.data.infix.left
 	}
-	left := g.gen_expr(node)
+	res := CInfix{
+		text: g.gen_expr(node)
+	}
 	for i := chain.len - 1; i >= 0; i-- {
-		left = g.gen_binary(&chain[i], left)
+		res = g.gen_binary(&chain[i], res)
 	}
 	chain.free()
-	return left
+	return res.text
 }
 
-// gen_binary emits C style non-logical infix operator `e`.
-fn (g &Gen) gen_binary(e &ast.Expr, left string) string {
+struct CInfix {
+	text    string
+	flat    string // `text` *without* outer parentheses if `(<left> <flat_op> <right>)`
+	flat_op string
+}
+
+// c_infix returns C code for `(<left.text> <op> <right>)`.
+fn (g &Gen) c_infix(left CInfix, op string, right string) CInfix {
+	al := g.allocator
+	inner := if left.flat != '' && c_binop_group(left.flat_op) == c_binop_group(op) && c_binop_group(op) > 0 {
+		'${left.flat} ${op} ${right}'@(al)
+	} else {
+		'${left.text} ${op} ${right}'@(al)
+	}
+	return CInfix{
+		text:    '(${inner})'@(al)
+		flat:    inner
+		flat_op: op
+	}
+}
+
+// c_binop_group returns the group of the left associative C operators of the same precedence of `op`, or `0`.
+fn c_binop_group(op string) int {
+	return match op {
+		'*', '/', '%' { 1 }
+		'+', '-' { 2 }
+		'<<', '>>' { 3 }
+		'&' { 4 }
+		'^' { 5 }
+		'|' { 6 }
+		'&&' { 7 }
+		'||' { 8 }
+		else { 0 }
+	}
+}
+
+// gen_binary emits C style non-logical infix operator `e` with the left side `left_infix`.
+fn (g &Gen) gen_binary(e &ast.Expr, left_infix CInfix) CInfix {
+	left := left_infix.text
 	al := g.allocator
 	ts := g.types_reg
 	op := c_binop(e.data.infix.operator.lexeme)
@@ -231,40 +275,58 @@ fn (g &Gen) gen_binary(e &ast.Expr, left string) string {
 	r_str := !ts.is_ref(rt) && ts.kind_of(ts.unwrap_alias(rt)) == .string_type
 	if l_str {
 		if op == '==' {
-			return 'w_str_eq(${left}, ${right})'@(al)
+			return CInfix{
+				text: 'w_str_eq(${left}, ${right})'@(al)
+			}
 		}
 		if op == '!=' {
-			return '(!w_str_eq(${left}, ${right}))'@(al)
+			return CInfix{
+				text: '(!w_str_eq(${left}, ${right}))'@(al)
+			}
 		}
 		if op == '<' || op == '<=' || op == '>' || op == '>=' {
-			return '(w_str_cmp(${left}, ${right}) ${op} 0)'@(al)
+			return CInfix{
+				text: '(w_str_cmp(${left}, ${right}) ${op} 0)'@(al)
+			}
 		}
 	}
 	// TODO: fix string concatenation (so `+` is not needed).
 
 	// NOTE: convert != string operands via `str()` method:
 	if op == '+' && (l_str || r_str) {
-		return 'w_str_cat(${g.stringify(e.data.infix.left)}, ${g.stringify(e.data.infix.right)})'@(al)
+		return CInfix{
+			text: 'w_str_cat(${g.stringify(e.data.infix.left)}, ${g.stringify(e.data.infix.right)})'@(al)
+		}
 	}
 
 	if (op == '+' || op == '-') && ts.is_ref(lt) && !ts.is_ref(rt) {
 		ltype :: g.c_type(lt)
-		return '((${ltype})((${c_ty_u8}*)(${left}) ${op} (${right})))'@(al)
+		return CInfix{
+			text: '((${ltype})((${c_ty_u8}*)(${left}) ${op} (${right})))'@(al)
+		}
 	}
 	if e.data.infix.operator.lexeme == '>>>' {
 		shifted :: '((${g.unsigned_c_type(lt)})(${left}) >> (${right}))'@(al)
 		if narrow := g.narrow_int_c_type(op, lt, rt) {
-			return '((${narrow})${shifted})'@(al)
+			return CInfix{
+				text: '((${narrow})${shifted})'@(al)
+			}
 		}
-		return shifted
+		return CInfix{
+			text: shifted
+		}
 	}
 	if s := g.mixed_int_cmp(op, left, right, lt, rt) {
-		return s
+		return CInfix{
+			text: s
+		}
 	}
 	if narrow := g.narrow_int_c_type(op, lt, rt) {
-		return '((${narrow})(${left} ${op} ${right}))'@(al)
+		return CInfix{
+			text: '((${narrow})(${left} ${op} ${right}))'@(al)
+		}
 	}
-	return '(${left} ${op} ${right})'@(al)
+	return g.c_infix(left_infix, op, right)
 }
 
 fn (g &Gen) gen_logical_chain(e &ast.Expr) string {
@@ -275,16 +337,19 @@ fn (g &Gen) gen_logical_chain(e &ast.Expr) string {
 		expr_ids << cur
 		cur = g.a.expr(cur.data.infix.left)
 	}
-	result := g.gen_expr(expr_ids[expr_ids.len - 1].data.infix.left)
+	result := CInfix{
+		text: g.gen_expr(expr_ids[expr_ids.len - 1].data.infix.left)
+	}
 	for i := expr_ids.len - 1; i >= 0; i-- {
 		node := expr_ids[i]
 		result = g.gen_logical_operand(result, node)
 	}
 	expr_ids.free()
-	return result
+	return result.text
 }
 
-fn (g &Gen) gen_logical_operand(left string, node ast.Expr) string {
+fn (g &Gen) gen_logical_operand(left_infix CInfix, node ast.Expr) CInfix {
+	left := left_infix.text
 	al := g.allocator
 	op :: c_binop(node.data.infix.operator.lexeme)
 	pb := strings.new_builder(128, al)
@@ -292,7 +357,7 @@ fn (g &Gen) gen_logical_operand(left string, node ast.Expr) string {
 	right :: g.gen_expr(node.data.infix.right)
 	if g.pending.len == 0 {
 		g.pending.write_bytes(pb)
-		return '(${left} ${op} ${right})'@(al)
+		return g.c_infix(left_infix, op, right)
 	}
 	tmp_name :: g.new_tmp()
 	g.line(pb, '${c_ty_bool} ${tmp_name} = ${left};')
@@ -304,7 +369,9 @@ fn (g &Gen) gen_logical_operand(left string, node ast.Expr) string {
 	g.indent--
 	g.line(pb, '}')
 	g.pending.write_bytes(pb)
-	return tmp_name
+	return CInfix{
+		text: tmp_name
+	}
 }
 
 fn (g &Gen) narrow_int_c_type(op string, lt types.TypeId, rt types.TypeId) ?string {
@@ -904,6 +971,40 @@ fn (g &Gen) expr_has_or_unwrap(id ast.ExprId) bool {
 		}
 		else {
 			return false
+		}
+	}
+}
+
+// expr_has_call returns `true` if the expression `id` contains a call.
+fn (g &Gen) expr_has_call(id ast.ExprId) bool {
+	if id == ast.c_nothing {
+		return false
+	}
+	e := g.a.expr(id)
+	return match e.kind {
+		.call {
+			true
+		}
+		.index {
+			g.expr_has_call(e.data.index.left) || g.expr_has_call(e.data.index.right)
+		}
+		.infix, .assign {
+			g.expr_has_call(e.data.infix.left) || g.expr_has_call(e.data.infix.right)
+		}
+		.prefix {
+			g.expr_has_call(e.data.prefix.right)
+		}
+		.group, .cast_expr {
+			g.expr_has_call(e.data.group.left)
+		}
+		.member {
+			g.expr_has_call(e.data.ident.left)
+		}
+		.string_inter {
+			true
+		}
+		else {
+			false
 		}
 	}
 }

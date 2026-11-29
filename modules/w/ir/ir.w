@@ -129,10 +129,11 @@ pub struct AggAbi {
 }
 
 pub struct CallArg {
-	reg      int
-	kind     ArgKind
-	agg      AggAbi
-	is_64bit bool // `true` for a 64-bit integer, 2 registers on arm32
+	reg         int
+	kind        ArgKind
+	agg         AggAbi
+	is_64bit    bool // `true` for a 64-bit integer, 2 registers on arm32
+	scalar_size int // bytes of a `.gp`, `.f32` or `.f64` value, `0` for 8, Apple's arm64 ABI packs stack arguments
 }
 
 enum CallKind {
@@ -152,6 +153,7 @@ pub struct Call {
 	ret_agg     AggAbi
 	is_c        bool // `true` for C fn, varargs fn needs the number of vector registers in `al`
 	is_variadic bool // `true` for a variadic C fn, arm32 passes its float arguments in integer registers
+	fixed_n     int = -1 // number of fixed arguments of a variadic C fn, `-1` if unknown or not variadic
 	sym         string // C symbol of an `.extern` call
 	lib         string // library of C symbol, `wasi_snapshot_preview1` for WASI imports
 }
@@ -162,11 +164,12 @@ struct Slot {
 }
 
 struct Param {
-	kind     ArgKind
-	slot     int
-	agg      AggAbi
-	reg      int = -1 // slot promotion register, see `promote_slots`
-	is_64bit bool // `true` for a 64-bit integer, 2 registers on arm32
+	kind        ArgKind
+	slot        int
+	agg         AggAbi
+	reg         int = -1 // slot promotion register, see `promote_slots`
+	is_64bit    bool // `true` for a 64-bit integer, 2 registers on arm32
+	scalar_size int // bytes of a `.gp`, `.f32` or `.f64` value, `0` for 8
 }
 
 pub struct Func {

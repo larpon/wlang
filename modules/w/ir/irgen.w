@@ -610,10 +610,11 @@ fn (g &IRGen) gen_fn(idx int) {
 		size := if kind == .mem { g.size_of(pt) } else { 8 }
 		slot := f.new_slot(if size < 8 { 8 } else { size }, if kind == .mem { g.align_of(pt) } else { 8 })
 		f.params << Param{
-			kind:     kind
-			slot:     slot
-			agg:      if kind == .mem { g.agg_abi(pt) } else { AggAbi{} }
-			is_64bit: g.is_64bit_int(kind, pt)
+			kind:        kind
+			slot:        slot
+			agg:         if kind == .mem { g.agg_abi(pt) } else { AggAbi{} }
+			is_64bit:    g.is_64bit_int(kind, pt)
+			scalar_size: if kind == .mem { 0 } else { g.scalar(pt).size }
 		}
 		g.declare(p.ident, Local{
 			slot:   slot

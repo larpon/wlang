@@ -550,7 +550,18 @@ pub fn (f &FFI) call_ptr(m &Memory, ffi_fn &bytecode.FFISymbol, ff_sym &void, ar
 	}
 
 	cif := [64]u8{}
-	prep_cif_res :: ffi.prep_cif(&cif[0], ffi.c_default_abi, u32(arg_count), ff_rtype, &ff_types[0])
+	prep_cif_res := ffi.c_ok
+	nfixed := w.c_variadic_fixed_args(ffi_fn.foreign.symbol)
+	$if @arch.arm64 && (@os.macos || @os.ios) {
+		// Apple's arm64 ABI passes the variadic arguments on the stack
+		if nfixed >= 0 && nfixed < arg_count {
+			prep_cif_res = ffi.prep_cif_var(&cif[0], ffi.c_default_abi, u32(nfixed), u32(arg_count), ff_rtype, &ff_types[0])
+		} else {
+			prep_cif_res = ffi.prep_cif(&cif[0], ffi.c_default_abi, u32(arg_count), ff_rtype, &ff_types[0])
+		}
+	} $else {
+		prep_cif_res = ffi.prep_cif(&cif[0], ffi.c_default_abi, u32(arg_count), ff_rtype, &ff_types[0])
+	}
 	if prep_cif_res != ffi.c_ok {
 		panic('the preparation of the call interface for "${ffi_fn.name}" failed at runtime. The `ffi.prep_cif` function returned: ${prep_cif_res}.')
 	}

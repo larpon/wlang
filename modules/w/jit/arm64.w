@@ -23,12 +23,18 @@ c_v16 :: 16 // scratch vector register
 c_v17 :: 17 // scratch vector register
 
 c_a64_trap :: u32(0xd43e0000) // `brk #0x3e8`
-c_a64_stub_code :: [4]u32{
-	0x58000090, // ldr x16, [pc + 16]
-	0x580000b1, // ldr x17, [pc + 20]
-	0xd61f0220, // br x17
-	0xd503201f, // nop
-} // instructions of all code stubs, the env and the code address follow at offsets `16` and `24`
+c_a64_apple :: $if @os.macos || @os.ios { true } $else { false } // `true` for Apple's variant of the AAPCS64
+
+// a64_stub_code returns the instructions of the code stub at `pc` that loads its env and code address from `data`.
+fn a64_stub_code(pc u64, data u64) [4]u32 {
+	pages := u32((data >> 12) - (pc >> 12))
+	return [4]u32{
+		u32(0x90000011) | ((pages & 3) << 29) | (((pages >> 2) & 0x7ffff) << 5), // adrp x17, data
+		u32(0x91000231) | (u32(data & 0xfff) << 10), // add x17, x17, data & 0xfff
+		0xa9404630, // ldp x16, x17, [x17]
+		0xd61f0220, // br x17
+	}
+}
 
 fn a64_rrr(op u32, rd int, rn int, rm int) u32 {
 	return op | u32(rm << 16) | u32(rn << 5) | u32(rd)
@@ -115,7 +121,16 @@ struct Arm64Place {
 	reg       int
 	n         int
 	stack_off int
+	size      int // bytes of a scalar at `stack_off`
 	by_ref    bool // `true` for an aggregate passed as the address of a copy
+}
+
+// Arm64Item is an argument or a parameter of a call.
+struct Arm64Item {
+	kind        ir.ArgKind
+	agg         ir.AggAbi
+	scalar_size int
+	is_variadic bool // `true` for an argument of the `...` of a variadic C fn
 }
 
 // Arm64Places is the assignment of the arguments of a call to registers and the stack.
@@ -124,8 +139,8 @@ struct Arm64Places {
 	stack_size int
 }
 
-// a64_place returns the AAPCS64 places of the arguments `items`.
-fn a64_place(items []ArmItem, al mem.Allocator) Arm64Places {
+// a64_place returns the AAPCS64 places of the arguments `items`, of Apple's variant if `is_apple`.
+fn a64_place(items []Arm64Item, is_apple bool, al mem.Allocator) Arm64Places {
 	res := Arm64Places{
 		places: []Arm64Place{len: items.len, @allocator: al}
 	}
@@ -134,6 +149,14 @@ fn a64_place(items []ArmItem, al mem.Allocator) Arm64Places {
 	stack := 0
 	for i, it in items {
 		agg := it.agg
+		if is_apple && it.is_variadic {
+			// Apple passes all variadic arguments on the stack, in 8 byte units
+			by_ref := it.kind == .mem && agg.size > 16
+			is_agg := it.kind == .mem && !by_ref
+			res.places[i] = a64_stack_place(&stack, if is_agg { ir.align_up(agg.size, 8) } else { 8 }, if is_agg && agg.align >= 16 { 16 } else { 8 })
+			res.places[i].by_ref = by_ref
+			continue
+		}
 		if it.kind == .gp || (it.kind == .mem && a64_is_indirect(agg)) {
 			if ngrn < 8 {
 				res.places[i] = Arm64Place{
@@ -143,11 +166,8 @@ fn a64_place(items []ArmItem, al mem.Allocator) Arm64Places {
 				}
 				ngrn++
 			} else {
-				res.places[i] = Arm64Place{
-					where:     .stack
-					stack_off: stack
-				}
-				stack += 8
+				size := if is_apple && it.kind == .gp && it.scalar_size > 0 { it.scalar_size } else { 8 }
+				res.places[i] = a64_stack_place(&stack, size, size)
 			}
 			res.places[i].by_ref = it.kind == .mem
 		} else if it.kind == .f32 || it.kind == .f64 || (it.kind == .mem && agg.hfa != .none) {
@@ -161,11 +181,12 @@ fn a64_place(items []ArmItem, al mem.Allocator) Arm64Places {
 				nsrn += n
 			} else {
 				nsrn = 8
-				res.places[i] = Arm64Place{
-					where:     .stack
-					stack_off: stack
+				esize := if it.kind == .f32 || agg.hfa == .f32 { 4 } else { 8 }
+				if is_apple {
+					res.places[i] = a64_stack_place(&stack, n * esize, esize)
+				} else {
+					res.places[i] = a64_stack_place(&stack, ir.align_up(n * esize, 8), 8)
 				}
-				stack += if it.kind == .mem { ir.align_up(agg.size, 8) } else { 8 }
 			}
 		} else if it.kind == .mem && agg.size > 0 {
 			n := (agg.size + 7) / 8
@@ -181,19 +202,24 @@ fn a64_place(items []ArmItem, al mem.Allocator) Arm64Places {
 				ngrn += n
 			} else {
 				ngrn = 8
-				if agg.align >= 16 {
-					stack = ir.align_up(stack, 16)
-				}
-				res.places[i] = Arm64Place{
-					where:     .stack
-					stack_off: stack
-				}
-				stack += 8 * n
+				res.places[i] = a64_stack_place(&stack, 8 * n, if agg.align >= 16 { 16 } else { 8 })
 			}
 		}
 	}
 	res.stack_size = ir.align_up(stack, 16)
 	return res
+}
+
+// a64_stack_place returns the place of `size` bytes aligned to `align` after the stack arguments `stack`. It adds the
+// bytes to `stack`.
+fn a64_stack_place(stack &int, size int, align int) Arm64Place {
+	off := ir.align_up(*stack, align)
+	*stack = off + size
+	return Arm64Place{
+		where:     .stack
+		stack_off: off
+		size:      size
+	}
 }
 
 struct Arm64Fixup {
@@ -523,14 +549,16 @@ fn (ag &Arm64Gen) jump_to(label int, cc int) {
 }
 
 fn (ag &Arm64Gen) place_call(c &ir.Call) Arm64Places {
-	items := []ArmItem{len: c.args.len, @allocator: ag.allocator}
+	items := []Arm64Item{len: c.args.len, @allocator: ag.allocator}
 	for i, arg in c.args {
-		items[i] = ArmItem{
-			kind: arg.kind
-			agg:  arg.agg
+		items[i] = Arm64Item{
+			kind:        arg.kind
+			agg:         arg.agg
+			scalar_size: arg.scalar_size
+			is_variadic: c.fixed_n >= 0 && i >= c.fixed_n
 		}
 	}
-	pl := a64_place(items, ag.allocator)
+	pl := a64_place(items, c_a64_apple, ag.allocator)
 	items.free()
 	return pl
 }
@@ -684,14 +712,15 @@ fn (ag &Arm64Gen) prologue(f &ir.Func) {
 	if f.ret_kind == .mem && a64_is_indirect(f.ret_agg) {
 		ag.frame_mem(false, 8, c_x8, ag.sret_off)
 	}
-	items := []ArmItem{len: f.params.len, @allocator: ag.allocator}
+	items := []Arm64Item{len: f.params.len, @allocator: ag.allocator}
 	for i, p in f.params {
-		items[i] = ArmItem{
-			kind: p.kind
-			agg:  p.agg
+		items[i] = Arm64Item{
+			kind:        p.kind
+			agg:         p.agg
+			scalar_size: p.scalar_size
 		}
 	}
-	pl := a64_place(items, ag.allocator)
+	pl := a64_place(items, c_a64_apple, ag.allocator)
 	for i, p in f.params {
 		place := pl.places[i]
 		dst := ag.slot_offs[p.slot]
@@ -700,7 +729,7 @@ fn (ag &Arm64Gen) prologue(f &ir.Func) {
 			.gp {
 				reg := if place.where == .gp { place.reg } else { c_x9 }
 				if place.where == .stack {
-					ag.mem(true, 8, false, c_x9, c_x29, in_off)
+					ag.mem(true, place.size, false, c_x9, c_x29, in_off)
 				}
 				if p.reg >= 0 {
 					ag.st(reg, p.reg)
@@ -773,7 +802,7 @@ fn (ag &Arm64Gen) call(f &ir.Func, c &ir.Call) {
 		}
 		match arg.kind {
 			.gp {
-				ag.mem(false, 8, false, ag.src(arg.reg, c_x9), c_xsp, place.stack_off)
+				ag.mem(false, place.size, false, ag.src(arg.reg, c_x9), c_xsp, place.stack_off)
 			}
 			.f32, .f64 {
 				ag.fmem(false, arg.kind == .f32, ag.fsrc(arg.reg, c_v16), c_xsp, place.stack_off)
