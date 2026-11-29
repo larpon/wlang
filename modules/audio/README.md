@@ -27,12 +27,16 @@ formats. By far the most used internal frame format is a "PCM frame"/`pcm_frame`
 ## Devices
 
 ```w
+$import audio
+
 fn render(device &audio.Device, output &void, input &void, pcm_frames int) {
 	// fill `pcm_frames` frames of `device.playback_format()` into `output`
 }
 
-device := audio.new_device(data_callback: render, playback: audio.DeviceStreamConfig{format: .s16, channels: 2})!
-device.start()!
+fn start_device() ! {
+	device := audio.new_device(data_callback: render, playback: audio.DeviceStreamConfig{format: .s16, channels: 2})!
+	device.start()!
+}
 ```
 
 Supported `DeviceType`s are `.playback`, `.capture`, `.duplex` or `.loopback` (`.loopback` is WASAPI only).
@@ -79,11 +83,16 @@ to support audio, from one code base, on platforms that differs in thread suppor
 Call `pump` in via the main loop instead of, for example, sleeping:
 
 ```w
-engine := audio.new_engine()!
-sound := engine.new_sound_from_file('song.ogg', stream: true)!
-sound.start()
-for !sound.has_ended() && engine.pump(50 * time.millisecond) {
-	// the game or UI loop
+$import audio
+$import time
+
+fn play_song() ! {
+	engine := audio.new_engine()!
+	sound := engine.new_sound_from_file('song.ogg', stream: true)!
+	sound.start()
+	for !sound.has_ended() && engine.pump(50 * time.millisecond) {
+		// the game or UI loop
+	}
 }
 ```
 
@@ -104,13 +113,17 @@ But using the engine with decoding and resampling likely needs `jit` or C.
 `audio.Engine` is a high-level audio processing engine aimed at game and DAW-like software.
 
 ```w
-engine := audio.new_engine()!
-engine.play_sound('click.wav', nil)! // fire and forget
-// load and tweak
-sound := engine.new_sound_from_file('song.ogg', stream: true)!
-sound.set_volume(0.8)
-sound.set_pitch(1.5)
-sound.start()
+$import audio
+
+fn play_sounds() ! {
+	engine := audio.new_engine()!
+	engine.play_sound('click.wav', nil)! // fire and forget
+	// load and tweak
+	sound := engine.new_sound_from_file('song.ogg', stream: true)!
+	sound.set_volume(0.8)
+	sound.set_pitch(1.5)
+	sound.start()
+}
 ```
 
 `Sound`s has volume, pan, pitch, seeking, range, loop points and looping control.
@@ -135,10 +148,14 @@ low and high shelf, all pass), `DelayNode` (echo), `ReverbNode`, `ChorusNode` (a
 `NodeGraph.new_node` can make a custom node from a `NodeProcessFn`.
 
 ```w
-graph := engine.get_graph()
-eq := graph.new_filter_node(filter_type: .peaking, cutoff: 2500.0, gain_db: 4.0)!
-sound.attach_to(eq.node)!
-eq.node.attach(graph.get_endpoint())!
+$import audio
+
+fn add_eq(engine &audio.Engine, sound &audio.Sound) ! {
+	graph := engine.get_graph()
+	eq := graph.new_filter_node(filter_type: .peaking, cutoff: 2500.0, gain_db: 4.0)!
+	sound.attach_to(eq.node)!
+	eq.node.attach(graph.get_endpoint())!
+}
 ```
 
 ## Codecs

@@ -47,7 +47,7 @@ as the *program* point:
 
 ```w
 fn main() {
-  println('Hello, World!')
+	println('Hello, World!')
 }
 ```
 
@@ -124,7 +124,7 @@ It is thus very useful, for developers and users, to use as, for example, config
 The `.w` is semi-standardized, but can contain any valid W code - which can be queried programmatically.
 The semi-standard part is one `DotW{...}` value, its fields are in `w.dotw.DotW`:
 
-```w
+```w dotw
 // .w
 w :: DotW{
 	w_flags: WFlags{
@@ -171,7 +171,7 @@ Documentation for each function/type/const must be placed right before the decla
 ```w
 // clearall clears all bits in the array `a`.
 fn clearall(a []int) {
-  // ...
+	// ...
 }
 ```
 
@@ -197,11 +197,11 @@ is written as `<name> <type>`. If there is no return type, the function returns 
 
 ```w
 fn add(a int, b int) int {
-  return a + b
+	return a + b
 }
 
 fn greet(name string) {
-  println('Hello, ' + name)
+	println('Hello, ${name}')
 }
 ```
 
@@ -214,28 +214,26 @@ W functions return a single value.
 A method is a function with a receiver written in parentheses before the name. A value receiver gets
 a copy. A reference receiver (`&Type`) gets a pointer, so changes through it affect the original.
 
-```w
-struct Point {
-  x int
-  y int
-}
-
-// pass-by-value receiver. Works on a copy
-fn (p Point) sum() int {
-  return p.x + p.y
-}
-
-// pass-by-reference receiver. Mutates the original
-fn (p &Point) set_x(x int) {
-  p.x = x
-}
-```
-
-There is usually very few cases where you should pass a receiver by-value...
+There is usually _very few_ cases where you should be passing a receiver by-value...
 
 When you call a method with dot syntax, the receiver is passed for you:
 
 ```w
+struct Point {
+	x int
+	y int
+}
+
+// pass-by-value receiver. Works on a copy
+fn (p Point) sum() int {
+	return p.x + p.y
+}
+
+// pass-by-reference receiver. Mutates the original
+fn (p &Point) set_x(x int) {
+	p.x = x
+}
+
 p := &Point{x: 1, y: 2}
 p.set_x(10)
 println(p.sum().str()) // 12
@@ -246,29 +244,31 @@ println(p.sum().str()) // 12
 Functions are (constant) values. You can store one in a variable or pass it to another function.
 
 ```w
-twice :: fn(f fn() int) int {
-  return f() * 2
+twice :: fn(f fn () int) int {
+	return f() * 2
 }
 
-five :: fn() int { return 5 }
+five :: fn() int {
+	return 5
+}
+
 println(twice(five).str()) // 10
 ```
 
 
 ### Closures
 
-**IMPORTANT**: Closures are *experimental* in W. They are not fully supported and may be removed from the language in
-the future.
-They have limitations on certain archs and targets.
+**IMPORTANT**: Closures are *experimental* in W. They are pretty well supported but may still be removed from the
+language in the future. They have limitations on certain archs and targets.
 
 A closure captures variables via `[...]` syntax. Captured variables are by-value *unless* passed as by-reference `&`:
 
 ```w
 fn new_adder(n int) fn (int) int {
-  // `n` is captured by-value
-  return fn [n](x int) int {
-    return x + n
-  }
+	// `n` is captured by-value
+	return fn [n](x int) int {
+		return x + n
+	}
 }
 
 add_2 :: new_adder(2)
@@ -276,22 +276,32 @@ println(add_2(3).str()) // 5
 ```
 
 ```w
-total := 0
-add := fn [&total](n int) {
-  // `total` is captured by-reference
-  total += n
+fn main() {
+	total := 0
+
+	add := fn [&total](n int) {
+		// `total` is captured by-reference
+		total += n
+	}
+
+	add(2)
+	add(3)
+	println(total.str()) // 5
 }
-add(2)
-add(3)
-println(total.str()) // 5
 ```
 
 Closures are not freed automatically in W. Use `f.free()` to free associated closure data.
-**Pitfall** calling `f` after a `f.free()` and calling `f.free()` > 1 will panic the program.
+**PITFALL** calling `f` after a `f.free()` and calling `f.free()` > 1 will panic the program.
 
 Calling `free()` of a normal function or method (that does not capture) does nothing...
 
 ```w
+fn new_adder(n int) fn (int) int {
+	return fn [n](x int) int {
+		return x + n
+	}
+}
+
 add_2 := new_adder(2)
 println(add_2(3).str()) // 5
 add_2.free()
@@ -305,16 +315,16 @@ type `<type` and the function then receives them as an (immutable) array.
 
 ```w
 fn sum(nums ...int) int {
-  total := 0
-  for n in nums {
-    total = total + n
-  }
-  return total
+	total := 0
+	for n in nums {
+		total = total + n
+	}
+	return total
 }
 
 sum(1, 2, 3) // 6
-sum(10)      // 10
-sum()        // 0
+sum(10) // 10
+sum() // 0
 ```
 
 Inside the function body, the variadic behaves like an array: `nums.len`, `nums[i]` and `for x in nums` all work.
@@ -329,10 +339,13 @@ A function may have only one variadic parameter, but it does not have to be the 
 Parameters after the variadic bind from *the end*:
 
 ```w
-fn between(xs ...int, last int) int { // `xs` is variadic, last is a normal parameter
-  s := last
-  for x in xs { s = s + x }
-  return s
+fn between(xs ...int, last int) int {
+	// `xs` is variadic, last is a normal parameter
+	s := last
+	for x in xs {
+		s = s + x
+	}
+	return s
 }
 
 between(1, 2, 3, 1000) // xs = [1, 2, 3], last = 1000 -> 1006
@@ -343,10 +356,9 @@ So, for example, `mem.Allocator` after a variadic is still optional, defaulting 
 omitted (see [Memory management](#memory-management)):
 
 ```w
-fn join(parts ...string, a mem.Allocator) string { ... }
-
-join('a', 'b')           // a defaults to context.@allocator
-join('a', 'b', my_alloc) // a is my_alloc
+// builtin `pub fn join(parts ...string, a mem.Allocator) string`
+join('a', 'b') // `a` defaults to `context.@allocator`
+join('a', 'b', context.temp_allocator) // `a` is `context.temp_allocator`
 ```
 
 A trailing `@[params]` struct after the variadic is filled by named arguments, or takes its field
@@ -355,18 +367,20 @@ defaults when omitted (see [Attributes](#attributes)):
 ```w
 @[params]
 struct Opts {
-  base int
-  mult int = 1
+	base int
+	mult int = 1
 }
 
 fn scaled(xs ...int, opts Opts) int {
-  s := opts.base
-  for x in xs { s = s + x * opts.mult }
-  return s
+	s := opts.base
+	for x in xs {
+		s = s + x * opts.mult
+	}
+	return s
 }
 
 scaled(1, 2, 3, base: 100, mult: 2) // xs = [1, 2, 3], opts = {100, 2} -> 112
-scaled(1, 2, 3)                     // opts uses defaults {0, 1}       -> 6
+scaled(1, 2, 3) // opts uses defaults {0, 1}       -> 6
 ```
 
 ### Function attributes
@@ -379,13 +393,17 @@ It has no return type and no `return` statements:
 ```w
 @[noreturn]
 fn fail(msg string) {
-  eprintln(msg)
-  exit(1)
+	eprintln(msg)
+	exit(1)
 }
 
 fn find(xs []int, x int) !int {
-  for i, v in xs { if v == x { return i } }
-  return error('not found')
+	for i, v in xs {
+		if v == x {
+			return i
+		}
+	}
+	return error('not found')
 }
 
 at := find([1, 2, 3], 2) or { fail('no 2') }
@@ -399,8 +417,8 @@ W has two simple declaration forms:
 - `::` declares an *immutable* constant. Its value is fixed and known at compile time.
 
 ```w
-x := 10   // variable
-x = 20    // reassign with =
+x := 10 // variable
+x = 20 // reassign with =
 
 pi :: 3.14 // constant, cannot be reassigned
 // pi = 2.21 // ERROR
@@ -409,9 +427,13 @@ pi :: 3.14 // constant, cannot be reassigned
 You can give an explicit type by putting it between two colons:
 
 ```w
+struct Xyz {
+	xyz int
+}
+
 count :u8: 1
-ptr   :&Point: nil
-flag  :bool: true
+ptr :&Xyz: nil
+flag :bool: true
 ```
 
 ... or via casts:
@@ -473,14 +495,14 @@ nor to `i16` (which `int` does not fit fully).
 
 Anything else needs an explicit cast:
 
-```w
-fn take(i int) int {
+```w failcompile
+fn use(i int) int {
 	return i
 }
 
 x := f32(1.5)
-take(x)      // error: cannot use `f32` as `int` for parameter `i`
-take(int(x)) // ok (but truncates to 1!)
+use(x) // error: cannot use `f32` as `int` for parameter `i`
+use(int(x)) // ok (but truncates to 1!)
 ```
 
 In W you can not cast anything to, or from, `bool`. `bool` is not a number.
@@ -516,7 +538,7 @@ A string is a sequence of bytes. String literals use single or double quotes. Bo
 sequences (`\n`, `\t`, `\r`, `\v`, `\f`, `\\`, `\"`, `\'`, `\0`), the ESC byte shorthand `\e` (0x1b), and
 hex byte escapes `\xHH` (1-2 hex digits, e.g. `\x1b`).
 
-```w
+```w nofmt
 a := 'hello'
 b := "world"
 c := 'line one\nline two'
@@ -527,7 +549,7 @@ Raw strings has no escape sequences, no `${...}` interpolation and no postfix `@
 
 ```w
 re := r'\d+\.\d+' // `\d+\.\d+`, 8 bytes
-t := r'${x}'      // `${x}`, no interpolation
+t := r'${x}' // `${x}`, no interpolation
 ```
 
 Strings are immutable. `s.len` gives the length (a `u32`), and `s.str` is the raw (C style,
@@ -539,8 +561,8 @@ Strings support `${...}` interpolation.
 n := 42
 name := 'W'
 println('the answer is ${n}, from ${name}') // the answer is 42, from W
-println('next is ${n + 1}')                 // next is 43
-println('upper: ${name.to_upper()}')        // upper: W
+println('next is ${n + 1}') // next is 43
+println('upper: ${name.to_upper()}') // upper: W
 ```
 
 A `${...}` can be any W expression.
@@ -551,10 +573,19 @@ W will automatically free (via generated code) everything used to build the resu
 You can explicitly control the allocator used for the *resulting string* with the trailing postfix `@` syntax:
 
 ```w
-s := 'fd: ${fd}'@(my_alloc)     // result allocated via `my_alloc` (can be freed via `my_alloc.free(s)`)
-t := 'fd: ${fd}'@temp           // syntax sugar for `@(context.temp_allocator)`
-e := 'fd: ${fd}'@error          // syntax sugar for `@(context.error_allocator)`
-c := 'field ${f.name}'@comptime // resolved to a single literal, no allocation at all
+$import mem
+
+struct FD {
+	id int = 1
+}
+
+fd :: FD{}
+my_alloc := mem.default_allocator()
+
+s := 'fd: ${fd}'@(my_alloc) // result allocated via `my_alloc` (can be freed via `my_alloc.free(s)`)
+t := 'fd: ${fd}'@temp // syntax sugar for `@(context.temp_allocator)`
+e := 'fd: ${fd}'@error // syntax sugar for `@(context.error_allocator)`
+c := 'field ${fd.id}'@comptime // resolved to a single literal, no allocation at all
 ```
 
 `@error` is meant for only error message of an `error(...)` value: `return error('bad fd: ${fd}'@error)`.
@@ -576,12 +607,13 @@ Common string methods (some take a trailing allocator, see
 [Memory management](#memory-management)):
 
 ```w
+alloc := context.temp_allocator
 s := 'Hello'
-s.len            // length in bytes (u32)
-s.is_empty()     // true if empty
-s.at(0)          // byte at index 0
-s.int()          // parse to int ('0x1A'.int() == 26)
-s.index_u8(`l`)  // index of a byte, or -1
+s.len // length in bytes (u32)
+s.is_empty() // true if empty
+s.at(0) // byte at index 0
+s.int() // parse to int ('0x1A'.int() == 26)
+s.index_u8(`l`) // index of a byte, or -1
 s.contains_u8(`l`)
 s.starts_with('He')
 s.ends_with('lo')
@@ -614,9 +646,9 @@ Most builtin types have a `.str()` method that returns their string form, and in
 `.hex()`:
 
 ```w
-(42).str()      // '42'
-true.str()      // 'true'
-u8(255).hex()   // 'ff'
+(42).str() // '42'
+true.str() // 'true'
+u8(255).hex() // 'ff'
 ```
 
 ### Arrays
@@ -625,17 +657,17 @@ A dynamic array is written `[]Type{}`, or as a literal `[1, 2, 3]`:
 
 ```w
 a := []int{}
-a << 1          // push with <<
+a << 1 // push with <<
 a << 2
-println(a.len.str())  // 2
-println(a[0].str())   // 1
+println(a.len.str()) // 2
+println(a[0].str()) // 1
 ```
 
 The `[]Type{...}` form accepts optional keys `len`, `cap`, `init` and `@allocator`:
 
 ```w
-b := []int{len: 10, cap: 100, init: 42}
-c := []int{len: 4, @allocator: my_allocator}
+b := []int{cap: 100, len: 10, init: 42}
+c := []int{len: 4, @allocator: context.temp_allocator}
 ```
 
 This reserves `cap`, sets the length to `len`, and fills the first `len` slots with `init` (or the
@@ -645,9 +677,11 @@ the array memory (see [Memory management](#memory-management)).
 Array methods:
 
 ```w
-a << x          // push value to a
-a.insert(0, x)  // insert at index, shift the rest right
-a.delete(0)     // remove at index, shift the rest left
+a := []int{}
+x := 1
+a << x // push value to a
+a.insert(0, x) // insert at index, shift the rest right
+a.delete(0) // remove at index, shift the rest left
 last := a.pop() // remove and return the last element
 a.len
 a.cap
@@ -673,21 +707,21 @@ A map literal is `#{key: value}` and a map type is `#[Key]Value`:
 
 ```w
 m := #{1: 10, 2: 20}
-m[3] = 30           // insert / assign
+m[3] = 30 // insert / assign
 println(m[1].str()) // 10
 println(m.len.str())
-m.delete(2)        // remove a key
-m.compact()        // free memory of deleted keys. TODO: currently NOT safe to call in loops over `m` :(
-assert 1 in m      // key test
+m.delete(2) // remove a key
+m.compact() // free memory of deleted keys. TODO: currently NOT safe to call in loops over `m` :(
+assert 1 in m // key test
 assert 5 !in m
-m.clear()          // clear the map. TODO: currently NOT safe to call in loops over `m` :(
+m.clear() // clear the map. TODO: currently NOT safe to call in loops over `m` :(
 ```
 
 An explicit empty map init `#[Key]Value{}` accepts an optional `@allocator` key that controls what
 allocator backs the map memory (see [Memory management](#memory-management)):
 
 ```w
-em := #[int]int{@allocator: my_allocator}
+em := #[int]int{@allocator: context.temp_allocator}
 ```
 
 `in` and `!in` are map key tests. They are used as a standalone expression (as above).
@@ -701,14 +735,21 @@ assert 'bb' in a
 assert 'cc' !in a
 ```
 
-Iterating maps in W requires *both* a key and a value variable. Use `_` for the ones you do not need.
+Iterating maps in W requires *both* a key and a value variable. Use `_` for values you do not need.
 
 ```w
+m := #{1: 'one', 2: 'two'}
 for k, v in m {
-  println('${k}: ${v}')
+	println('${k}: ${v}')
 }
-for _, v in m { ... } // values only
-for k, _ in m { ... } // keys only
+for _, v in m {
+	// values only
+	println(v)
+}
+for k, _ in m {
+	// keys only
+	println(k.str())
+}
 // for x in m { ... } // ERROR: both key and value are required
 ```
 
@@ -726,14 +767,14 @@ println(mm[1][2].str()) // 3
 Other modules are pulled in with the compile time `$import` syntax. You can `alias` the name or
 import by relative path:
 
-```w
+```w oksyntax
 $import mem
 $import math as mt
 $import w.token
 $import './mymod' as mymod
 
 fn main() {
-  println(mt.sqrt(16.0).str())
+	println(mt.sqrt(16.0).str())
 }
 ```
 
@@ -750,8 +791,13 @@ Top level declarations are **private to their module by default**.
 The `pub` prefix exports the declaration so other modules can reach it through `module.name`:
 
 ```w
-pub fn add(a int, b int) int { return a + b } // can be called from other modules
-fn helper() int { return 1 }                  // private, can only be accessed inside the module
+pub fn add(a int, b int) int {
+	return a + b // can be called from other modules
+}
+
+fn helper() int {
+	return 1 // private, can only be accessed inside the module
+}
 
 pub struct Point {
 	x int
@@ -764,6 +810,7 @@ pub enum Size {
 }
 
 pub alias Meters = int
+
 pub max :: 100
 ```
 
@@ -774,9 +821,10 @@ Within a module everything is `pub`.
 
 Accessing a symbol with no `pub` from another module is a compile error:
 
-```w
+```w failcompile
 $import mem
-c := mem.__heap_alloc(...) // ERROR: `mem.__heap_alloc` is private to module `mem`
+
+c := mem.__align_up(8, 16) // ERROR: `mem.__align_up` is private to module `mem`
 ```
 
 Three rules to know:
@@ -803,18 +851,20 @@ pub alias Window = SDL_Window
 `if` / `else if` / `else` work as you would expect:
 
 ```w
+x := 5
 if x > 10 {
-  println('big')
+	println('big')
 } else if x > 0 {
-  println('small')
+	println('small')
 } else {
-  println('minus')
+	println('minus')
 }
 ```
 
 `if` is also an expression: the last value in the chosen block becomes its result.
 
 ```w
+x := 5
 label := if x > 0 { 'positive' } else { 'other' }
 ```
 
@@ -825,16 +875,26 @@ label := if x > 0 { 'positive' } else { 'other' }
 `.variant` form.
 
 ```w
+s :: 'two'
+
 n := match s {
-  'one' { 1 }
-  'two', 'three' { 23 }
-  else  { 0 }
+	'one' { 1 }
+	'two', 'three' { 23 }
+	else { 0 }
 }
 
+enum Shape {
+	circle
+	rectangle
+	triangle
+}
+
+shape :: Shape.circle
+
 kind := match shape {
-  .circle    { 'round' }
-  .rectangle { 'boxy' }
-  else       { 'other' }
+	.circle { 'round' }
+	.rectangle { 'boxy' }
+	else { 'other' }
 }
 ```
 
@@ -843,21 +903,26 @@ kind := match shape {
 `for` is the only loop keyword. It has several forms:
 
 ```w
+x := 0
+sum := 0
+
 // condition loop (like a `while`)
 for x < 100 {
-  x = x + 1
+	x = x + 1
 }
 
 // C-style
 for i := 0; i < 10; i = i + 1 {
-  println(i.str())
+	println(i.str())
 }
 
 // range (0,1,...,9), end is not inclusive:
 for n in 0..10 {
-  sum = sum + n
+	sum = sum + n
 }
+```
 
+```w ignore
 // iterate over an array (value, or index, value)
 for v in arr { ... }
 for i, v in arr { ... }
@@ -886,10 +951,14 @@ inner loops:
 
 ```w
 outer: for i in 0..3 {
-  for j in 0..3 {
-    if j == 1 { continue outer }
-    if i == 2 { break outer }
-  }
+	for j in 0..3 {
+		if j == 1 {
+			continue outer
+		}
+		if i == 2 {
+			break outer
+		}
+	}
 }
 ```
 
@@ -908,26 +977,38 @@ Multiple `defer`s run in *reverse* order (LIFO / last in first out).
 
 ```w
 fn work() {
-  defer { println('cleanup runs last') }
-  defer { println('cleanup runs first') }
-  println('body')
+	defer {
+		println('cleanup runs last')
+	}
+	defer {
+		println('cleanup runs first')
+	}
+	println('body')
 }
 
 fn timed() {
-  $if @d.time_all {
-    sw := time.new_stopwatch()
-    // `defer` would run at the end of this `$if` block
-    defer(fn) { println('timed took ${sw.elapsed()}') }
-  }
-  println('body')
+	$if @d.time_all {
+		sw := time.new_stopwatch()
+		// `defer` would run at the end of this `$if` block
+		defer(fn) {
+			println('timed took ${sw.elapsed()}')
+		}
+	}
+	println('body')
 }
 ```
 
 ```w
+struct File {}
+
+fn (f &File) close() {}
+
 fn close_all(files []&File) {
-  for f in files {
-    defer(fn) { f.close() } // closes every file at function exit, the last file first
-  }
+	for f in files {
+		defer(fn) { // closes every file at function exit, the last file first
+			f.close()
+		}
+	}
 }
 ```
 
@@ -935,8 +1016,10 @@ Inside a `defer` or `defer(fn)` block of functions that returns a value, the val
 
 ```w
 fn double(x int) int {
-  defer { println('returning ${$returned}') }
-  return x + x
+	defer {
+		println('returning ${$returned}')
+	}
+	return x + x
 }
 ```
 
@@ -946,19 +1029,17 @@ A struct is a group of named fields. Fields can have default values.
 
 ```w
 struct Point {
-  x int
-  y int = 10  // default value
+	x int
+	y int = 10 // default value
 }
 
-a := Point{x: 1}      // y defaults to 10
+a := Point{x: 1} // y defaults to 10
 b := Point{x: 1, y: 2}
-println(a.y.str())    // field access
-a.x = 5               // field mutation (a must be a variable)
-```
+println(a.y.str()) // field access
+a.x = 5 // field mutation (a must be a variable)
 
-A struct put on the heap uses the `&` prefix, which returns a pointer:
+// Heap allocated structs use a `&` prefix (`&` returns a pointer):
 
-```w
 p := &Point{x: 5, y: 6}
 p.x = 7 // mutates through the pointer
 ```
@@ -967,6 +1048,11 @@ By default the memory comes from `context.@allocator`. The `@allocator:` init ke
 in memory of your choosing:
 
 ```w
+struct Point {
+	x int
+	y int = 10 // default value
+}
+
 arena := mem.make_arena(cap: 4096)
 p := &Point{x: 5, @allocator: arena.allocator()}
 ```
@@ -975,7 +1061,7 @@ W supports *spreading* on struct initialization. An existing struct value of the
 *spread* with the `...` operator. Any field you do not set explicitly is copied from the spread
 source. The spread must be the first entry, and its source must be a variable or a field:
 
-```w
+```w ignore
 st1 := St{f1: 1, f2: 2.0, f3: '3'}
 st2 := St{...st1, f3: '3, but altered'} // f1 and f2 is copied from st1
 ```
@@ -984,8 +1070,8 @@ Structs can refer to themselves through a reference field, which is how you buil
 
 ```w
 struct Node {
-  v    int
-  next &Node
+	v    int
+	next &Node
 }
 
 b := &Node{v: 2, next: nil}
@@ -1001,11 +1087,11 @@ the struct braces:
 ```w
 @[params]
 struct Opts {
-  width  int
-  height int
+	width  int
+	height int
 }
 
-fn make(o Opts) { ... }
+fn make(o Opts) {}
 
 make(width: 800, height: 600) // no Opts{...} needed
 ```
@@ -1017,13 +1103,13 @@ the bytes the other fields read.
 
 ```w
 union Number {
-  i int
-  f f32
-  b u8
+	i int
+	f f32
+	b u8
 }
 
 u := Number{i: 42}
-u.f = 99   // overwrites the shared bytes
+u.f = 99 // overwrites the shared bytes
 ```
 
 Unions can have methods, just like structs.
@@ -1039,14 +1125,14 @@ inserted code is calls to the functions defined in the `cmp` module.
 
 ```w
 struct Point {
-  x int
-  y int
+	x int
+	y int
 }
 
 p1 := Point{x: 1, y: 2}
 p2 := Point{x: 1, y: 2}
-assert p1 == p2            // field values via cmp.eq
-assert [1, 2] == [1, 2]    // element values via cmp.eq
+assert p1 == p2 // field values via cmp.eq
+assert [1, 2] == [1, 2] // element values via cmp.eq
 ```
 
 | Operand | `==` result | Notes |
@@ -1066,8 +1152,13 @@ A user operator method is used instead of the auto generated comparison if defin
 Operator methods should take exactly one parameter of the receiver's *reference* type and return `bool`:
 
 ```w
+struct Point {
+	x int
+	y int
+}
+
 fn (a &Point) == (b &Point) bool {
-  return a.x == b.x
+	return a.x == b.x
 }
 ```
 
@@ -1084,7 +1175,7 @@ fn (a &Point) == (b &Point) bool {
 
 Operands on both sides must be of the same kind, otherwise it is a compile error:
 
-```w
+```w failcompile
 'a' == 1 // error
 true == 1 // error
 Color.red == Shape.box // error
@@ -1100,14 +1191,15 @@ i32(-1) < u32(1) == true
 
 Float constants compares only to integers if the float value is a whole number:
 
-```w
+```w failcompile
+n := 1
 n == 1.0 // OK
 n == 1.5 // error
 ```
 
 `string`s order by their bytes:
 
-```w
+```w failcompile
 'B' < 'a' < 'ab' // also in `$if` conditions
 true < false // error, `bool`s have no order
 ```
@@ -1119,17 +1211,19 @@ previous value.
 
 ```w
 enum Size {
-  small = 1
-  medium    // 2
-  big = 500
+	small = 1
+	medium // 2
+	big   = 500
 }
 
 s := Size.small
-if s == .small { println('small') } // .variant shorthand
+if s == .small { // .variant shorthand
+	println('small')
+}
 
 n := int(s) // cast to its integer value
 
-t := Size(500)  // cast an integer back to an enum value (t == .big)
+t := Size(500) // cast an integer back to an enum value (t == .big)
 // Size(3)      // ERROR: `3` is not a valid value for enum `Size`
 ```
 
@@ -1138,8 +1232,13 @@ An integer cast to an enum should always match one of the enum's values.
 Enums can have methods:
 
 ```w
+enum Color {
+	red
+	blue
+}
+
 fn (c Color) is_warm() bool {
-  return c == .red
+	return c == .red
 }
 ```
 
@@ -1148,9 +1247,9 @@ fn (c Color) is_warm() bool {
 `&Type` is a pointer to a value of that type. `&` takes the address of something. `*` reads through
 a pointer (dereference). `nil` is the empty pointer value.
 
-```w
+```w ignore
 p := &Point{x: 1, y: 2}
-q := &p.x        // pointer to a field
+q := &p.x // pointer to a field
 *c = Cell{v: 42} // overwrite the whole struct through a pointer
 ```
 
@@ -1177,7 +1276,7 @@ Constants are *immutable* and thus can not be modified. Doing so will be a compi
 `alias` gives an existing type a new name:
 
 ```w
-alias rune = u32
+alias Rune = u32
 alias Builder = []u8
 alias Callback = fn (x int) int
 ```
@@ -1191,6 +1290,8 @@ receiver is read-only (`fn (b Bytes) total() int`), see [Passing arrays and maps
 the `@[shadow]` attribute:
 
 ```w
+$import mem
+
 alias Celsius = f64
 
 @[shadow]
@@ -1206,16 +1307,16 @@ where a `u32` would normally print a number.
 
 These are always available, with no import:
 
-```w
-print(s)      // write s to stdout
-println(s)    // write s + newline to stdout
-eprint(s)     // write s to stderr
-eprintln(s)   // write s + newline to stderr
-panic(msg)    // print msg to stderr and exit with code 1
-exit(code)    // exit the program
-arguments()   // []string of command-line arguments
-error(msg)            // build an error value (see below)
-error(msg, code: 3)   // with a code
+```w oksyntax
+print(s) // write s to stdout
+println(s) // write s + newline to stdout
+eprint(s) // write s to stderr
+eprintln(s) // write s + newline to stderr
+panic(msg) // print msg to stderr and exit with code 1
+exit(code) // exit the program
+arguments() // []string of command-line arguments
+error(msg) // build an error value (see below)
+error(msg, code: 3) // with a code
 ```
 
 ## Option and Result
@@ -1228,45 +1329,45 @@ W has two ways to express "this might fail".
 Return `none` for a missing option, or `error('message')` for a failed result.
 
 ```w
-struct User { name string }
+struct User {
+	name string
+}
 
 fn find_user(present bool) ?User {
-  if present { return User{name: 'Amy'} }
-  return none
+	if present {
+		return User{name: 'Amy'}
+	}
+	return none
 }
 
 fn parse_count(ok bool) !int {
-  if ok { return 42 }
-  return error('bad count', code: 1)
+	if ok {
+		return 42
+	}
+	return error('bad count', code: 1)
 }
-```
 
-You handle these at the call site. The `or { ... }` block runs when the value is missing or an
-error. Inside it, `err` is the error and the block's last value is used as a fallback:
+// You handle these at the call site. The `or { ... }` block runs when the value is missing or an
+// error. Inside it, `err` is the error and the block's last value is used as a fallback:
 
-```w
 n := parse_count(false) or {
-  eprintln(err.msg()) // err.msg() and err.code are available
-  err.code
+	eprintln(err.msg()) // err.msg() and err.code are available
+	err.code
 }
-```
 
-`!` after a call propagates the error to the current function (which must itself return `!T`):
+// `!` after a call propagates the error to the current function (which must itself return `!T`):
 
-```w
 fn wrap() !int {
-  n := parse_count(true)! // returns early if parse_count failed
-  return n + 1
+	c := parse_count(true)! // returns early if parse_count failed
+	return c + 1
 }
-```
 
-An option can be unwrapped with `if`:
+// An option can be unwrapped with `if`:
 
-```w
 if u := find_user(true) {
-  println(u.name)
+	println(u.name)
 } else {
-  println('no user')
+	println('no user')
 }
 ```
 
@@ -1298,8 +1399,9 @@ restores the original when the block ends:
 ```w
 context.user_index = 1
 push_context {
-  context.user_index = 2 // only visible inside this block
+	context.user_index = 2 // only visible inside this block
 }
+
 // context.user_index is 1 again here
 ```
 
@@ -1323,15 +1425,16 @@ If you do not pass one, the function falls back to `context.@allocator`.
 This is why many string methods end in an allocator parameter:
 
 ```w
-upper := name.to_upper(my_allocator)
+name := 'w'
+upper := name.to_upper(context.temp_allocator)
 ```
 
 Init expressions that allocate accept the `@allocator:` key instead:
 
-```w
+```w ignore
 p := &Point{x: 1, @allocator: my_allocator} // heap struct
 a := []int{cap: 8, @allocator: my_allocator} // array
-m := #[int]int{@allocator: my_allocator}    // map
+m := #[int]int{@allocator: my_allocator} // map
 ```
 
 ### Nested arrays and maps
@@ -1341,8 +1444,9 @@ So when arrays or maps need to grow, and thus need to allocate more memory, they
 allocator they were created with:
 
 ```w
+al := context.temp_allocator
 a := []int{@allocator: al} // `a` allocates via `al`
-b := []int{}               // `b` allocates via `context.@allocator`
+b := []int{} // `b` allocates via `context.@allocator`
 ```
 
 Empty arrays or maps allocate nothing. Memory is allocated by the first `<<` or `m[k] = v`.
@@ -1353,11 +1457,16 @@ If W creates the inner array or map for you automatically, it uses the allocator
 outer / parent:
 
 ```w
+al := context.temp_allocator
 m := #[string][]int{@allocator: al}
 m['x'] << 1 // the new `m['x']` array allocates via `al`, like `m`
 
 rows := [][]int{len: 3, @allocator: al}
 rows[0] << 1 // the 3 rows allocate via `al`, like `rows`
+
+struct Bag {
+	items []int
+}
 
 bag := &Bag{items: [1, 2], @allocator: al} // `items` allocates via `al`, like `bag`
 ```
@@ -1365,6 +1474,7 @@ bag := &Bag{items: [1, 2], @allocator: al} // `items` allocates via `al`, like `
 A custom literal added separately is a new container, so it uses `context.@allocator`:
 
 ```w
+al := context.temp_allocator
 lists := [][]int{@allocator: al}
 lists << [1, 2] // `[1, 2]` allocates via `context.@allocator`, not `al`
 ```
@@ -1381,7 +1491,7 @@ grid := [][]int{}
 grid << [1, 2]
 grid << [3]
 for row in grid {
-  row.free()
+	row.free()
 }
 grid.free()
 ```
@@ -1412,11 +1522,11 @@ Arena memory allocators is very handy for lowering complexity of these types of 
 $import mem
 
 fn main() {
-  arena := mem.make_arena(cap: 4096)
-  a := arena.allocator()
-  s := 'hi'.repeat(3, a) // the repeated string 'hihihi' is in the memory provided by `a`.
-  println(s)
-  arena.free()
+	arena := mem.make_arena(cap: 4096)
+	a := arena.allocator()
+	s := 'hi'.repeat(3, a) // the repeated string 'hihihi' is in the memory provided by `a`.
+	println(s)
+	arena.free()
 }
 ```
 
@@ -1431,11 +1541,11 @@ compile time syntax starts with `@`.
 
 ```w
 $if @os.linux {
-  println('on linux')
+	println('on linux')
 } $else $if @os.windows {
-  println('on windows')
+	println('on windows')
 } $else {
-  println('other')
+	println('other')
 }
 ```
 
@@ -1463,10 +1573,10 @@ These built-in values are filled in at compile time:
 
 ### Including code at compile time
 
-```w
-$load './helpers.w'                 // load AST from another file, to here
+```w ignore
+$load './helpers.w' // load AST from another file, to here
 $code 'fn coded() string { return "x" }' // merge an AST from a source string, to here
-c :: $run add(40, 2)                // run a function at compile time, keep its result
+c :: $run add(40, 2) // run a function at compile time, keep its result
 ```
 
 The returned value from the function in `$run` is inserted as a *literal* in the program, which limits
@@ -1477,14 +1587,14 @@ Structs and fixed-size arrays must also only be made up of these types. `[3]Type
 c_len :: 4
 
 fn ramp() [c_len]u8 {
-  out := [c_len]u8{}
-  for i := 0; i < c_len; i++ {
-    out[i] = u8(i * 3)
-  }
-  return out
+	out := [c_len]u8{}
+	for i := 0; i < c_len; i++ {
+		out[i] = u8(i * 3)
+	}
+	return out
 }
 
-baked :: $run ramp()   // `[4]u8` is resolved during compilation
+baked :: $run ramp() // `[4]u8` is resolved during compilation
 ```
 
 The length can be a constant expression (`[c_w * c_h]u8`), it is taken from the value the run
@@ -1493,12 +1603,12 @@ are *not* supported.
 
 ```w
 struct Planet {
-  name  string
-  moons int
+	name  string
+	moons int
 }
 
 fn planets() [2]Planet {
-  return [2]Planet{Planet{name: 'Earth', moons: 1}, Planet{name: 'Mars', moons: 2}}
+	return [2]Planet{Planet{name: 'Earth', moons: 1}, Planet{name: 'Mars', moons: 2}}
 }
 
 celestials :: $run planets() // constant `[2]Planet`, nothing to `free`
@@ -1521,7 +1631,7 @@ wlang -b c -comptime-backend jit run program.w     # `$run` code compiled to mac
 
 ### Printing and errors at compile time
 
-```w
+```w failcompile
 $println('built at compile time')
 $print('no newline')
 $eprintln('to stderr')
@@ -1573,6 +1683,9 @@ fn describe(v $T) string {
 It is a very handy way to convert `any` values back to their original type and value:
 
 ```w
+$import mem
+
+alloc := context.temp_allocator
 a := any{type: $typeof(int), data: mem.clone(42, alloc)}
 match a.type {
 	$typeof(int) {
@@ -1633,9 +1746,9 @@ Production builds can be detected in W code via `@build.prod`:
 
 ```w
 $if @build.prod {
-  log_level :: 0
+	log_level :: 0
 } $else {
-  log_level :: 3
+	log_level :: 3
 }
 ```
 
@@ -1649,9 +1762,9 @@ fn max(a $T, b $T) $T {
 	return if a > b { a } else { b }
 }
 
-max(1, 2)       // T inferred = int
-max(1.0, 2.0)   // T inferred = f64
-max('a', 'b')   // T inferred = string
+max(1, 2) // T inferred = int
+max(1.0, 2.0) // T inferred = f64
+max('a', 'b') // T inferred = string
 ```
 
 The compiler "bakes" one concrete copy of the function or method *per used type* at compile time.
@@ -1661,8 +1774,14 @@ When there is *nothing* to infer from (for example `fn f() $T`), pass the type e
 the `()` call:
 
 ```w
-p := mem.new.<Point>()                  // &Point, fields defaulted, from context.@allocator
-n := mem.new.<int>(arena.allocator())   // &int on the arena
+$import mem
+
+struct Point {}
+
+arena := mem.make_arena(cap: 4096)
+
+p := mem.new.<Point>() // &Point, fields defaulted, from context.@allocator
+n := mem.new.<int>(arena.allocator()) // &int on the arena
 ```
 
 Type parameters only used in the body, is declared with `.<...>` after the function name:
@@ -1678,14 +1797,19 @@ assert size_of.<i64>() == 8
 Methods can have polymorphic receivers:
 
 ```w
-// module `rand`
-pub fn (rng &$T) intn(max int) !int {
-	return int(rng.u32n(u32(max))!)
+struct Dice {}
+
+fn (d &Dice) u32() u32 {
+	return 4
 }
 
-// any module
-gen := &pcg32.PCG32RNG{}
-n := gen.intn(10)!
+// `rng` can be any type with a `u32()` method
+fn (rng &$T) intn(max int) int {
+	return int(rng.u32() % u32(max))
+}
+
+dice := &Dice{}
+n := dice.intn(6)
 ```
 
 Constraints are duck-typed by default. For *explicit* constraints, a `$modify { ... }` block
@@ -1722,6 +1846,7 @@ W can call functions in C libraries:
 
 ```w
 libc :: $system_library 'libc'
+libm :: $system_library 'libm'
 
 fn puts(s &char) int $foreign libc
 fn power(x f64, y f64) f64 $foreign libm 'pow' // W name -> C symbol
@@ -1733,7 +1858,7 @@ explicit C symbol name, the W function name is used.
 C headers can define functions also as function-like macros (`sigemptyset` on macOS).
 Use `@[no_macro]` to make the C backend select the function and not the macro:
 
-```w
+```w oksyntax
 @[no_macro]
 fn sigemptyset(set &SigSet) int $foreign libc
 ```
@@ -1741,18 +1866,23 @@ fn sigemptyset(set &SigSet) int $foreign libc
 External C variables use the `name :type:` form:
 
 ```w
-optind :int: $foreign libc                 // symbol defaults to the name
-stdout :&void: $foreign libc '__stdoutp'   // explicit symbol
-errno  :int: $foreign libc fn '__errno_location' // value via an accessor fn
+optind :int: $foreign libc // symbol defaults to the name
+stdout :&void: $foreign libc '__stdoutp' // explicit symbol
+errno :int: $foreign libc fn '__errno_location' // value via an accessor fn
 ```
 
 ### Passing W functions as C callbacks
 
 For now W functions can be cast via `&void(w_fn_name)` (C function pointer) that C code can then call:
 
-```w
-fn on_signal(sig int) { last_signal = sig }
-fn compare(a &int, b &int) int { return *a - *b }
+```w oksyntax
+fn on_signal(sig int) {
+	_ = sig
+}
+
+fn compare(a &int, b &int) int {
+	return *a - *b
+}
 
 c_signal(15, &void(on_signal))
 c_qsort(&xs[0], 5, $sizeof(int), &void(compare))
@@ -1775,13 +1905,16 @@ This is useful for cases where symbols is returned as `&void` C function pointer
 For example from `dl.sym` or a C struct of function pointers. These can then be typed and called through a
 function type `alias` marked `@[c_abi]`, see also [Exporting W functions to C](#exporting-w-functions-to-c):
 
-```w
+```w oksyntax
+$import dl
+
 @[c_abi]
 alias AbsFn = fn (x int) int
 
 @[c_abi]
 alias FreeFn = fn (p &void)
 
+// `libc_handle` here is a libc handle from `dl.open`, like `dl.open('libc.so.6', dl.c_rtld_lazy)` on Linux
 abs := AbsFn(dl.sym(libc_handle, 'abs'))
 println(abs(-5)) // 5
 ```
@@ -1789,7 +1922,7 @@ println(abs(-5)) // 5
 A `@[c_abi]` function value is a plain C function pointer. It can be a field of a struct, also of a `@[foreign]` struct
 mirroring a C table of function pointers, an array element or a parameter:
 
-```w
+```w oksyntax
 @[foreign: libmath]
 struct MathTable {
 	add  AddFn
@@ -1818,7 +1951,9 @@ WebAssembly build:
 W code:
 ```w
 @[export: 'add_ints']
-fn add(x int, y int) int { return x + y }
+fn add(x int, y int) int {
+	return x + y
+}
 ```
 
 C code:
@@ -1862,9 +1997,9 @@ the matching library. This is used by the C backend.
 ```w
 libsdl :: $library './libSDL3.so'
 $c libsdl {
-  #include <SDL3/SDL.h>     // raw C line
-  $flag .c -I/opt/sdl/include // C compiler flag
-  $flag .ld -lSDL3            // linker flag
+	#include <SDL3/SDL.h>     // raw C line
+	$flag .c -I/opt/sdl/include // C compiler flag
+	$flag .ld -lSDL3            // linker flag
 }
 ```
 
@@ -1876,7 +2011,7 @@ If targeting the C backend only you can get away with declaring only the fields 
 For W's VM, however, it is a different story. It, currently, has no way of knowing exactly how many
 bytes any given struct or union is. So it needs some extra help from the programmer:
 
-```w
+```w oksyntax
 @[foreign: libvk; size: 24]
 struct VkQueueFamilyProperties {
 	queueFlags u32
@@ -1900,6 +2035,7 @@ so wrong values have a higher chance of being caught and minimize the chance of 
 `assert` checks that a condition is `true` at *runtime*:
 
 ```w
+x := 2
 assert 1 + 1 == 2
 assert 'ab'.len == 2
 assert x == 2, 'x must be 2'
@@ -1944,20 +2080,28 @@ VM and `jit` thread support may, or may not, come at a later point.
 
 ```w
 fn add(a int, b int) int {
-  return a + b
+	return a + b
 }
 
 fn main() {
-  t := spawn add(1, 2) // `add` runs on its own thread
-  // ... do something else here ...
-  sum := t.wait()      // `wait()` block execution until `t` is finished, then return the value (`add`'s return value)
-  assert sum == 3
+	t := spawn add(1, 2) // `add` runs on its own thread
+	// ... do something else here ...
+	sum := t.wait() // `wait()` block execution until `t` is finished, then return the value (`add`'s return value)
+	assert sum == 3
 }
 ```
 
 Methods work too:
 
 ```w
+struct Counter {
+	n int
+}
+
+fn (c &Counter) bump(by int) int {
+	return c.n + by
+}
+
 counter := Counter{n: 10}
 t := spawn counter.bump(5)
 ```
@@ -1965,7 +2109,7 @@ t := spawn counter.bump(5)
 The operand for `spawn` *must* be a call. So to, for example, run a block of work, put it in a function.
 The callee can be a named function, a method, or a `fn` value:
 
-```w
+```w oksyntax
 f := add
 t := spawn f(1, 2)
 ```
@@ -1976,9 +2120,9 @@ t := spawn f(1, 2)
 `spawn` of a function returning nothing is just `thread`.
 Both can be written wherever a type can - in declarations, as struct fields, as parameters or an array:
 
-```w
-t  :thread int: spawn add(1, 2)
-v  :thread:     spawn log_line('hi')
+```w oksyntax
+t :thread int: spawn add(1, 2)
+v :thread: spawn log_line('hi')
 ts := []thread int{}
 ```
 
@@ -1996,9 +2140,13 @@ The methods on a thread are:
 To wait for multiple threads, and collect the results in one `.wait()` you'd do:
 
 ```w
+fn square(x int) int {
+	return x * x
+}
+
 ts := []thread int{}
-for i in 0 .. 4 {
-  ts << spawn square(i)
+for i in 0..4 {
+	ts << spawn square(i)
 }
 squares := ts.wait() // []int, in spawn order
 ```
@@ -2007,6 +2155,10 @@ A `spawn` used as a statement discards `thread`, so you can not wait for it.
 Such a thread is detached automatically:
 
 ```w
+fn log_line(line string) {
+	println(line)
+}
+
 spawn log_line('fire and forget')
 ```
 
@@ -2025,7 +2177,7 @@ you use either. To use the full module you can `$import` it manually:
 $import async
 
 fn main() {
-  println('${async.nr_cpus()} cpus, on thread ${async.thread_id()}')
+	println('${async.nr_cpus()} cpus, on thread ${async.thread_id()}')
 }
 ```
 
@@ -2048,26 +2200,26 @@ Anything shared *between* threads needs a lock.
 $import async
 
 fn worker(wg async.WaitGroup, m async.Mutex, total &i64, n i64) {
-  m.lock()
-  *total = *total + n
-  m.unlock()
-  wg.done()
+	m.lock()
+	*total = *total + n
+	m.unlock()
+	wg.done()
 }
 
 fn main() {
-  m := async.make_mutex()
-  wg := async.make_waitgroup()
-  total := i64(0)
+	m := async.make_mutex()
+	wg := async.make_waitgroup()
+	total := i64(0)
 
-  wg.add(i64(4))
-  for i in 0 .. 4 {
-    spawn worker(wg, m, &total, i64(i))
-  }
-  wg.wait()
-  assert total == i64(6)
+	wg.add(i64(4))
+	for i in 0..4 {
+		spawn worker(wg, m, &total, i64(i))
+	}
+	wg.wait()
+	assert total == i64(6)
 
-  m.destroy()
-  wg.destroy()
+	m.destroy()
+	wg.destroy()
 }
 ```
 
@@ -2080,7 +2232,7 @@ Channels are the preferred way to communicate between threads. A channel of obje
 `chan T`. `chan`, `<-` and `select` *implicitly* `$import async.sync`.
 
 ```w
-ch := chan int{}          // unbuffered - "synchronous"
+ch := chan int{} // unbuffered - "synchronous"
 ch2 := chan f64{cap: 100} // buffered with a capacity of 100
 ```
 
@@ -2088,19 +2240,19 @@ Channels can be passed to threads like other values:
 
 ```w
 fn worker(ch chan int) {
-  for i in 0..5 {
-    ch <- i // push into the channel
-  }
-  ch.close()
+	for i in 0..5 {
+		ch <- i // push into the channel
+	}
+	ch.close()
 }
 
 fn main() {
-  ch := chan int{cap: 5}
-  spawn worker(ch)
-  for {
-    v := <-ch or { break } // pop from the channel, `or` runs when it is closed and empty
-    println(v)
-  }
+	ch := chan int{cap: 5}
+	spawn worker(ch)
+	for {
+		v := <-ch or { break } // pop from the channel, `or` runs when it is closed and empty
+		println(v)
+	}
 }
 ```
 
@@ -2121,19 +2273,27 @@ The builtin members of a channel are:
 `select` enables waiting on several channels at once and run the branch of the first activity that happens:
 
 ```w
+$import time
+
+ch := chan int{}
+ch2 := chan int{}
+ch3 := chan int{}
+b := 0
+c := 1
+
 select {
-  a := <-ch {
-    // `a` was popped from `ch`
-  }
-  b = <-ch2 {
-    // popped into the already declared `b`
-  }
-  ch3 <- c {
-    // `c` was pushed to `ch3`
-  }
-  500 * time.millisecond {
-    // no channel was ready within 0.5 seconds
-  }
+	a := <-ch {
+		// `a` was popped from `ch`
+	}
+	b = <-ch2 {
+		// popped into the already declared `b`
+	}
+	ch3 <- c {
+		// `c` was pushed to `ch3`
+	}
+	500 * time.millisecond {
+		// no channel was ready within 0.5 seconds
+	}
 }
 ```
 
@@ -2142,12 +2302,13 @@ NOTE: The timeout branch is optional. If not specified, `select` wait until a ch
 `select` is also an expression, it is `false` if all its channels are closed:
 
 ```w
+ch := chan int{}
 for select {
-  x := <-ch {
-    println(x)
-  }
+	x := <-ch {
+		println(x)
+	}
 } {
-  // loop until `ch` is closed
+	// loop until `ch` is closed
 }
 ```
 

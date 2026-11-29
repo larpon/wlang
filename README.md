@@ -14,7 +14,7 @@ combined "V"'s (for V) - to symbolize the original sources of inspiration.
 // main.w
 
 fn main() {
-  println('Hello, World!')
+	println('Hello, World!')
 }
 ```
 
@@ -24,15 +24,15 @@ fn main() {
 // main.w
 
 fn add(a int, b int) int {
-  return a + b
+	return a + b
 }
 
 struct User {
-  name string
+	name string
 }
 
-fn (u &User) change_name(new_name string) string {
-  u.name = new_name
+fn (u &User) change_name(new_name string) {
+	u.name = new_name
 }
 
 constant :: 40 // "::" a constant available at both *compile time* and *run time*
@@ -41,25 +41,25 @@ constant_value :: $run add(2, constant / 2) // call "add" function at *compile t
 constant_with_explicit_type :u8: 40 // *compile time* and *run time* constant of type `u8` (`u8` is a byte in W)
 
 fn main() {
-  variable_with_explicit_type :f32= 40 // mutable variable of type `f32`
-  variable_with_explicit_array := []int{} // mutable empty array of integers
-  variable_with_explicit_map_type := #[int]u16{} // mutable empty map of `int` keys to `u16` values
+	variable_with_explicit_type :f32= 40 // mutable variable of type `f32`
+	variable_with_explicit_array := []int{} // mutable empty array of integers
+	variable_with_explicit_map_type := #[int]u16{} // mutable empty map of `int` keys to `u16` values
 
-  // mutable map of `string` keys to values of a map of `int` keys to `u8` values
-  variable_with_map_to_map_type := #[string]#[int]u8{}
+	// mutable map of `string` keys to values of a map of `int` keys to `u8` values
+	variable_with_map_to_map_type := #[string]#[int]u8{}
 
-  variable := 2 // ":=" declare variable at *run time*
-  assert add(constant, variable) == 42 // call "add" function at *run time*
-  assert add(constant_value, 2) == 24
+	variable := 2 // ":=" declare variable at *run time*
+	assert add(constant, variable) == 42 // call "add" function at *run time*
+	assert add(constant_value, 2) == 24
 
-  // call "add" at *compile time* resulting in literal "assert 24 == 24" at *run time*
-  assert $run add(constant_value, 2) == 24
+	// call "add" at *compile time* resulting in literal "assert 24 == 24" at *run time*
+	assert $run add(constant_value, 2) == 24
 
-  // instantiate a mutable struct of type `User` at *run time*
-  user := User{
-    name: 'Bob'
-  }
-  user.change_name('Amy')
-  assert user.name == 'Amy'
+	// instantiate a mutable struct of type `User` at *run time*
+	user := User{
+		name: 'Bob'
+	}
+	user.change_name('Amy')
+	assert user.name == 'Amy'
 }
 ```

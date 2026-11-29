@@ -18,6 +18,8 @@ module. The module runs its devices itself:
 $import audio
 $import time
 
+fn render(device &audio.Device, output &void, input &void, pcm_frames int) {}
+
 fn main() {
 	d := audio.new_device(data_callback: render) or { panic(err.msg()) }
 	d.start() or { panic(err.msg()) }
