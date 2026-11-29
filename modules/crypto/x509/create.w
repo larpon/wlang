@@ -34,9 +34,9 @@ pub fn create_self_signed(key &rsa.PrivateKey, subject &Name, config SelfSignedC
 	}
 	if serial.len == 0 {
 		serial = []u8{len: 8}
-		for serial_octet_count(serial) == 0 {
-			rand.read(serial)!
-		}
+		rand.read(serial)!
+		// keep INTEGER 8 octets
+		serial[0] = (serial[0] & 0x7f) | 0x40
 	}
 	octet_count :: serial_octet_count(serial)
 	if octet_count == 0 || octet_count > 20 {
