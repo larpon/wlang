@@ -15,7 +15,9 @@ pub c_closure_max_free :: 8
 
 // FreeSlot hold the captured ("free") variables for *one* closure
 pub struct FreeSlot {
-	values [c_closure_max_free]Value
+	values     [c_closure_max_free]Value
+	closure    &void = nil // copy of closure values belong to
+	next_freed i32 = -1 // index of slot freed after this one, `-1` if none
 }
 
 // ValueType represents the type of a bytcode `Value`.
@@ -399,6 +401,7 @@ pub struct Fn {
 	uses_context   bool // `true` if the body reads or writes `context`
 	context_offset u32 // offset of this frame's *own* `context` copy in data
 	param_copies   []ParamCopy
+	shared_closure &void = nil // fn ("closure") without captured variables
 }
 
 pub struct FFISymbol {

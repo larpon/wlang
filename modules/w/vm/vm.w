@@ -77,12 +77,17 @@ pub struct VM {
 
 	// captured variable "slots" for closures. See `free_*` related fields on `bytecode.Closure`
 	free_pool         []bytecode.FreeSlot
+	first_freed_slot  i32 = -1
+	last_freed_slot   i32 = -1
 	output            []string
 	panic_message     string // message of first `panic`, `assert`, `exit` (see `panic_as_error`)
 }
 
 // closure_value returns a `.closure` value referring to a copy of `closure`.
 pub fn (v &VM) closure_value(closure bytecode.Closure) bytecode.Value {
+	if closure.free_index == i32(-1) && closure.fun.shared_closure != nil {
+		return bytecode.code_object_value(.closure, closure.fun.shared_closure)
+	}
 	size := bytecode.sizeof_closure()
 	ref := v.memory().alloc(size)
 	mem.memcpy(ref, &closure, isize(size))
@@ -208,7 +213,7 @@ fn (v &VM) free_closure_values(index int) {
 	for i := 0; i < bytecode.c_closure_max_free; i++ {
 		val :: v.free_pool[index].values[i]
 		if val.type == .agg {
-			mem.free(&void(val.addr()))
+			v.config.allocator.free(&void(val.addr()))
 		}
 		v.free_pool[index].values[i] = bytecode.c_nil_value
 	}
@@ -221,8 +226,13 @@ pub fn (v &VM) reset() {
 	v.data_ip = u32(0)
 	for i := 0; i < int(v.free_pool.len); i++ {
 		v.free_closure_values(i)
+		if v.free_pool[i].closure != nil {
+			v.config.allocator.free(v.free_pool[i].closure)
+		}
 	}
 	v.free_pool.clear()
+	v.first_freed_slot = i32(-1)
+	v.last_freed_slot = i32(-1)
 	v.last_pop = bytecode.c_nil_value
 }
 
@@ -616,7 +626,6 @@ pub fn (v &VM) execute() !RunResult {
 	for frame.ip < frame.closure.fun.chunk.code.len {
 		// frame.ip++ // NOTE: this is done in frame.read_X functions
 
-		// NOTE: VM GC is triggered only at `.call` and `.loop`/`.jump` (not every instruction)
 		$if @d.debug_execution && @d.debug_stack {
 			eprint('        |<')
 			v.debug_print_stack()
@@ -754,13 +763,19 @@ pub fn (v &VM) execute() !RunResult {
 				// This solution stores the captured values in the VM, which means that captured Values (and their indicies etc.)
 				// needs to be maintained if the Closure ever leave the VM, after it is shutdown. Right now I can not see a reason
 				// why it should be at all possible to "export" a closure - maybe streaming of programs over network? For now we use the VM...
-				closure_fn := bytecode.Closure{}
+				value := bytecode.c_nil_value
 				if num_free == u8(0) {
 					// No captured variables
 					fun := func.as_fn()
-					closure_fn = bytecode.Closure{
-						fun: *fun
+					if fun.shared_closure == nil {
+						// closure *without* captured variables can be "shared"
+						fun.shared_closure = v.memory().alloc(bytecode.sizeof_closure())
+						shared := bytecode.Closure{
+							fun: *fun
+						}
+						mem.memcpy(fun.shared_closure, &shared, isize(bytecode.sizeof_closure()))
 					}
+					value = bytecode.code_object_value(.closure, fun.shared_closure)
 				} else {
 					// Has captured variables
 					if int(num_free) > bytecode.c_closure_max_free {
@@ -774,23 +789,35 @@ pub fn (v &VM) execute() !RunResult {
 						if val.type == .agg {
 							// closure stuff ... *sigh*
 							size := v.memory().rt_types.size_of(val.type_id)
-							copy := u64(mem.malloc(u64(if size > 0 { size } else { 1 })))
+							copy := u64(v.config.allocator.alloc(u64(if size > 0 { size } else { 1 })))
 							copy_aggregate(copy, val.addr(), size)
 							val = bytecode.aggregate_value(copy, val.type_id)
 						}
 						slot.values[i] = val
 					}
-					idx :: i32(v.free_pool.len)
-					v.free_pool << slot
 					v.stack_ip = v.stack_ip - int(num_free)
+					index := v.first_freed_slot
+					if index >= i32(0) {
+						v.first_freed_slot = v.free_pool[index].next_freed
+						if v.first_freed_slot < i32(0) {
+							v.last_freed_slot = i32(-1)
+						}
+						slot.closure = v.free_pool[index].closure
+						v.free_pool[index] = slot
+					} else {
+						index = i32(v.free_pool.len)
+						slot.closure = v.config.allocator.alloc(u64(bytecode.sizeof_closure()))
+						v.free_pool << slot
+					}
 					fun :: func.as_fn()
-					closure_fn = bytecode.Closure{
+					closure := bytecode.Closure{
 						fun:        *fun
-						free_index: idx
+						free_index: index
 						free_count: num_free
 					}
+					mem.memcpy(slot.closure, &closure, isize(bytecode.sizeof_closure()))
+					value = bytecode.code_object_value(.closure, slot.closure)
 				}
-				value := v.closure_value(closure_fn)
 				$if @d.debug_execution {
 					eprintln('${v.instruction_header(frame, instruction)} stack << ${value.debug()}'@temp)
 				}
@@ -1333,8 +1360,15 @@ pub fn (v &VM) execute() !RunResult {
 						v.w_panic('closure freed twice')
 					}
 					if cl.free_index >= i32(0) {
-						v.free_closure_values(int(cl.free_index))
+						index :: cl.free_index
+						v.free_closure_values(int(index))
 						cl.free_index = i32(bytecode.c_closure_freed)
+						if v.last_freed_slot >= i32(0) {
+							v.free_pool[v.last_freed_slot].next_freed = index
+						} else {
+							v.first_freed_slot = index
+						}
+						v.last_freed_slot = index
 					}
 				}
 			}

@@ -21,13 +21,14 @@ c_dirs :: [3]string{'tests', 'examples', 'modules/gfx'}
 // So in general, programs/files that import and build W programatically is currently too much/slow for the VM itself
 // to build ("VM building VM"-situations)
 
-c_skip :: [26]string{
+c_skip :: [27]string{
 	'tests/cat/comptime_backend_c_test.w', // imports/loads compiler/parts + run `testdata/comptime_backend_run.w`
 	'tests/errors/errors_test.w', // imports/loads compiler/parts + run `wlang` on all `tests/errors` files
 	'tests/iostream/iostream_test.w', // imports/loads compiler/parts + run `.wbc` streams via VM
 	'tests/leak/leak_test.w', // runs slower ASan / leak tests
 	'tests/leak/vm_gc_none_leak_1_test.w', // imports/loads compiler/parts + runs W VM pipeline
 	'tests/leak/vm_gc_none_leak_2_test.w', // imports/loads compiler/parts + runs W VM pipeline
+	'tests/leak/vm_gc_none_closure_growth_test.w', // imports/loads compiler/parts + runs W VM pipeline
 	'modules/gfx/tests/compile_time_invaders_test.w', // runs `wlang` on a `gfx` example
 	'tests/sdl/sdl_window_open_linux_test.w', // imports/loads compiler/parts + opens an SDL window
 	'modules/gfx/tests/backend_dx_test.w', // builds `wlang` and runs the `gfx` DirectX examples
