@@ -353,10 +353,10 @@ fn (c &Context) image_slot(img Image) !&ImageSlot {
 	slot_index :: int(img.id & u32(0xffff)) - 1
 	generation :: u16(img.id >> u32(16))
 	if slot_index < 0 || slot_index >= c.images.len {
-		return error('gfx: invalid image handle'@error)
+		return error('gfx: invalid image handle')
 	}
 	if c.images[slot_index].state != .alive || c.images[slot_index].generation != generation {
-		return error('gfx: stale image handle'@error)
+		return error('gfx: stale image handle')
 	}
 	return &c.images[slot_index]
 }

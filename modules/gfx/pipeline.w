@@ -284,10 +284,10 @@ fn (c &Context) sampler_slot(sampler Sampler) !&SamplerSlot {
 	slot_index :: int(sampler.id & u32(0xffff)) - 1
 	generation :: u16(sampler.id >> u32(16))
 	if slot_index < 0 || slot_index >= c.samplers.len {
-		return error('gfx: invalid sampler handle'@error)
+		return error('gfx: invalid sampler handle')
 	}
 	if c.samplers[slot_index].state != .alive || c.samplers[slot_index].generation != generation {
-		return error('gfx: stale sampler handle'@error)
+		return error('gfx: stale sampler handle')
 	}
 	return &c.samplers[slot_index]
 }
@@ -355,10 +355,10 @@ fn (c &Context) buffer_slot(buffer Buffer) !&BufferSlot {
 	slot_index :: int(buffer.id & u32(0xffff)) - 1
 	generation :: u16(buffer.id >> u32(16))
 	if slot_index < 0 || slot_index >= c.buffers.len {
-		return error('gfx: invalid buffer handle'@error)
+		return error('gfx: invalid buffer handle')
 	}
 	if c.buffers[slot_index].state != .alive || c.buffers[slot_index].generation != generation {
-		return error('gfx: stale buffer handle'@error)
+		return error('gfx: stale buffer handle')
 	}
 	return &c.buffers[slot_index]
 }
@@ -402,10 +402,10 @@ fn (c &Context) shader_slot(shader Shader) !&ShaderSlot {
 	slot_index :: int(shader.id & u32(0xffff)) - 1
 	generation :: u16(shader.id >> u32(16))
 	if slot_index < 0 || slot_index >= c.shaders.len {
-		return error('gfx: invalid shader handle'@error)
+		return error('gfx: invalid shader handle')
 	}
 	if c.shaders[slot_index].state != .alive || c.shaders[slot_index].generation != generation {
-		return error('gfx: stale shader handle'@error)
+		return error('gfx: stale shader handle')
 	}
 	return &c.shaders[slot_index]
 }
@@ -503,10 +503,10 @@ fn (c &Context) pipeline_slot(pipeline Pipeline) !&PipelineSlot {
 	slot_index :: int(pipeline.id & u32(0xffff)) - 1
 	generation :: u16(pipeline.id >> u32(16))
 	if slot_index < 0 || slot_index >= c.pipelines.len {
-		return error('gfx: invalid pipeline handle'@error)
+		return error('gfx: invalid pipeline handle')
 	}
 	if c.pipelines[slot_index].state != .alive || c.pipelines[slot_index].generation != generation {
-		return error('gfx: stale pipeline handle'@error)
+		return error('gfx: stale pipeline handle')
 	}
 	return &c.pipelines[slot_index]
 }
