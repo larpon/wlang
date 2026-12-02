@@ -31,7 +31,6 @@ c_programs_to_test_for_leaks :: [17]string{
 
 c_default_allocator_label :: 'w-default'
 
-// asan_errors returns the errors of the ASan (`-b c`) run `asan` of the example `name`.
 fn asan_errors(name string, asan os.Result, a mem.Allocator) []string {
 	errs := []string{@allocator: a}
 	if asan.exit_code != 0 || asan.output.contains('LeakSanitizer') {
