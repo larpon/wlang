@@ -18,7 +18,8 @@ pub fn version_string() string {
 	os.find_abs_path_of_executable('git') or { return 'wlang v${version}' }
 	res := os.execute('git -C "${@code.dir}" rev-parse --short HEAD')
 	if res.exit_code != 0 {
-		panic('`git rev-parse --short HEAD` failed with exit code ${res.exit_code}: ${res.output}')
+		// not a git checkout, e.g. a source archive
+		return 'wlang v${version}'
 	}
 	return 'wlang v${version} ${res.output.trim_space()}'
 }
