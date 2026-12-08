@@ -1,14 +1,15 @@
 // Copyright(C) 2025-2026 Lars Pontoppidan. All rights reserved.
 // Use of this source code is governed by an MIT license file distributed with this software package
 $import w
-$import w.vm
+$import w.bytecode.vm
+$import w.bytecode.compiler
 $import w.cat
 $import w.facts
 $import w.lexer
 $import w.parser
 $import w.bytecode
 $import w.errors
-$import w.wbc
+$import w.bytecode.wbc
 $import w.iostream
 $import w.cgen
 $import w.cc
@@ -177,7 +178,7 @@ pub fn compile(config Config) !CompileRetRes {
 	acat.free()
 
 	memory :: vm.new_memory(ts, al)
-	c := vm.make_compiler(vm.CompilerConfig{
+	c := compiler.make(compiler.Config{
 		wtrace:           wtrace
 		input:            config.input
 		facts:            f

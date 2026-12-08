@@ -2,8 +2,8 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 $import mem
 $import w.bytecode
+$import w.bytecode.vm
 $import w.types
-$import w.vm
 
 // .wbc file format
 // NOTE: This is NOT a stable format. It is currently a quick and dirty hack to be able to save and load W bytecode

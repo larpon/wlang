@@ -3,10 +3,11 @@
 $import mem
 $import w
 $import w.ast
+$import w.bytecode
+$import w.bytecode.vm
 $import w.facts
 $import w.infer
 $import w.types
-$import w.bytecode
 
 // $if time_compile_ast ? || time_all ? {
 // 	import time
@@ -43,19 +44,19 @@ pub max_u32 :: u32(4294967295)
 // pub const min_u64 = u64(0)
 // pub const max_u64 = u64(18446744073709551615)
 
-pub enum CompilerMode {
+pub enum Mode {
 	runtime
 	comptime
 }
 
 @[params]
-pub struct CompilerConfig {
+pub struct Config {
 	wtrace           w.Trace
 	input            w.Input
 	facts            &facts.Facts = nil
-	memory           &Memory = nil // NOTE: required chunk constants are allocated in this and shared with the VM that runs the chunks. It unfortunately binds compiler, byte code and VM tightly :(
+	memory           &vm.Memory = nil // NOTE: required chunk constants are allocated in this and shared with the VM that runs the chunks. It unfortunately binds compiler, byte code and VM tightly :(
 	enable_backtrace bool
-	mode             CompilerMode
+	mode             Mode
 	compile_filter   &CompileFilter = nil
 
 	types_reg        &types.Types = nil
@@ -69,7 +70,7 @@ pub struct CompileFilter {
 }
 
 pub struct Compiler {
-	config              CompilerConfig
+	config              Config
 	ast                 &ast.Ast = nil
 	infer               infer.Infer
 	errors              []w.WError
@@ -119,7 +120,7 @@ pub fn (c &Compiler) facts() &facts.Facts {
 }
 
 @[inline]
-pub fn (c &Compiler) memory() &Memory {
+pub fn (c &Compiler) memory() &vm.Memory {
 	return c.config.memory
 }
 
@@ -939,8 +940,8 @@ pub fn (c &Compiler) emit_loop(loop_start u32) int {
 	return ci // code index where '.loop' was inserted
 }
 
-pub fn make_compiler(config CompilerConfig) Compiler {
-	assert config.memory != nil, 'CompilerConfig.memory is required'
+pub fn make(config Config) Compiler {
+	assert config.memory != nil, 'Config.memory is required'
 	al := config.allocator
 	c := Compiler{
 		config:       config

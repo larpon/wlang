@@ -118,8 +118,8 @@ fn gen_w_wrapper(embeds []Embed, work_dir string, al mem.Allocator) string {
 	}
 	b.writeln('\$import os')
 	b.writeln('\$import w.code')
-	b.writeln('\$import w.vm')
-	b.writeln('\$import w.wbc')
+	b.writeln('\$import w.bytecode.vm')
+	b.writeln('\$import w.bytecode.wbc')
 	b.writeln('')
 	if has_lib {
 		b.writeln('libc :: \$system_library \'libc\'')

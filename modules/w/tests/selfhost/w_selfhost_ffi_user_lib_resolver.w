@@ -1,7 +1,7 @@
 $import mem
 $import w
+$import w.bytecode.vm
 $import w.code
-$import w.vm
 
 fn expect(want string) {
 	println('@@want ${want}')

@@ -4,8 +4,9 @@ $test {
 
 $import mem
 $import w
+$import w.bytecode.compiler
+$import w.bytecode.vm
 $import w.code
-$import w.vm
 
 c_arena_cap :: u64(256 * 1024 * 1024)
 
@@ -13,9 +14,9 @@ c_program_path :: '${@code.dir}/comptime_run_module_reach_test.w'
 
 // compile_filtered compiles the finalized program of `compiled` with `filter`.
 // compile_filtered returns `true` if the program reads a module fn `filter` skipped.
-fn compile_filtered(compiled &code.CompileRetRes, filter &vm.CompileFilter, a mem.Allocator) bool {
+fn compile_filtered(compiled &code.CompileRetRes, filter &compiler.CompileFilter, a mem.Allocator) bool {
 	memory :: vm.new_memory(compiled.types_reg, a)
-	c := vm.make_compiler(vm.CompilerConfig{
+	c := compiler.make(compiler.Config{
 		wtrace:         w.make_trace(.compile_time, 1)
 		facts:          compiled.facts
 		memory:         memory
@@ -49,7 +50,7 @@ fn test_compile_filter_detects_a_skipped_fn_the_program_loads() {
 		compiled.facts.env = nil
 	}
 
-	none_kept := &vm.CompileFilter{
+	none_kept := &compiler.CompileFilter{
 		decls:      #[string][]bool{@allocator: a}
 		skipped:    #[int]bool{@allocator: a}
 		@allocator: a
@@ -57,7 +58,7 @@ fn test_compile_filter_detects_a_skipped_fn_the_program_loads() {
 	assert compile_filtered(&compiled, none_kept, a)
 	assert none_kept.skipped.len > 0
 
-	all_kept := &vm.CompileFilter{
+	all_kept := &compiler.CompileFilter{
 		decls:      #[string][]bool{@allocator: a}
 		skipped:    #[int]bool{@allocator: a}
 		@allocator: a

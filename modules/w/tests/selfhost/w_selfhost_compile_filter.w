@@ -1,12 +1,13 @@
 $import mem
 $import w
 $import w.ast
+$import w.bytecode.compiler
+$import w.bytecode.vm
 $import w.cat
 $import w.facts
 $import w.lexer
 $import w.parser
 $import w.types
-$import w.vm
 
 fn expect(want string) {
 	println('@@want ${want}')
@@ -32,7 +33,7 @@ fn compile_missed(src string, keep_all bool, al mem.Allocator) bool {
 	assert pr.errors.len == 0
 	ct.finalize(code_ast)
 	assert code_ast.errors.len == 0
-	filter := &vm.CompileFilter{
+	filter := &compiler.CompileFilter{
 		decls:      #[string][]bool{@allocator: al}
 		skipped:    #[int]bool{@allocator: al}
 		@allocator: al
@@ -42,7 +43,7 @@ fn compile_missed(src string, keep_all bool, al mem.Allocator) bool {
 			filter.decls[mod_alias] = []bool{len: m.code_ast.stmts.len, init: true, @allocator: al}
 		}
 	}
-	cp := vm.make_compiler(vm.CompilerConfig{
+	cp := compiler.make(compiler.Config{
 		facts:          fs
 		memory:         vm.new_memory(ts, al)
 		mode:           .comptime

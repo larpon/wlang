@@ -5,7 +5,7 @@ $import mem
 $import os
 $import strings
 $import w.types
-$import w.vm
+$import w.bytecode.vm
 $import w.ir
 
 $c libc {

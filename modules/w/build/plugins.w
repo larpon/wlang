@@ -3,7 +3,7 @@
 $import mem
 $import os
 $import hash.fnv1a
-$import w.vm.host as vm_host
+$import w.bytecode.vm.host as vm_host
 
 pub struct PluginRecord {
 	name   string

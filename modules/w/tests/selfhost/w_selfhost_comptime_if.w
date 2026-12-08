@@ -2,12 +2,13 @@ $import mem
 $import w
 $import w.ast
 $import w.bytecode
+$import w.bytecode.compiler
+$import w.bytecode.vm
 $import w.cat
 $import w.facts
 $import w.lexer
 $import w.parser
 $import w.types
-$import w.vm
 
 fn expect(want string) {
 	println('@@want ${want}')
@@ -57,7 +58,7 @@ fn run_src_in(src string, defines []string, al mem.Allocator) string {
 		return 'ERR:${code_ast.errors[0].text}'
 	}
 	memory :: vm.new_memory(ts, al)
-	cp := vm.make_compiler(vm.CompilerConfig{
+	cp := compiler.make(compiler.Config{
 		facts:     fs
 		memory:    memory
 		types_reg: ts

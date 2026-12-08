@@ -1,7 +1,7 @@
 $import mem
 $import w.bytecode
+$import w.bytecode.vm
 $import w.types
-$import w.vm
 
 fn main() {
 	arena := mem.make_arena(cap: 8388608)

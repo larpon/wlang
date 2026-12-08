@@ -4,10 +4,10 @@ $test {
 	backends: c
 }
 
-$import os
-$import w.vm
-$import w.vm.host
 $import './testdata/plugin_api' as api
+$import os
+$import w.bytecode.vm
+$import w.bytecode.vm.host
 
 fn plugin_path() string {
 	return os.join_path(@code.dir, 'testdata', 'plugin.w')

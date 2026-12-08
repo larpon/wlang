@@ -6,11 +6,11 @@ $test {
 
 $import w
 $import w.bytecode
+$import w.bytecode.vm
+$import w.bytecode.wbc
 $import w.code
 $import w.target
 $import w.types
-$import w.vm
-$import w.wbc
 
 c_program :: 'struct Node {
 	a u8

@@ -2,9 +2,9 @@
 $import mem
 $import w
 $import w.bytecode
+$import w.bytecode.vm
 $import w.code
 $import w.errors
-$import w.vm
 
 struct CompiledProgram {
 	compiled code.CompileRetRes

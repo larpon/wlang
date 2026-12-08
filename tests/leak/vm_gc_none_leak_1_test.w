@@ -5,8 +5,8 @@ $test {
 
 $import mem.leak
 $import w
+$import w.bytecode.vm
 $import w.code
-$import w.vm
 
 struct LeakTest {
 	name             string

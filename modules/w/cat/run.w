@@ -7,12 +7,13 @@ $import term.message
 $import w
 $import w.ast
 $import w.bytecode
+$import w.bytecode.compiler
+$import w.bytecode.vm
 $import w.cgen
 $import w.facts
 $import w.jit
 $import w.target
 $import w.types
-$import w.vm
 
 $if @d.time_cat || @d.time_all {
 	$import time
@@ -781,7 +782,7 @@ fn (c &Cat) run_vm(pos w.Pos) !bytecode.Value {
 		c.build_env.backend = saved_backend
 	}
 	memory :: vm.new_memory(c.ts, allocator)
-	filter := &vm.CompileFilter{
+	filter := &compiler.CompileFilter{
 		decls:      #[string][]bool{@allocator: allocator}
 		skipped:    #[int]bool{@allocator: allocator}
 		@allocator: allocator
@@ -796,7 +797,7 @@ fn (c &Cat) run_vm(pos w.Pos) !bytecode.Value {
 		}
 		filter.decls[unit.key] = keep
 	}
-	compiler := vm.make_compiler(vm.CompilerConfig{
+	bytecode_compiler := compiler.make(compiler.Config{
 		wtrace:         c.wtrace
 		facts:          c.facts
 		memory:         memory
@@ -805,13 +806,13 @@ fn (c &Cat) run_vm(pos w.Pos) !bytecode.Value {
 		types_reg:      c.ts
 		allocator:      allocator
 	})
-	compiler.init(.script)
-	compiler.compile(c.program.code_ast)!
-	if compiler.errors.len > 0 {
-		return error(compiler.errors[0].text)
+	bytecode_compiler.init(.script)
+	bytecode_compiler.compile(c.program.code_ast)!
+	if bytecode_compiler.errors.len > 0 {
+		return error(bytecode_compiler.errors[0].text)
 	}
 	closure := bytecode.Closure{
-		fun: compiler.make_fn(w.c_program_fn_ident, 0)
+		fun: bytecode_compiler.make_fn(w.c_program_fn_ident, 0)
 	}
 	machine := vm.make(vm.Config{
 		wtrace:                     c.wtrace

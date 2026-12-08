@@ -7,7 +7,7 @@ $load './toml_suite_helpers.w'
 
 $test {
 	// TODO: the `qa-*-nested-1000.toml` files recurse deeper than the VM's 256 call frames (`c_frames_max`,
-	// `modules/w/vm/vm.w`). A VM call takes ~22 KB of native stack (`VM.execute`), so the limit can not just be raised.
+	// `modules/w/bytecode/vm/vm.w`). A VM call takes ~22 KB of native stack (`VM.execute`), so the limit can not just be raised.
 	backends: c, jit
 }
 

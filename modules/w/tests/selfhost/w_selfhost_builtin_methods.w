@@ -2,12 +2,13 @@ $import mem
 $import w
 $import w.ast
 $import w.bytecode
+$import w.bytecode.compiler
+$import w.bytecode.vm
 $import w.cat
 $import w.facts
 $import w.lexer
 $import w.parser
 $import w.types
-$import w.vm
 
 // Builtin methods on primitive values through FULL self-hosted pipeline
 
@@ -44,7 +45,7 @@ fn run_src(src string, arena &mem.Arena) string {
 	}
 	assert code_ast.errors.len == 0
 	memory :: vm.new_memory(ts, al)
-	cp := vm.make_compiler(vm.CompilerConfig{
+	cp := compiler.make(compiler.Config{
 		facts:     fs
 		memory:    memory
 		types_reg: ts

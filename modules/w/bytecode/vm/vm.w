@@ -17,7 +17,6 @@ $load './memory.w'
 $load './frame.w'
 $load './format.w'
 $load './ffi.w'
-$load './compiler.w'
 $load './host_call.w'
 
 c_frames_max :: 256

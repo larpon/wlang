@@ -3,7 +3,7 @@
 $import mem
 $import os
 $import w
-$import w.vm
+$import w.bytecode.vm
 $import w.code
 $import w.errors
 $import w.iostream

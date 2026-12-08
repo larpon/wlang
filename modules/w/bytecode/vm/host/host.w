@@ -3,9 +3,9 @@
 $import mem
 $import os
 $import w
+$import w.bytecode.vm
+$import w.bytecode.wbc
 $import w.code
-$import w.vm
-$import w.wbc
 
 // Program represents a W program loaded into the VM.
 // Program makes it possible for W code running on the W VM to call back into W.

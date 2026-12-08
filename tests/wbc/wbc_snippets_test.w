@@ -9,8 +9,8 @@ $test {
 $import mem
 $import os
 $import w
+$import w.bytecode.vm
 $import w.code
-$import w.vm
 
 c_snippets :: [14]string{
 	'1',

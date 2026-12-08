@@ -4,8 +4,8 @@
 // wbc_run is a small helper application for excersizing W program file via the W software VM either directly or through `.wbc` bytes.
 // See, for example, `tests/wbc/wbc_test.w`
 $import w
+$import w.bytecode.vm
 $import w.code
-$import w.vm
 
 c_usage :: 'usage: wbc_run <direct|wbc|compile|load> <file.w> [name=value ...]'
 

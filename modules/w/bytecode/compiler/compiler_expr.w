@@ -2,14 +2,15 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 $import w
 $import w.ast
+$import w.bytecode
+$import w.bytecode.vm
 $import w.facts
 $import w.token
 $import w.types
-$import w.bytecode
 
 // parse_integer_literal returns `s` as `bc.Value` of type `target`.
 // NOTE: `s` may contain leading `-` for negative values...
-fn parse_integer_literal(m &Memory, s string, target types.Prim) bytecode.Value {
+fn parse_integer_literal(m &vm.Memory, s string, target types.Prim) bytecode.Value {
 	parsed :: w.parse_integer_literal(s, context.@allocator) or { return m.make_value(int(0)) }
 	u := parsed.magnitude
 	negative :: parsed.negative
@@ -584,7 +585,7 @@ pub fn (c &Compiler) fn_expr(expr ast.Expr) {
 		return
 	}
 
-	nc := make_compiler(CompilerConfig{
+	nc := make(Config{
 		...c.config
 		wtrace: c.config.wtrace.bump_level()
 	})
@@ -1251,7 +1252,7 @@ fn (c &Compiler) basic_lit_expr(expr ast.Expr) {
 }
 
 // rune_literal_value returns `r` as a value of integer type `target`.
-fn rune_literal_value(m &Memory, r rune, target types.Prim) bytecode.Value {
+fn rune_literal_value(m &vm.Memory, r rune, target types.Prim) bytecode.Value {
 	code :: u32(r)
 	match target {
 		.i8 { return m.make_value(i8(code)) }

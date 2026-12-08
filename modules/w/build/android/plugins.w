@@ -4,8 +4,8 @@ $import mem
 $import os
 $import term.message
 $import w.build
-$import w.vm
-$import w.vm.host as vm_host
+$import w.bytecode.vm
+$import w.bytecode.vm.host as vm_host
 $import w.build.android.env
 $import w.doctor
 

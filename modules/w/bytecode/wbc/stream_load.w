@@ -2,9 +2,9 @@
 // Use of this source code is governed by an MIT license file distributed with this software package
 $import mem
 $import w.bytecode
-$import w.types
-$import w.vm
+$import w.bytecode.vm
 $import w.iostream
+$import w.types
 
 pub fn load_stream(s &iostream.IOStream, memory &vm.Memory, al mem.Allocator) !LoadedProgram {
 	alloc :: __pick_allocator(al, context.@allocator)
