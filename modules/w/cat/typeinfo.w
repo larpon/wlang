@@ -153,11 +153,50 @@ fn (c &Cat) check_typeof_expr(id ast.ExprId, e ast.Expr) types.TypeId {
 	if tid <= 0 {
 		return 0
 	}
-	source := c.typeinfo_source(tid, false)
-	literal_id := c.parse_expr_source(source, e.pos) or { return 0 }
+	literal_id := c.typeinfo_literal(tid, '', e.pos) or { return 0 }
 	a := c.fn_ctx.unit.code_ast
 	a.move_expr(literal_id, id)
 	return c.check_expr_kind(id, 0)
+}
+
+fn (c &Cat) typeinfo_literal(tid types.TypeId, prefix string, pos w.Pos) ?ast.ExprId {
+	c.typeinfo_size_tids.clear()
+	source := c.typeinfo_source(tid, false)
+	literal_id := c.parse_expr_source('${prefix}${source}'@(c.allocator), pos)?
+	if c.build_env.backend == .vm {
+		replaced :: c.replace_typeinfo_sizes(literal_id, 0)
+		if replaced != c.typeinfo_size_tids.len {
+			panic('(${@code.file}:${@code.line}) replaced ${replaced} of ${c.typeinfo_size_tids.len} sizes in `${source}`')
+		}
+	}
+	return literal_id
+}
+
+fn (c &Cat) replace_typeinfo_sizes(id ast.ExprId, next int) int {
+	a := c.fn_ctx.unit.code_ast
+	e := a.expr(id)
+	index := next
+	if e.kind == .struct_init {
+		for kv in e.data.struct_ini.kvs {
+			if a.expr(kv.key).data.ident.value != 'size' {
+				index = c.replace_typeinfo_sizes(kv.value, index)
+				continue
+			}
+			// `void` and fn types have size `0` on all hosts
+			tid :: c.typeinfo_size_tids[index]
+			if tid > 0 {
+				a.set_expr(kv.value, a.expr(c.make_sizeof_expr(tid, e.pos)))
+			}
+			index++
+		}
+	} else if e.kind == .array_init {
+		for elem_id in e.data.array_ini.exprs {
+			index = c.replace_typeinfo_sizes(elem_id, index)
+		}
+	} else if e.kind == .prefix {
+		index = c.replace_typeinfo_sizes(e.data.prefix.right, index)
+	}
+	return index
 }
 
 // parse_expr_source parses expression `src` into AST of current unit and returns its id, or `none`.
@@ -179,6 +218,7 @@ fn (c &Cat) typeinfo_source(tid types.TypeId, deep bool) string {
 	allocator := c.allocator
 	kind :: c.typeinfo_kind(tid)
 	size :: if kind == .void || kind == .fn { 0 } else { c.type_layout_size(tid) }
+	c.typeinfo_size_tids << if kind == .void || kind == .fn { types.TypeId(0) } else { tid }
 	is_signed :: c.type_prim(tid).is_signed_integer() || c.type_prim(tid).is_float()
 	out := "TypeInfo{kind: ${kind}, name: '${c.typeinfo_name(tid)}', size: ${size}, is_signed: ${is_signed}"@(allocator)
 	unaliased := c.type_of_unaliased(tid)
@@ -264,6 +304,7 @@ fn (c &Cat) is_listed_method(method_key string, method Sym, prefix string) bool 
 fn (c &Cat) subtype_source(tid types.TypeId) string {
 	kind :: c.typeinfo_kind(tid)
 	size :: if kind == .void || kind == .fn { 0 } else { c.type_layout_size(tid) }
+	c.typeinfo_size_tids << if kind == .void || kind == .fn { types.TypeId(0) } else { tid }
 	is_signed :: c.type_prim(tid).is_signed_integer() || c.type_prim(tid).is_float()
 	length :: if c.type_kind(tid) == .fixed_array && c.type_ref_count(tid) == 0 { c.ts.get(c.type_of_unaliased(tid)).data.fa.len } else { 0 }
 	return "SubTypeInfo{kind: ${kind}, name: '${c.typeinfo_name(tid)}', size: ${size}, is_signed: ${is_signed}, length: ${length}}"@(c.allocator)
@@ -421,8 +462,9 @@ fn (c &Cat) make_comptime_value_typeinfo_member(tid types.TypeId, name string) !
 		}
 		'size' {
 			return ComptimeValue{
-				kind:      .int
-				int_value: c.type_layout_size(tid)
+				kind:               .int
+				int_value:          c.type_layout_size(tid)
+				int_value_size_tid: tid
 			}
 		}
 		'is_signed' {
@@ -475,8 +517,10 @@ fn (c &Cat) make_comptime_value_item_member(item ComptimeForItem, name string) !
 		}
 		'offset' {
 			return ComptimeValue{
-				kind:      .int
-				int_value: c.type_field_offset(item.owner, item.index)
+				kind:                  .int
+				int_value:             c.type_field_offset(item.owner, item.index)
+				int_value_offset_tid:  item.owner
+				int_value_field_index: item.index
 			}
 		}
 		'is_pub' {
@@ -521,9 +565,11 @@ fn (c &Cat) rewrite_for_item_member(id ast.ExprId, item ComptimeForItem, name st
 		'type' {
 			// `elem` of a field referencing its own struct is unknown
 			c.typeinfo_self = item.owner
-			source :: c.typeinfo_source(item.tid, false)
+			literal_id := c.typeinfo_literal(item.tid, '&', pos) or {
+				c.typeinfo_self = 0
+				return 0
+			}
 			c.typeinfo_self = 0
-			literal_id := c.parse_expr_source('&${source}'@(c.allocator), pos) or { return 0 }
 			a.move_expr(literal_id, id)
 			return c.check_expr_kind(id, 0)
 		}
@@ -691,6 +737,17 @@ fn (c &Cat) type_field_offset(struct_tid types.TypeId, index int) int {
 
 // offsetof_value returns field offset of `$offsetof(Type.field)` expression `id`.
 fn (c &Cat) offsetof_value(id ast.ExprId) !int {
+	field :: c.offsetof_field(id)!
+	return c.type_field_offset(field.struct_tid, field.index)
+}
+
+struct OffsetofField {
+	struct_tid types.TypeId
+	index      int
+}
+
+// offsetof_field returns struct type and field of `$offsetof(Type.field)` expression `id`.
+fn (c &Cat) offsetof_field(id ast.ExprId) !OffsetofField {
 	unit :: c.fn_ctx.unit
 	a := unit.code_ast
 	comptime_data :: a.expr(id).data.ct
@@ -724,7 +781,10 @@ fn (c &Cat) offsetof_value(id ast.ExprId) !int {
 	}
 	for i, field in c.ts.get(c.type_of_declaration(struct_tid)).data.st.fields {
 		if field.ident == member.data.ident.value {
-			return c.type_field_offset(struct_tid, i)
+			return OffsetofField{
+				struct_tid: struct_tid
+				index:      i
+			}
 		}
 	}
 	return error('(${@code.file}:${@code.line}) `\$offsetof`: "${c.type_source_name(tid)}" has no field "${member.data.ident.value}"'@error)

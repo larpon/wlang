@@ -126,6 +126,7 @@ pub struct Cat {
 	single_letter_types   []SingleLetterType
 	overflow_pos          w.Pos // error position for constants that do not fit, e.g. a cast, if set
 	typeinfo_self         types.TypeId // struct of the field `TypeInfo` being made, references to it get no `elem`
+	typeinfo_size_tids    []types.TypeId // types of the `size` fields of `TypeInfo`
 	comptime_block_locals #[string]ast.ExprId // values of locals of a `$if` branch run at compile time
 	delayed_decls         []DelayedDecl
 	declaring_decls       []DelayedDecl
@@ -268,6 +269,7 @@ pub fn make(config CatConfig) Cat {
 		gen_strs:              #[string]Sym{@allocator: allocator}
 		gen_str_keys:          #[string]bool{@allocator: allocator}
 		comptime_for_items:    []ComptimeForItem{@allocator: allocator}
+		typeinfo_size_tids:    []types.TypeId{@allocator: allocator}
 		instance_envs:         #[string]&PolyEnv{@allocator: allocator}
 		type_instances:        #[string]types.TypeId{@allocator: allocator}
 		struct_instances:      #[int]PolyStructInstance{@allocator: allocator}

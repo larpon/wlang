@@ -127,10 +127,10 @@ fn (v &VM) addr_in_frame_data(frame &Frame, addr u64) bool {
 	return addr >= base && addr < base + u64(frame.closure.fun.data_size)
 }
 
-// frame_data_addr returns the address of `offset` in current frame's data.
+// frame_data_addr returns address of frame slot `slot` in data of `frame`.
 @[inline]
-fn (v &VM) frame_data_addr(frame &Frame, offset u32) u64 {
-	return u64(v.data) + u64(frame.dbp) + u64(offset)
+fn (v &VM) frame_data_addr(frame &Frame, slot u32) u64 {
+	return u64(v.data) + u64(frame.dbp) + u64(frame.closure.fun.frame_slots[slot].offset)
 }
 
 fn ordering_lexeme(op_code bytecode.OpCode) string {
@@ -205,6 +205,7 @@ fn (v &VM) ensure_globals_data(size u32) {
 pub fn (v &VM) init() {
 	v.errors.clear()
 	v.reset()
+	v.memory().compute_globals_layout()
 	v.ensure_globals_data(v.memory().globals_data_size)
 }
 
@@ -530,7 +531,7 @@ pub fn (v &VM) call(callee &bytecode.Closure, arg_count int) ! {
 			continue
 		}
 		src := v.stack[si]
-		dst := v.frame_data_addr(frame, pc.offset)
+		dst := v.frame_data_addr(frame, pc.data_slot)
 		if v.memory().rt_types.get(pc.type_id).kind.is_aggregate() {
 			if src.is_null() {
 				continue
@@ -549,7 +550,7 @@ pub fn (v &VM) call(callee &bytecode.Closure, arg_count int) ! {
 			caller :: v.current_frame()
 			caller_context := caller.context
 			if callee.fun.uses_context && caller_context.type == .agg {
-				dst := v.frame_data_addr(frame, callee.fun.context_offset)
+				dst := v.frame_data_addr(frame, callee.fun.context_slot)
 				copy_aggregate(dst, caller_context.addr(), v.memory().rt_types.size_of(caller_context.type_id))
 				frame.context = bytecode.aggregate_value(dst, caller_context.type_id)
 			} else {
@@ -558,7 +559,7 @@ pub fn (v &VM) call(callee &bytecode.Closure, arg_count int) ! {
 		} else {
 			// NOTE: W has no `else if x := f()` unwrap, so the option nests (V chains it)
 			if tid := v.memory().rt_types.find_by_ident(w.c_builtin_context_ident) {
-				frame.context = bytecode.aggregate_value(v.frame_data_addr(frame, callee.fun.context_offset), tid)
+				frame.context = bytecode.aggregate_value(v.frame_data_addr(frame, callee.fun.context_slot), tid)
 			} else {
 				frame.context = bytecode.c_nil_value
 			}
@@ -595,6 +596,7 @@ pub fn (v &VM) call_value(callee bytecode.Value, arg_count int, ret_dest u64) !R
 }
 
 pub fn (v &VM) run(closure bytecode.Closure) !RunResult {
+	v.memory().compute_globals_layout()
 	v.ensure_globals_data(v.memory().globals_data_size)
 	v.stack_push(v.closure_value(closure))
 	v.call(&closure, closure.fun.arity)!
@@ -658,9 +660,9 @@ pub fn (v &VM) execute() !RunResult {
 			}
 			.call {
 				arg_count := frame.read_byte()
-				dest_offset := frame.read_u32()
-				ret_dest := if dest_offset != u32(0) {
-					v.frame_data_addr(frame, dest_offset)
+				dest_slot := frame.read_u32()
+				ret_dest := if dest_slot != bytecode.c_no_frame_slot {
+					v.frame_data_addr(frame, dest_slot)
 				} else {
 					u64(0)
 				}
@@ -826,7 +828,7 @@ pub fn (v &VM) execute() !RunResult {
 			.call_ffi {
 				ffi_fn := v.read_ffi_sym(frame) or { return .runtime_error }
 				arg_count := frame.read_byte()
-				dest_offset := frame.read_u32()
+				dest_slot := frame.read_u32()
 				if v.config.panic_as_error && ffi_fn.name == 'exit' {
 					v.keep_panic_message('exit(${v.stack_peek(u8(0))!.numeric_to_i64()}) called'@error)
 					return .runtime_error
@@ -837,8 +839,8 @@ pub fn (v &VM) execute() !RunResult {
 					}
 					v.stack_push(bytecode.c_nil_value)
 				} else {
-					ret_dest := if dest_offset != u32(0) {
-						v.frame_data_addr(frame, dest_offset)
+					ret_dest := if dest_slot != bytecode.c_no_frame_slot {
+						v.frame_data_addr(frame, dest_slot)
 					} else {
 						u64(0)
 					}
@@ -880,8 +882,8 @@ pub fn (v &VM) execute() !RunResult {
 			.call_c_ptr {
 				ffi_fn := v.read_ffi_sym(frame) or { return .runtime_error }
 				arg_count := int(frame.read_byte())
-				dest_offset := frame.read_u32()
-				ret_dest := if dest_offset != u32(0) { v.frame_data_addr(frame, dest_offset) } else { u64(0) }
+				dest_slot := frame.read_u32()
+				ret_dest := if dest_slot != bytecode.c_no_frame_slot { v.frame_data_addr(frame, dest_slot) } else { u64(0) }
 				if arg_count > v.ffi_args.len {
 					v.runtime_error('(${@code.file}:${@code.line}) C fn pointer call has ${arg_count} arguments which exceeds the max ${v.ffi_args.len}'@error)
 					return .runtime_error
@@ -1216,22 +1218,23 @@ pub fn (v &VM) execute() !RunResult {
 				v.stack[stack_index] = local
 			}
 			.frame_addr {
-				offset := frame.read_u32()
-				addr := v.frame_data_addr(frame, offset)
+				slot := frame.read_u32()
+				addr := v.frame_data_addr(frame, slot)
 				$if @d.debug_execution {
-					eprintln('${v.instruction_header(frame, instruction)} &frame.data[${offset}] -> 0x${addr.hex()}'@temp)
+					eprintln('${v.instruction_header(frame, instruction)} &frame slot ${slot} -> 0x${addr.hex()}'@temp)
 				}
 				v.stack_push(bytecode.pointer_value(addr, u16(bytecode.c_rt_none)))
 			}
 			.global_addr {
-				offset := frame.read_u32()
-				if offset >= v.globals_data_size {
-					v.runtime_error('(${@code.file}:${@code.line}) global data offset ${offset} is outside the ${v.globals_data_size} byte globals region'@error)
+				slot := frame.read_u32()
+				global_slots :: v.memory().global_slots
+				if slot >= u32(global_slots.len) || global_slots[slot].offset >= v.globals_data_size {
+					v.runtime_error('(${@code.file}:${@code.line}) global slot ${slot} is outside the ${v.globals_data_size} byte globals region'@error)
 					return .runtime_error
 				}
-				addr := u64(v.globals_data) + u64(offset)
+				addr := u64(v.globals_data) + u64(global_slots[slot].offset)
 				$if @d.debug_execution {
-					eprintln('${v.instruction_header(frame, instruction)} &globals_data[${offset}] -> 0x${addr.hex()}'@temp)
+					eprintln('${v.instruction_header(frame, instruction)} &global slot ${slot} -> 0x${addr.hex()}'@temp)
 				}
 				v.stack_push(bytecode.pointer_value(addr, u16(bytecode.c_rt_none)))
 			}
@@ -1243,7 +1246,8 @@ pub fn (v &VM) execute() !RunResult {
 				v.stack_push(bytecode.pointer_value(frame.sret, u16(bytecode.c_rt_none)))
 			}
 			.field {
-				offset := frame.read_u32()
+				type_id := frame.read_type_id()
+				offset := v.memory().rt_types.types[type_id].fields[frame.read_short()].offset
 				base := v.stack_pop()
 				if base.is_null() {
 					v.runtime_error('(${@code.file}:${@code.line}) field access through a null pointer in "${frame.closure.fun.name}" at ip ${frame.ip} (offset ${offset}, stack had ${base.debug()})'@error)
@@ -1252,7 +1256,7 @@ pub fn (v &VM) execute() !RunResult {
 				v.stack_push(bytecode.pointer_value(base.addr() + u64(offset), u16(bytecode.c_rt_none)))
 			}
 			.elem {
-				stride := frame.read_u32()
+				stride := v.memory().rt_types.stride_of(frame.read_type_id())
 				index := v.stack_pop()
 				base := v.stack_pop()
 				if base.is_null() {
@@ -1260,6 +1264,14 @@ pub fn (v &VM) execute() !RunResult {
 					return .runtime_error
 				}
 				v.stack_push(bytecode.pointer_value(base.addr() + u64(index.numeric_to_i64()) * u64(stride), u16(bytecode.c_rt_none)))
+			}
+			.size_of {
+				v.stack_push(bytecode.value_of(int(v.memory().rt_types.types[frame.read_type_id()].size)))
+			}
+			.offset_of {
+				type_id := frame.read_type_id()
+				field_offset := v.memory().rt_types.types[type_id].fields[frame.read_short()].offset
+				v.stack_push(bytecode.value_of(int(field_offset)))
 			}
 			.array_index {
 				elem_tid := frame.read_type_id()
@@ -1311,9 +1323,8 @@ pub fn (v &VM) execute() !RunResult {
 				copy_aggregate(dst.addr(), src.addr(), v.memory().rt_types.size_of(type_id))
 			}
 			.zero {
-				offset := frame.read_u32()
-				size := frame.read_u32()
-				mem.memset(&void(v.frame_data_addr(frame, offset)), 0, isize(size))
+				slot := frame.read_u32()
+				mem.memset(&void(v.frame_data_addr(frame, slot)), 0, isize(frame.closure.fun.frame_slots[slot].size))
 			}
 			.dup {
 				top := v.stack_peek(u8(0)) or {
@@ -1387,9 +1398,9 @@ pub fn (v &VM) execute() !RunResult {
 				v.stack_push(frame.context)
 			}
 			.context_push {
-				save_offset := frame.read_u32()
+				save_slot := frame.read_u32()
 				if frame.context.type == .agg {
-					dst := v.frame_data_addr(frame, save_offset)
+					dst := v.frame_data_addr(frame, save_slot)
 					copy_aggregate(dst, frame.context.addr(), v.memory().rt_types.size_of(frame.context.type_id))
 					frame.context_stack << bytecode.aggregate_value(dst, frame.context.type_id)
 				} else {
@@ -1591,22 +1602,26 @@ pub fn disassemble_instruction(chunk &bytecode.Chunk, offset int) int {
 			eprintln('${offset:04} ${line_info} ${iss} (${int(code):02}).${instruction}:${slot} ${direction} index:${slot}')
 			// return offset + 1 + 1
 		}
-		.frame_addr, .global_addr, .field, .elem, .c_callback {
+		.frame_addr, .global_addr, .c_callback {
 			value := chunk.read_u32_from(offset + 1)
 			eprintln('${offset:04} ${line_info} ${iss} (${int(code):02}).${instruction}:${value}')
 		}
-		.load, .store, .copy, .array_index {
+		.field, .offset_of {
+			type_id := chunk.read_u16_from(offset + 1)
+			field_index := chunk.read_u16_from(offset + 3)
+			eprintln('${offset:04} ${line_info} ${iss} (${int(code):02}).${instruction} type:${type_id} field:${field_index}')
+		}
+		.load, .store, .copy, .array_index, .elem, .size_of {
 			type_id := chunk.read_u16_from(offset + 1)
 			eprintln('${offset:04} ${line_info} ${iss} (${int(code):02}).${instruction} type:${type_id}')
 		}
 		.zero {
-			data_offset :: chunk.read_u32_from(offset + 1)
-			size :: chunk.read_u32_from(offset + 5)
-			eprintln('${offset:04} ${line_info} ${iss} (${int(code):02}).${instruction} frame.data[${data_offset}..+${size}]')
+			slot :: chunk.read_u32_from(offset + 1)
+			eprintln('${offset:04} ${line_info} ${iss} (${int(code):02}).${instruction} frame slot ${slot}')
 		}
 		.context_push, .context_pop {
-			save_offset :: chunk.read_u32_from(offset + 1)
-			eprintln('${offset:04} ${line_info} ${iss} (${int(code):02}).${instruction} save:${save_offset}')
+			save_slot :: chunk.read_u32_from(offset + 1)
+			eprintln('${offset:04} ${line_info} ${iss} (${int(code):02}).${instruction} save:${save_slot}')
 		}
 		.get_free, .set_free {
 			index := chunk.code[offset + 1]

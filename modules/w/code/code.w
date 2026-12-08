@@ -190,29 +190,17 @@ pub fn compile(config Config) !CompileRetRes {
 	// mut c := new_compiler(config)
 	c.init(.script) // TODO: can this be removed everywhere in favor of code_ast.type ??
 	c.compile(code_ast)!
-	num_locals :: c.get_peak_symbol_definitions()
-	chunk :: c.chunk()
 	if c.errors.len > 0 {
 		msg := errors_text(f, c.errors, config.is_colored, al)
 		c.shutdown()
 		return error(msg)
 	}
-	uses_context :: c.uses_context()
-	data_size :: c.frame_data_size()
-	context_offset :: c.frame_context_offset()
+	fun :: c.make_fn(w.c_program_fn_ident, 0)
 	c.shutdown()
 
 	return CompileRetRes{
 		closure:   bytecode.Closure{
-			fun: bytecode.Fn{
-				arity:          0
-				chunk:          chunk
-				name:           w.c_program_fn_ident
-				num_locals:     num_locals
-				uses_context:   uses_context
-				data_size:      data_size
-				context_offset: context_offset
-			}
+			fun: fun
 		}
 		facts:     f
 		memory:    memory
@@ -578,6 +566,7 @@ pub struct CompileRetRes {
 
 pub fn (c &CompileRetRes) free() {
 	c.closure.fun.chunk.free()
+	c.closure.fun.frame_slots.free()
 	c.closure.fun.param_copies.free()
 	c.memory.shutdown()
 	c.memory.allocator.free(c.memory)

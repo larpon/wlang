@@ -52,8 +52,8 @@ pub enum OpCode as u8 {
 	read_ffi_var
 	write_ffi_var
 	get_context
-	context_push // operands: u32 save offset in the frame data region
-	context_pop // operands: u32 save offset in the frame data region
+	context_push // operands: u32 frame slot of the saved `context`
+	context_pop // operands: u32 frame slot of the saved `context`
 	context_init_end // NOTE: NO-OP used to mark the end of the implicit `context`, used for easier testing of byte code
 	builtin_end // NOTE: NO-OP marking the end of injected builtin/module code (first byte of user code), used for easier testing of byte code
 	loop_end
@@ -62,17 +62,19 @@ pub enum OpCode as u8 {
 	cast // operands: target Type byte + is_ref byte
 	reinterpret // operands: target Type byte. For bit identical C union fields
 	//
-	// W VM values is stored in C-ABI layout (`target.DataLayout`)
-	frame_addr // operands: u32 offset. Pushes `&frame.data[offset]`
-	global_addr // operands: u32 offset. Pushes `&globals_data[offset]`
+	// W VM values is stored in C-ABI layout (`target.DataLayout`).
+	frame_addr // operands: u32 frame slot. Pushes the address of the slot in the frame data
+	global_addr // operands: u32 global slot. Pushes the address of the slot in the globals data
 	sret_addr // push return address
-	field // operands: u32 offset. addr -> addr + offset
-	elem // operands: u32 stride. (addr, index) -> addr + index * stride
+	field // operands: u16 type id + u16 field index. addr -> address of the field
+	elem // operands: u16 type id of the element. (addr, index) -> addr + index * element stride
+	size_of // operands: u16 type id. Pushes size of the type in bytes as an `int`
+	offset_of // operands: u16 type id + u16 field index. Pushes offset of the field in bytes as an `int`
 	array_index // operands: u16 type id of the element. (array, index) -> element address
 	load // operands: u16 type id. addr -> value
 	store // operands: u16 type id. (addr, value) -> (), (aggregate byte copy)
 	copy // operands: u16 type id. (dst addr, src addr) -> (), (value copy)
-	zero // operands: u32 offset + u32 size. Zero all frame data
+	zero // operands: u32 frame slot. Zeroes the slot
 	dup // duplicate the top of the stack
 	c_callback // operands: u32 constant index C signature (`c_callback_sig`). closure -> C fn pointer
 	set_free // operands: u8 index. Stores the top of the stack in a captured value of the running closure
@@ -81,6 +83,8 @@ pub enum OpCode as u8 {
 }
 
 pub c_callback_ptr :: u8(0xff)
+
+pub c_no_frame_slot :: u32(0xffffffff)
 
 pub struct Chunk {
 	// TODO: could also be just a fixed sized arrays someday...
@@ -194,20 +198,17 @@ pub fn instruction_operands(op_code OpCode) int {
 		.get_free, .set_free, .print, .reinterpret {
 			1
 		}
-		.cast, .get_local, .set_local, .get_global, .set_global, .array_index, .load, .store, .copy {
+		.cast, .get_local, .set_local, .get_global, .set_global, .array_index, .load, .store, .copy, .elem, .size_of {
 			2
 		}
 		.debug, .spawn {
 			3
 		}
-		.loop, .loop_end, .code_end, .jump, .jump_if_false, .jump_if_true, .jump_if_no_opt_res, .constant, .read_ffi_var, .write_ffi_var, .frame_addr, .global_addr, .field, .elem, .context_push, .context_pop, .c_callback {
+		.loop, .loop_end, .code_end, .jump, .jump_if_false, .jump_if_true, .jump_if_no_opt_res, .constant, .read_ffi_var, .write_ffi_var, .frame_addr, .global_addr, .field, .offset_of, .zero, .context_push, .context_pop, .c_callback {
 			4
 		}
 		.call, .closure {
 			5
-		}
-		.zero {
-			8
 		}
 		.call_ffi, .call_c_ptr {
 			9

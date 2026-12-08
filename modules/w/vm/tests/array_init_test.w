@@ -31,7 +31,7 @@ fn test_chunk_state_of_array_init_expression() {
 	assert ops(ch, offset, a) == [
 		bytecode.OpCode.global_addr, .get_global,
 		.constant, .constant,
-		.constant, .constant,
+		.size_of, .constant,
 		.call, .store,
 		.global_addr, .constant,
 		.store, .get_global,
@@ -48,7 +48,7 @@ fn test_chunk_state_of_array_init_expression() {
 		.global_addr, .load,
 		.pop, .return,
 	]
-	assert ch.constants.len == const_offset + 7
+	assert ch.constants.len == const_offset + 6
 
 	// Injected builtin/module declarations are at [0, builtin_end).
 	// The exact layout is an implementation detail (varies with which builtins/consts are included).
@@ -60,9 +60,9 @@ fn test_chunk_state_of_array_init_expression() {
 
 	assert is_value(ch.constants[const_offset + 0], 0)
 	assert is_value(ch.constants[const_offset + 1], 3)
-	assert is_value(ch.constants[const_offset + 4], 1)
-	assert is_value(ch.constants[const_offset + 5], 2)
-	assert is_value(ch.constants[const_offset + 6], 3)
+	assert is_value(ch.constants[const_offset + 3], 1)
+	assert is_value(ch.constants[const_offset + 4], 2)
+	assert is_value(ch.constants[const_offset + 5], 3)
 
 	cpres.run()
 
@@ -93,7 +93,7 @@ fn test_chunk_state_of_expressions_in_array_init_expression() {
 		.get_global,
 		.constant,
 		.constant,
-		.constant,
+		.size_of,
 		.constant,
 		.call,
 		.store,
@@ -132,7 +132,7 @@ fn test_chunk_state_of_expressions_in_array_init_expression() {
 		.pop,
 		.return,
 	]
-	assert ch.constants.len == const_offset + 10
+	assert ch.constants.len == const_offset + 9
 
 	// Injected builtin/module declarations are at [0, builtin_end).
 	// The exact layout is an implementation detail (varies with which builtins/consts are included).
@@ -142,12 +142,12 @@ fn test_chunk_state_of_expressions_in_array_init_expression() {
 
 	// 0018 (elem_type arg to __new_array)
 
-	assert is_value(ch.constants[const_offset + 4], 1)
-	assert is_value(ch.constants[const_offset + 5], 2)
-	assert is_value(ch.constants[const_offset + 6], 3)
-	assert is_value(ch.constants[const_offset + 7], 4)
-	assert is_value(ch.constants[const_offset + 8], 5)
-	assert is_value(ch.constants[const_offset + 9], 6)
+	assert is_value(ch.constants[const_offset + 3], 1)
+	assert is_value(ch.constants[const_offset + 4], 2)
+	assert is_value(ch.constants[const_offset + 5], 3)
+	assert is_value(ch.constants[const_offset + 6], 4)
+	assert is_value(ch.constants[const_offset + 7], 5)
+	assert is_value(ch.constants[const_offset + 8], 6)
 
 	cpres.run()
 
@@ -175,10 +175,10 @@ fn test_chunk_state_of_empty_array_init_expression() {
 	ch := cpres.chunk()
 
 	assert ops(ch, offset, a) == [
-		bytecode.OpCode.get_global, .constant, .constant, .constant,
+		bytecode.OpCode.get_global, .constant, .constant, .size_of,
 		.constant, .call, .pop, .return,
 	]
-	assert ch.constants.len == const_offset + 4
+	assert ch.constants.len == const_offset + 3
 
 	assert is_value(ch.constants[const_offset + 0], 0) // len
 	assert is_value(ch.constants[const_offset + 1], 0) // cap

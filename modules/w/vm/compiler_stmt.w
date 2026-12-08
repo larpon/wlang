@@ -217,10 +217,10 @@ pub fn (c &Compiler) alias_decl_stmt(stmt ast.Stmt) {
 }
 
 pub fn (c &Compiler) context_push_stmt(stmt ast.Stmt) {
-	save_offset := c.alloc_frame_data_for(c.context_type_id())
-	c.emit_op_u32(.context_push, save_offset)
+	save_slot := c.add_frame_slot(c.context_type_id(), u16(bytecode.c_rt_none))
+	c.emit_op_u32(.context_push, save_slot)
 	c.stmt(stmt.data.defer.stmt_body)
-	c.emit_op_u32(.context_pop, save_offset)
+	c.emit_op_u32(.context_pop, save_slot)
 }
 
 pub fn (c &Compiler) print_stmt(stmt ast.Stmt) {

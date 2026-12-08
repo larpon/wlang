@@ -229,7 +229,7 @@ pub fn (d &DataLayout) size_of(ts &types.Types, tid types.TypeId) int {
 }
 
 // prim_align returns native alignment of primitive kind `t` in structs for this `DataLayout`.
-fn (d &DataLayout) prim_align(t types.Prim) int {
+pub fn (d &DataLayout) prim_align(t types.Prim) int {
 	size :: d.prim_size(t)
 	if size < 1 {
 		return 1

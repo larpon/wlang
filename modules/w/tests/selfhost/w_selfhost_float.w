@@ -53,14 +53,7 @@ fn run_src(src string, al mem.Allocator) string {
 		allocator: al
 	)
 	machine.run(bytecode.Closure{
-		fun: bytecode.Fn{
-			chunk:          cp.chunk()
-			name:           w.c_program_fn_ident
-			num_locals:     cp.get_peak_symbol_definitions()
-			uses_context:   cp.uses_context()
-			data_size:      cp.frame_data_size()
-			context_offset: cp.frame_context_offset()
-		}
+		fun: cp.make_fn(w.c_program_fn_ident, 0)
 	}) or {
 		panic('runtime error: ${err.msg()}')
 	}
@@ -108,14 +101,7 @@ fn run_src_rt_err(src string, al mem.Allocator) string {
 		allocator: al
 	)
 	machine.run(bytecode.Closure{
-		fun: bytecode.Fn{
-			chunk:          cp.chunk()
-			name:           w.c_program_fn_ident
-			num_locals:     cp.get_peak_symbol_definitions()
-			uses_context:   cp.uses_context()
-			data_size:      cp.frame_data_size()
-			context_offset: cp.frame_context_offset()
-		}
+		fun: cp.make_fn(w.c_program_fn_ident, 0)
 	}) or {
 		return err.msg()
 	}

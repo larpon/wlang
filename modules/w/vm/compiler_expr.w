@@ -459,18 +459,17 @@ pub fn (c &Compiler) fixed_array_init_expr(expr ast.Expr, fa types.TypeId) {
 		return
 	}
 	elem_tid := c.rt_types().get(type_id).elem
-	stride := c.elem_stride(elem_tid)
 	c.emit_aggregate_storage(type_id)
 	if expr.data.array_ini.init_id != ast.c_nothing {
-		fill_offset := c.alloc_frame_data_for(elem_tid)
-		c.emit_op_u32(.frame_addr, fill_offset)
+		fill_slot := c.add_frame_slot(elem_tid, u16(bytecode.c_rt_none))
+		c.emit_op_u32(.frame_addr, fill_slot)
 		c.expr(expr.data.array_ini.init_id)
 		c.emit_op_short(.store, elem_tid)
 		for i in 0..fa_len {
 			c.emit_op(.dup)
 			c.emit_constant(int(i))
-			c.emit_op_u32(.elem, stride)
-			c.emit_op_u32(.frame_addr, fill_offset)
+			c.emit_op_short(.elem, elem_tid)
+			c.emit_op_u32(.frame_addr, fill_slot)
 			c.emit_op_short(.load, elem_tid)
 			c.emit_op_short(.store, elem_tid)
 		}
@@ -482,7 +481,7 @@ pub fn (c &Compiler) fixed_array_init_expr(expr ast.Expr, fa types.TypeId) {
 	for i, elem_id in expr.data.array_ini.exprs {
 		c.emit_op(.dup)
 		c.emit_constant(int(i))
-		c.emit_op_u32(.elem, stride)
+		c.emit_op_short(.elem, elem_tid)
 		c.expr(elem_id)
 		c.emit_op_short(.store, elem_tid)
 	}
@@ -500,7 +499,7 @@ fn (c &Compiler) index_expr(expr ast.Expr) {
 		str_tid := c.emit_field_addr(base_tid, w.c_string_str_field, expr.pos)
 		c.emit_op_short(.load, str_tid)
 		c.expr(expr.data.index.right)
-		c.emit_op_u32(.elem, 1)
+		c.emit_op_short(.elem, u8_tid)
 		c.emit_op_short(.load, u8_tid)
 		return
 	}
@@ -534,7 +533,7 @@ fn (c &Compiler) index_expr(expr ast.Expr) {
 	if through_array && checked {
 		c.emit_op_short(.array_index, elem)
 	} else {
-		c.emit_op_u32(.elem, c.elem_stride(elem))
+		c.emit_op_short(.elem, elem)
 	}
 	c.emit_op_short(.load, elem)
 }
@@ -600,7 +599,7 @@ pub fn (c &Compiler) fn_expr(expr ast.Expr) {
 	nc.addr_taken = c.addr_taken.clone(c.config.allocator)
 	if c.facts().code.has_context {
 		// Every frame reserves space for its own `context` copy, so a callee writing to it never leaks back to its caller.
-		nc.context_offset = nc.alloc_frame_data_for(nc.context_type_id())
+		nc.context_slot = nc.add_frame_slot(nc.context_type_id(), u16(bytecode.c_rt_none))
 	}
 
 	fn_scope_id := ast.fn_scope_id(ts, c.ast.fn_data(expr))
@@ -618,9 +617,9 @@ pub fn (c &Compiler) fn_expr(expr ast.Expr) {
 		param_symbol :: nc.give_storage(declared, param_tid)
 		if param_symbol.in_data {
 			nc.param_copies << bytecode.ParamCopy{
-				slot:    u16(param_symbol.index)
-				offset:  param_symbol.data_offset
-				type_id: param_tid
+				slot:      u16(param_symbol.index)
+				data_slot: param_symbol.data_slot
+				type_id:   param_tid
 			}
 		} else if !param.is_variadic && param_tid != u16(bytecode.c_rt_none) {
 			kind :: nc.rt_types().get(param_tid).kind
@@ -676,11 +675,6 @@ pub fn (c &Compiler) fn_expr(expr ast.Expr) {
 		}
 	}
 
-	num_locals :: nc.get_peak_symbol_definitions()
-	uses_context :: nc.uses_context()
-
-	chunk :: nc.chunk()
-
 	// transfer errors
 	if nc.errors.len > 0 {
 		for e in nc.errors {
@@ -693,17 +687,8 @@ pub fn (c &Compiler) fn_expr(expr ast.Expr) {
 	} else {
 		u16(bytecode.c_rt_none)
 	}
-	fun := bytecode.Fn{
-		arity:          arity
-		chunk:          chunk
-		name:           fe.value
-		num_locals:     num_locals
-		uses_context:   uses_context
-		data_size:      nc.data_size
-		has_sret:       return_tid != u16(bytecode.c_rt_none) && nc.is_aggregate_type(return_tid)
-		context_offset: nc.context_offset
-		param_copies:   nc.param_copies.clone(c.config.allocator)
-	}
+	fun := nc.make_fn(fe.value, arity)
+	fun.has_sret = return_tid != u16(bytecode.c_rt_none) && nc.is_aggregate_type(return_tid)
 	nc.shutdown()
 	// NOTE: no need to restore "current": current = current->enclosing;
 	// NOTE: not on heap currently
@@ -925,6 +910,24 @@ fn (c &Compiler) if_unwrap_expr(expr ast.Expr, as_value bool) {
 }
 
 pub fn (c &Compiler) comp_time_expr(expr ast.Expr) {
+	// `$sizeof` and `$offsetof` depend on the host the program runs on
+	match expr.data.ct.ct_ident {
+		.sizeof {
+			c.emit_op_short(.size_of, c.rt_type_id(expr.data.ct.poly_args[0], c.ast.scope_id))
+			return
+		}
+		.offsetof {
+			type_id :: c.rt_type_id(expr.data.ct.poly_args[0], c.ast.scope_id)
+			field_index :: c.ast.expr(expr.data.ct.left).data.lit.value.int()
+			if field_index >= 0 && field_index < c.rt_types().get(type_id).fields.len {
+				c.emit_op_short(.offset_of, type_id)
+				c.emit_short(u16(field_index))
+				return
+			}
+		}
+		else {}
+	}
+
 	// NOTE: Compile time expressions should have been resolved to AST literals etc. at this point
 	c.error('(${@code.file}:${@code.line}) unexpected compile time expression "${expr.data.ct.ct_ident}"'@error,
 		pos: expr.pos

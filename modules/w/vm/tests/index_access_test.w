@@ -32,7 +32,7 @@ fn test_chunk_state_of_index_expression_on_array_init() {
 		.get_global,
 		.constant,
 		.constant,
-		.constant,
+		.size_of,
 		.constant,
 		.call,
 		.store,
@@ -70,17 +70,17 @@ fn test_chunk_state_of_index_expression_on_array_init() {
 		.pop,
 		.return,
 	]
-	assert ch.constants.len == const_offset + 9
+	assert ch.constants.len == const_offset + 8
 
 	// The injected builtin/module declarations come before the user code.
 	assert builtin_end_offset(ch) > 0
 	assert builtin_end_offset(ch) <= offset
 
-	assert is_value(ch.constants[const_offset + 4], 1)
-	assert is_value(ch.constants[const_offset + 5], 2)
-	assert is_value(ch.constants[const_offset + 6], 3)
+	assert is_value(ch.constants[const_offset + 3], 1)
+	assert is_value(ch.constants[const_offset + 4], 2)
+	assert is_value(ch.constants[const_offset + 5], 3)
+	assert is_value(ch.constants[const_offset + 6], 1)
 	assert is_value(ch.constants[const_offset + 7], 1)
-	assert is_value(ch.constants[const_offset + 8], 1)
 
 	cpres.run()
 

@@ -52,13 +52,19 @@ fn main() {
 	ch2.write_op(.load)
 	ch2.write_u16(tid_int)
 	ch2.write_op(.return_value)
+	frame_slots := []bytecode.DataSlot{@allocator: al}
+	frame_slots << bytecode.DataSlot{
+		type_id: tid_int
+	}
+	fun2 := bytecode.Fn{
+		arity:       0
+		chunk:       ch2
+		name:        '<program>'
+		frame_slots: frame_slots
+	}
+	fun2.compute_frame_layout(&memory.rt_types)
 	closure2 := bytecode.Closure{
-		fun: bytecode.Fn{
-			arity:     0
-			chunk:     ch2
-			name:      '<program>'
-			data_size: u32(8)
-		}
+		fun: fun2
 	}
 	res2 :: machine.run(closure2) or {
 		eprintln('run 2 failed: ${err.msg()}')

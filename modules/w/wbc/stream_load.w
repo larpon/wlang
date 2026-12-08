@@ -9,18 +9,11 @@ $import w.iostream
 pub fn load_stream(s &iostream.IOStream, memory &vm.Memory, al mem.Allocator) !LoadedProgram {
 	alloc :: __pick_allocator(al, context.@allocator)
 	header :WByteCode= s.read_exact(24)!
-	magic :: header.u32_be(0)
-	ver_major :: header.u16_be(4)
-	flags := header.u32_be(8)
-	value_width := header[12]
+	flags :: read_header(header) or {
+		header.free()
+		return err
+	}
 	header.free()
-	if magic != c_magic {
-		return error('(${@code.file}:${@code.line}) bad magic 0x${magic:x} (expected 0x${c_magic:x})'@error)
-	}
-	if ver_major != c_version_major {
-		return error('(${@code.file}:${@code.line}) major version ${ver_major} not supported (loader = ${c_version_major})'@error)
-	}
-	verify_host_compat(flags, value_width)!
 	has_context :: flag_has(flags, .has_context)
 
 	ctx := &LoadCtx{

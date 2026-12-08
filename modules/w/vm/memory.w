@@ -15,7 +15,8 @@ pub struct Memory {
 	string_tid        u16
 	u8_ptr_tid        u16
 	cstrings          #[u64]string // map cstring literal's address to text (for `wbc` serialization of `&u8` constants)
-	globals_data_size u32
+	global_slots      []bytecode.DataSlot
+	globals_data_size u32 // (see `compute_globals_layout`)
 	rt_types          bytecode.RtTypeTable // runtime type table
 	fn_refs           []&void
 	ptr_prim_tids     [64]u16
@@ -41,6 +42,7 @@ pub fn (m &Memory) shutdown() {
 		}
 		freed[key] = true
 		fun.chunk.free()
+		fun.frame_slots.free()
 		fun.param_copies.free()
 	}
 	freed.free()
@@ -50,6 +52,7 @@ pub fn (m &Memory) shutdown() {
 	}
 	m.blocks.free()
 	m.cstrings.free()
+	m.global_slots.free()
 	m.rt_types.free()
 }
 
@@ -81,6 +84,7 @@ pub fn (v &VM) make_value(x $T) bytecode.Value {
 // restore_rt_types replaces the runtime type table with `entries`.
 pub fn (m &Memory) restore_rt_types(entries []bytecode.RtType, keys []string) {
 	m.rt_types.restore(entries, keys)
+	m.rt_types.compute_layouts()
 	m.string_tid = u16(bytecode.c_rt_none)
 	m.u8_ptr_tid = u16(bytecode.c_rt_none)
 	for i := 0; i < 64; i++ {
@@ -325,13 +329,27 @@ pub fn (m &Memory) value_add(l bytecode.Value, r bytecode.Value) bytecode.Value 
 pub fn new_memory(types_reg &types.Types, allocator mem.Allocator) &Memory {
 	alloc :: __pick_allocator(allocator, context.@allocator)
 	return &Memory{
-		blocks:     []&void{cap: 32, @allocator: alloc}
-		fn_refs:    []&void{cap: 32, @allocator: alloc}
-		cstrings:   #[u64]string{@allocator: alloc}
-		rt_types:   bytecode.make_rt_type_table(types_reg, alloc)
-		allocator:  alloc
-		@allocator: alloc
+		blocks:       []&void{cap: 32, @allocator: alloc}
+		fn_refs:      []&void{cap: 32, @allocator: alloc}
+		cstrings:     #[u64]string{@allocator: alloc}
+		global_slots: []bytecode.DataSlot{@allocator: alloc}
+		rt_types:     bytecode.make_rt_type_table(types_reg, alloc)
+		allocator:    alloc
+		@allocator:   alloc
 	}
+}
+
+// add_global_slot returns the new global slot for a value of type `type_id`.
+pub fn (m &Memory) add_global_slot(type_id u16) u32 {
+	m.global_slots << bytecode.DataSlot{
+		type_id: type_id
+	}
+	return u32(m.global_slots.len - 1)
+}
+
+// compute_globals_layout computes the globals data layout for the data layout of `m.rt_types`.
+pub fn (m &Memory) compute_globals_layout() {
+	m.globals_data_size = m.rt_types.compute_slot_layout(&m.global_slots)
 }
 
 fn (m &Memory) alloc_string_bytes(s string) u64 {

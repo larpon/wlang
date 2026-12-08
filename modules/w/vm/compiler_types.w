@@ -68,11 +68,9 @@ fn (c &Compiler) emit_field_read(base_tid u16, ident string, pos w.Pos) bool {
 		c.emit_constant(int(rt.len))
 		return true
 	}
-	field :: rt.field(ident) or { return false }
-	if field.offset != 0 {
-		c.emit_op_u32(.field, field.offset)
-	}
-	c.emit_op_short(.load, field.type_id)
+	field_index :: rt.field_index(ident) or { return false }
+	c.emit_field(unwrapped_tid, field_index)
+	c.emit_op_short(.load, rt.fields[field_index].type_id)
 	return true
 }
 
@@ -81,24 +79,30 @@ fn (c &Compiler) emit_field_read(base_tid u16, ident string, pos w.Pos) bool {
 fn (c &Compiler) emit_field_addr(base_tid u16, ident string, pos w.Pos) u16 {
 	unwrapped_tid := c.emit_unwrap_to_type(base_tid)
 	rt := c.rt_types().get(unwrapped_tid)
-	field :: rt.field(ident) or {
+	field_index :: rt.field_index(ident) or {
 		c.error('(${@code.file}:${@code.line}) "${rt.ident}" has no field "${ident}"'@error, pos: pos)
 		return u16(bytecode.c_rt_none)
 	}
-	if field.offset != 0 {
-		c.emit_op_u32(.field, field.offset)
+	c.emit_field(unwrapped_tid, field_index)
+	return rt.fields[field_index].type_id
+}
+
+// emit_field emits operation to turn address of a `type_id` on the stack into address of field `field_index`.
+fn (c &Compiler) emit_field(type_id u16, field_index int) {
+	// a union field and the first field of a struct are at offset `0` on all hosts
+	if field_index == 0 || c.rt_types().get(type_id).kind == .union {
+		return
 	}
-	return field.type_id
+	c.emit_op_short(.field, type_id)
+	c.emit_short(u16(field_index))
 }
 
 // emit_aggregate_storage reserves per site frame storage for an aggregate of `type_id`.
 fn (c &Compiler) emit_aggregate_storage(type_id u16) u32 {
-	offset := c.alloc_frame_data_for(type_id)
-	size := c.rt_types().get(type_id).size
-	c.emit_op_u32(.zero, offset)
-	c.emit_u32(size)
-	c.emit_op_u32(.frame_addr, offset)
-	return offset
+	slot := c.add_frame_slot(type_id, u16(bytecode.c_rt_none))
+	c.emit_op_u32(.zero, slot)
+	c.emit_op_u32(.frame_addr, slot)
+	return slot
 }
 
 // context_type_id returns the runtime type id of the builtin `context` type.
@@ -108,32 +112,21 @@ fn (c &Compiler) context_type_id() u16 {
 
 // emit_call emits a call.
 fn (c &Compiler) emit_call(expr ast.Expr, arg_count int) {
-	size := u32(0)
-	align := u32(1)
 	ret_tid := c.call_return_type_id(expr)
-	if ret_tid != u16(bytecode.c_rt_none) && c.is_aggregate_type(ret_tid) {
-		rt :: c.rt_types().get(ret_tid)
-		size = rt.size
-		align = rt.align
+	if ret_tid == u16(bytecode.c_rt_none) || !c.is_aggregate_type(ret_tid) {
+		ret_tid = u16(bytecode.c_rt_none)
 	}
+	err_tid := u16(bytecode.c_rt_none)
 	if expr.data.call.propagate != .none || expr.data.call.or_block != ast.c_nothing {
 		// A call can fail and an `IError` returned, so there has to be room ...
-		if err_tid := c.type_id_of_ident(w.c_builtin_ierror_ident, w.c_global_ident) {
-			err_rt :: c.rt_types().get(err_tid)
-			if err_rt.size > size {
-				size = err_rt.size
-			}
-			if err_rt.align > align {
-				align = err_rt.align
-			}
-		}
+		err_tid = c.type_id_of_ident(w.c_builtin_ierror_ident, w.c_global_ident) or { u16(bytecode.c_rt_none) }
 	}
-	dest_offset := u32(0)
-	if size > 0 {
-		dest_offset = c.alloc_frame_data(size, align)
+	dest_slot := u32(bytecode.c_no_frame_slot)
+	if c.rt_types().get(ret_tid).size > 0 || c.rt_types().get(err_tid).size > 0 {
+		dest_slot = c.add_frame_slot(ret_tid, err_tid)
 	}
 	c.emit_op_byte(.call, u8(arg_count))
-	c.emit_u32(dest_offset)
+	c.emit_u32(dest_slot)
 }
 
 // variadic_param_type returns the type of the variadic parameter `ident ...T`.
@@ -259,23 +252,25 @@ fn (c &Compiler) emit_array_view_arg(arg ast.ExprId, param_type types.TypeId, sc
 	if elem_tid == u16(bytecode.c_rt_none) {
 		return false
 	}
-	stride := c.elem_stride(elem_tid)
 	void_ptr_tid := c.rt_type_id(ts.with_refs(ts.tid_void(), 1), scope)
 
-	ptr_offset := c.alloc_frame_data(u32(c.rt_types().get(void_ptr_tid).size), 8)
-	c.emit_op_u32(.frame_addr, ptr_offset)
+	ptr_slot := c.add_frame_slot(void_ptr_tid, u16(bytecode.c_rt_none))
+	c.emit_op_u32(.frame_addr, ptr_slot)
 	c.expr(arg)
 	c.emit_op_short(.store, void_ptr_tid)
 
 	c.emit_aggregate_storage(array_tid)
 	c.emit_op(.dup)
 	data_tid := c.emit_field_addr(array_tid, w.c_array_data_field, w.Pos{})
-	c.emit_op_u32(.frame_addr, ptr_offset)
+	c.emit_op_u32(.frame_addr, ptr_slot)
 	c.emit_op_short(.load, void_ptr_tid)
 	c.emit_op_short(.store, data_tid)
 	c.emit_view_int(array_tid, w.c_array_len_field, fa_len)
 	c.emit_view_int(array_tid, w.c_array_cap_field, fa_len)
-	c.emit_view_int(array_tid, w.c_array_elem_size_field, int(stride))
+	c.emit_op(.dup)
+	elem_size_tid := c.emit_field_addr(array_tid, w.c_array_elem_size_field, w.Pos{})
+	c.emit_op_short(.size_of, elem_tid)
+	c.emit_op_short(.store, elem_size_tid)
 	c.emit_view_int(array_tid, w.c_array_elem_type_field, 0)
 
 	c.emit_op_short(.load, array_tid)
@@ -328,18 +323,6 @@ fn (c &Compiler) call_return_type_id(expr ast.Expr) u16 {
 	return u16(bytecode.c_rt_none)
 }
 
-// frame_data_size returns the frame data size in bytes.
-@[inline]
-pub fn (c &Compiler) frame_data_size() u32 {
-	return c.data_size
-}
-
-// frame_context_offset returns the offset of the compiled function's `context` copy.
-@[inline]
-pub fn (c &Compiler) frame_context_offset() u32 {
-	return c.context_offset
-}
-
 // scan_addr_taken records every ident (`&<ident>`) taken an address of in the program.
 fn (c &Compiler) scan_addr_taken() {
 	if c.facts().addr_taken_known {
@@ -387,15 +370,6 @@ fn (c &Compiler) scan_addr_taken_in(code_ast &ast.Ast) {
 	}
 }
 
-fn (c &Compiler) alloc_globals_data_for(type_id u16) u32 {
-	rt :: c.rt_types().get(type_id)
-	align := if rt.align > 0 { rt.align } else { u32(1) }
-	memory := c.config.memory
-	offset :: ((memory.globals_data_size + align - 1) / align) * align
-	memory.globals_data_size = offset + if rt.size > 0 { rt.size } else { u32(1) }
-	return offset
-}
-
 @[params]
 struct StorageConfig {
 	by_value bool
@@ -422,10 +396,10 @@ fn (c &Compiler) give_storage(symbol Symbol, type_id u16, config StorageConfig) 
 	updated := symbol
 	updated.type_id = type_id
 	updated.in_data = true
-	updated.data_offset = if symbol.scope == .global {
-		c.alloc_globals_data_for(type_id)
+	updated.data_slot = if symbol.scope == .global {
+		c.memory().add_global_slot(type_id)
 	} else {
-		c.alloc_frame_data_for(type_id)
+		c.add_frame_slot(type_id, u16(bytecode.c_rt_none))
 	}
 	c.symbols[symbol.ident] = updated
 	return updated
@@ -438,14 +412,6 @@ fn (c &Compiler) var_type_id(ident string, scope_id string) u16 {
 		return u16(bytecode.c_rt_none)
 	}
 	return c.rt_type_id(found, scope_id)
-}
-
-// elem_stride returns the byte stride of an element of type `type_id`, alignment included.
-@[inline]
-fn (c &Compiler) elem_stride(type_id u16) u32 {
-	rt :: c.rt_types().get(type_id)
-	align := if rt.align > 0 { rt.align } else { u32(1) }
-	return ((rt.size + align - 1) / align) * align
 }
 
 // index_elem_type returns the element type of `base_tid` and whether the index goes through the builtin `array` type.
@@ -595,10 +561,10 @@ fn (c &Compiler) emit_addr_of_symbol(symbol Symbol, pos w.Pos) {
 	}
 	match symbol.scope {
 		.local {
-			c.emit_op_u32(.frame_addr, symbol.data_offset)
+			c.emit_op_u32(.frame_addr, symbol.data_slot)
 		}
 		.global {
-			c.emit_op_u32(.global_addr, symbol.data_offset)
+			c.emit_op_u32(.global_addr, symbol.data_slot)
 		}
 		.free {
 			// capture by-reference
@@ -627,17 +593,13 @@ fn (c &Compiler) emit_load_pointee(expr_id ast.ExprId, scope_id string) {
 	c.emit_op_short(.load, pointee)
 }
 
-fn (c &Compiler) alloc_frame_data(size u32, align u32) u32 {
-	a := if align > 0 { align } else { u32(1) }
-	offset :: ((c.data_size + a - 1) / a) * a
-	c.data_size = offset + if size > 0 { size } else { u32(1) }
-	return offset
-}
-
-@[inline]
-fn (c &Compiler) alloc_frame_data_for(type_id u16) u32 {
-	rt :: c.rt_types().get(type_id)
-	return c.alloc_frame_data(rt.size, rt.align)
+// add_frame_slot returns the new frame slot for a value of type `type_id` or of type `alt_type_id`.
+fn (c &Compiler) add_frame_slot(type_id u16, alt_type_id u16) u32 {
+	c.frame_slots << bytecode.DataSlot{
+		type_id:     type_id
+		alt_type_id: alt_type_id
+	}
+	return u32(c.frame_slots.len - 1)
 }
 
 // rt_types returns the program's runtime type table.

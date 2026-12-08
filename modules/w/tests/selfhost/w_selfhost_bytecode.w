@@ -14,7 +14,7 @@ fn main() {
 	assert bytecode.instruction_size(.call) == 6
 	assert bytecode.instruction_size(.call_ffi) == 10
 	assert bytecode.instruction_operands(.load) == 2
-	assert bytecode.instruction_operands(.zero) == 8
+	assert bytecode.instruction_operands(.zero) == 4
 
 	// Chunk byte writers/readers
 	ch := bytecode.new_chunk(al)

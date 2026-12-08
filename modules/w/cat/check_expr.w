@@ -47,6 +47,7 @@ fn (c &Cat) check_expr_kind(id ast.ExprId, expected_type types.TypeId) types.Typ
 			}
 			if inter.is_comptime {
 				for i, part in inter.exprs {
+					c.replace_layout_expr(part)
 					is_const :: a.expr_kind(part) == .basic_lit || c.const_ident_of(part) != ''
 					if !is_const || (i < inter.fmts.len && inter.fmts[i] != '') {
 						c.comptime_string_error(e.pos)

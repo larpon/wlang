@@ -17,11 +17,14 @@ pub enum ComptimeKind {
 }
 
 pub struct ComptimeValue {
-	kind         ComptimeKind
-	bool_value   bool
-	int_value    i64
-	float_value  f64
-	string_value string
+	kind                  ComptimeKind
+	bool_value            bool
+	float_value           f64
+	string_value          string
+	int_value             i64
+	int_value_size_tid    types.TypeId
+	int_value_offset_tid  types.TypeId
+	int_value_field_index int
 }
 
 pub struct ComptimeRunResult {
@@ -355,6 +358,18 @@ fn (c &Cat) make_comptime_value_eval(unit &Unit, scope_id string, id ast.ExprId,
 				return ComptimeValue{
 					kind:      .int
 					int_value: c.type_layout_size(tid)
+				}
+			}
+			if e.data.ct.ct_ident == .offsetof && c.fn_ctx.unit == unit {
+				if e.data.ct.poly_args.len > 0 {
+					return ComptimeValue{
+						kind:      .int
+						int_value: c.type_field_offset(e.data.ct.poly_args[0], a.expr(e.data.ct.left).data.lit.value.int())
+					}
+				}
+				return ComptimeValue{
+					kind:      .int
+					int_value: c.offsetof_value(id)!
 				}
 			}
 			if e.data.ct.ct_ident == .if {

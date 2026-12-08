@@ -1585,10 +1585,18 @@ fn (c &Cat) resolve_comptime_expr(id ast.ExprId, e ast.Expr, expected_type types
 	comptime := e.data.ct
 	match comptime.ct_ident {
 		.offsetof {
-			offset :: c.offsetof_value(id) or {
+			if comptime.poly_args.len > 0 {
+				return c.comptime_int_type(expected_type)
+			}
+			field :: c.offsetof_field(id) or {
 				c.error(err.msg(), e.pos)
 				return 0
 			}
+			if c.build_env.backend == .vm {
+				a.set_expr(id, a.expr(c.make_offsetof_expr(field.struct_tid, field.index, e.pos)))
+				return c.comptime_int_type(expected_type)
+			}
+			offset :: c.type_field_offset(field.struct_tid, field.index)
 			a.set_expr(id, c.comptime_literal(ComptimeValue{kind: .int, int_value: offset}, e.pos))
 			return c.check_expr_kind(id, expected_type)
 		}
@@ -1605,10 +1613,7 @@ fn (c &Cat) resolve_comptime_expr(id ast.ExprId, e ast.Expr, expected_type types
 				c.sizeof_unsized_error(sizeof_type, e.pos)
 				return 0
 			}
-			if c.is_number(expected_type) && c.type_ref_count(expected_type) == 0 {
-				return expected_type
-			}
-			return c.ts.add_primitive(.int)
+			return c.comptime_int_type(expected_type)
 		}
 		.typeof {
 			return c.check_typeof_expr(id, e)
@@ -1800,8 +1805,23 @@ fn (c &Cat) comptime_type_operand(id ast.ExprId, operand_type types.TypeId) {
 	a.expr_ref(id).data.ct.poly_args = args
 }
 
+// comptime_int_type returns type of `$sizeof` or `$offsetof`.
+fn (c &Cat) comptime_int_type(expected_type types.TypeId) types.TypeId {
+	if c.is_number(expected_type) && c.type_ref_count(expected_type) == 0 {
+		return expected_type
+	}
+	return c.ts.add_primitive(.int)
+}
+
 // comptime_member_literal returns literal of compile time member `name`, a `TypeInfoKind` cast for `kind`.
+// NOTE: On the the W VM `$sizeof` or `$offsetof` is computed (allowing bytecode to run on both 64 and 32 bit hosts).
 fn (c &Cat) comptime_member_literal(value ComptimeValue, name string, pos w.Pos) ast.ExprId {
+	if c.build_env.backend == .vm && value.int_value_size_tid > 0 {
+		return c.make_sizeof_expr(value.int_value_size_tid, pos)
+	}
+	if c.build_env.backend == .vm && value.int_value_offset_tid > 0 {
+		return c.make_offsetof_expr(value.int_value_offset_tid, value.int_value_field_index, pos)
+	}
 	lit := c.make_expr(c.comptime_literal(value, pos), 0)
 	if name == 'kind' && value.kind == .int {
 		kind_type := c.type_of_builtin('TypeInfoKind')

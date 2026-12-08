@@ -811,15 +811,7 @@ fn (c &Cat) run_vm(pos w.Pos) !bytecode.Value {
 		return error(compiler.errors[0].text)
 	}
 	closure := bytecode.Closure{
-		fun: bytecode.Fn{
-			arity:          0
-			chunk:          compiler.chunk()
-			name:           w.c_program_fn_ident
-			num_locals:     compiler.get_peak_symbol_definitions()
-			uses_context:   compiler.uses_context()
-			data_size:      compiler.frame_data_size()
-			context_offset: compiler.frame_context_offset()
-		}
+		fun: compiler.make_fn(w.c_program_fn_ident, 0)
 	}
 	machine := vm.make(vm.Config{
 		wtrace:                     c.wtrace

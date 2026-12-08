@@ -601,10 +601,14 @@ fn (c &Cat) rewrite_comptime_expr(id ast.ExprId, e ast.Expr) {
 	match comptime_data.ct_ident {
 		.sizeof {
 			tid := if comptime_data.poly_args.len > 0 { c.type_resolve(comptime_data.poly_args[0], c.cur_scope(), e.pos) } else { c.type_of(comptime_data.left) }
+			if c.build_env.backend == .vm {
+				a.set_expr(id, a.expr(c.make_sizeof_expr(tid, e.pos)))
+				return
+			}
 			size := c.type_size(tid)
 			a.set_expr(id, a.expr(c.make_int(size, .int, e.pos)))
 		}
-		.run, .system_library, .library {}
+		.offsetof, .run, .system_library, .library {}
 		else {
 			panic('(${@code.file}:${@code.line}) unexpected compile time expression `${comptime_data.ct_ident}`')
 		}
@@ -617,19 +621,49 @@ fn (c &Cat) type_size(tid types.TypeId) int {
 	return c.type_layout_size(tid)
 }
 
-// type_size_expr returns size of `tid` as an integer literal, or as `$sizeof` of a `@[foreign]` type
-// for the C backend, if only C knows its size.
+// type_size_expr returns size of `tid` as an integer literal, except on VM and `@[foreign]` C type.
 fn (c &Cat) type_size_expr(tid types.TypeId, pos w.Pos) ast.ExprId {
-	if c.build_env.backend == .c && c.is_foreign_unsized(tid) {
-		args := []types.TypeId{cap: 1, @allocator: c.ts.allocator}
-		args << tid
-		return c.make_expr(ast.Expr{
-			kind: .comptime_expr
-			pos:  pos
-			data: ast.ExprData{ct: ast.ComptimeExprData{ct_ident: .sizeof, poly_args: args}}
-		}, c.ts.add_primitive(.int))
+	if (c.build_env.backend == .c && c.is_foreign_unsized(tid)) || c.build_env.backend == .vm {
+		return c.make_sizeof_expr(tid, pos)
 	}
 	return c.make_int(c.type_size(tid), .int, pos)
+}
+
+// make_offsetof_expr returns `$offsetof` of field `field_index` of `struct_tid`.
+fn (c &Cat) make_offsetof_expr(struct_tid types.TypeId, field_index int, pos w.Pos) ast.ExprId {
+	args := []types.TypeId{cap: 1, @allocator: c.ts.allocator}
+	args << struct_tid
+	return c.make_expr(ast.Expr{
+		kind: .comptime_expr
+		pos:  pos
+		data: ast.ExprData{
+			ct: ast.ComptimeExprData{ct_ident: .offsetof, left: c.make_int(field_index, .int, pos), poly_args: args}
+		}
+	}, c.ts.add_primitive(.int))
+}
+
+fn (c &Cat) replace_layout_expr(id ast.ExprId) {
+	a := c.fn_ctx.unit.code_ast
+	e := a.expr(id)
+	if e.kind != .comptime_expr || e.data.ct.poly_args.len == 0 {
+		return
+	}
+	value := match e.data.ct.ct_ident {
+		.sizeof { c.type_size(e.data.ct.poly_args[0]) }
+		.offsetof { c.type_field_offset(e.data.ct.poly_args[0], a.expr(e.data.ct.left).data.lit.value.int()) }
+		else { return }
+	}
+	a.set_expr(id, a.expr(c.make_int(value, .int, e.pos)))
+}
+
+fn (c &Cat) make_sizeof_expr(tid types.TypeId, pos w.Pos) ast.ExprId {
+	args := []types.TypeId{cap: 1, @allocator: c.ts.allocator}
+	args << tid
+	return c.make_expr(ast.Expr{
+		kind: .comptime_expr
+		pos:  pos
+		data: ast.ExprData{ct: ast.ComptimeExprData{ct_ident: .sizeof, poly_args: args}}
+	}, c.ts.add_primitive(.int))
 }
 
 // make_tmp_decl declares a temporary initialized with `value` before the current statement and returns its ident.

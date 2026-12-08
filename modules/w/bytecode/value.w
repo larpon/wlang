@@ -385,9 +385,9 @@ pub fn (v Value) type_name() string {
 
 // ParamCopy represents "pass-by-value"
 pub struct ParamCopy {
-	slot    u16 // stack slot of parameter
-	offset  u32 // destination offset (in callee's frame data)
-	type_id u16
+	slot      u16 // stack slot of parameter
+	data_slot u32 // destination frame slot (in callee's frame data)
+	type_id   u16
 }
 
 pub struct Fn {
@@ -395,13 +395,18 @@ pub struct Fn {
 	chunk          Chunk
 	name           string
 	num_locals     int
-	// data_size is size in bytes of this function's frame data
-	data_size      u32
+	frame_slots    []DataSlot // frame data (see `compute_frame_layout`)
+	data_size      u32 // size in bytes of this function's frame data (see `compute_frame_layout`)
 	has_sret       bool
 	uses_context   bool // `true` if the body reads or writes `context`
-	context_offset u32 // offset of this frame's *own* `context` copy in data
+	context_slot   u32 // frame slot of this frame's *own* `context` copy
 	param_copies   []ParamCopy
 	shared_closure &void = nil // fn ("closure") without captured variables
+}
+
+// compute_frame_layout computes the frame data layout of `f` for the data layout of `rtt`.
+pub fn (f &Fn) compute_frame_layout(rtt &RtTypeTable) {
+	f.data_size = rtt.compute_slot_layout(&f.frame_slots)
 }
 
 pub struct FFISymbol {

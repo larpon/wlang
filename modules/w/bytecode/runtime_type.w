@@ -41,15 +41,18 @@ pub struct RtField {
 
 // RtType represents the *runtime* description of a W type.
 pub struct RtType {
-	kind    RtKind
-	ident   string // diagnostics and `.str()` output
-	size    u32
-	align   u32
-	prim    types.Prim // `.prim` kind, or kind of `.enum`
-	elem    u16 // element/pointee type id, value type id of `.map`
-	map_key u16 // key type id of `.map`
-	len     u32 // `.fixed_array` length
-	fields  []RtField
+	kind       RtKind
+	ident      string // diagnostics and `.str()` output
+	size       u32
+	align      u32
+	prim       types.Prim // `.prim` kind, or kind of `.enum`
+	elem       u16 // element/pointee type id, value type id of `.map`
+	map_key    u16 // key type id of `.map`
+	len        u32 // `.fixed_array` length
+	fields     []RtField
+	decl_size  u32 // size declared by `@[foreign: <lib>; size: <bytes>]`, or `0`
+	decl_align u32 // alignment declared by `@[foreign: <lib>; align: <bytes>]`, or `0`
+	has_layout bool
 }
 
 // field returns `RtField` where `RtField.name` is `ident`, otherwise `none`.
@@ -60,6 +63,23 @@ pub fn (t &RtType) field(ident string) ?RtField {
 		}
 	}
 	return none
+}
+
+// field_index returns index of field `ident`, or `none`.
+pub fn (t &RtType) field_index(ident string) ?int {
+	for i, f in t.fields {
+		if f.name == ident {
+			return i
+		}
+	}
+	return none
+}
+
+pub struct DataSlot {
+	type_id     u16
+	alt_type_id u16 // `c_rt_none` if the slot has one type
+	offset      u32 // computed by `RtTypeTable.compute_slot_layout`
+	size        u32 // computed by `RtTypeTable.compute_slot_layout`
 }
 
 // RtTypeTable represents a program's runtime types.
@@ -76,6 +96,7 @@ pub struct RtTypeTable {
 	builtin_map   types.TypeId
 	types_reg     &types.Types = nil
 	allocator     mem.Allocator
+	build_depth   int
 }
 
 pub fn make_rt_type_table(types_reg &types.Types, a mem.Allocator) RtTypeTable {
@@ -163,12 +184,126 @@ pub fn (rtt &RtTypeTable) register_type(t types.TypeId) u16 {
 		kind:  .none
 		ident: kept
 	}
+	rtt.build_depth++
 	built :: rtt.build_rt_type(t, kept)
+	rtt.build_depth--
 	rtt.types[id] = built
+	if rtt.build_depth == 0 {
+		// types built inside can refer to types that is not built yet (e.g. `&Node` in `Node`)
+		for new_id in int(id)..rtt.types.len {
+			rtt.compute_type_layout(u16(new_id))
+		}
+	}
 	return id
 }
 
-// build_rt_type builds `t` as an `RtType`.
+// compute_type_layout computes size, alignment and field offsets of type `id` for `rtt.layout`.
+fn (rtt &RtTypeTable) compute_type_layout(id u16) {
+	if rtt.types[id].has_layout {
+		return
+	}
+	rtt.types[id].has_layout = true
+	rt := rtt.types[id]
+	dl := rtt.layout
+	size := u32(0)
+	align := u32(1)
+	match rt.kind {
+		.none, .void {}
+		.nil, .ptr, .fn {
+			size = u32(dl.pointer_size)
+			align = u32(dl.pointer_align)
+		}
+		.prim, .enum {
+			size = u32(dl.prim_size(rt.prim))
+			align = u32(dl.prim_align(rt.prim))
+		}
+		.rune {
+			size = 4
+			align = 4
+		}
+		.fixed_array {
+			rtt.compute_type_layout(rt.elem)
+			align = max_align(align, rtt.types[rt.elem].align)
+			size = rtt.stride_of(rt.elem) * rt.len
+		}
+		.union {
+			for f in rt.fields {
+				rtt.compute_type_layout(f.type_id)
+				field_rt :: rtt.types[f.type_id]
+				align = max_align(align, field_rt.align)
+				if field_rt.size > size {
+					size = field_rt.size
+				}
+			}
+		}
+		.string, .struct, .array, .map {
+			// C struct layout
+			for i, f in rt.fields {
+				rtt.compute_type_layout(f.type_id)
+				field_rt :: rtt.types[f.type_id]
+				align = max_align(align, field_rt.align)
+				size = round_up(size, field_rt.align)
+				rt.fields[i].offset = size
+				size += field_rt.size
+			}
+		}
+	}
+	if rt.decl_align > 0 {
+		align = rt.decl_align
+	}
+	size = if rt.decl_size > 0 { rt.decl_size } else { round_up(size, align) }
+	rtt.types[id].size = size
+	rtt.types[id].align = align
+}
+
+// compute_layouts computes the layouts of all types for `rtt.layout`.
+pub fn (rtt &RtTypeTable) compute_layouts() {
+	for i in 0..rtt.types.len {
+		rtt.types[i].has_layout = false
+	}
+	for i in 0..rtt.types.len {
+		rtt.compute_type_layout(u16(i))
+	}
+}
+
+// compute_slot_layout computes offset and size of all `slots` and returns size in bytes.
+pub fn (rtt &RtTypeTable) compute_slot_layout(slots &[]DataSlot) u32 {
+	end := u32(0)
+	for i in 0..slots.len {
+		slot := slots[i]
+		main_rt :: rtt.get(slot.type_id)
+		alt_rt :: rtt.get(slot.alt_type_id)
+		size := if alt_rt.size > main_rt.size { alt_rt.size } else { main_rt.size }
+		offset :: round_up(end, max_align(main_rt.align, alt_rt.align))
+		slots[i].offset = offset
+		slots[i].size = size
+		end = offset + if size > 0 { size } else { u32(1) }
+	}
+	return end
+}
+
+// stride_of returns distance in bytes between two elements of type `id` in an array.
+@[inline]
+pub fn (rtt &RtTypeTable) stride_of(id u16) u32 {
+	rt :: rtt.types[id]
+	return round_up(rt.size, rt.align)
+}
+
+// max_align returns the larger of alignments `a` and `b`, at least `1`.
+fn max_align(a u32, b u32) u32 {
+	larger :: if a > b { a } else { b }
+	return if larger > 0 { larger } else { u32(1) }
+}
+
+// round_up returns `n` rounded up to a multiple of `align`.
+fn round_up(n u32, align u32) u32 {
+	if align <= 1 {
+		return n
+	}
+	return (n + align - 1) / align * align
+}
+
+// build_rt_type builds `t` as an `RtType`, without its layout.
 fn (rtt &RtTypeTable) build_rt_type(t types.TypeId, key string) RtType {
 	ts := rtt.types_reg
 	dl := rtt.layout
@@ -184,8 +319,6 @@ fn (rtt &RtTypeTable) build_rt_type(t types.TypeId, key string) RtType {
 		return RtType{
 			kind:  .ptr
 			ident: key
-			size:  u32(dl.pointer_size)
-			align: u32(dl.pointer_align)
 			elem:  elem
 		}
 	}
@@ -210,8 +343,6 @@ fn (rtt &RtTypeTable) build_rt_type(t types.TypeId, key string) RtType {
 			return RtType{
 				kind:  .prim
 				ident: key
-				size:  u32(dl.prim_size(rec.data.prim.prim))
-				align: u32(dl.align_of(ts, base))
 				prim:  rec.data.prim.prim
 			}
 		}
@@ -219,26 +350,23 @@ fn (rtt &RtTypeTable) build_rt_type(t types.TypeId, key string) RtType {
 			return RtType{
 				kind:  .rune
 				ident: w.c_builtin_rune_ident
-				size:  4
-				align: 4
 			}
 		}
 		.string_type {
 			return RtType{
 				kind:   .string
 				ident:  w.c_builtin_string_ident
-				size:   u32(dl.size_of(ts, base))
-				align:  u32(dl.align_of(ts, base))
 				fields: rtt.register_string_fields()
 			}
 		}
 		.struct_type {
+			decl :: dl.c_layout(ts, base) or { target.CLayout{} }
 			return RtType{
-				kind:   .struct
-				ident:  rec.data.st.ident
-				size:   u32(dl.size_of(ts, rtt.resolved_type(base, rec.data.st.scope_id)))
-				align:  u32(dl.align_of(ts, rtt.resolved_type(base, rec.data.st.scope_id)))
-				fields: rtt.register_fields(rec.data.st.fields, rec.data.st.scope_id)
+				kind:       .struct
+				ident:      rec.data.st.ident
+				fields:     rtt.register_fields(rec.data.st.fields, rec.data.st.scope_id)
+				decl_size:  u32(decl.size)
+				decl_align: u32(decl.align)
 			}
 		}
 		.union_type {
@@ -251,12 +379,13 @@ fn (rtt &RtTypeTable) build_rt_type(t types.TypeId, key string) RtType {
 					offset:  0
 				}
 			}
+			decl :: dl.c_layout(ts, base) or { target.CLayout{} }
 			return RtType{
-				kind:   .union
-				ident:  rec.data.st.ident
-				size:   u32(dl.size_of(ts, rtt.resolved_type(base, rec.data.st.scope_id)))
-				align:  u32(dl.align_of(ts, rtt.resolved_type(base, rec.data.st.scope_id)))
-				fields: fields
+				kind:       .union
+				ident:      rec.data.st.ident
+				fields:     fields
+				decl_size:  u32(decl.size)
+				decl_align: u32(decl.align)
 			}
 		}
 		.enum_type {
@@ -273,8 +402,6 @@ fn (rtt &RtTypeTable) build_rt_type(t types.TypeId, key string) RtType {
 			return RtType{
 				kind:   .enum
 				ident:  rec.data.en.ident
-				size:   u32(dl.prim_size(backing))
-				align:  u32(dl.prim_size(backing))
 				prim:   backing
 				fields: variants
 			}
@@ -282,17 +409,11 @@ fn (rtt &RtTypeTable) build_rt_type(t types.TypeId, key string) RtType {
 		.fixed_array {
 			// element is first, then size
 			elem := rtt.register_type(rtt.resolve_type_refs(rec.data.fa.value_type, scope_id_of(ts, rec.data.fa.value_type)))
-			elem_rt :: rtt.get(elem)
-			elem_align := if elem_rt.align > 0 { elem_rt.align } else { u32(1) }
-			stride :: ((elem_rt.size + elem_align - 1) / elem_align) * elem_align
-			len :: if rec.data.fa.len > 0 { u32(rec.data.fa.len) } else { u32(0) }
 			return RtType{
 				kind:  .fixed_array
 				ident: key
-				size:  stride * len
-				align: elem_align
 				elem:  elem
-				len:   len
+				len:   if rec.data.fa.len > 0 { u32(rec.data.fa.len) } else { u32(0) }
 			}
 		}
 		.array {
@@ -315,23 +436,17 @@ fn (rtt &RtTypeTable) build_rt_type(t types.TypeId, key string) RtType {
 				return RtType{
 					kind:  .ptr
 					ident: key
-					size:  u32(dl.pointer_size)
-					align: u32(dl.pointer_align)
 				}
 			}
 			return RtType{
 				kind:  .fn
 				ident: key
-				size:  u32(dl.pointer_size)
-				align: u32(dl.pointer_align)
 			}
 		}
 		.nil_type {
 			return RtType{
 				kind:  .nil
 				ident: w.c_builtin_nil_ident
-				size:  u32(dl.pointer_size)
-				align: u32(dl.pointer_align)
 			}
 		}
 		.void_type {
@@ -370,27 +485,14 @@ fn (rtt &RtTypeTable) string_fields() []types.TypeField {
 	return fields
 }
 
-// register_fields registers `fields` and their C-ABI offsets.
 fn (rtt &RtTypeTable) register_fields(fields []types.TypeField, scope_id string) []RtField {
-	ts := rtt.types_reg
-	resolved := []types.TypeField{cap: fields.len, @allocator: rtt.allocator}
-	for f in fields {
-		resolved << types.TypeField{
-			ident: f.ident
-			tid:   rtt.resolve_type_refs(f.tid, scope_id)
-		}
-	}
-	offsets := rtt.layout.field_offsets(ts, resolved, rtt.allocator)
 	out := []RtField{cap: fields.len, @allocator: rtt.allocator}
-	for i, f in fields {
+	for f in fields {
 		out << RtField{
 			name:    f.ident
-			type_id: rtt.register_type(resolved[i].tid)
-			offset:  u32(offsets[i])
+			type_id: rtt.register_type(rtt.resolve_type_refs(f.tid, scope_id))
 		}
 	}
-	resolved.free()
-	offsets.free()
 	return out
 }
 
@@ -427,8 +529,6 @@ fn (rtt &RtTypeTable) builtin_type_for(kind RtKind, key string) RtType {
 	return RtType{
 		kind:   kind
 		ident:  key
-		size:   u32(rtt.layout.size_of(ts, resolved))
-		align:  u32(rtt.layout.align_of(ts, resolved))
 		fields: rtt.register_fields(rrec.data.st.fields, rrec.data.st.scope_id)
 	}
 }

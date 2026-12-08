@@ -91,11 +91,11 @@ pub struct Compiler {
 	init_temp_slot      int // global slot for module global init temps (0 == none)
 	free_symbols        []Symbol
 	captures            []ast.FnCapture // captures of the fn being compiled
-	// frame layout of the function being compiled
-	data_size           u32 // bytes of frame data this function needs
+	// frame data of the function being compiled
+	frame_slots         []bytecode.DataSlot
 	param_copies        []bytecode.ParamCopy
 	ref_params          #[u16]u16 // local slot of `array`/`map` param
-	context_offset      u32
+	context_slot        u32
 	// addr_taken holds every ident (`$<ident>`) the program takes addresses of
 	addr_taken          #[string]bool
 	//
@@ -130,7 +130,7 @@ pub fn (c &Compiler) compile(node &ast.Ast) ! {
 	c.ast = node
 	c.scan_addr_taken()
 	if c.facts().code.has_context {
-		c.context_offset = c.alloc_frame_data_for(c.context_type_id())
+		c.context_slot = c.add_frame_slot(c.context_type_id(), u16(bytecode.c_rt_none))
 	}
 	mfacts := c.facts()
 	// TODO: Urgh. All this is a bit yuk-sauce. We are doing fortune telling. Declare, then define kind of stuff.
@@ -225,6 +225,22 @@ pub fn (c &Compiler) chunk() bytecode.Chunk {
 	return c.fun.chunk
 }
 
+// make_fn returns the compiled function `name` with `arity` parameters.
+pub fn (c &Compiler) make_fn(name string, arity int) bytecode.Fn {
+	fun := bytecode.Fn{
+		arity:        arity
+		chunk:        c.chunk()
+		name:         name
+		num_locals:   c.get_peak_symbol_definitions()
+		uses_context: c.uses_context()
+		frame_slots:  c.frame_slots.clone(c.config.allocator)
+		context_slot: c.context_slot
+		param_copies: c.param_copies.clone(c.config.allocator)
+	}
+	fun.compute_frame_layout(c.rt_types())
+	return fun
+}
+
 // uses_context returns `true` if the compiled function reads or writes `context`.
 @[inline]
 pub fn (c &Compiler) uses_context() bool {
@@ -232,14 +248,14 @@ pub fn (c &Compiler) uses_context() bool {
 }
 
 pub struct Symbol {
-	ident       string
-	scope       Scope
-	config      VarConfig
-	index       int
-	is_const    bool
-	in_data     bool
-	data_offset u32
-	type_id     u16
+	ident     string
+	scope     Scope
+	config    VarConfig
+	index     int
+	is_const  bool
+	in_data   bool
+	data_slot u32 // frame or global slot if `in_data`
+	type_id   u16
 }
 
 pub enum Scope as u8 {
@@ -796,17 +812,17 @@ fn (c &Compiler) emit_ffi_call_op(op_code bytecode.OpCode, ffi_fn bytecode.FFISy
 	fn_index := c.fun.chunk.add_constant(c.memory().code_object_value(.ffi_symbol, ffi_fn))
 	assert fn_index >= 0 && u32(fn_index) <= max_u32
 
-	dest_offset := u32(0)
+	dest_slot := u32(bytecode.c_no_frame_slot)
 	rt := ts.get(ffi_fn.type).data.fnt.return_type
 	if rt != types.c_tid_nothing {
 		ret_tid := c.rt_type_id(rt, w.c_global_ident)
 		if ret_tid != u16(bytecode.c_rt_none) && c.is_aggregate_type(ret_tid) {
-			dest_offset = c.alloc_frame_data_for(ret_tid)
+			dest_slot = c.add_frame_slot(ret_tid, u16(bytecode.c_rt_none))
 		}
 	}
 	c.emit_op_u32(op_code, u32(fn_index))
 	c.emit_byte(u8(arg_count))
-	c.emit_u32(dest_offset)
+	c.emit_u32(dest_slot)
 }
 
 // NOTE: W's VM support the `spwan`/`thread` syntax but executes synchronously
@@ -931,6 +947,7 @@ pub fn make_compiler(config CompilerConfig) Compiler {
 		errors:       []w.WError{@allocator: al}
 		symbols:      #[string]Symbol{@allocator: al}
 		free_symbols: []Symbol{@allocator: al}
+		frame_slots:  []bytecode.DataSlot{@allocator: al}
 		param_copies: []bytecode.ParamCopy{@allocator: al}
 		ref_params:   #[u16]u16{@allocator: al}
 		addr_taken:   #[string]bool{@allocator: al}
@@ -963,6 +980,7 @@ pub fn (c &Compiler) shutdown() {
 	c.exits.free()
 	c.continues.free()
 	c.label_jumps.free()
+	c.frame_slots.free()
 	c.param_copies.free()
 	c.ref_params.free()
 	c.addr_taken.free()

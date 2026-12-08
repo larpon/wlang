@@ -22,11 +22,10 @@ pub c_magic :u32: 0x57424300 // 'W' 'B' 'C' '\0'
 pub c_version_major :u16: 0
 pub c_version_minor :u16: 1
 
-// Flag is the header flag bit set (V's `@[flag]` enum: `has_context` = 1, `host_64bit` = 2).
+// Flag is the header flag bit set (V's `@[flag]` enum: `has_context` = 1).
 // NOTE: a combined bit set is not a valid `Flag` cast in W, so the set travels as a `u32`.
 pub enum Flag as u32 {
 	has_context = 1
-	host_64bit  = 2
 }
 
 // flag_has returns `true` if `flag` is set in `flags`.
@@ -278,6 +277,7 @@ fn (buf &WByteCode) encode_constant(ctx &SaveCtx, v bytecode.Value) ! {
 }
 
 // write_header writes the fixed 24 byte `.wbc` header.
+// NOTE: `.wbc` has no `$sizeof` or `$offsetof` - they are computed on the host *loading* the bytecode (allowing bytecode to run on both 64 and 32 bit hosts).
 fn (out &WByteCode) write_header(has_context bool) {
 	out.write_u32(c_magic)
 	out.write_u16(c_version_major)
@@ -286,16 +286,23 @@ fn (out &WByteCode) write_header(has_context bool) {
 	if has_context {
 		flags = flags | u32(Flag.has_context)
 	}
-	$if @arch.amd64 {
-		flags = flags | u32(Flag.host_64bit)
-	} $else $if @arch.arm64 {
-		flags = flags | u32(Flag.host_64bit)
-	}
 	out.write_u32(flags)
-	out << u8(bytecode.sizeof_value())
-	for _ in 0..11 {
+	for _ in 0..12 {
 		out << u8(0)
 	}
+}
+
+// read_header checks the 24 byte `.wbc` header `header` and returns its flags.
+fn read_header(header WByteCode) !u32 {
+	magic :: header.u32_be(0)
+	if magic != c_magic {
+		return error('(${@code.file}:${@code.line}) bad magic 0x${magic:x} (expected 0x${c_magic:x})'@error)
+	}
+	ver_major :: header.u16_be(4)
+	if ver_major != c_version_major {
+		return error('(${@code.file}:${@code.line}) major version ${ver_major} not supported (loader = ${c_version_major})'@error)
+	}
+	return header.u32_be(8)
 }
 
 // write_section writes a `tag` + length framed `payload`.
@@ -528,13 +535,17 @@ fn (ctx &SaveCtx) intern_fn(f &bytecode.Fn) !int {
 	buf.write_varint(u64(f.arity))
 	buf.write_varint(u64(f.num_locals))
 	buf.write_varint(if f.uses_context { u64(1) } else { u64(0) })
-	buf.write_varint(u64(f.data_size))
+	buf.write_varint(u64(f.frame_slots.len))
+	for slot in f.frame_slots {
+		buf.write_varint(u64(slot.type_id))
+		buf.write_varint(u64(slot.alt_type_id))
+	}
 	buf.write_varint(if f.has_sret { u64(1) } else { u64(0) })
-	buf.write_varint(u64(f.context_offset))
+	buf.write_varint(u64(f.context_slot))
 	buf.write_varint(u64(f.param_copies.len))
 	for pc in f.param_copies {
 		buf.write_varint(u64(pc.slot))
-		buf.write_varint(u64(pc.offset))
+		buf.write_varint(u64(pc.data_slot))
 		buf.write_varint(u64(pc.type_id))
 	}
 	name_idx := ctx.intern_idnt(f.name)
@@ -668,24 +679,29 @@ pub fn save(closure bytecode.Closure, has_context bool, memory &vm.Memory, al me
 
 	// RTTY: runtime type table
 	rtty := new_wbytecode(alloc)
-	rtty.write_varint(u64(memory.globals_data_size))
 	rtty.write_varint(u64(memory.rt_types.types.len))
 	for i, rt in memory.rt_types.types {
 		rtty << u8(rt.kind)
 		rtty.write_varint(u64(ctx.intern_idnt(rt.ident)))
 		rtty.write_varint(u64(ctx.intern_str(memory.rt_types.key_of(u16(i)))))
-		rtty.write_varint(u64(rt.size))
-		rtty.write_varint(u64(rt.align))
 		rtty << u8(rt.prim)
 		rtty.write_varint(u64(rt.elem))
 		rtty.write_varint(u64(rt.len))
 		rtty.write_varint(u64(rt.map_key))
+		rtty.write_varint(u64(rt.decl_size))
+		rtty.write_varint(u64(rt.decl_align))
 		rtty.write_varint(u64(rt.fields.len))
 		for f in rt.fields {
 			rtty.write_varint(u64(ctx.intern_idnt(f.name)))
 			rtty.write_varint(u64(f.type_id))
-			rtty.write_varint(u64(f.offset))
+			if rt.kind == .enum {
+				rtty.write_varint(u64(f.offset))
+			}
 		}
+	}
+	rtty.write_varint(u64(memory.global_slots.len))
+	for slot in memory.global_slots {
+		rtty.write_varint(u64(slot.type_id))
 	}
 	out := new_wbytecode(alloc)
 	out.write_header(has_context)
@@ -767,23 +783,6 @@ pub fn save(closure bytecode.Closure, has_context bool, memory &vm.Memory, al me
 	return out
 }
 
-// TODO: is this even necessary? We could convert back and forth automatically?
-fn verify_host_compat(flags u32, value_width u8) ! {
-	if value_width != u8(bytecode.sizeof_value()) {
-		return error('(${@code.file}:${@code.line}) bc.Value size mismatch saver=${value_width}, loader=${bytecode.sizeof_value()}'@error)
-	}
-	host_64 := false
-	$if @arch.amd64 {
-		host_64 = true
-	} $else $if @arch.arm64 {
-		host_64 = true
-	}
-	saved_64 :: flag_has(flags, .host_64bit)
-	if saved_64 != host_64 {
-		return error('(${@code.file}:${@code.line}) host bit mismatch: saved as 64-bit=${saved_64}, loader 64-bit=${host_64}'@error)
-	}
-}
-
 // LoadCtx carries the decoded pools while loading.
 struct LoadCtx {
 	mem       &vm.Memory = nil
@@ -807,21 +806,9 @@ pub fn load(buf WByteCode, memory &vm.Memory, al mem.Allocator) !LoadedProgram {
 		buf:       buf
 		allocator: alloc
 	}
-	magic :: r.read_u32()!
-	if magic != c_magic {
-		return error('(${@code.file}:${@code.line}) bad magic 0x${magic:x} (expected 0x${c_magic:x})'@error)
-	}
-	ver_major :: r.read_u16()!
-	if ver_major != c_version_major {
-		return error('(${@code.file}:${@code.line}) major version ${ver_major} not supported (loader = ${c_version_major})'@error)
-	}
-	_ = r.read_u16()! // minor version, read for position
-	flags := r.read_u32()!
-	value_width := r.read_u8()!
-	for _ in 0..11 {
-		_ = r.read_u8()!
-	}
-	verify_host_compat(flags, value_width)!
+	header :WByteCode= r.read_bytes(24)!
+	flags :: read_header(header)!
+	header.free()
 	has_context :: flag_has(flags, .has_context)
 
 	ctx := &LoadCtx{
@@ -908,16 +895,23 @@ fn (buf WByteCode) decode_fn(ctx &LoadCtx, parents []bytecode.Fn) !bytecode.Fn {
 	arity :: int(r.read_varint()!)
 	num_locals :: int(r.read_varint()!)
 	uses_context :: r.read_varint()! != 0
-	data_size :: u32(r.read_varint()!)
+	frame_slots_n := int(r.read_varint()!)
+	frame_slots := []bytecode.DataSlot{cap: frame_slots_n, @allocator: ctx.allocator}
+	for _ in 0..frame_slots_n {
+		frame_slots << bytecode.DataSlot{
+			type_id:     ctx.read_type_id(&r)!
+			alt_type_id: ctx.read_type_id(&r)!
+		}
+	}
 	has_sret :: r.read_varint()! != 0
-	context_offset :: u32(r.read_varint()!)
+	context_slot :: u32(r.read_varint()!)
 	param_copies_n := int(r.read_varint()!)
 	param_copies := []bytecode.ParamCopy{cap: param_copies_n, @allocator: ctx.allocator}
 	for _ in 0..param_copies_n {
 		param_copies << bytecode.ParamCopy{
-			slot:    u16(r.read_varint()!)
-			offset:  u32(r.read_varint()!)
-			type_id: u16(r.read_varint()!)
+			slot:      u16(r.read_varint()!)
+			data_slot: u32(r.read_varint()!)
+			type_id:   ctx.read_type_id(&r)!
 		}
 	}
 	name_idx :: int(r.read_varint()!)
@@ -936,17 +930,77 @@ fn (buf WByteCode) decode_fn(ctx &LoadCtx, parents []bytecode.Fn) !bytecode.Fn {
 		v :: decode_constant(&r, ctx, parents)!
 		chunk.constants << v
 	}
-	return bytecode.Fn{
-		arity:          arity
-		chunk:          chunk
-		name:           name
-		num_locals:     num_locals
-		uses_context:   uses_context
-		data_size:      data_size
-		has_sret:       has_sret
-		context_offset: context_offset
-		param_copies:   param_copies
+	fun := bytecode.Fn{
+		arity:        arity
+		chunk:        chunk
+		name:         name
+		num_locals:   num_locals
+		uses_context: uses_context
+		frame_slots:  frame_slots
+		has_sret:     has_sret
+		context_slot: context_slot
+		param_copies: param_copies
 	}
+	ctx.check_code(&fun)!
+	fun.compute_frame_layout(&ctx.mem.rt_types)
+	return fun
+}
+
+// check_code checks all type ids, field indexes, data slots etc. in `fun` code exist.
+fn (ctx &LoadCtx) check_code(fun &bytecode.Fn) ! {
+	chunk :: fun.chunk
+	rt_types :: ctx.mem.rt_types.types
+	at := 0
+	for at < chunk.code.len {
+		if chunk.code[at] > u8(bytecode.OpCode.call_c_ptr) {
+			return error('(${@code.file}:${@code.line}) unknown op code ${chunk.code[at]} at code offset ${at}'@error)
+		}
+		op :: bytecode.OpCode(chunk.code[at])
+		size :: bytecode.instruction_size(op)
+		if at + size > chunk.code.len {
+			return error('(${@code.file}:${@code.line}) `.${op}` at code offset ${at} is truncated'@error)
+		}
+		match op {
+			.field, .offset_of {
+				type_id :: chunk.read_u16_from(at + 1)
+				check_operand(op, at, type_id, rt_types.len)!
+				check_operand(op, at, chunk.read_u16_from(at + 3), rt_types[type_id].fields.len)!
+			}
+			.elem, .size_of, .load, .store, .copy, .array_index {
+				check_operand(op, at, chunk.read_u16_from(at + 1), rt_types.len)!
+			}
+			.frame_addr, .zero, .context_push, .context_pop {
+				check_operand(op, at, chunk.read_u32_from(at + 1), fun.frame_slots.len)!
+			}
+			.global_addr {
+				check_operand(op, at, chunk.read_u32_from(at + 1), ctx.mem.global_slots.len)!
+			}
+			.call, .call_ffi, .call_c_ptr {
+				// the result slot is the last operand
+				dest_slot :: chunk.read_u32_from(at + size - 4)
+				if dest_slot != bytecode.c_no_frame_slot {
+					check_operand(op, at, dest_slot, fun.frame_slots.len)!
+				}
+			}
+			else {}
+		}
+		at += size
+	}
+}
+
+// check_operand checks that operand `value` of `op` at code offset `at` is less than `count`.
+fn check_operand(op bytecode.OpCode, at int, value u32, count int) ! {
+	if u64(value) >= u64(count) {
+		return error('(${@code.file}:${@code.line}) operand ${value} of `.${op}` at code offset ${at} is out of range 0..${count}'@error)
+	}
+}
+
+fn (ctx &LoadCtx) read_type_id(r &Reader) !u16 {
+	type_id :: r.read_varint()!
+	if type_id >= u64(ctx.mem.rt_types.types.len) {
+		return error('(${@code.file}:${@code.line}) runtime type id ${type_id} out of bounds'@error)
+	}
+	return u16(type_id)
 }
 
 fn decode_constant(r &Reader, ctx &LoadCtx, parents []bytecode.Fn) !bytecode.Value {
@@ -1096,7 +1150,6 @@ fn (buf WByteCode) read_rt_types(ctx &LoadCtx) ! {
 		allocator: ctx.allocator
 	}
 	memory := ctx.mem
-	memory.globals_data_size = u32(r.read_varint()!)
 	count := int(r.read_varint()!)
 	entries := []bytecode.RtType{cap: count, @allocator: ctx.allocator}
 	keys := []string{cap: count, @allocator: ctx.allocator}
@@ -1111,13 +1164,13 @@ fn (buf WByteCode) read_rt_types(ctx &LoadCtx) ! {
 		if key_idx < 0 || key_idx >= ctx.strt.len {
 			return error('(${@code.file}:${@code.line}) RTTY key STRT idx ${key_idx} out of bounds'@error)
 		}
-		size :: u32(r.read_varint()!)
-		align :: u32(r.read_varint()!)
 		prim_raw := r.read_u8()!
 		prim :: types.Prim(prim_raw)
 		elem :: u16(r.read_varint()!)
 		len :: u32(r.read_varint()!)
 		map_key :: u16(r.read_varint()!)
+		decl_size :: u32(r.read_varint()!)
+		decl_align :: u32(r.read_varint()!)
 		fields_n := int(r.read_varint()!)
 		fields := []bytecode.RtField{cap: fields_n, @allocator: ctx.allocator}
 		for _ in 0..fields_n {
@@ -1125,26 +1178,46 @@ fn (buf WByteCode) read_rt_types(ctx &LoadCtx) ! {
 			if name_idx < 0 || name_idx >= ctx.idnt.len {
 				return error('(${@code.file}:${@code.line}) RTTY field IDNT idx ${name_idx} out of bounds'@error)
 			}
+			field_tid :: u16(r.read_varint()!)
+			// an enum variant value, the offset of other fields is computed by `RtTypeTable.compute_layouts`
+			enum_value :: if kind == .enum { u32(r.read_varint()!) } else { u32(0) }
 			fields << bytecode.RtField{
 				name:    ctx.idnt[name_idx]
-				type_id: u16(r.read_varint()!)
-				offset:  u32(r.read_varint()!)
+				type_id: field_tid
+				offset:  enum_value
 			}
 		}
 		entries << bytecode.RtType{
-			kind:    kind
-			ident:   ctx.idnt[ident_idx]
-			size:    size
-			align:   align
-			prim:    prim
-			elem:    elem
-			len:     len
-			map_key: map_key
-			fields:  fields
+			kind:       kind
+			ident:      ctx.idnt[ident_idx]
+			prim:       prim
+			elem:       elem
+			len:        len
+			map_key:    map_key
+			fields:     fields
+			decl_size:  decl_size
+			decl_align: decl_align
 		}
 		keys << ctx.strt[key_idx]
 	}
+	for rt in entries {
+		for f in rt.fields {
+			if int(f.type_id) >= count {
+				return error('(${@code.file}:${@code.line}) RTTY field type id ${f.type_id} out of bounds'@error)
+			}
+		}
+		if int(rt.elem) >= count || int(rt.map_key) >= count {
+			return error('(${@code.file}:${@code.line}) RTTY element type id ${rt.elem} out of bounds'@error)
+		}
+	}
 	memory.restore_rt_types(entries, keys)
+	global_slots_n := int(r.read_varint()!)
+	memory.global_slots.clear()
+	for _ in 0..global_slots_n {
+		memory.global_slots << bytecode.DataSlot{
+			type_id: ctx.read_type_id(&r)!
+		}
+	}
 }
 
 fn (buf WByteCode) read_ffis(ctx &LoadCtx) ![]bytecode.FFISymbol {
