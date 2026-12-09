@@ -34,6 +34,7 @@ fn run_queued(count int, jobs int, work WorkFn, data &void) {
 	}
 	threads.wait()
 	threads.free()
+	todo.free()
 }
 
 fn queue_worker(todo chan int, work WorkFn, data &void) {

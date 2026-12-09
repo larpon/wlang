@@ -29,13 +29,12 @@ pub fn w_jobs() int {
 	}
 	cpus := nr_cpus() - 1
 	// allow for overrides, for example using `W_JOBS=32 ./w test .`
-	wjobs_env :: os.getenv('W_JOBS', mem.default_allocator()) or { ''.clone(mem.default_allocator()) }
-	wjobs :: wjobs_env.int()
-	if wjobs_env.len > 0 {
+	if wjobs_env := os.getenv('W_JOBS', mem.default_allocator()) {
+		wjobs :: wjobs_env.int()
 		mem.default_allocator().free(wjobs_env.str)
-	}
-	if wjobs > 0 {
-		cpus = wjobs
+		if wjobs > 0 {
+			cpus = wjobs
+		}
 	}
 	if cpus == 0 {
 		return 1

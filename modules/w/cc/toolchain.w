@@ -217,8 +217,12 @@ pub fn c_jobs(b &CBuild, a mem.Allocator) !CJobs {
 		for f in b.link_flags {
 			args << f
 		}
+		compiles := []jobs.Job{@allocator: a}
+		compiles << jobs.Job{
+			args: args
+		}
 		return CJobs{
-			compiles: [jobs.Job{args: args}]
+			compiles: compiles
 			output:   output
 		}
 	}

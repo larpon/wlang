@@ -60,8 +60,13 @@ pub fn (r &CResult) program() cc.Program {
 
 // build writes the C source of `res` to a work directory, compiles it and returns the path to the binary.
 pub fn build(res CResult, config BuildConfig) !string {
-	al := config.allocator
-	work := os.join_path(os.w_tmp_dir(al), 'w-cgen', al)
+	al := __pick_allocator(config.allocator, context.@allocator)
+	arena := mem.make_arena(grow: true)
+	defer {
+		arena.free()
+	}
+	aal := arena.allocator()
+	work := os.join_path(os.w_tmp_dir(aal), 'w-cgen', aal)
 	os.mkdir_all(work) or {}
 
 	target_os := if config.target_os == '' { os.user_os() } else { config.target_os }
@@ -72,47 +77,49 @@ pub fn build(res CResult, config BuildConfig) !string {
 	} else {
 		''
 	}
-	final_bin := os.join_path(work, '${config.base}${exe_ext}'@(al), al)
-	if config.reuse && os.exists(final_bin, al) {
-		return final_bin
+	final_bin := os.join_path(work, '${config.base}${exe_ext}'@(aal), aal)
+	if config.reuse && os.exists(final_bin, aal) {
+		return final_bin.clone(al)
 	}
 	// NOTE: use PID to avoid any parallel access issues
 	pid :: os.getpid()
 	// NOTE: C file name ends up in the binary (e.g. a PE `.file` symbol) so we use PID in the directory name instead
-	pid_dir := os.join_path(work, '${pid}'@(al), al)
+	pid_dir := os.join_path(work, '${pid}'@(aal), aal)
 	// TODO: currently dynamic library output needs a `-prod` compiler (e.g. gcc, clang) because `tcc` does not support
 	// `PT_GNU_STACK` so, for example, glibc 2.41+ refuse to `dlopen` dynamic libs *without* this section :(
 	cc_kind :: if config.prod || config.lib_name != '' { cc.CCKind.prod } else { .any }
-	tc := cc.host_toolchain(config.cc, cc_kind, config.target_os, al)!
+	tc := cc.host_toolchain(config.cc, cc_kind, config.target_os, aal)!
 	b := cc.program_build(res.program(), &tc,
 		kind:      if config.lib_name != '' { .shared } else { .executable }
 		prod:      config.prod
 		lib_name:  config.lib_name
 		flags:     config.flags
-		allocator: al
+		allocator: aal
 	)
 	b.c_name = config.base
 	b.work_dir = pid_dir
 	if config.output != '' {
-		b.output_name = os.file_name(config.output, al)
-		b.output_dir = os.real_path(os.dir(config.output, al), al)
+		b.output_name = os.file_name(config.output, aal)
+		b.output_dir = os.real_path(os.dir(config.output, aal), aal)
 	} else {
-		b.output_name = '${config.base}_${pid}${exe_ext}'@(al)
+		b.output_name = '${config.base}_${pid}${exe_ext}'@(aal)
 		b.output_dir = work
 	}
-	cc_jobs := cc.c_jobs(&b, al)!
-	cc.run_c_jobs([cc_jobs], show_cc: config.show_cc, allocator: al)!
+	cc_jobs := cc.c_jobs(&b, aal)!
+	all_jobs := []cc.CJobs{@allocator: aal}
+	all_jobs << cc_jobs
+	cc.run_c_jobs(all_jobs, show_cc: config.show_cc, allocator: aal)!
 	bin_path := cc_jobs.output
 	if b.program.len == 1 {
-		os.mv(os.join_path_single(pid_dir, '${config.base}.c'@(al), al), os.join_path(work, '${config.base}.c'@(al), al), al) or {}
+		os.mv(os.join_path_single(pid_dir, '${config.base}.c'@(aal), aal), os.join_path(work, '${config.base}.c'@(aal), aal), aal) or {}
 	}
-	os.rmdir_all(pid_dir, al) or {}
+	os.rmdir_all(pid_dir, aal) or {}
 	if config.reuse {
 		// `mv` is atomic, so parallel builds of the same content should be race safe
-		os.mv(bin_path, final_bin, al) or { return final_bin }
-		return final_bin
+		os.mv(bin_path, final_bin, aal) or { return final_bin.clone(al) }
+		return final_bin.clone(al)
 	}
-	return bin_path
+	return bin_path.clone(al)
 }
 
 // is_split_build returns `true` if `build` compiles in parallel with the C compiler `compiler`.

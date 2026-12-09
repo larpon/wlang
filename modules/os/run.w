@@ -72,10 +72,12 @@ pub fn run(args []string, config RunConfig) RunResult {
 		is_idle := true
 		if s := p.pipe_read(.stdout, a) {
 			out.write_string(s)
+			a.free(s.str)
 			is_idle = false
 		}
 		if s := p.pipe_read(.stderr, a) {
 			out.write_string(s)
+			a.free(s.str)
 			is_idle = false
 		}
 		if config.timeout_ms > 0 && sw.elapsed().milliseconds() > i64(config.timeout_ms) {
@@ -87,9 +89,16 @@ pub fn run(args []string, config RunConfig) RunResult {
 			time.sleep(time.millisecond)
 		}
 	}
-	out.write_string(p.stdout_slurp(a))
-	out.write_string(p.stderr_slurp(a))
+	stdout_rest :: p.stdout_slurp(a)
+	stderr_rest :: p.stderr_slurp(a)
+	out.write_string(stdout_rest)
+	out.write_string(stderr_rest)
+	a.free(stdout_rest.str)
+	a.free(stderr_rest.str)
 	p.wait()
+	defer {
+		out.free()
+	}
 	return RunResult{
 		exit_code: if timed_out { -1 } else { p.code }
 		output:    out.clone(a)

@@ -116,6 +116,23 @@ pub fn (ch &Channel) close() {
 	// because we can read from a closed channel later.
 }
 
+// free frees `ch`. `ch` can not be used after a call to this method.
+pub fn (ch &Channel) free() {
+	ch.writesem.destroy()
+	ch.readsem.destroy()
+	ch.writesem_im.destroy()
+	ch.readsem_im.destroy()
+	ch.write_sub_mtx.destroy()
+	ch.read_sub_mtx.destroy()
+	context.@allocator.free(ch.write_sub_mtx)
+	context.@allocator.free(ch.read_sub_mtx)
+	if ch.ringbuf != nil {
+		mem.free(ch.ringbuf)
+		mem.free(ch.statusbuf)
+	}
+	context.@allocator.free(ch)
+}
+
 @[inline]
 pub fn (ch &Channel) len() int {
 	return int(atomic.load_u32(&ch.read_avail))
@@ -570,6 +587,11 @@ pub fn __new_chan(n u32) Chan.<$T> {
 // from as long as there is still objects available in the channel buffer.
 pub fn (c Chan.<$T>) close() {
 	c.ch.close()
+}
+
+// free frees channel `c`. `c` can not be used after a call to this method.
+pub fn (c Chan.<$T>) free() {
+	c.ch.free()
 }
 
 // try_pop returns `ChanState.success` if an object is popped from the channel.

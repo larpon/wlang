@@ -1084,14 +1084,20 @@ fn build_c(input w.Input, config CConfig) !string {
 			return error('unsupported target backend "${config.runtime_backend}" (only `.c` is supported here)'@error)
 		}
 	}
-	defs := config.defines.clone(al)
+	arena := mem.make_arena(grow: true)
+	defer {
+		arena.free()
+	}
+	aal := arena.allocator()
+	defs := config.defines.clone(aal)
 	if config.bake_args {
-		prog_name :: if input.type == .file { input.source } else { exe.name(al) }
-		arg_list := [prog_name]
+		prog_name :: if input.type == .file { input.source } else { exe.name(aal) }
+		arg_list := []string{@allocator: aal}
+		arg_list << prog_name
 		for a in config.program_args {
 			arg_list << a
 		}
-		defs['__w_args'] = arg_list.join('\n', al)
+		defs['__w_args'] = arg_list.join('\n', aal)
 	} else {
 		defs.delete('__w_args')
 	}
@@ -1114,17 +1120,17 @@ fn build_c(input w.Input, config CConfig) !string {
 		res.free(al)
 	}
 	base :: if input.type == .file {
-		os.file_name(input.source, al).all_before_last('.', al)
+		os.file_name(input.source, aal).all_before_last('.', aal)
 	} else {
 		'w_program'
 	}
 	flags := config.flags
 	is_emscripten_page :: (config.defines[w.c_target_os_define] or { '' }) == w.c_os_wasm32_emcc && config.output.ends_with('.html')
 	if is_emscripten_page {
-		shell_file :: emscripten_shell_file(input, &config.flags, al)
+		shell_file :: emscripten_shell_file(input, &config.flags, aal)
 		if shell_file != '' {
-			flags = config.flags.clone(al)
-			flags.add_args(['--shell-file', shell_file], .link, al)
+			flags = config.flags.clone(aal)
+			flags.add_args(['--shell-file', shell_file], .link, aal)
 		}
 	}
 	return cgen.build(res,
@@ -1163,13 +1169,18 @@ fn emscripten_shell_file(input w.Input, flags &cc.Flags, al mem.Allocator) strin
 fn run_c(input w.Input, config CConfig) ! {
 	al := config.allocator
 	bin_path := build_c(input, config)!
-	run_argv := [bin_path]
+	run_argv := []string{@allocator: al}
+	run_argv << bin_path
 	for a in config.program_args {
 		run_argv << a
 	}
-	code_ret := os.system(run_argv.join(' ', al), al)
+	cmd := run_argv.join(' ', al)
+	code_ret := os.system(cmd, al)
 	os.rm(bin_path, al) or { // the pid named binary is this run's only
 	}
+	al.free(cmd.str)
+	run_argv.free()
+	al.free(bin_path.str)
 	if code_ret != 0 {
 		exit(code_ret)
 	}
@@ -1258,6 +1269,12 @@ fn build_to_output(input w.Input, config OutputConfig) ! {
 	}
 	// `-o` decides output implicitly from extensions `.c` (above) is C source, `.wbc` is bytecode, all other is a native executable
 	if config.backend == .c || !out.ends_with('.wbc') {
+		lib_name := if w.c_shared_define in config.defines { os.file_name(out, al) } else { '' }
+		defer {
+			if lib_name != '' {
+				al.free(lib_name.str)
+			}
+		}
 		bin_path := build_c(input,
 			runtime_backend:      .c
 			program_args:         config.program_args
@@ -1271,16 +1288,23 @@ fn build_to_output(input w.Input, config OutputConfig) ! {
 			comptime_backend:     config.comptime_backend
 			has_comptime_backend: config.has_comptime_backend
 			bake_args:            false
-			lib_name:             if w.c_shared_define in config.defines { os.file_name(out, al) } else { '' }
+			lib_name:             lib_name
 			output:               out
 			allocator:            al
 		)!
+		defer {
+			al.free(bin_path.str)
+		}
 		if config.is_run {
-			run_argv := [bin_path]
+			run_argv := []string{@allocator: al}
+			run_argv << bin_path
 			for a in config.program_args {
 				run_argv << a
 			}
-			code_ret := os.system(run_argv.join(' ', al), al)
+			cmd := run_argv.join(' ', al)
+			code_ret := os.system(cmd, al)
+			al.free(cmd.str)
+			run_argv.free()
 			if code_ret != 0 {
 				exit(code_ret)
 			}
