@@ -153,6 +153,10 @@ fn (c &Cat) defer_block_label(sid ast.StmtId, is_fn_body bool, is_loop_body bool
 					init_decl :: a.stmt(child.data.for.init).data.decl
 					c.loop_vars[init_decl.ident] = init_decl.type_hint_tid
 				}
+				c.defer_in_expr_tree(child.data.for.cond)
+				if c.has_active_defers() {
+					c.defer_propagate_expr(child.data.for.cond)
+				}
 				c.defer_block_label(child.data.for.stmt_body, false, true, child.data.for.label, false)
 			}
 			.context_push {
@@ -192,15 +196,20 @@ fn (c &Cat) defer_block_label(sid ast.StmtId, is_fn_body bool, is_loop_body bool
 	a.stmt_ref(sid).data.block.body = out
 }
 
-// defer_in_expr_blocks walks `if` branches and `or { }` blocks of statement `sid`.
+// defer_in_expr_blocks walks `if` branches and `or { }` blocks of the expressions of statement `sid`.
 fn (c &Cat) defer_in_expr_blocks(sid ast.StmtId) {
-	a := c.fn_ctx.unit.code_ast
-	st := a.stmt(sid)
-	expr_id := st.value_expr()
-	if expr_id == ast.c_nothing {
+	c.defer_in_expr_tree(c.fn_ctx.unit.code_ast.stmt(sid).value_expr())
+}
+
+fn (c &Cat) defer_in_expr_tree(id ast.ExprId) {
+	if id == ast.c_nothing {
 		return
 	}
-	expr := a.expr(expr_id)
+	a := c.fn_ctx.unit.code_ast
+	for child in a.child_exprs(id, c.allocator) {
+		c.defer_in_expr_tree(child)
+	}
+	expr := a.expr(id)
 	if expr.kind == .if_expr {
 		if_data :: expr.data.if
 		c.defer_block_label(if_data.body, false, false, '', if_data.is_expr)
@@ -571,14 +580,20 @@ fn (c &Cat) collect_body_idents(a &ast.Ast, sid ast.StmtId, out &#[string]bool) 
 }
 
 fn (c &Cat) defer_propagate(sid ast.StmtId) {
-	a := c.fn_ctx.unit.code_ast
-	st :: a.stmt(sid)
-	call_id := if st.kind == .decl { st.data.decl.value } else { st.data.es.expr }
-	if call_id == ast.c_nothing || a.expr_kind(call_id) != .call {
+	st :: c.fn_ctx.unit.code_ast.stmt(sid)
+	c.defer_propagate_expr(if st.kind == .decl { st.data.decl.value } else { st.data.es.expr })
+}
+
+fn (c &Cat) defer_propagate_expr(id ast.ExprId) {
+	if id == ast.c_nothing || !c.is_option_or_result(c.fn_ctx.return_tid) {
 		return
 	}
-	call :: a.expr(call_id)
-	if call.data.call.propagate == .none || !c.is_option_or_result(c.fn_ctx.return_tid) {
+	a := c.fn_ctx.unit.code_ast
+	for child in a.child_exprs(id, c.allocator) {
+		c.defer_propagate_expr(child)
+	}
+	call :: a.expr(id)
+	if call.kind != .call || call.data.call.propagate == .none {
 		return
 	}
 	pos := call.pos
@@ -599,7 +614,7 @@ fn (c &Cat) defer_propagate(sid ast.StmtId) {
 		data: ast.StmtData{es: ast.ExprStmtData{expr: fail}}
 	})
 	or_block :: c.make_block(body, or_scope, true, pos)
-	call_ref := a.expr_ref(call_id)
+	call_ref := a.expr_ref(id)
 	call_ref.data.call.propagate = .none
 	call_ref.data.call.or_block = or_block
 }
