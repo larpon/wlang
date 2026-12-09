@@ -1070,16 +1070,12 @@ fn (g &Gen) gen_for_loop(b strings.Builder, st ast.Stmt, c_label string) {
 	s := st.data.for
 	match s.style {
 		.while {
-			if s.prelude.len > 0 {
+			cond :: g.gen_loop_cond(s.cond, 'true')
+			if s.prelude.len > 0 || g.pending.len > 0 {
 				g.line(b, 'for (;;) {')
 				g.indent++
-				g.gen_for_prelude_and_cond(b, s, if s.cond == ast.c_nothing {
-					'true'
-				} else {
-					g.gen_expr(s.cond)
-				})
+				g.gen_for_prelude_and_cond(b, s, cond)
 			} else {
-				cond :: if s.cond == ast.c_nothing { 'true' } else { g.gen_expr(s.cond) }
 				g.line(b, 'while (${c_cond_text(cond, g.allocator)}) {')
 				g.indent++
 			}
@@ -1090,17 +1086,13 @@ fn (g &Gen) gen_for_loop(b strings.Builder, st ast.Stmt, c_label string) {
 		.for {
 			init_s :: if s.init == ast.c_nothing { '' } else { g.inline_stmt(s.init) }
 			incr_s :: if s.incr == ast.c_nothing { '' } else { g.gen_expr(s.incr) }
-			if s.prelude.len > 0 {
+			cond_s :: g.gen_loop_cond(s.cond, '')
+			if s.prelude.len > 0 || g.pending.len > 0 {
 				// NOTE: increment should stay in loop header so `continue` works
 				g.line(b, 'for (${init_s}; ; ${incr_s}) {')
 				g.indent++
-				g.gen_for_prelude_and_cond(b, s, if s.cond == ast.c_nothing {
-					''
-				} else {
-					g.gen_expr(s.cond)
-				})
+				g.gen_for_prelude_and_cond(b, s, cond_s)
 			} else {
-				cond_s :: if s.cond == ast.c_nothing { '' } else { g.gen_expr(s.cond) }
 				g.line(b, 'for (${init_s}; ${c_cond_text(cond_s, g.allocator)}; ${incr_s}) {')
 				g.indent++
 			}
@@ -1135,6 +1127,16 @@ fn (g &Gen) gen_for_loop(b strings.Builder, st ast.Stmt, c_label string) {
 			g.line(b, '/* TODO for_in_array (should be desugared) */')
 		}
 	}
+}
+
+fn (g &Gen) gen_loop_cond(cond ast.ExprId, default string) string {
+	if cond == ast.c_nothing {
+		return default
+	}
+	g.indent++
+	text := g.gen_expr(cond)
+	g.indent--
+	return text
 }
 
 fn (g &Gen) gen_for_prelude_and_cond(b strings.Builder, s ast.ForData, cond string) {
