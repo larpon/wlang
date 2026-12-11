@@ -25,7 +25,6 @@ $import w.lexer
 $import w.parser
 $import w.facts
 $import w.types
-$import w.token
 $import strings
 
 version_info :: $run wlang.version_string()
@@ -1550,43 +1549,37 @@ fn add_default_cc(r &doctor.Report, key string, kind cc.CCKind, al mem.Allocator
 
 // run_fmt_sub_command runs `wlang fmt [-w | -verify] <file.w | dir | . | ..> ...`.
 fn run_fmt_sub_command(args []string, al mem.Allocator) ! {
+	cmd_arena := mem.make_arena(grow: true, allocator: al)
+	defer {
+		cmd_arena.free()
+	}
+	cmd_allocator := cmd_arena.allocator()
 	in_place := false
 	is_verify := false // exit(1) if input(s) is not formatted
-	paths := []string{@allocator: al}
-	defer {
-		paths.free()
-	}
+	paths := []string{@allocator: cmd_allocator}
 	for arg in args {
 		if arg == '-w' {
 			in_place = true
 		} else if arg == '-verify' {
 			is_verify = true
 		} else if arg == '-h' || arg == '-help' {
-			println('Usage: ${exe.name(al)} fmt [-w | -verify] <file.w | dir | . | ..> ...'@(al))
+			println('Usage: ${exe.name(cmd_allocator)} fmt [-w | -verify] <file.w | dir | . | ..> ...'@(cmd_allocator))
 			return
 		} else {
 			paths << arg
 		}
 	}
 	if paths.len == 0 {
-		return error('no input paths given. Usage: ${exe.name(al)} fmt [-w | -verify] <file.w | dir | . | ..> ...')
+		return error('no input paths given. Usage: ${exe.name(cmd_allocator)} fmt [-w | -verify] <file.w | dir | . | ..> ...'@error)
 	}
-	files := []string{@allocator: al}
-	defer {
-		for file in files {
-			al.free(file.str)
-		}
-		files.free()
-	}
+	files := []string{@allocator: cmd_allocator}
 	for path in paths {
-		if os.is_dir(path, al) {
-			found := os.walk_ext(path, '.w', allocator: al)
-			for f in found {
+		if os.is_dir(path, cmd_allocator) {
+			for f in os.walk_ext(path, '.w', allocator: cmd_allocator) {
 				files << f
 			}
-			found.free()
-		} else if os.is_file(path, al) {
-			files << path.clone(al)
+		} else if os.is_file(path, cmd_allocator) {
+			files << path
 		} else {
 			return error('"${path}" is not a file or directory'@error)
 		}
@@ -1615,25 +1608,20 @@ struct FmtConfig {
 
 // fmt_file formats `file`.
 fn fmt_file(file string, config FmtConfig) !bool {
-	al := config.allocator
-	formatted := format_w_file(file, al)!
+	file_arena := mem.make_arena(grow: true, allocator: config.allocator)
 	defer {
-		al.free(formatted.str)
+		file_arena.free()
 	}
+	file_allocator := file_arena.allocator()
+	formatted := format_w_file(file, file_allocator)!
 	if config.is_verify {
-		current := os.read_file(file, al)!
-		defer {
-			al.free(current.str)
-		}
-		if formatted != current {
-			print(file)
-			println(' is not formatted')
+		if formatted != os.read_file(file, file_allocator)! {
+			println('${file} is not formatted'@(file_allocator))
 			return false
 		}
 	} else if config.in_place {
-		write_formatted(file, formatted, al)!
-		eprint('formatted ')
-		eprintln(file)
+		write_formatted(file, formatted, file_allocator)!
+		eprintln('formatted ${file}'@(file_allocator))
 	} else {
 		print(formatted)
 	}
@@ -1641,15 +1629,13 @@ fn fmt_file(file string, config FmtConfig) !bool {
 }
 
 // format_w_file lexes and parses `path` in formatter mode and returns the formatted source.
+// NOTE: format_w_file does not currently free its allocations via `al` pass an arena!
 fn format_w_file(path string, al mem.Allocator) !string {
 	input := w.Input{
 		source: path
 		type:   .file
 	}
 	input_u8 := input.to(.buffer_u8, al)!
-	defer {
-		input_u8.free()
-	}
 	if ast.is_wfmt_off(input_u8.buffer_u8) {
 		return input_u8.buffer_u8.bytestr(al)
 	}
@@ -1657,19 +1643,9 @@ fn format_w_file(path string, al mem.Allocator) !string {
 	code_ast := ast.new_ast(al)
 	ts := types.new_types(al)
 	f := facts.new_facts(ts, al)
-	defer {
-		f.free()
-		ts.free()
-		code_ast.free()
-	}
 	input_id := f.register_input(input)
 	l := lexer.make(input_id: input_id, buffer: input_u8.buffer_u8, keep_ignored: true, allocator: al)
-	tokens := l.lex_all()
-	defer {
-		token.free_lexemes(tokens, input_u8.buffer_u8, al)
-		tokens.free()
-		l.free()
-	}
+	tokens :: l.lex_all()
 	if l.errors.len > 0 {
 		return error(errors_text(f, l.errors, al))
 	}
@@ -1682,60 +1658,34 @@ fn format_w_file(path string, al mem.Allocator) !string {
 		mode:      .fmt
 		allocator: al
 	)
-	defer {
-		p.free()
-	}
 	p.parse()
 	if p.errors.len > 0 {
 		return error(errors_text(f, p.errors, al))
 	}
-
-	formatted := ast.format(code_ast, ts, input_u8.buffer_u8, al)
-	defer {
-		al.free(formatted.str)
-	}
-	return '${formatted}\n'@(al)
+	return '${ast.format(code_ast, ts, input_u8.buffer_u8, al)}\n'@(al)
 }
 
-// errors_text returns `werrors` pretty printed.
+// errors_text returns `werrors` pretty printed, allocated by the error allocator.
 fn errors_text(f &facts.Facts, werrors []w.WError, al mem.Allocator) string {
 	sb := strings.new_builder(256, al)
-	defer {
-		sb.free()
-	}
 	for i, werr in werrors {
 		if i > 0 {
 			sb.write_u8(`\n`)
 		}
-		text := errors.pretty(f, werr, term.can_show_color_on_stderr(), al)
-		sb.write_string(text)
-		al.free(text.str)
+		sb.write_string(errors.pretty(f, werr, term.can_show_color_on_stderr(), al))
 	}
-	return sb.clone(al)
+	return '${sb.str_view()}'@error
 }
 
 // write_formatted writes `formatted_w_code` to `file` (keeps a temporary `<file>.bak`).
 fn write_formatted(file string, formatted_w_code string, al mem.Allocator) ! {
 	tmp := '${file}.tmp'@(al)
-	defer {
-		al.free(tmp.str)
-	}
-
 	os.cp(file, tmp, allocator: al)!
 	os.write_file(tmp, formatted_w_code, al)!
-	w_bak_file_dir := wfmt_backup_dir(al)
-	defer {
-		al.free(w_bak_file_dir.str)
-	}
+	ts := time.now().format_rfc3339(al).replace(':', '', al).replace('.', '_', al)
+	w_bak_file_dir := os.join_path(os.w_tmp_dir(al), 'wfmt', ts, al)
 	os.mkdir_all(w_bak_file_dir, allocator: al)!
-	file_name := os.base(file, al)
-	bak_name := '${file_name}.${time.now().unix()}.bak'@(al)
-	w_bak_file := os.join_path(w_bak_file_dir, bak_name, al)
-	al.free(bak_name.str)
-	al.free(file_name.str)
-	defer {
-		al.free(w_bak_file.str)
-	}
+	w_bak_file := os.join_path(w_bak_file_dir, '${os.base(file, al)}.${time.now().unix()}.bak'@(al), al)
 	os.cp(file, w_bak_file, allocator: al) or {
 		os.rm(tmp, al) or {}
 		return error('failed copying "${file}" to "${w_bak_file}": ${err.msg()}'@error)
@@ -1743,17 +1693,4 @@ fn write_formatted(file string, formatted_w_code string, al mem.Allocator) ! {
 
 	// NOTE: move via copy instead of mv/rename, so it works across devices/partitions
 	os.mv_by_cp(tmp, file, allocator: al) or { return error('failed moving "${tmp}" to "${file}": ${err.msg()}'@error) }
-}
-
-fn wfmt_backup_dir(al mem.Allocator) string {
-	now := time.now().format_rfc3339(al)
-	no_colons := now.replace(':', '', al)
-	ts := no_colons.replace('.', '_', al)
-	w_tmp := os.w_tmp_dir(al)
-	dir := os.join_path(w_tmp, 'wfmt', ts, al)
-	al.free(w_tmp.str)
-	al.free(ts.str)
-	al.free(no_colons.str)
-	al.free(now.str)
-	return dir
 }
