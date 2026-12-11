@@ -444,7 +444,7 @@ fn is_app_build(cl &CLI, t &build.Target) bool {
 			return true
 		}
 	}
-	at := wlang.target_of(t.name, context.temp_allocator) or { return false }
+	at := wlang.target_of(t.name) or { return false }
 	return at.is_app_build(cl.opts.output, cl.sub_command == 'run')
 }
 

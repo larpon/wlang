@@ -54,8 +54,10 @@ pub fn (r &ComptimeExecResults) start_reuse() {
 	r.is_reuse = true
 }
 
+// free frees `r`.
 pub fn (r &ComptimeExecResults) free() {
 	r.values.free()
+	r.allocator.free(r)
 }
 
 fn (v ComptimeValue) is_true() bool {

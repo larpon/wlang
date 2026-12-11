@@ -32,13 +32,18 @@ pub enum CCompiler {
 }
 
 pub fn determine_cc(cc_exe string, al mem.Allocator) CCompiler {
-	if kind := cc_family_by_name(os.file_name(cc_exe, al), al) {
+	arena := mem.make_arena(grow: true)
+	defer {
+		arena.free()
+	}
+	t := arena.allocator()
+	if kind := cc_family_by_name(os.file_name(cc_exe, t), t) {
 		return kind
 	}
-	if kind := cc_family_by_name(os.file_name(os.real_path(cc_exe, al), al), al) {
+	if kind := cc_family_by_name(os.file_name(os.real_path(cc_exe, t), t), t) {
 		return kind
 	}
-	ver := os.execute('${os.quoted_path(cc_exe, al)} --version'@(al), al).output
+	ver := os.execute('${os.quoted_path(cc_exe, t)} --version'@(t), t).output
 	if ver.contains('Free Software Foundation') {
 		return .gcc
 	}
@@ -110,7 +115,11 @@ pub fn prod_cflags(cc CCompiler, target_os string, al mem.Allocator) []string {
 pub fn cc_command(cc string, kind CCKind, al mem.Allocator) ![]string {
 	if cc != '' {
 		// NOTE: `cc` may be `zig cc` or a quoted path with blanks
-		fields :: os.shell_words(cc, allocator: al)
+		arena := mem.make_arena(grow: true)
+		defer {
+			arena.free()
+		}
+		fields :: os.shell_words(cc, allocator: arena.allocator())
 		if fields.len == 0 {
 			return error('no C compiler in -cc "${cc}"'@error)
 		}
@@ -120,7 +129,7 @@ pub fn cc_command(cc string, kind CCKind, al mem.Allocator) ![]string {
 		argv := []string{cap: fields.len, @allocator: al}
 		argv << exe
 		for i in 1..fields.len {
-			argv << fields[i]
+			argv << fields[i].clone(al)
 		}
 		return argv
 	}

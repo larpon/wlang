@@ -241,12 +241,12 @@ pub fn c_jobs(b &CBuild, a mem.Allocator) !CJobs {
 	}
 	objects := []string{@allocator: a}
 	for i, path in program_files {
-		key := fnv1a.sum64_string('${b.program[i]}\x00${compiler_id}'@(a)).hex()
+		key := fnv1a.sum64_string('${b.program[i]}\x00${compiler_id}'@(a)).hex(a)
 		cj.add_object(tc, cflags, path, os.join_path(obj_dir, key, '${c_name}.o'@(a), a), is_cached, &objects, a)
 	}
 	for src in b.sources {
 		text := os.read_file(src, a) or { return error('could not read C source "${src}" of a `\$c` block: ${err.msg()}'@error) }
-		key := fnv1a.sum64_string('${src}\x00${text}\x00${compiler_id}'@(a)).hex()
+		key := fnv1a.sum64_string('${src}\x00${text}\x00${compiler_id}'@(a)).hex(a)
 		cj.add_object(tc, cflags, src, os.join_path(obj_dir, key, '${os.file_name(src, a).all_before_last('.', a)}.o'@(a), a), is_cached, &objects, a)
 	}
 	link := []string{@allocator: a}
@@ -261,13 +261,13 @@ pub fn c_jobs(b &CBuild, a mem.Allocator) !CJobs {
 	contents := []string{@allocator: a}
 	for obj in b.objects {
 		link << obj
-		contents << fnv1a.sum64(os.read_bytes(obj, a) or { []u8{} }).hex()
+		contents << fnv1a.sum64(os.read_bytes(obj, a) or { []u8{} }).hex(a)
 	}
 	for f in b.link_flags {
 		link << f
 	}
 	cj.output = if is_cached {
-		key := fnv1a.sum64_string('${link.join('\x00', a)}\x00${contents.join('\x00', a)}'@(a)).hex()
+		key := fnv1a.sum64_string('${link.join('\x00', a)}\x00${contents.join('\x00', a)}'@(a)).hex(a)
 		os.join_path(b.cache_dir, 'out', b.arch, key, b.output_name, a)
 	} else {
 		os.join_path_single(output_dir, b.output_name, a)
@@ -340,7 +340,7 @@ pub fn mark_used(dir string, a mem.Allocator) {
 
 fn line_of_dep(path string, a mem.Allocator) string {
 	text := os.read_file(path, a) or { '' }
-	return '${path}\t${fnv1a.sum64_string(text).hex()}'@(a)
+	return '${path}\t${fnv1a.sum64_string(text).hex(a)}'@(a)
 }
 
 // save_deps saves headers compiled for `obj` listed in `-MMD` dependency file `<obj>.d`.

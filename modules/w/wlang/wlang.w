@@ -74,19 +74,9 @@ pub struct AppTarget {
 	apps_only    bool
 }
 
-pub fn targets(a mem.Allocator) []AppTarget {
-	out := []AppTarget{@allocator: a}
-	out << AppTarget{
-		name:         'android'
-		package_exts: ['apk', 'aab']
-		apps_only:    true
-	}
-	out << AppTarget{
-		name:         'ios'
-		package_exts: ['ipa', 'app']
-		apps_only:    true
-	}
-	return out
+pub c_targets :: [2]AppTarget{
+	AppTarget{name: 'android', package_exts: ['apk', 'aab'], apps_only: true},
+	AppTarget{name: 'ios', package_exts: ['ipa', 'app'], apps_only: true},
 }
 
 pub c_sub_commands :: [5]string{'run', 'test', 'fmt', 'self', 'doctor'} // wlang builtin sub commands (*besides* app `targets`)
@@ -97,22 +87,22 @@ pub fn sub_commands(a mem.Allocator) []string {
 	for name in c_sub_commands {
 		out << name
 	}
-	for name in names(a) {
-		out << name
+	for t in c_targets {
+		out << t.name
 	}
 	return out
 }
 
 pub fn names(a mem.Allocator) []string {
 	out := []string{@allocator: a}
-	for t in targets(a) {
+	for t in c_targets {
 		out << t.name
 	}
 	return out
 }
 
-pub fn target_of(name string, a mem.Allocator) ?AppTarget {
-	for t in targets(a) {
+pub fn target_of(name string) ?AppTarget {
+	for t in c_targets {
 		if t.name == name {
 			return t
 		}

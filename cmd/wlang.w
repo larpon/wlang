@@ -320,11 +320,11 @@ fn is_outdated(path string, sources []string, al mem.Allocator) bool {
 }
 
 // is_for_wbuild returns `true` if `cmd/wbuild` runs the command line `cl`: `wlang <target> ...` or an app build.
-fn is_for_wbuild(cl &CLI, al mem.Allocator) bool {
-	if cl.sub_command in wlang.names(al) {
+fn is_for_wbuild(cl &CLI) bool {
+	if _ := wlang.target_of(cl.sub_command) {
 		return true
 	}
-	if t := wlang.target_of(cl.opts.os, al) {
+	if t := wlang.target_of(cl.opts.os) {
 		return t.is_app_build(cl.opts.output, cl.sub_command == 'run')
 	}
 	return false
@@ -518,24 +518,30 @@ fn backend_from(name string) ?w.Backend {
 fn main() {
 	// tune_malloc() // TODO: may or may not be worth the complexity - also see process_nix / posix_* functions
 	al := mem.default_allocator()
+	// `ca` allocates the command line and what is derived from it, all of it lives as long as `main`
+	cli_arena := mem.make_arena(grow: true)
+	defer {
+		cli_arena.free()
+	}
+	ca := cli_arena.allocator()
 	// `wlang` is *the* W executable. Setting it here allows for child processes to locate it via `W_EXE`
 	// TODO: this is not as straightforward as first thought. Maybe `exe.w` should be different?
-	exe.w(setenv: true, allocator: al) or { panic(err.msg()) }
-	exe.root(setenv: true, allocator: al) or { '' }
+	exe.w(setenv: true, allocator: ca) or { panic(err.msg()) }
+	exe.root(setenv: true, allocator: ca) or { '' }
 
-	args := arguments(al)
-	if request := complete.request_args(args, allocator: al) {
+	args := arguments(ca)
+	if request := complete.request_args(args, allocator: ca) {
 		handle_completions(args[0], request, al)
 		return
 	}
-	cl := parse_cli(args.slice_view(1, args.len), []string{}, al) or {
+	cl := parse_cli(args.slice_view(1, args.len), []string{}, ca) or {
 		exit_with_cli_error(err.msg(), args, al)
 		return
 	}
 
-	dot_w := find_dot_w(&cl, al)
+	dot_w := find_dot_w(&cl, ca)
 	if dot_w != '' {
-		cl = with_dot_w(dot_w, cl.opts.prod, cl.opts.os, args.slice_view(1, args.len), al) or {
+		cl = with_dot_w(dot_w, cl.opts.prod, cl.opts.os, args.slice_view(1, args.len), ca) or {
 			exit_with_cli_error(err.msg(), args, al)
 			return
 		}
@@ -546,10 +552,10 @@ fn main() {
 		exit(0)
 	}
 	if opt.help {
-		println(usage(al))
+		println(usage(ca))
 		exit(0)
 	}
-	if is_for_wbuild(&cl, al) {
+	if is_for_wbuild(&cl) {
 		run_wbuild(args, al) or {
 			eprintln(err.msg())
 			exit(1)
@@ -558,7 +564,7 @@ fn main() {
 	}
 	if dot_w != '' {
 		// NOTE: `.w` files ares hidden so if one is used it should ALWAYS notify users somehow
-		message.eprintln(.notice, 'using dot w file ${dot_w}\n      flags: ${cl.dot_w_flags.join(' ', al)}'@(al))
+		message.eprintln(.notice, 'using dot w file ${dot_w}\n      flags: ${cl.dot_w_flags.join(' ', ca)}'@(ca))
 	}
 	if cl.sub_command == 'doctor' {
 		run_doctor_sub_command(cl.rest, al) or {
@@ -590,19 +596,20 @@ fn main() {
 			eprintln('`${exe_name} self` takes no input, `-o` or `-e`. Usage: ${exe_name} [flags] self'@(al))
 			exit(exit_code_cli_usage_error)
 		}
-		self_target = exe.w(allocator: al) or {
+		self_target = exe.w(allocator: ca) or {
 			eprintln(err.msg())
 			exit(1)
 			return
 		}
-		src :: self_source(self_target, al) or {
+		src :: self_source(self_target, ca) or {
 			eprintln(err.msg())
 			exit(1)
 			return
 		}
-		opt.paths = [src]
+		opt.paths = []string{@allocator: ca}
+		opt.paths << src
 		exe_ext :: $if @os.windows { '.exe' } $else { '' }
-		opt.output = os.join_path(os.w_tmp_dir(al), 'wlang_self_${os.getpid()}${exe_ext}'@(al), al)
+		opt.output = os.join_path(os.w_tmp_dir(ca), 'wlang_self_${os.getpid()}${exe_ext}'@(ca), ca)
 	}
 	if opt.save_bc != '' && opt.load_bc != '' {
 		eprintln('-save-bc and -load-bc are mutually exclusive')
@@ -612,7 +619,7 @@ fn main() {
 		eprintln('-o/-output can not be combined with -save-bc or -load-bc')
 		exit(exit_code_cli_usage_error)
 	}
-	defines := parse_defines(opt.define, al)
+	defines := parse_defines(opt.define, ca)
 	if opt.backtrace {
 		defines[w.c_backtrace_define] = 'true'
 	}
@@ -628,7 +635,7 @@ fn main() {
 		defines[w.c_shared_define] = 'true'
 	}
 	if opt.os != '' {
-		names := []string{cap: cgen.target_oses.len, @allocator: al}
+		names := []string{cap: cgen.target_oses.len, @allocator: ca}
 		for name in cgen.target_oses {
 			names << name
 		}
@@ -643,7 +650,7 @@ fn main() {
 		defines[w.c_target_os_define] = opt.os
 	}
 	if opt.arch != '' {
-		arch_names := []string{cap: target.arches.len, @allocator: al}
+		arch_names := []string{cap: target.arches.len, @allocator: ca}
 		for name in target.arches {
 			arch_names << name
 		}
@@ -675,7 +682,7 @@ fn main() {
 		return
 	}
 	file_path_or_code := ''
-	program_args := []string{@allocator: al}
+	program_args := []string{@allocator: ca}
 	if is_run {
 		// The input (file or code string) is the arg right after `run` and can not, currently, start with `-`.
 		if cl.rest.len == 0 {
@@ -688,7 +695,7 @@ fn main() {
 			eprintln('flags must appear before `run`; found `${file_path_or_code}` after `run`. Usage: ${exe.name(al)} <flags> run <file.w> [args]')
 			exit(exit_code_cli_usage_error)
 		}
-		program_args = cl.rest.slice_clone(1, cl.rest.len, al)
+		program_args = cl.rest.slice_clone(1, cl.rest.len, ca)
 		// NOTE: uncomment to error on omitted `-b` + `run` ...
 		// if opt.backend == '' {
 		// 	exe_name :: exe.name(al)
@@ -712,10 +719,10 @@ fn main() {
 			exit(exit_code_cli_usage_error)
 		}
 		file_path_or_code = opt.paths[0]
-		program_args = opt.paths.slice_clone(1, opt.paths.len, al)
+		program_args = opt.paths.slice_clone(1, opt.paths.len, ca)
 	}
-	if !opt.interpret && os.is_dir(file_path_or_code, al) {
-		file_path_or_code = wlang.find_main_file(file_path_or_code, al) or {
+	if !opt.interpret && os.is_dir(file_path_or_code, ca) {
+		file_path_or_code = wlang.find_main_file(file_path_or_code, ca) or {
 			eprintln(err.msg())
 			exit(exit_code_cli_usage_error)
 			return
@@ -748,12 +755,13 @@ fn main() {
 		}
 		has_comptime_backend = true
 	}
-	if !opt.interpret && os.is_file(file_path_or_code, al) {
-		arg_list := [file_path_or_code]
+	if !opt.interpret && os.is_file(file_path_or_code, ca) {
+		arg_list := []string{@allocator: ca}
+		arg_list << file_path_or_code
 		for a in program_args {
 			arg_list << a
 		}
-		defines[w.c_program_args_define] = arg_list.join('\n', al)
+		defines[w.c_program_args_define] = arg_list.join('\n', ca)
 		w_in := w.Input{
 			source: file_path_or_code
 			type:   .file
@@ -780,7 +788,7 @@ fn main() {
 				exit(1)
 			}
 			if self_target != '' {
-				replace_file(opt.output, self_target, al) or {
+				replace_file(opt.output, self_target, ca) or {
 					eprintln('`${exe.name(al)} self`: moving `${opt.output}` to `${self_target}` failed:\n${err.msg()}')
 					exit(1)
 				}
@@ -874,11 +882,12 @@ fn main() {
 			eprintln('It looks like you are trying to compile a file that does not exist. Use `${exe.name(al)} -e` to force W into interpreter mode'@(al))
 			exit(1)
 		}
-		arg_list := [exe.name(al)]
+		arg_list := []string{@allocator: ca}
+		arg_list << exe.name(ca)
 		for a in program_args {
 			arg_list << a
 		}
-		defines[w.c_program_args_define] = arg_list.join('\n', al)
+		defines[w.c_program_args_define] = arg_list.join('\n', ca)
 		w_in := w.Input{
 			source: file_path_or_code
 			type:   .code
@@ -943,7 +952,7 @@ fn main() {
 				return
 			}
 			.wasm {
-				run_wasm(w_in, exe.name(al), program_args,
+				run_wasm(w_in, exe.name(ca), program_args,
 					no_parallel:          opt.no_parallel
 					defines:              defines
 					prod:                 opt.prod
@@ -1243,7 +1252,13 @@ fn build_to_output(input w.Input, config OutputConfig) ! {
 		if config.is_run {
 			return error('cannot `run` a C source output (-o ${out})'@error)
 		}
-		c_defines := config.defines.clone(al)
+		// `t` allocates what is only needed to write the C source
+		arena := mem.make_arena(grow: true)
+		defer {
+			arena.free()
+		}
+		t := arena.allocator()
+		c_defines := config.defines.clone(t)
 		c_defines.delete(w.c_program_args_define)
 		res := code.transpile_c(
 			input:                input
@@ -1264,9 +1279,9 @@ fn build_to_output(input w.Input, config OutputConfig) ! {
 			res.free(al)
 		}
 		os.write_file(out, res.source, al)!
-		flags := res.cc_flags(&config.flags, config.defines[w.c_target_os_define] or { '' }, al)
+		flags := res.cc_flags(&config.flags, config.defines[w.c_target_os_define] or { '' }, t)
 		if flags.len > 0 {
-			message.eprintln(.notice, 'compiling ${out} needs: ${flags.join(' ', al)}'@(al))
+			message.eprintln(.notice, 'compiling ${out} needs: ${flags.join(' ', t)}'@(t))
 		}
 		return
 	}
