@@ -130,6 +130,11 @@ w :: DotW{
 	w_flags: WFlags{
 		all:  ['-d', 'gfx_backend=gl'] // -> overridden by `W_FLAGS`, which is -> overridden by compiler flags
 		prod: ['-d', 'release'] // only used by `-prod` builds, after all other flags
+		os:   #{
+			// only used by `-os <key>` builds, after `all`
+			'wasm32_emcc': ['-ldflags', '-sSINGLE_FILE=1']
+			'windows': ['-d', 'gfx_backend=vulkan']
+		}
 	}
 	app:     App{
 		name:    'Dogfight'
@@ -139,6 +144,8 @@ w :: DotW{
 	}
 }
 ```
+
+**NOTE** `os` flags can not contain `-os`, use `W_FLAGS` or `all` instead.
 
 The `app` field is used by W's internal app builder. Other declarations, like the section `android :: Android{...}`,
 are read and validated by whatever tools use those specific entries.

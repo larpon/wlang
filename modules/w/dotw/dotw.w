@@ -52,6 +52,7 @@ pub struct Keystore {
 pub struct WFlags {
 	all  []string
 	prod []string
+	os   #[string][]string // flags of `-os <key>` builds, after `all`
 }
 
 pub struct App {
@@ -116,11 +117,16 @@ pub fn (f &DotWFile) free() {
 	f.doc.free()
 }
 
-// flags returns the `wlang` flags of the `.w` file, allocated by `a`.
-pub fn (f &DotWFile) flags(prod bool, a mem.Allocator) []string {
+// flags returns the `wlang` flags of the `.w` file for `-os target_os` builds, allocated by `a`.
+pub fn (f &DotWFile) flags(prod bool, target_os string, a mem.Allocator) []string {
 	out := []string{@allocator: a}
 	for flag in f.dot_w.w_flags.all {
 		out << flag.clone(a)
+	}
+	if target_os in f.dot_w.w_flags.os {
+		for flag in f.dot_w.w_flags.os[target_os] {
+			out << flag.clone(a)
+		}
 	}
 	if prod {
 		for flag in f.dot_w.w_flags.prod {
@@ -183,6 +189,11 @@ fn (f &DotWFile) read_dot_w() ! {
 			}
 		}
 	}
+	for target_os, os_flags in f.dot_w.w_flags.os {
+		if '-os' in os_flags {
+			return error('invalid dot w file ${f.path}: `-os` can not be set in `os` flags of `${target_os}`'@error)
+		}
+	}
 }
 
 // error_at returns `msg` with the position of `value` in the `.w` file.
@@ -190,12 +201,18 @@ fn (f &DotWFile) error_at(value &query.Node, msg string) string {
 	return 'invalid dot w file ${f.path}:${value.pos().line}: ${msg}'@error
 }
 
-// free_value frees the strings and arrays of `value` and of its fields, allocated by `a`.
+// free_value frees the strings, arrays and maps of `value` and of its fields, allocated by `a`.
 fn free_value(value &$T, a mem.Allocator) {
 	$if $typeof(T).kind == TypeInfoKind.string {
 		free_text(*value, a)
 	} $else $if $typeof(T).kind == TypeInfoKind.array {
 		free_items(value, a)
+	} $else $if $typeof(T).kind == TypeInfoKind.map {
+		for key, item in *value {
+			free_text(key, a)
+			free_value(&item, a)
+		}
+		value.free()
 	} $else $if $typeof(T).kind == TypeInfoKind.struct {
 		$for field in $typeof(T).fields {
 			free_value(&value.$(field.name), a)

@@ -38,4 +38,23 @@ fn test_dot_w_flags_come_first() {
 	}
 	section := os.execute('"${wlang}" -b vm run "${input}"'@(a), a)
 	assert section.exit_code == 0 && section.output.ends_with('ios\n'), section.output
+
+	os.write_file(os.join_path_single(dir, '.w', a), "w :: DotW{\n\tw_flags: WFlags{\n\t\tall: ['-d', 'mode=all']\n\t\tos:  #{\n\t\t\t'windows': ['-d', 'mode=windows']\n\t\t}\n\t}\n}\n", a) or {
+		panic(err.msg())
+	}
+	host := os.execute('"${wlang}" -b vm run "${input}"'@(a), a)
+	assert host.output.contains('flags: -d mode=all\n'), host.output
+	c_file := os.join_path_single(dir, 'main.c', a)
+	cross := os.execute('"${wlang}" -os windows -o "${c_file}" "${input}"'@(a), a)
+	assert cross.exit_code == 0 && cross.output.contains('flags: -d mode=all -d mode=windows\n'), cross.output
+	os.write_file(os.join_path_single(dir, '.w', a), "w :: DotW{\n\tw_flags: WFlags{\n\t\tall: ['-d', 'mode=all']\n\t\tos:  #{\n\t\t\t'android': ['-d', 'mode=android']\n\t\t}\n\t}\n}\n", a) or {
+		panic(err.msg())
+	}
+	app := os.execute('cd "${dir}" && "${wlang}" android doctor'@(a), a)
+	assert app.output.contains('flags: -d mode=all -d mode=android\n'), app.output
+	os.write_file(os.join_path_single(dir, '.w', a), "w :: DotW{\n\tw_flags: WFlags{\n\t\tos: #{\n\t\t\t'windows': ['-os', 'linux']\n\t\t}\n\t}\n}\n", a) or {
+		panic(err.msg())
+	}
+	os_in_os := os.execute('"${wlang}" -os windows -o "${c_file}" "${input}"'@(a), a)
+	assert os_in_os.exit_code != 0 && os_in_os.output.contains('`-os` can not be set in `os` flags'), os_in_os.output
 }

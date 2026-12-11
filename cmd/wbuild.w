@@ -339,7 +339,7 @@ fn run_wlang(args []string, al mem.Allocator) ! {
 }
 
 fn dot_w_flags(f &dotw.DotWFile, name string, prod bool, al mem.Allocator) []string {
-	out := f.flags(false, al)
+	out := f.flags(false, name, al)
 	if name != '' {
 		for flag in build.app_flags(f, al) {
 			out << flag

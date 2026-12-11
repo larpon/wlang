@@ -3,6 +3,7 @@ $test {
 	os: nix
 }
 $import mem
+$import mem.leak
 $import os
 $import w.dotw
 
@@ -67,8 +68,8 @@ demo :: Demo{
 		dot_w_file.free()
 	}
 
-	assert dot_w_file.flags(false, a) == ['-d', 'gfx_backend=gl']
-	assert dot_w_file.flags(true, a) == ['-d', 'gfx_backend=gl', '-d', 'release']
+	assert dot_w_file.flags(false, '', a) == ['-d', 'gfx_backend=gl']
+	assert dot_w_file.flags(true, '', a) == ['-d', 'gfx_backend=gl', '-d', 'release']
 	app := dot_w_file.dot_w.app
 	assert app.name == 'Dogfight' && app.id == 'org.example.dogfight' && app.version == '1.2.0'
 	real_dir := os.real_path(dir, a)
@@ -82,6 +83,42 @@ demo :: Demo{
 	assert demo.archs == ['arm64', 'amd64']
 	assert demo.keystore.alias == 'debug' && demo.prod_keystore.path == '/k/release.keystore'
 	assert dot_w_file.decl('other', Demo{version_code: 7}) or { panic(err.msg()) }.version_code == 7
+}
+
+fn test_os_flags() {
+	a := mem.default_allocator()
+	dir := os.join_path_single(os.w_tmp_dir(a), 'w_app_dot_w_os_${os.getpid()}'@(a), a)
+	defer {
+		os.rmdir_all(dir, a) or {}
+	}
+	path := write_dot_w(dir, "w :: DotW{
+	w_flags: WFlags{
+		all:  ['-d', 'gfx_backend=gl']
+		prod: ['-d', 'release']
+		os:   #{
+			'wasm32_emcc': ['-ldflags', '-sSINGLE_FILE=1']
+			'windows':     ['-d', 'gfx_backend=vulkan']
+		}
+	}
+}
+", a)
+	la := leak.make_allocator()
+	dot_w_file := dotw.load(path, la.allocator()) or { panic(err.msg()) }
+	for target_os, expected in #{
+		'': ['-d', 'gfx_backend=gl', '-d', 'release']
+		'linux': ['-d', 'gfx_backend=gl', '-d', 'release']
+		'wasm32_emcc': ['-d', 'gfx_backend=gl', '-ldflags', '-sSINGLE_FILE=1', '-d', 'release']
+		'windows': ['-d', 'gfx_backend=gl', '-d', 'gfx_backend=vulkan', '-d', 'release']
+	} {
+		flags := dot_w_file.flags(true, target_os, la.allocator())
+		assert flags == expected, '${target_os}: ${flags}'
+		for flag in flags {
+			la.allocator().free(flag.str)
+		}
+		flags.free()
+	}
+	dot_w_file.free()
+	assert la.ok(), la.summary(context.temp_allocator)
 }
 
 fn test_load_errors() {
@@ -152,7 +189,7 @@ w :: DotW{
 	defer {
 		dot_w_file.free()
 	}
-	assert dot_w_file.flags(false, a) == ['-d', 'x']
+	assert dot_w_file.flags(false, '', a) == ['-d', 'x']
 	dot_w_file.decl('c_level', 0) or {
 		assert err.msg() == 'invalid dot w file ${path}:9: expected a literal, not code', err.msg()
 		return
@@ -180,7 +217,7 @@ fn test_load_user_fields() {
 	defer {
 		dot_w_file.free()
 	}
-	assert dot_w_file.flags(false, a) == ['-w']
+	assert dot_w_file.flags(false, '', a) == ['-w']
 	assert dot_w_file.field('demo', Demo{}) or { panic(err.msg()) }.version_code == 3
 	assert dot_w_file.field('none', Demo{version_code: 9}) or { panic(err.msg()) }.version_code == 9
 	assert dot_w_file.decl('demo', Demo{version_code: 9}) or { panic(err.msg()) }.version_code == 9
@@ -199,10 +236,10 @@ fn test_load_other_declarations() {
 	}
 	path := write_dot_w(dir, 'tool :: Tool{x: 1}\nw :: DotW{w_flags: WFlags{all: []string{}}}', a)
 	dot_w_file := dotw.load(path, a) or { panic(err.msg()) }
-	assert dot_w_file.flags(true, a) == []string{}
+	assert dot_w_file.flags(true, '', a) == []string{}
 	dot_w_file.free()
 	empty := dotw.load(write_dot_w(dir, 'tool :: Tool{x: 1}', a), a) or { panic(err.msg()) }
-	assert empty.flags(true, a) == []string{}
+	assert empty.flags(true, '', a) == []string{}
 	assert empty.dot_w.app.name == ''
 	empty.free()
 }
@@ -227,6 +264,6 @@ demo :: Demo{
 	defer {
 		dot_w_file.free()
 	}
-	assert dot_w_file.flags(false, a) == ['-DPATH=\\no\\escape', '-DTAB=\t', "-DQ='q'"]
+	assert dot_w_file.flags(false, '', a) == ['-DPATH=\\no\\escape', '-DTAB=\t', "-DQ='q'"]
 	assert dot_w_file.decl('demo', Demo{}) or { panic(err.msg()) }.version_code == -1
 }

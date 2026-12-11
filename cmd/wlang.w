@@ -210,9 +210,9 @@ fn find_dot_w(cl &CLI, al mem.Allocator) string {
 
 // with_dot_w returns the command line `args` (minus executable) parsed *using* any flags of a `.w` file `path`.
 // See also: `parse_cli`
-fn with_dot_w(path string, prod bool, args []string, al mem.Allocator) !CLI {
+fn with_dot_w(path string, prod bool, target_os string, args []string, al mem.Allocator) !CLI {
 	dot_w_file := dotw.load(path, al)!
-	flags := dot_w_file.flags(prod, al)
+	flags := dot_w_file.flags(prod, target_os, al)
 	dot_w_file.free()
 	p := cli.parse(flags, wlang.flag_table(al), program: exe.name(al), allocator: al) or {
 		return error('dot w file ${path}: ${err.msg()}'@error)
@@ -221,8 +221,8 @@ fn with_dot_w(path string, prod bool, args []string, al mem.Allocator) !CLI {
 		return error('dot w file ${path}: `${p.rest[0]}` is not a flag'@error)
 	}
 	c := parse_cli(args, flags, al)!
-	if c.opts.prod != prod {
-		return with_dot_w(path, c.opts.prod, args, al)
+	if c.opts.prod != prod || c.opts.os != target_os {
+		return with_dot_w(path, c.opts.prod, c.opts.os, args, al)
 	}
 	return c
 }
@@ -535,7 +535,7 @@ fn main() {
 
 	dot_w := find_dot_w(&cl, al)
 	if dot_w != '' {
-		cl = with_dot_w(dot_w, cl.opts.prod, args.slice_view(1, args.len), al) or {
+		cl = with_dot_w(dot_w, cl.opts.prod, cl.opts.os, args.slice_view(1, args.len), al) or {
 			exit_with_cli_error(err.msg(), args, al)
 			return
 		}
