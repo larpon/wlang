@@ -801,7 +801,10 @@ pub fn mkdir(path string, params MkdirParams) ! {
 		return
 	}
 	alloc :: __pick_allocator(params.allocator, context.@allocator)
-	apath :: real_path(path, alloc)
+	apath := real_path(path, alloc)
+	defer {
+		alloc.free(apath.str)
+	}
 	$if @os.windows {
 		if _wmkdir(apath.to_wide(allocator: alloc)) != 0 {
 			return error('mkdir failed for "${apath}"'@error)
@@ -829,7 +832,10 @@ pub fn mkdir_all(path string, params MkdirParams) ! {
 	}
 	for i <= n {
 		if i == n || __is_separator(path.str[i]) {
-			prefix :: path.substr(0, i, alloc)
+			prefix := path.substr(0, i, alloc)
+			defer {
+				alloc.free(prefix.str)
+			}
 			if !(exists(prefix, alloc) && is_dir(prefix, alloc)) {
 				mkdir(prefix, params)!
 			}
@@ -1066,11 +1072,11 @@ pub fn dir(path string, a mem.Allocator) string {
 // single separator.
 pub fn base(path string, a mem.Allocator) string {
 	if path == '' {
-		return '.'
+		return '.'.clone(a)
 	}
 	detected_path_separator :: if path.contains('/') { '/' } else { '\\' }
 	if path == detected_path_separator {
-		return detected_path_separator
+		return detected_path_separator.clone(a)
 	}
 	if path.ends_with(detected_path_separator) {
 		path2 :: path.substr(0, int(path.len) - 1, a)
@@ -1238,7 +1244,7 @@ pub fn temp_dir(a mem.Allocator) string {
 	alloc :: __pick_allocator(a, context.@allocator)
 	$if @os.macos {
 		// avoid /var/folders/6j/cmsk8gd90pd.... on macs
-		return '/tmp'
+		return '/tmp'.clone(alloc)
 	} $else $if @os.windows {
 		path := getenv('TMPDIR', alloc) or { ''.clone(alloc) }
 		if path == '' {
@@ -1253,17 +1259,16 @@ pub fn temp_dir(a mem.Allocator) string {
 		return __get_long_path(path, alloc)
 	} $else $if @os.android {
 		path := getenv('TMPDIR', alloc) or { ''.clone(alloc) }
-		if path == '' && is_dir('/data/local/tmp', alloc) {
-			path = '/data/local/tmp'
-		}
 		if path == '' {
-			path = cache_dir(alloc)
+			alloc.free(path.str)
+			path = if is_dir('/data/local/tmp', alloc) { '/data/local/tmp'.clone(alloc) } else { cache_dir(alloc) }
 		}
 		return path
 	} $else {
 		path := getenv('TMPDIR', alloc) or { ''.clone(alloc) }
 		if path == '' {
-			path = '/tmp'
+			alloc.free(path.str)
+			path = '/tmp'.clone(alloc)
 		}
 		return path
 	}
@@ -1274,13 +1279,18 @@ pub fn temp_dir(a mem.Allocator) string {
 // (W's equivalent of V's `vtmp_dir`.)
 pub fn w_tmp_dir(a mem.Allocator) string {
 	alloc :: __pick_allocator(a, context.@allocator)
-	wtmp :: getenv('W_TMP', alloc) or { ''.clone(alloc) }
+	wtmp := getenv('W_TMP', alloc) or { ''.clone(alloc) }
 	if wtmp.len > 0 {
 		__create_folder_when_it_does_not_exist(wtmp, alloc)
 		return wtmp
 	}
+	alloc.free(wtmp.str)
 	uid :: getuid()
-	tmp :: join_path_single(temp_dir(alloc), 'w_${uid}', alloc)
+	root := temp_dir(alloc)
+	uid_dir := 'w_${uid}'@(alloc)
+	tmp :: join_path_single(root, uid_dir, alloc)
+	alloc.free(uid_dir.str)
+	alloc.free(root.str)
 	__create_folder_when_it_does_not_exist(tmp, alloc)
 	setenv('W_TMP', tmp, true)
 	return tmp
@@ -1844,7 +1854,13 @@ fn impl_walk_ext(path string, ext string, out &[]string, opts WalkParams, alloc 
 	if !is_dir(path, alloc) {
 		return
 	}
-	files :: ls(path, alloc) or { return }
+	files := ls(path, alloc) or { return }
+	defer {
+		for file in files {
+			alloc.free(file.str)
+		}
+		files.free()
+	}
 	separator :: if path.ends_with(c_path_separator) { '' } else { c_path_separator }
 	for file in files {
 		if !opts.hidden && file.starts_with('.') {
@@ -1853,8 +1869,11 @@ fn impl_walk_ext(path string, ext string, out &[]string, opts WalkParams, alloc 
 		p := '${path}${separator}${file}'@(alloc)
 		if is_dir(p, alloc) && !is_link(p, alloc) {
 			impl_walk_ext(p, ext, out, opts, alloc)
+			alloc.free(p.str)
 		} else if file.len > ext.len && file.ends_with(ext) {
 			out << p
+		} else {
+			alloc.free(p.str)
 		}
 	}
 }
