@@ -131,13 +131,13 @@ pub fn is_split_build(compiler string, prod bool, is_parallel bool, al mem.Alloc
 	if prod || !is_parallel {
 		return false
 	}
-	arena := mem.make_arena(grow: true)
+	probe_arena := mem.make_arena(grow: true)
 	defer {
-		arena.free()
+		probe_arena.free()
 	}
-	t := arena.allocator()
-	cmd :: cc.cc_command(compiler, .any, t) or { return false }
-	return cc.determine_cc(cmd[0], t) == .tcc
+	probe_allocator := probe_arena.allocator()
+	cmd :: cc.cc_command(compiler, .any, probe_allocator) or { return false }
+	return cc.determine_cc(cmd[0], probe_allocator) == .tcc
 }
 
 // is_cross_os returns `true` if `target_os` is set and differs from the OS this compiler runs on.
