@@ -31,9 +31,12 @@ $if @os.windows {
 	fn VirtualAlloc(addr &void, size usize, kind u32, protection u32) &void $foreign kernel32
 
 	fn VirtualProtect(addr &void, size usize, protection u32, old &u32) int $foreign kernel32
+
+	fn VirtualFree(addr &void, size usize, kind u32) int $foreign kernel32
 }
 
 c_win_mem_commit_reserve :: u32(0x3000) // `MEM_COMMIT | MEM_RESERVE`
+c_win_mem_release :: u32(0x8000) // `MEM_RELEASE`
 c_win_page_readwrite :: u32(0x04) // `PAGE_READWRITE`
 c_win_page_execute_read :: u32(0x20) // `PAGE_EXECUTE_READ`
 c_win_page_execute_readwrite :: u32(0x40) // `PAGE_EXECUTE_READWRITE`
@@ -49,6 +52,15 @@ fn alloc_code(size usize, is_exec bool) &void {
 	} $else {
 		protection := if is_exec { mem.c_map_read | mem.c_map_write | mem.c_map_exec } else { mem.c_map_read | mem.c_map_write }
 		return mem.map_pages(size, protection, mem.c_map_private | mem.c_map_anonymous, -1, i64(0))
+	}
+}
+
+// free_code releases the `size` bytes of memory at `p` returned by `alloc_code`.
+fn free_code(p &void, size usize) {
+	$if @os.windows {
+		VirtualFree(p, 0, c_win_mem_release)
+	} $else {
+		mem.unmap_pages(p, size)
 	}
 }
 
@@ -94,8 +106,10 @@ struct Program {
 	code        &u8 = nil
 	code_size   usize
 	entry       &void = nil
+	stubs       &void = nil
 	globals     &u8 = nil
 	data        &u8 = nil
+	allocator   mem.Allocator // allocator of `globals` and `data`
 	result_off  int // offset of the result of a compile time program in the globals
 	result_size int
 }
@@ -204,8 +218,24 @@ fn load_code(g &ir.IRGen, code_bytes []u8, fn_offsets []int, entry int, globals 
 		code:      &u8(code)
 		code_size: size
 		entry:     &void(u64(code) + u64(fn_offsets[entry]))
+		stubs:     stubs
 		globals:   globals
 		data:      data
+		allocator: g.rt_al
+	}
+}
+
+// free releases the machine code, the code stubs and the program memory.
+fn (p &Program) free() {
+	if p.code != nil {
+		free_code(p.code, p.code_size)
+	}
+	if p.stubs != nil {
+		free_code(p.stubs, usize(c_stub_memory_size))
+	}
+	if p.globals != nil {
+		p.allocator.free(p.globals)
+		p.allocator.free(p.data)
 	}
 }
 

@@ -23,6 +23,9 @@ pub struct RunConfig {
 pub fn run(code_ast &ast.Ast, code_facts &facts.Facts, config RunConfig) ! {
 	al := __pick_allocator(config.allocator, context.@allocator)
 	p := compile_program(code_ast, code_facts, 0, al)!
+	defer {
+		p.free()
+	}
 	p.call_entry()!
 }
 

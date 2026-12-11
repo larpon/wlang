@@ -352,15 +352,23 @@ fn transpile_c_pass(config Config, exec_results &cat.ComptimeExecResults) !cgen.
 // run_jit compiles `config.input` to native machine code with the `jit` backend and runs it.
 // Checked is a program that the CAT checked for the `jit` and `wasm` backends. `facts.env` points to `env`.
 struct Checked {
-	code_ast &ast.Ast = nil
-	facts    &facts.Facts = nil
-	env      &w.BuildEnv = nil
+	code_ast  &ast.Ast = nil
+	facts     &facts.Facts = nil
+	env       &w.BuildEnv = nil
+	allocator mem.Allocator
 }
 
 fn (c &Checked) free() {
-	if c.env != nil {
-		c.env.defines.free()
+	if c.code_ast == nil {
+		return
 	}
+	ts := c.facts.types_reg
+	c.code_ast.free()
+	c.facts.free_module_asts()
+	c.facts.free()
+	ts.free()
+	c.env.defines.free()
+	c.allocator.free(c.env)
 }
 
 // check lexes, parses and checks `config.input` for `backend`. `exec_results` records or replays compile time results if set.
@@ -371,9 +379,10 @@ fn check(config Config, backend w.Backend, exec_results &cat.ComptimeExecResults
 	ts := types.new_types(al)
 	f := facts.new_facts(ts, al)
 	env := &w.BuildEnv{
-		backend: backend
-		prod:    config.prod
-		defines: config.defines.clone(al)
+		backend:    backend
+		prod:       config.prod
+		defines:    config.defines.clone(al)
+		@allocator: al
 	}
 	f.env = env
 	acat := cat.make(
@@ -429,9 +438,10 @@ fn check(config Config, backend w.Backend, exec_results &cat.ComptimeExecResults
 	}
 	acat.free()
 	return Checked{
-		code_ast: code_ast
-		facts:    f
-		env:      env
+		code_ast:  code_ast
+		facts:     f
+		env:       env
+		allocator: al
 	}
 }
 
