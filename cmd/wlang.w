@@ -750,7 +750,7 @@ fn main() {
 		for a in program_args {
 			arg_list << a
 		}
-		defines['__w_args'] = arg_list.join('\n', al)
+		defines[w.c_program_args_define] = arg_list.join('\n', al)
 		w_in := w.Input{
 			source: file_path_or_code
 			type:   .file
@@ -875,7 +875,7 @@ fn main() {
 		for a in program_args {
 			arg_list << a
 		}
-		defines['__w_args'] = arg_list.join('\n', al)
+		defines[w.c_program_args_define] = arg_list.join('\n', al)
 		w_in := w.Input{
 			source: file_path_or_code
 			type:   .code
@@ -1097,9 +1097,9 @@ fn build_c(input w.Input, config CConfig) !string {
 		for a in config.program_args {
 			arg_list << a
 		}
-		defs['__w_args'] = arg_list.join('\n', aal)
+		defs[w.c_program_args_define] = arg_list.join('\n', aal)
 	} else {
-		defs.delete('__w_args')
+		defs.delete(w.c_program_args_define)
 	}
 	res := code.transpile_c(
 		input:                input
@@ -1241,7 +1241,7 @@ fn build_to_output(input w.Input, config OutputConfig) ! {
 			return error('cannot `run` a C source output (-o ${out})'@error)
 		}
 		c_defines := config.defines.clone(al)
-		c_defines.delete('__w_args')
+		c_defines.delete(w.c_program_args_define)
 		res := code.transpile_c(
 			input:                input
 			defines:              c_defines
