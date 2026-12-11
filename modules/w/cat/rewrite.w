@@ -1800,6 +1800,17 @@ fn (c &Cat) rewrite_array_init(id ast.ExprId, e ast.Expr) {
 	elem_type := c.type_of_elem(c.type_of_unaliased(tid))
 	int_type := c.ts.add_primitive(.int)
 	elem_count := int(init_data.exprs.len)
+	if init_data.is_view && elem_count > 0 {
+		fixed_type := c.ts.add_fixed_array(elem_type, elem_count, 0)
+		fixed := c.make_expr(ast.Expr{
+			kind: .array_init
+			pos:  pos
+			data: ast.ExprData{array_ini: ast.ArrayInitData{tid: fixed_type, exprs: init_data.exprs, is_fixed: true}}
+		}, fixed_type)
+		a.set_expr(id, a.expr(c.array_view(fixed, fixed_type, pos)))
+		c.set_type(id, tid)
+		return
+	}
 	len_expr := if init_data.len_id != ast.c_nothing && elem_count == 0 { c.cast_if_needed(init_data.len_id, int_type) } else { c.make_int(0, .int, pos) }
 	cap_expr := if init_data.cap_id != ast.c_nothing { c.cast_if_needed(init_data.cap_id, int_type) } else { c.make_int(i64(elem_count), .int, pos) }
 	size_expr := c.type_size_expr(elem_type, pos)

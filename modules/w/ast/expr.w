@@ -666,6 +666,7 @@ pub struct ArrayInitData {
 	len_id   ExprId
 	alloc_id ExprId // 0 = none, the `@allocator:` field for `[]<Type>{...}`
 	is_fixed bool // `true` for `[<length expr>]<Type>{...}`, `false` for `[]<Type>{...}` or short `[1, 2]`
+	is_view  bool // `true` for a read-only `[]<Type>` of the elements that is not allocated, like `f.attributes`
 }
 
 // #[<stuff...>] or #{<stuff...>}

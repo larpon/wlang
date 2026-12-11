@@ -589,6 +589,7 @@ fn (c &Cat) rewrite_for_item_member(id ast.ExprId, item ComptimeForItem, name st
 				}, c.ts.add_array(string_tid))
 			}
 			a.move_expr(literal_id, id)
+			a.expr_ref(id).data.array_ini.is_view = true
 			return c.check_expr_kind(id, 0)
 		}
 		else {}
