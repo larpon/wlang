@@ -1917,6 +1917,8 @@ fn (c &Compiler) cast_expr(expr ast.Expr) {
 	} else if trec.kind == .primitive {
 		c.emit_op_byte(.cast, u8(trec.data.prim.prim))
 		c.emit_byte(0)
+	} else if trec.kind == .fn_type && trec.refs == 0 {
+		// `FnAlias(f)`
 	} else {
 		c.error('(${@code.file}:${@code.line}) cast to type "${ts.ident(expr.data.group.tid)}" is not supported'@error,
 			pos: expr.pos
