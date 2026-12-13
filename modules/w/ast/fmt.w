@@ -756,8 +756,10 @@ fn (f &Fmt) for_header(a &Ast, stmt Stmt) string {
 		.for {
 			init :: if fd.init != c_nothing { f.walk(a, fd.init).trim('\n\t ', al) } else { '' }
 			cond :: if fd.cond != c_nothing { f.expr(a, fd.cond) } else { '' }
-			incr :: if fd.incr != c_nothing { f.for_incr(a, fd.incr) } else { '' }
-			return 'for ${init}; ${cond}; ${incr}'@(al)
+			if fd.incr == c_nothing {
+				return 'for ${init}; ${cond};'@(al)
+			}
+			return 'for ${init}; ${cond}; ${f.for_incr(a, fd.incr)}'@(al)
 		}
 	}
 }

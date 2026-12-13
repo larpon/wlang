@@ -174,3 +174,9 @@ fn test_match_branch_comments() {
 		'fn f(x int) int {\n\treturn match x { 1 { 2 } else { 0 } } // after\n}': 'fn f(x int) int {\n\treturn match x {\n\t\t1 { 2 }\n\t\telse { 0 }\n\t} // after\n}'
 	})
 }
+
+fn test_for_empty_post_stmt() {
+	expect_formatted(#{
+		'for i := 0; i < 3;   {\n\ti += 1\n}': 'for i := 0; i < 3; {\n\ti += 1\n}'
+	})
+}

@@ -999,7 +999,7 @@ pub fn (p &Parser) for_stmt() ast.StmtId {
 		)
 	}
 
-	incr :: p.expr(.lowest)
+	incr :: if p.cur_kind() == .lcbr { ast.c_nothing } else { p.expr(.lowest) }
 
 	body_stmt :: p.block_stmt(is_scoped: false)
 
