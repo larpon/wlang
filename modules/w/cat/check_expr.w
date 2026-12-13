@@ -263,9 +263,17 @@ fn (c &Cat) convert_type(id ast.ExprId, from types.TypeId, to types.TypeId) {
 			operator := e.data.infix.operator.kind
 			left := e.data.infix.left
 			right := e.data.infix.right
-			if !(operator == .eq || operator == .ne || operator == .lt || operator == .le || operator == .gt || operator == .ge || operator == .and || operator == .or) {
+			is_shift :: operator == .left_shift || operator == .right_shift || operator == .unsigned_right_shift
+			if is_shift && c.is_float(to) {
+				// Do like Go for now.
+				// An untyped left operand of *variable* shift is a float if inside a float cast or type hinted
+				if !c.is_comptime_number(right) {
+					c.error('cannot shift untyped constant of type `${c.type_source_name(to)}`, use an explicit `int(...)` cast'@error, a.expr(left).pos)
+				}
+				c.set_type(id, c.to_concrete_type(left, c.type_of(left)))
+			} else if !(operator == .eq || operator == .ne || operator == .lt || operator == .le || operator == .gt || operator == .ge || operator == .and || operator == .or) {
 				c.convert_type(left, c.type_of(left), to)
-				if operator != .left_shift && operator != .right_shift && operator != .unsigned_right_shift {
+				if !is_shift {
 					c.convert_type(right, c.type_of(right), to)
 				}
 				c.set_type(id, to)
@@ -608,7 +616,9 @@ fn (c &Cat) check_arith(id ast.ExprId, expected_type types.TypeId, checks_left b
 			return c.check_expr_kind(id, expected_type)
 		}
 	}
-	expected_number := if c.is_number(expected_type) { expected_type } else { types.TypeId(0) }
+	is_shift :: operator == .left_shift || operator == .right_shift || operator == .unsigned_right_shift
+	is_expected_number := if is_shift { c.is_integer(expected_type) } else { c.is_number(expected_type) }
+	expected_number := if is_expected_number { expected_type } else { types.TypeId(0) }
 	if operator == .left_shift && c.is_comptime_for_attributes(infix.left) {
 		c.error('cannot modify `attributes` in `\$for`, it is read-only'@error, e.pos)
 		return 0
@@ -637,7 +647,6 @@ fn (c &Cat) check_arith(id ast.ExprId, expected_type types.TypeId, checks_left b
 		c.check_push_value(infix.right, right_type, elem_type)
 		return 0
 	}
-	is_shift :: operator == .left_shift || operator == .right_shift || operator == .unsigned_right_shift
 	right_type := c.check_expr(infix.right, if is_shift || c.is_untyped(left_type) { types.TypeId(0) } else { left_type })
 	if c.is_string(left_type) || c.is_string(right_type) {
 		if operator == .plus {

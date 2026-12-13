@@ -1,0 +1,4 @@
+error_shift_untyped_constant_in_float_cast.w:3:14: error: cannot shift untyped constant of type `f32`, use an explicit `int(...)` cast
+  e := 11
+  println(f32(1 << e).str())
+              ~
