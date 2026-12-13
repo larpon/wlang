@@ -20,7 +20,7 @@ combined "V"'s (for V) - to symbolize the original sources of inspiration.
 I made W to have a programming language I can enjoy writing games and useful software in.
 W's syntax let me write code efficiently and explicitly.
 
-Enjoy programming in W!
+Maybe you will enjoy programming in W as well!
 
 ## Features
 
@@ -46,6 +46,9 @@ Enjoy programming in W!
 ## Install
 
 Requires a C99 compiler, `make`, `git` and [libffi](https://github.com/libffi/libffi).
+
+W recommends installing [TinyCC](https://github.com/TinyCC/tinycc/) as C compiler for amazing compilation
+speed and fast iteration times.
 
 ```bash
 git clone https://github.com/larpon/wlang.git
