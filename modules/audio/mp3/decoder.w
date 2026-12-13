@@ -349,7 +349,6 @@ fn ldexp_q2(y f32, exp_q2 int) f32 {
 	left := exp_q2
 	for {
 		e := if left < 120 { left } else { 120 }
-		// NOTE: the shift is a separate `int`, `f32(a >> b)` is wrong on `jit`
 		scale := (1 << 30) >> (e >> 2)
 		v *= c_expfrac[e & 3] * f32(scale)
 		left -= e

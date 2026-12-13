@@ -1148,7 +1148,7 @@ fn (d &Decoder) apply_floor0(fl &Floor, ch int, v &f32, n int) {
 				q *= 4.0 * t * t
 			}
 		}
-		level :: amp * f64(fl.amp_offset) / (f64((1 << fl.amp_bits) - 1) * math.sqrt(p + q))
+		level :: amp * f64(fl.amp_offset) / (f64((int(1) << fl.amp_bits) - 1) * math.sqrt(p + q))
 		value :: f32(math.exp(0.11512925 * (level - f64(fl.amp_offset))))
 		for i < half && floor0_map(fl, n, i) == map_i {
 			v[i] = v[i] * value
